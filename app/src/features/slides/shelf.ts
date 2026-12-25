@@ -4,8 +4,8 @@
 /** No card is narrower, unless the pane is. */
 const CARD_MIN = 220;
 export const CARD_GAP = 20;
-/** The two lines under the picture (home.css draws them this high). */
-const CARD_TEXT = 52;
+/** The three lines under the picture (home.css draws them this high). */
+const CARD_TEXT = 68;
 
 export interface Shelf {
   columns: number;

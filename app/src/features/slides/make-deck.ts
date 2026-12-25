@@ -5,6 +5,7 @@ import { DeckEngine, UNTITLED, loadSlides } from "@kasten-slides/wasm";
 import type { VaultClient } from "../../lib/vault/types";
 import { type OpenHow, useWorkspace } from "../workspace/store";
 import { startFromBrand } from "./brand-host";
+import { noteDesign } from "./start-kept";
 import { useDecks } from "./store";
 import { deckFromTemplate } from "./templates";
 
@@ -45,6 +46,7 @@ export async function makeDeck(client: VaultClient, { title = UNTITLED, project 
   const text = engine.save();
   engine.dispose();
   const path = await client.createDeck(title, project, text);
+  noteDesign(template);
   await useDecks.getState().load();
   return path;
 }
