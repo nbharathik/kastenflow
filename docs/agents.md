@@ -157,9 +157,10 @@ changes, KastenFlow notes a **restore point**.
 
 ## Undo this chat's changes
 
-When the chat has made changes, its header offers **Undo this chat's changes**. This
-holds for a coding agent such as Claude Code in the chat too: all its messages in one
-chat are one session, also after you restart KastenFlow.
+When the chat has made changes, a line under the answer and the chat's **…** menu offer
+**Undo this chat's changes**. This holds for a coding agent such as Claude Code in the chat
+too, and for a chat in which you switched from one AI to another: all of its changes go, also
+after you restart KastenFlow.
 
 - Five changes or fewer are taken back at once, with **Undo the undo** in the
   notice.

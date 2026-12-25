@@ -11,7 +11,7 @@ import { mark } from "../../../lib/trace";
 import { mergeWords } from "./merge-words";
 import { passTyping } from "./open-page";
 
-export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";
+export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme" | "language";
 export type SaveState = "saved" | "edited" | "saving" | "failed";
 
 export interface SessionEvents {
@@ -67,7 +67,7 @@ export interface LeftOver {
 export const missing = (err: unknown) => /^No (?:note|board) at /.test(err instanceof Error ? err.message : String(err));
 
 /** The frontmatter keys a page is drawn from. What else the frontmatter says (a property, a tag) is shown from the lists. */
-const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout", "slides-theme"] as const;
+const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout", "slides-theme", "language"] as const;
 
 /** What the page draws of its frontmatter, to tell two of them apart by. */
 function drawn(front: string): string {

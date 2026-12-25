@@ -61,6 +61,8 @@ mod session_id;
 mod setup;
 mod setup_files;
 mod slides_group;
+#[cfg(feature = "render")]
+mod smart_draw;
 mod smart_instructions;
 pub mod smart_kit;
 pub mod smart_words;

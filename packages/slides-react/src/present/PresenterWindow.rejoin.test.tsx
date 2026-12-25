@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { plainDeck } from "../render/testing/decks.ts";
 import { loadEngine } from "../test/engine.ts";
-import { PresenterWindow } from "./PresenterWindow.tsx";
+import { PresenterWindow, loadView } from "./PresenterWindow.tsx";
 import type { PresentMessage } from "./sync.ts";
 import { echoBus } from "./wire.ts";
 
@@ -21,6 +21,7 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeAll(loadEngine);
+beforeAll(loadView);
 
 beforeEach(() => {
   vi.useFakeTimers();

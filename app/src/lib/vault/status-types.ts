@@ -44,6 +44,8 @@ export type BackupState = "off" | "ok" | "stale" | "failing" | "unconfirmed";
 export interface LeftOut {
   path: string;
   why: string;
+  /** Somebody arranged it so: a Git submodule, or a link to a folder. */
+  chosen?: boolean;
 }
 
 export interface BackupStatus {

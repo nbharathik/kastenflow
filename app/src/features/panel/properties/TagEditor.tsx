@@ -1,8 +1,9 @@
 // The note's tags as chips, with "Add tag" suggesting every tag in the vault
 // and every tag that has a schema.
 
-import { useId, useMemo, useState, type MouseEvent } from "react";
+import { useId, useMemo, useRef, useState, type MouseEvent } from "react";
 
+import { useFlip } from "../../../lib/flip";
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { composing } from "../../pages/editor/ui/ime";
@@ -70,10 +71,12 @@ export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: aske
   const setAdding = (on: boolean, byKey = false) => (onAdding ? onAdding(on, byKey) : setOwn(on));
   // Closed with Escape, the field gives the keyboard back to the button it took the place of.
   const [back, setBack] = useState(false);
+  const chips = useRef<HTMLDivElement>(null);
+  useFlip(chips, tags.join("\n"));
   return (
-    <div className="kasten-chips">
+    <div ref={chips} className="kasten-chips">
       {tags.map((tag) => (
-        <span key={tag} data-item="" className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
+        <span key={tag} data-item="" data-flip={tag} className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
           {onOpen ? (
             <button type="button" className="kasten-chip-text kasten-chip-name" title={`Open #${tag} as a database`} onClick={(event) => onOpen(tag, event)}>
               {tag}
@@ -101,7 +104,7 @@ export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: aske
           <Icon name="plus" className="size-3.5" />
         </button>
       ) : (
-        <button type="button" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
+        <button type="button" data-flip="+" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
           + Add tag
         </button>
       )}

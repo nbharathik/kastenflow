@@ -62,6 +62,10 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where a plain click in the sidebar opens a page; null for as links do. */
+  sidebarOpens: Opens | null;
+  /** A small button to open beside shows on pages and links under the pointer. */
+  openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
@@ -202,6 +206,8 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  sidebarOpens: null,
+  openButton: true,
   projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
@@ -269,6 +275,8 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
+      openButton: saved.openButton !== false,
       projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,

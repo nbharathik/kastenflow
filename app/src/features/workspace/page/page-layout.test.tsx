@@ -36,6 +36,12 @@ describe("a page's layout", () => {
     expect(readLayout("---\nopens: sideways\nlayout: post\n---\n")).toEqual({});
   });
 
+  it("reads the language a page says it is in by its code, and leaves other words under the key alone", () => {
+    expect(readLayout("---\nlanguage: da\n---\n")).toEqual({ language: "da" });
+    expect(readLayout("---\nlanguage: pt-BR\n---\n")).toEqual({ language: "pt-BR" });
+    expect(readLayout("---\nlanguage: Danish\n---\n")).toEqual({});
+  });
+
   it("shows the page's own values over the defaults, and keeps only what differs", () => {
     const serif = { ...DEFAULTS, font: "serif", textSize: "small" } as const;
     expect(shownLayout({}, serif)).toEqual({ font: "serif", text: "small", width: "normal" });

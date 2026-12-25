@@ -3,6 +3,7 @@
 
 import { useMemo, useRef, useState, type RefObject } from "react";
 
+import { useFlip } from "../../../lib/flip";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Popup } from "../../pages/page/Popup";
 import { iconOf, titleOf } from "../../workspace/names";
@@ -58,10 +59,12 @@ function FreeList({ items, label, onSave }: { items: string[]; label: string; on
     setText("");
     if (next && !items.some((i) => same(i, next))) onSave([...items, next]);
   };
+  const chips = useRef<HTMLDivElement>(null);
+  useFlip(chips, items.join("\n"));
   return (
-    <div className="kasten-chips" role="group" aria-label={label}>
+    <div ref={chips} className="kasten-chips" role="group" aria-label={label}>
       {items.map((item) => (
-        <span key={item} data-item="" className="kasten-chip" style={chipStyle(optionSwatch(item, []))}>
+        <span key={item} data-item="" data-flip={item} className="kasten-chip" style={chipStyle(optionSwatch(item, []))}>
           <span className="kasten-chip-text">{item}</span>
           <button type="button" className="kasten-chip-x" aria-label={`Remove ${item}`} onClick={() => onSave(listOrNull(items.filter((i) => i !== item)))}>
             ×
@@ -99,15 +102,17 @@ export function RelationField({ value, label, onSave, self }: ListFieldProps & {
     const paths = asList(value).map((i) => relatedNote(notes, i)?.path);
     return new Set([self, ...paths.filter((p): p is string => Boolean(p))]);
   }, [self, value, notes]);
+  const chips = useRef<HTMLDivElement>(null);
+  useFlip(chips, items.join("\n"));
 
   return (
-    <div className="kasten-chips" role="group" aria-label={label}>
+    <div ref={chips} className="kasten-chips" role="group" aria-label={label}>
       {items.map((item) => {
         const note = relatedNote(notes, item);
         const name = note ? titleOf(note) : item;
         const where = note && whereIfShared(note, notes);
         return (
-          <span key={item} data-item="" className={`kasten-chip is-note${note ? "" : " is-missing"}`}>
+          <span key={item} data-item="" data-flip={item} className={`kasten-chip is-note${note ? "" : " is-missing"}`}>
             <button
               type="button"
               className="kasten-chip-open"

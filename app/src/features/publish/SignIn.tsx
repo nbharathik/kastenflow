@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { inTauri, openUrl } from "../../lib/api";
 import { copyOrSay, said } from "../../lib/said";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { githubAccount, githubSignInCancel, githubSignInStart, onSignIn, type SignInCode } from "../backup/api";
 import { call, sentence } from "../backup/wizard/api";
 
@@ -107,7 +108,7 @@ export function SignIn({ onDone }: { onDone(): void }) {
               <input type="password" className="ui-field" value={token} autoComplete="off" spellCheck={false} onChange={(event) => setToken(event.target.value)} />
             </label>
             <Button type="submit" disabled={busy || !token.trim()}>
-              {busy ? "Checking…" : "Use it"}
+              <Words room="Checking…">{busy ? "Checking…" : "Use it"}</Words>
             </Button>
           </form>
           <button type="button" className="kasten-publish-link" onClick={() => void openUrl(TOKEN_PAGE).catch(said("Could not open GitHub's page"))}>

@@ -5,12 +5,16 @@ import "./outline.css";
 
 import { memo, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { useFlip, useNow } from "../../../lib/flip";
 import { scrollMotion } from "../../../lib/motion";
 import { PanelGroup } from "../../../ui/SidePanel";
 import { drawnEntries, entriesInText, entriesOf, usePageRead, type Editor, type Entry, type Root } from "./page-read";
 import { useHeadingInView } from "./use-heading-in-view";
 
 const sameEntries = (a: Entry[], b: Entry[]) => a.length === b.length && a.every((e, i) => e.text === b[i]!.text && e.level === b[i]!.level && e.nth === b[i]!.nth);
+
+/** A heading by its words; `nth` tells those that say the same apart. */
+const keyOf = (h: Entry) => `${h.nth} ${h.text}`;
 
 interface OutlineProps {
   root: Root;
@@ -40,6 +44,10 @@ function Headings({ headings, root, editor }: { headings: Entry[]; root: Root; e
   const [current, going] = useHeadingInView(root, headings);
   const [focused, setFocused] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  // Parts that changed places glide. A heading that is being written is another one with each letter: that moves nothing.
+  const order = headings.map(keyOf).join("\n");
+  const names = headings.map(keyOf).sort().join("\n");
+  useFlip(list, order, useNow(names) !== names);
   const top = Math.min(...headings.map((h) => h.level));
   const stop = Math.min(focused ?? Math.max(current, 0), headings.length - 1);
 
@@ -61,7 +69,7 @@ function Headings({ headings, root, editor }: { headings: Entry[]; root: Root; e
   return (
     <ol ref={list} className="kasten-outline" onKeyDown={onKeyDown} onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setFocused(null)}>
       {headings.map((h, i) => (
-        <li key={i}>
+        <li key={i} data-flip={keyOf(h)}>
           <button
             type="button"
             className="ui-side-row"

@@ -41,8 +41,9 @@ export function Marked({ text }: { text: string }) {
 
 /** One card of a group's page. It has a small heading, unless it is the group's only one and named for it (`sub` gives it one).
  * `heading` is what it says when that is not the name the index knows it by. `found` draws it in search results although none of its entries matched: the card has
- * something of its own to show (shortcut commands found by name). */
-export function Group({ title, heading = title, sub = false, help, found = false, children }: { title: string; heading?: string; sub?: boolean; help?: ReactNode; found?: boolean; children: ReactNode }) {
+ * something of its own to show (shortcut commands found by name).
+ * `action` stands at the end of the heading, but not in search results, which show a part of the card. */
+export function Group({ title, heading = title, sub = false, help, action, found = false, children }: { title: string; heading?: string; sub?: boolean; help?: ReactNode; action?: ReactNode; found?: boolean; children: ReactNode }) {
   const view = useSettingsView();
   if (!found && !cardDrawn(view, title)) return null;
   const headed = sub || (view.group !== null && groupById(view.group).title !== title);
@@ -52,6 +53,7 @@ export function Group({ title, heading = title, sub = false, help, found = false
         <div className="kasten-set-sub">
           <h3>{heading}</h3>
           {help && <HelpTip label={heading}>{help}</HelpTip>}
+          {action && view.matching === null && <div className="kasten-set-sub-action">{action}</div>}
         </div>
       )}
       <div className="kasten-set-card">{children}</div>

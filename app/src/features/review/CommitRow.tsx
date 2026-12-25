@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
@@ -15,6 +16,7 @@ import { VersionName, WhoDot } from "../history/EntryRow";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { takeBack } from "../workspace/take-back";
 import { describeChange, whoAndWhy } from "./change-words";
 import { filesOf, knownFiles } from "./changed-files";
@@ -74,12 +76,12 @@ export function SavesRow({ entry, undone }: { entry: Entry; undone: ReadonlySet<
 
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
   // The entry that only gives a name says it by itself.
   const named = Boolean(commit.label) && !commit.summary.startsWith("version: ");
   return (
-    <li className="rounded-md">
+    <FoldBox as="li" open={open} className="rounded-md">
       <button
         type="button"
         aria-expanded={open}
@@ -116,7 +118,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
       {open && <WhoAndWhy commit={commit} />}
       {open && <CommitFiles id={commit.id} />}
       {open && !undone && !commit.undoes && <UndoChange commit={commit} />}
-    </li>
+    </FoldBox>
   );
 }
 
@@ -231,7 +233,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (
-    <div className={className}>
+    <FoldBox open stage={all} head="box" data-fold-body="" className={className}>
       {shown.map((file) => (
         <FileChange key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}
@@ -240,6 +242,6 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
           Show {count(files.length - shown.length, "more file")}
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }

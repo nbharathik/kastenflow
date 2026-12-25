@@ -24,6 +24,7 @@ mod latex_more;
 mod lookup;
 mod notes_more;
 mod offer;
+mod outline;
 mod pages;
 mod part;
 mod read;
@@ -33,6 +34,7 @@ mod smart;
 mod smart_check;
 mod smart_data;
 mod smart_errors;
+mod smart_render;
 mod staged;
 mod status;
 mod structure;
@@ -81,16 +83,19 @@ pub use lookup::Writes;
 pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
 pub use offer::{active_skills, offered, only_reads, told_arguments};
+pub(crate) use outline::project_outline;
 pub(crate) use pages::{edit_page, read_page_blocks};
 pub(crate) use part::Wanted;
 pub(crate) use read::*;
 pub(crate) use reshape::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
-    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
-    smart_write_file,
+    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_write_file,
 };
 pub(crate) use smart_check::smart_check;
+#[cfg(feature = "render")]
+pub(crate) use smart_data::rows as query_rows;
+pub(crate) use smart_render::smart_render;
 pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;
@@ -206,7 +211,7 @@ impl Called {
             .collect()
     }
 
-    fn plain(value: Value) -> Called {
+    pub(crate) fn plain(value: Value) -> Called {
         Called {
             value,
             images: Vec::new(),
@@ -521,7 +526,9 @@ pub fn call_full(
         "smart_write_file" => smart_write_file(k, s, writes, parse(args)?),
         "smart_delete_file" => smart_delete_file(k, s, writes, parse(args)?),
         "smart_check" => smart_check(k, parse(args)?),
-        "smart_render" => smart_render(k, parse(args)?),
+        "smart_render" => {
+            return smart_render(k, parse(args)?, cancel).map_err(|e| e.to_string());
+        }
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
         "studio" => studio(k, s, writes, parse(args)?),

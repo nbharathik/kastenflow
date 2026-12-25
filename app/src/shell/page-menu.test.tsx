@@ -9,7 +9,7 @@ import type { MenuEntry } from "./menu-types";
 import { PALETTE_IDS, pageMenuEntries } from "./page-menu";
 
 const note = (extra: Partial<NoteMeta>) => ({ path: "library/a.md", id: "a", title: "A", kind: "page", locked: false, tags: [], props: {}, ...extra }) as NoteMeta;
-const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
+const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false });
 
 /** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows, "= x" a row that stays at the foot. */
 function outline(list: MenuEntry[], depth = ""): string[] {
@@ -23,9 +23,9 @@ function outline(list: MenuEntry[], depth = ""): string[] {
   });
 }
 
-/** The labels of rows that do something (submenu parents and headings left out). */
+/** The labels of rows that do something (submenu parents and headings left out). A submenu with a command of its own counts as one row. */
 const labels = (list: MenuEntry[]): string[] =>
-  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? labels(e.submenu) : "foot" in e ? labels(e.foot) : [e.label]));
+  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? (PALETTE_IDS[e.label] ? [e.label] : labels(e.submenu)) : "foot" in e ? labels(e.foot) : [e.label]));
 
 // Folded by how many there are, so that both ways are met here.
 beforeEach(() => usePrefs.setState({ propsFold: "auto" }));
@@ -41,8 +41,7 @@ describe("the page menu's structure", () => {
       "  Split view",
       "  Side peek",
       "  Own window",
-      "-",
-      "  Open links from this page in…",
+      "> Opens in",
       "Publish to the web…",
       "-",
       "[style]",
@@ -76,6 +75,9 @@ describe("the page menu's structure", () => {
     const list = outline(entries(note({ kind: "project", path: "projects/trip/trip.md" })));
     expect(list).toContain("> Project");
     expect(list).toContain("  Hide project home");
+    // Its own page always opens in full, so the words are about the pages in it.
+    expect(list).toContain("> Pages inside open in");
+    expect(list).not.toContain("> Opens in");
   });
 
   it("a locked page offers Unlock", () => {

@@ -152,7 +152,7 @@ describe("the Inbox's triage", () => {
       view.rerender(tab(true, triage));
     };
     const going = () => screen.queryByRole("region", { name: "Sort the Inbox" }) !== null;
-    fireEvent.click(screen.getByRole("button", { name: "Sort 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort the inbox (1)" }));
     expect(going()).toBe(true);
     away(false);
     expect(going()).toBe(true);

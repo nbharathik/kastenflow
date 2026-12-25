@@ -11,6 +11,7 @@ import { anchorFor, sectionAtOffset, sectionNames, type Words } from "../../anno
 import type { CommentAnchor } from "../../../lib/vault/annotation-types";
 import { Wait } from "../../../ui/Wait";
 import { brief } from "../../annotations/brief";
+import { FlipList } from "../../../lib/FlipList";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { partsRenamed, sectionPart, WHOLE_PAGE, type DraftPage } from "./comment-drafts";
@@ -57,8 +58,11 @@ export function CommentsStacks({ model, editor, words, path, pane = null }: Prop
 
   const addOn = (label: string, part: string, anchor: () => CommentAnchor) => ({ label, page, part, parts, onAdd: (body: string) => model.add(body, anchor()) });
 
+  // One added or resolved: the rest of its stack, and the stacks under it, close up.
+  const order = (placed ?? []).flatMap(({ comment }) => (showResolved || !comment.resolved ? [comment.id] : [])).join("\n");
+
   return (
-    <>
+    <FlipList order={order} className="contents">
       {total > 0 && (
         <div className="kasten-comments-top">
           <span>{`${total - resolved} open${resolved > 0 ? `, ${resolved} resolved` : ""}`}</span>
@@ -113,6 +117,6 @@ export function CommentsStacks({ model, editor, words, path, pane = null }: Prop
           attachTitle={words ? `Attach to “${brief(words.quote, 40)}”` : several ? "Attach to the section the cursor is in (select words to attach to them)" : "Attach to the whole page (select words to attach to them)"}
         />
       )}
-    </>
+    </FlipList>
   );
 }

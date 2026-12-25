@@ -6,6 +6,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { say } from "../../../../lib/say";
 import { Button } from "../../../../ui/Button";
 import { Modal } from "../../../../ui/Modal";
+import { Words } from "../../../../ui/Words";
 import { MINE } from "../../../slides/make-deck";
 import { slideShapes } from "../../../slides/TemplateGallery";
 import { useDecks } from "../../../slides/store";
@@ -296,7 +297,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
               <div className="flex items-center gap-2">
                 <Button onClick={close}>Cancel</Button>
                 <Button tone="primary" disabled={slides === 0 || busy || title.trim() === ""} onClick={() => void make()}>
-                  {busy ? "Making…" : "Make the deck"}
+                  <Words room="Make the deck">{busy ? "Making…" : "Make the deck"}</Words>
                 </Button>
               </div>
             </div>
