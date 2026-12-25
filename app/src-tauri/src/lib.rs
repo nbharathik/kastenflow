@@ -1,6 +1,8 @@
 //! Kasten desktop app. Every Tauri command is a thin wrapper over a kasten-core
 //! op; the frontend never touches the filesystem.
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod app_menu;
 mod app_settings;
 mod backup;
 mod brainstorm;
@@ -128,6 +130,12 @@ pub fn run() {
                 main_window::show_main(app);
             }
         }));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .menu(app_menu::build)
+            .on_menu_event(|app, event| app_menu::chosen(app, &event));
     }
     let can_install = update_install::signing_key(context.config()).is_some();
     if can_install {

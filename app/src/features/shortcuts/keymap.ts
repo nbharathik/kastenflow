@@ -41,6 +41,7 @@ export const DEFAULT_KEYS: Keymap = {
   settings: ["Mod+,"],
   "new-tab": ["Mod+T"],
   "close-tab": ["Mod+W"],
+  quit: ["Mod+Q"],
   "reopen-tab": ["Mod+Shift+T"],
   "next-tab": ["Ctrl+Tab", "Mod+PageDown"],
   "prev-tab": ["Ctrl+Shift+Tab", "Mod+PageUp"],
@@ -139,6 +140,15 @@ const unique = (keys: readonly string[]) => [...new Set(keys)];
 /** Every command's keys: its defaults, or what the person chose instead.
  * Stored keys that are not keys are left out. */
 export function resolveKeymap(overrides: Keymap, mac: boolean): Record<string, string[]> {
+  const keymap = allKeys(overrides, mac);
+  // A key a person gave a command stays that command's, also when a new version has it for another.
+  const chosen = new Set(Object.keys(overrides).flatMap((id) => keymap[id] ?? []));
+  for (const [id, keys] of Object.entries(keymap)) if (!Array.isArray(overrides[id])) keymap[id] = keys.filter((key) => !chosen.has(key));
+  return keymap;
+}
+
+/** The defaults with a person's own keys in their place; two commands can have the same key here. */
+function allKeys(overrides: Keymap, mac: boolean): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const [id, keys] of Object.entries(DEFAULT_KEYS)) out[id] = unique(keys.map((k) => canonical(k, mac)));
   for (const [id, keys] of Object.entries(overrides)) {
@@ -162,7 +172,7 @@ export function assign(overrides: Keymap, id: string, binding: string | null | u
   const next: Record<string, string[]> = Object.fromEntries(Object.entries(overrides).map(([k, v]) => [k, [...v]]));
   if (binding === undefined) delete next[id];
   else next[id] = binding === null ? [] : [binding];
-  const keymap = resolveKeymap(next, mac);
+  const keymap = allKeys(next, mac);
   const mine = new Set(keymap[id] ?? []);
   const took: string[] = [];
   for (const [other, keys] of Object.entries(keymap)) {
