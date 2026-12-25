@@ -37,6 +37,9 @@ export function SlidesHome() {
   const found = useMemo(() => filterDecks(inProject(list, chosen), notes, query), [list, notes, chosen, query]);
   const shown = useMemo(() => sortDecks(found, sort), [found, sort]);
 
+  // What is looked for stands right under the box: the rows over the decks would push it out of a usual window.
+  const finding = query.trim() !== "";
+
   const start = () => useDecks.setState({ creating: true, draftProject: null });
   const chooseSort = (next: DeckSort) => {
     setSort(next);
@@ -57,16 +60,16 @@ export function SlidesHome() {
     <div className="sh-home mx-auto max-w-[1120px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10" onKeyDown={onKeyDown}>
       <HomeHeader query={query} onQuery={setQuery} onNew={start} searchable={list.length > 0} />
 
-      {!creating && <ContinueRow />}
+      {!creating && !finding && <ContinueRow />}
 
-      {creating ? <NewDeck key={draftProject ?? ""} /> : <StartRow onGallery={start} />}
+      {creating ? <NewDeck key={draftProject ?? ""} /> : !finding && <StartRow onGallery={start} />}
 
       {loaded && list.length === 0 && !creating && <EmptyDecks />}
 
       {list.length > 0 && <DeckToolbar count={shown.length} sort={sort} onSort={chooseSort} view={view} onView={chooseView} projects={projects} project={chosen} onProject={setProject} />}
 
-      {query.trim() && found.length === 0 && <p className="mt-10 text-center text-14 text-muted">No deck is called “{query.trim()}”.</p>}
-      {!query.trim() && list.length > 0 && found.length === 0 && <p className="mt-10 text-center text-14 text-muted">No deck is in this project yet.</p>}
+      {finding && found.length === 0 && <p className="mt-10 text-center text-14 text-muted">No deck is called “{query.trim()}”.</p>}
+      {!finding && list.length > 0 && found.length === 0 && <p className="mt-10 text-center text-14 text-muted">No deck is in this project yet.</p>}
 
       {shown.length > 0 && (
         <div className="mt-3">

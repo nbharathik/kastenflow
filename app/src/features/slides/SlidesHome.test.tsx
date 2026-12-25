@@ -130,6 +130,15 @@ describe("the decks", () => {
     expect(screen.getByText(/No deck is called “zebra”/)).toBeTruthy();
   });
 
+  it("stand right under the box while somebody finds one: the ways to start come back with an empty box", async () => {
+    await open();
+    const box = screen.getByRole("searchbox", { name: "Find a deck" });
+    fireEvent.change(box, { target: { value: "lec" } });
+    expect(screen.queryByRole("region", { name: "Start a new presentation" })).toBeNull();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(screen.getByRole("region", { name: "Start a new presentation" })).toBeTruthy();
+  });
+
   it("are sorted by name when asked, and the choice is kept for next time", async () => {
     await open();
     fireEvent.click(within(screen.getByRole("group", { name: "Sort decks by" })).getByRole("button", { name: "Name" }));
