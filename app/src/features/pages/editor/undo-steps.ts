@@ -32,6 +32,11 @@ export const GOES_ON = "kasten-goes-on";
 
 const key = new PluginKey<boolean | Transaction>("KASTEN_UNDO_STEPS");
 
+const JOINS = "KASTEN_JOINS_LAST";
+
+/** Marks a change as part of the step before it: one of many quick changes of one thing. */
+export const joinsLast = (tr: Transaction): Transaction => tr.setMeta(JOINS, true);
+
 /**
  * Its state is worked out before the history's (it stands first among the
  * plugins), and in doing so it tells the history where a step begins: only by
@@ -44,7 +49,8 @@ const undoSteps = () =>
     state: {
       init: () => false,
       apply(tr, alone) {
-        if (!counts(tr)) return tr.docChanged && typeof alone !== "boolean" ? true : alone;
+        // A change that joins the last one begins no step, so it is no other change to this than one that is not kept.
+        if (!counts(tr) || tr.getMeta(JOINS)) return tr.docChanged && typeof alone !== "boolean" ? true : alone;
         const kind = kindOf(tr);
         if (tr.getMeta(GOES_ON)) {
           closeHistory(tr);

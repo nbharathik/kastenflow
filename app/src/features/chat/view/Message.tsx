@@ -6,11 +6,12 @@
 import "../message-edit.css";
 import "../harness.css";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 
 import { Working } from "../../../ui/BrandMark";
 import { Icon } from "../../../ui/Icon";
 
+import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
@@ -175,6 +176,7 @@ function WorkingLine({ since, step }: { since: number | undefined; step: number 
 function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string; enters: boolean }) {
   const links = useChatLinks();
   const streaming = answer.status === "streaming";
+  const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
   const items = grouped(answer.parts);
@@ -187,7 +189,9 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
         "run" in item ? (
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
-          <Markdown key={item.at} text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+          <AnswerScopeContext key={item.at} value={scope}>
+            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+          </AnswerScopeContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />

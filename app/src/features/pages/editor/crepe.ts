@@ -82,6 +82,9 @@ import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
 import { talk } from "./talk";
+import { askBlockPlace } from "./widgets/ask-place";
+import { remarkWidget, widgetSchema } from "./widgets/node";
+import { widgetKeys, widgetView } from "./widgets/view";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -263,6 +266,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkColor, textColorSchema, bgColorSchema].flat())
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
+    .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)

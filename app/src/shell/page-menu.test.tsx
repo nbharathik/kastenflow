@@ -52,6 +52,7 @@ describe("the page menu's structure", () => {
       "-",
       "> View",
       "  Show Markdown file",
+      "  Write this page as a talk",
       "  Sections layout",
       "  Focus mode",
       "  Fold all sections",

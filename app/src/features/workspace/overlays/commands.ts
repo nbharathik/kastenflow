@@ -15,6 +15,7 @@ import { startNewBoard } from "../../boards/store";
 import { useSlideNumbers } from "../../slides/slide-numbers-state";
 import { goToSlides } from "../../slides/return-to-slides";
 import { startNewDeck } from "../../slides/store";
+import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
@@ -99,6 +100,7 @@ export const COMMANDS: Command[] = [
   { id: "new-board", label: "New whiteboard", words: "board canvas map brainstorm create", run: () => startNewBoard() },
   { id: "slides", label: "Go to Slides", words: "decks presentation talk powerpoint continue back return", run: () => goToSlides() },
   { id: "new-deck", label: "New deck", words: "slides presentation talk powerpoint create", run: () => startNewDeck() },
+  { id: "write-talk", label: "Write a talk", words: "slides presentation speak deck page new create outline", run: () => void writeTalk() },
   { id: "slide-numbers-off", label: "Turn off slide numbers in every deck…", words: "slides decks presentation page numbers footer remove hide all", run: () => useSlideNumbers.getState().show() },
   { id: "highlights", label: "Go to Highlights", words: "pdf reader sources papers annotations quotes", run: () => workspace().go({ view: "highlights" }) },
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
@@ -282,6 +284,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then ↑ / ↓", "Select blocks"],
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
+      ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
       ["Alt+Shift+← / →", "Move into the column on the left / right"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],

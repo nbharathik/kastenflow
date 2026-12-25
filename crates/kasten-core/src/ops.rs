@@ -209,7 +209,9 @@ pub fn create_note(vault: &Vault, new: &NewNote, now: Instant) -> Result<NoteFil
 }
 
 /// Keys the page header may change. The id is created once and never changes.
-const HEADER_KEYS: [&str; 3] = ["title", "icon", "cover"];
+/// `slides-theme` names the look of a talk's slides: a built-in theme, or the
+/// vault path of a template deck.
+const HEADER_KEYS: [&str; 4] = ["title", "icon", "cover", "slides-theme"];
 
 /// Keys with a fixed set of values: a page's own layout over the app's
 /// defaults, where links opened from the page go, how its sections are
@@ -226,7 +228,8 @@ const CHOICE_KEYS: [(&str, &[&str]); 6] = [
         &["here", "tab", "right", "peek-side", "peek-center", "stack"],
     ),
     // `smart` makes the page a smart page: its code folder runs in place of the text.
-    ("layout", &["sections", "smart"]),
+    // `talk` shows its slides beside it, made from its headings and lines.
+    ("layout", &["sections", "smart", "talk"]),
 ];
 
 /// Sets or removes one header key, editing only its line, and bumps `updated`.

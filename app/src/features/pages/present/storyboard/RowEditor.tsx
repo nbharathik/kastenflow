@@ -1,98 +1,183 @@
-import { useRef } from "react";
+import type { StoryEntry } from "@kasten-slides/wasm";
+import { type KeyboardEvent, memo, useRef, useState } from "react";
 
-import { Button, IconButton } from "../../../../ui/Button";
-import { type Row, blocksBefore, evidenceFromText, nameOf } from "./model";
+import { IconButton } from "../../../../ui/Button";
+import { Icon } from "../../../../ui/Icon";
+import { LayoutPicker } from "./LayoutPicker";
+import { Line, placeCaret } from "./Line";
+import { type Change, type Row, nameOf } from "./model";
+import type { Pictures } from "./pictures";
+import { SlidePicture } from "./SlidePicture";
+import { WordsEditor } from "./WordsEditor";
 
-/** The layouts a slide of the storyboard can be asked for; the others of a theme are for the editor. */
-export const LAYOUTS: readonly { value: string; label: string }[] = [
-  { value: "", label: "Automatic" },
-  { value: "title-body", label: "Title and body" },
-  { value: "title-only", label: "Title only" },
-  { value: "section", label: "Section" },
-];
-
-const FIELD = "w-full rounded-lg border border-line bg-canvas px-2.5 text-13 text-ink outline-none focus:border-accent/60 focus:ring-[3px] focus:ring-accent/15";
+/** What can be done with a slide as a whole. */
+export interface RowActions {
+  /** `field` names what is typed in, so that typing is one step of undo; null for a change of its own. */
+  edit(key: string, change: Change, field: string | null): void;
+  move(key: string, by: -1 | 1): void;
+  merge(key: string): void;
+  /** Cuts the evidence so that the block `at` begins the next slide. */
+  split(key: string, at: number): void;
+  leaveOut(key: string, out: boolean): void;
+  /** Goes to the picture of the slide before or after. */
+  step(key: string, by: -1 | 1): void;
+  current(key: string): void;
+}
 
 interface RowEditorProps {
   row: Row;
   index: number;
   count: number;
-  /** The evidence as the person has it in the box (not yet read back into blocks while they type). */
-  text: string;
-  onTitle(value: string): void;
-  onPoint(value: string): void;
-  onNotes(value: string): void;
-  onLayout(value: string): void;
-  onText(value: string, blocks: string[]): void;
-  onMove(by: -1 | 1): void;
-  onMerge(): void;
-  /** Cuts the evidence after `at` blocks. */
-  onSplit(at: number): void;
-  onLeaveOut(out: boolean): void;
+  /** Its number in the deck, from 1, when it is made into a slide, and how many the deck will have. */
+  slide: number;
+  slides: number;
+  pictures: Pictures | null;
+  /** The row the Tab key comes to. */
+  current: boolean;
+  actions: RowActions;
 }
 
-/** One slide of the storyboard: its title, its point, its evidence and notes, and what can be done with it as a whole. */
-export function RowEditor({ row, index, count, text, onTitle, onPoint, onNotes, onLayout, onText, onMove, onMerge, onSplit, onLeaveOut }: RowEditorProps) {
-  const area = useRef<HTMLTextAreaElement>(null);
-  const { entry, leftOut } = row;
+/** The section (or sections) a slide came from, as a line says it. */
+function from(entry: StoryEntry): string {
+  return entry.sources.map((source) => (source.section ? `${source.title ?? source.page} › ${source.section}` : (source.title ?? source.page))).join(" + ");
+}
+
+const notesOf = (entry: StoryEntry): string[] => (entry.notes === undefined || entry.notes === null ? [] : entry.notes.split("\n\n"));
+
+/** One slide of the storyboard: its picture, and beside it the words it is made of, typed in where they stand. */
+export const RowEditor = memo(function RowEditor({ row, index, count, slide, slides, pictures, current, actions }: RowEditorProps) {
+  const words = useRef<HTMLDivElement>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  /** The line of the evidence the caret was in last. */
+  const at = useRef(0);
+  const { entry, leftOut, key } = row;
   const name = nameOf(entry, index);
-  const from = entry.sources.map((source) => (source.section ? `${source.title ?? source.page} › ${source.section}` : (source.title ?? source.page))).join(" + ");
+  const source = from(entry);
+  const last = index === count - 1;
+  const notes = notesOf(entry);
+  const splits = entry.evidence.length > 1;
+
+  /** Goes to a field of this row. */
+  const enter = (field: string): boolean => {
+    const target = words.current?.querySelector<HTMLElement>(`[data-field="${field}"] [role="textbox"], input[data-field="${field}"]`);
+    if (!target) return false;
+    if (target instanceof HTMLInputElement) target.focus();
+    else placeCaret(target, Number.MAX_SAFE_INTEGER);
+    return true;
+  };
+
+  // Everywhere in the row, in its fields too.
+  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (event.altKey && !mod && !event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) actions.move(key, event.key === "ArrowUp" ? -1 : 1);
+    else if (mod && !event.altKey && !event.shiftKey && event.key === "Enter" && !leftOut) actions.split(key, at.current);
+    else return;
+    event.preventDefault();
+  };
+  // On the picture, where nothing is typed.
+  const onPictureKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const pressed = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (pressed === "ArrowUp" || pressed === "k") actions.step(key, -1);
+    else if (pressed === "ArrowDown" || pressed === "j") actions.step(key, 1);
+    else if (event.repeat) return;
+    else if (pressed === "m" && !last) actions.merge(key);
+    else if (pressed === "x" || pressed === "Delete") actions.leaveOut(key, !leftOut);
+    else return;
+    event.preventDefault();
+  };
+
   return (
-    <li className={`rounded-xl border border-line p-3 ${leftOut ? "opacity-60" : ""}`} aria-label={`Slide ${index + 1}: ${name}`}>
-      <div className="flex items-center gap-2">
-        <span className="w-6 shrink-0 text-center text-13 text-muted" aria-hidden="true">
+    <li className="sb-row" data-row-key={key} data-out={leftOut || undefined} aria-label={`Slide ${index + 1}: ${name}`} onKeyDown={onKeyDown} onFocus={() => actions.current(key)}>
+      <button
+        type="button"
+        data-sb-picture=""
+        tabIndex={current ? 0 : -1}
+        className="sb-picture"
+        aria-label={`Picture of ${name}`}
+        aria-keyshortcuts="ArrowUp ArrowDown Alt+ArrowUp Alt+ArrowDown M X"
+        onKeyDown={onPictureKey}
+        onClick={() => (leftOut ? actions.leaveOut(key, false) : enter("title"))}
+      >
+        <SlidePicture pictures={pictures} entry={entry} number={slide + 1} count={slides + 1} />
+        <span className="sb-number" aria-hidden="true">
           {index + 1}
         </span>
-        <input aria-label={`Title of slide ${index + 1}`} value={entry.title} onChange={(event) => onTitle(event.target.value)} className={`h-9 flex-1 font-medium ${FIELD}`} />
-        <IconButton icon="chevron-up" label={`Move up: ${name}`} size="sm" disabled={index === 0} onClick={() => onMove(-1)} />
-        <IconButton icon="chevron-down" label={`Move down: ${name}`} size="sm" disabled={index === count - 1} onClick={() => onMove(1)} />
-        <IconButton icon={leftOut ? "eye" : "eye-off"} label={leftOut ? `Put back: ${name}` : `Leave out: ${name}`} size="sm" active={leftOut} onClick={() => onLeaveOut(!leftOut)} />
-      </div>
-      {leftOut ? (
-        <p className="mt-2 pl-8 text-12 text-muted">Left out: no slide is made of this one.</p>
-      ) : (
-        <div className="mt-2 flex flex-col gap-2 pl-8">
-          <label className="flex flex-col gap-1 text-12 text-muted">
-            Point (the sentence the slide makes)
-            <input aria-label={`Point of slide ${index + 1}`} value={entry.point ?? ""} onChange={(event) => onPoint(event.target.value)} className={`h-8 ${FIELD}`} />
-          </label>
-          <label className="flex flex-col gap-1 text-12 text-muted">
-            Evidence (list items, pictures, tables, code)
-            <textarea
-              ref={area}
-              aria-label={`Evidence of slide ${index + 1}`}
-              value={text}
-              rows={Math.min(8, Math.max(3, text.split("\n").length))}
-              spellCheck={false}
-              onChange={(event) => onText(event.target.value, evidenceFromText(event.target.value))}
-              className={`py-1.5 font-mono ${FIELD}`}
-            />
-          </label>
-          <details>
-            <summary className="cursor-pointer text-12 text-muted">Notes for the speaker</summary>
-            <textarea aria-label={`Notes of slide ${index + 1}`} value={entry.notes ?? ""} rows={3} onChange={(event) => onNotes(event.target.value)} className={`mt-1 py-1.5 ${FIELD}`} />
-          </details>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-12 text-muted">
-              Layout
-              <select aria-label={`Layout of slide ${index + 1}`} value={entry.layout ?? ""} onChange={(event) => onLayout(event.target.value)} className="h-8 rounded-lg border border-line bg-canvas px-2 text-13 text-ink">
-                {LAYOUTS.map((layout) => (
-                  <option key={layout.value} value={layout.value}>
-                    {layout.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button size="sm" disabled={index === count - 1} onClick={onMerge} aria-label={`Merge ${name} with the next slide`}>
-              Merge with next
-            </Button>
-            <Button size="sm" onClick={() => onSplit(blocksBefore(text, area.current?.selectionStart ?? text.length))} aria-label={`Split ${name} at the cursor`} title="Put the cursor between two items of the evidence: the rest becomes a slide of its own">
-              Split at the cursor
-            </Button>
-            <span className="min-w-0 flex-1 truncate text-right text-12 text-muted">{from ? `From ${from}` : "Not from the page"}</span>
-          </div>
+      </button>
+      <div ref={words} className="sb-words">
+        <div className="flex items-center gap-2">
+          <input
+            data-field="title"
+            aria-label={`Title of slide ${index + 1}`}
+            placeholder="Title"
+            value={entry.title}
+            disabled={leftOut}
+            className="sb-title"
+            onChange={(event) => actions.edit(key, { title: event.target.value }, "title")}
+            onKeyDown={(event) => {
+              if ((event.key !== "Enter" && event.key !== "ArrowDown") || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              enter("point");
+            }}
+          />
+          <span className="sb-actions">
+            {!leftOut && <LayoutPicker name={name} entry={entry} pictures={pictures} onPick={(layout) => actions.edit(key, { layout }, null)} />}
+            <IconButton icon="chevron-up" label={`Move up: ${name}`} title="Move up · Alt+↑" size="sm" disabled={index === 0} onClick={() => actions.move(key, -1)} />
+            <IconButton icon="chevron-down" label={`Move down: ${name}`} title="Move down · Alt+↓" size="sm" disabled={last} onClick={() => actions.move(key, 1)} />
+            {!leftOut && (
+              <>
+                <IconButton icon="split" label={`Split ${name} at the cursor`} title="Split: the line with the cursor starts the next slide · Ctrl+Enter" size="sm" disabled={!splits} onClick={() => actions.split(key, at.current)} />
+                <IconButton icon="stack" label={`Merge ${name} with the next slide`} title="Merge with the next slide · M on the picture" size="sm" disabled={last} onClick={() => actions.merge(key)} />
+              </>
+            )}
+            <IconButton icon={leftOut ? "eye" : "eye-off"} label={leftOut ? `Put back: ${name}` : `Leave out: ${name}`} title={`${leftOut ? "Put back" : "Leave out"} · X on the picture`} size="sm" onClick={() => actions.leaveOut(key, !leftOut)} />
+          </span>
         </div>
-      )}
+        {leftOut ? (
+          <p className="text-12 text-muted">Left out: no slide is made of this one.</p>
+        ) : (
+          <>
+            <div data-field="point">
+              <Line
+                className="is-point"
+                label={`Point of slide ${index + 1}`}
+                placeholder="The point, in one sentence"
+                value={entry.point ?? ""}
+                onChange={(point) => actions.edit(key, { point }, "point")}
+                onEnter={() => void enter("evidence")}
+                onLeave={(by) => enter(by < 0 ? "title" : "evidence")}
+              />
+            </div>
+            <div data-field="evidence">
+              <WordsEditor
+                blocks={entry.evidence}
+                label={`Evidence of slide ${index + 1}`}
+                placeholder="Add a line"
+                onAt={(line) => {
+                  at.current = line;
+                }}
+                onAbove={() => enter("point")}
+                onChange={(evidence, typed) => actions.edit(key, { evidence }, typed === null ? null : `evidence ${typed}`)}
+              />
+            </div>
+            <div className="sb-foot">
+              <button type="button" className="sb-notes" aria-expanded={notesOpen} aria-label={`Notes of slide ${index + 1}`} onClick={() => setNotesOpen(!notesOpen)}>
+                <Icon name="chevron" className={`size-3 ${notesOpen ? "rotate-90" : ""}`} />
+                {notes.length > 0 ? "What you say" : "Add what you say"}
+              </button>
+              <span className="min-w-0 truncate" title={source}>
+                {source ? `From ${source}` : "Not from the page"}
+              </span>
+            </div>
+            {notesOpen && (
+              <div data-field="notes" className="sb-said">
+                <WordsEditor blocks={notes} first="words" label={`Notes of slide ${index + 1}`} placeholder="What you say on this slide" onChange={(blocks, typed) => actions.edit(key, { notes: blocks.join("\n\n") }, typed === null ? null : `notes ${typed}`)} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </li>
   );
-}
+});

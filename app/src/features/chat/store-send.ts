@@ -2,6 +2,7 @@
 // model works is queued by the backend and waits for the next step; one sent
 // when it is idle starts a turn, the question and its answer shown at once.
 
+import { blocksField } from "../widgets/ask/live-blocks";
 import { useWorkspace } from "../workspace/store";
 import { allowed, capabilitiesOf, pruned } from "./capabilities";
 import { chatModelFor, keepModel, learnedEffort, savedSettings } from "./prefs";
@@ -89,6 +90,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           ...(settings ? { settings } : {}),
           ...(excerpts.length ? { excerpts } : {}),
           ...(thread.direct ? { writes: "direct" as const } : {}),
+          ...blocksField(),
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
         });
         if (turn.queued) {

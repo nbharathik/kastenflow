@@ -43,13 +43,13 @@ export class PageError extends Error {}
 const SIZE_LIMIT = 40;
 
 /** A page as the host reads it now, with the Markdown cut down to the page's body. */
-export async function readBody(host: SlidesHost, path: string): Promise<(HostPageText & { body: string }) | undefined> {
+export async function readBody(host: Pick<SlidesHost, "readPage">, path: string): Promise<(HostPageText & { body: string }) | undefined> {
   const text = await host.readPage?.(path);
   return text ? { ...text, body: pageBody(text.markdown) } : undefined;
 }
 
 /** The words of one section of a page (found by its heading, as written or without marks), or of the whole page when none is named. */
-export async function readPart(host: SlidesHost, path: string, section: string | null | undefined): Promise<{ page: HostPageText; markdown: string }> {
+export async function readPart(host: Pick<SlidesHost, "readPage">, path: string, section: string | null | undefined): Promise<{ page: HostPageText; markdown: string }> {
   const page = await readBody(host, path);
   if (!page) throw new PageError("That page could not be found. It may have been moved or deleted.");
   if (!section) return { page, markdown: page.body };
@@ -76,7 +76,7 @@ export async function sectionsOf(host: SlidesHost, path: string): Promise<Sectio
 }
 
 /** The pictures a page names, by the path the page writes them with, and their size in pixels where the host knows it: so they keep their shape. */
-export async function picturesOf(host: SlidesHost, markdown: string): Promise<Record<string, [number, number]>> {
+export async function picturesOf(host: Pick<SlidesHost, "assetInfo">, markdown: string): Promise<Record<string, [number, number]>> {
   const sizes: Record<string, [number, number]> = {};
   const sources = [...new Set(pageBlocks(markdown).flatMap((block) => (block.type === "image" ? [block.src] : [])))].slice(0, SIZE_LIMIT);
   await Promise.all(

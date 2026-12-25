@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **107 tools** for notes, tags,
+The list below was taken from the tools the server registers: **109 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -38,7 +38,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 ## Few tools first
 
 Every tool an AI is sent costs words, time and money at each step, and some AI services refuse
-a long list. So an agent is sent 28 tools: enough to find, read, write and tidy notes, and two
+a long list. So an agent is sent 29 tools: enough to find, read, write and tidy notes, and two
 that reach the others.
 
 | Tool | Changes? | What it does |
@@ -201,6 +201,7 @@ have selected in the app right now.
 | --- | --- | --- |
 | `read_page_blocks` | no | A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, embed, math and more), each with an id and a hash; `heading` for one section, `whole` for the full text of long blocks. |
 | `edit_page` | yes | Changes a page by its blocks in one step: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, add an embed. Blocks that no step names keep every byte. The answer gives the changed blocks, ready for the next change, and warnings. |
+| `widget` | yes | Small live blocks in a page ([widgets](widgets.md)): `add` one (at the page's end, under a heading or after a block), `change` a setting or write it whole again, `remove` it, `list` a page's widgets, `help` (every part and setting). Adding or changing needs no read first. One that cannot be drawn is refused with the lines to fix, and nothing is written. `list` and `help` change nothing. |
 
 ## Projects, tags and structure
 
@@ -349,7 +350,8 @@ server offers them; each has its own description in the server's list.
   `search_assets`, `lint_deck`
 - **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
   elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes), `import_pptx`, and `slides_help` (the order of work)
+  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
+  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`
@@ -365,6 +367,11 @@ server offers them; each has its own description in the server's list.
   `transform_elements`, `delete_elements`, `reorder_elements`, `group_elements`,
   `ungroup_element`, `duplicate_elements`, `align_elements`, `distribute_elements`,
   `expand_composite`, `replace_all`, `set_logo`
+- **Decks made from a page:** `get_deck` says which slides are older than the page they were made
+  from, and which of its sections have no slide yet. The assistant brings the untouched ones up to date
+  and adds the new ones with one step of `update_elements`, `update_talk_slides`, which reads the page
+  itself. It cannot replace a slide you changed or take one out: you decide about those in the editor.
+  Of a page that cannot be read it is told only that it has changed or cannot be read
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
   PDF and HTML are File, Export in the editor), `trash_deck` (always waits for review)

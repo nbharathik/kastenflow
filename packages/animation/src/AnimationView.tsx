@@ -3,7 +3,7 @@
 
 import "./animation.css";
 
-import { type CSSProperties, type KeyboardEvent, type Ref, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type Ref, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { type AnimationFile, readAnimation, stillSvg } from "./file";
 import { fontCss } from "./fonts";
@@ -29,6 +29,8 @@ export interface AnimationViewProps {
   bare?: boolean;
   /** Keeps still: for a list, a print or an editor. */
   still?: boolean;
+  /** In a show: whether it stands on the screen (true) or is only got ready behind it (false). */
+  front?: boolean;
   /** Where to begin: what `snapshot()` of another view gave. */
   start?: PlayerOptions["start"];
   onState?: (state: StageState) => void;
@@ -41,7 +43,7 @@ export interface AnimationViewProps {
 }
 
 /** Whether motion is unwanted: the app's own setting first (`data-motion` on the page), then the computer's. */
-function useCalm(): boolean {
+export function useCalm(): boolean {
   const ask = (): boolean => {
     const own = typeof document === "undefined" ? undefined : document.documentElement.dataset.motion;
     return own === "off" || (own !== "on" && typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -67,7 +69,7 @@ const inColours = (file: AnimationFile, theme: AnimationTheme): string => (/<ima
 /** The still as an address for `<img>`: its colours are the page's, and nothing in it can run. */
 export const stillUrl = (file: AnimationFile, theme: AnimationTheme = LIGHT): string => address(file, inColours(file, theme));
 /** The same with its fonts in it: a picture can use none of the page's own. */
-async function stillWithFonts(file: AnimationFile, theme: AnimationTheme): Promise<string> {
+export async function stillWithFonts(file: AnimationFile, theme: AnimationTheme): Promise<string> {
   const inner = inColours(file, theme);
   const css = await fontCss(inner);
   return css ? address(file, `<style>${css}</style>${inner}`) : address(file, inner);
@@ -114,6 +116,7 @@ export function AnimationView(props: AnimationViewProps) {
       auto: now.auto,
       hold: now.show === true,
       calm: calmNow.current,
+      front: now.front,
       start: kept.current?.file === file ? kept.current.start : now.start,
       onTrust: () => latest.current.onTrust?.(),
       onEvent: (event) => latest.current.onEvent?.(event),
@@ -137,6 +140,9 @@ export function AnimationView(props: AnimationViewProps) {
     // The rest of the props is read when it is needed (`latest`).
   }, [file, look, inputs, still, show, props.trusted === false]);
   useEffect(() => stage?.setCalm(calm), [stage, calm]);
+  useLayoutEffect(() => {
+    if (props.front !== undefined) stage?.setFront(props.front);
+  }, [stage, props.front]);
   useImperativeHandle<Stage | null, Stage | null>(ref, () => stage, [stage]);
   useEffect(() => () => clearTimeout(quiet.current), []);
 
@@ -222,7 +228,7 @@ export function AnimationView(props: AnimationViewProps) {
           </button>
         )}
       </div>
-      {!bare && !still && <Row state={state} player={player} stage={stage} title={title} onFill={fill} />}
+      {!bare && !still && <AnimationRow state={state} stage={stage} title={title} onFill={fill} />}
       <span className="ka-words" aria-live="polite">
         {live && player && player.steps.length > 1 && step ? `Step ${player.step + 1} of ${player.steps.length}: ${step.name}` : ""}
       </span>
@@ -236,7 +242,10 @@ const starts = (player: PlayerState): number[] => {
   return player.steps.map((s) => (at += s.seconds) - s.seconds);
 };
 
-function Row({ state, player, stage, title, onFill }: { state: StageState; player: PlayerState | null; stage: Stage | null; title: string; onFill: () => void }) {
+/** The controls by themselves, for a place that puts them elsewhere than under the picture. Without `onFill` there is no full screen. */
+export function AnimationRow({ state, stage, title, onFill }: { state: StageState | null; stage: Stage | null; title: string; onFill?: () => void }) {
+  const player = state?.player ?? null;
+  if (!state) return <div className="ka-row" aria-hidden="true" />;
   if (state.phase === "failed" && player?.fault) {
     const { message, line } = player.fault;
     return (
@@ -311,9 +320,11 @@ function Row({ state, player, stage, title, onFill }: { state: StageState; playe
           {step + 1} of {steps.length}
         </span>
       )}
-      <button type="button" onClick={onFill} aria-label="Full screen" title="Full screen">
-        <Icon name="full" />
-      </button>
+      {onFill && (
+        <button type="button" onClick={onFill} aria-label="Full screen" title="Full screen">
+          <Icon name="full" />
+        </button>
+      )}
     </div>
   );
 }

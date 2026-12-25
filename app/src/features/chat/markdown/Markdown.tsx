@@ -8,6 +8,7 @@ import "./markdown.css";
 
 import { Fragment, memo, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 
+import { isWidget, LiveFence } from "../../widgets/ask/LiveFence";
 import { howFrom, type OpenHow } from "../../workspace/store";
 import type { Block, SourcedBlock } from "./blocks";
 import { CodeBlock } from "./CodeBlock";
@@ -66,8 +67,10 @@ function BlockView({ block, open }: { block: Block; open: OpenTitle }): ReactNod
       const Tag = `h${Math.min(6, block.level + 2)}` as "h3";
       return <Tag className={`kasten-md-h${Math.min(block.level, 4)}`}>{inlines(parseInline(block.text), open)}</Tag>;
     }
-    case "code":
-      return <CodeBlock lang={block.lang} text={block.text} />;
+    case "code": {
+      const code = <CodeBlock lang={block.lang} text={block.text} />;
+      return isWidget(block.lang) ? <LiveFence text={block.text} src={"src" in block ? (block as SourcedBlock).src : undefined} code={code} /> : code;
+    }
     case "math":
       return <MathView tex={block.text} display block />;
     case "rule":
@@ -121,6 +124,11 @@ function BlockView({ block, open }: { block: Block; open: OpenTitle }): ReactNod
         </div>
       );
   }
+}
+
+/** One line of text with its bold, code and links, for a place that has no blocks. */
+export function InlineMarkdown({ text, onOpenTitle }: Props) {
+  return inlines(parseInline(text), onOpenTitle);
 }
 
 function inlines(nodes: Inline[], open: OpenTitle): ReactNode[] {

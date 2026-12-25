@@ -5,7 +5,7 @@ import type { Formula } from "./tex";
 import type { AnimationTheme } from "./theme";
 
 /** A step of the program as it was built. */
-export interface Step extends Omit<StepInfo, "at"> {
+export interface Step extends Omit<StepInfo, "at" | "auto"> {
   loop: boolean;
   /** Whether it goes on with the next by itself. */
   auto: boolean;
@@ -127,7 +127,8 @@ export interface Player {
   next(): boolean;
   /** The end of the step before, or false when this is the first. */
   back(): boolean;
-  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean }): void;
+  /** `keep`: what a click set off goes on (a small correction of the clock, and no other moment of the story). */
+  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean; keep?: boolean }): void;
   setHold(hold: boolean): void;
   setLoop(loop: boolean): void;
   /** Does what was done in another window. */
