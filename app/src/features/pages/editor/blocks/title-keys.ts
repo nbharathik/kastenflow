@@ -31,7 +31,8 @@ export const enterInTitle: Command = (state, dispatch, view) => {
   if (!at) return false;
   if (!dispatch) return true;
   const { title, block, body, offset } = at;
-  if (view) foldAt(at.pos, view)?.set(true);
+  const fold = view && foldAt(at.pos, view);
+  if (fold && !fold.isOpen) fold.flip();
   const rest = title.content.cut(offset);
   const tr = state.tr;
   // An empty first line is already the line to write on.

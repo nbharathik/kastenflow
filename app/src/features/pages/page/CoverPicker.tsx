@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { COVERS } from "./covers";
 import { Popup } from "./Popup";
+import { Words } from "../../../ui/Words";
 
 interface CoverPickerProps {
   onPick: (cover: string) => void;
@@ -34,7 +35,7 @@ export function CoverPicker({ onPick, onRemove, onClose, onUpload }: CoverPicker
           <>
             <input ref={input} type="file" accept="image/*" hidden aria-label="Picture for the cover" onChange={(e) => void upload(e.target.files?.[0])} />
             <button type="button" className="kasten-popup-button" disabled={busy} onClick={() => input.current?.click()}>
-              {busy ? "Uploading…" : "Upload a picture"}
+              <Words room="Upload a picture">{busy ? "Uploading…" : "Upload a picture"}</Words>
             </button>
           </>
         )}

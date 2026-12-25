@@ -2,7 +2,7 @@
 // wasm-bindgen. The editor imports it as @kasten-slides/wasm.
 //
 //   node scripts/build-wasm.mjs               build
-//   node scripts/build-wasm.mjs --if-stale    build only if the build is missing, made from other Rust, or lacks something the editor imports
+//   node scripts/build-wasm.mjs --if-stale    build only if the build is missing, made from other Rust, or lacks something the editor asks for
 //   node scripts/build-wasm.mjs --install     install the wasm-bindgen command first, if it is missing
 //
 // `pkg` is not in git: everyone builds it, and it goes out of date whenever the
@@ -27,7 +27,7 @@ const OUTPUT_WASM = `${OUT}/slides_wasm_bg.wasm`;
 const GLUE = `${OUT}/slides_wasm.js`;
 /** Written after a build: a fingerprint of the Rust it was made from. */
 const STAMP = `${OUT}/.source-hash`;
-/** Where the editor's code imports the glue: every name it takes from there must be in the build. */
+/** Where the editor's code asks the glue: every name it asks for must be in the build. */
 const CALLERS = "packages/slides-wasm/ts";
 /** What the WebAssembly is made from: slides-wasm and the crates it uses. */
 const INPUTS = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/slides-core", "crates/slides-pptx", "packages/slides-wasm/Cargo.toml", "packages/slides-wasm/src"];
@@ -77,23 +77,15 @@ export function exportedNames(glue) {
   return names;
 }
 
-/** The names a TypeScript file takes from the glue (types are left out: they are gone when it runs). */
-export function importedNames(source) {
-  const names = new Set();
-  for (const match of source.matchAll(/import\s+([\w\s,{}$]*?)\s*from\s*["'](?:\.\.\/)+pkg\/slides_wasm\.js["']/g)) {
-    const clause = match[1].trim();
-    if (/^type\s/.test(clause)) continue;
-    const braces = clause.match(/\{([^}]*)\}/);
-    if (clause.replace(/\{[^}]*\}/, "").replace(/,/g, "").trim()) names.add("default");
-    for (const part of braces?.[1].split(",") ?? []) {
-      const item = part.trim();
-      if (item && !/^type\s/.test(item)) names.add(item.split(/\s+as\s+/)[0].trim());
-    }
-  }
+/** The names a TypeScript file asks the glue for: `glue.name`, and `default` where the glue itself is loaded (packages/slides-wasm/ts/glue.ts). */
+export function askedNames(source) {
+  const names = new Set([...source.matchAll(/(?<![\w$.])glue\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]));
+  names.delete("ts");
+  if (/import\(["'](?:\.\.\/)+pkg\/slides_wasm\.js["']\)/.test(source)) names.add("default");
   return [...names];
 }
 
-/** What the editor's code imports from the glue and the build at `base` does not export. */
+/** What the editor's code asks the glue for and the build at `base` does not export. */
 export function missingExports(base) {
   let glue;
   try {
@@ -109,7 +101,7 @@ export function missingExports(base) {
   } catch {
     // No callers, nothing is wanted.
   }
-  for (const name of files) for (const wantedName of importedNames(readFileSync(join(base, CALLERS, name), "utf8"))) wanted.add(wantedName);
+  for (const name of files) for (const wantedName of askedNames(readFileSync(join(base, CALLERS, name), "utf8"))) wanted.add(wantedName);
   return [...wanted].filter((name) => !have.has(name)).sort();
 }
 
@@ -125,11 +117,11 @@ export function staleReason(base) {
   if (stamp === null) return "it was built without a record of the Rust behind it";
   if (stamp !== sourceHash(base)) return "the Rust behind it has changed";
   const missing = missingExports(base);
-  if (missing.length > 0) return `it does not export ${missing.join(", ")}, which the editor imports`;
+  if (missing.length > 0) return `it does not export ${missing.join(", ")}, which the editor asks for`;
   return null;
 }
 
-/** Whether the build in `pkg` is missing, made from other Rust, or lacks something the editor imports. */
+/** Whether the build in `pkg` is missing, made from other Rust, or lacks something the editor asks for. */
 export function isStale(base) {
   return staleReason(base) !== null;
 }
@@ -164,11 +156,11 @@ function main() {
   run("cargo", ["build", "-p", "slides-wasm", "--target", "wasm32-unknown-unknown", "--release", "--locked"]);
   run("wasm-bindgen", ["target/wasm32-unknown-unknown/release/slides_wasm.wasm", "--target", "web", "--out-dir", OUT, "--out-name", "slides_wasm"]);
   writeFileSync(join(root, STAMP), `${fingerprint}\n`);
-  // Rust and the editor's code must agree: a name the editor imports and the Rust does not export
+  // Rust and the editor's code must agree: a name the editor asks for and the Rust does not export
   // is a mistake in the sources, and no rebuild fixes it.
   const missing = missingExports(root);
   if (missing.length > 0) {
-    console.error(`build-wasm: the build does not export ${missing.join(", ")}, which packages/slides-wasm/ts imports. Export it from packages/slides-wasm/src or stop importing it.`);
+    console.error(`build-wasm: the build does not export ${missing.join(", ")}, which packages/slides-wasm/ts asks for. Export it from packages/slides-wasm/src or stop asking for it.`);
     process.exit(1);
   }
 }

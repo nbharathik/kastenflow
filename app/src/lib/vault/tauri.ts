@@ -249,7 +249,7 @@ export function tauriVault(label: string): VaultClient {
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
     happened: (ask) => invoke<Happened>("happened", { since: ask.since, to: ask.to ?? null, project: ask.project ?? null }),
-    undoSession: (session) => invoke<Undone>("undo_session", { session }),
+    undoSession: (session, chat) => invoke<Undone>("undo_session", chat ? { session, chat } : { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
     cancelImport: () => invoke("cancel_import"),

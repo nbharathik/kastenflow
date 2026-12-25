@@ -23,6 +23,8 @@ export interface SourcePage {
   title: string;
   icon: string | null;
   cover: string | null;
+  /** The code of the language it says it is written in. */
+  language?: string | null;
   /** The path of the page it is a sub-page of, when that one goes out too. */
   parent: string | null;
   /** Its folder on the site: "" for the first page, else one plain name. It stays the same when the title changes. */

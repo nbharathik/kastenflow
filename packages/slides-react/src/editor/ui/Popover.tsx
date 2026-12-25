@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, createContext, useContext, useEffec
 import { createPortal } from "react-dom";
 
 import { editorOf, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
+import { fastMs, leaveCopy } from "../motion.ts";
 import { holdCover } from "./covers.ts";
 import { popoverLayer, wearLookOf } from "./popover-layer.ts";
 import "./menu.css";
@@ -107,7 +108,9 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
     if (mark.current && ref.current) boxes.set(mark.current, ref.current);
     if (scope.current) wearLookOf(scope.current, mark.current?.parentElement ?? null);
     stack.push(open);
+    const drawn = scope.current;
     return () => {
+      if (drawn) leaveCopy(drawn, popoverLayer(), { seen: ".ks-popover", ms: fastMs(drawn) });
       const at = stack.indexOf(open);
       if (at >= 0) stack.splice(at, 1);
     };

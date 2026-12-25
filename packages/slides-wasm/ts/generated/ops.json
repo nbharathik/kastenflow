@@ -13076,6 +13076,13 @@
               "items": {
                 "$ref": "#/$defs/DeckFont"
               }
+            },
+            "language": {
+              "description": "The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -53941,6 +53948,30 @@
           "required": [
             "family",
             "src"
+          ]
+        }
+      }
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "null",
+      "type": "null"
+    }
+  },
+  {
+    "name": "set_deck_language",
+    "about": "Say which language the deck is written in, by its code (`da`, `pt-BR`), so that it is read out and spelled in it; no language takes it off.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "SetDeckLanguage",
+      "description": "Says which language the deck is written in.",
+      "type": "object",
+      "properties": {
+        "language": {
+          "description": "The language's code, such as `da` or `pt-BR`; null or left out says nothing about it.",
+          "type": [
+            "string",
+            "null"
           ]
         }
       }

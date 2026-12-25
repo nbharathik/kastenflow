@@ -287,6 +287,45 @@ impl Comments {
         Ok((read_back(item, id)?, changed))
     }
 
+    /// Puts the comments of `other` after these, each at the place `at` gives
+    /// it and with every key it had. One whose id is taken here gets a `fresh`
+    /// one. Returns how many there were.
+    pub fn take_in(
+        &mut self,
+        other: &Comments,
+        at: impl Fn(&Anchor) -> Anchor,
+        mut fresh: impl FnMut() -> String,
+    ) -> Result<usize> {
+        let items = other.doc.items();
+        if self.doc.items().len() + items.len() > MAX_COMMENTS {
+            return Err(Error::Invalid(format!(
+                "Together these pages have more than {MAX_COMMENTS} comments, the most one page keeps"
+            )));
+        }
+        for item in items {
+            let mut item = item.clone();
+            if let Some(entry) = item.as_object_mut() {
+                let old = entry
+                    .get("anchor")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let anchor = anchor_value(&at(&anchor_of(entry)), old);
+                entry.insert("anchor".to_owned(), anchor);
+                let taken = string(entry, "id").is_some_and(|id| {
+                    let here = self.doc.items().iter().filter_map(Value::as_object);
+                    here.filter_map(|c| string(c, "id"))
+                        .any(|known| known == id)
+                });
+                if taken {
+                    entry.insert("id".to_owned(), fresh().into());
+                }
+            }
+            self.doc.items_mut().push(item);
+        }
+        Ok(items.len())
+    }
+
     /// Gives comment `id` another place. Returns the comment and whether
     /// anything changed.
     pub fn reanchor(&mut self, id: &str, anchor: &Anchor) -> Result<(Comment, bool)> {
