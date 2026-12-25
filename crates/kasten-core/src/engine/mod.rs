@@ -99,6 +99,7 @@ mod live_config;
 mod marks;
 mod math_macros;
 mod ops;
+mod own_work;
 mod packing;
 mod page_edit;
 mod parity;
@@ -158,6 +159,7 @@ mod stage;
 mod studio;
 mod studio_agent;
 pub use studio::{NewStudio, StudioInfo};
+mod standing;
 mod state;
 mod structure;
 mod structure_agent;
@@ -243,6 +245,7 @@ pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
+pub use standing::StandingSaved;
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use thoughts::KeptThought;
@@ -309,6 +312,9 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// The newest thing the person changed in each project, and the commit
+    /// that was read at (engine/own_work.rs).
+    kept_own_work: Mutex<Option<own_work::KeptOwn>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -403,6 +409,7 @@ impl Kasten {
             walk_memo: walk_memo::WalkMemo::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            kept_own_work: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();

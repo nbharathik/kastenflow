@@ -36,7 +36,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Starts a new project, empty or from a setup (research, writing or presentation) with its pages and whiteboard. An existing project is never touched: the new one takes the next free name. A setup that adds tag schemas waits for review."
+        description = "Starts a new project, empty or from a setup (list_setups names them) with its pages. An existing project is never touched: the new one takes the next free name. A setup that adds tag schemas waits for review."
     )]
     async fn create_project(
         &self,
@@ -68,7 +68,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets a project's status, health, next action and review days. Every value is checked first and a bad one changes nothing. This is the only way to change them: update_props refuses those keys on a project page."
+        description = "Sets a project's status, health, next action and review days, or proposes how it stands in one sentence (`standing`), which waits for the user. Every value is checked first and a bad one changes nothing. This is the only way to change them: update_props refuses those keys on a project page."
     )]
     async fn set_project_state(
         &self,

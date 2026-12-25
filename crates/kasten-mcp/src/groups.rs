@@ -291,7 +291,7 @@ pub(crate) fn guide(group: &Group, diagrams: bool, latex: bool) -> String {
         ),
         "latex" => crate::latex_instructions::LATEX.to_owned(),
         "smart" => crate::smart_instructions::SMART.to_owned(),
-        "projects" => "Set a project's status, health, next action and review days with `set_project_state`; `update_props` refuses them. A Studio is a project whose page you write whole as html, css and js: call `studio` with kind `help` first.".to_owned(),
+        "projects" => "Set a project's status, health, next action and review days with `set_project_state`, or propose how it stands with its `standing`; `update_props` refuses them. A Studio is a project whose page you write whole as html, css and js: call `studio` with kind `help` first.".to_owned(),
         "boards" => "`read_board` with kind `help` says how to lay a board out. Make cards with `create_note`, put them on with `add_to_board`, link them with `connect`, and change the rest with the steps of `board_edit`.".to_owned(),
         _ => String::new(),
     }

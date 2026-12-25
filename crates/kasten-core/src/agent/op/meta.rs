@@ -52,6 +52,7 @@ impl AgentOp {
             AgentOp::ReorderChildren { .. } => "reorder_children",
             AgentOp::CreateProject { .. } => "create_project",
             AgentOp::SetProjectState { .. } => "set_project_state",
+            AgentOp::ProjectStanding { .. } => "project_standing",
             AgentOp::SetTagViews { .. } => "set_tag_views",
             AgentOp::RenameTag { .. } => "rename_tag",
             AgentOp::SetViewOrder { .. } => "set_view_order",
@@ -95,6 +96,7 @@ impl AgentOp {
             | AgentOp::EditPage { path, .. }
             | AgentOp::SetParent { path, .. }
             | AgentOp::SetProjectState { path, .. }
+            | AgentOp::ProjectStanding { path, .. }
             | AgentOp::ReorderChildren { parent: path, .. }
             | AgentOp::DuplicateNote { path }
             | AgentOp::SetNoteMeta { path, .. }
@@ -228,6 +230,7 @@ impl AgentOp {
             AgentOp::SetProjectState { state, .. } => {
                 serde_json::to_string(state).map_or(0, |s| s.len())
             }
+            AgentOp::ProjectStanding { standing, .. } => standing.text.len(),
             AgentOp::SetTagViews { tag, views } => {
                 tag.len() + serde_json::to_string(views).map_or(0, |v| v.len())
             }

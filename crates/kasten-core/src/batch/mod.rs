@@ -44,6 +44,7 @@ pub const BATCHABLE: &[&str] = &[
     "set_note_meta",
     "set_task",
     "set_project_state",
+    "project_standing",
     "add_comment",
     "resolve_comment",
     // Only the schema of a tag that has none yet (engine/batch_person.rs).

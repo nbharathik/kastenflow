@@ -83,6 +83,7 @@ mod slug;
 pub mod smart;
 pub mod sources;
 mod sqlite_file;
+mod standing;
 pub mod structure;
 pub mod studio;
 mod survey;
@@ -112,10 +113,9 @@ pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
-pub use engine::tag_props;
 pub use engine::UndonePage;
+pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
-pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
     BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
@@ -123,6 +123,7 @@ pub use engine::{
     Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
     computer_name, kits,
 };
+pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
@@ -139,7 +140,7 @@ pub use engine::{
 };
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
-    ProjectSummary, TaskCounts,
+    ProjectSummary, StandingSaved, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
@@ -165,6 +166,7 @@ pub use replace::{FindSpec, MatchSample};
 pub use search::{Backlink, DayMention, Hit};
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
+pub use standing::{MAX_SENTENCE, STATES as STANDING_STATES, Standing, StandingInput};
 pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};

@@ -199,6 +199,8 @@ mod paths;
 mod placing_rollback;
 mod plugin_state;
 mod project_journal;
+mod project_pause;
+mod project_standing;
 mod project_summaries;
 mod project_updates;
 mod projects;

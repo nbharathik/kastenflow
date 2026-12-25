@@ -12,6 +12,7 @@ use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
 use crate::pages::PageStep;
+use crate::standing::StandingInput;
 
 mod meta;
 #[cfg(test)]
@@ -477,6 +478,15 @@ pub enum AgentOp {
         /// The project page's path, `projects/<name>/_project.md`.
         path: String,
         state: ProjectState,
+    },
+    /// How a project stands, in one sentence: a line under "Updates" on its
+    /// page, and its health to match.
+    ProjectStanding {
+        /// The project page's path, `projects/<name>/_project.md`.
+        path: String,
+        standing: StandingInput,
+        /// The day it is said on, `YYYY-MM-DD`.
+        day: String,
     },
     /// The views a tag's database shows, replacing the ones it showed before.
     SetTagViews {

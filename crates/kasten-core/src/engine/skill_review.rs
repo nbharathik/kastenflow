@@ -102,6 +102,7 @@ impl Kasten {
             | AgentOp::EditPage { path, .. }
             | AgentOp::SetNoteMeta { path, .. }
             | AgentOp::SetProjectState { path, .. }
+            | AgentOp::ProjectStanding { path, .. }
             | AgentOp::SetTask { path, .. }
             | AgentOp::DuplicateNote { path }
             | AgentOp::Rename { path, .. }

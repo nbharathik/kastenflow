@@ -110,9 +110,13 @@ export function opWords(op: AgentOp): string {
       return `Save the project as the setup ${quote(op.title)}`;
     case "set_project_state": {
       const state = (op.state as Record<string, unknown> | undefined) ?? {};
-      const names: Record<string, string> = { status: "status", health: "health", nextAction: "next action", next_action: "next action", reviewed: "review day", lastReview: "review day", reviewAfter: "next review", review_after: "next review" };
+      const names: Record<string, string> = { status: "status", health: "health", nextAction: "next action", next_action: "next action", reviewed: "review day", lastReview: "review day", reviewAfter: "next review", review_after: "next review", pausedUntil: "day to come back", pausedFor: "reason for the pause" };
       const keys = Object.keys(state).map((k) => names[k] ?? k);
       return keys.length ? `Set the project's ${joinAnd([...new Set(keys)])}` : "Change the project's state";
+    }
+    case "project_standing": {
+      const said = (op.standing as Record<string, unknown> | undefined) ?? {};
+      return `Say how the project stands: ${String(said.state ?? "")}`;
     }
     case "set_tag_views":
       return `Change the views of #${String(op.tag ?? "").replace(/^#/, "")}`;

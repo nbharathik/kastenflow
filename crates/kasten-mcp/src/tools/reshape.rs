@@ -164,8 +164,11 @@ pub(crate) fn project_outline(k: &Kasten, a: ProjectOutlineArgs) -> Result<Value
         for (key, value) in [
             ("summary", json!(p.summary)),
             ("health", json!(p.health)),
+            ("standing", as_json(&p.standing)?),
             ("next_action", as_json(&p.next_action)?),
             ("review_after", json!(p.review_after)),
+            ("paused_until", json!(p.paused_until)),
+            ("paused_for", json!(p.paused_for)),
         ] {
             if !value.is_null() {
                 out[key] = value;
