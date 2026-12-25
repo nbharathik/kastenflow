@@ -376,8 +376,10 @@ pub(super) fn capture(shared: &Shared, clip: Option<&str>, body: &[u8], keep: Ke
         Seen::New => {}
         Seen::Kept(answer) => return Reply::ok(answer),
         Seen::Now => {
+            // Said of this clip alone: "too many requests" would have the
+            // browser hold back the clips after it as well.
             return Reply::no(
-                StatusCode::TOO_MANY_REQUESTS,
+                StatusCode::CONFLICT,
                 "KastenFlow is still keeping that. Try again in a minute",
             );
         }
