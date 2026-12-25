@@ -11,10 +11,14 @@ import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { useListKeys } from "../../ui/useListKeys";
 import { Menu } from "../../shell/Menu";
+import { PageRowMenu, type RowMenuAt } from "../tags/views/list/PageRowMenu";
+import { titleOf } from "../workspace/names";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { inTrash } from "../workspace/undo";
 import { PagesBar, type MoreAction } from "../pick/PagesBar";
+import { usePageActions } from "../pick/use-page-actions";
 import { addToAiContext, peekNote } from "./actions";
 import { BoardDialog } from "./BoardDialog";
 import { describeDisplay, describeWhen } from "./describe";
@@ -25,7 +29,7 @@ import { usePins } from "./pins";
 import { movePosition, recallPosition, rememberPosition } from "./positions";
 import { PreviewPane } from "./PreviewPane";
 import { openCollection } from "./requests";
-import { DEFAULT_COLUMNS, ResultGallery, ResultList, ResultTable, type RowsProps } from "./ResultRows";
+import { DEFAULT_COLUMNS, ResultGallery, ResultList, ResultTable } from "./ResultRows";
 import { useCollectionRun } from "./use-run";
 
 type Dialog = "edit" | "rename" | "trash" | "pin" | "board" | null;
@@ -42,10 +46,10 @@ export function CollectionPane({ collection }: { collection: Collection }) {
   const { run, error, schemas, loading } = useCollectionRun(collection);
   const start = useMemo(() => recallPosition(collection.path), [collection.path]);
   const [active, setActive] = useState<string | null>(start.active);
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const [checked, setChecked] = useState<readonly string[]>([]);
+  const [menuAt, setMenuAt] = useState<RowMenuAt | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [preview, setPreview] = useState(true);
-  const anchor = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
   const homePinned = usePins((s) => s.pins.home.includes(collection.path));
@@ -55,7 +59,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
   const columns = collection.display?.columns ?? [...DEFAULT_COLUMNS];
   const kind = collection.display?.type ?? "table";
   const note = notes.find((n) => n.path === active) ?? null;
-  const picked = notes.filter((n) => checked.has(n.path));
+  const picked = notes.filter((n) => checked.includes(n.path));
 
   // Where the list was scrolled comes back once the notes are there.
   useEffect(() => {
@@ -72,26 +76,35 @@ export function CollectionPane({ collection }: { collection: Collection }) {
     },
     [collection.path],
   );
-  const check = useCallback(
-    (path: string, event: { shiftKey: boolean }) => {
-      setChecked((was) => {
-        const next = new Set(was);
-        const from = anchor.current ? notes.findIndex((n) => n.path === anchor.current) : -1;
-        const to = notes.findIndex((n) => n.path === path);
-        if (event.shiftKey && from >= 0 && to >= 0) {
-          for (const n of notes.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(n.path);
-        } else if (!next.delete(path)) next.add(path);
-        return next;
-      });
-      anchor.current = path;
+  // The preview is what is open beside this list: Space shows and closes it, and it follows the arrows.
+  const paths = useMemo(() => notes.map((n) => n.path), [notes]);
+  const asked = usePageActions();
+  const keys = useListKeys({
+    rows: paths,
+    main: kind !== "gallery",
+    pickable: true,
+    picked: checked,
+    onPicked: setChecked,
+    peek: preview && note ? note.path : null,
+    onPeek: (path) => (path === null ? setPreview(false) : activate(path)),
+    // A click previews; Enter, and a click with a key, open the page.
+    onOpen: (path, event) => {
+      const how = howFrom(event);
+      if (how === "here" && !("key" in event)) activate(path);
+      else useWorkspace.getState().openPath(path, how);
     },
-    [notes],
-  );
-  const open = useCallback((path: string, event: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }) => {
-    useWorkspace.getState().openPath(path, howFrom(event));
-  }, []);
-
-  const rows: RowsProps = { notes, columns, defs, active, checked, onActivate: activate, onOpen: open, onCheck: check };
+    actions: asked.actions,
+    onMenu: (path, at) => setMenuAt({ paths: keys.state.picked.has(path) ? keys.subjects() : [path], ...at }),
+    textOf: (path) => {
+      const found = notes.find((n) => n.path === path);
+      return found ? titleOf(found) : "";
+    },
+  });
+  // Back in a collection, the keys go on from the note that was selected.
+  useEffect(() => {
+    if (run && start.active !== null && keys.state.current === null && keys.shape.at.has(start.active)) keys.adopt({ current: start.active });
+  }, [run, start.active, keys]);
+  const rows = { notes, columns, defs };
 
   const rename = async (name: string) => {
     const client = useWorkspace.getState().client;
@@ -186,17 +199,20 @@ export function CollectionPane({ collection }: { collection: Collection }) {
               ) : kind === "gallery" ? (
                 <ResultGallery {...rows} />
               ) : kind === "list" ? (
-                <ResultList {...rows} />
+                <ResultList {...rows} keys={keys} />
               ) : (
-                <ResultTable {...rows} />
+                <ResultTable {...rows} keys={keys} />
               )}
             </>
           )}
+          {menuAt && <PageRowMenu at={menuAt} asked={asked} onClose={() => setMenuAt(null)} />}
           <PagesBar
+            keys={keys}
+            asked={asked}
             rows={picked}
             total={notes.length}
-            onPickAll={() => setChecked(new Set(notes.map((n) => n.path)))}
-            onClear={() => setChecked(new Set())}
+            onPickAll={() => setChecked(paths)}
+            onClear={() => setChecked([])}
             more={MORE}
           />
         </div>
@@ -205,7 +221,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
             note={note}
             onClose={() => setPreview(false)}
             onBoard={() => {
-              setChecked(new Set([note.path]));
+              setChecked([note.path]);
               setDialog("board");
             }}
           />
@@ -215,7 +231,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
       {dialog === "edit" && <EditCollectionDialog collection={collection} onClose={() => setDialog(null)} onSaved={() => {}} />}
       {dialog === "rename" && <RenameDialog name={collection.name} onRename={rename} onClose={() => setDialog(null)} />}
       {dialog === "pin" && <PinDialog path={collection.path} onClose={() => setDialog(null)} />}
-      {dialog === "board" && <BoardDialog notes={picked.length > 0 ? picked : note ? [note] : []} onClose={() => setDialog(null)} onDone={() => setChecked(new Set())} />}
+      {dialog === "board" && <BoardDialog notes={picked.length > 0 ? picked : note ? [note] : []} onClose={() => setDialog(null)} onDone={() => setChecked([])} />}
       {dialog === "trash" && (
         <ConfirmDialog title="Move this collection to the trash?" confirm="Move to trash" onConfirm={() => void trash()} onClose={() => setDialog(null)}>
           <p>“{collection.name}” only remembers a search. Your notes are not touched, and you can bring the collection back from the trash.</p>

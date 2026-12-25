@@ -189,20 +189,13 @@
   flex-direction: column;
   gap: 2px;
 
-  & button {
+  & > li {
     display: flex;
     align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 9px 12px;
+    padding: 0 12px 0 0;
     border-radius: var(--radius-xl);
-    text-align: left;
     font-size: var(--text-14);
     transition: background-color var(--motion-fast);
-
-    &:hover {
-      background: var(--color-hover);
-    }
   }
 }
 

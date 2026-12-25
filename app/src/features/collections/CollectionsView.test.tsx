@@ -45,7 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const table = () => screen.findByRole("table", { name: "What the collection found" });
+const table = () => screen.findByRole("grid", { name: "What the collection found" });
 
 describe("the collections place", () => {
   it("lists the collections, opens the first and finds its notes again", async () => {
@@ -69,11 +69,11 @@ describe("the collections place", () => {
     render(<CollectionsView />);
     const rows = within(await table());
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
-    fireEvent.click(rows.getByRole("button", { name: "Alpha" }));
+    fireEvent.click(rows.getByText("Alpha"));
     const preview = within(screen.getByRole("complementary", { name: "Preview" }));
     expect(preview.getByRole("heading", { name: "Alpha" })).toBeTruthy();
     expect(preview.getByText("Alpha body.")).toBeTruthy();
-    fireEvent.click(rows.getByRole("button", { name: "Beta" }));
+    fireEvent.click(rows.getByText("Beta"));
     expect(preview.getByRole("heading", { name: "Beta" })).toBeTruthy();
     // The list is still there to carry on from; Open leaves it.
     expect(rows.getByText("Alpha")).toBeTruthy();
@@ -83,15 +83,26 @@ describe("the collections place", () => {
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
   });
 
-  it("moves the preview with the arrow keys and ticks with Space", async () => {
+  it("moves the preview with the arrow keys; Space closes and shows it, X picks", async () => {
     await setup();
     render(<CollectionsView />);
     const list = await table();
-    fireEvent.click(within(list).getByRole("button", { name: "Alpha" }));
+    const heading = (name: string) => within(screen.getByRole("complementary", { name: "Preview" })).getByRole("heading", { name });
+    fireEvent.click(within(list).getByText("Alpha"));
     fireEvent.keyDown(list, { key: "ArrowDown" });
-    expect(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("heading", { name: "Beta" })).toBeTruthy();
+    await waitFor(() => expect(heading("Beta")).toBeTruthy());
     fireEvent.keyDown(list, { key: " " });
-    expect(screen.getByRole("toolbar", { name: "Picked pages" }).textContent).toContain("1 picked");
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    fireEvent.keyDown(list, { key: "ArrowUp" });
+    expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
+    fireEvent.keyUp(list, { key: " " });
+    fireEvent.keyDown(list, { key: " " });
+    await waitFor(() => expect(heading("Alpha")).toBeTruthy());
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
+    fireEvent.keyDown(list, { key: "x" });
+    expect((await screen.findByRole("toolbar", { name: "Picked pages" })).textContent).toContain("1 picked");
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(openPath).toHaveBeenCalledWith("library/a.md", "here");
   });
 
   it("offers the actions on the ticked notes", async () => {
