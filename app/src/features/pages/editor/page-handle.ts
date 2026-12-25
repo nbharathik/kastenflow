@@ -10,7 +10,7 @@ import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
 import type { Clip } from "../page/title-paste";
-import { findMatches, setQuery } from "./find/find";
+import { findMatches, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
@@ -165,7 +165,7 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     showHeading: (text, nth) => {
       const at = headingAt(view.state.doc, text, nth);
       if (at === null) return false;
-      revealPos(view, at);
+      reveal(view, at + 1);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
       (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
       view.focus();
@@ -210,7 +210,7 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
       const found = text.full.slice(range.from, range.to) === quote ? range : locate(text.full, quote);
       const at = found && positionsOf(text, found);
       if (!at) return false;
-      revealPos(view, at.from);
+      reveal(view, at.from);
       const { state } = view;
       view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at.from, at.to)).scrollIntoView());
       view.focus();
