@@ -156,7 +156,7 @@ describe("AppShell", () => {
     const input = await screen.findByRole("textbox", { name: "Quick note" });
     fireEvent.change(input, { target: { value: "Call the printer" } });
     await act(async () => fireEvent.submit(input.closest("form")!));
-    expect((await vault.list()).map((n) => n.path)).toContain("inbox/call-the-printer.md");
+    await expect.poll(async () => (await vault.list()).map((n) => n.path)).toContain("inbox/call-the-printer.md");
     expect(await screen.findByText(/Kept “Call the printer” in the Inbox/)).toBeTruthy();
   });
 

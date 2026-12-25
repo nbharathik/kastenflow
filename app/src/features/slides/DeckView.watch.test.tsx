@@ -75,7 +75,11 @@ const view = (path: string) => (
   </PaneContext.Provider>
 );
 const session = () => ({ receive: vi.fn(), flush: vi.fn(async () => {}), state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
-const hand = (s: unknown) => act(() => (last().onSession as (s: unknown, u: unknown) => void)(s, { openDock: vi.fn(), state: { fullScreen: false }, subscribe: () => () => {} }));
+const hand = async (s: unknown) => {
+  // The deck's view has done what it does as it shows an editor: with a session by then, it would write that and read the file once itself.
+  await act(async () => {});
+  await act(() => (last().onSession as (s: unknown, u: unknown) => void)(s, { openDock: vi.fn(), state: { fullScreen: false }, subscribe: () => () => {} }));
+};
 const changed = (path: string) => act(() => void [...watchers].forEach((listener) => listener([path])));
 
 describe("a deck file that changed outside", () => {
