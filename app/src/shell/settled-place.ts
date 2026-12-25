@@ -12,14 +12,21 @@ import { loadNotePage, notePageLoaded } from "../features/workspace/page/LazyNot
 import { pageFor } from "../features/workspace/page/open-page";
 import { useWorkspace } from "../features/workspace/store";
 import type { Place, Tab } from "../features/workspace/tabs";
+import { codeOf } from "./lazy-views";
+import { usedView } from "./used-views";
 
 /** How long the last view stays at most. */
 export const HOLD_MS = 200;
 
 /** Null when `place` can be drawn at once, else what settles when it can. */
-export function placeSoon({ view, path }: Place): Promise<unknown> | null {
+export function placeSoon(place: Place): Promise<unknown> | null {
+  const { view, path } = place;
   const { client } = useWorkspace.getState();
-  if (view !== "page" || !path || !client) return null;
+  if (view !== "page") {
+    const code = codeOf(place);
+    return code && !code.ready() ? code.load() : null;
+  }
+  if (!path || !client) return null;
   // Open already: a tab that was kept ready, or a page that was renamed or saved for the first time.
   if (pageFor(path)) return null;
   const soon = notePageLoaded() ? editorSoon() : loadNotePage().then(editorSoon);
@@ -48,6 +55,10 @@ export function useSettled(wanted: Tab, tabs: readonly Tab[], soonOf: (place: Pl
     soon.current = null;
     due.current = null;
   }
+  const { view } = wanted.place;
+  useEffect(() => {
+    usedView(view);
+  }, [view]);
   const waits = now ? null : (soon.current?.settles ?? null);
   useEffect(() => {
     if (!waits) return;
