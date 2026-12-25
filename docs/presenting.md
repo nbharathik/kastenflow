@@ -28,7 +28,19 @@ view.
 
 - **A show starts at once.** If a picture is missing, or a page that a slide links to
   is gone, a line at the top of the presenter view says so, where the audience does
-  not see it. To look before the talk, choose **Tools → Check before presenting…**.
+  not see it.
+- **Before the talk:** **Tools → Check before presenting…** opens the panel **Before
+  you present**. It lists what the audience would notice: text too small for the back
+  row, words that do not fit, missing pictures and descriptions, broken links, empty
+  boxes and more. It keeps up while you work, and leaves out hidden slides. Open a
+  line to see its slides. **Show** goes there, **Fix** puts right what is safe to
+  change (Undo takes it back), and **Leave it** stops listing it for this deck on
+  this computer. The panel also says about how long the talk takes, from your last
+  rehearsal or as a guess. Web addresses are tried only when you press **Look**.
+- **See it as others will:** **View → See it as** shows the slide in greyscale, with
+  red-green colour blindness, on a pale projector or from the back row. It changes
+  only what you see while you edit, never the deck, the show or an export. The label
+  above the slide turns it off.
 - **Some of the slides:** **Custom show** in the Slideshow options presents a list of
   slides that you choose.
 - **By itself:** **Move on by itself** goes on after some seconds and **Loop until
