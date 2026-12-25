@@ -1,4 +1,4 @@
-// "Your setups" in the New project dialog: the setups saved from projects are
+// "Your setups" among the setups: the setups saved from projects are
 // listed under the built-in ones, start a project the same way, and can be
 // renamed in place or deleted (to the trash, with an Undo).
 
@@ -10,7 +10,9 @@ import type { Undone, VaultClient } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
-import { NewProject } from "./NewProject";
+import { SetupDialog } from "./SetupDialog";
+
+const ROME = { folder: "rome", title: "Rome" };
 
 const BUILT_IN: SetupInfo[] = [{ id: "research", icon: "🔬", name: "Research", summary: "A reading list and questions.", files: [], tags: [] }];
 const MINE: SetupInfo = { id: "saved:trip-kit", icon: "🎓", name: "Trip kit", summary: "2 pages and 1 tag database saved from one of your projects.", files: ["pages/plan.md"], tags: ["paper"], saved: true };
@@ -55,12 +57,12 @@ const names = () => within(screen.getByRole("radiogroup", { name: "Start from" }
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-describe("Your setups in the New project dialog", () => {
+describe("Your setups among the setups", () => {
   it("lists the saved setups under the built-in ones with a heading, and the arrow keys go through all of them", async () => {
     fake();
-    render(<NewProject onClose={() => {}} />);
+    render(<SetupDialog project={ROME} onClose={() => {}} />);
     await screen.findByRole("radio", { name: /Trip kit/ });
-    expect(names()).toEqual(["Blank", "Research", "Trip kit"]);
+    expect(names()).toEqual(["Research", "Trip kit"]);
     expect(screen.getByText("Your setups")).toBeTruthy();
     const research = screen.getByRole("radio", { name: /Research/ });
     fireEvent.click(research);
@@ -72,36 +74,35 @@ describe("Your setups in the New project dialog", () => {
 
   it("shows no heading when there are none", async () => {
     fake({ listSetups: vi.fn(async () => BUILT_IN) });
-    render(<NewProject onClose={() => {}} />);
+    render(<SetupDialog project={ROME} onClose={() => {}} />);
     await screen.findByRole("radio", { name: /Research/ });
     expect(screen.queryByText("Your setups")).toBeNull();
   });
 
-  it("previews and makes a project from a saved setup like from a built-in one", async () => {
+  it("previews and adds a saved setup like from a built-in one", async () => {
     const client = fake();
     const onClose = vi.fn();
-    render(<NewProject onClose={onClose} />);
+    render(<SetupDialog project={ROME} onClose={onClose} />);
     fireEvent.click(await screen.findByRole("radio", { name: /Trip kit/ }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Project name" }), { target: { value: "Rome" } });
-    await waitFor(() => expect(client.previewSetup).toHaveBeenLastCalledWith("saved:trip-kit", { kind: "new", title: "Rome" }));
+    await waitFor(() => expect(client.previewSetup).toHaveBeenLastCalledWith("saved:trip-kit", { kind: "existing", folder: "rome" }));
     await screen.findByText(/It makes:/);
-    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to the project" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(client.applySetup).toHaveBeenCalledWith("saved:trip-kit", { kind: "new", title: "Rome" });
-    expect(toasts().at(-1)?.text).toBe("Created “Rome” from Trip kit");
+    expect(client.applySetup).toHaveBeenCalledWith("saved:trip-kit", { kind: "existing", folder: "rome" });
+    expect(toasts().at(-1)?.text).toBe("Added Trip kit to “Rome”");
   });
 
   it("renames in place: Enter keeps the name without creating anything, Escape leaves it and the dialog open", async () => {
     const client = fake();
     const onClose = vi.fn();
-    render(<NewProject onClose={onClose} />);
+    render(<SetupDialog project={ROME} onClose={onClose} />);
     fireEvent.click(await screen.findByRole("button", { name: "Rename the setup “Trip kit”" }));
     let field = screen.getByRole("textbox", { name: "New name for the setup “Trip kit”" }) as HTMLInputElement;
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "Road kit" } });
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(client.renameSetup).toHaveBeenCalledWith("saved:trip-kit", "Road kit"));
-    await waitFor(() => expect(names()).toEqual(["Blank", "Research", "Road kit"]));
+    await waitFor(() => expect(names()).toEqual(["Research", "Road kit"]));
     expect(client.applySetup).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
@@ -112,7 +113,7 @@ describe("Your setups in the New project dialog", () => {
     expect(screen.queryByRole("textbox", { name: /New name/ })).toBeNull();
     expect(client.renameSetup).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
-    expect(names()).toEqual(["Blank", "Research", "Road kit"]);
+    expect(names()).toEqual(["Research", "Road kit"]);
   });
 
   it("says why a rename was refused and keeps the old name", async () => {
@@ -121,28 +122,28 @@ describe("Your setups in the New project dialog", () => {
         throw new Error("A setup's name is some text on one line, up to 100 characters");
       }),
     });
-    render(<NewProject onClose={() => {}} />);
+    render(<SetupDialog project={ROME} onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Rename the setup “Trip kit”" }));
     const field = screen.getByRole("textbox", { name: /New name/ });
     fireEvent.change(field, { target: { value: "x".repeat(200) } });
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(toasts().at(-1)?.text).toBe("A setup's name is some text on one line, up to 100 characters"));
-    expect(names()).toEqual(["Blank", "Research", "Trip kit"]);
+    expect(names()).toEqual(["Research", "Trip kit"]);
   });
 
-  it("deletes to the trash with an Undo, and goes back to Blank when the chosen one was deleted", async () => {
+  it("deletes to the trash with an Undo, and goes back to the first when the chosen one was deleted", async () => {
     const client = fake();
-    render(<NewProject onClose={() => {}} />);
+    render(<SetupDialog project={ROME} onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("radio", { name: /Trip kit/ }));
     fireEvent.click(screen.getByRole("button", { name: "Delete the setup “Trip kit”" }));
     await waitFor(() => expect(client.trashSetup).toHaveBeenCalledWith("saved:trip-kit"));
-    await waitFor(() => expect(names()).toEqual(["Blank", "Research"]));
-    expect(screen.getByRole("radio", { name: /Blank/ }).getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(names()).toEqual(["Research"]));
+    expect(screen.getByRole("radio", { name: /Research/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText("Your setups")).toBeNull();
     expect(toasts().at(-1)?.text).toBe("Moved the setup “Trip kit” to the trash");
     toasts().at(-1)!.action!.run();
     await waitFor(() => expect(client.undoCommit).toHaveBeenCalledWith("g1"));
-    await waitFor(() => expect(names()).toEqual(["Blank", "Research", "Trip kit"]));
+    await waitFor(() => expect(names()).toEqual(["Research", "Trip kit"]));
     expect(toasts().at(-1)?.text).toBe("Brought the setup “Trip kit” back");
   });
 });

@@ -21,6 +21,9 @@ describe("opWords for the structure and parity ops", () => {
       [op("set_view_order", { tag: "#paper", view: "Table", ids: ["a", "b"] }), "Put the rows of #paper in order"],
       [op("set_view_order", { tag: "paper", view: "Table", ids: [] }), "Take the hand-made row order off #paper"],
       [op("edit_page", { path: "a.md", steps: [{}, {}] }), "Edit the page in 2 steps"],
+      [op("merge_notes", { into: "a.md", from: ["b.md", "c.md"] }), "Merge 2 notes into this one"],
+      [op("split_page", { path: "a.md", headings: ["One", "Two"] }), "Split off “One” and “Two” as sub-pages"],
+      [op("split_page", { path: "a.md", headings: [] }), "Split into sub-pages at its headings"],
       [op("edit_page", { path: "a.md", steps: [{ op: "widget", set: { value: 4 } }] }), "Change a widget on the page"],
       [op("edit_page", { path: "a.md", steps: [{ op: "insert", markdown: "```widget\nclock\n```" }] }), "Add a widget to the page"],
       [op("edit_page", { path: "a.md", steps: [{ op: "replace", markdown: "```widget\nclock\n```" }] }), "Write a widget again"],
@@ -58,6 +61,8 @@ describe("describeChange for the new commit summaries", () => {
   it("reads the to-do, saved search, reference and order commits", () => {
     expect(describeChange("task: Chores").action).toBe("Ticked or unticked a to-do");
     expect(describeChange("order: sub-pages of Guide").action).toBe("Put sub-pages in order");
+    expect(describeChange("merge: Ideas into Plan")).toMatchObject({ action: "Merged notes", subject: "Ideas into Plan" });
+    expect(describeChange("split: Plan into 3 pages").action).toBe("Split a page");
     expect(describeChange("collection: create Reading queue")).toMatchObject({ action: "Saved a search", subject: "Reading queue" });
     expect(describeChange("collection: edit Reading queue").action).toBe("Changed a saved search");
     expect(describeChange("reference: add rivera2026saved")).toMatchObject({ action: "Added a reference", subject: "rivera2026saved" });

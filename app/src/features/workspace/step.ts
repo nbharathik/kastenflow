@@ -7,15 +7,16 @@ import { canGoBack, canGoForward, currentTab } from "./tabs";
 
 export type Way = "back" | "forward";
 
-/** Whether the last thing pressed was a step. */
-let stepping = false;
-export const isStepping = () => stepping;
+/** Whether the last thing pressed was a step, and which way it went. */
+let stepping: Way | null = null;
+export const isStepping = () => stepping !== null;
+export const steppingWay = () => stepping;
 /** Something else was pressed. */
-export const endStepping = () => void (stepping = false);
+export const endStepping = () => void (stepping = null);
 
 /** Goes `steps` places back or forward at once. A peek belongs to the page it is over, so it closes as that page is left. */
 export function goSteps(way: Way, steps = 1): void {
-  stepping = true;
+  stepping = way;
   const { layout, goBack, goForward } = useWorkspace.getState();
   const can = way === "back" ? canGoBack : canGoForward;
   if (!can(layout, currentTab(layout))) return;
@@ -28,7 +29,7 @@ export function goSteps(way: Way, steps = 1): void {
 export function stepBack(): void {
   const { peek, close } = usePeek.getState();
   if (!peek) return goSteps("back");
-  stepping = true;
+  stepping = "back";
   close();
 }
 

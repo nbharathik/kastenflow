@@ -605,7 +605,8 @@ pub enum AgentOp {
     /// A project saved as a setup new projects can start from: `project` is
     /// its folder or its page's path, `title` the setup's name, `slug` its
     /// file name (blank makes one of the title), `pages` the vault paths of
-    /// the pages kept (none: those directly under the project's `pages/`).
+    /// the pages, whiteboards, decks and diagrams kept (none: the pages
+    /// directly under the project's `pages/`).
     SaveProjectSetup {
         project: String,
         #[serde(default)]
