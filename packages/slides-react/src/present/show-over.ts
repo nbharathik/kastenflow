@@ -101,6 +101,7 @@ export class OverStore {
   escape(): boolean {
     if (this.current.open !== null) this.close();
     else if (this.current.larger !== null) this.setLarger(null);
+    else if (this.current.notes) this.toggleNotes();
     else return false;
     return true;
   }

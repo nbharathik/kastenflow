@@ -9,10 +9,12 @@
 
 mod edit;
 mod format;
+mod same;
 mod settings;
 
-pub use edit::{AnimationEdit, NewAnimation, edit, write};
+pub use edit::{AnimationEdit, NewAnimation, edit, undrawn_still, write};
 pub use format::{Animation, drawn_from, read};
+pub use same::{code_hash, only_drawn, version};
 pub use settings::{Input, Step};
 
 /// What the file of an animation ends with.
@@ -32,6 +34,17 @@ pub mod limits {
 /// Whether a path is that of an animation.
 pub fn is_path(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(EXT)
+}
+
+/// The Markdown that shows the animation at `path` on `page`, by a link from
+/// that page's folder; without a page, one that starts at the vault and holds
+/// on every page.
+pub fn markdown_for(page: Option<&str>, title: &str, path: &str) -> String {
+    let link = match page {
+        Some(page) => format!("{}{path}", "../".repeat(page.matches('/').count())),
+        None => format!("/{path}"),
+    };
+    format!("![{}]({link})", title.replace(['[', ']', '\\'], ""))
 }
 
 /// An animation as a list shows it, read from its file without running it.

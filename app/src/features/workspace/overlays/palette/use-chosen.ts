@@ -16,12 +16,15 @@ export function firstRow(groups: readonly PaletteGroup[], query: string): number
   return 0;
 }
 
+/** The groups that give way to anything found: commands that fit only loosely, and what makes something of the words. */
+const YIELDS = new Set(["loose", "more"]);
+
 export interface Chosen {
   rows: PaletteRow[];
   at: number;
   /** Chosen by a person, with a key or the mouse. */
   moved: boolean;
-  /** Nobody chose it and nothing better is there yet: one of the rows at the end that make something of the words. */
+  /** Nobody chose it and nothing better is there yet: one of the rows at the end (`YIELDS`). */
   last: boolean;
   choose(index: number): void;
 }
@@ -29,10 +32,12 @@ export interface Chosen {
 export function useChosen(groups: readonly PaletteGroup[], query: string): Chosen {
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const [kept, setKept] = useState<{ query: string; key: string | null; moved: boolean }>({ query, key: null, moved: false });
-  const isLast = (index: number) => index >= rows.length - (groups.find((g) => g.id === "more")?.rows.length ?? 0);
+  const firm = groups.reduce((n, g) => n + (YIELDS.has(g.id) ? 0 : g.rows.length), 0);
+  // They stand at the end, one after the other.
+  const isLast = (index: number) => index >= firm;
   const same = kept.query === query;
   const found = same && kept.key !== null ? rows.findIndex((r) => r.key === kept.key) : -1;
-  // "New page" gives way to what is found after it, unless it was chosen.
+  // "New page" and the loose commands give way to what is found after them, unless one was chosen.
   const at = found >= 0 && (kept.moved || !isLast(found)) ? found : firstRow(groups, query);
   const key = rows[at]?.key ?? null;
   if (!same || kept.key !== key) setKept({ query, key, moved: false });

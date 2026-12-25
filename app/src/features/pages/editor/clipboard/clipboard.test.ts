@@ -119,6 +119,16 @@ describe("copying", () => {
     expect(paste("^", { html: copy, text })).toBe(PAGE.trimEnd().replace("| - | - |", "| --- | --- |"));
   });
 
+  it("gives an animation as the picture it is, without a frame or its program", () => {
+    const page = "![A ball](../assets/ball.animation.svg)";
+    editor.open(`one\n\n${page}\n\ntwo\n`);
+    const { dom, text } = copied();
+    expect(text).toBe(`one\n\n${page}\n\ntwo`);
+    expect(dom.querySelector("img")?.getAttribute("src")).toBe("../assets/ball.animation.svg");
+    expect(dom.querySelectorAll("iframe, script, svg")).toHaveLength(0);
+    expect(paste("^", { html: dom.innerHTML, text })).toBe(`one\n\n${page}\n\ntwo`);
+  });
+
   it("keeps the number of a picked item, in the text and pasted back", () => {
     editor.open("1. one\n2. two\n   1. under\n").caret("two");
     editor.press("Escape");

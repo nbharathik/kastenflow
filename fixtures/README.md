@@ -16,6 +16,7 @@ Everything tests read lives here. Tests never touch a real vault.
   week of the journal. A deck does not say when it was edited: that stands in
   `app/src/features/workspace/preview/sample-decks.ts`. It is written as if today were 2026-10-07, and its days
   are moved when it opens (`app/src/features/workspace/preview/example-days.ts`).
+  A page shows two animations; their files come from `packages/animation/gallery/`.
 - `vault-1.2.5/`: a vault made and used with version 1.2.5's own programs, and partly
   written by hand: its history, settings, trash, waiting proposals and comments are
   part of it. The tests open it with today's version, which must write nothing by

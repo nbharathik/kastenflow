@@ -29,6 +29,9 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   callout: "tool exists: edit_page; the callout step",
   link: "tool exists: edit_page; a [[Title]] in the text",
   image: "tool exists: add_asset, edit_page",
+  animation: "tool exists: animation, edit_page; a picture of its file on a line of its own",
+  "ask-animation": "tool exists: animation, edit_page",
+  "write-animation": "tool exists: animation, edit_page",
   embed: "tool exists: edit_page; the embed step",
   file: "gap: attaching a file that is not a picture (a PDF, a spreadsheet)",
   code: EDIT,
@@ -179,9 +182,12 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
 export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
+  "Animate this": "tool exists: animation, edit_page",
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
   Highlight: "tool exists: edit_page; ==words== around the words",
+  "Inline code": EDIT,
+  Link: EDIT,
   "Group into toggle": "tool exists: edit_page; the toggle step",
   "Turn into columns": "tool exists: edit_page; the wrap_columns step",
   Columns: "UI only: opens the entries for the columns a block is in",

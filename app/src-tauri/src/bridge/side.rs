@@ -88,6 +88,10 @@ pub trait Side: Send + Sync + 'static {
     fn generator_allowed(&self, _deck: &str, _hash: &str) -> bool {
         false
     }
+    /// Whether an agent of this computer wrote this program of an animation (its `hash`) in the open vault.
+    fn agent_wrote(&self, _hash: &str) -> bool {
+        false
+    }
     /// A client asked for the selection at `now`: it is shared for two minutes
     /// more, and the window is told to publish it.
     fn share_selection(&self, now: u64) -> Result<(), String>;
@@ -220,6 +224,11 @@ impl Side for AppSide {
     fn generator_allowed(&self, deck: &str, hash: &str) -> bool {
         let dir = crate::smart::settings::dir_for(&self.app);
         crate::smart::settings::generator_allowed(dir.as_deref(), deck, hash)
+    }
+
+    fn agent_wrote(&self, hash: &str) -> bool {
+        self.kasten()
+            .is_ok_and(|kasten| kasten_mcp::sent::wrote_here(kasten.root(), hash))
     }
 
     fn share_selection(&self, now: u64) -> Result<(), String> {

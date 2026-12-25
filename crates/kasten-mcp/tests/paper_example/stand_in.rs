@@ -102,12 +102,13 @@ pub fn app(root: &Path, asked: &Arc<Mutex<Vec<String>>>, selected: Snippet) -> S
                     .map_err(|e| e.to_string())?;
                 Ok(json!({"shared": true}))
             }
-            // Drawing slides is not part of the paper example.
+            // Drawing slides and animations is not part of the paper example.
             Call::SlidePng { .. }
             | Call::SlideGrid {}
             | Call::SlideDiff { .. }
             | Call::SlideMeasure {}
             | Call::CheckAnimation { .. }
+            | Call::LookAtAnimation { .. }
             | Call::RunGenerator { .. } => Err("not asked in this test".to_owned()),
         }
     });

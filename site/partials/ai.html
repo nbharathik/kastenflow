@@ -1,0 +1,36 @@
+<section class="section zone-dark ai-zone" id="ai" aria-labelledby="ai-title">
+        <div class="wrap">
+          <div class="ai-top">
+            <header class="section-head" data-reveal>
+              <p class="label">AI, if you want it</p>
+              <h2 id="ai-title">Help that works <span class="hl">under your rules</span></h2>
+              <p class="lead">Chat with your notes, or let Claude Code, Codex and other agents work in them. You decide how much they may do alone, for everything or for each project.</p>
+              <div class="cta-row">
+                <a class="cta cta-glass" href="#app" data-view="ai">Try the sample chat<svg class="i" aria-hidden="true"><use href="#i-arrow-up-right" /></svg></a>
+              </div>
+            </header>
+
+            <div class="ai-connect" data-reveal style="--d: 1">
+              <div class="code-card">
+                <div class="code-head">
+                  <span>Connect an MCP client</span>
+                  <button type="button" class="copy-btn" data-copy="claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes"><svg class="i" aria-hidden="true"><use href="#i-copy" /></svg><span>Copy</span></button>
+                </div>
+                <pre><code><span class="c-dim">$</span> claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes</code></pre>
+                <p class="code-note">The app is the server. Settings → AI agents copies this line with its path on your computer.</p>
+              </div>
+              <p class="ai-models">Supports Anthropic's API, OpenAI-compatible servers and local models. AI is optional.</p>
+            </div>
+          </div>
+
+          <div class="ai-look">
+            <picture class="shot"><img src="img/agents-dark.webp" width="1600" height="1000" alt="The Agents view: Claude Code, Codex and the chat, what each is doing now, and the mode" loading="lazy" /></picture>
+            <ul class="rules">
+              <li data-reveal><b>You accept or undo</b><span>Big changes wait in Review with a before and after. A change, a page or a whole session can be undone.</span></li>
+              <li data-reveal><b>You see who is working</b><span>The Agents view shows what each agent is doing. Pause it, turn it off, or have it ask first. Claude Code and Codex can also run in a terminal in the app.</span></li>
+              <li data-reveal><b>You teach it once</b><span>A skill is a page that says how you want things done, such as your meeting notes or the look of your slides.</span></li>
+              <li data-reveal><b>Some doors stay shut</b><span>A connected agent has no tool that deletes for good, rewrites history or changes a page you have locked.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
