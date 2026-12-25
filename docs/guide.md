@@ -831,7 +831,8 @@ a page or on its own (it is off until you turn it on). Its cookies and history
 are kept apart from KastenFlow's, no page in it can reach your notes, and it only
 opens web pages. Type an address or something to search for (Ctrl+L), and drag
 the tab to the side, or open a link from a page there (Settings → Browser, **Open
-web links in**; Shift+click uses the other way).
+web links in**; Shift+click uses the other way). An address the browser does not
+open stays in the box, with the reason under it, to be corrected.
 
 - **Capture page** and **Capture selection** read what you are looking at and
   show what would be kept: a title you can change, the start of the text and
@@ -842,8 +843,14 @@ web links in**; Shift+click uses the other way).
   database with views by site and by day. A page you have already kept is
   said so ("Already saved on 2026-09-01 · Open · Save another snapshot"); a
   snapshot is a second card that points back at the first, which is not touched.
+  The notice after **Save** has **Open** and **Undo**: a new card goes to the
+  trash, a quote is taken out of the page again.
+- **Favourite sites.** The star beside the address keeps the page on the start
+  page of a new browser tab; pressing it again takes it off. Settings → Browser
+  has the list, where you can also add a site by its address.
 - **New tabs and keys.** The **+** beside the address box opens a new browser
-  tab with the cursor in the address box. **Ctrl+T** does the same when a
+  tab with the cursor in the address box, and a link that wants a window of
+  its own opens in a tab beside the page. **Ctrl+T** does the same as **+** when a
   browser tab is the one in front (anywhere else it opens Home, as before).
   **Ctrl+T**, **Ctrl+W** (close the tab) and **Ctrl+L** (the address box) keep
   working while a web page has the keyboard, so you need not click out of the
