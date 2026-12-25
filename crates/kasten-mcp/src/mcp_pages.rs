@@ -24,7 +24,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, rows and columns, add an embed. Steps name blocks by the id and hash read_page_blocks gave and are all made or none: a block that changed since you read it refuses the call, so read again. Blocks no step names keep every byte. Taking out over 40% of the page waits for review. Ids change with every edit; read again before the next call."
+        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, rows and columns, add an embed. Steps name blocks by the id and hash read_page_blocks gave and are all made or none: a block that changed since you read it refuses the call, so read again. Blocks no step names keep every byte. Taking out over 40% of the page in ten minutes waits for review. Ids change with every edit; read again before the next call."
     )]
     async fn edit_page(
         &self,

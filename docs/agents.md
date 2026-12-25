@@ -97,6 +97,13 @@ nodes removed, pictures added) go by agent, not by connection:
 - What you accept in Review does not count. What an agent did in a session you
   trusted, or in autonomous mode, is not held against its other sessions.
 
+The share of a text an agent may take out (40 %) also holds over ten minutes,
+not for one change at a time. What agents took out of the same page, LaTeX file or
+diagram just before is added to it, so a page cannot be emptied section by section.
+It starts again when you edit the file yourself or accept a change to it. Text an
+agent wrote itself is not counted, so it can go over its own draft as often as it
+likes. This needs history to be on: without it, each change is weighed by itself.
+
 At most 100 changes of one agent wait in Review at a time.
 
 ## Checkpoints and going back
@@ -137,6 +144,11 @@ notes. A batch is **all or nothing**:
   batch back.
 - If something goes wrong half way (the disk fills), every file is put back as it
   was and nothing is left in History.
+- The same holds when the agent is ended half way: you press **Stop**, quit the app,
+  or the computer switches off. KastenFlow notes on disk what a change is about to
+  do, and puts the files back as soon as it sees that nobody is finishing it. This
+  is so for every change an agent makes, not only for batches. What you typed in
+  such a file in the meantime stays.
 
 In the chat panel, a batch is shown as one preview.
 
