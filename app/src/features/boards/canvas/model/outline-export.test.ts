@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { BoardNode } from "../../../../lib/vault/types";
-import { boardOutline } from "./outline-export";
+import { boardOutline as outlineOf, leftOut } from "./outline-export";
 
 const node = (patch: Partial<BoardNode> & { id: string }): BoardNode => ({ kind: "text", x: 0, y: 0, width: 100, height: 60, ...patch });
 const link = (file: string, title: string | undefined) => `[[${file.replace(/\.md$/, "")}${title ? `|${title}` : ""}]]`;
+
+const boardOutline = (title: string, nodes: BoardNode[], write: typeof link) => outlineOf(title, nodes, write).text;
 
 describe("a board as an outline", () => {
   it("lists what is outside any section, then each section as a heading over its things", () => {
@@ -17,7 +19,7 @@ describe("a board as an outline", () => {
       node({ id: "b", kind: "group", label: "Later", x: 0, y: 500, width: 600, height: 300 }),
     ];
     expect(boardOutline("My board", nodes, link)).toBe(
-      ["# My board", "", "- Loose idea", "", "## Plan", "", "- [[cards/one|One]]", "- Then two", "- [https://example.com](https://example.com)", "", "## Later", ""].join("\n").trimEnd() + "\n",
+      ["# My board", "", "- Loose idea", "  - with a second line", "", "## Plan", "", "- [[cards/one|One]]", "- Then two", "- [https://example.com](https://example.com)", "", "## Later", ""].join("\n").trimEnd() + "\n",
     );
   });
 
@@ -30,15 +32,29 @@ describe("a board as an outline", () => {
     expect(boardOutline("Deck", nodes, link)).toBe("# Deck\n\n## Talk\n\n### Section\n\n- Opening\n");
   });
 
-  it("leaves out drawings, pictures, missing notes and empty stickies", () => {
+  it("names pictures, files and missing notes, and counts what has no words", () => {
     const nodes = [
       node({ id: "d", text: "", draw: { points: "0,0 5,5", size: 4 } }),
-      node({ id: "p", kind: "file", file: "pics/a.png", x: 10 }),
+      node({ id: "p", kind: "file", file: "pics/a (1).png", x: 10 }),
       node({ id: "m", kind: "file", file: "cards/gone.md", missing: true, x: 20 }),
       node({ id: "e", text: "   ", x: 30 }),
       node({ id: "k", kind: "file", file: "boards/inner.canvas", title: "Inner", x: 40 }),
     ];
-    expect(boardOutline("Quiet", nodes, link)).toBe("# Quiet\n\n- [[boards/inner.canvas|Inner]]\n");
+    const outline = outlineOf("Quiet", nodes, link);
+    expect(outline.text).toBe("# Quiet\n\n- [a (1).png](/pics/a%20%281%29.png)\n- gone.md (missing)\n- [[boards/inner.canvas|Inner]]\n");
+    expect(leftOut(outline)).toBe("1 drawing and 1 empty sticky or shape are not in it");
+  });
+
+  it("keeps every line of a sticky and lists the connections", () => {
+    const nodes = [node({ id: "a", text: "# Plan\n- one\n  - deeper\n\nlast" }), node({ id: "b", text: "- [ ] Do it", x: 300 }), node({ id: "g", kind: "group", label: "Later", x: 900, y: 900 })];
+    const edges = [
+      { id: "1", from: "a", to: "b", label: "then" },
+      { id: "2", from: "b", to: "g", fromEnd: "arrow" as const },
+      { id: "3", from: "a", to: "g", toEnd: "none" as const },
+    ];
+    expect(outlineOf("B", nodes, link, edges).text).toBe(
+      "# B\n\n- Plan\n  - one\n    - deeper\n  - last\n- [ ] Do it\n\n## Later\n\n## Connections\n\n- Plan → [ ] Do it: then\n- [ ] Do it ↔ Later\n- Plan – Later\n",
+    );
   });
 
   it("is only a title for an empty board", () => {

@@ -21,7 +21,7 @@ export function useReset(id: string | undefined, label: string, modified: boolea
 }
 
 /** After a change is stored and drawn, so that the next one starts from it. */
-const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
+export const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** The changed settings of a group, in the order they were changed or drawn. */
 export function useResets() {

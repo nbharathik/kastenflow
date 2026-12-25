@@ -18,7 +18,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "setTask", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
 ] as const satisfies readonly MethodName[];
@@ -37,7 +37,7 @@ const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProj
 
 /** An editor's own saves, and changes to files no page is open on: nothing is saved before them, but they are waited for. */
 const SAVES = [
-  "create", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
+  "create", "addSkill", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
   "createBoard", "addToBoard", "addSticky", "connect", "group", "boardApply",
   "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit",
   "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",

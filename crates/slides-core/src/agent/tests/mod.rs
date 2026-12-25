@@ -4,6 +4,7 @@ mod archive;
 mod code_pictures;
 mod comments;
 mod decks;
+mod designs;
 mod editor_only;
 mod edits;
 mod files;
@@ -11,6 +12,7 @@ mod more_tools;
 mod raw;
 mod render;
 mod scripts;
+mod skill;
 mod slide_tools;
 mod talk_pages;
 

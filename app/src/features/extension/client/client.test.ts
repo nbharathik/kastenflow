@@ -65,7 +65,7 @@ describe("what goes wrong", () => {
     const error = await trouble(() => "closed");
     expect(error.trouble).toBe("closed");
     expect(error.message).toContain("127.0.0.1:7434");
-    expect(error.message).toContain("Settings → Browser extension");
+    expect(error.message).toContain("Settings → Browser");
   });
 
   it("is named by what Kasten answered, in Kasten's own words", async () => {

@@ -2,8 +2,8 @@
 // and a way back when it differs from the usual; and how they behave while a
 // search is on.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Block, Extra, Group, Marked, Note, resetOf, Row, Switch } from "./parts";
@@ -142,6 +142,19 @@ describe("a switch", () => {
     rerender(<Switch id="pages.spellcheck" usual checked={false} onChange={set} />);
     fireEvent.click(screen.getByRole("button", { name: "Reset Check spelling" }));
     expect(set).toHaveBeenLastCalledWith(true);
+  });
+
+  it("has the keyboard once its way back is gone", async () => {
+    function Spelling() {
+      const [on, setOn] = useState(false);
+      return <Switch id="pages.spellcheck" usual checked={on} onChange={setOn} />;
+    }
+    render(<Spelling />);
+    const back = screen.getByRole("button", { name: "Reset Check spelling" });
+    back.focus();
+    await act(async () => fireEvent.click(back));
+    expect(back.isConnected).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("switch", { name: "Check spelling" }));
   });
 });
 
