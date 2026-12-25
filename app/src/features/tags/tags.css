@@ -1,19 +1,31 @@
-/* The Tag Database page and a tag's database: header, view tabs, the view
-   bar, the list view and the properties editor. Light and dark follow the
+/* The Tag Database page, the frame of a tag's database, and the properties
+   editor. Light and dark follow the
    theme tokens; views bring their own styles. */
 
 @import "./tag-views.css";
 @import "./tag-schema.css";
 
-.kasten-tags-home,
+.kasten-tags-home {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 26px 32px 40px;
+}
+
+/* Starts at the left edge every list has. A table, a board and what shows days use all the width. */
 .kasten-tagdb {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1480px;
+  max-width: calc(1200px + 2 * var(--gutter));
   min-height: 100%;
-  margin: 0 auto;
-  padding: 26px 32px 40px;
+  padding: 0 var(--gutter) var(--space-6);
+
+  &.is-wide {
+    max-width: none;
+  }
 }
 
 .kasten-tags-home {
@@ -110,24 +122,6 @@
   font-weight: 600;
 }
 
-.kasten-tagdb-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-
-  & h1 {
-    font-size: var(--text-24);
-    letter-spacing: -0.01em;
-  }
-}
-
-.kasten-tagdb-acts {
-  display: flex;
-  align-items: center;
-  gap: inherit;
-}
-
 .kasten-tagdb-button {
   height: 32px;
   padding: 0 13px;
@@ -147,16 +141,6 @@
     opacity: 0.5;
   }
 
-  /* An icon (Properties, New): square, with the word in its name and tooltip. */
-  &.is-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-width: 32px;
-    padding: 0 8px;
-  }
-
   &.is-primary {
     border-color: transparent;
     background: var(--color-accent);
@@ -166,13 +150,6 @@
       background: var(--color-accent-hover);
     }
   }
-}
-
-/* How many properties the tag has, beside the Properties icon. */
-.kasten-tagdb-count {
-  color: var(--color-muted);
-  font-size: var(--text-12);
-  font-variant-numeric: tabular-nums;
 }
 
 .kasten-tagdb-new {
@@ -205,7 +182,7 @@
   }
 }
 
-/* The list view */
+/* Found pages (features/collections) */
 
 .kasten-tag-list {
   display: flex;
@@ -229,39 +206,10 @@
   }
 }
 
-.kasten-tag-more {
-  align-self: flex-start;
-  margin: 8px 12px;
-  color: var(--color-muted);
-  font-size: var(--text-13);
-
-  &:hover {
-    color: var(--color-ink);
-    text-decoration: underline;
-  }
-}
-
 .kasten-tag-icon {
   width: 22px;
   font-size: var(--text-16);
   text-align: center;
-}
-
-.kasten-tag-value {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  color: var(--color-muted);
-  font-size: var(--text-12);
-  white-space: nowrap;
-
-  &.is-tinted {
-    background: var(--chip-bg);
-    box-shadow: none;
-    color: var(--chip-fg);
-    font-weight: 500;
-  }
 }
 
 .kasten-tag-empty {
@@ -269,40 +217,4 @@
   color: var(--color-muted);
   font-size: var(--text-14);
   text-align: center;
-}
-
-/* A tag database inside a page (EmbeddedDatabase): the Tag Database's
-   tabs and bar, a size smaller. */
-.kasten-db-embed-inner {
-  & .kasten-tagdb-tabs {
-    margin-top: 0;
-  }
-
-  & .kasten-tagdb-tab > button[role="tab"] {
-    height: 30px;
-    padding: 0 10px;
-    font-size: var(--text-13);
-  }
-
-  & .kasten-tagdb-button {
-    height: 28px;
-    padding: 0 11px;
-    font-size: var(--text-13);
-  }
-
-  & .kasten-tagdb-button.is-icon {
-    min-width: 28px;
-    padding: 0 7px;
-  }
-}
-
-.kasten-db-embed-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  & .kasten-tagdb-bar {
-    flex: 1;
-    min-width: 0;
-  }
 }

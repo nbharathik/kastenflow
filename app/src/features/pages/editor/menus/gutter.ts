@@ -22,8 +22,9 @@ export function gutterOf(view: EditorView, target: EventTarget | null): HTMLElem
   return target === column || target.contains(view.dom) || target.classList.contains("kasten-page-tail") ? column : null;
 }
 
-/** Follows a press in the gutter until it ends; returns what ends it early. */
-export function pressGutter(view: EditorView, event: PointerEvent): () => void {
+/** Follows a press in the gutter until it ends; returns what ends it early. A press on a block instead of beside it says what a `click` on that
+ * does; it goes by the column it is in. */
+export function pressGutter(view: EditorView, event: PointerEvent, click?: () => void): () => void {
   const pointer = event.pointerId;
   const x0 = event.clientX;
   const y0 = event.clientY;
@@ -32,10 +33,11 @@ export function pressGutter(view: EditorView, event: PointerEvent): () => void {
   let scroller: HTMLElement | null = null;
   let frame = 0;
   let done = false;
-  const from = unitAt(view, y0);
+  const column = click && x0;
+  const from = unitAt(view, y0, column);
 
   const select = () => {
-    const to = unitAt(view, y);
+    const to = unitAt(view, y, column);
     const selection = from && to ? rangeBetween(view.state.doc, from.pos, to.pos) : null;
     if (selection && !selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(selection));
   };
@@ -79,7 +81,8 @@ export function pressGutter(view: EditorView, event: PointerEvent): () => void {
       select();
       swallowClick();
       view.focus();
-    } else focusAt(view, x, y);
+    } else if (click) click();
+    else focusAt(view, x, y);
   }
 
   window.addEventListener("pointermove", onMove);
