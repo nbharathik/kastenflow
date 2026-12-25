@@ -298,6 +298,21 @@ describe("the pop-up", () => {
     await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
   });
 
+  it("is in the box of a chat opened from the list under the chat's name", async () => {
+    await openTwoPages();
+    const { dock } = await openDock();
+    const first = useChat.getState().active!;
+    await act(async () => void (await useChat.getState().send(first, "The first one")));
+    act(() => void useChat.getState().start({ open: true }));
+    const name = dock.querySelector<HTMLButtonElement>(".kasten-chat-name")!;
+    name.focus();
+    await act(async () => fireEvent.click(name));
+    const list = await screen.findByRole("dialog", { name: "Chats" });
+    await act(async () => fireEvent.click(await within(list).findByText("The first one")));
+    expect(useChat.getState().active).toBe(first);
+    await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+  });
+
   it("leads the keyboard to setting up an AI when the list of them turns out empty", async () => {
     await openTwoPages();
     resetChat(scriptedChat([]));

@@ -8,8 +8,10 @@ import { useRef, useState } from "react";
 
 import { Icon, type IconName } from "../../../ui/Icon";
 import { Popup } from "../../pages/page/Popup";
+import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { bindingTitle } from "../binding/target";
+import { focusComposer } from "../focus";
 import type { ChatFrameActions } from "../frame";
 import { useChat } from "../store";
 import { isEmptyThread, threadTitle, type Thread } from "../thread";
@@ -29,6 +31,11 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
     if (next !== null) useChat.getState().rename(thread.id, next);
     // The field had the focus and is gone: it goes to the name, unless it was taken elsewhere.
     requestAnimationFrame(() => document.activeElement === document.body && button.current?.focus());
+  };
+  // This header goes with the chat that was left, and its button with it: the next chat is there to be written in.
+  const chosen = () => {
+    setListed(false);
+    requestAnimationFrame(() => focusIsLost() && focusComposer());
   };
   const name = (
     <button
@@ -59,7 +66,7 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
       {/* Beside the header, not in it: a press in the list is no drag of the chat. */}
       {listed && (
         <Popup label="Chats" className="kasten-chat-list-panel" anchor={button} onClose={() => setListed(false)}>
-          <ChatList active={thread.id} onDone={() => setListed(false)} />
+          <ChatList active={thread.id} onDone={chosen} />
         </Popup>
       )}
     </>
