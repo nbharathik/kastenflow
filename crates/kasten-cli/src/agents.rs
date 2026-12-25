@@ -55,14 +55,17 @@ pub fn sessions(args: &Args) -> Outcome {
     }
     for s in sessions {
         say!(
-            "{}  {:<16} {} to {}  {} commit{}{}",
+            "{}  {:<16} {} to {}  {} commit{}{}{}",
             s.id,
             s.client,
             when(s.started),
             &when(s.last)[11..],
             s.commits,
             if s.commits == 1 { "" } else { "s" },
-            if s.undone { "  (undone)" } else { "" }
+            if s.undone { "  (undone)" } else { "" },
+            s.trusted_until
+                .map(|until| format!("  (trusted until {})", when(until)))
+                .unwrap_or_default()
         );
     }
     Ok(0)
@@ -77,6 +80,10 @@ pub fn undo_session(args: &Args) -> Outcome {
         .map_err(|e| e.to_string())?;
     if args.has("--json") {
         say!("{}", json_text(json!(undone)));
+    } else if undone.reverted.is_empty() && undone.conflict.is_none() {
+        return Err(format!(
+            "Session {session} has nothing left to undo. `sessions` lists the ones there are"
+        ));
     } else {
         say!(
             "Undid {} commit(s) of session {session}.",
