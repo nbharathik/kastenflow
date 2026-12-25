@@ -46,9 +46,9 @@ export function NewBoard() {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && close()}
-        className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent/60 focus:ring-[3px] focus:ring-accent/15"
+        className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
       />
-      <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent/60">
+      <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent">
         <option value="">No project</option>
         {projects(notes).map((p) => (
           <option key={p.path} value={p.project ?? ""}>

@@ -26,7 +26,7 @@ export function TriageCard({ card }: { card: NoteMeta }) {
       {card.tags.length > 0 && (
         <p className="mt-3 flex flex-wrap gap-1.5">
           {card.tags.map((tag) => (
-            <button key={tag} type="button" title={`Cards tagged #${tag}`} onClick={() => showTag(tag)} className="rounded bg-soft px-1.5 py-0.5 text-12 font-medium text-accent hover:underline">
+            <button key={tag} type="button" title={`Cards tagged #${tag}`} onClick={() => showTag(tag)} className="rounded bg-soft px-1.5 py-0.5 text-12 font-medium text-ink hover:underline">
               #{tag}
             </button>
           ))}

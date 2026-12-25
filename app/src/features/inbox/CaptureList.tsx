@@ -172,7 +172,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
               </span>
             )}
             {card.tags.map((tag) => (
-              <span key={tag} className="rounded bg-soft px-1.5 text-accent">
+              <span key={tag} className="rounded bg-soft px-1.5 text-ink">
                 #{tag}
               </span>
             ))}

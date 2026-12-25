@@ -6,10 +6,10 @@
 
 use std::io::Read;
 
-use kasten_core::agent::{Session, terminal_session};
+use kasten_core::agent::{Session, Via, terminal_session};
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{Called, ToolSpec, Writes, call_full, knows_skills, specs};
-use kasten_mcp::{is_session_id, session_of};
+use kasten_mcp::{is_session_id, presence, session_of};
 use serde_json::{Map, Value, json};
 
 use crate::args::Args;
@@ -138,7 +138,16 @@ fn session(kasten: &Kasten, name: &str) -> Result<Session, String> {
 fn run(name: &str, tool: &str, input: Value, args: &Args) -> Outcome {
     let kasten = vault(args)?;
     let session = session(&kasten, name)?;
+    // Told as any other agent is: that it is here, what it does and which pages it read.
+    let (meant, about) = presence::meant(tool, input.clone());
+    if kasten.agent_may_read(&session.client).is_ok() {
+        presence::here(&kasten, &session, Via::Terminal);
+        presence::begins(&kasten, &session, &meant, &about);
+    }
     let called = call_full(&kasten, &session, Writes::Direct, None, tool, input);
+    if let Ok(called) = &called {
+        presence::has_read(&kasten, &session, &meant, &called.value);
+    }
     // A browser that drew a slide does not end with this program.
     kasten_mcp::decks::render::shutdown();
     let called = called?;

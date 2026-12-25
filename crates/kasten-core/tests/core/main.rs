@@ -16,6 +16,7 @@ mod agent_modes_stress;
 mod agent_parent_project;
 mod agent_removed;
 mod agent_templates;
+mod agents_now;
 mod ai_actions;
 mod animations;
 mod asset_clips;
