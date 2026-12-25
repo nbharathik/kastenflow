@@ -13,7 +13,7 @@ import { titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { usePageJump, usePageJumps } from "./jump";
-import { leave } from "./left-at";
+import { keepSpot, leave } from "./left-at";
 import { setPageHistory, setPageInsert, setPageShow, setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
@@ -92,9 +92,11 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
   const onScroll = useCallback(
     (event: UIEvent<HTMLElement>) => {
       // The slides of a page that is presented scroll it too: the reader's place is the one from before.
-      if (event.target === event.currentTarget && !presentingIn(bodyRoot.current)) spot.current = spotIn(event.currentTarget, bodyRoot.current);
+      if (event.target !== event.currentTarget || presentingIn(bodyRoot.current)) return;
+      spot.current = spotIn(event.currentTarget, bodyRoot.current);
+      keepSpot(tab, session.path, spot.current);
     },
-    [bodyRoot],
+    [bodyRoot, tab, session],
   );
   /** A page that comes back shows from its first frame on where the reader was, not its top until the text is there. */
   const hold = useRef<ReturnType<typeof holdScroll> | null>(null);
