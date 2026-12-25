@@ -2,8 +2,10 @@
 // sizing, folding, wrapping, connecting, nudging and taking things off.
 // Making new things is in making.ts.
 
+import { say } from "../../../../lib/say";
 import type { BoardChange, BoardEnd, BoardNode, BoardSide, LineStyle } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
+import { nameOf } from "../model/describe";
 import { CARD } from "../model/geometry";
 import { Z } from "../model/flow";
 import { align, clusterByTag, distribute, tidy, type Alignment, type Axis } from "../model/layout";
@@ -30,7 +32,12 @@ export function removeFromBoard(board: BoardController, ids: string[], edges: st
   const changes: BoardChange[] = [];
   if (edges.length) changes.push({ kind: "unlink", ids: edges });
   if (ids.length) changes.push({ kind: "remove", ids });
+  const gone = board.doc.nodes.filter((n) => ids.includes(n.id));
+  // The focus was on a button of the thing, and would go with it.
+  const held = document.activeElement?.closest<HTMLElement>(".react-flow__node");
+  held?.closest<HTMLElement>(".kasten-board")?.focus({ preventScroll: true });
   board.store.setState({ menu: null, editing: null });
+  if (changes.length > 0) say(gone.length === 1 ? `Removed ${nameOf(gone[0]!)}` : gone.length > 1 ? `Removed ${gone.length} things` : edges.length === 1 ? "Removed the connection" : `Removed ${edges.length} connections`);
   void board.commit(changes);
 }
 

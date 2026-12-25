@@ -5,6 +5,7 @@
 
 import type { NodeChange } from "@xyflow/react";
 
+import { say } from "../../../../lib/say";
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
 import type { NoticeHow } from "../../../workspace/notices";
 import type { SaveState } from "../../../workspace/page/page-session";
@@ -199,6 +200,7 @@ export class BoardController {
       if (notes) void this.deps.refresh?.();
       const words = leftAlone(done, kept, did);
       if (words) this.deps.toast(words);
+      else if (did) say(done);
     } catch (err) {
       this.failed(err);
     }
