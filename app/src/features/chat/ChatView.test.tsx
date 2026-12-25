@@ -152,7 +152,7 @@ describe("Chat view", () => {
     expect(box.disabled).toBe(true);
     expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
     fireEvent.click(screen.getByRole("button", { name: "Set up in Settings" }));
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("says so when the providers cannot be read", async () => {

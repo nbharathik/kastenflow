@@ -275,6 +275,10 @@ export const ENTRIES: SettingEntry[] = [
     ["editor", "Diagram editor", "A separate download, checked to be exactly the file KastenFlow expects before it is installed. Apache-2.0. It never reaches the network.", "draw.io drawio install remove download flowchart"],
     ["credit", "Licence and credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
   ]),
+  ...make("latex", [
+    ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
+    ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
+  ]),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],
     ["journal", "Journal days start from", "The template each new day's page is made from; days already written keep theirs.", "daily diary"],

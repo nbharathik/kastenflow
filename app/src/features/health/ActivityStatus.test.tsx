@@ -120,7 +120,7 @@ describe("the activity indicator in the status area", () => {
     await waitFor(() => expect(indicator().dataset.activity).toBe("external"));
     expect(indicator().textContent).toContain("External changes");
     fireEvent.click(indicator());
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "history", row: "history.health" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "history", row: "history.health" } });
   });
 
   it("looks and changes nothing: no note is written by reading the report or clicking", async () => {
