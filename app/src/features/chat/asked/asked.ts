@@ -3,6 +3,8 @@
 // a chat from an earlier run too; what is held here is only the way back to
 // the very words while the app is open (the editor follows them through edits).
 
+import { create } from "zustand";
+
 import { useWorkspace } from "../../workspace/store";
 import { nowAt } from "../../workspace/drafts";
 import { noteAt } from "../../workspace/tree";
@@ -17,6 +19,8 @@ export interface Asked {
   path: string;
   /** Ways the passage may be read in the page now, as letters without spaces: the words asked about, and what was put in their place since. */
   letters: string[];
+  /** Asked with nothing selected: the answer goes in where the cursor was, and takes nothing's place. */
+  caret?: true;
 }
 
 /** Passages asked about since the app opened. A chat from an earlier run has none, and its words are looked for by themselves. */
@@ -34,6 +38,31 @@ export function rememberAsked(path: string, text: string, letters: string): Aske
   return asked;
 }
 
+/** A question asked from the cursor in a page, in a thread that had `after` messages by then. */
+interface Spot {
+  after: number;
+  asked: Asked;
+  /** The passages the thread had with it then: they are not what its answer is about. */
+  beside: string[];
+}
+
+/** Where the answers of a thread go in, for what was asked from a cursor since the app opened. */
+export const useSpots = create<Record<string, Spot[]>>()(() => ({}));
+let spots = 0;
+
+const passages = (chips: readonly ContextChip[]): string[] => chips.flatMap(({ selection }) => (selection?.pinned && selection.source.kind === "page" ? [idOf(selection.source.path, selection.text)] : []));
+
+/** Remembers the cursor in the page at `path` as the place for what `thread` answers from now on. */
+export function rememberSpot(thread: Thread, path: string): Asked {
+  const asked: Asked = { id: `${path}\u0000\u0000${++spots}`, path, letters: [], caret: true };
+  useSpots.setState((all) => ({ [thread.id]: [...(all[thread.id] ?? []), { after: thread.messages.length, asked, beside: passages(thread.context) }].slice(-20) }));
+  return asked;
+}
+
+/** Actions whose answer is only read, by their words. */
+const read = new Set<string>();
+export const onlyRead = (words: string): void => void read.add(words);
+
 /** The answers put in the passage's place are the passage from then on. */
 export function alsoReads(asked: Asked, letters: string): void {
   if (!asked.letters.includes(letters)) asked.letters.push(letters);
@@ -43,17 +72,22 @@ export function alsoReads(asked: Asked, letters: string): void {
 export const EXPLAIN = "Explain this in plain words.";
 export const RELATED = "Which of my notes are related to this? List them with a line on how each connects.";
 
+const isRead = (words: string): boolean => words === EXPLAIN || words === RELATED || read.has(words);
+
 /** The passage a question was asked about: the last one the person gave it from a page. */
 function passageOf(question: UserMessage): ContextChip | undefined {
-  if (question.text === EXPLAIN || question.text === RELATED) return undefined;
   return question.context.findLast((chip) => chip.kind === "selection" && chip.selection?.pinned && chip.selection.source.kind === "page");
 }
 
-/** What the answer `id` can take the place of; null when it was not asked about a passage. */
+/** What the answer `id` can take the place of, or where it goes in; null when it was asked about no place in a page. */
 export function askedOf(thread: Thread | undefined, id: string): Asked | null {
   const at = thread?.messages.findIndex((m) => m.id === id) ?? -1;
   const question = at > 0 ? thread!.messages.slice(0, at).findLast((m): m is UserMessage => m.role === "user") : undefined;
-  const chip = question && passageOf(question);
+  if (!question || isRead(question.text)) return null;
+  const chip = passageOf(question);
+  const about = chip?.selection ? idOf(chip.selection.source.path, chip.selection.text) : null;
+  const spot = useSpots.getState()[thread!.id]?.findLast((one) => one.after < at);
+  if (spot && (about === null || spot.beside.includes(about))) return spot.asked;
   if (!chip?.selection) return null;
   const { source, text } = chip.selection;
   const mine = known.get(idOf(source.path, text));
