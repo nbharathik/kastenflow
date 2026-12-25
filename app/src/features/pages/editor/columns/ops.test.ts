@@ -75,6 +75,15 @@ describe("moving a block across columns", () => {
     expect(note.save()).toBe(text);
   });
 
+  it("puts the second block of a column into an empty one, and leaves the columns after it alone", () => {
+    const column = "\n\n<!-- column -->\n\n";
+    const text = `<!-- columns -->\n\none\n\ntwo${column.trimEnd()}${column}three\n\n<!-- /columns -->\n\nBelow.\n`;
+    const note = openNote(h.crepe, text);
+    caretAt(h.view(), "two");
+    expect(altArrow("ArrowRight")).toBe(true);
+    expect(note.save()).toBe(`<!-- columns -->\n\none${column}two${column}three\n\n<!-- /columns -->\n\nBelow.\n`);
+  });
+
   it("gives a block its own column past the last or first one, and does nothing for the page's first block", () => {
     openNote(h.crepe, fixture("01-two-columns.md"));
     caretAt(h.view(), "Left column text");
