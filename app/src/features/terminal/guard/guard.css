@@ -1,0 +1,216 @@
+/* What the person sees of the guardrails: the bar over an agent's terminal,
+   the column with its changes, and the question before the first start. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kg-frame {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+  .kg-body {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  .kg-main {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .kg-bar {
+    display: flex;
+    height: 32px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    font-size: var(--text-12);
+  }
+  .kg-bar-words {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kg-bar-name,
+  .kg-bar-look {
+    color: var(--color-ink);
+  }
+  .kg-bar-name {
+    font-weight: 500;
+  }
+
+  .kg-panel {
+    display: flex;
+    width: 400px;
+    min-height: 0;
+    flex-shrink: 0;
+    flex-direction: column;
+    border-left: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    outline: none;
+  }
+  /* In a narrow pane it lies over the terminal, which keeps its size. */
+  .kg-frame[data-over] .kg-panel {
+    position: absolute;
+    z-index: var(--z-sticky);
+    inset: 0;
+    width: auto;
+    border-left: 0;
+  }
+  .kg-panel-head {
+    display: flex;
+    height: var(--bar-pane);
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .kg-panel-head > h2 {
+    min-width: 0;
+    flex: 1;
+    font-size: var(--text-13);
+    font-weight: 600;
+  }
+  .kg-panel-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .kg-panel-foot {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-line);
+  }
+  .kg-panel-foot > p {
+    flex: 1 1 100%;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+
+  .kg-line {
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kg-link {
+    border-radius: var(--radius-sm);
+    color: var(--color-accent);
+  }
+  .kg-link:hover {
+    text-decoration: underline;
+  }
+  .kg-link:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .kg-open,
+  .kg-pick {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .kg-pick {
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .kg-left {
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    font-size: var(--text-13);
+  }
+  .kg-left > header,
+  .kg-left li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kg-left li {
+    padding: var(--space-1) 0;
+  }
+  .kg-left h3,
+  .kg-left li > div {
+    min-width: 0;
+    flex: 1;
+  }
+  .kg-left :is(h3, strong) {
+    font-weight: 500;
+  }
+  .kg-left p {
+    color: var(--color-muted);
+  }
+
+  .kg-can {
+    padding-left: var(--space-4);
+    list-style: disc;
+    color: var(--color-ink);
+    line-height: 1.6;
+  }
+  .kg-agree-files {
+    margin-top: var(--space-1);
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .kg-files-about {
+    margin-bottom: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kg-files-bad {
+    color: var(--color-danger);
+    font-size: var(--text-13);
+  }
+  .kg-files-text {
+    max-height: 240px;
+    overflow: auto;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    color: var(--color-ink);
+  }
+  .kg-files-text:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .kg-files-text > pre {
+    padding: var(--space-2) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-12);
+    white-space: pre-wrap;
+  }
+
+  .kg-honest {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  /* The changes of an earlier session, in a dialog of their own. */
+  .kg-dialog {
+    height: min(100%, 640px);
+  }
+  .kg-dialog > .kg-panel {
+    width: auto;
+    flex: 1;
+    border-left: 0;
+  }
+}

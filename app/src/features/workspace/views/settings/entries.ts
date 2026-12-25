@@ -295,6 +295,22 @@ export const ENTRIES: SettingEntry[] = [
     ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
     ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
   ]),
+  ...make("terminal", [
+    ["fontSize", "Font size", "Text in terminals.", "terminal letters bigger smaller"],
+    ["screenReader", "Screen reader mode", "Tells a screen reader each line as it comes.", "terminal accessibility nvda voiceover orca"],
+    ["copy", "Agents work in a copy", "Claude Code and Codex start in a copy of your vault. You bring their changes in, or not.", "terminal safe mode sandbox review"],
+  ]),
+  ...make("terminal", [["files", "In this vault", undefined, "agents.md claude.md rules settings claude code codex remove take out write"]], "Files for agents"),
+  ...make(
+    "terminal",
+    [
+      ["rules", "Rules", "The agent is told to change pages only through KastenFlow.", "claude code codex guardrails agents.md"],
+      ["limits", "The agent's own limits", "Its settings here turn off changing and deleting files directly.", "claude code codex guardrails permissions hook"],
+      ["watch", "KastenFlow watches", "A change made past the tools goes into History under the agent's name, and a page it deleted comes back.", "claude code codex guardrails outside undo"],
+      ["github", "GitHub", "A backup there is out of reach of a mistake on this computer.", "branch rule protect force push ruleset"],
+    ],
+    "What protects your vault",
+  ),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],
     ["journal", "Journal days start from", "The template each new day's page is made from; days already written keep theirs.", "daily diary"],
