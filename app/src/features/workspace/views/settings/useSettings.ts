@@ -6,10 +6,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { inTauri } from "../../../../lib/api";
 import { scrollToTop } from "../../../../lib/scroll-column";
-import { FOCUSABLE } from "../../../../ui/focus-trap";
 import { commandOfRow, withCommands } from "./command-search";
+import { focusRow } from "./focus";
 import { entryById, groupOf, PARTS, rowDomId, searchSettings, sectionId, settingsTarget, type Found, type GroupId, type PartId, type SettingsTarget } from "./index";
 import { useSettingsJump } from "./jump";
+import { leave, useDrafts } from "./leaving";
 import { wordsOf } from "./search";
 
 const KEY = "kasten.settings";
@@ -62,8 +63,9 @@ export interface SettingsState {
   listed: boolean;
   search: RefObject<HTMLDivElement | null>;
   main: RefObject<HTMLDivElement | null>;
+  /** Searches for something else, or for nothing. A form of the group on show waits as it is; one in the results is asked about. */
   setQuery(query: string): void;
-  /** Opens a group's page (ending any search). */
+  /** Opens a group's page (ending any search). This, `open` and a link ask first when a half-filled form would go. */
   pick(group: GroupId): void;
   /** Opens the group of a setting, scrolled to its row. */
   open(id: string): void;
@@ -76,7 +78,8 @@ export function useSettings(): SettingsState {
   const [group, setGroup] = useState<GroupId>(() => kept().group);
   // A narrow window starts with the list, unless it was asked for a place.
   const [listed, setListed] = useState(true);
-  const [query, setQuery] = useState("");
+  // What was typed while the settings were still loading is searched for.
+  const [query, setQuery] = useState(() => useSettingsJump.getState().typed);
   const [flash, setFlash] = useState<string | null>(null);
   const search = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -136,12 +139,24 @@ export function useSettings(): SettingsState {
     [flushScroll],
   );
 
+  const ask = useCallback((next: string) => {
+    if (useDrafts.getState().found > 0) leave(() => setQuery(next));
+    else setQuery(next);
+  }, []);
+
+  /** Does what ends in the group `next`. A form in the group on show stays when that is the one. */
+  const leaveFor = useCallback((next: GroupId | null, then: () => void) => {
+    if (useDrafts.getState().found === 0 && (next === null || next === shown.current)) then();
+    else leave(then);
+  }, []);
+
   const pick = useCallback(
-    (next: GroupId) => {
-      setQuery("");
-      show(next);
-    },
-    [show],
+    (next: GroupId) =>
+      leaveFor(next, () => {
+        setQuery("");
+        show(next);
+      }),
+    [leaveFor, show],
   );
 
   const open = useCallback(
@@ -149,10 +164,13 @@ export function useSettings(): SettingsState {
       // A setting's row, or a shortcut command's row in the key editor.
       const group = entryById(id)?.group ?? (commandOfRow(id) ? "shortcuts" : undefined);
       if (!group) return;
-      pick(group);
-      setFlash(id);
+      leaveFor(group, () => {
+        setQuery("");
+        show(group);
+        setFlash(id);
+      });
     },
-    [pick],
+    [leaveFor, show],
   );
 
   // A row (or a card, by its name) is brought to the top of the column once its group is drawn, and marked for a moment.
@@ -164,8 +182,7 @@ export function useSettings(): SettingsState {
       if (!row || !main.current) return;
       scrollToTop(row, main.current, (main.current.querySelector(".kasten-set-head")?.clientHeight ?? 0) + 12);
       // The keyboard goes on from here: at the row's own control.
-      const control = row.querySelector<HTMLElement>(".kasten-set-control");
-      (control?.querySelector<HTMLElement>(FOCUSABLE) ?? row.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
+      focusRow(row);
     });
     const timer = setTimeout(() => setFlash(null), FLASH_MS);
     return () => {
@@ -182,32 +199,43 @@ export function useSettings(): SettingsState {
 
   const apply = useCallback(
     (to: SettingsTarget) => {
-      if (to.search !== undefined) setQuery(to.search);
-      else if (to.group || to.row) setQuery("");
       const group = to.row ? (entryById(to.row)?.group ?? groupOf(to.group)) : groupOf(to.group);
-      if (group) show(group);
-      if (to.row) setFlash(to.row);
-      // A part that is not the first of its group: its card.
-      else if (to.group && to.group !== group) setFlash(PARTS[to.group as PartId].title);
-      if (to.focusSearch) requestAnimationFrame(focusSearch);
+      leaveFor(group, () => {
+        if (to.search !== undefined) setQuery(to.search);
+        else if (group) setQuery("");
+        if (group) {
+          show(group);
+          // A link opens the group at its top, not where it was left.
+          keep({ scroll: { ...kept().scroll, [group]: 0 } });
+        }
+        if (to.row) setFlash(to.row);
+        // A part that is not the first of its group: its card.
+        else if (to.group && to.group !== group) setFlash(PARTS[to.group as PartId].title);
+        if (to.focusSearch) requestAnimationFrame(focusSearch);
+      });
     },
-    [show, focusSearch],
+    [leaveFor, show, focusSearch],
   );
 
   // Opened at a group, a row or a search, by the palette or a link.
-  const target = useSettingsJump((s) => s.target);
+  const asked = useSettingsJump((s) => s.target);
   useEffect(() => {
+    // Read here: it is taken once, also where a development build runs this twice.
+    const { target, typed } = useSettingsJump.getState();
     if (!target) return;
-    useSettingsJump.setState({ target: null });
+    useSettingsJump.setState({ target: null, typed: "" });
     // A name (from a link, a toast or a menu) is understood here, where the settings are loaded.
     const to = typeof target === "string" ? settingsTarget(target) : target;
-    if (to) apply(to);
-  }, [target, apply]);
+    // What was typed since is newer than the place that was asked for: the group waits behind the results.
+    if (typed) search.current?.querySelector("input")?.setSelectionRange(typed.length, typed.length);
+    if (typed) apply({ group: groupOf(to?.group) ?? undefined, search: typed });
+    else if (to) apply(to);
+  }, [asked, apply]);
 
   const list = useCallback(() => {
     flushScroll();
     setListed(true);
   }, [flushScroll]);
 
-  return { group, query, words, found, flash, listed, search, main, setQuery, pick, open, list, focusSearch };
+  return { group, query, words, found, flash, listed, search, main, setQuery: ask, pick, open, list, focusSearch };
 }

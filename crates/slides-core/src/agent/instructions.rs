@@ -75,12 +75,14 @@ fn batchable() -> String {
 /// is to be built, so it can say more than the instructions every connection gets.
 pub(super) fn workflow() -> String {
     "HOW TO BUILD A DECK THAT READS WELL
-1. Outline: the deck as a list of slides, one idea each, with a title that says the point (at most 60 words a slide; the rest goes in speaker notes).
-2. Build: create_deck from a Markdown outline, or build_deck from one spec (a layout and slots for each slide, never raw positions). A chart is a `chart` element that set_chart_data fills from CSV text or rows. A draw.io diagram goes on a slide with place_diagram; boxes and arrows with add_diagram. Pictures: add_asset, then place_image (replace_asset swaps one everywhere). Notes: set_notes, or set_notes_bulk for many slides.
-3. Render: render_grid shows the whole deck, render_slide one slide (give it `elements` to preview before you write; render_diff shows before and after). Look at every slide you made. Where drawing is not available, lint_deck is your eyes.
-4. Lint: lint_deck after every batch of changes; errors come first, each with its fix.
-5. Fix: change what lint or your eyes found, then render and lint again. Finish with no errors and no warning you cannot defend.
+A slides skill the person keeps (`skills`) comes first.
+1. Outline: one idea a slide, and a title that says it as a sentence. Few words on the slide; the notes carry the talk.
+2. Show it: a real picture (add_asset, then place_image), a chart with its message as the title, a table, a simple drawing (add_diagram, place_diagram for draw.io), a design. Bullets are what is left; never the same slide three times in a row.
+3. Build: build_deck from one spec (slots, design, table, chart, image and notes for each slide, never positions), or create_deck from an outline. Later: add_slide with add_part, or rearrange_slide, in update_elements; set_chart_data, replace_asset, set_notes, set_notes_bulk.
+4. Look: a build answers with every slide drawn. render_grid draws them again, render_slide one (with `elements`, before you write), render_diff before and after. Else lint_deck is your eyes.
+5. Fix what you see and what lint_deck reports; look again. Finish with no errors.
 6. Hand over: say which slides you changed and what you could not check. export writes pptx, markdown or png.
+One theme, few colours: accent1 for what matters. No decoration, no cards in a row, no em dashes.
 Tidy without deleting: set_slide_flags `archived: true` puts slides aside, `archived: false` brings them back (`toEnd: true`: to the end); `addTags`/`removeTags` sort slides by topic.
 Research behind a deck lives in its notes page: a page tagged `deck-notes`, titled after the deck with `notes` at the end, read and written with the page tools.
 SAVED SCRIPTS (deck_script): code that builds slides, kept beside the deck and run again at any time. First read get_deck (it shows the resume note), deck_script list and design_get; end with resume_set and, for design choices, design_set.
@@ -125,10 +127,9 @@ pub fn instructions_for(facts: &Facts) -> String {
         }
     }
     out.push_str("\nSLIDES THAT READ WELL\n");
-    out.push_str("- One idea to a slide, in a layout that fits it. At most 60 words: cut, split the slide, or move detail into the speaker notes (set_notes).\n");
-    out.push_str("- Type of 14 pt or more, and 24 units of margin. Never shrink text to make it fit; say less.\n");
-    out.push_str("- One accent colour to a slide: accent1 for what matters, text1, text2 and bg2 for the rest.\n");
-    out.push_str("- Show a process or a system as a diagram (add_diagram lays out boxes and arrows) and not as bullets with arrows in them. Give every picture alt text, and every figure a citation.\n");
+    out.push_str("- One idea to a slide, at most 60 words, under a title that says it as a sentence. What is said goes into the speaker notes.\n");
+    out.push_str("- Show it: a real picture, a chart or table with its message as the title, a diagram (add_diagram, not bullets with arrows), a design (steps, timeline, quote ...: build_deck, or add_part in a batch).\n");
+    out.push_str("- Type of 14 pt or more and 24 units of margin: never shrink it. One accent colour: accent1 for what matters, text1, text2 and bg2 for the rest. No decoration. Every picture has alt text, every figure a citation.\n");
     out.push_str("- Build up an idea with steps (set_steps); show a change with Morph (duplicate_slide, change the copy, set_morph).\n");
     out.push_str("- Point something out without changing it with add_deck_comment; read theirs with list_deck_comments and settle one with resolve_deck_comment. Decoration takes empty alt text (\"\").\n\n");
     out.push_str(
@@ -144,7 +145,7 @@ pub fn instructions_for(facts: &Facts) -> String {
     }
     out.push_str("lint_deck measures text in a browser or the open app when it can, else estimates, and says which. For text-overflow, enlarge the box or shorten the text.\n\n");
     out.push_str("HOW TO WORK\n");
-    out.push_str("1. Write the outline first and make the deck with create_deck: `# Title`, then a `## Slide title` for each slide with a few lines under it. It picks a layout for what each slide holds. Or give build_deck one checked spec: a layout, slots, elements, notes and steps for each slide.\n");
+    out.push_str("1. Write the outline first and make the deck with create_deck: `# Title`, then a `## Slide title` for each slide with a few lines under it. It picks a layout for what each slide holds. Or give build_deck one checked spec. Both answer with a picture of the slides.\n");
     out.push_str(&format!(
         "2. get_deck shows the slides and their ids. Refine slide by slide with add_diagram, place_image, set_text, set_steps ...; update_elements does several things in one call, and later operations in it can use what earlier ones returned (\"$1.slide\"). The operations it takes: {}.\n",
         batchable()
@@ -152,7 +153,7 @@ pub fn instructions_for(facts: &Facts) -> String {
     out.push_str("   Also: set_chart_data (CSV or rows into a chart), place_diagram (draw.io), replace_asset, set_notes_bulk.\n");
     out.push_str("3. Run lint_deck after every batch of changes, and fix what it reports by its hints. Finish with no errors and no warnings you cannot defend.\n");
     if facts.render {
-        out.push_str("   Then look: render_slide draws a slide as a picture and render_grid all of them, to see what lint cannot (dull, crowded, unbalanced). Look at every slide you built before you say you are done.\n");
+        out.push_str("   Then look: render_slide draws a slide as a picture and render_grid all of them, to see what lint cannot (dull, crowded, unbalanced). Look at every slide you built.\n");
         if facts.diff {
             out.push_str("   render_slide takes `elements` to preview a change before you write it; render_diff shows a slide before and after, changes outlined.\n");
         }
@@ -283,9 +284,9 @@ mod tests {
     }
 
     #[test]
-    fn the_workflow_goes_outline_build_render_lint_fix_and_names_tools_that_exist() {
+    fn the_workflow_goes_outline_show_build_look_fix_and_names_tools_that_exist() {
         let text = workflow();
-        let at: Vec<usize> = ["Outline", "Build", "Render", "Lint", "Fix", "Hand over"]
+        let at: Vec<usize> = ["Outline", "Show it", "Build", "Look", "Fix", "Hand over"]
             .iter()
             .map(|step| text.find(step).unwrap_or_else(|| panic!("{step}")))
             .collect();
@@ -294,6 +295,8 @@ mod tests {
         for name in [
             "create_deck",
             "build_deck",
+            "add_slide",
+            "update_elements",
             "set_chart_data",
             "place_diagram",
             "add_diagram",

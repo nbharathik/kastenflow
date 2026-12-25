@@ -11,7 +11,7 @@ import { useSources } from "../store";
 import { FIRST, PRIMER, SECOND, sampleVault, THIRD } from "../test-kit";
 import PdfReader from "./PdfReader";
 
-// pdf.js stands in: two A4 pages whose text layer is one line each.
+// pdf.js stands in: A4 pages, two of them unless a test says more, whose text layer is one line each.
 const pdf = vi.hoisted(() => {
   const SIZE = { width: 595, height: 842 };
   const WORDS: Record<number, string> = { 1: "A note should hold one idea.", 2: "Read old notes often." };
@@ -19,16 +19,18 @@ const pdf = vi.hoisted(() => {
     constructor(private readonly options: { textContentSource: number; container: HTMLElement }) {}
     render() {
       const span = document.createElement("span");
-      span.textContent = WORDS[this.options.textContentSource]!;
+      span.textContent = WORDS[this.options.textContentSource] ?? "";
       this.options.container.append(span);
       return Promise.resolve();
     }
     cancel() {}
   }
+  const size = { pages: 2 };
   const cleanups: number[] = [];
   const destroy = vi.fn(async () => {});
   const outline = [{ title: "Reading", dest: [{ num: 7 }], items: [{ title: "Often", dest: "often", items: [] }] }];
-  const openPdf = vi.fn(async (_bytes: Uint8Array) => {
+  const links: unknown[] = [{ subtype: "Link", rect: [72, 500, 200, 512], dest: "often" }];
+  const openPdf = vi.fn(async (_bytes: Uint8Array, _options?: { ask?(wrong: boolean): Promise<string> }) => {
     // As in pdf.js, nothing can be drawn or read from a document once it was closed.
     let closed = false;
     const open = <T,>(value: T): T => {
@@ -39,11 +41,12 @@ const pdf = vi.hoisted(() => {
       getViewport: ({ scale }: { scale: number }) => ({ width: SIZE.width * scale, height: SIZE.height * scale, transform: [scale, 0, 0, -scale, 0, SIZE.height * scale] }),
       render: () => open({ promise: Promise.resolve(), cancel() {} }),
       streamTextContent: () => open(n),
-      getTextContent: async () => open({ items: [{ str: WORDS[n]! }] }),
+      getAnnotations: async () => (n === 1 ? links : []),
+      getTextContent: async () => open({ items: [{ str: WORDS[n] ?? "", transform: [12, 0, 0, 12, 72, 730], width: 228, height: 12, hasEOL: false }] }),
       cleanup: () => void cleanups.push(n),
     });
     return {
-      numPages: 2,
+      numPages: size.pages,
       getPage: async (n: number) => open(page(n)),
       getOutline: async () => outline,
       getDestination: async (_name: string) => [1],
@@ -56,20 +59,32 @@ const pdf = vi.hoisted(() => {
       },
     };
   });
-  return { SIZE, destroy, openPdf, cleanups, lib: { TextLayer } };
+  return { SIZE, size, destroy, openPdf, cleanups, lib: { TextLayer } };
 });
 vi.mock("../pdf/load", () => ({ openPdf: pdf.openPdf, pdfjs: async () => pdf.lib }));
 
 /** Page n's top in the window: pages sit one under another, 18 px apart. */
 const pageTop = (n: number) => (n - 1) * (pdf.SIZE.height + 18);
+/** The pages' scroll area: a page and its margins wide. */
+const VIEW = { width: pdf.SIZE.width + 56, height: 1400 };
 
 beforeEach(() => {
   localStorage.clear();
   pdf.destroy.mockClear();
   pdf.cleanups.length = 0;
+  pdf.size.pages = 2;
+  vi.stubGlobal("innerHeight", VIEW.height);
+  // A pane that fits a page at its own size.
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (this: Element) {
+    return this.classList.contains("kasten-reader-pages") ? VIEW.width : 0;
+  });
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
+    return this.classList.contains("kasten-reader-pages") ? VIEW.height : 0;
+  });
   // jsdom lays nothing out: pages get their places, the rest is at 0.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const n = Number((this as HTMLElement).dataset?.page);
+    if (this.classList.contains("kasten-reader-pages")) return { x: 0, y: 0, left: 0, top: 0, right: VIEW.width, bottom: VIEW.height, ...VIEW, toJSON: () => ({}) } as DOMRect;
     const [top, width, height] = this.classList.contains("kasten-pdf-page") ? [pageTop(n), pdf.SIZE.width, pdf.SIZE.height] : [0, 0, 0];
     return { x: 0, y: top, left: 0, top, right: width, bottom: top + height, width, height, toJSON: () => ({}) } as DOMRect;
   });
@@ -79,7 +94,14 @@ afterEach(() => {
   cleanup();
   window.getSelection()?.removeAllRanges();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
+
+/** Selects `range`, as a pointer does: in place of what was selected. */
+function pick(range: Range) {
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+}
 
 async function open() {
   const vault = await sampleVault();
@@ -100,15 +122,15 @@ describe("the PDF reader", () => {
     expect(screen.getByRole("heading", { name: "A Zettelkasten primer" })).toBeTruthy();
     expect(page(1).querySelectorAll(".kasten-pdf-mark")).toHaveLength(4);
     expect(page(2).querySelectorAll(".kasten-pdf-mark")).toHaveLength(2);
-    // Fitted to no width at all (jsdom's), the scale is 1: points are pixels,
-    // measured from the top.
+    // The pane is as wide as the page and its margins, so the scale is 1:
+    // points are pixels, measured from the top.
     const first = marks(FIRST)[0]!;
     expect(first.className).toContain("is-yellow");
     expect(parseFloat(first.style.left)).toBe(72);
     expect(parseFloat(first.style.top)).toBeCloseTo(842 - 608.2);
     expect(parseFloat(first.style.width)).toBeCloseTo(499.01 - 72);
     const list = screen.getByRole("complementary", { name: "Highlights in this PDF" });
-    expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(within(list).getAllByRole("row").map((b) => b.textContent)).toEqual([
       expect.stringContaining("A note should hold one idea"),
       expect.stringContaining("Structure is the result"),
       expect.stringContaining("Keep the reference"),
@@ -120,7 +142,7 @@ describe("the PDF reader", () => {
     const words = within(page(2)).getByText("Read old notes often.");
     const range = document.createRange();
     range.selectNodeContents(words);
-    window.getSelection()!.addRange(range);
+    pick(range);
     // The line, 100 px down page 2, as the window has it.
     const line = { left: 72, top: pageTop(2) + 100, right: 300, bottom: pageTop(2) + 112, width: 228, height: 12 };
     vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([line] as unknown as DOMRectList);
@@ -202,13 +224,13 @@ describe("the PDF reader", () => {
     expect(flashing()).toEqual(marks(THIRD));
     expect(flashing()).toHaveLength(2);
     const scroller = document.querySelector(".kasten-reader-pages")!;
-    // Page 2's top, then the highlight's top on it.
-    expect(vi.mocked(scroller.scrollTo)).toHaveBeenLastCalledWith({ top: expect.closeTo(pageTop(2) + (842 - 736.2), 3) });
+    // Page 2's top, then the highlight's top on it, a third down the view.
+    expect(vi.mocked(scroller.scrollTo)).toHaveBeenLastCalledWith({ top: expect.closeTo(pageTop(2) + (842 - 736.2) - 0.3 * VIEW.height, 3) });
     // The side list does the same.
     const list = screen.getByRole("complementary", { name: "Highlights in this PDF" });
-    fireEvent.click(within(list).getByRole("button", { name: /A note should hold one idea/ }));
+    fireEvent.click(within(list).getByRole("row", { name: /A note should hold one idea/ }));
     expect(flashing()).toEqual(marks(FIRST));
-    expect(vi.mocked(scroller.scrollTo)).toHaveBeenLastCalledWith({ top: expect.closeTo(842 - 608.2, 3) });
+    expect(vi.mocked(scroller.scrollTo)).toHaveBeenLastCalledWith({ top: 0 });
   });
 
   it("takes a spot asked for before it opened", async () => {
@@ -218,35 +240,22 @@ describe("the PDF reader", () => {
     await vi.waitFor(() => expect(document.querySelectorAll(`.kasten-pdf-mark.is-flashing[data-highlight="${THIRD}"]`)).toHaveLength(2));
   });
 
-  it("lets go of a page gone far from the view", async () => {
-    let report: IntersectionObserverCallback = () => {};
-    vi.stubGlobal(
-      "IntersectionObserver",
-      class {
-        constructor(callback: IntersectionObserverCallback) {
-          report = callback;
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-        takeRecords() {
-          return [];
-        }
-      },
-    );
-    try {
-      const { page } = await open();
-      expect(pdf.cleanups).toEqual([]);
-      // As a real observer's first report: every page, page 1 near, page 2 not.
-      const entries = [
-        { target: page(1), isIntersecting: true },
-        { target: page(2), isIntersecting: false },
-      ];
-      act(() => report(entries as unknown as IntersectionObserverEntry[], {} as IntersectionObserver));
-      await vi.waitFor(() => expect(pdf.cleanups).toEqual([2]));
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it("draws only the pages near the view, and lets go of one gone far from it", async () => {
+    pdf.size.pages = 60;
+    await sampleVault();
+    render(<PdfReader path={PRIMER} />);
+    const drawn = () => [...document.querySelectorAll<HTMLElement>(".kasten-pdf-page")].map((el) => Number(el.dataset.page));
+    await screen.findByRole("region", { name: "Page 1" });
+    await within(screen.getByRole("region", { name: "Page 1" })).findByText("A note should hold one idea.");
+    expect(drawn().length).toBeLessThan(8);
+    expect(pdf.cleanups).toEqual([]);
+    const scroller = document.querySelector(".kasten-reader-pages")!;
+    scroller.scrollTop = pageTop(40);
+    fireEvent.scroll(scroller);
+    expect(screen.getByText("Page 40 of 60")).toBeTruthy();
+    expect(drawn()).toContain(40);
+    expect(drawn()).not.toContain(1);
+    await vi.waitFor(() => expect(pdf.cleanups).toContain(1));
   });
 
   it("takes a colour's key only when it is not typed into a field", async () => {
@@ -255,7 +264,7 @@ describe("the PDF reader", () => {
     const words = within(page(2)).getByText("Read old notes often.");
     const range = document.createRange();
     range.selectNodeContents(words);
-    window.getSelection()!.addRange(range);
+    pick(range);
     const line = { left: 72, top: pageTop(2) + 100, right: 300, bottom: pageTop(2) + 112, width: 228, height: 12 };
     vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([line] as unknown as DOMRectList);
     fireEvent.pointerUp(words, { button: 0, clientX: 200, clientY: line.top + 5 });
@@ -275,7 +284,7 @@ describe("the PDF reader", () => {
     const words = within(page(2)).getByText("Read old notes often.");
     const range = document.createRange();
     range.selectNodeContents(words);
-    window.getSelection()!.addRange(range);
+    pick(range);
     const line = { left: 72, top: pageTop(2) + 100, right: 300, bottom: pageTop(2) + 112, width: 228, height: 12 };
     vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([line] as unknown as DOMRectList);
     fireEvent.pointerUp(words, { button: 0, clientX: 200, clientY: line.top + 5 });
@@ -300,10 +309,13 @@ describe("the PDF reader", () => {
     fireEvent.keyDown(screen.getByRole("region", { name: "Page 1" }), { key: "f", ctrlKey: true });
     fireEvent.change(screen.getByRole("textbox", { name: "Find in this PDF" }), { target: { value: "note" } });
     const find = () => screen.getByRole("search", { name: "Find in this PDF" }).textContent;
-    await vi.waitFor(() => expect(find()).toContain("2 on 2 pages · page 1"));
-    fireEvent.click(screen.getByRole("button", { name: "Next page with a match" }));
-    expect(find()).toContain("page 2");
-    vi.mocked(document.querySelector(".kasten-reader-pages")!.scrollTo).mockClear();
+    await vi.waitFor(() => expect(find()).toContain("1 of 2 · page 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(find()).toContain("2 of 2 · page 2");
+    // It goes to the match once the page's boxes are read.
+    const went = vi.mocked(document.querySelector(".kasten-reader-pages")!.scrollTo);
+    await vi.waitFor(() => expect(went).toHaveBeenLastCalledWith({ top: expect.closeTo(pageTop(2) + 100 - 0.3 * VIEW.height, -1) }));
+    went.mockClear();
 
     view.rerender(tab("hidden"));
     expect(pdf.destroy).not.toHaveBeenCalled();
@@ -315,7 +327,7 @@ describe("the PDF reader", () => {
     await vi.waitFor(() => expect(document.querySelectorAll(".kasten-pdf-mark")).toHaveLength(7));
     // Longer than the pause before what is typed is looked for.
     await new Promise((r) => setTimeout(r, 200));
-    expect(find()).toContain("page 2");
+    expect(find()).toContain("2 of 2 · page 2");
     expect(document.querySelector(".kasten-reader-pages")!.scrollTo).not.toHaveBeenCalled();
     expect(reads).toHaveBeenCalledOnce();
     view.unmount();
@@ -349,10 +361,10 @@ describe("finding the way in a PDF", () => {
 
   it("goes to a chapter of the PDF's outline", async () => {
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "Outline" }));
-    const menu = screen.getByRole("menu", { name: "Outline" });
-    expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Reading2", "Often2"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /Reading/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Contents/ }));
+    const chapters = await screen.findByRole("grid", { name: "Chapters" });
+    expect(within(chapters).getAllByRole("row").map((row) => row.textContent)).toEqual(["Reading2", "Often2"]);
+    fireEvent.click(within(chapters).getByRole("row", { name: /Reading/ }));
     expect(scrolled()).toHaveBeenLastCalledWith({ top: pageTop(2) - 12 });
   });
 
@@ -367,11 +379,92 @@ describe("finding the way in a PDF", () => {
     fireEvent.keyDown(screen.getByRole("region", { name: "Page 1" }), { key: "f", ctrlKey: true });
     const find = screen.getByRole("textbox", { name: "Find in this PDF" });
     fireEvent.change(find, { target: { value: "old notes" } });
-    await vi.waitFor(() => expect(screen.getByRole("search", { name: "Find in this PDF" }).textContent).toContain("1 on 1 page · page 2"));
-    expect(scrolled()).toHaveBeenLastCalledWith({ top: pageTop(2) - 12 });
+    await vi.waitFor(() => expect(screen.getByRole("search", { name: "Find in this PDF" }).textContent).toContain("1 of 1 · page 2"));
+    // The match itself, not only its page.
+    await vi.waitFor(() => expect(scrolled()).toHaveBeenLastCalledWith({ top: expect.closeTo(pageTop(2) + 100 - 0.3 * VIEW.height, -1) }));
     fireEvent.change(find, { target: { value: "zebra" } });
     await vi.waitFor(() => expect(screen.getByRole("search", { name: "Find in this PDF" }).textContent).toContain("No results"));
     fireEvent.keyDown(find, { key: "Escape" });
     expect(screen.queryByRole("search", { name: "Find in this PDF" })).toBeNull();
+  });
+
+  it("goes back to the point left after a link", async () => {
+    const { page } = await open();
+    const scroller = document.querySelector(".kasten-reader-pages")!;
+    scroller.scrollTop = 300;
+    fireEvent.scroll(scroller);
+    fireEvent.click(await within(page(1)).findByRole("button", { name: "Go to this place in the PDF" }));
+    await vi.waitFor(() => expect(scrolled()).toHaveBeenLastCalledWith({ top: pageTop(2) - 12 }));
+    expect(screen.getByRole("button", { name: "Back to page 1" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+    expect(scrolled()).toHaveBeenLastCalledWith({ top: expect.closeTo(300, 5) });
+    expect(screen.queryByRole("button", { name: "Back to page 1" })).toBeNull();
+  });
+
+  it("keeps the point being read in its place through a zoom", async () => {
+    await open();
+    const scroller = document.querySelector(".kasten-reader-pages")!;
+    scroller.scrollTop = pageTop(2) + 200;
+    fireEvent.scroll(scroller);
+    fireEvent.keyDown(document.body, { key: "+", ctrlKey: true });
+    // The next step up from 100 % is 110 %; the gap between pages does not grow.
+    expect(screen.getByRole("button", { name: "Zoom, 110%" })).toBeTruthy();
+    expect(scroller.scrollTop).toBeCloseTo((842 + 200) * 1.1 + 18);
+    fireEvent.keyDown(document.body, { key: "0" });
+    expect(scroller.scrollTop).toBeCloseTo(pageTop(2) + 200);
+  });
+
+  it("walks through the highlights by keys and opens one", async () => {
+    await open();
+    fireEvent.keyDown(document.body, { key: "n" });
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect([...document.querySelectorAll<HTMLElement>(".kasten-pdf-mark.is-current")].map((m) => m.dataset.highlight)).toContain(SECOND);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "Highlight" })).toBeTruthy();
+  });
+
+  it("marks a selection over two pages as one highlight", async () => {
+    const { page, vault } = await open();
+    const from = within(page(1)).getByText("A note should hold one idea.").firstChild!;
+    const to = within(page(2)).getByText("Read old notes often.").firstChild!;
+    const range = document.createRange();
+    range.setStart(from, 14);
+    range.setEnd(to, 14);
+    pick(range);
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+      const top = pageTop(this.startContainer === from ? 1 : 2) + 100;
+      return [{ left: 72, top, right: 300, bottom: top + 12, width: 228, height: 12 }] as unknown as DOMRectList;
+    });
+    fireEvent.pointerUp(page(2), { button: 0, clientX: 200, clientY: pageTop(2) + 105 });
+    await screen.findByRole("toolbar", { name: "Highlight the selection" });
+    await act(async () => fireEvent.keyDown(window, { key: "3" }));
+    await vi.waitFor(async () => expect((await vault.highlights(PRIMER)).slice(-2).map((h) => [h.page, h.text])).toEqual([[1, "hold one idea."], [2, "Read old notes"]]));
+    const [first, second] = (await vault.highlights(PRIMER)).slice(-2);
+    expect(second!.group).toBe(first!.id);
+  });
+
+  it("asks for a PDF's password, and again when it is wrong", async () => {
+    await sampleVault();
+    const real = pdf.openPdf.getMockImplementation()!;
+    pdf.openPdf.mockImplementationOnce(async (bytes, options) => {
+      let wrong = false;
+      while ((await options!.ask!(wrong)) !== "open") wrong = true;
+      return real(bytes);
+    });
+    render(<PdfReader path={PRIMER} />);
+    fireEvent.change(await screen.findByLabelText("This PDF has a password"), { target: { value: "shut" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("not the password");
+    fireEvent.change(screen.getByLabelText("This PDF has a password"), { target: { value: "open" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("region", { name: "Page 2" })).toBeTruthy();
+  });
+
+  it("opens a PDF whose highlights cannot be read, and says so", async () => {
+    const vault = await sampleVault();
+    vi.spyOn(vault, "highlights").mockRejectedValue(new Error("line 3 is not JSON"));
+    render(<PdfReader path={PRIMER} />);
+    expect(await screen.findByRole("region", { name: "Page 1" })).toBeTruthy();
+    expect((await screen.findByText(/highlights of this PDF cannot be read/)).textContent).toContain("line 3 is not JSON");
   });
 });

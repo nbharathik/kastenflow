@@ -42,6 +42,7 @@ import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
+import { SettingsWindow } from "../features/workspace/views/settings/SettingsWindow";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
@@ -50,6 +51,7 @@ import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
+import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
@@ -62,7 +64,7 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
-import { preloadViews, SettingsWindow } from "./lazy-views";
+import { preloadViews } from "./lazy-views";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
@@ -87,6 +89,7 @@ const ExportProject = lazy(() => import("../features/projects/export/ExportProje
 const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
+const RenameBoard = lazy(() => import("../features/boards/RenameBoard"));
 const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
@@ -158,6 +161,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
+  const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
@@ -285,9 +289,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
-        <Suspense fallback={null}>
-          <SettingsWindow />
-        </Suspense>
+        <SettingsWindow />
       )}
       {switching && (
         <Suspense fallback={null}>
@@ -353,6 +355,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {trashing && (
         <Suspense fallback={null}>
           <TrashProject />
+        </Suspense>
+      )}
+      {renamingBoard && (
+        <Suspense fallback={null}>
+          <RenameBoard />
         </Suspense>
       )}
       {renamingTag && (

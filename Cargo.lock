@@ -2908,6 +2908,7 @@ version = "1.2.5"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "encoding_rs",
  "flate2",
  "getrandom 0.4.3",
  "http-body-util",

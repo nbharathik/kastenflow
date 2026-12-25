@@ -244,7 +244,9 @@ fn an_assistant_writes_a_short_paper_with_a_figure_a_chart_and_citations() {
             "diagram_png",
             "latex_build",
             "latex_export_pdf",
-            "watch_selection"
+            "watch_selection",
+            // A deck that was built is drawn for whoever built it.
+            "slide_grid"
         ]
     );
 
