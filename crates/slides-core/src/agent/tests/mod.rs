@@ -12,6 +12,7 @@ mod raw;
 mod render;
 mod scripts;
 mod slide_tools;
+mod talk_pages;
 
 use serde_json::{Value, json};
 

@@ -13,7 +13,8 @@
     "./file": "./src/file/index.ts",
     "./frame-source": "./src/frame-source.ts",
     "./guard": "./src/guard.ts",
-    "./gallery": "./gallery/index.ts"
+    "./gallery": "./gallery/index.ts",
+    "./ui": "./src/ui/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

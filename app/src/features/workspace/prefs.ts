@@ -96,6 +96,9 @@ interface Stored extends VaultLists, EasyRead {
   hideOneTab: boolean;
   /** The sidebar is out of sight while a deck fills the window. */
   hideSidebarInDecks: boolean;
+  /** The slides of a talk show beside its page, and how wide they are there. */
+  talkSlides: boolean;
+  talkWidth: number;
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
@@ -119,6 +122,12 @@ export const SIDEBAR_WIDTH = { initial: 240, min: 200, max: 440 };
 
 const sidebarWidth = (value: unknown): number =>
   typeof value === "number" && value >= SIDEBAR_WIDTH.min && value <= SIDEBAR_WIDTH.max ? Math.round(value) : SIDEBAR_WIDTH.initial;
+
+/** The usual width of the slides beside a talk, and its limits. */
+export const TALK_WIDTH = { initial: 420, min: 280, max: 720 };
+
+const talkWidth = (value: unknown): number =>
+  typeof value === "number" && value >= TALK_WIDTH.min && value <= TALK_WIDTH.max ? Math.round(value) : TALK_WIDTH.initial;
 
 /** What the Calendar shows: journal days, notes by their date properties,
  * dated to-dos, notes that mention a day, and notes made on a day. */
@@ -200,6 +209,8 @@ const DEFAULTS: Stored = {
   statusBar: false,
   hideOneTab: false,
   hideSidebarInDecks: true,
+  talkSlides: true,
+  talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
 };
@@ -260,6 +271,8 @@ function load(): Stored {
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,
+      talkSlides: saved.talkSlides !== false,
+      talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
     };
