@@ -24,6 +24,7 @@ pub mod parts;
 pub mod resize;
 pub mod resolve;
 pub mod table_fit;
+pub mod talk;
 pub mod text_fit;
 pub mod themes;
 pub mod units;

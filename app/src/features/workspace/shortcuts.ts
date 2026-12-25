@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 
 import { useShell } from "../../lib/store";
+import { chatShortcut } from "../chat/focus";
 import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
 import { usePlugins } from "../../plugins/registry";
@@ -34,6 +35,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   redo: () => void redoNewest(),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
+  // At once, before the commands are loaded: what is typed next belongs in the chat, not in the page.
+  "chat-dock": chatShortcut,
 };
 
 /** Text being typed in. A checkbox or a slider is an input too, but holds none. */

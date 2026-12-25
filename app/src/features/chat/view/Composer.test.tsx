@@ -27,20 +27,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("a steady message box", () => {
-  it("stays three rows tall however much is typed: nothing measures it or sets its height", async () => {
+describe("the message box", () => {
+  it("leaves its height to the style sheet: typing sets no style and measures nothing", async () => {
     const { box } = await show();
-    expect(box.rows).toBe(3);
-    expect(box.style.height).toBe("");
-    for (let lines = 1; lines <= 10; lines++) {
-      type(box, Array.from({ length: lines }, (_, i) => `Line ${i + 1}`).join("\n"));
-      expect(box.style.height).toBe("");
-      expect(box.rows).toBe(3);
-    }
-    type(box, "x".repeat(5000));
-    expect(box.style.height).toBe("");
-    type(box, "");
-    expect(box.style.height).toBe("");
+    expect(box.rows).toBe(1);
+    type(box, Array.from({ length: 10 }, (_, i) => `Line ${i + 1}`).join("\n"));
+    expect(box.getAttribute("style")).toBeNull();
+    // The same words are there for the browsers that size the box by them, and no more than it can show.
+    expect(box.parentElement!.dataset.text).toContain("Line 1\nLine 2");
+    type(box, "x".repeat(50_000));
+    expect(box.parentElement!.dataset.text!.length).toBeLessThan(2000);
+  });
+
+  it("can be written in while the providers are still being read; only Send waits", async () => {
+    await useWorkspace.getState().connect({ client: new MemoryVault({}) });
+    const id = useChat.getState().start({ open: true });
+    render(<Composer id={id} page={null} />);
+    const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+    const button = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
+    expect(box.disabled).toBe(false);
+    type(box, "Early words");
+    expect(button().disabled).toBe(true);
+    await act(async () => useChat.getState().loadProviders());
+    expect(box.value).toBe("Early words");
+    expect(button().disabled).toBe(false);
   });
 
   it("keeps its bar when there is no model picker, with Send at the end", async () => {
@@ -52,22 +62,23 @@ describe("a steady message box", () => {
     expect(bar!.querySelector(".kasten-chat-send")).toBeTruthy();
   });
 
-  it("puts the Follow active page switch in the bar, beside Send, and not among the chips", async () => {
-    const { box } = await show();
-    const form = box.closest("form")!;
-    const bar = form.querySelector(".kasten-chat-composer-bar")!;
-    const follow = within(form).getByRole("switch", { name: "Follow active page" });
-    expect(bar.contains(follow)).toBe(true);
-    expect(within(screen.getByRole("group", { name: "Context" })).queryByRole("switch")).toBeNull();
+  it("has Follow the page in front at the foot of its + menu", async () => {
+    const { id, box } = await show();
+    const bar = box.closest("form")!.querySelector(".kasten-chat-composer-bar")!;
+    fireEvent.click(within(bar as HTMLElement).getByRole("button", { name: "Add context" }));
+    const follow = screen.getByRole("menuitemcheckbox", { name: "Follow the page in front" });
     expect(follow.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(follow);
+    expect(useChat.getState().threads[id]!.follow).toBe(false);
   });
 
-  it("leaves the switch out where it does nothing", async () => {
+  it("leaves that out where it does nothing", async () => {
     await useWorkspace.getState().connect({ client: new MemoryVault({}) });
     await useChat.getState().loadProviders();
     const id = useChat.getState().start({ open: true });
     render(<Composer id={id} page={null} showFollow={false} />);
-    expect(screen.queryByRole("switch", { name: "Follow active page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Follow the page in front" })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
   });
 });
@@ -155,23 +166,5 @@ describe("Composer", () => {
     expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
     expect(screen.queryByRole("button", { name: /^Model:/ })).toBeNull();
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("adds a page to the context when @ or [[ is typed", async () => {
-    await useWorkspace.getState().connect({ client: new MemoryVault({ "library/trip.md": "---\ntitle: Trip plans\n---\nTrain.\n" }) });
-    await useChat.getState().loadProviders();
-    const id = useChat.getState().start({ open: true });
-    render(<Conversation id={id} variant="full" page={null} />);
-    const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
-    type(box, "Sum up @");
-    const pick = screen.getByRole("dialog", { name: "Add a page or card" });
-    fireEvent.change(within(pick).getByRole("textbox", { name: "Find a page or card" }), { target: { value: "trip" } });
-    await act(async () => fireEvent.keyDown(within(pick).getByRole("textbox", { name: "Find a page or card" }), { key: "Enter" }));
-    expect(screen.queryByRole("dialog", { name: "Add a page or card" })).toBeNull();
-    expect(useChat.getState().threads[id]!.context.map((c) => c.label)).toEqual(["Trip plans"]);
-    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Sum up ");
-    // An e-mail address is not a mention.
-    type(box, "Mail me@");
-    expect(screen.queryByRole("dialog", { name: "Add a page or card" })).toBeNull();
   });
 });

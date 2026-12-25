@@ -8,25 +8,15 @@ import { memo, useState, type MouseEvent } from "react";
 import { useBoards } from "../../boards/store";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
-import type { Part } from "../thread";
-import { describeCall, nameOf } from "../transcript";
+import { nameOf } from "../transcript";
 import { useChatLinks } from "./links";
+import { PROPOSED, REVIEW, stepWords, summaryOf, waitsForReview, type ToolPart } from "./step-words";
 import { ToolPictures } from "./ToolPictures";
 import { Icon } from "../../../ui/Icon";
 import { isPagePath } from "../../../lib/vault/note-name";
 
-const REVIEW = /waiting for review/i;
-const PROPOSED = /pending[ _]review|proposal/i;
-
-type ToolPart = Extract<Part, { kind: "tool" }>;
-
-const summaryOf = ({ call, result }: ToolPart) => result?.summary.trim() || describeCall(call.name, call.input);
-
-/** Whether a finished step waits for the person to review it. */
-export const waitsForReview = (part: ToolPart): boolean => Boolean(part.result) && (REVIEW.test(summaryOf(part)) || PROPOSED.test(summaryOf(part)));
-
-/** Whether a step must stay in sight when a long run is folded: one that failed, did not finish, is under way, or waits for review. */
-export const needsEye = (part: ToolPart): boolean => !part.result || !part.result.ok || waitsForReview(part);
+/** Whether a step must stay in sight when its run is folded: one that failed, did not finish, or waits for review. The one under way is what the run's line says. */
+export const needsEye = (part: ToolPart, live = false): boolean => (part.result ? !part.result.ok || waitsForReview(part) : !live);
 
 export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; live: boolean }) {
   const links = useChatLinks();
@@ -36,7 +26,7 @@ export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; l
   // A row that appears while the answer streams enters; those of a finished answer opened from the list do not.
   const [enters] = useState(live);
   const state = result ? (result.ok ? "done" : "failed") : live ? "working" : "unfinished";
-  const summary = summaryOf(part);
+  const summary = state === "working" ? stepWords(part, (path) => nameOf(path, { notes, boards })) : summaryOf(part);
   const review = result ? REVIEW.exec(summary) : null;
   const toReview = () => links.go({ view: "review" });
   // Notes that are gone (trashed since, or undone) are not offered. A staged

@@ -78,14 +78,16 @@ export function scanDoc(doc: Node, from = 0, to = doc.content.size): DocGroup[] 
 /** `old` groups after a change: those outside `span` (the changed blocks of `tr.doc`) moved along, those inside read again. */
 export function rescanGroups(old: readonly DocGroup[], tr: Transaction, span: Span): DocGroup[] {
   const map = (p: number) => tr.mapping.map(p, 1);
-  const kept: DocGroup[] = [];
+  const [before, after]: [DocGroup[], DocGroup[]] = [[], []];
   for (const g of old) {
     const from = map(g.from);
     const to = map(g.to);
     if (from >= span.from && to <= span.to) continue;
-    kept.push({ from, to, source: g.source, items: g.items.map((i) => ({ ...i, at: map(i.at), from: map(i.from), to: map(i.to) })) });
+    // One above the change is where it was.
+    const moved = from === g.from && to === g.to ? g : { from, to, source: g.source, items: g.items.map((i) => ({ ...i, at: map(i.at), from: map(i.from), to: map(i.to) })) };
+    (from < span.from ? before : after).push(moved);
   }
-  return kept.concat(scanDoc(tr.doc, span.from, span.to)).sort((a, b) => a.from - b.from);
+  return [...before, ...scanDoc(tr.doc, span.from, span.to), ...after];
 }
 
 /** The group the position `pos` is in or right beside, if any. */

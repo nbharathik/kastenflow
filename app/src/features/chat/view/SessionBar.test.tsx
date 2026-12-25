@@ -88,8 +88,7 @@ describe("Undo this chat's changes", () => {
     await act(async () => fireEvent.click(undoButton()));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 3 changes.");
-    expect(screen.getByText("Changes undone")).toBeTruthy();
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 3 changes");
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
     // The commits that made the undo are undone, newest first.
@@ -118,7 +117,7 @@ describe("Undo this chat's changes", () => {
     expect(ask.isConnected).toBe(false);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 6 changes.");
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 6 changes");
   });
 
   it("asks first when it cannot count", async () => {
@@ -224,7 +223,7 @@ describe("the quiet chip", () => {
     expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Undo this chat's changes/ })));
     expect(vault.undoneSession).toBe(1);
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 2 changes.");
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 2 changes");
     // Undone, the menu offers History only.
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat options" })));
     expect(screen.queryByRole("menuitem", { name: /Undo this chat's changes/ })).toBeNull();

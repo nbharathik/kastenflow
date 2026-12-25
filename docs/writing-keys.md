@@ -29,6 +29,7 @@ text), and only then joins it to the block above.
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down** | Move the block up or down |
 | **Ctrl+/** | Opens the menu of the block |
 | **Ctrl+Shift+H** | Gives the selected words the last colour you picked, or **Highlight** (`==words==`), from the colour button over them |
+| **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
 

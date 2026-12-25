@@ -85,7 +85,7 @@ describe("the assistant tab", () => {
   it("has no Follow active page switch: it follows the slide, not a page", async () => {
     render(<AiTab {...props()} />);
     await screen.findByRole("textbox", { name: "Message" });
-    expect(screen.queryByRole("switch", { name: "Follow active page" })).toBeNull();
+    expect(screen.queryByRole("menuitemcheckbox", { name: "Follow the page in front" })).toBeNull();
   });
 
   it("follows the slide and the selection: the chip is replaced, never piled up", async () => {
