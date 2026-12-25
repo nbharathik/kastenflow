@@ -23,7 +23,7 @@ import { useShowing } from "../browser/show";
 import { useWorkspace } from "../workspace/store";
 import { followChip } from "./binding/target";
 import { useSwitchMode } from "./binding/use-switch-mode";
-import { clampWidth, DOCK_WIDTH, dockLayout, keepWidth, loadWidth, POPUP_BELOW } from "./dock";
+import { clampWidth, DOCK_WIDTH, dockLayout, keepWidth, loadWidth, POPUP_BELOW, roomForPanels } from "./dock";
 import { foldChat, giveUpBox, leaveChat } from "./focus";
 import { useFrame, type ChatFrameActions } from "./frame";
 import { otherCorners } from "./popup-place";
@@ -39,6 +39,7 @@ import { following } from "./thread";
 import { useSideDock } from "./use-side";
 import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
+import { useWebInView } from "../browser/web-in-view";
 
 /** The width of the window, for the least a column at the side needs. */
 function useWindowWidth(): number {
@@ -81,7 +82,8 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   const page = useActivePage();
   const dock = useRef<HTMLElement>(null);
   const wants = usePanelPrefs((s) => s.form);
-  const button = usePanelPrefs((s) => s.button);
+  const web = useWebInView();
+  const button = usePanelPrefs((s) => s.button) && !web;
   const [wanted, setWanted] = useState(loadWidth);
   // The chat is on the page once there is a thread to show.
   const mounted = active !== null;
@@ -129,11 +131,16 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   // A page's own AI panel that opens beside the page needs the room the chat has, or stands under it: the chat makes way.
   const panels = usePanels((s) => s.list.length);
   const had = useRef(panels);
+  // Folded, the chat hears nothing: panels opened meanwhile are not new ones as it comes back, or it would fold again at once.
   useEffect(() => {
-    const more = panels > had.current;
+    had.current = usePanels.getState().list.length;
+  }, []);
+  useEffect(() => {
+    const [more, first] = [panels > had.current, had.current === 0];
     had.current = panels;
-    if (more && (form === "popup" || window.innerWidth < POPUP_BELOW + DOCK_WIDTH.min)) useShell.getState().toggleChat(false);
-  }, [panels, form]);
+    // The first panel is not measured yet, so `space` still counts its room.
+    if (more && (form === "popup" || (first && !roomForPanels(space)))) useShell.getState().toggleChat(false);
+  }, [panels, form, space]);
 
   useFoldWithEscape(dock, active, form === "popup");
   // With no AI set up there is no box for the cursor to go to.

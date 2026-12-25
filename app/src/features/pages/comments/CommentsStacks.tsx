@@ -5,12 +5,17 @@
 
 import "./comments.css";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { anchorFor, sectionAtOffset, type Words } from "../../annotations/anchor";
+import { ErrorLine } from "../../../ui/States";
+import { anchorFor, sectionAtOffset, sectionNames, type Words } from "../../annotations/anchor";
 import type { CommentAnchor } from "../../../lib/vault/annotation-types";
+import { Wait } from "../../../ui/Wait";
 import { brief } from "../../annotations/brief";
 import { FlipList } from "../../../lib/FlipList";
+import { useWorkspace } from "../../workspace/store";
+import { noteAt } from "../../workspace/tree";
+import { partsRenamed, sectionPart, WHOLE_PAGE, type DraftPage } from "./comment-drafts";
 import { CommentStack } from "./CommentStack";
 import { stacksOf, type PlacedComment } from "./comment-groups";
 import type { CommentsEditor, CommentsModel } from "./use-comments";
@@ -20,17 +25,30 @@ interface Props {
   editor: { current: CommentsEditor | null };
   /** The words selected in the editor, if any. */
   words: Words | null;
+  /** The open page's path. */
+  path: string;
+  /** The pane whose panel this is in, for "Add a comment" to find the field; not for the column. */
+  pane?: string | null;
 }
 
-export function CommentsStacks({ model, editor, words }: Props) {
+export function CommentsStacks({ model, editor, words, path, pane = null }: Props) {
   const { placed, text, error } = model;
   const [showResolved, setShowResolved] = useState(false);
   // Words picked in the stack for the page as a whole can be left out of the comment.
   const [leftOut, setLeftOut] = useState<string | null>(null);
   const stacks = useMemo(() => (placed && text ? stacksOf(placed, text.sections.length) : null), [placed, text]);
+  const id = useWorkspace((s) => noteAt(s.notes, path)?.id ?? null);
+  const page = useMemo<DraftPage>(() => ({ id, path }), [id, path]);
+  const parts = useMemo(() => [WHOLE_PAGE, ...(text && text.sections.length > 1 ? sectionNames(text.sections).map(({ title, nth }) => sectionPart(title, nth)) : [])], [text]);
+  // A section given another name keeps what is being written about it.
+  const before = useRef({ page, parts });
+  useEffect(() => {
+    if (before.current.page === page) partsRenamed(page, before.current.parts, parts);
+    before.current = { page, parts };
+  }, [page, parts]);
 
-  if (error) return <p className="kasten-comments-empty">The comments could not be read: {error}</p>;
-  if (!stacks || !text) return <p className="kasten-comments-empty">Reading the comments…</p>;
+  if (error) return <ErrorLine message={`The comments could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />;
+  if (!stacks || !text) return <Wait className="kasten-comments-empty" label="Reading the comments" />;
 
   const sections = text.sections.length;
   const several = sections > 1;
@@ -39,30 +57,34 @@ export function CommentsStacks({ model, editor, words }: Props) {
   const onShow = (item: PlacedComment) => model.show(item);
   const aboutPage = words && !several && leftOut !== words.quote ? words : null;
 
-  const addOn = (label: string, anchor: () => CommentAnchor) => ({ label, unsent: `comment ${model.path} ${label}`, onAdd: (body: string) => model.add(body, anchor()) });
+  const addOn = (label: string, part: string, anchor: () => CommentAnchor) => ({ label, page, part, parts, onAdd: (body: string) => model.add(body, anchor()) });
 
   // One added or resolved: the rest of its stack, and the stacks under it, close up.
   const order = (placed ?? []).flatMap(({ comment }) => (showResolved || !comment.resolved ? [comment.id] : [])).join("\n");
 
   return (
     <FlipList order={order} className="contents">
-      <div className="kasten-comments-top">
-        <span>{total === 0 ? "No comments yet" : `${total - resolved} open${resolved > 0 ? `, ${resolved} resolved` : ""}`}</span>
-        {resolved > 0 && (
-          <button type="button" className="kasten-comments-toggle" aria-pressed={showResolved} onClick={() => setShowResolved((on) => !on)}>
-            {showResolved ? "Hide resolved" : "Show resolved"}
-          </button>
-        )}
-      </div>
+      {total > 0 && (
+        <div className="kasten-comments-top">
+          <span>{`${total - resolved} open${resolved > 0 ? `, ${resolved} resolved` : ""}`}</span>
+          {resolved > 0 && (
+            <button type="button" className="kasten-comments-toggle" aria-pressed={showResolved} onClick={() => setShowResolved((on) => !on)}>
+              {showResolved ? "Hide resolved" : "Show resolved"}
+            </button>
+          )}
+        </div>
+      )}
       <CommentStack
         title={several ? "Whole page" : "This page"}
+        bare={!several && stacks.detached.length === 0}
         items={stacks.page}
         showResolved={showResolved}
         onResolve={(id, done) => void model.resolve(id, done)}
         onShow={onShow}
         add={{
-          ...addOn(several ? "Comment on the whole page" : "Comment on this page", () => anchorFor(text, aboutPage ? { words: aboutPage } : {})),
+          ...addOn(several ? "Comment on the whole page" : "Comment on this page", WHOLE_PAGE, () => anchorFor(text, aboutPage ? { words: aboutPage } : {})),
           about: aboutPage?.quote ?? null,
+          pane,
           onAbout: aboutPage ? () => setLeftOut(aboutPage.quote) : undefined,
         }}
       />
@@ -79,7 +101,7 @@ export function CommentsStacks({ model, editor, words }: Props) {
               onGo={() => editor.current?.showSection(index)}
               onResolve={(id, done) => void model.resolve(id, done)}
               onShow={onShow}
-              add={{ ...addOn(`Comment on section ${index + 1}, ${section.title}`, () => anchorFor(text, here ? { words: here } : { section: index })), about: here?.quote ?? null }}
+              add={{ ...addOn(`Comment on section ${index + 1}, ${section.title}`, parts[index + 1]!, () => anchorFor(text, here ? { words: here } : { section: index })), about: here?.quote ?? null }}
             />
           );
         })}

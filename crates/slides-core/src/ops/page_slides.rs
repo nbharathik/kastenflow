@@ -7,13 +7,15 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_from_words;
 use super::composites::follow_content;
 use super::geometry::set_rect;
 use super::layout::placeholder_element;
 use super::pages::{gather, room_for};
-use super::storyboard::{TITLE_SLOTS, alike_before};
+use super::storyboard::TITLE_SLOTS;
 use super::util::assign_ids;
 use super::{Cx, Op, Scope, op_types};
+use crate::arrange::Before;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
 use crate::model::{Deck, Element, Layout, Paragraph, PlaceholderDef, Run, Slide, Text, TextFit};
@@ -77,9 +79,9 @@ fn title_in(def: &PlaceholderDef, id: String, runs: &[Run]) -> Element {
 /// The slide of a part of the page on the layout, and set out the way, that suits what it holds.
 fn suited(cx: &mut Cx, id: String, part: &Part, at: usize, sizes: &Sizes) -> Result<Slide> {
     let title = page::plain(&part.title);
-    let alike = alike_before(&cx.deck.slides, at);
+    let earlier = Before::of(&cx.deck.slides[..at.min(cx.deck.slides.len())]);
     let (theme, size) = (&cx.deck.theme, &cx.deck.size);
-    let (name, form) = page::choose(theme, size, &title, &part.blocks, alike, sizes);
+    let (name, form) = page::choose(theme, size, &title, &part.blocks, &earlier, sizes);
     let layout = layout_called(cx.deck, name)?;
     let mut slide = Slide::new(id, layout.name.clone());
     let mut elements = Vec::new();
@@ -226,6 +228,7 @@ impl Op for AddPageSlides {
                 None => suited(cx, id.clone(), &part, at, &self.sizes)?,
             };
             follow_content(&mut slide);
+            cite_from_words(&cx.deck.size, &cx.deck.theme, &mut slide, cx.ids);
             cx.deck.slides.insert(at, slide);
             at += 1;
             made.push(id);

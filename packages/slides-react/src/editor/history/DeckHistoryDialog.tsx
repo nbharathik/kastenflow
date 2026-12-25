@@ -75,6 +75,7 @@ function useVersion(session: DialogProps["session"], id: string | null, listed: 
  */
 export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Element {
   const history = session.host.history;
+  const Given = session.host.keep?.versions;
   const imageUrl = useImageUrl(session);
   const [versions, setVersions] = useState<DeckVersion[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -215,6 +216,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
           }}
         />
       ) : null}
+      {Given ? <Given onDone={onClose} /> : null}
       {versions !== null && versions.length > 0 ? (
         <>
           <div className="ks-hs-pick">

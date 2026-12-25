@@ -1,273 +1,302 @@
 # Tables and databases
 
-A tag can carry typed properties and saved views: that is a database. Pages with the
-tag are its rows. This page is about working with them in bulk. The basics (what a
-tag database is, the table, board, list, gallery and calendar views) are in [A tour of
-the app](guide.md#a-tour-of-the-app).
+A tag can be a database. The pages with the tag are its rows, and the tag says which properties
+they have, such as a status, a date or a number. You can look at the same pages as a table, a
+board, a list, a gallery, a calendar, a timeline or a chart.
 
+- [Make a database](#make-a-database)
 - [The bar over a view](#the-bar-over-a-view)
-- [Lists, galleries and boards](#lists-galleries-and-boards)
-- [Sub-items](#sub-items)
-- [Group rows and calculate](#group-rows-and-calculate)
+- [Keys in lists](#keys-in-lists)
 - [Sort, filter and display](#sort-filter-and-display)
+- [Lists, galleries and boards](#lists-galleries-and-boards)
+- [Group rows and calculate](#group-rows-and-calculate)
 - [Select rows and change many at once](#select-rows-and-change-many-at-once)
 - [Put rows in your own order](#put-rows-in-your-own-order)
-- [Paste from a spreadsheet](#paste-from-a-spreadsheet)
-- [Turn a table in a page into a database](#turn-a-table-in-a-page-into-a-database)
-- [Several pages as a view](#several-pages-as-a-view)
+- [Add pages with a form](#add-pages-with-a-form)
+- [Sub-items](#sub-items)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
-- [Rename, retype and undo](#rename-retype-and-undo)
+- [Charts](#charts)
+- [Show a database in a page](#show-a-database-in-a-page)
+- [Several pages as a view](#several-pages-as-a-view)
 - [A project's views in a page](#a-projects-views-in-a-page)
+- [Turn a table in a page into a database](#turn-a-table-in-a-page-into-a-database)
+- [Paste from a spreadsheet](#paste-from-a-spreadsheet)
+- [Rename, retype and undo](#rename-retype-and-undo)
 - [Formula properties](#formula-properties)
+
+## Make a database
+
+1. Open **Tags** (`G` and then `D`, or **All views** at the foot of the sidebar), press
+   **New tag** and type a name, such as *books*.
+2. Press the **+** after the last column to add a property: a number, a date, a choice and so on.
+3. Press **New** to make a page with the tag. It opens beside the view, ready for its title.
+
+Pages you have already join when they get the tag. Drag them onto the database from the sidebar or
+**All notes**, or choose **More** → **Add existing pages…**. They stay where they are, and one
+**Undo** takes the tag off again.
+
+![A table of papers with their status, venue and deadline, the view tabs above it and the Filter, Search, Properties, More and New buttons at the right](screenshots/database-table.webp)
 
 ## The bar over a view
 
-One bar holds the views as tabs and, at its right, **Filter**, **Search in this view**
-(`/`), **Properties**, **More** and **New**.
+One bar holds the views as tabs and, at its right, **Filter**, **Search in this view** (`/`),
+**Properties**, **More** and **New**.
 
-- **Tabs:** a tab's menu has *Rename* (`F2`), *Duplicate*, *Show as* (table, board, list,
-  gallery, calendar, timeline) and *Delete view*, which has **Undo**. **+** adds a view.
-  Drag a tab, or press **Alt+arrow** on it, to change the order.
-- **Properties** says what this view shows and in which order, makes a new property and
-  opens the full editor (*Edit properties…*). Each view keeps its own choice.
-- **More** has the settings that fit the kind of view: sorting, grouping, the look of the
-  cards, the layout of the table, the dates of a calendar or a timeline.
-- **Chips** under the bar show the filters, sorts and grouping that are on. Click one to
-  change it; **Clear** takes them all off and has **Undo**.
-- **New** makes a page with the tag and the values the filters ask for, and opens it
-  beside the view with its title ready to type.
+- **Views:** **+** adds one. A tab's menu has **Rename**, **Duplicate**, **Show as** and **Delete
+  view**. Drag a tab to change the order.
+- **Properties** says what this view shows and in which order. **Edit properties…** there opens the
+  full editor. Each view keeps its own choice.
+- **More** has the settings that fit the kind of view: sorting, grouping, the look of the cards,
+  the layout of a table, the dates of a calendar.
+- **Chips** under the bar show the filters, sorts and grouping that are on. Click one to change
+  it. **Clear** takes them all off.
 
-## Lists, galleries and boards
+## Keys in lists
 
-- **Open beside:** press `Space` on a row or card, or its button when you point at it. The
-  page opens next to the view and follows as you move. The other keys are in [Keys in
-  lists](guide.md#keys-in-lists).
-- **Several new pages in a row:** in a list or a gallery, press `C` or use **New** at the
-  end. Enter makes the page and the field stays for the next one. Several pasted lines make
-  one page each.
-- **Groups:** a list and a gallery can be grouped like a table. Drag a page into another
-  group to give it that group's value.
-- **Gallery:** *Card preview* is the cover, the first lines or nothing, and *Card size* is
-  small, medium or large.
-- **Board:** drag a card to another column, or press **Alt+←/→**; **Alt+↑/↓** moves it
-  within the column when the view has no sort. Picked cards move together, and Escape
-  while you drag puts them back. A column's menu has *Hide empty columns*, *Group by* and
-  *Colour by*. When the tag has nothing to make columns from, **Add a Status** makes a
-  property with Todo, Doing and Done.
+The same keys work in every list, table, gallery and board of pages. They act once the list has
+the focus: click in it, or press Tab until you are there.
 
-## Sub-items
+| Key | What it does |
+| --- | --- |
+| `↑` `↓`, or `K` `J` | Move (also `←` `→` in a gallery or a board) |
+| `Enter` | Open; with `Ctrl` in a tab |
+| `Space` | Open beside the list, and the page follows as you move. Held down, it is only a glance. In a list of to-dos it ticks |
+| `→` `←` | Open beside and close; on a group's header, unfold and fold |
+| `X`, `Ctrl+Space` | Pick, or let go of, one |
+| `Shift+↑` `Shift+↓` | Pick a run |
+| `Ctrl+A` | Pick all in sight |
+| `Esc` | Let go of what is picked, then close the page beside |
+| `C` | Make a new one |
+| `/` | Filter |
+| `S` `D` `M` `T` `Del` | Status, date, move, tag, and move to trash: for what is picked, or for the row you are on |
+| `Ctrl+K` | Everything that can be done with it |
 
-Rows can have rows inside them. A sub-item is a page inside another page (a
-sub-page), so the structure shows in the sidebar too.
+In a table, the arrows move from cell to cell, and the letters and `Space` act on a row only in
+the title column. In any other cell, typing changes the value, and `Ctrl+Space` picks the row.
 
-- Turn it on with **More** in the view bar → **Show sub-items**.
-  Rows with sub-items get a **▸** that opens them, to any depth. **Expand all** and
-  **Collapse all** are in the same menu. Which rows are open is remembered for the
-  view on this computer.
-- **Make a sub-item:** point at a row and press the **+** in its title, or
-  Ctrl+Shift+Enter, or right-click → *Add sub-item*. Type a title and press Enter; the
-  field stays for the next one and Escape ends it.
-- **Nest and un-nest:** drag a row onto the middle of another to put it inside;
-  drop it on the gap between rows to move it to that row's level. Or press **Tab**
-  (put it under the row above) and **Shift+Tab** (take it out) on the title cell. Each
-  is one change with **Undo** in the notice.
-- **Keys:** → opens a closed row and ← closes an open one.
-- With a filter on, a row that matches but sits under one that does not still shows,
-  with its parents greyed out.
-- In the board, list, gallery and timeline views, a sub-item shows a small "↳ Parent"
-  chip. **More** has *Hide sub-items* there if you would rather see only
-  top-level rows.
-
-## Group rows and calculate
-
-- **Group by:** **More** → *Group by* in the view bar (choose *No grouping* to undo
-  it), or a column's menu → *Group by this column*. A table can be grouped by a select,
-  multi-select, checkbox, date or relation property. Rows without a value go in "No
-  value" at the end. A row with several values is grouped under its first.
-- **Fold a group:** click its header, or Ctrl+Shift+Up for the group of the active row
-  and Ctrl+Shift+Down to open all. Right-click a header for *Collapse all groups*.
-  Sub-items stay in their parent's group.
-- **Calculations:** a column's menu → *Calculate*, or **More → Show
-  calculations**.
-  A row at the foot of the table (and in each group header) shows one value per
-  column; click it to choose. A text column offers *Count all*, *Count empty*, *Count
-  not empty* and *Count unique values*; a checkbox column adds *Percent checked*; a
-  number or formula column adds *Sum*, *Average*, *Median*, *Minimum*, *Maximum* and
-  *Range*; a date column adds *Earliest date*, *Latest date* and *Range*. The values
-  cover the rows the filters show.
+To keep letters from doing things by accident, turn off **Single-letter keys** in Settings →
+Keyboard shortcuts. A letter then jumps to a name that starts with it.
 
 ## Sort, filter and display
 
-- **Sort by several things:** each sort is a chip. Once there are two they are
-  numbered; drag a chip, or press **Alt+arrow** on it, to change which comes first.
-- **Match all or match any:** with two or more filters, the **Match all** button
-  switches to **Match any**. (One switch for the whole list, not nested groups.)
-- **Conditions that fit:** a filter offers what makes sense for the property. A number
-  has *is more than*, *is at least*, *is less than* and *is at most*, a select its
-  options, a relation a page to pick, a day *is before* and *is after*.
-- **Change a filter:** click its chip. The **×** takes it off.
-- **A filter that finds nothing** says why when it never can: its option is gone, the
-  property was removed, or two filters rule each other out. Its chip is marked too.
-- **New rows show up:** a page made in a view takes the values its filters ask for. When
-  it still does not match, it stays in sight until you leave the view, with a line that
-  says what the view asks for.
-- **Order:** "Item 2" comes before "Item 10", a value that does not fit its property (a
-  word in a number property) comes after those that do, and empty ones come last. Agents
-  read the rows in the same order.
-- **Filters by day:** type a day ("2 oct", "next friday") or take a word that moves with
-  today, such as *Today*, *This week*, *Next 7 days* or *Overdue* (what is done is never
-  overdue).
-- **Layout** (**More** in the view bar): *Wrap cells* (up to two lines), *Freeze the title
-  column* (it stays in place when you scroll sideways; on by default), *Show
-  calculations*, and the row height, *Comfortable* or *Compact*.
+- **Filter:** press **Filter** and choose a property, a condition and a value. A day can be typed
+  ("next friday") or be a word that moves with today, such as *This week*, *Next 7 days* or
+  *Overdue*.
+- **All or any:** with two or more filters, **Match all** switches to **Match any**.
+- **Sort by several things:** each sort is a chip. Drag a chip, or press **Alt+arrow** on it, to
+  change which comes first.
+- **A filter that can never find anything** says why, for example that its option is gone.
+- **A new page** takes the values the filters ask for. When it still does not match, it stays in
+  sight until you leave the view.
+- **Layout** in **More** has **Wrap cells**, **Freeze the title column**, **Show calculations** and
+  the row height, **Comfortable** or **Compact**.
+
+A column's menu sorts by it, moves it or hides it, and for a choice it has **Options**, where you
+rename, reorder or remove them.
+
+## Lists, galleries and boards
+
+- **Several new pages in a row:** in a list or a gallery, press `C` or use **New** at the end.
+  Enter makes the page and the field stays for the next one. Several pasted lines make one page
+  each.
+- **Groups:** a list and a gallery can be grouped like a table. Drag a page into another group to
+  give it that group's value.
+- **Gallery:** **More** has **Card preview** (the cover, the first lines or nothing) and **Card
+  size**.
+- **Board:** drag a card to another column, or press **Alt+←/→**. **Alt+↑/↓** moves it within the
+  column when the view has no sort. Picked cards move together. **New column**,
+  after the last one, adds an option to the property. A column's menu has **Hide empty columns**,
+  **Group by** and **Colour by**.
+- When the tag has nothing to make columns from, **Add a Status** makes a property with Todo, Doing
+  and Done.
+
+## Group rows and calculate
+
+- **Group** with **More** → **Group by**, or a column's menu → **Group by this column**. It works
+  for a choice, a checkbox, a date or a relation. Rows without a value come last, under "No status" (or the name of that property). A row with
+  several values stands under its first.
+- **Fold a group** with a click on its header. A right-click there has **Collapse all groups**.
+- **Calculate** with a column's menu → **Calculate**. A row at the foot of the table, and in each
+  group's header, shows one value for the column, such as a count, a sum or the latest date. Click
+  the value to choose another. It covers the rows the filters show.
 
 ## Select rows and change many at once
 
-- **Pick rows:** the checkbox in the title cell (it shows when you point at a row),
-  **Space** on the title cell, **Shift+click** for a run, **Shift+↑/↓** to extend with the
-  keyboard, a group's checkbox for a whole group, **Pick all** on the bar, Escape to
-  clear. With a filter on, a row the filter hides, or a greyed parent, is not picked
-  by "Pick all".
-- **The bar** that appears under the table:
+Point at a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
+`Ctrl+Space` works in any cell). **Shift+click** picks a run, and **Pick all** on the bar takes the
+rest. A row that a filter hides is not picked.
 
-  | Button | Key | What it does |
-  | --- | --- | --- |
-  | **Status** | `S` | Sets the select property called "status", when the database has one. |
-  | **Date** | `D` | Sets the date called "due", or else the first date property. Type it as you say it: "fri", "2 oct", "in 3 weeks". |
-  | **Tag** | `T` | Adds a tag, or takes off one they have (**Take off #…**). |
-  | **Move** | `M` | Moves the pages to a project, or to Pages. |
-  | **Set property** | | Pick a property, then a value (a list for select and checkbox, typed text for the rest), or **Clear**. |
-  | **Move to trash** (the bin) | `Del` | Moves them to the trash. Over five pages, or with a project among them, it asks first. |
-  | **All** | `Ctrl+K` | Everything in one list you can search, also **Put inside a page**, **Add to a whiteboard**, **Duplicate**, **Open side by side** and **Open in tabs**. |
+| Button | Key | What it does |
+| --- | --- | --- |
+| **Put in a view** | | Puts the pages in a [view in a page](#several-pages-as-a-view) |
+| **Status** | `S` | Sets the property called "status" |
+| **Date** | `D` | Sets the date called "due", or else the first date. Type it as you say it: "fri", "in 3 weeks" |
+| **Tag** | `T` | Adds a tag, or takes one off |
+| **Move** | `M` | Moves the pages to a project, or to Pages |
+| **Set property** | | Sets or clears any other property |
+| **Move to trash** (the bin) | `Del` | Asks first when there are more than five pages, or a project among them |
+| **All** | `Ctrl+K` | Everything in one list you can search, also **Put inside a page**, **Add to a whiteboard**, **Duplicate** and **Open in tabs** |
 
-- Setting, tagging, moving and adding to a whiteboard have one notice with one **Undo**
-  for all the pages. Rows that already had the value are skipped and counted ("2 already
-  were"). Duplicate and the trash go page by page, with one notice and one Undo for the lot.
-- You can change **any number of rows**. Each hundred is one entry in the history, and the
-  bar shows how far it is. If one part is refused, what was done before it stays, the notice
-  says how many, and its Undo takes those back. When a page was changed since, Undo names it,
-  leaves the pages changed together with it as they are, and takes back the rest.
-- **Open in tabs** opens the first 20 of a long pick; **Open all** in the notice opens the rest.
+The same bar shows when you pick pages in the sidebar (**Select** in a page's menu) or in **All
+notes**. One notice has one **Undo** for all the pages. When a page was changed since, Undo names
+it, leaves it as it is and takes back the rest.
 
 ## Put rows in your own order
 
-When a view has **no sort**, is not grouped, and has no sub-items, each title cell has
-a grip. Drag a row by it, or press **Alt+↑ / Alt+↓** to move the active row one place.
-The order is saved with the view and shown to everyone who opens it; each move has
-**Undo**. Add a sort and the order is set aside (and comes back when you remove the
-sort).
+When a table has no sort, no grouping and no sub-items, each title cell has a grip. Drag a row by
+it, or press **Alt+↑** or **Alt+↓**. Pick several rows and they move together. The order is saved with the view. Add a sort and your order is
+set aside; it comes back when you remove the sort.
 
-## Paste from a spreadsheet
+## Add pages with a form
 
-Copy cells in Excel, Google Sheets or Numbers (or any tab- or comma-separated text),
-click a cell in the table and press **Ctrl+V**. The pasted block lands from that cell.
+For a reading log, expenses or contacts: a form asks for the properties you choose, in your order,
+and makes one page of each answer.
 
-- Each value is read by its column's type: numbers (even `1,250.75`), dates (`2 Oct
-  2026`, `October 2, 2026`, `2026/10/2`), checkboxes (yes, true, x, 1), selects by
-  option name, and multi-selects split on commas or semicolons. An empty cell clears the
-  value.
-- Rows past the end of the table become **new pages** with the tag, the values the
-  view's filters imply, and the database's home. The first column is the title.
-- A value that does not fit is left empty and named in the notice ("3 values did not
-  fit…"). Formula, relation and built-in columns are skipped and named.
-- It is **one change** with **Undo**. A paste holds up to 1,000 rows, and at most 100
-  changes at a time: if it does not fit, you are asked and **Paste the first 101** (or
-  however many fit) does that part.
-- Ambiguous dates such as `10/2/2026` are not guessed; they are named instead.
+- **Make one:** the arrow beside **New** has **New with a form…**. The first time, a page with the form
+  opens with its settings: the tag, the properties, which are **Required**, a line of help, and
+  whether to ask for the page's text. Drag a property to move it.
+- **Fill it in** with the keys: **Tab** goes to the next field, **Enter** adds the page and the first
+  field is ready for the next one. In the text, **Ctrl+Enter** adds.
+- What does not fit is said at its field. What you typed stays, also when the window is closed or
+  the page could not be saved.
+- The form is a page: pin it, choose it as the place of a quick note, or show it in another page with
+  `![[Reading log form]]`. **More** → **Forms…** and `Ctrl+K` list them all. Type `/form` to put one
+  in a page.
+- When a property it asks for is renamed or deleted, the form says which one is gone and offers
+  another.
 
-## Turn a table in a page into a database
+## Sub-items
 
-A plain table in a page can become a real database.
+Rows can have rows inside them. A sub-item is a page inside another page, so it stands there in
+the sidebar too.
 
-1. Put the cursor in the table and press **Ctrl+/** (or use its block handle).
-2. Choose **Turn into database**. A name is asked under the table, filled in from the
-   heading above it.
-3. Press Enter. The table becomes a tag with one property for each column after the
-   first, one page for each row (the first column is the title), and the table in the
-   page is replaced by the database view. Numbers, dates (`YYYY-MM-DD`) and
-   checkboxes are recognised from the cells; the rest are text.
-
-A table can have up to 98 rows for this. It is one change in the vault, and **Undo** in
-the editor puts the table back. The same menu also adds, moves
-and removes rows and columns, aligns a column and has **Copy as CSV**. Tab in the last cell adds a row.
-Changing a column's alignment rewrites only the line under the header.
-
-## Rename, retype and undo
-
-- **Rename a property** in **Properties**. The new name goes into every page with the
-  tag, and into the views, filters, formulas, collections and tables that use it. The
-  notice says how many notes it touched.
-- **Rename an option** in the column's menu → **Options**, or in **Properties**. The pages
-  that have it get the new name.
-- **Change a property's type:** values are written the way the new type holds them
-  ("12" becomes the number 12). When some cannot be, the window says which before
-  anything is changed, and those stay in the pages as they are.
-- **Remove** a property or an option, **delete a view** or **clear a cell**: it happens at
-  once, and the notice has **Undo**. Pages keep the values of a property or an option
-  that was removed.
-- **Ctrl+Z** on the table takes back the last change: a cell, a filter, a sort, a view.
-- **Rename or merge a tag:** **More** in the bar of its database, or *Rename or merge a tag* in
-  **Ctrl+K**. The window lists what follows: the notes, the database with its views,
-  collections, databases in pages, projects' tables and smart pages. Give it the name of
-  another tag and the two become one. One **Undo** takes all of it back. An agent can
-  propose it, and it waits for your review. `#task`, `#skill` and `#capture` belong to
-  the app and keep their names.
-
-## Several pages as a view
-
-Pages that have no tag in common can stand together in a page as a list, a table, a gallery or a board. The view is a fixed list of links in that page, and the pages themselves are not changed.
-
-- **From pages you picked:** pick pages in any list, or links in a page, and choose **Put in a view** in the bar, then **List**, **Table**, **Gallery** or **Board**. Links picked in a page are replaced by the view. Words after a link in a list go along with it.
-- **Picking links in a page:** a link to a page that stands alone on its line, or begins an item of a list, shows a checkbox in its icon's place when you point at it. Tick one, and from then on a click ticks the others, **Shift+click** ticks a run and Escape lets go (`Ctrl+click` still opens a tab). Selecting several lines that hold only such links picks them too, and on a selected block `X` or `Ctrl+Space` ticks it. The same bar shows at the foot of the page; `Ctrl+K` opens **All** in it. The block's menu (`Ctrl+/`) has **Put in a view** as well.
-- **Where it goes:** pages picked anywhere else go to the end of the page that is open in the pane you are in. With no page open it asks **Which page?**, with **New page** first. The notice has **Undo**, and **Open** when the view went to another page. A locked page is left as it is and says why. A page is never put in a view inside itself.
-- **Add to a database…**, in the same panel, gives the pages that database's tag instead.
-- **From nothing:** type `/` in a page and choose **List of pages**, then pick the pages.
-- **Add pages** with **Add pages…** in the menu of the view's kind, by dragging them onto the view, or with **New**, which makes a sub-page of the page the view is in.
-- **Take out of this view**, in a page's menu or the bar for picked rows, removes only the link. The page stays where it is.
-- The control at the left of the bar changes the kind and gives the view a name, which is only a heading. Sorting, filters and shown properties work as in a database. Without a sort, the pages stand in the order of the links.
-- **A board** makes its columns from a choice the pages have. When they have none, **Add a Status to these pages** writes `status: Todo` into each page without a status, with one Undo for all of them. The choices (Todo, Doing, Done) are kept with the view.
-- Editing a cell in a table changes that page, as it does anywhere.
-- A page in the trash is left out, and the view says how many are not here right now. It is back when the page is restored.
-- `Ctrl+Z` in the page takes back a change to the view. **Turn into a list of links**, in the block's menu, makes it an ordinary list again.
-- Calculated properties belong to a tag's own database and are not shown.
+- **Turn it on** with **More** → **Sub-items** → **Show sub-items**. A row with sub-items gets a
+  **▸** that opens them. **Expand all** and **Collapse all** are in the same menu.
+- **Make one:** point at a row and press the **+** in its title, or press `Ctrl+Shift+Enter`.
+- **Put a row inside another:** drag it onto the middle of that row, or press **Tab** on its title
+  cell to put it under the row above. **Shift+Tab** takes it out.
+- With a filter on, a row that matches still shows when its parent does not. The parent is then
+  greyed out.
+- In a board, list, gallery or timeline, a sub-item shows a small "↳ Parent" chip. **More** has
+  **Hide sub-items** there.
 
 ## The calendar and the timeline
 
-A calendar opens on the month nearest to today that has a page in it. When the month you
-look at is empty, a button leads to the next or the last one that is not. Pages without a
-date are counted beside it.
+A calendar opens on the month nearest to today that has a page in it. Pages without a date are
+counted beside it. **More** → **Dates from** chooses which date counts.
 
-A timeline (**+** beside the tabs → *Timeline*) lays notes out in time as bars from a start date
-to an end date.
+A timeline draws pages as bars from a start date to an end date. A page with only a start date is
+a marker.
 
-- It starts from the first two date properties the tag has; change them under **More**
-  (*Starts at*, *Ends at*) and group rows into lanes with *Lanes by*. Choose a scale
-  (week, month or quarter); It opens where its pages are, and **Today** goes
-  to now.
-- A note with only a start date is a marker. Notes without dates wait in a **No dates**
-  list with a **Set dates** button.
-- **Drag a bar** to shift both dates, or an edge to change one. From the keyboard,
-  focus a bar and press **Alt+←/→** to shift it a day, or **Alt+Shift+←/→** to move only
-  the end; the arrow keys move between bars and Enter opens the page. Each gesture is
-  one change with **Undo**.
-- When the tag has no date property, **Add Start and Due** makes the two, with **Undo**.
+- **More** has **Starts at**, **Ends at**, **Lanes by** and **Scale** (week, month or quarter).
+  **Today** goes to now.
+- **Drag a bar** to shift both dates, or an edge to change one. With the keyboard, **Alt+←/→**
+  shifts a bar by a day and **Alt+Shift+←/→** moves only its end.
+- Pages without dates wait in a **No dates** list with a **Set dates** button.
+- When the tag has no date, **Add Start and Due** makes the two.
+
+## Charts
+
+A chart draws the pages of a view as columns, bars, a line, an area, a pie, a ring or one large
+number. The line over it says what it draws, and each part of that line is a menu:
+
+- **What is measured:** the number of pages, or the sum, average, smallest or largest of a number
+  property.
+- **By** any property, or by when a page was made or changed. Dates are gathered by day, week,
+  month, quarter or year. A page with several choices counts in each of them.
+- **Colour** by a second property.
+
+The view's filters and its search count here too. Press a mark to list its pages. **More** has
+**Show the numbers**, a table under the chart, and also **Largest first** and **Hide empty
+groups**. A pie shows at most six parts and other charts thirty groups; the rest is one part,
+"Other".
+
+The arrow at the end of the line takes the chart elsewhere:
+
+- **Put on a slide** makes a slide with a real chart, in a new presentation or at the end of one you
+  have. When its numbers have changed since, the presentation says so, and **Review** shows the old
+  numbers beside the new ones before anything changes. One large number has no slide.
+- **Copy the numbers** for a spreadsheet, or save a picture (PNG) or a drawing (SVG).
+
+A published page shows the chart as a picture with its numbers. On paper the numbers go with it.
+
+KastenFlow 1.2.5 does not know charts. It leaves them out of the tabs, shows the other views as
+before, and keeps the chart in the file.
+
+## Show a database in a page
+
+Type `/` in a page and choose **Table view**, **Board view** or another view, then pick the tag.
+The database stands in the page and is live: what you change there is changed everywhere.
+
+## Several pages as a view
+
+Pages that have no tag in common can stand together in a page as a list, a table, a gallery or a
+board. The view is a list of links you chose, and the pages themselves are not changed.
+
+- **From pages you picked:** choose **Put in a view** in the bar, then **List**, **Table**,
+  **Gallery** or **Board**. It goes to the end of the page that is open, or asks **Which page?**.
+- **From links in a page:** point at a link that stands alone on its line, and a checkbox takes its
+  icon's place. Tick it, click the others, and the same bar shows. The view takes the place of the
+  links.
+- **From nothing:** type `/` and choose **List of pages**, then pick the pages.
+- **Add pages** by dragging them onto the view, or with **New**, which makes a sub-page of the page
+  you are on.
+- **Take out of this view**, in a page's menu, removes only the link. The page stays where it is.
+- **Change the kind or the name** with the control at the left of the bar.
+
+Sorting, filters and properties work as in a database, but formulas belong to a tag and are not
+shown. A board needs a choice to make its columns from; **Add a Status to these pages** writes one
+into each page that has none. A page in the trash is left out until it is restored. **Turn into a
+list of links**, in the block's menu, makes the view an ordinary list again.
 
 ## A project's views in a page
 
-On a page of a project, type `/` and choose **Project tasks**, **Project board**,
-**Project timeline**, **Project pages** or one of the project's own views. The view
-stands in the page and is live: what you change in it is changed in the project. The
-arrow in its corner opens it in the project. In the text it is one line,
-`![[Trip#view:Board]]`, which you can also write in a page of another project.
+On a page of a project, type `/` and choose **Project tasks**, **Project board**, **Project
+timeline**, **Project pages** or one of the project's own views. What you change in it is changed
+in the project. The arrow in its corner opens it there. In the text it is one line,
+`![[Trip#view:Board]]`, which you can also write in a page of another project. When a view is renamed
+in its project, these lines are changed with it. **Project pages** has its filter and sort above it;
+they are kept for the project, so every page that shows it shows the same.
 
-**Change project layout** in the command palette (Ctrl+K) arranges a project's page:
+**Change project layout** in the command palette arranges a project's page: **Board + notes**,
+**Timeline + tasks** or **Sub-pages in two columns**. Your text is kept, and one **Undo** takes the
+layout back.
 
-- **Board + notes**: the board, with your text beside it.
-- **Timeline + tasks**: the timeline on top, and the tasks beside your text.
-- **Sub-pages in two columns**: links to the project's pages that are not on the page yet.
+## Turn a table in a page into a database
 
-Your text is kept as it is. When it has columns of its own it stays below the views, as
-columns do not go inside columns. A layout is one change with **Undo**.
+1. Put the cursor in the table and press **Ctrl+/**.
+2. Choose **Turn into database** and give it a name.
+3. Press Enter.
+
+The first column becomes the titles of the pages, and each other column a property. Numbers, dates
+(`YYYY-MM-DD`), checkboxes and web addresses are recognised; the rest is text. The database takes
+the table's place in the page, and **Undo** puts the table back. A table can have up to 98 rows for this.
+
+## Paste from a spreadsheet
+
+Copy cells in Excel, Google Sheets or Numbers, click a cell in the table and press **Ctrl+V**. The
+cells land from there on.
+
+- Each value is read by its column's type: `1,250.75` as a number, `October 2, 2026` as a date,
+  *yes* as a tick. An empty cell clears the value.
+- Rows past the end of the table become new pages. The first column is the title.
+- A value that does not fit is left out and named in the notice, and the cell keeps what it had. The
+  same goes for a date that could mean two days, such as `10/2/2026`.
+- A paste holds up to 1,000 rows and is one change with **Undo**. When it is too large for one
+  change, the notice offers to paste the first part.
+
+## Rename, retype and undo
+
+- **Rename a property** in **Properties**, or an option in its column's menu → **Options**. The new
+  name goes into every page, view, filter and formula that uses it.
+- **Change a property's type** and the values are written the way the new type holds them. When
+  some cannot be, the window says which before anything is changed.
+- **Remove** a property, an option or a view, and the notice has **Undo**. Pages keep the values of
+  a property or an option that was removed.
+- **Ctrl+Z** on the table takes back the last change: a cell, a filter, a sort, a view.
+- **Rename or merge a tag** with **More** → **Rename or merge this tag…**. The window lists what
+  follows the new name. Give it the name of another tag and the two become one. One **Undo** takes
+  it all back. `#task`, `#skill` and `#capture` belong to the app and keep their names.
 
 ## Formula properties
 

@@ -3,11 +3,12 @@
 // Kasten is asked for the places when it opens, so a Kasten that is closed is said at
 // once; what is sent then waits in the browser.
 import { NO_AREA } from "./background.js";
-import { build, buildPaper, MAX_NOTE, parseTags, readInTime } from "./capture.js";
+import { build, buildPaper, isPaper, MAX_NOTE, parseTags, readInTime } from "./capture.js";
 import { Kasten } from "./client.js";
 import { sendClip, waitsText } from "./deliver.js";
 import { fill, h } from "./dom.js";
 import { isPdf, isWebPage } from "./page.js";
+import { findPages, pageFinder } from "./popup-find.js";
 import { noticeLine, trouble } from "./popup-env.js";
 import { forgetPairing, saveLastTarget } from "./settings.js";
 import { dropClip, FULL, keepClip, makeClip, takeResult } from "./waiting.js";
@@ -19,6 +20,8 @@ const decode = (value) => {
         return { kind: "page", path: value.slice(5) };
     return { kind: "inbox" };
 };
+/** "Another page…" in the list of places: no place yet, the page is still to be found. */
+const FIND = "find";
 const kb = (n) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const WORDS = { selection: "The selection", page: "The page", text: "The page's text", link: "Only the link", picture: "The picture", pdf: "KastenFlow fetches the PDF into its sources" };
 /** The places to offer while Kasten is not there to name them: the inbox, and where the last capture went. */
@@ -28,6 +31,13 @@ const knownPlaces = ({ vault, lastTarget: last }) => ({
     projects: last.kind === "project" ? [{ id: last.project, name: last.project }] : [],
     pages: last.kind === "page" ? [{ path: last.path, title: last.path }] : [],
 });
+/** The places with the page the last capture went to, when it is not one of those changed last. */
+async function withLast(kasten, { lastTarget: last }, places) {
+    if (last.kind !== "page" || places.pages.some(({ path }) => path === last.path))
+        return places;
+    const found = await findPages((page) => kasten.targets(page), last.path).catch(() => []);
+    return { ...places, pages: [...found.filter(({ path }) => path === last.path), ...places.pages] };
+}
 /** The popup of a paired browser. `mine` takes the clips made here; `again` shows the popup afresh, with a line above it. */
 export async function captureView(env, root, settings, notice, mine, again) {
     fill(root, h("p", { role: "status" }, "Reading the page…"));
@@ -38,7 +48,7 @@ export async function captureView(env, root, settings, notice, mine, again) {
     const read = page.status === "fulfilled" ? page.value : null;
     const about = { tabId: tab?.id, url: tab?.url ?? "", title: tab?.title ?? read?.title ?? "", web, read };
     if (places.status === "fulfilled")
-        return form(env, root, settings, about, places.value, true, notice, mine, again);
+        return form(env, root, settings, about, await withLast(kasten, settings, places.value), true, notice, mine, again);
     const said = await trouble(env, places.reason);
     // An unpaired browser is asked to pair again. Without Kasten a clip is still made, and waits for it.
     if (said.unpaired)
@@ -62,14 +72,29 @@ function form(env, root, settings, { tabId, url, title, web, read }, places, the
     const chosenTarget = encode(settings.lastTarget);
     const known = new Set([...places.projects.map((p) => `project:${p.id}`), ...places.pages.map((p) => `page:${p.path}`)]);
     const option = (value, label) => h("option", { value, selected: value === chosenTarget && (value === "inbox" || known.has(value)) }, label);
-    const where = h("select", { id: "where", name: "where" }, option("inbox", `${places.inbox.name} (a note in your Inbox)`), places.projects.length > 0 ? h("optgroup", { label: "A note in a project" }, ...places.projects.map((p) => option(`project:${p.id}`, p.name))) : null, places.pages.length > 0 ? h("optgroup", { label: "A quote in a page" }, ...places.pages.map((p) => option(`page:${p.path}`, p.title || p.path))) : null);
+    const where = h("select", { id: "where", name: "where" }, option("inbox", `${places.inbox.name} (a note in your Inbox)`), places.projects.length > 0 ? h("optgroup", { label: "A note in a project" }, ...places.projects.map((p) => option(`project:${p.id}`, p.name))) : null, places.pages.length > 0 ? h("optgroup", { label: "A quote in a page" }, ...places.pages.map((p) => option(`page:${p.path}`, p.title || p.path)), there ? option(FIND, "Another page…") : null) : null);
+    const finder = pageFinder((page) => new Kasten(settings.port, settings.token, env.send).targets(page), (page) => {
+        const value = `page:${page.path}`;
+        if (![...where.options].some((o) => o.value === value))
+            where.querySelector(`option[value=${FIND}]`)?.before(option(value, page.title || page.path));
+        where.value = value;
+        placed();
+        where.focus();
+    });
+    finder.element.hidden = true;
+    const placed = () => {
+        finder.element.hidden = where.value !== FIND;
+        if (!finder.element.hidden)
+            finder.field.focus();
+        summarise();
+    };
     const tags = h("input", { id: "tags", name: "tags", placeholder: "reading, rust", autocomplete: "off", spellcheck: "false" });
     const note = h("textarea", { id: "note", name: "note", rows: 2, placeholder: "Why you keep it, or a to-do" });
     const summary = h("p", { class: "hint", "aria-live": "polite" });
     const result = h("p", { role: "status", class: "notice", hidden: true });
     const send = h("button", { type: "submit", class: "primary", disabled: !web });
     /** A PDF has no place to pick, no note and no tags. */
-    const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, h("label", { for: "note" }, "Note"), note, h("label", { for: "tags" }, "Tags"), tags);
+    const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, finder.element, h("label", { for: "note" }, "Note"), note, h("label", { for: "tags" }, "Tags"), tags);
     const what = () => root.querySelector("input[name=what]:checked")?.value ?? first;
     const built = () => {
         const parsed = parseTags(tags.value);
@@ -79,6 +104,8 @@ function form(env, root, settings, { tabId, url, title, web, read }, places, the
         const over = note.value.trim().length - MAX_NOTE;
         if (over > 0)
             return `The note is ${over} ${over === 1 ? "character" : "characters"} too long. Up to ${MAX_NOTE} fit.`;
+        if (what() !== "pdf" && where.value === FIND)
+            return "Find the page it goes to, or pick another place.";
         return build({ url, title: titleField.value, read, what: what(), target: decode(where.value), tags: parsed.tags, note: note.value });
     };
     function summarise() {
@@ -168,7 +195,7 @@ function form(env, root, settings, { tabId, url, title, web, read }, places, the
             say(said.text, true);
         }
     };
-    const paper = h("button", { type: "button", hidden: !there || !web || !read?.paper, title: "Send the page's own citation tags to KastenFlow, to check and add as a reference", onclick: () => void submitPaper() }, "Save as paper");
+    const paper = h("button", { type: "button", hidden: !there || !web || !read?.paper || !isPaper(read.paper), title: "Send the page's own citation tags to KastenFlow, to check and add as a reference", onclick: () => void submitPaper() }, "Save as paper");
     /** The box is drawn in the page, so the popup makes way for it. */
     const drawArea = async () => {
         if (tabId !== undefined && (await env.pickArea(tabId)))
@@ -198,7 +225,7 @@ function form(env, root, settings, { tabId, url, title, web, read }, places, the
     }, h("label", { for: "title" }, "Title"), titleField, choices, forCards, summary, result, h("div", { class: "actions" }, send, area, paper, another, retry, done)), h("p", { class: "hint" }, `${there ? "Connected to" : "Paired with"} ${places.vault || "KastenFlow"}. `, unpair));
     for (const field of [titleField, note, tags])
         field.addEventListener("input", summarise);
-    where.addEventListener("change", summarise);
+    where.addEventListener("change", placed);
     summarise();
     send.focus();
 }

@@ -390,3 +390,21 @@ describe("a diagram drawn again for its picture", () => {
     expect(silent.done).toEqual([false]);
   });
 });
+
+describe("going to a place", () => {
+  it("shows it once the editor is ready, and turns to its page first when another is shown", async () => {
+    const at = setup();
+    await at.ready;
+    const views = () => at.posted.filter((a) => a.action === "viewbox" || a.action === "invokeAction").map((a) => ("actionName" in a ? a.actionName : a.action));
+    at.session.show({ page: 2, x: 400, y: 300, width: 100, height: 50 });
+    expect(views()).toEqual([]);
+    at.session.handle({ event: "load" });
+    expect(views()).toEqual(["viewbox"]);
+    expect(at.posted.at(-1)).toMatchObject({ viewbox: { x: 240, y: 140, width: 420, height: 370 } });
+    at.session.handle({ event: "viewbox", page: 0 });
+    expect(views()).toEqual(["viewbox", "nextPage", "nextPage", "viewbox"]);
+    // It is not looked for again.
+    at.session.handle({ event: "viewbox", page: 1 });
+    expect(views()).toHaveLength(4);
+  });
+});

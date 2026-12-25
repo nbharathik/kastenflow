@@ -1,11 +1,14 @@
 //! Keeping links where they went: after an op changes titles, paths or
 //! projects, a link that went to one note is rewritten to go there still.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use super::{Directory, Place, Resolution, scan, title_key};
+use super::files::{file_link, keep_file_links};
+use super::relations::Change;
+use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
-use crate::frontmatter::{join, split};
+use crate::frontmatter::{join, set_key, split};
 use crate::note::NoteMeta;
 use crate::ops::eol_of;
 use crate::rollback::Rollback;
@@ -29,7 +32,8 @@ pub fn keep_links(
     let mut last = 0;
     for span in scan::link_spans(body) {
         let inner = &body[span.clone()];
-        let Some(kept) = kept(inner, before, after, moved, from_before, from_after) else {
+        let table = in_table_row(body, span.start);
+        let Some(kept) = kept(inner, table, before, after, moved, from_before, from_after) else {
             continue;
         };
         out.push_str(&body[last..span.start]);
@@ -43,17 +47,18 @@ pub fn keep_links(
     Some(out)
 }
 
-/// The link's new inner text, when it has to change.
+/// The link's new inner text, when it has to change. `table` says that it
+/// stands in a table's row.
 fn kept(
     inner: &str,
+    table: bool,
     before: &Directory,
     after: &Directory,
     moved: &HashMap<String, String>,
     from_before: Place,
     from_after: Place,
 ) -> Option<String> {
-    let cut = inner.find(['|', '#']).unwrap_or(inner.len());
-    let target = inner[..cut].trim();
+    let target = parts(inner).target;
     let Resolution::Note(was) = before.resolve(target, from_before) else {
         return None;
     };
@@ -62,7 +67,7 @@ fn kept(
             .get(&was.path)
             .map_or(was.path.as_str(), String::as_str),
     )?;
-    let (heading, alias) = split_rest(&inner[cut..]);
+    let (heading, alias, bar) = split_rest(inner);
     // An alias that only repeated the title follows the title.
     let alias_was_title = alias.is_some_and(|a| title_key(a) == title_key(&was.title));
     let goes =
@@ -81,21 +86,24 @@ fn kept(
         text.push_str(heading);
     }
     if let Some(alias) = alias {
-        text.push('|');
+        text.push_str(if table { "\\|" } else { bar });
         text.push_str(&alias);
     }
     (text != inner).then_some(text)
 }
 
-/// The raw `#heading` and `|alias` after a link's target.
-pub(super) fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
-    match rest.strip_prefix('#') {
-        Some(after) => match after.split_once('|') {
-            Some((heading, alias)) => (Some(heading), Some(alias)),
-            None => (Some(after), None),
-        },
-        None => (None, rest.strip_prefix('|')),
-    }
+/// The raw `#heading` and `|alias` of a link's inner text, and the bar before
+/// the alias as it was written: `\|` in a table.
+pub(super) fn split_rest(inner: &str) -> (Option<&str>, Option<&str>, &'static str) {
+    let (head, alias) = match inner.split_once('|') {
+        Some((head, alias)) => (head, Some(alias)),
+        None => (inner, None),
+    };
+    let (head, bar) = match head.strip_suffix('\\').filter(|_| alias.is_some()) {
+        Some(head) => (head, "\\|"),
+        None => (head, "|"),
+    };
+    (head.split_once('#').map(|(_, heading)| heading), alias, bar)
 }
 
 /// Runs `keep_links` over the notes at `paths` (as they are after the op),
@@ -154,6 +162,11 @@ pub(crate) fn keep_in_vault_report(
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
     let mut seen = HashSet::new();
     let mut kept = Kept::default();
+    let change = Change {
+        before: &was_dir,
+        after: &now_dir,
+        moved,
+    };
     for path in paths {
         if !seen.insert(path.as_str()) {
             continue;
@@ -184,17 +197,47 @@ pub(crate) fn keep_in_vault_report(
             }
         };
         let parts = split(&text);
-        let Some(body) = keep_links(
+        let linked = keep_links(
             parts.body,
             &was_dir,
             &now_dir,
             moved,
             Place::of(was),
             Place::of(now),
-        ) else {
-            continue;
+        );
+        // A page in another folder reaches its pictures and files another way.
+        let place = |at: &str| match moved.get(at) {
+            Some(to) => Some(to.clone()),
+            None => vault.root().join(at).exists().then(|| at.to_owned()),
         };
-        let text_now = join(parts.prefix, &body, eol_of(&text));
+        let filed = keep_file_links(
+            linked.as_deref().unwrap_or(parts.body),
+            &was.path,
+            &now.path,
+            &place,
+        );
+        let cover = now
+            .cover
+            .as_deref()
+            .and_then(|cover| file_link(cover, &was.path, &now.path, &place));
+        let related = match change.prefix(parts.prefix, Place::of(was), Place::of(now)) {
+            Ok(related) => related,
+            Err(()) => {
+                kept.skipped.push(path.clone());
+                None
+            }
+        };
+        if linked.is_none() && filed.is_none() && cover.is_none() && related.is_none() {
+            continue;
+        }
+        let eol = eol_of(&text);
+        let front = related.as_deref().unwrap_or(parts.prefix);
+        let prefix = match &cover {
+            Some(cover) => Cow::Owned(set_key(front, "cover", Some(cover), eol)),
+            None => Cow::Borrowed(front),
+        };
+        let body = filed.or(linked);
+        let text_now = join(&prefix, body.as_deref().unwrap_or(parts.body), eol);
         match done.write(&file, text_now.as_bytes(), Some(text.clone().into_bytes())) {
             Ok(()) => {
                 kept.written.push(path.clone());

@@ -6,7 +6,7 @@
 
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::thought::{Reading, read};
-use kasten_core::{Instant, Kasten, Outcome, Result};
+use kasten_core::{Error, Instant, Kasten, Outcome, Result};
 use serde_json::{Value, json};
 
 use super::lookup::{Lookup, STAGED_NOTE, Staged, Writes, locked};
@@ -68,12 +68,24 @@ pub(crate) fn agent_in(
     }
 }
 
+/// Text to add has to say something: an empty change would only make an empty
+/// card, or mark a page as changed that is as it was.
+fn some_text(markdown: &str) -> Result<()> {
+    if markdown.trim().is_empty() {
+        return Err(Error::Invalid(
+            "`markdown` is empty, so there is nothing to add. Nothing was written".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 /// One line is read as a person's is (`Call Ana tomorrow #work`), but for
 /// `>project`, which stays words: a capture always goes to the inbox. A longer
 /// text is Markdown a program wrote, and stays as it is.
 pub(crate) fn capture(_: &dyn Lookup, a: CaptureArgs) -> Result<AgentOp> {
+    some_text(&a.markdown)?;
     let line = a.markdown.trim();
-    if !line.is_empty() && !line.contains('\n') {
+    if !line.contains('\n') {
         let thought = read(line, &Reading::at(Instant::now()));
         return Ok(AgentOp::Capture {
             tags: thought.tags_with(&a.tags),
@@ -93,7 +105,7 @@ pub(crate) fn create_note(k: &dyn Lookup, a: CreateNoteArgs) -> Result<AgentOp> 
         note_type: a.note_type,
         title: a.title,
         body: a.body,
-        project: project.map(|p| project_folder(k, &p)).transpose()?,
+        project: project_folder(k, a.project)?,
         tags: a.tags,
         props: a.props,
         parent,
@@ -102,6 +114,7 @@ pub(crate) fn create_note(k: &dyn Lookup, a: CreateNoteArgs) -> Result<AgentOp> 
 }
 
 pub(crate) fn append(k: &dyn Lookup, a: AppendArgs) -> Result<AgentOp> {
+    some_text(&a.markdown)?;
     Ok(AgentOp::Append {
         path: k.resolve(&a.note)?,
         markdown: a.markdown,
@@ -150,11 +163,12 @@ pub(crate) fn rename_note(k: &dyn Lookup, a: RenameArgs) -> Result<AgentOp> {
 pub(crate) fn move_note(k: &dyn Lookup, a: MoveArgs) -> Result<AgentOp> {
     Ok(AgentOp::Move {
         path: k.resolve(&a.note)?,
-        project: a.project,
+        project: project_folder(k, a.project)?,
     })
 }
 
 pub(crate) fn journal_append(_: &dyn Lookup, a: JournalAppendArgs) -> Result<AgentOp> {
+    some_text(&a.markdown)?;
     Ok(AgentOp::JournalAppend {
         date: a.date.unwrap_or_else(today),
         markdown: a.markdown,

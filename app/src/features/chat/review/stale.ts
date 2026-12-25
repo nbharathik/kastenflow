@@ -7,11 +7,12 @@ import { useEffect, useState } from "react";
 
 import type { Proposal } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { fitted } from "../../suggestions/fit";
 import { useWorkspace } from "../../workspace/store";
 import { isPagePath } from "../../../lib/vault/note-name";
 
 /** The kinds of proposal that change the text of one page and carry its text before and after. */
-const TEXT_OPS = new Set(["append", "replace_section", "edit"]);
+const TEXT_OPS = new Set(["append", "replace_section", "edit", "edit_page"]);
 
 /** Whether a proposal changes a page's text, so its hunks can be told apart and its page compared. */
 export const isTextChange = (p: Proposal): p is Proposal & { before: string; after: string; target: { path: string; title: string } } =>
@@ -20,7 +21,7 @@ export const isTextChange = (p: Proposal): p is Proposal & { before: string; aft
 /** Whether a refusal from the core says the page moved on since the agent read it. */
 export const isStaleReason = (reason: string): boolean => /\bchanged\b[^.]*\bsince\b/i.test(reason) || /same lines/i.test(reason);
 
-/** Whether the page the proposal is about no longer has the text the agent read. Read when the card shows and
+/** Whether the page changed since in the very words the proposal is about: changes elsewhere go together. Read when the card shows and
  * when the window is back in front; `refused` is the core's last refusal. */
 export function useStale(p: Proposal, refused?: string): boolean {
   const client = useWorkspace((s) => s.client);
@@ -32,18 +33,18 @@ export function useStale(p: Proposal, refused?: string): boolean {
     return () => window.removeEventListener("focus", again);
   }, []);
   const path = isTextChange(p) ? p.target.path : null;
-  const before = p.before;
+  const { before, after } = p;
   useEffect(() => {
-    if (!client || !path) return;
+    if (!client || !path || before === null || after === null) return;
     let live = true;
     client.read(path).then(
-      (note) => live && setDiffers(splitFrontmatter(note.text).body !== before),
+      (note) => live && setDiffers(fitted({ before, after }, splitFrontmatter(note.text).body).apart > 0),
       // A page that cannot be read says nothing about it; the core decides when asked.
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [client, path, before, look, p.id]);
+  }, [client, path, before, after, look, p.id]);
   return differs || (refused !== undefined && isStaleReason(refused));
 }

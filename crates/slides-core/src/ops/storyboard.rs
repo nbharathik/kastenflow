@@ -10,11 +10,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_from_words;
 use super::composites::follow_content;
 use super::layout::{layout_names, placeholder_element};
 use super::pages::{assemble, gather, name_of, room_for};
 use super::util::{assign_ids, element_mut, slide_mut};
 use super::{Cx, Op, Scope, op_types};
+use crate::arrange::Before;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
 use crate::model::{
@@ -60,21 +62,6 @@ op_types! {
 /// The slot a slide's title goes in: the title's, or on a layout of one figure or one picture the slot of the words
 /// that go with it.
 pub(super) const TITLE_SLOTS: [&str; 3] = ["title", "number", "caption"];
-
-/// How many slides that are only a title and words stand right before the slide at `at`.
-pub(super) fn alike_before(slides: &[Slide], at: usize) -> usize {
-    slides[..at.min(slides.len())]
-        .iter()
-        .rev()
-        .take_while(|s| {
-            s.layout == "title-body" && s.elements.len() <= 2 && !s.elements.iter().any(is_pictured)
-        })
-        .count()
-}
-
-fn is_pictured(element: &Element) -> bool {
-    !matches!(element, Element::Text(_))
-}
 
 /// The page source an entry's words carry: the first section it came from, with the fingerprint of the Markdown that was read.
 fn source_of(entry: &StoryEntry) -> Option<PageSource> {
@@ -182,7 +169,7 @@ impl Op for AddStoryboardSlides {
                         &cx.deck.size,
                         title,
                         &blocks,
-                        alike_before(&cx.deck.slides, at),
+                        &Before::of(&cx.deck.slides[..at]),
                         &self.sizes,
                     );
                     (find(cx.deck, name)?, form)
@@ -255,13 +242,18 @@ impl Op for AddStoryboardSlides {
             if let Some(element) = content {
                 let mut top = vec![element];
                 assign_ids(&mut top, &mut used, cx.ids, true);
-                let mut element = top.remove(0);
-                let fingerprint = page::made_of(&element);
-                if let Some(source) = element.base_mut().source.as_mut() {
-                    source.made = Some(fingerprint);
-                }
-                slide.elements.push(element);
+                slide.elements.push(top.remove(0));
                 follow_content(&mut slide);
+            }
+            cite_from_words(&cx.deck.size, &cx.deck.theme, &mut slide, cx.ids);
+            // What it says is known once its citations are at the foot of the slide.
+            for element in &mut slide.elements {
+                if element.base().source.is_some() {
+                    let fingerprint = page::made_of(element);
+                    if let Some(source) = element.base_mut().source.as_mut() {
+                        source.made = Some(fingerprint);
+                    }
+                }
             }
 
             if let [first] = entry.sources.as_slice()

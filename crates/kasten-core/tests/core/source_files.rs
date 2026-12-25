@@ -199,14 +199,17 @@ fn a_rename_takes_everything_along_and_undo_takes_it_back() {
 #[test]
 fn a_rename_that_fails_half_way_changes_nothing() {
     let (t, k, _) = used();
-    // A field too long to be written back: the last step is refused, after
-    // the files moved and every link was changed.
+    // A field whose end cannot be read, as its macro is too long: the last
+    // step is refused, after the files moved and every link was changed.
     let bib = text(&t, "sources/references.bib");
-    let long = format!("file = {{{SOURCE};{}}}", "x".repeat(2 * 1024 * 1024));
+    let long = format!(
+        "@string{{pdfs = {{{SOURCE};{}}}}}\n",
+        "x".repeat(2 * 1024 * 1024)
+    );
     put(
         &t,
         "sources/references.bib",
-        &bib.replace(&format!("file = {{{SOURCE}}}"), &long),
+        &(long + &bib.replace(&format!("file = {{{SOURCE}}}"), "file = pdfs")),
     );
     k.commit_external().unwrap();
     let before = snapshot(&t);
@@ -217,6 +220,35 @@ fn a_rename_that_fails_half_way_changes_nothing() {
     );
     assert_same(&snapshot(&t), &before);
     assert_eq!(k.log(None, 500).unwrap().len(), commits);
+}
+
+/// A reference that lists very many files: only the PDF's own name in it
+/// changes, wherever it stands, and one that names others stops nothing.
+#[test]
+fn a_very_long_list_of_files_keeps_every_one() {
+    let (t, k, _) = used();
+    let others = "C:/papers/é one.pdf;".repeat(2_000);
+    let bib = text(&t, "sources/references.bib");
+    let with = |file: &str| {
+        bib.replace(
+            &format!("file = {{{SOURCE}}}"),
+            &format!("file = {{{others}{file}{others}}}"),
+        ) + &format!("\n@misc{{other,\n  file = {{{others}}},\n}}\n")
+    };
+    put(&t, "sources/references.bib", &with(&format!("{SOURCE};")));
+    k.commit_external().unwrap();
+    let before = snapshot(&t);
+    let done = k
+        .rename_source(&Actor::Human, SOURCE, "Transformers", NOW)
+        .unwrap();
+    let now = text(&t, "sources/references.bib");
+    let wanted = with(&format!("{NEW};")).replace(
+        "  title = {B},\n",
+        &format!("  title = {{B}},\n  file = {{{NEW}}},\n"),
+    );
+    assert!(now == wanted, "the bibliography differs");
+    k.undo_commit(&done.commit.unwrap(), NOW).unwrap();
+    assert_same(&snapshot(&t), &before);
 }
 
 #[test]
@@ -356,7 +388,7 @@ fn a_pdf_kept_out_of_history_stays_out_wherever_it_goes() {
     // A rename that fails takes its line in the ignore list back too.
     let before = fs::read_to_string(&list).unwrap();
     let long = format!("{};{}", done.path, "x".repeat(2 * 1024 * 1024));
-    let bib = format!("@misc{{a,\n  file = {{{long}}}\n}}\n");
+    let bib = format!("@string{{pdfs = {{{long}}}}}\n@misc{{a,\n  file = pdfs\n}}\n");
     put(&t, "sources/references.bib", &bib);
     let files = snapshot(&t);
     assert!(

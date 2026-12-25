@@ -1,6 +1,7 @@
 // Text helpers the preview vault shares with kasten-core, ported one to one:
 // slugs, the content hash, ids, time stamps, key blocks and wiki links.
 
+import { withoutName } from "../../pages/markdown/block-names";
 import { fenceAfter, linkParts, linkSpans, type Fence } from "../links";
 
 /** UTF-8 bytes of one character. */
@@ -144,7 +145,7 @@ export function bodyFacts(body: string, title?: string | null): { excerpt: strin
 
 /** One Markdown line as plain text (extract.rs `readable`). */
 export function readableLine(line: string): string {
-  const text = line
+  const text = withoutName(line)
     .trim()
     .replace(/^(?:>\s*)+(?:\[![a-z]+\]\s*)?/i, "")
     .replace(/^#{1,6}\s+/, "")
@@ -196,7 +197,7 @@ function withMath(text: string): string {
 function plainText(text: string): string {
   return text
     .replace(/(?<!\\)!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, t: string, a?: string) => (a ?? t).trim())
-    .replace(/(?<!\\)\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(?<!\\)!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, "")
     .replace(/\*\*|__|~~|`/g, "")
     // A single * or _ between a word and a space or edge marks emphasis,

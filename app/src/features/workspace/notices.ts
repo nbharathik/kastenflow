@@ -25,6 +25,10 @@ export interface NoticeMore {
   /** Something went wrong: it stays until it is closed, and is read out at once. */
   failed?: boolean;
   action?: NoticeAction;
+  /** A second button, before the first: "Open", beside an Undo. */
+  also?: PlainAction;
+  /** Something still going on: it stays until it is taken away (`dismiss`), and its words may change while it does. */
+  busy?: boolean;
   /** Tries the failed thing once more ("Try again"). */
   again?: () => unknown;
   /** The whole reason, when it is too long for a notice ("Details"). */
@@ -47,6 +51,9 @@ export interface Toast {
   open?: () => void;
   /** An "Undo" is the button of its step by the time it is shown (store.ts). */
   action?: PlainAction;
+  /** Its other button, before that one. */
+  also?: PlainAction;
+  busy?: boolean;
   /** The step of the window's undo its action takes back. */
   step?: number;
 }
@@ -61,17 +68,17 @@ export function noticeOf(id: number, text: string, how: NoticeHow | undefined, a
   const more: NoticeMore = how === undefined ? {} : how === "failed" ? { failed: true } : "label" in how ? { action: how } : how;
   const { again } = more;
   const action = more.action ?? (again && { label: "Try again", run: again });
-  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(more.open ? { open: more.open } : {}), ...(action ? { action: action as PlainAction } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
+  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(more.also ? { also: more.also } : {}), ...(more.open ? { open: more.open } : {}), ...(action ? { action: action as PlainAction } : {}), ...(more.busy ? { busy: true } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
 }
 
 /** The notices on show with `next` added. A failure said again takes the place of the first time. Past three, the oldest
  * that only said something goes first, then the oldest failure (the list in the status bar still has it), and one with an
- * Undo last. */
+ * Undo or of something still going on last. */
 export function withNotice(shown: readonly Toast[], next: Toast): { shown: Toast[]; pushedOut: Toast[] } {
   const kept = next.failed ? shown.filter((t) => !(t.failed && t.text === next.text)) : [...shown];
   const pushedOut: Toast[] = [];
   while (kept.length >= SHOWN) {
-    const undo = (t: Toast) => t.step !== undefined || t.action?.label === "Undo";
+    const undo = (t: Toast) => t.busy || t.step !== undefined || t.action?.label === "Undo";
     const goes = kept.find((t) => !t.failed && !undo(t)) ?? kept.find((t) => !undo(t)) ?? kept[0]!;
     kept.splice(kept.indexOf(goes), 1);
     pushedOut.push(goes);

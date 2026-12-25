@@ -7,9 +7,8 @@ import { textRect } from "../../render/index.ts";
 import { DEFAULT_INSETS } from "../../text/metrics.ts";
 import { type FormatState, TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf, placeholderOf } from "../../theme/index.ts";
+import { pasteContents } from "../clipboard/paste.ts";
 import { tooLong } from "../clipboard/too-long.ts";
-import { insertImageFiles } from "../commands/insert.ts";
-import { pictureFiles } from "../gallery/drag.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -21,6 +20,8 @@ import "../text-ui/text-ui.css";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
 import { useEditor } from "../useEditor.ts";
+import { isEmptyPlaceholder } from "./empty.ts";
+import { pastedOut } from "./paste-out.ts";
 import { isCodeText, slotProps } from "./slot-keys.ts";
 
 /** A box with nothing typed in it yet: a shape that had no words, or a connector without a label. */
@@ -31,6 +32,8 @@ const wordsOf = (element: Element): Text | null | undefined => {
   if (element.type === "shape") return element.text;
   return undefined;
 };
+
+const isEmptyText = (text: Text | undefined): boolean => text?.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.t.trim() === "" && !run.field)) ?? false;
 
 /** The link card beside the caret: asked for with Mod-K, or shown where the caret is in a link. */
 interface LinkCard {
@@ -57,6 +60,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   // How tall the words are as they are typed (a box that resizes to fit them), and the height it had.
   const [natural, setNatural] = useState<number | null>(null);
   const grown = useRef<{ natural: number | null; height: number }>({ natural: null, height: 0 });
+  const plain = useRef(false);
   const [link, setLink] = useState<LinkCard | null>(null);
 
   const typing = useOpenWords(session, {
@@ -89,7 +93,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   // Where the caret goes as the box opens: where the click that opened it was, else at the end of the words. Read once for each box.
   const from = useMemo(() => session.state.editFrom, [session, id]);
   const element = findElement(session.slide.elements, id);
-  const slash = useSlash({ session, ui, id, handle, words: typing, off: !element || isCodeText(session, element) });
+  const slash = useSlash({ session, ui, id, handle, words: typing, place: element && isCodeText(session, element) ? "code" : "words" });
   const theme = state.deck.theme;
   const layout = session.slide.layout;
   const box = useMemo(() => (element ? boxOf(theme, layout, element) : null), [element, theme, layout]);
@@ -120,19 +124,28 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
       className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`}
       style={frameStyle({ ...box, h: height }, element, 1)}
       data-editing={id}
-      onKeyDownCapture={slash.onKeyDownCapture}
+      onKeyDownCapture={(event) => {
+        // Ctrl+Shift+V is for the words alone, whatever they look like.
+        plain.current = event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v";
+        slash.onKeyDownCapture(event);
+      }}
       // The caret may have been taken away from the "/", or back to it.
       onKeyUp={(event) => !["ArrowUp", "ArrowDown", "Escape"].includes(event.key) && slash.look()}
       onMouseUp={slash.look}
       // Before the box takes it.
       onPasteCapture={(event) => {
-        const said = event.clipboardData.getData("text/plain");
-        // A picture with no words has no place among the words: it goes on the slide, as when no box is open.
-        const pictures = said === "" ? pictureFiles(Array.from(event.clipboardData.files)) : [];
-        if (pictures.length > 0) void insertImageFiles({ session }, pictures, { source: "pasted" }).catch((error: unknown) => session.host.notify?.(error instanceof Error ? error.message : String(error), "failed"));
-        else if (!tooLong(session, said)) return;
+        const out = plain.current || isCodeText(session, element) ? null : pastedOut(event.clipboardData, isEmptyText(handle.current?.getText()));
+        plain.current = false;
+        if (!out && !tooLong(session, event.clipboardData.getData("text/plain"))) return;
         event.preventDefault();
         event.stopPropagation();
+        if (!out) return;
+        typing.leave();
+        session.stopEditing();
+        // An empty slot is the place it was pasted in; words keep their box, and it goes beside them.
+        const left = findElement(session.slide.elements, id);
+        session.select(isEmptyPlaceholder(left) ? [id] : []);
+        void pasteContents({ session, ui }, out, { at: null });
       }}
     >
       <div style={{ position: "absolute", left: area.x, top: area.y, width: area.w, height: area.h }}>

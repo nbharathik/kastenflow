@@ -12,6 +12,7 @@ import { Disclosure } from "../../../ui/Disclosure";
 import { Modal } from "../../../ui/Modal";
 import { Words } from "../../../ui/Words";
 import { useWorkspace } from "../../workspace/store";
+import { untouched } from "../../workspace/undo";
 import type { CompareRequest } from "./compare-state";
 import { CompareAi } from "./CompareAi";
 import { comparisonMarkdown, comparisonTitle, DEFAULT_COLUMNS, outlineMarkdown } from "./pages";
@@ -40,6 +41,7 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
   const [beside, setBeside] = useState(true);
   const [name, setName] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -56,20 +58,20 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
   const title = name ?? (chosen.length > 0 ? comparisonTitle(chosen) : "Comparison");
 
   const make = async (kind: "comparison" | "outline") => {
-    const { create, toast, openRight } = useWorkspace.getState();
+    const { create, toast, openRight, trash } = useWorkspace.getState();
     if (chosen.length === 0) return;
     setBusy(true);
     setFailed(null);
     try {
       const body = pageBody(kind, chosen, off, columns, withEvidence, draft);
-      const made = await create({ kind: "page", title: kind === "outline" ? comparisonTitle(chosen, "Outline") : title, body });
+      const made = await create({ kind: "page", title: kind === "outline" && !name ? comparisonTitle(chosen, "Outline") : title, body });
       if (!made) {
         setFailed("The page could not be made.");
         return;
       }
       const first = chosen.find((p) => p.source);
       if (beside && first) openRight({ view: "highlights", path: first.source! });
-      toast(`Made “${made.meta.title}”`);
+      toast(`Made “${made.meta.title}”`, { label: "Undo", run: (say) => trash(made.meta.path, false, say), fits: () => untouched(made) });
       onClose();
     } catch (err) {
       setFailed(err instanceof Error ? err.message : String(err));
@@ -123,9 +125,10 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
           </label>
         </div>
         <Disclosure title="Get a first draft from AI (optional)">
-          <CompareAi papers={chosen} off={off} columns={columns} keys={keys} onDraft={setDraft} />
+          <CompareAi papers={chosen} off={off} columns={columns} keys={keys} onDraft={setDraft} onWaiting={setWaiting} />
         </Disclosure>
         {draft && <p className="text-12 text-muted">The AI’s draft will go under the table, marked to check.</p>}
+        {!draft && waiting && <p className="text-12 text-muted">The AI’s draft is not in the page until you press “Put the draft under the table”.</p>}
       </div>
       {failed && (
         <p role="alert" className="text-13 text-danger">

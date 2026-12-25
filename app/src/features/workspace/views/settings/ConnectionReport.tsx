@@ -5,9 +5,10 @@
 
 import "./report.css";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../../ui/Button";
+import { Wait } from "../../../../ui/Wait";
 import { Words } from "../../../../ui/Words";
 import type { RequestOutcome } from "../../../chat/agent-types";
 import { useChat } from "../../../chat/store";
@@ -20,6 +21,8 @@ export function ConnectionReport() {
   const [rows, setRows] = useState<RequestOutcome[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const refresh = useRef<HTMLButtonElement>(null);
 
   const read = () =>
     useChat
@@ -50,6 +53,8 @@ export function ConnectionReport() {
     try {
       await useChat.getState().ensure().clearDiagnostics();
       setRows([]);
+      // With nothing left to clear its own button is switched off, and would take the keyboard with it.
+      refresh.current?.focus();
     } catch (err) {
       setProblem(message(err));
     }
@@ -62,7 +67,7 @@ export function ConnectionReport() {
             {problem}
           </p>
         )}
-        {rows === null && !problem && <p className="kasten-set-report-note">Reading the report…</p>}
+        {rows === null && !problem && <Wait label="Reading the report" />}
         {rows?.length === 0 && <p className="kasten-set-report-note">No requests yet. The last ones are listed here once a chat has asked a model.</p>}
         {rows && rows.length > 0 && (
           <div className="kasten-set-report" tabIndex={0} role="region" aria-label="Recent requests">
@@ -95,7 +100,7 @@ export function ConnectionReport() {
           </div>
         )}
         <div className="kasten-set-foot">
-          <Button size="sm" icon="refresh" onClick={() => void read()}>
+          <Button ref={refresh} size="sm" icon="refresh" onClick={() => void read()}>
             Refresh
           </Button>
           <Button size="sm" icon="copy" disabled={!rows || rows.length === 0} onClick={() => void copy()}>

@@ -3,6 +3,7 @@
 // mentions, settings and a simple check. Inside the app the core does all
 // of this with git and SQLite.
 
+import { nameLine } from "./name-line";
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
 import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
@@ -48,6 +49,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultGraph,
+  ProjectBack,
   VaultRestore,
   VaultStatus,
   WideReplace,
@@ -60,7 +62,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryAutomations } from "./memory-automations";
+import { MemoryMoves } from "./memory-moves";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -94,7 +96,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryAutomations implements VaultClient {
+export class MemoryVault extends MemoryMoves implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -116,6 +118,7 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
         op: v.client ? v.summary.slice(0, v.summary.indexOf(":")) || null : null,
         approvedBy: null,
         undoes: v.undoes ?? null,
+        label: v.label ?? null,
       }));
   }
 
@@ -134,8 +137,16 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     }
   }
 
-  async nameVersion(): Promise<string> {
-    throw new Error("Naming a version needs the desktop app: the browser preview keeps no named versions.");
+  /** The name is kept with the version it is for, the newest without `rev`; in the core it is an entry of its own. */
+  async nameVersion(path: string, label: string, rev?: string): Promise<string> {
+    const name = label.split(/\s+/).filter(Boolean).join(" ").slice(0, 120).trim();
+    if (!name) throw new Error("A version needs a name");
+    const list = this.data.versions?.[path] ?? [];
+    const version = rev === undefined ? list.at(-1) : list.find((v) => v.id === rev);
+    if (!version) throw new Error("That version is not in the preview's history");
+    version.label = name;
+    this.persist();
+    return version.id;
   }
 
   async commitEdits(): Promise<string | null> {
@@ -164,12 +175,16 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     return () => {};
   }
 
-  async clipUrl(_url: string): Promise<NoteFile> {
-    throw new Error("Clipping fetches the page from the web, which needs the desktop app");
-  }
-
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
+  }
+
+  async projectBack(_project: string, _until: number): Promise<ProjectBack> {
+    throw new Error("Taking a project back to a day needs the desktop app; restore one page from its History tab");
+  }
+
+  async restoreProjectTo(_project: string, _until: number): Promise<VaultRestore> {
+    throw new Error("Taking a project back to a day needs the desktop app");
   }
 
   /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
@@ -202,6 +217,7 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     }
   }
 
+  /** Besides a plan, only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
   async undoCommit(commit: string): Promise<Undone> {
     if (this.lastPlan?.commit === commit) {
       if (JSON.stringify(this.data.files) !== this.lastPlan.after) throw new Error("A page changed since, so the plan was not taken back");
@@ -210,7 +226,21 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
       this.persist();
       return { reverted: [commit], conflict: null };
     }
-    throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+    if (this.undoDecision(commit)) return { reverted: [commit], conflict: null };
+    const [path, list] = Object.entries(this.data.versions ?? {}).find(([, versions]) => versions.some((v) => v.id === commit)) ?? ["", []];
+    const at = list.findIndex((v) => v.id === commit);
+    const [before, version] = [list[at - 1]?.text, list[at]];
+    if (!(version?.summary.startsWith("restore:") || version?.session) || typeof before !== "string") throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+    if (this.data.files[path]?.text !== version.text) return { reverted: [], conflict: { commit, summary: version.summary, path, detail: "It was edited after this change" } };
+    this.verb = "undo";
+    try {
+      this.put(path, before);
+    } finally {
+      this.verb = null;
+    }
+    Object.assign(this.data.versions![path]!.at(-1)!, { summary: `undo: ${version.summary}`, undoes: commit });
+    this.persist();
+    return { reverted: [commit], conflict: null };
   }
 
   async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
@@ -505,6 +535,14 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, prefix + replaceSection(body, heading, markdown));
+  }
+
+  async nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }> {
+    const current = this.get(path);
+    if (current.hash !== base) throw new Error("This page changed since you read it, so nothing was changed");
+    const { prefix, body } = splitFrontmatter(current.text);
+    const named = nameLine(body, line);
+    return { name: named.name, note: named.body === body ? current : await this.put(path, prefix + named.body) };
   }
 
   async append(path: string, markdown: string, heading?: string | null): Promise<NoteFile> {

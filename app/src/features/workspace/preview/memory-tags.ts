@@ -219,6 +219,7 @@ async function planRename(host: TagHost, from: string, to: string): Promise<TagR
       .map(([path, text]) => collectionName(path, text)),
     projects: [],
     smartPages: [],
+    automations: [],
     database: mine ? (theirs?.path ?? mine.path) : null,
     properties: theirs ? (mine?.properties ?? []).filter((p) => !known.has(p.key)).map((p) => p.key) : [],
     views: theirs ? (mine?.views ?? []).map((v) => String(v.name)) : [],

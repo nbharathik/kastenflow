@@ -9,6 +9,7 @@ import type { SlidesHost } from "../editor/host.ts";
 import { runPreflight } from "../editor/preflight/preflight.ts";
 import type { EditorSession } from "../editor/session/session.ts";
 import { showDeck } from "./custom-show.ts";
+import { type LeftOff, forgetPlace, keepPlace, placeLeft } from "./left-off.ts";
 import { readMatte } from "./matte.ts";
 import { ShowLog, type ShowReport } from "./show-log.ts";
 import { type Presentation, claimShow, openPresentation } from "./open.tsx";
@@ -36,6 +37,18 @@ export interface PresentOptions {
   onInk?: (drawn: ReadonlyMap<string, readonly Stroke[]>) => void;
 }
 
+/** Says something to the person presenting; `afterwards` (true when left out) also where there is no window for them, once the show is over. */
+type Tell = (note: string, afterwards?: boolean) => void;
+
+/** Where a show begins: the place of a slide among the deck's, the steps of it that are up, and the talk it goes on with, if one was cut off. */
+interface Start {
+  index: number;
+  step: number;
+  left: LeftOff | null;
+}
+
+const GOES_ON = "The show was cut off, so it goes on here. Home goes to the first slide.";
+
 /** What the show can do about screens while it runs; none where the host cannot move a show. */
 export function showScreens(host: SlidesHost): ShowScreens | undefined {
   const screens = host.screens;
@@ -57,14 +70,18 @@ export async function presentDeck(session: EditorSession, host: SlidesHost, from
     host.notify?.(nothing);
     return;
   }
-  const start = from === "start" ? 0 : Math.max(0, deck.slides.findIndex((slide) => slide.id === session.state.slideId));
+  const placeOf = (id: string | null): number => Math.max(0, deck.slides.findIndex((slide) => slide.id === id));
+  // A talk that was cut off goes on where the audience was. A slide that was chosen to begin at is still the one it begins at, and a run-through is a new one.
+  const left = options.rehearse || options.view === "scroll" ? null : placeLeft(deck);
+  const start = from === "current" ? placeOf(session.state.slideId) : left ? placeOf(left.slide) : 0;
   // One talk at a time: asking again must not make the host get ready (and hold the window) for a show that never opens.
   const release = claimShow();
   if (!release) return;
-  let tell: (note: string) => void;
+  let tell: Tell;
   try {
     // The editor is on the last slide shown when the show is over, wherever it began.
-    tell = await openShow(deck, host, start, options, (slide) => session.goTo(slide));
+    tell = await openShow(deck, host, { index: start, step: from === "start" ? (left?.step ?? 0) : 0, left }, options, (slide) => session.goTo(slide));
+    if (left && from === "start" && (start > 0 || left.step > 0)) tell(GOES_ON, false);
   } finally {
     release();
   }
@@ -95,7 +112,7 @@ async function handOn(host: SlidesHost, report: ShowReport, log: ShowLog): Promi
  * shown. Gives what says something to the person presenting: in their window, or, where there is none, through the host (which keeps what it
  * is told until the show is over).
  */
-async function openShow(deck: Deck, host: SlidesHost, start: number, options: PresentOptions, onLeft: (slide: string) => void): Promise<(note: string) => void> {
+async function openShow(deck: Deck, host: SlidesHost, from: Start, options: PresentOptions, onLeft: (slide: string) => void): Promise<Tell> {
   const imageUrl = (path: string): string | undefined => host.imageUrl(path);
   const moving = showScreens(host);
   const finished = await host.willPresent?.(deck);
@@ -150,10 +167,12 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
   };
   let closed = false;
   // In the presenter's window (one that opens later has it too), or, where there is none, through the host, which keeps it until the show is over.
-  const tell = (note: string): void => {
+  const tell: Tell = (note, afterwards = true) => {
     presentation?.update({ note });
-    if (!link) host.notify?.(note);
+    if (!link && afterwards) host.notify?.(note);
   };
+  // When the talk began: kept with its place, so that one that is cut off goes on with the clock it had.
+  const since = from.left?.since ?? Date.now();
   // The microphone is opened only when the person switches it on in the presenter's window.
   const voice = options.rehearse && host.voice ? new TalkVoice(host.voice, deck.id) : null;
   let drawn: Parameters<NonNullable<PresentOptions["onInk"]>>[0] | null = null;
@@ -166,7 +185,9 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
 
     presentation = openPresentation({
       deck,
-      start,
+      start: from.index,
+      step: from.step,
+      since,
       imageUrl,
       sync: link,
       // What the person chose in the slideshow options: the colour round a slide on a screen of another shape, and the arrows.
@@ -177,6 +198,7 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       // A custom show may go straight on to another, and ends on its last slide.
       ...(options.show ? { endScreen: false } : {}),
       onSlide: (slide) => log.onSlide(slide),
+      ...(options.rehearse || options.view === "scroll" ? {} : { onPlace: (slide: string | null, step: number) => (slide === null ? forgetPlace() : keepPlace(deck.id, { slide, step, since })) }),
       onQuestion: (text, slide) => {
         log.ask(text, slide);
       },
@@ -190,10 +212,11 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       // The host's own pages: the ones a deck embeds are read through it, and a link to one opens its panel.
       pages: host,
       animations: host.animations,
-      onTrouble: tell,
+      onTrouble: (words) => tell(words),
       ...(screen ? { fullscreen: screen.toggle } : {}),
       onClosed: (slide) => {
         closed = true;
+        forgetPlace();
         void voice?.end();
         finished?.();
         screen?.release();
@@ -203,6 +226,8 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
         const report = log.report(deck);
         if (report) void handOn(host, report, log);
         if (drawn) options.onInk?.(drawn);
+        // A talk that was given, not tried out or read as a page.
+        if (!options.rehearse && options.view !== "scroll") host.keep?.presented?.(Date.now() - since);
       },
     });
   } catch (error) {

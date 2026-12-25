@@ -7,7 +7,7 @@ import { MAX_ZOOM, MIN_ZOOM, between, boundsOf, centreOn, fitBounds, panBy, toSc
 import { readPalette, type Palette } from "./colours";
 import { drawGraph, screenRadius } from "./draw";
 import { DOUBLE_CLICK_MS, type Handlers, type Keys, type Settings } from "./controller-types";
-import { neighbourToward, neighbourhood, type Model } from "./graph-model";
+import { neighbourToward, neighbourhood, nodeNearest, type Model } from "./graph-model";
 import { QuadTree } from "./quadtree";
 
 export { DOUBLE_CLICK_MS, type Handlers, type Keys, type Settings } from "./controller-types";
@@ -106,6 +106,8 @@ export class GraphController {
       this.lit = null;
       this.treeFor = null;
       this.userMoved = this.userMoved && model.nodes.length > 0;
+      // Made again for a graph that is laid out already (its tab was hidden): no step of the layout will frame it.
+      if (!this.userMoved && this.usable()) this.cam = this.fitted();
     }
     this.settings = settings;
     this.invalidate();
@@ -190,10 +192,13 @@ export class GraphController {
     const ratio = window.devicePixelRatio || 1;
     if (box.width === this.width && box.height === this.height && ratio === this.ratio) return;
     const first = this.width === 0;
+    const [dx, dy] = [(box.width - this.width) / 2, (box.height - this.height) / 2];
     [this.width, this.height, this.ratio] = [box.width, box.height, ratio];
     this.canvas.width = Math.max(1, Math.round(box.width * ratio));
     this.canvas.height = Math.max(1, Math.round(box.height * ratio));
     if (first || !this.userMoved) this.cam = this.fitted();
+    // A page opened beside takes half the room: what was in the middle stays there.
+    else this.cam = panBy(this.cam, dx, dy);
     this.invalidate();
   }
 
@@ -311,8 +316,10 @@ export class GraphController {
     const [x, y] = this.point(e);
     if (drag.mode === "node") {
       if (!drag.moved) return this.clicked(drag.index, drag.keys);
-      // Dropped on empty space: a new page, linked from the node. Dropped on a node: nothing.
-      if (link && link.over < 0 && this.settings.editable) this.handlers.linkTo(drag.index, ...this.worldAt(x, y));
+      // Dropped on empty space: a new page, linked from the node. Dropped on another node: a link to it. Dropped where it began: nothing.
+      const over = this.nodeAt(x, y);
+      if (link && this.settings.editable && over < 0) this.handlers.linkTo(drag.index, ...this.worldAt(x, y));
+      else if (link && this.settings.editable && over !== drag.index) this.handlers.linkOnto(drag.index, over);
     } else if (!drag.moved) {
       this.handlers.select(-1);
     }
@@ -364,10 +371,13 @@ export class GraphController {
     const selected = this.settings.selected;
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const arrow = arrows[e.key];
+    // With Alt they are the window's own (back and forward).
+    if (arrow && e.altKey) return;
     if (arrow) {
       e.preventDefault();
       const at = this.usable();
-      const next = at && selected >= 0 && !e.altKey ? neighbourToward(this.model, at, selected, arrow[0], arrow[1]) : -1;
+      // Shift only moves the view. Without a selection the walk begins at the node nearest the middle.
+      const next = !at || e.shiftKey ? -1 : selected >= 0 ? neighbourToward(this.model, at, selected, arrow[0], arrow[1]) : nodeNearest(at, ...this.worldAt(this.width / 2, this.height / 2));
       if (next >= 0) {
         this.handlers.select(next);
         this.focusNode(next);

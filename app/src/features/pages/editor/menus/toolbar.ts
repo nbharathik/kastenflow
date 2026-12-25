@@ -9,8 +9,10 @@ import { toggleEmphasisCommand, toggleStrongCommand } from "@milkdown/kit/preset
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 
 import { selectionTools } from "../../../../plugins/contributions";
-import { addHighlightItems } from "../../../annotations/toolbar-items";
-import { openAi } from "../ai/ai";
+import { readAloud } from "../../../aloud/registry";
+import { addHighlightItems, COMMENT_ICON } from "../../../annotations/toolbar-items";
+import { commentAt } from "../../comments/comment-registry";
+import { askAboutSelection } from "../ai/ask-here";
 import { applyColor, type LastColor, type NotionColor } from "../blocks/color";
 import { openAskMenu } from "../ai/ask-menu";
 import { closesWith } from "../ui/close-with-editor";
@@ -46,6 +48,7 @@ const CHAT_ICON =
 const drawn = (paths: string) =>
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
+const ALOUD_ICON = drawn('<path d="M11 5 6.5 8.5H3v7h3.5L11 19z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12"/>');
 const BOLD_ICON = drawn('<path stroke-width="2.4" d="M7.5 12H13a3.5 3.5 0 0 1 0 7H7.5V5H12a3.5 3.5 0 0 1 0 7"/>');
 const ITALIC_ICON = drawn('<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>');
 const STRIKE_ICON = drawn('<path d="M16 7.5C15.5 6 14 5 12 5c-2.2 0-4 1.2-4 3.2 0 1.6 1.2 2.6 3 3.3M8 16.5C8.5 18 10 19 12 19c2.3 0 4.2-1.2 4.2-3.3 0-.7-.2-1.2-.5-1.7M5 12h14"/>');
@@ -136,7 +139,7 @@ export function buildToolbar(builder: ToolbarBuilder): void {
   builder
     .addGroup("kasten-ai", "AI")
     .addItem("kasten-ai", { icon: AI_ICON, label: "Ask AI", active: () => false, onRun: (ctx) => openAskMenu(ctx.get(editorViewCtx)) })
-    .addItem("kasten-explain", { icon: EXPLAIN_ICON, label: "Explain", active: () => false, onRun: (ctx: Ctx) => void openAi(ctx.get(editorViewCtx), "explain") });
+    .addItem("kasten-explain", { icon: EXPLAIN_ICON, label: "Explain", active: () => false, onRun: (ctx: Ctx) => void askAboutSelection(ctx.get(editorViewCtx), { kind: "explain" }) });
   // "Ask AI" leads, as in Notion; build() hands back the builder's own list.
   const groups = builder.build();
   groups.unshift(groups.pop()!);
@@ -145,8 +148,11 @@ export function buildToolbar(builder: ToolbarBuilder): void {
     .addGroup("kasten", "Colour")
     .addItem("kasten-color", { icon: COLOR_ICON, label: "Colour", shortcut: shortcut("Ctrl+Shift+H"), menu: true, active: hasColor, onRun: openColorMenu })
     .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), menu: true, active: () => false, onRun: openTurnInto })
+    .addItem("kasten-comment", { icon: COMMENT_ICON, label: "Comment", shortcut: shortcut("Ctrl+Alt+M"), active: () => false, onRun: (ctx: Ctx) => commentAt(ctx.get(editorViewCtx).dom) })
     // Keeps the selection with the chat (loaded on demand: the chat is not part of the editor).
     .addItem("kasten-to-chat", { icon: CHAT_ICON, label: "Add to chat", shortcut: shortcut("Ctrl+Alt+L"), active: () => false, onRun: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) });
+  // Hidden while this computer has no voice of its own (aloud-mark.css).
+  kastenGroup.addItem("kasten-aloud", { icon: ALOUD_ICON, label: "Read aloud", active: () => false, onRun: () => readAloud("here") });
   // The highlight colours and a comment: shown on a page kept from the web only.
   addHighlightItems(kastenGroup);
   // What plugins that are on add over a selection (Send to LaTeX).

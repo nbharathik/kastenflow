@@ -39,6 +39,7 @@ mod layouts_design;
 mod layouts_import;
 mod marks;
 mod mermaid;
+mod own_look;
 mod page;
 mod page_slides;
 mod pages;
@@ -68,6 +69,7 @@ mod validate;
 mod tests;
 
 pub use changes::{Changes, Meta, Scope, Snapshot};
+pub(crate) use citations::cite_from_words;
 pub use collapse::similar_runs;
 pub use create::NewDeck;
 pub(crate) use diagram::DiagramBox;

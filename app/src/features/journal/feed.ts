@@ -1,16 +1,13 @@
-// What the journal lists beside the day's page: every day from
-// today back to the first journal page, and a mark on each calendar day that
+// What the journal lists beside the day's page: today, yesterday and the
+// days with something in them, and a mark on each calendar day that
 // has something: its page, notes made or edited, or things due.
 
-import { addDays, daysBetween, isDay } from "../../lib/dates";
+import { addDays, isDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import type { DateItem } from "../calendar/dates";
 import { activityByDay } from "../calendar/dates";
 import { eachDay, type DateRange } from "../calendar/ranges";
 import { journalDays } from "../workspace/tree";
-
-/** The most days the list goes back: ten years. */
-const MAX_DAYS = 3660;
 
 export interface DayMark {
   /** The day has a journal page. */
@@ -31,7 +28,7 @@ export function dayMarks(notes: readonly NoteMeta[], items: readonly DateItem[],
     if (!mark) marks.set(day, (mark = { journal: false, activity: 0, due: 0, ongoing: 0 }));
     return mark;
   };
-  for (const n of journalDays(notes)) at(n.title).journal = true;
+  for (const day of pagesByDay(notes).keys()) at(day).journal = true;
   for (const [day, found] of activityByDay(notes)) at(day).activity += found.created.length + found.edited.length;
   for (const item of items) at(item.day).due += 1;
   for (const range of ranges) for (const day of eachDay(range)) at(day).ongoing += 1;
@@ -64,15 +61,30 @@ export function dayOfNote(note: NoteMeta): string | null {
   return named ?? (isDay(note.title) ? note.title : null);
 }
 
-/** The days the journal lists beside the page, newest first: every day
- * from `today` back to the first page, at least `min` of them and at most
- * ten years. */
-export function daysBack(notes: readonly NoteMeta[], today: string, min = 21): string[] {
-  let first = addDays(today, 1 - min);
+/** Whether the page of a day has anything in it. Only one that is known to be empty does not: it has no words, and was never changed
+ * since it was made (as a day was looked at, by an earlier version). One without words that was changed has a picture or a drawing. */
+export function written(note: NoteMeta): boolean {
+  return note.excerpt.trim() !== "" || note.words > 0 || note.created === null || note.created !== note.updated;
+}
+
+/** The vault's journal pages by the day they are for. */
+export function pagesByDay(notes: readonly NoteMeta[]): Map<string, NoteMeta> {
+  const pages = new Map<string, NoteMeta>();
+  for (const note of journalDays(notes)) {
+    const day = dayOfNote(note);
+    if (day && (!pages.has(day) || note.path === journalPath(day))) pages.set(day, note);
+  }
+  return pages;
+}
+
+/** The days the journal lists beside the page, newest first: today and
+ * yesterday, the day shown, and every earlier day with something in it. */
+export function daysBack(notes: readonly NoteMeta[], today: string, shown: string = today): string[] {
+  const days = new Set([today, addDays(today, -1)]);
+  if (shown <= today) days.add(shown);
   for (const n of journalDays(notes)) {
     const day = dayOfNote(n);
-    if (day && day < first) first = day;
+    if (day && day < today && written(n)) days.add(day);
   }
-  const count = Math.min(daysBetween(first, today) + 1, MAX_DAYS);
-  return Array.from({ length: count }, (_, i) => addDays(today, -i));
+  return [...days].sort().reverse();
 }

@@ -91,6 +91,11 @@ describe("links", () => {
 });
 
 describe("blocks Markdown has no words for", () => {
+  it("keeps every word of a callout's long first line", () => {
+    const block = first(`> [!note] ${"word ".repeat(600)}[[Plan]] **end**`);
+    expect(block.type === "callout" && plainText(block.title)).toBe(`${"word ".repeat(600)}Plan end`);
+  });
+
   it("reads callouts, with and without a title, folded or not", () => {
     const blocks = page(body("10-callouts.md")).blocks;
     expect(blocks.map((b) => (b.type === "callout" ? [b.callout.label, plainText(b.title), b.fold] : b.type))).toEqual([
@@ -177,6 +182,7 @@ describe("a widget", () => {
   const widget = (source: string) => pageToHtml(page("```widget\n" + source + "\n```"));
 
   it("is the text it stands for", () => {
+    expect(widget("form: New book\ntag: book\nask: author (required)\nask: rating\nhelp: One each")).toBe("<p>New book<br>One each<br>author, rating</p>");
     expect(widget("counter: Glasses of water\nvalue: 3\ngoal: 8")).toBe("<p>Glasses of water: 3 of 8</p>");
     expect(page("```widget\nbox: Trip\n- steps: Pack\n  step: Tent\n  step: Stove\n  done: 2\n- table\n  columns: What | Cost\n  row: Tent | 120\n- field: Nights\n  value: 3\n```").blocks).toMatchObject([
       { type: "paragraph", children: [{ text: "Trip" }] },

@@ -12,7 +12,8 @@ export function rovers(root: HTMLElement): HTMLElement[] {
 
 export function roveKeys(event: KeyboardEvent<HTMLElement>): void {
   const target = event.target as HTMLElement;
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  // Home has the keys of all its parts together (home-keys.ts).
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (target.matches("input:not([type='checkbox']), textarea, select, [contenteditable='true']")) return;
   // A row of side-by-side controls (the week) answers to Left and Right instead.
   const [next, prev] = event.currentTarget.hasAttribute("data-rove-across") ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];

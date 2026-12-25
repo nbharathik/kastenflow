@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mcpSetupConnect, mcpSetupDisconnect, mcpSetupStatus, type SetupApp } from "../../../../lib/api";
 import { Button } from "../../../../ui/Button";
+import { Wait } from "../../../../ui/Wait";
 import { useWorkspace } from "../../store";
 import { Row } from "./parts";
 
@@ -66,7 +67,7 @@ export function ConnectApps() {
           </Button>
         </div>
       ) : apps === null ? (
-        <p className="text-13 text-muted">Looking for the apps on this computer…</p>
+        <Wait label="Looking for the apps on this computer" />
       ) : (
         <ul className="kasten-connect-list" aria-label="Apps to connect">
           {apps.map((app) => (
@@ -81,7 +82,7 @@ export function ConnectApps() {
                     <Button size="sm" tone="primary" onClick={() => void change(app, mcpSetupConnect)}>
                       Connect
                     </Button>
-                    <Button size="sm" onClick={() => setAsking(null)}>
+                    <Button size="sm" autoFocus onClick={() => setAsking(null)}>
                       Cancel
                     </Button>
                   </div>

@@ -2,13 +2,14 @@
 // is written, for the browser preview. A match never reaches into what must
 // stay as it is: the target of a `[[link]]` with its alias, a link's
 // `(address)`, `<autolinks>` and HTML tags, web addresses, reference
-// definitions and comments. Text between tags and callout titles are
-// matched. A replacement is escaped for Markdown in prose and for HTML
-// between tags, and written as it is inside code.
+// definitions, comments, citation keys and the marks of lists, tables and
+// bold words (replace-marks.ts). Text between tags and callout titles are
+// matched. Writing the replacement is in replace-write.ts.
 
 import type { FindSpec, MatchSample } from "../../../lib/vault/types";
+import { citedKeys, emphasis, formulas, pipes, structure, textStart, writtenMarks, type Range } from "./replace-marks";
 
-type Ctx = "prose" | "html" | "inline" | "block";
+type Ctx = "prose" | "html" | "inline" | "math" | "block" | "mathBlock";
 
 /** A match in the body, and how the text there is written. */
 export interface Found {
@@ -18,13 +19,14 @@ export interface Found {
   line: number;
   lineStart: number;
   ctx: Ctx;
+  /** In a row of a table. */
+  row: boolean;
 }
 
 const BLOCK_TAGS = new Set(
   "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul".split(" "),
 );
 
-type Range = [number, number];
 interface State {
   fence: [string, number] | null;
   math: boolean;
@@ -196,9 +198,20 @@ function gaps(length: number, blocked: Range[]): Range[] {
 interface Region {
   range: Range;
   ctx: Ctx;
+  row: boolean;
 }
 
-const whole = (line: string, ctx: Ctx): Region[] => (line ? [{ range: [0, line.length], ctx }] : []);
+const whole = (line: string, ctx: Ctx): Region[] => (line ? [{ range: [0, line.length], ctx, row: false }] : []);
+
+/** The text of a line of a `$$` block, without the dollars around it. */
+function betweenDollars(line: string): Region[] {
+  const start = /^\s*\$\$/.exec(line)?.[0].length ?? 0;
+  const end = start + line.slice(start).replace(/\$\$\s*$/, "").length;
+  return end > start ? [{ range: [start, end], ctx: "mathBlock", row: false }] : [];
+}
+
+/** `line` with its spans made of `mark`, as long as it was. */
+const masked = (line: string, spans: readonly { full: Range }[], mark: string) => spans.reduce((text, { full: [from, to] }) => text.slice(0, from) + mark.repeat(to - from) + text.slice(to), line);
 
 function regionsOf(line: string, state: State): Region[] {
   const [fence, marker] = fenceAfter(state.fence, line);
@@ -213,7 +226,7 @@ function regionsOf(line: string, state: State): Region[] {
   }
   if (trimmed.startsWith("$$") && !(trimmed.length > 2 && trimmed.endsWith("$$"))) state.math = true;
   else if (state.math && trimmed.endsWith("$$")) state.math = false;
-  if (mathLine) return whole(line, "block");
+  if (mathLine) return betweenDollars(line);
   const blocked: Range[] = [];
   if (state.comment) {
     const end = line.indexOf("-->");
@@ -228,18 +241,25 @@ function regionsOf(line: string, state: State): Region[] {
   if (!state.html && startsBlockTag(line)) state.html = true;
   if (!state.html && isDefinition(line)) return [];
   const spans = state.html ? [] : codeSpans(line);
-  let masked = line;
-  for (const { full } of spans) masked = masked.slice(0, full[0]) + " ".repeat(full[1] - full[0]) + masked.slice(full[1]);
-  blocked.push(...protectedRanges(masked, state));
-  const code: Range[] = [];
-  for (const { full, content } of spans) {
-    // A span inside a protected stretch is part of it; any other is code, matched apart from its backticks.
-    const inside = blocked.some(([from, to]) => from < full[1] && full[0] < to);
+  let plain = masked(line, spans, " ");
+  let maths: ReturnType<typeof formulas> = [];
+  const start = textStart(line);
+  const row = !state.html && line[start] === "|";
+  if (!state.html) {
+    maths = formulas(plain);
+    plain = masked(plain, maths, "%");
+    blocked.push(...structure(line), ...emphasis(plain, start), ...writtenMarks(plain), ...citedKeys(plain), ...(row ? pipes(plain) : []));
+  }
+  const links = protectedRanges(plain, state);
+  const raw: Region[] = [];
+  for (const { full, content, ctx } of [...spans.map((s) => ({ ...s, ctx: "inline" as const })), ...maths.map((s) => ({ ...s, ctx: "math" as const }))]) {
+    // A span inside a link is part of it; any other is matched apart from its backticks or dollars.
+    const inside = links.some(([from, to]) => from < full[1] && full[0] < to);
     blocked.push(full);
-    if (!inside && content[1] > content[0]) code.push(content);
+    if (!inside && content[1] > content[0]) raw.push({ range: content, ctx, row });
   }
   const text: Ctx = state.html ? "html" : "prose";
-  const out: Region[] = [...gaps(line.length, blocked).map((range): Region => ({ range, ctx: text })), ...code.map((range): Region => ({ range, ctx: "inline" }))];
+  const out: Region[] = [...gaps(line.length, [...blocked, ...links]).map((range): Region => ({ range, ctx: text, row })), ...raw];
   return out.sort((a, b) => a.range[0] - b.range[0]);
 }
 
@@ -270,7 +290,10 @@ function findAll(line: string, [from, to]: Range, spec: FindSpec): Range[] {
   while (size > 0 && i + size <= hay.length) {
     if (needle.every((want, k) => (spec.matchCase ? hay[i + k] : fold(hay[i + k]!)) === want)) {
       const [start, end] = [offsets[i]!, offsets[i + size]!];
-      if (!spec.wholeWord || (!WORD.test(charBefore(line, start)) && !WORD.test(charAt(line, end)))) {
+      const [before, after] = [charBefore(line, start), charAt(line, end)];
+      // The `_` of `_word_` is a mark, not a part of the word.
+      const beside = (WORD.test(before) && !(before === "_" && start === from)) || (WORD.test(after) && !(after === "_" && end === to));
+      if (!/^[\p{M}\u200d]/u.test(after) && !(spec.wholeWord && beside)) {
         out.push([start, end]);
         i += size;
         continue;
@@ -291,8 +314,8 @@ export function findInBody(body: string, spec: FindSpec): Found[] {
     const next = newline < 0 ? body.length : newline + 1;
     let content = newline < 0 ? body.slice(offset) : body.slice(offset, newline);
     if (newline >= 0 && content.endsWith("\r")) content = content.slice(0, -1);
-    for (const { range, ctx } of regionsOf(content, state)) {
-      for (const [start, end] of findAll(content, range, spec)) out.push({ start: offset + start, end: offset + end, line, lineStart: offset, ctx });
+    for (const { range, ctx, row } of regionsOf(content, state)) {
+      for (const [start, end] of findAll(content, range, spec)) out.push({ start: offset + start, end: offset + end, line, lineStart: offset, ctx, row });
     }
     offset = next;
   }
@@ -318,84 +341,4 @@ export function samplesOf(body: string, found: readonly Found[], limit: number):
       after: Array.from(body.slice(m.end, lineEnd)).slice(0, AROUND).join(""),
     };
   });
-}
-
-// -- Escaping ---------------------------------------------------------------
-
-function entityAt(chars: readonly string[], at: number): boolean {
-  let n = at + 1;
-  while (n < chars.length && /[\p{L}\p{N}#]/u.test(chars[n]!)) n++;
-  return n > at + 1 && chars[n] === ";";
-}
-
-/** The replacement as Markdown prose: marks escaped, and what would start a block at the start of a line. */
-function prose(withText: string, lineStart: boolean): string {
-  const chars = Array.from(withText);
-  const digits = chars.findIndex((c) => !/[0-9]/.test(c));
-  const listDot = lineStart && digits >= 1 && digits <= 9 && (chars[digits] === "." || chars[digits] === ")") ? digits : -1;
-  return chars
-    .map((c, i) => {
-      const inside = i > 0 && /[\p{L}\p{N}]/u.test(chars[i - 1]!) && /[\p{L}\p{N}]/u.test(chars[i + 1] ?? "");
-      const escape =
-        "\\`*[]<>|~$".includes(c) ||
-        (c === "_" && !inside) ||
-        (c === "&" && entityAt(chars, i)) ||
-        ("#-+=".includes(c) && lineStart && i === 0) ||
-        i === listDot;
-      return escape ? `\\${c}` : c;
-    })
-    .join("");
-}
-
-/** The replacement as text inside HTML. */
-function html(withText: string): string {
-  const chars = Array.from(withText);
-  return chars.map((c, i) => (c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === "&" && entityAt(chars, i) ? "&amp;" : c)).join("");
-}
-
-/** Whether only the start of a block precedes a match: spaces, quote marks and a list marker. */
-function atBlockStart(before: string): boolean {
-  let rest = before.trimStart();
-  while (rest.startsWith(">")) rest = rest.slice(1).trimStart();
-  const [first = "", ...others] = rest.split(" ");
-  if (others.length > 0 && (["-", "+", "*"].includes(first) || /^\d+[.)]$/.test(first))) rest = others.join(" ");
-  return rest.trim() === "";
-}
-
-// -- Checks and the replacement ----------------------------------------------
-
-/** Refuses a search text that is not 1 to 200 characters of one line. */
-export function checkSpec(spec: FindSpec): void {
-  const length = Array.from(spec.query).length;
-  if (length < 1 || length > 200) throw new Error("The text to find is 1 to 200 characters");
-  if (/\p{Cc}/u.test(spec.query)) throw new Error("The text to find is one line, without tabs, line breaks or control characters");
-}
-
-/** Refuses a replacement that is not at most 1,000 characters of one line. */
-export function checkWith(withText: string): void {
-  if (Array.from(withText).length > 1000) throw new Error("The replacement is at most 1000 characters");
-  if (/\p{Cc}/u.test(withText)) throw new Error("The replacement is one line, without tabs, line breaks or control characters");
-}
-
-/** `body` with every match replaced, and how many there were. Everything else stays as it was. */
-export function replaceInBody(body: string, spec: FindSpec, withText: string): { text: string; count: number } {
-  checkSpec(spec);
-  checkWith(withText);
-  const found = findInBody(body, spec);
-  let out = "";
-  let cursor = 0;
-  for (const m of found) {
-    const before = body.slice(m.lineStart, m.start);
-    let piece: string;
-    if (m.ctx === "prose") piece = prose(withText, atBlockStart(before));
-    else if (m.ctx === "html") piece = html(withText);
-    else {
-      if (m.ctx === "inline" && withText.includes("`")) throw new Error("A replacement with a backtick would end a code span early, so nothing was replaced");
-      if (m.ctx === "block" && before.trim() === "" && /^\s*(```|~~~)/.test(withText)) throw new Error("A replacement that starts with a code fence would end a code block, so nothing was replaced");
-      piece = withText;
-    }
-    out += body.slice(cursor, m.start) + piece;
-    cursor = m.end;
-  }
-  return { text: out + body.slice(cursor), count: found.length };
 }

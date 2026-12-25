@@ -17,14 +17,18 @@ import { SearchIndex, type Saved } from "../search/index";
 import { hasFilters, matches, parseQuery, snippet, titleBonus, type Piece } from "../search/query";
 import type { Change, Store } from "../store/store";
 
-/** Raised when notes are read in a new way: what is known of each is then read again from its text. */
-const READING = 2;
+/** Raised when notes are read in a new way, or other files are asked for: what is known of each is then read again from its text, and the whole list of files is asked for once more. */
+const READING = 3;
 /** The person's own maths commands, which the pages' formulas are drawn with. */
 const MATHS = "templates/macros.tex";
+/** The files taken from the branch. The maths commands lie among the templates, which are left out. */
+const isTaken = (path: string): boolean => isVisible(path) || path === MATHS;
 /** GitHub may answer with the branch as it was a moment ago; what was just sent stays shown this long. */
 const JUST_SENT = 120_000;
 /** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
 const TURN = 20;
+/** Notes that have been read are kept on the device at least this often, in milliseconds. */
+const KEEP_AFTER = 250;
 
 interface Kept {
   path: string;
@@ -51,6 +55,8 @@ export interface Drawn {
   info: NoteInfo;
   page: Page;
   backlinks: { path: string; title: string; icon: string; context: string }[];
+  /** The code of its language when its author says one, else "". */
+  language: string;
   /** The person's own maths commands, for a page with formulas. */
   maths: string;
 }
@@ -118,6 +124,7 @@ export class Library {
   /** Reads every kept text anew. */
   private async readAgain(): Promise<void> {
     const changes: Change[] = [];
+    this.tree = { ...this.tree, etag: "" };
     for (const { path, sha, text } of await this.store.all<Kept>("texts")) {
       if (!isNote(path)) continue;
       const { info } = readNote(path, sha, text);
@@ -155,7 +162,7 @@ export class Library {
 
   /** Takes in the branch as it is now: forgets what is gone, and says what is new. */
   async setTree(entries: Entry[], etag: string): Promise<{ files: Entry[]; wanted: Entry[]; removed: string[]; etag: string }> {
-    const seen = entries.filter((entry) => isVisible(entry.path));
+    const seen = entries.filter((entry) => isTaken(entry.path));
     const there = new Set(seen.map((entry) => entry.path));
     const sent = this.tree.sent.filter(({ entry, at }) => !there.has(entry.path) && this.now() - at < JUST_SENT);
     const all = [...seen, ...sent.map(({ entry }) => entry)];
@@ -183,17 +190,26 @@ export class Library {
   /** Texts that have arrived. Gives back what is now known of the notes among them. */
   async add(items: Kept[]): Promise<NoteInfo[]> {
     const infos: NoteInfo[] = [];
-    const changes: Change[] = [];
+    let changes: Change[] = [];
+    let since = performance.now();
+    // On the device first: what is shown is then there after a reload too.
+    const keep = async () => {
+      await this.store.write(changes);
+      for (const { value } of changes.filter(({ table }) => table === "infos")) this.notes.set((value as NoteInfo).path, value as NoteInfo);
+      changes = [];
+      since = performance.now();
+    };
     for (const item of items) {
       changes.push({ table: "texts", key: item.path, value: item });
-      if (!isNote(item.path)) continue;
-      const { info } = readNote(item.path, item.sha, item.text);
-      infos.push(info);
-      changes.push({ table: "infos", key: item.path, value: info });
+      if (isNote(item.path)) {
+        const { info } = readNote(item.path, item.sha, item.text);
+        infos.push(info);
+        changes.push({ table: "infos", key: item.path, value: info });
+      }
+      // When they take long to read, those that are read do not wait for the rest.
+      if (performance.now() - since > KEEP_AFTER) await keep();
     }
-    // On the device first: what is shown is then there after a reload too.
-    await this.store.write(changes);
-    for (const info of infos) this.notes.set(info.path, info);
+    await keep();
     for (const item of items) if (isNote(item.path)) this.indexText(item);
     this.changed();
     return infos;
@@ -220,7 +236,7 @@ export class Library {
   async page(path: string, text?: string): Promise<Drawn | null> {
     const kept = text === undefined ? await this.store.get<Kept>("texts", path) : { path, sha: "", text };
     if (!kept) return null;
-    const { info, body } = readNote(path, kept.sha, kept.text);
+    const { info, body, language } = readNote(path, kept.sha, kept.text);
     const page = readPage(body, await this.resolver(info, body));
     const known = this.notes.get(path);
     const directory = this.directoryNow();
@@ -233,7 +249,7 @@ export class Library {
           .map(({ note, context }) => ({ path: note.path, title: note.title, icon: note.icon, context }))
       : [];
     const maths = (await this.store.get<Kept>("texts", MATHS))?.text ?? "";
-    return { info, page, backlinks, maths };
+    return { info, page, backlinks, maths, language };
   }
 
   /** A note, or one section of it, to show inside another. Null when it is not here. */
@@ -308,7 +324,7 @@ export class Library {
   }
 
   private files(): Entry[] {
-    return this.tree.entries.filter((entry) => !isNote(entry.path));
+    return this.tree.entries.filter((entry) => !isNote(entry.path) && isVisible(entry.path));
   }
 
   private async wanted(): Promise<Entry[]> {

@@ -10,7 +10,7 @@
 
 mod carry;
 mod folder;
-mod list;
+pub(crate) mod list;
 #[cfg(test)]
 mod tests;
 
@@ -21,7 +21,7 @@ use crate::vault::Vault;
 pub(crate) use carry::{carry, copy_for};
 pub use folder::{FOLDER_SUFFIX, dir_of, in_folder, page_of_member};
 pub(crate) use folder::{dir_taken, existing_dir, members, pairs};
-pub(crate) use list::{ListDoc, plain_id};
+pub(crate) use list::{ListDoc, plain_id, text_of};
 
 /// The suffixes of the sidecar files that travel with a page.
 pub const SUFFIXES: [&str; 2] = [".comments.json", ".highlights.json"];

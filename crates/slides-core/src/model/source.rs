@@ -70,6 +70,9 @@ model! {
         /// For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub tag: Option<String>,
+        /// For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub view: Option<String>,
         /// For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub columns: Vec<String>,
@@ -132,6 +135,7 @@ impl PageSource {
             diagram: None,
             table: None,
             tag: None,
+            view: None,
             columns: Vec::new(),
             at: None,
             part: false,

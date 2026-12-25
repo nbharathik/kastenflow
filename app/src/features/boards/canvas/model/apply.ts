@@ -35,7 +35,24 @@ export function madeByIndex(changes: readonly BoardChange[], made: readonly stri
  * they make; without it those changes are skipped. */
 export function applyChanges(doc: BoardDoc, changes: readonly BoardChange[], made?: readonly string[]): BoardDoc {
   const ids = madeByIndex(changes, made);
+  // Things moved together (a drag of 500, a tidied board) are put in place in one go.
+  if (changes.length > 1 && changes.every((change) => change.kind === "place")) return placeAll(doc, changes);
   return changes.reduce((current, change, i) => applyChange(current, change, ids[i]), doc);
+}
+
+type Place = Extract<BoardChange, { kind: "place" }>;
+
+function placed(node: BoardNode, change: Place): BoardNode {
+  const next = { ...node, x: round(change.x), y: round(change.y) };
+  if (change.width !== undefined) next.width = round(change.width);
+  if (change.height !== undefined) next.height = round(change.height);
+  return next;
+}
+
+function placeAll(doc: BoardDoc, changes: readonly Place[]): BoardDoc {
+  const of = new Map<string, Place[]>();
+  for (const change of changes) of.set(change.id, [...(of.get(change.id) ?? []), change]);
+  return withNodes(doc, doc.nodes.map((node) => (of.get(node.id) ?? []).reduce(placed, node)));
 }
 
 function withNodes(doc: BoardDoc, nodes: BoardNode[]): BoardDoc {
@@ -72,12 +89,7 @@ const round = Math.round;
 export function applyChange(doc: BoardDoc, change: BoardChange, made?: string): BoardDoc {
   switch (change.kind) {
     case "place":
-      return editNode(doc, change.id, (node) => {
-        const next = { ...node, x: round(change.x), y: round(change.y) };
-        if (change.width !== undefined) next.width = round(change.width);
-        if (change.height !== undefined) next.height = round(change.height);
-        return next;
-      });
+      return editNode(doc, change.id, (node) => placed(node, change));
     case "remove": {
       const gone = new Set(change.ids);
       if (!doc.nodes.some((n) => gone.has(n.id))) return doc;

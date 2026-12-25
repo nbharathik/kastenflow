@@ -36,7 +36,7 @@ export interface PageHeaderProps {
   /** Offers "Customize layout": what opens at its button (`anchor`). */
   customize?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
   /** Offers to put the page somewhere else (a project, under a page), with
-   * where it is now, e.g. "Library": only on an empty page. */
+   * where it is now, e.g. "Pages": only on an empty page. */
   place?: { label: string; onMove: () => void };
   /** Offers to add a property, when the page shows none under its title. */
   onAddProperty?: () => void;
@@ -66,17 +66,30 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
   const glyph = iconGlyph(meta.icon);
   // One of the app's line icons ("icon:project"), drawn; else the emoji.
   const line = lineIconName(glyph);
+  // A button that goes as it is pressed hands the focus to the one that takes its place.
+  const header = useRef<HTMLElement>(null);
+  const next = useRef<string | null>(null);
+  const swap = (key: "icon" | "cover", value: string | null, to: string) => {
+    next.current = to;
+    onChange(key, value);
+  };
+  useLayoutEffect(() => {
+    const button = next.current && header.current?.querySelector<HTMLElement>(`[aria-label="${next.current}"]`);
+    if (!button) return;
+    next.current = null;
+    button.focus({ preventScroll: true });
+  });
   const classes = ["kasten-page-header", background ? "has-cover" : "", glyph ? "has-icon" : "", fresh ? "is-fresh" : ""].filter(Boolean);
 
   return (
-    <header className={classes.join(" ")}>
+    <header ref={header} className={classes.join(" ")}>
       {background && (
         <div className="kasten-page-cover" style={{ background }}>
           <div className="kasten-page-cover-actions">
             <button type="button" aria-label="Change cover" title="Change cover" onClick={() => setPicker("cover")}>
               <Icon name="image" className="size-4" />
             </button>
-            <button type="button" aria-label="Remove cover" title="Remove cover" onClick={() => onChange("cover", null)}>
+            <button type="button" aria-label="Remove cover" title="Remove cover" onClick={() => swap("cover", null, "Add cover")}>
               <Icon name="close" className="size-4" />
             </button>
           </div>
@@ -87,7 +100,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
                 setPicker(null);
               }}
               onRemove={() => {
-                onChange("cover", null);
+                swap("cover", null, "Add cover");
                 setPicker(null);
               }}
               onClose={() => setPicker(null)}
@@ -109,7 +122,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
                   setPicker(null);
                 }}
                 onRemove={() => {
-                  onChange("icon", null);
+                  swap("icon", null, "Add icon");
                   setPicker(null);
                 }}
                 onClose={() => setPicker(null)}
@@ -119,12 +132,12 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
         )}
         <div className={`kasten-page-controls${customizing ? " is-open" : ""}`}>
           {!glyph && (
-            <button type="button" onClick={() => onChange("icon", randomEmoji())}>
+            <button type="button" aria-label="Add icon" onClick={() => swap("icon", randomEmoji(), "Change icon")}>
               <Icon name="smile" className="size-3.5" /> Add icon
             </button>
           )}
           {!background && (
-            <button type="button" onClick={() => onChange("cover", randomCover())}>
+            <button type="button" aria-label="Add cover" onClick={() => swap("cover", randomCover(), "Change cover")}>
               <Icon name="image" className="size-3.5" /> Add cover
             </button>
           )}

@@ -17,7 +17,7 @@ import { useWorkspace } from "../store";
 import { openSettingsAt } from "../views/settings/jump";
 
 /** The Slides editor's keys: a big package, so it is asked only from a deck, or once somebody searches all keys. */
-async function deckKeys(): Promise<SheetSection[]> {
+export async function deckKeys(): Promise<SheetSection[]> {
   const { shortcutGroups, presentingKeys } = await import("@kasten-slides/react");
   return [
     ...shortcutGroups().map(({ area, rows }) => ({ title: area, rows: rows.map((row) => ({ keys: row.combos.join(" or "), does: row.label })) })),
@@ -30,10 +30,12 @@ export function ShortcutsHelp() {
   const overrides = useKeys((s) => s.overrides);
   const letters = usePrefs((s) => s.singleKeys);
   const place = useWorkspace((s) => s.place);
+  // Read before the sheet takes the focus: the keys of the part in use come first.
+  const [focus] = useState(() => document.activeElement);
   const here = useShell((s) => s.shortcutsHere);
   const [query, setQuery] = useState("");
   const [deck, setDeck] = useState<SheetSection[]>([]);
-  const wantsDeck = spotOf(place) === "deck" || query.trim() !== "";
+  const wantsDeck = spotOf(place, focus) === "deck" || query.trim() !== "";
   useEffect(() => {
     if (!wantsDeck) return;
     let here = true;
@@ -44,7 +46,7 @@ export function ShortcutsHelp() {
     };
   }, [wantsDeck]);
 
-  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck, here }), [place, keymap, overrides, letters, deck, here]);
+  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck, focus, here }), [place, keymap, overrides, letters, deck, focus, here]);
   const shown = useMemo(() => searchSheet(groups, query), [groups, query]);
   const close = () => useShell.getState().setShortcuts(false);
   return (

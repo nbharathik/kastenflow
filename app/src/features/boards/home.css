@@ -1,0 +1,34 @@
+/* The tiles of the Whiteboards view. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-board-tile {
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    scroll-margin: var(--space-8) 0;
+  }
+  .kasten-boards[data-by-keys]:is(:focus-within, [data-led]) .kasten-board-tile[data-current] {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  /* Hidden ones are out of the Tab order too. */
+  .kasten-board-tile-actions {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-boards:not([data-by-keys]) .kasten-board-tile:hover .kasten-board-tile-actions,
+  .kasten-boards[data-by-keys]:is(:focus-within, [data-led]) .kasten-board-tile[data-current] .kasten-board-tile-actions,
+  .kasten-board-tile:focus-within .kasten-board-tile-actions,
+  .kasten-board-tile-actions[data-on] {
+    visibility: visible;
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .kasten-board-tile-actions {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+}

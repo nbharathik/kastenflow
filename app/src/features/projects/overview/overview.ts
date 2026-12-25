@@ -4,7 +4,7 @@
 // core's properties hold text and lists of text, not nested mappings, so each
 // view is one line of JSON in that list. So is what every project has from the
 // start (Board and Timeline) once it was changed: its line says which one it
-// is in `tab`. One more line, `properties`, holds the properties the project's
+// is in `tab`, and so is the list of pages that `![[Trip#view:Pages]]` shows. One more line, `properties`, holds the properties the project's
 // pages have in its views. Lines this version cannot read stay as they are.
 // Pure functions, unit tested.
 
@@ -21,13 +21,13 @@ export const DEFAULT_COLUMNS: readonly string[] = ["type", "tags", "updated", "c
 /** What a view shows: the project's tasks, or its pages and cards. */
 export type ViewOf = "tasks" | "pages";
 /** The views every project has from the start and can change. */
-export type FixedTab = "board" | "timeline";
-export const FIXED_TABS: readonly FixedTab[] = ["board", "timeline"];
+export type FixedTab = "board" | "timeline" | "pages";
+export const FIXED_TABS: readonly FixedTab[] = ["board", "timeline", "pages"];
 
 export interface Overview {
   /** The views that were added, in order. */
   tables: TagView[];
-  /** Board and Timeline as the person changed them. */
+  /** Board, Timeline and the list of pages as the person changed them. */
   fixed?: Partial<Record<FixedTab, TagView>>;
   /** The properties of the project's pages, for its views. */
   properties?: PropDef[];
@@ -37,10 +37,12 @@ export interface Overview {
 
 export const NO_OVERVIEW: Overview = { tables: [] };
 
-/** Board and Timeline before anything was changed: the project's tasks. */
+/** What they are before anything was changed: Board and Timeline show the project's tasks, Pages its pages, the last changed first. */
 export const FIXED_VIEWS: Record<FixedTab, TagView> = {
   board: { name: "Board", type: "kanban", scope: "project", of: "tasks", tab: "board" },
   timeline: { name: "Timeline", type: "timeline", scope: "project", of: "tasks", tab: "timeline", scale: "month" },
+  // Only inside a page: the project's own Pages tab lists its whiteboards and decks too.
+  pages: { name: "Pages", type: "list", scope: "project", of: "pages", tab: "pages", filter: [{ key: "type", op: "is", value: "page" }], sort: [{ key: "updated", dir: "desc" }] },
 };
 
 export const fixedView = (overview: Overview, tab: FixedTab): TagView => overview.fixed?.[tab] ?? FIXED_VIEWS[tab];
@@ -164,7 +166,7 @@ export function tableNotes(notes: readonly NoteMeta[], table: TagView, folder: s
   return applyView(scoped(notes, table, folder), table, null);
 }
 
-/** The overview with Board or Timeline changed to `next`. */
+/** The overview with one of the fixed views changed to `next`. */
 export const changeFixed = (overview: Overview, tab: FixedTab, next: TagView): Overview => ({ ...overview, fixed: { ...overview.fixed, [tab]: { ...next, name: FIXED_VIEWS[tab].name, type: FIXED_VIEWS[tab].type, tab } } });
 
 /** The overview with these properties for its pages, those it has already left as they are. */
@@ -173,7 +175,7 @@ export function addProperties(overview: Overview, defs: readonly PropDef[]): Ove
   return { ...overview, properties: [...have, ...defs.filter((d) => !have.some((h) => same(h.key, d.key)))] };
 }
 
-/** The view called `name`: one that was added, or Board or Timeline. */
+/** The view called `name`: one that was added, or one every project has. */
 export function viewNamed(overview: Overview, name: string): TagView | null {
   const tab = FIXED_TABS.find((t) => t === name.trim().toLowerCase());
   return tab ? fixedView(overview, tab) : (overview.tables.find((t) => same(t.name, name.trim())) ?? null);

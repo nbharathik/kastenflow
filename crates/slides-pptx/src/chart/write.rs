@@ -288,7 +288,11 @@ pub fn chart_xml(chart: &ChartEl, table: &Table, rid: &str, look: Option<&ChartL
         );
     let legend = if chart.legend.unwrap_or(count > 1 || shape.is_round()) {
         look.map_or_else(
-            || r#"<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>"#.to_owned(),
+            || {
+                // Beside a pie, as on the slide: under it the names take the height it needs.
+                let side = if shape.is_round() { "r" } else { "b" };
+                format!(r#"<c:legend><c:legendPos val="{side}"/><c:overlay val="0"/></c:legend>"#)
+            },
             |l| calm::legend(shape, l),
         )
     } else {

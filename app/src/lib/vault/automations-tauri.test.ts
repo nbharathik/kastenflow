@@ -9,6 +9,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(
 vi.mock("@tauri-apps/api/event", () => ({ listen: (event: string, heard: () => void) => listen(event, heard) }));
 
 import type { Draft } from "../../features/automations/types";
+import { laterAutomations } from "./automations-later";
 import { tauriAutomations } from "./automations-tauri";
 
 const DRAFT: Draft = { title: "Week", when: { kind: "button" }, steps: [], prompt: "", limits: { turns: 1, minutes: 1, tokens: 1000, dollars: 0.5, "runs-a-day": 1 }, withoutReview: false };
@@ -46,5 +47,21 @@ describe("the automation calls", () => {
     expect(heard).toHaveBeenCalledExactlyOnceWith();
     stop();
     await vi.waitFor(() => expect(unlisten).toHaveBeenCalledOnce());
+  });
+
+  it("are the same when they are fetched with the first call", async () => {
+    expect(Object.keys(laterAutomations).sort()).toEqual(Object.keys(tauriAutomations).sort());
+    await laterAutomations.automationRuns("automations/week.md", 5);
+    expect(invoke).toHaveBeenLastCalledWith("automation_runs", { path: "automations/week.md", limit: 5 });
+    listen.mockClear();
+    unlisten.mockClear();
+    const stop = laterAutomations.onAutomationsChanged(() => {});
+    await vi.waitFor(() => expect(listen).toHaveBeenCalledOnce());
+    stop();
+    await vi.waitFor(() => expect(unlisten).toHaveBeenCalledOnce());
+    // Stopped before the calls are there, it never listens.
+    laterAutomations.onAutomationsChanged(() => {})();
+    await new Promise((done) => setTimeout(done));
+    expect(listen).toHaveBeenCalledOnce();
   });
 });

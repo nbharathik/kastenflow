@@ -1,13 +1,17 @@
 //! The read tools: search, read_note, list_notes,
 //! query_tag, get_journal, get_history and list_tags.
 
+use std::time::Duration;
+
 use kasten_core::days::moment;
+use kasten_core::note_name::is_note;
 use kasten_core::tag_query::board_columns;
 use kasten_core::tags::formula::Day;
-use kasten_core::{Error, Kasten, NoteMeta, Result};
+use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result, SlideQuery};
 use serde_json::{Value, json};
 
 use super::part::{Wanted, part, without_empty};
+use super::structure::project_folder;
 use super::{as_json, happened, today};
 use crate::params::*;
 
@@ -28,11 +32,55 @@ fn row(meta: &NoteMeta, excerpts: bool) -> Value {
     without_empty(out)
 }
 
+/// The slides of every deck that hold the words, each with what the slide
+/// tools ask for: its deck's path and its id.
+fn search_slides(k: &Kasten, args: SearchArgs) -> Result<Value> {
+    let ask = SlideQuery {
+        query: args.query,
+        project: args.project.filter(|p| !p.trim().is_empty()),
+        limit: Some(args.limit.unwrap_or(10).clamp(1, 100)),
+        ..SlideQuery::default()
+    };
+    // An agent asks once: every deck is read first.
+    while k.index_slides(Duration::from_secs(1))? > 0 {}
+    let found = k.search_slides(&ask, Duration::ZERO)?;
+    let mut hits = Vec::new();
+    for deck in found.decks {
+        for slide in deck.slides {
+            hits.push(without_empty(json!({
+                "path": deck.path,
+                "deck": deck.title,
+                "slide": slide.id,
+                "number": slide.number,
+                "title": slide.title,
+                "snippet": slide.snippet,
+            })));
+        }
+    }
+    Ok(Value::Array(hits))
+}
+
 pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
+    if args.note_type.as_deref().map(str::trim) == Some("slide") {
+        // Slides have no tags, and their decks no days to narrow by.
+        for (name, given) in [
+            ("tag", &args.tag),
+            ("after", &args.after),
+            ("before", &args.before),
+        ] {
+            if given.as_deref().is_some_and(|v| !v.trim().is_empty()) {
+                return Err(Error::Invalid(format!(
+                    "Slides cannot be narrowed by {name}: leave it out."
+                )));
+            }
+        }
+        return search_slides(k, args);
+    }
     let mut query = args.query;
+    let project = project_folder(k, args.project)?;
     for (key, value) in [
         ("tag", args.tag),
-        ("project", args.project),
+        ("project", project),
         ("type", args.note_type),
         ("after", args.after),
         ("before", args.before),
@@ -64,22 +112,43 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     Ok(Value::Array(hits))
 }
 
+/// The one door to a page for an agent: the page `reference` names, or why it
+/// has none. What must not reach an agent is refused here, for `read_note` and
+/// for every tool that hands out words of a page it was not asked for by name.
+fn open_page(k: &Kasten, reference: &str) -> Result<NoteFile> {
+    k.read(&k.resolve(reference)?)
+}
+
+/// Whether an agent may be told of the file at `path` and given words of it: a
+/// page only when `read_note` would open it. Other files (a PDF, a deck, a
+/// LaTeX source) have no such door yet.
+pub(super) fn may_see(k: &Kasten, path: &str) -> bool {
+    !is_note(path) || open_page(k, path).is_ok_and(|note| note.meta.path == path)
+}
+
 pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
-    let path = k.resolve(&args.note)?;
-    let mut out = part(&k.read(&path)?, &args.wanted())?;
+    let note = open_page(k, &args.note)?;
+    let mut out = part(&note, &args.wanted())?;
     if args.with_backlinks {
-        out["backlinks"] = json!(k.backlinks(&path)?);
+        out["backlinks"] = json!(k.backlinks(&note.meta.path)?);
     }
     Ok(out)
 }
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
+    let project = project_folder(k, args.project)?;
+    let sort = args.sort.as_deref().unwrap_or("updated");
+    if !["updated", "title", "created"].contains(&sort) {
+        return Err(Error::Invalid(format!(
+            "sort is one of: updated, title, created; not “{sort}”"
+        )));
+    }
     let mut notes: Vec<NoteMeta> = k
         .list()?
         .into_iter()
         .filter(|n| n.kind != "template")
         .filter(|n| {
-            args.project
+            project
                 .as_ref()
                 .is_none_or(|p| n.project.as_deref() == Some(p.as_str()))
         })
@@ -92,7 +161,7 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
         })
         .filter(|n| args.note_type.as_ref().is_none_or(|t| n.kind == *t))
         .collect();
-    match args.sort.as_deref().unwrap_or("updated") {
+    match sort {
         "title" => notes.sort_by_key(|n| n.title.to_lowercase()),
         "created" => {
             notes.sort_by_cached_key(|n| {

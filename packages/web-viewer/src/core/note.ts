@@ -1,7 +1,7 @@
 // What the viewer knows of a note without its text: enough for every list,
 // for links, for the journal and for tasks.
 
-import { dayOfStamp, isDay } from "./dates";
+import { dayOfStamp, isDay, momentOf } from "./dates";
 import { extract, type NoteLink, type NoteTask } from "./extract";
 import { splitNote } from "./frontmatter";
 import { kindOf, nameOf, projectOf, type NoteKind } from "./paths";
@@ -39,7 +39,7 @@ export interface NoteInfo {
 }
 
 /** Reads a note. Also gives its body and its headings, which the search index takes. */
-export function readNote(path: string, sha: string, text: string): { info: NoteInfo; body: string; headings: string[] } {
+export function readNote(path: string, sha: string, text: string): { info: NoteInfo; body: string; headings: string[]; language: string } {
   const { front, body } = splitNote(text);
   const ownTitle = textOf(front.title);
   const title = ownTitle || nameOf(path);
@@ -71,13 +71,15 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
     links: found.links,
     tasks: found.tasks,
   };
-  return { info, body, headings: found.headings };
+  // Its language, when its author says it with a code.
+  const language = textOf(front.language);
+  return { info, body, headings: found.headings, language: /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) ? language : "" };
 }
 
 const plain = (value: Yaml): string | string[] => (Array.isArray(value) ? textsOf(value) : textOf(value));
 
 /** When a note was last changed, to sort by: the moment, or 0 when it does not say. */
-export const changedAt = (note: NoteInfo): number => Date.parse(note.updated) || Date.parse(note.created) || 0;
+export const changedAt = (note: NoteInfo): number => momentOf(note.updated) || momentOf(note.created);
 
 /** The day a note was last changed, or null when it does not say. */
 export const changedDay = (note: NoteInfo): string | null => dayOfStamp(note.updated) ?? dayOfStamp(note.created);

@@ -89,7 +89,17 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// A Mac that hid the whole app (`capture::hide`) shows no window of it, and
+/// gives none the keyboard, until the app is shown again.
+pub fn wake(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 fn bring_forward(window: &Window) {
+    wake(window.app_handle());
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();

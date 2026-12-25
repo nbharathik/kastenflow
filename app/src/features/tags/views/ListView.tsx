@@ -47,11 +47,11 @@ function Pages(props: ViewProps) {
             ? groups.map((group) => (
                 <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={props.schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
                   {lines(group.paths)}
-                  {list.canMakeIn && <NewLine head={group.head} group={group.label} typing={typing} keys={keys} onOpen={list.newIn} />}
+                  {list.canMakeIn && <NewLine glides head={group.head} group={group.label} typing={typing} keys={keys} onOpen={list.newIn} />}
                 </RowGroup>
               ))
             : lines(list.paths)}
-          {list.plain && <NewLine head={ALL} typing={typing} keys={keys} onOpen={list.newIn} />}
+          {list.plain && <NewLine glides head={ALL} typing={typing} keys={keys} onOpen={list.newIn} />}
         </RowList>
       )}
       <PageFoot list={list} props={props} noun="page" />

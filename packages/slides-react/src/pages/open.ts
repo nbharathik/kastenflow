@@ -1,7 +1,7 @@
 // Opening the page an element came from or links to: from the editor, a link goes to a peek at the side by default (the host's own Open
 // menu offers the other places), so the person keeps their place in the deck.
 
-import type { Element } from "@kasten-slides/wasm";
+import type { Element, Slide } from "@kasten-slides/wasm";
 
 import type { OpenPageWay, SlidesHost } from "../editor/host.ts";
 import { parsePageLink } from "./links.ts";
@@ -14,6 +14,17 @@ export function pageOfElement(element: Element | undefined): { path: string; sec
   const source = element.source;
   // A chart made from the pages of a tag has no one page.
   return source?.page ? { path: source.page, section: source.section ?? null } : null;
+}
+
+/** The page a slide came from: the one its talk is written in, or that something on it was made from; null for a slide that came from none. */
+export function pageOfSlide(slide: Pick<Slide, "elements" | "talk">): { path: string; section: string | null; title: string | null } | null {
+  if (slide.talk) return { path: slide.talk.page, section: slide.talk.section || null, title: null };
+  const sources = slide.elements.flatMap(function own(element: Element): NonNullable<Element["source"]>[] {
+    return [...(element.source ? [element.source] : []), ...(element.type === "group" ? element.children.flatMap(own) : [])];
+  });
+  // What was made from a page tells more of where the slide came from than a link to one.
+  const source = sources.find((one) => one.kind !== "link") ?? sources[0];
+  return source ? { path: source.page, section: source.section ?? null, title: source.title ?? null } : null;
 }
 
 /** Opens a page by the host's own way; false when the host has none. */

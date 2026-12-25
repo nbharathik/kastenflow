@@ -1,4 +1,5 @@
-// AI in a page: which text an answer is about, marked while the panel is
+// The AI panel of a page in a window of its own, which has no chat (ask-here.ts
+// says which of the two answers): which text an answer is about, marked while the panel is
 // open, and the panel's place in the page, just below that text. The panel
 // itself is React (AiPanel.tsx), drawn into the element placed here.
 // Nothing here changes the page; place.ts does, once an answer is taken.
@@ -9,6 +10,7 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { isShown } from "../../../../shell/visible-dom";
 import type { WriteAction } from "../../../chat/types";
+import { askAboutSelection } from "./ask-here";
 import { openAskMenu } from "./ask-menu";
 import { selectionMenu } from "./context-menu";
 
@@ -131,7 +133,7 @@ export const aiPlugin = $prose(
         handleDOMEvents: {
           keydown: leaves,
           // Right-click on selected text: Explain and Ask AI beside Copy and Cut.
-          contextmenu: (view, event) => selectionMenu(view, event, (action) => (action === "ask" ? openAskMenu(view, { x: event.clientX, y: event.clientY }) : void openAi(view, action))),
+          contextmenu: (view, event) => selectionMenu(view, event, (action) => (action === "ask" ? openAskMenu(view, { x: event.clientX, y: event.clientY }) : void askAboutSelection(view, { kind: "explain" }))),
         },
       },
     }),

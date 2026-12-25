@@ -243,8 +243,7 @@ pub(crate) fn wiki_refs(line: &str) -> Vec<WikiRef> {
         let inner = &after[..end];
         let used = start + 2 + end + 2;
         if !escaped && !inner.is_empty() && !inner.contains('[') {
-            let target = inner.split('|').next().unwrap_or(inner);
-            let title = target.split('#').next().unwrap_or(target).trim();
+            let title = crate::links::parts(inner).target;
             if !title.is_empty() {
                 out.push(WikiRef {
                     target: title.to_owned(),
@@ -273,7 +272,9 @@ fn heading(line: &str, i: usize) -> Option<Heading> {
         return None;
     }
     // Only inline marks: "## 4. Evaluation" keeps its number.
-    let text = inline_text(rest.trim().trim_end_matches('#').trim());
+    let text = inline_text(crate::pages::without_name(
+        rest.trim().trim_end_matches('#').trim(),
+    ));
     (!text.is_empty()).then_some(Heading {
         level: level as u8,
         text,

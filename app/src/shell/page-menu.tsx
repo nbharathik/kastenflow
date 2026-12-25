@@ -5,16 +5,20 @@
 // row has a palette command (PALETTE_IDS).
 
 import { said } from "../lib/said";
+import { canReadAloud } from "../features/aloud/local-voices";
+import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { organiseItems } from "../features/organise/menu";
+import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
 import { publishItem } from "../features/publish/request";
+import { editorKeys } from "../features/shortcuts/editor-keys";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
@@ -69,6 +73,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Published on the web…": "publish",
   Duplicate: "duplicate",
   "Move to…": "move",
+  "Merge into…": "merge-page",
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
@@ -96,6 +101,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Turn sections into a deck": "sections-deck",
   "Make a talk from pages…": "project-talk",
   "Copy as Markdown": "copy-markdown",
+  "Export…": "export-page",
   "Print or save as PDF": "print",
   "Show in folder": "reveal-page",
   "Template for new pages…": "project-template",
@@ -110,6 +116,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Read this page aloud": "read-page-aloud",
   "Use as an AI skill": "page-skill",
   "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
@@ -139,6 +146,9 @@ export function foldSections(folded: boolean, note: NoteMeta): void {
   if (foldAllSections(folded, note.id || note.path) === 0) useWorkspace.getState().toast("This page has no sections yet: a line of --- starts one.");
 }
 
+/** Asks which page `note` goes into, and merges it (loaded when used). */
+export const mergePage = (note: NoteMeta): Promise<unknown> => import("../features/workspace/page/merge-pages").then((m) => m.mergePages([note.path]));
+
 /** Opens the page's mind map, making it only when it has none. */
 export async function mapPage(note: NoteMeta): Promise<void> {
   const { client, openPath, toast } = useWorkspace.getState();
@@ -158,6 +168,7 @@ export async function mapPage(note: NoteMeta): Promise<void> {
 /** The rows with the key of the command each one shares, so the person's own keys show at the right. */
 function withKeys(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
+    if (entry !== "divider" && "foot" in entry) return { foot: withKeys(entry.foot) as MenuItem[] };
     if (entry === "divider" || !("label" in entry)) return entry;
     // A list with a command of its own opens as a whole: its rows are that command's choices.
     if ("submenu" in entry && PALETTE_IDS[entry.label]) return entry;
@@ -214,7 +225,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     // Plugins (Send to LaTeX, ...) add their rows here when they are on.
     ...pageMenuItems(),
     { label: "Copy as Markdown", icon: icon("copy"), onSelect: () => void copyAsMarkdown(note) },
-    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => window.print() },
+    { label: "Export…", icon: icon("upload"), onSelect: () => askToExportPage(note.path) },
+    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => askToExportPage(note.path, "pdf") },
     ...(smartPage && smartOn ? [{ label: "Export as HTML file", icon: icon("download"), onSelect: () => void smartFlows().then((m) => m.exportSmartHtml(note.path, note.title)) }] : []),
     ...(inTauri() ? [{ label: "Show in folder", icon: icon("folder"), onSelect: () => void showInFolder(note.path) }] : []),
   ];
@@ -224,6 +236,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
       ? [
           { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
           { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
+          // A smart page is its code: another page's text has no place in it, nor it in another page.
+          ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
@@ -231,7 +245,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   const opens: MenuEntry[] = [
-    { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
+    { label: "New tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
     ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
@@ -251,6 +265,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),
     ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];

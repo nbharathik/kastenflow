@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use kasten_core::assets::{AddedAsset, AssetSource, NewAsset};
 use kasten_core::clip::{WebPicture, picture_of, worth_keeping};
 use kasten_core::{Instant, Kasten};
 use reqwest::header::ACCEPT;
@@ -18,7 +17,7 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout_at};
 
-use super::fetch::{address, read};
+use super::fetch::read;
 use super::pdf::last_part;
 use crate::chat::address::private;
 use crate::chat::commands::ChatState;
@@ -204,39 +203,6 @@ pub(crate) fn keep_pictures_later(
             sleep(Duration::from_secs(2)).await;
         }
     });
-}
-
-/// Fetches one picture a person asked to keep, and keeps it in `assets/`.
-pub(super) async fn keep_picture(
-    chat: &ChatState,
-    kasten: Arc<Kasten>,
-    url: &str,
-) -> Result<AddedAsset, String> {
-    let url = address(url)?;
-    let parsed = Url::parse(&url).map_err(|_| "That is not a web address".to_owned())?;
-    // The address stands in a page that may have come from anyone.
-    if way_to(&parsed, &parsed) != Some(Way::Public) {
-        return Err(
-            "Only pictures on the web are fetched, not from this computer or the local network"
-                .to_owned(),
-        );
-    }
-    let bytes = bytes_at(&chat.web()?, parsed).await?;
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::crash::caught(|| {
-            let (ext, bytes) = picture_of(&bytes)
-                .ok_or("That address does not lead to a picture KastenFlow can keep")?;
-            let meta = NewAsset {
-                source: Some(AssetSource::File),
-                ..NewAsset::default()
-            };
-            kasten
-                .add_asset(&HUMAN, &name_of(&url, ext), &bytes, &meta, Instant::now())
-                .map_err(|e| e.to_string())
-        })
-    })
-    .await
-    .map_err(crate::crash::joined)?
 }
 
 #[cfg(test)]

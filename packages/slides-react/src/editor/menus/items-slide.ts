@@ -16,6 +16,9 @@ export const newSlidesItems = (ctx: CommandContext, names: "short" | "long" = "s
 /** Move the slide up, down, to the beginning, to the end. */
 export const moveSlideItems = (ctx: CommandContext): Row[] => ["slide.up", "slide.down", "slide.to-start", "slide.to-end"].map((id) => commandItem(id, ctx));
 
+/** The slides picked, for other decks: where the host keeps some. */
+export const keepSlideItems = (ctx: CommandContext): Row[] => (ctx.session.host.keep ? [commandItem("slide.copy-to", ctx), commandItem("slide.keep", ctx)] : []);
+
 /** The Steps sub-menu of the Slide menu: the builds, and stepping through the slide on the canvas. */
 export const stepItems = (ctx: CommandContext): Row[] => [
   commandItem("steps.reveal", ctx, { label: "Reveal one by one" }),

@@ -76,6 +76,18 @@ const tablePos = () => {
 /** The text of the cell the selection is in. */
 const cellNow = () => view().state.selection.$from.parent.textContent;
 
+describe("page links in a cell", () => {
+  it("writes the bar before the words shown so that it does not end the cell", () => {
+    const text = PAGE.replace("green", "[[library/pear\\|Pear]]");
+    const note = openNote(crepe, text);
+    caretAt(view(), "red");
+    const { state } = view();
+    const { $from } = state.selection;
+    view().dispatch(state.tr.replaceWith($from.start(), $from.end(), state.schema.nodes.wiki_link!.create({ value: "library/plan#Now|Plan" })));
+    expect(note.save()).toBe(text.replace(" red  ", " [[library/plan#Now\\|Plan]]  "));
+  });
+});
+
 describe("alignment", () => {
   it("writes the delimiter cell and no other byte", () => {
     const note = openNote(crepe, PAGE);
@@ -301,6 +313,18 @@ describe("Turn into database", () => {
     // Nothing in the editor to undo: the host's one commit is what Undo takes back.
     undo(view().state, view().dispatch);
     expect(note.save()).toBe(PAGE);
+  });
+
+  it("keeps the addresses of links and every digit of a number that is a code", async () => {
+    openNote(crepe, ["| Book | Site | Shop | Code | Year |", "|---|---|---|---|---|", "| [Dune](https://a.example/dune) | https://b.example/1 | [Corner](https://c.example/x) | 007 | 1965 |", "| Emma | https://b.example/2 | none | 12 | 1815 |", ""].join("\n"));
+    calls.length = 0;
+    outcome = { path: "tags/books.yaml", view: "Table" };
+    expect(await turnIntoDatabase(view(), links, tablePos(), "Books")).toBeNull();
+    expect(calls[0]!.properties.map((p) => p.type)).toEqual(["url", "text", "text", "number"]);
+    expect(calls[0]!.notes).toEqual([
+      { title: "Dune", body: "Dune (https://a.example/dune)", props: { Site: "https://b.example/1", Shop: "Corner (https://c.example/x)", Code: "007", Year: 1965 } },
+      { title: "Emma", props: { Site: "https://b.example/2", Shop: "none", Code: "12", Year: 1815 } },
+    ]);
   });
 
   it("tells the host which of several tables it is", () => {

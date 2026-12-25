@@ -10,12 +10,12 @@ import { isPagePath } from "../../../../lib/vault/note-name";
 import { usePeek } from "../../../peek/store";
 import { useWorkspace } from "../../../workspace/store";
 import { homes, keyRect, nearest, nearestTo, nextSpot, readingOrder, type Direction } from "../model/by-keys";
-import { describeEdge, nameOf } from "../model/describe";
+import { describeEdge, describeNode, nameOf } from "../model/describe";
 import { shownRect } from "../model/geometry";
 import { parentOf } from "../model/mind-map";
 import type { Point } from "../model/placement";
 import type { BoardController } from "./controller";
-import { connect, nudge, setText } from "./gestures";
+import { connect, nudge, putText, removeSelection, setText } from "./gestures";
 import { addChild, openBeside } from "./making";
 import { select, selectedEdges, selectedNodes, type BoardState } from "./store";
 
@@ -33,9 +33,26 @@ export function cursorOf(state: BoardState): string | null {
   return chosen.at(-1)?.id ?? null;
 }
 
-function goTo(board: BoardController, id: string, chosen: Iterable<string> = [id]): void {
+export function goTo(board: BoardController, id: string, chosen: Iterable<string> = [id]): void {
   select(board.store, chosen);
-  board.store.setState({ cursor: id, byKeys: true });
+  board.store.setState({ cursor: id, byKeys: true, resume: null });
+}
+
+/** Delete: nothing is chosen then, so that a second press takes nothing else, but Tab goes on from the same place. */
+export function removeByKeys(board: BoardController): void {
+  const state = board.store.getState();
+  const all = reachable(state);
+  const chosen = new Set(selectedNodes(state).map((n) => n.id));
+  if (chosen.size === 0) {
+    // A connection: back to the thing it was reached from.
+    const from = cursorOf(state);
+    removeSelection(board);
+    if (from) goTo(board, from);
+    return;
+  }
+  const first = all.findIndex((n) => chosen.has(n.id));
+  removeSelection(board);
+  board.store.setState({ resume: all[first - 1]?.id ?? null, byKeys: true });
 }
 
 /** Tab: the next thing as the board is read, or the one before. False past the last one, where the focus goes on to the tools. */
@@ -45,7 +62,9 @@ export function chooseNext(board: BoardController, step: 1 | -1): boolean {
   const now = cursorOf(state);
   // Backwards from a board with nothing chosen leaves it.
   if (!now && step < 0) return false;
-  const next = all[now ? all.findIndex((n) => n.id === now) + step : 0];
+  // After something was deleted it goes on from there.
+  const from = now ?? state.resume;
+  const next = all[from ? all.findIndex((n) => n.id === from) + step : 0];
   if (!next) return false;
   goTo(board, next.id);
   return true;
@@ -193,6 +212,7 @@ export function backToThing(board: BoardController): boolean {
   const id = cursorOf(state);
   if (!id || selectedNodes(state).length > 0) return false;
   goTo(board, id);
+  say(describeNode(board.node(id)!, board.doc.nodes, board.doc.edges), { about: "board-chosen" });
   return true;
 }
 
@@ -210,24 +230,57 @@ export function toggleBeside(board: BoardController): void {
 
 /** A field that is not there by then is not coming. */
 const FIELD_WITHIN_MS = 1500;
-const waiting = new WeakMap<BoardController, ReturnType<typeof setTimeout>>();
+
+/** A thing whose field is waited for, with the letters typed for it when another one was begun before it came. */
+interface Awaited {
+  timer?: ReturnType<typeof setTimeout>;
+  made?: string;
+  over?: string;
+}
+const waiting = new WeakMap<BoardController, Awaited>();
+
+/** Letters that no field took: onto the thing they were typed for, or on a sticky of their own when it was not made. */
+function putAhead(board: BoardController, id: string | undefined, typed: string): void {
+  if (!typed.trim()) return;
+  const node = id === undefined ? undefined : board.node(id);
+  if (node && node.kind !== "file") return putText(board, node.id, `${node.kind === "group" ? "" : (node.text ?? "")}${typed}`);
+  const view = board.view();
+  const at = view ? { x: view.x + view.width / 2, y: view.y + view.height / 2 } : { x: 0, y: 0 };
+  void board.commit([{ kind: "sticky", text: typed, x: Math.round(at.x), y: Math.round(at.y) }]);
+}
 
 /** Makes a thing to write in, and keeps what is typed before its field is there: a quick writer never waits for the board. */
-export async function writeIn(board: BoardController, make: () => Promise<string | null>): Promise<void> {
-  // Only the last one waits: the timer of the sticky before would throw away the letters for this one.
-  clearTimeout(waiting.get(board));
+export async function writeIn(board: BoardController, make: () => Promise<string | null>, within = FIELD_WITHIN_MS): Promise<void> {
+  const before = waiting.get(board);
+  const { ahead } = board.store.getState();
+  if (before && ahead !== null) {
+    // Begun before the field of the last one came: its letters are its own.
+    clearTimeout(before.timer);
+    before.over = ahead;
+    if (before.made !== undefined) putAhead(board, before.made, ahead);
+  }
+  const mine: Awaited = {};
+  waiting.set(board, mine);
   board.store.setState({ ahead: "" });
   const made = await make().catch(() => null);
-  if (!made) return board.store.setState({ ahead: null });
+  if (waiting.get(board) !== mine) return putAhead(board, made ?? undefined, mine.over ?? "");
+  if (made) mine.made = made;
+  const give = () => {
+    const typed = board.store.getState().ahead;
+    waiting.delete(board);
+    board.store.setState({ ahead: null });
+    putAhead(board, made ?? undefined, typed ?? "");
+  };
+  if (!made) return give();
   // Its field never came (another view was opened): the letters are the board's keys again.
-  clearTimeout(waiting.get(board));
-  waiting.set(board, setTimeout(() => board.store.setState({ ahead: null }), FIELD_WITHIN_MS));
+  mine.timer = setTimeout(give, within);
 }
 
 /** What was typed ahead, for the field that takes it over. */
 export function takeAhead(board: BoardController): string {
   const { ahead } = board.store.getState();
-  clearTimeout(waiting.get(board));
+  clearTimeout(waiting.get(board)?.timer);
+  waiting.delete(board);
   if (ahead !== null) board.store.setState({ ahead: null });
   return ahead ?? "";
 }

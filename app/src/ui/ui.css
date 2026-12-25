@@ -216,6 +216,11 @@
     font: 500 var(--text-11)/1 var(--font-sans);
     white-space: nowrap;
   }
+  .ui-btn.is-primary .ui-kbd {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-on-accent) 20%, transparent);
+    color: var(--color-on-accent);
+  }
 
   /* A text field, as tall as the large button beside it. */
   .ui-field {

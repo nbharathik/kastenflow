@@ -7,17 +7,21 @@ import { createElement } from "react";
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
 import { fillShowScreen, flipShowScreen, presentScreens } from "../../lib/present-screen";
+import { saySaved } from "../../lib/saved-file";
 import { fileUrl } from "../../lib/vault/file-url";
 import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
 import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPicture, watchDiagrams } from "../diagrams/slides";
+import { useInsertSlides } from "./find/insert-slides";
+import { keepHost } from "./find/keep-host";
 import { ensureMathCommands } from "../maths/commands";
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
 import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
+import { aloudHost } from "../aloud/slides-host";
 import { brandHost } from "./brand-host";
 import { chartSource } from "./chart-source";
 import { deckHistory } from "./deck-history";
@@ -92,8 +96,11 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     ...editorAi(path),
     // What the person says on each slide, recorded in a rehearsal and kept in the vault.
     ...voiceHost(client),
+    // The speaker notes read aloud by a voice of this computer, to hear how a talk goes.
+    ...aloudHost(path),
     // Diagrams: Insert → Diagram… and Edit diagram, on the vault's diagrams; and, for a picture whose diagram changed since it was drawn,
     // the diagram's version now, a fresh picture without opening its editor, and hearing that a diagram changed.
+    insertSlides: (after) => useInsertSlides.getState().ask({ path, after }),
     pickDiagram: () => pickDiagramPicture(client, path),
     editDiagram: (source) => editDiagramPicture(client, source),
     diagramRevision: (source) => diagramRevision(client, source),
@@ -115,6 +122,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     },
     // Deck → History…: the versions of the deck's file are the vault's own history (a restore is a new version the editor saves).
     history: deckHistory(client, path),
+    // Copy to…, slides kept for use again, and the versions that were given.
+    keep: keepHost(client, path),
     get baseHash() {
       return base;
     },
@@ -142,8 +151,7 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     readImage: (image) => client.readAsset(image).catch(() => undefined),
     // The desktop app saves into Downloads under a name that is free; the preview downloads.
     async deliver(file) {
-      const where = await client.saveDownload(file.name, file.bytes, file.type);
-      notify(where === file.name ? `${file.name} downloaded.` : `Saved ${where}`);
+      saySaved(await client.saveDownload(file.name, file.bytes, file.type), file.name);
     },
     notify,
     // The questions asked during a talk go to a page of the deck's project.

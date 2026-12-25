@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
+import { Wait } from "../../../ui/Wait";
 import { UpdatedBadge } from "../../health/UpdatedBadge";
 import type { LinkProvider } from "../../pages/editor/links";
 import { useDecks } from "../../slides/store";
@@ -44,11 +45,11 @@ export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined)
         return null;
       }
     },
-    mountDeck: (host, path) => {
+    mountDeck: (host, path, slide) => {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <LazyDeckEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>} path={path} />
+          <LazyDeckEmbed waiting={<Wait className="py-6 text-center" label="Opening the deck" />} path={path} {...(slide ? { slide } : {})} />
           <UpdatedBadge kind="deck" path={path} />
         </ViewBoundary>,
       );

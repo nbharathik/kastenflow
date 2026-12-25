@@ -39,12 +39,20 @@ function paragraphsOf(lines: readonly string[], slot: { list?: string | null; on
   return itemsOf(lines).map(({ words, level, list }) => ({ runs: [{ t: words }], ...(list ? { list: list === "number" ? list : slot.list } : {}), ...(level > 0 ? { level } : {}) }) as Paragraph);
 }
 
+/** The lines as a list, when they are one: some have a mark, or stand further in than the one before. Null for lines that are only lines. */
+function listOf(lines: readonly string[]): Paragraph[] | null {
+  const items = itemsOf(lines);
+  const marked = lines.some((line) => /^\s*([-*•◦▪]|\d{1,3}[.)])\s+\S/.test(line));
+  if (items.length < 2 || (!marked && items.every((item) => item.level === 0))) return null;
+  return items.map(({ words, level, list }) => ({ runs: [{ t: words }], ...(list ? { list } : {}), ...(level > 0 ? { level } : {}) }) as Paragraph);
+}
+
 /** Puts the words on the shown slide and selects what holds them. One step of undo. Resolves to its id. */
 export function pasteWords(session: EditorSession, words: string, at?: { x: number; y: number }): string[] {
   if (tooLong(session, words)) return [];
   const lines = words.replace(/\r\n?/g, "\n").split("\n");
   const slot = slotFor(session, lines.length, at);
-  if (!slot) return session.clipboard.pasteText(words, at);
+  if (!slot) return session.clipboard.pasteText(words, at, listOf(lines));
   const def = placeholderOf(session.deck.theme, session.slide.layout, slot);
   const text: Text = { ...slot.text, paragraphs: paragraphsOf(lines, { list: def?.list ?? null, one: ONE_LINE.test(slot.placeholder ?? "") }) };
   session.elements.setText(slot.id, text);

@@ -52,7 +52,7 @@ export function nodesFor(schema: Schema, $pos: ResolvedPos, saved: { file: File;
       out.push(isImageFile(file) && block ? block.create({ src: link }) : paragraph!.create(null, linked(file, link)));
       continue;
     }
-    const picture = isImageFile(file) && image ? image.create({ src: link, alt: file.name.replace(/\.[^.]*$/, "") }) : null;
+    const picture = isImageFile(file) && image ? image.create({ src: link }) : null;
     const node = [picture, linked(file, link)].find((n) => n && fits($pos, n)) ?? schema.text(link);
     if (out.length) out.push(schema.text(" "));
     out.push(node);
@@ -79,7 +79,8 @@ function lineFor({ file, link }: { file: File; link: string }): string {
 /** Keeps `files` and puts them into the page at `pos` once kept. Files that
  * cannot be kept are left out; the provider has said why. */
 export async function insertFiles(view: EditorView, provider: FileProvider, files: File[], pos: number): Promise<void> {
-  const at = files.every(isImageFile) ? pictureSpot(view.state, pos) : pos;
+  // With a picture among them all go under the line: a picture inside a sentence is not what was dropped.
+  const at = files.some(isImageFile) ? pictureSpot(view.state, pos) : pos;
   const id = {};
   view.dispatch(view.state.tr.setMeta(key, { add: { id, pos: at, files: files.length } } satisfies Action));
   const saved: { file: File; link: string }[] = [];

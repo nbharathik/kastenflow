@@ -79,6 +79,33 @@ fn sets_where_a_page_s_links_open_and_its_sections_layout() {
 }
 
 #[test]
+fn names_and_clears_the_language_a_page_is_written_in() {
+    let t = dev_vault();
+    let text =
+        "---\ntitle:   Layout\nmine: [a,  b] # kept\nupdated: 2026-09-24T08:00:00Z\n---\nBody.\n";
+    page(&t, text);
+    let named = set_meta(&t.vault, PAGE, "language", Some("da"), NOW).unwrap();
+    assert_eq!(
+        named.text,
+        text.replace("Z\n---", "Z\nlanguage: da\n---"),
+        "one line more, and no other byte"
+    );
+    // Norwegian's old tag is no yes or no.
+    let quoted = set_meta(&t.vault, PAGE, "language", Some("no"), NOW).unwrap();
+    assert!(
+        quoted.text.contains("\nlanguage: \"no\"\n"),
+        "{}",
+        quoted.text
+    );
+    for bad in ["danish please", "x", "da_DK", "da-", "-", ""] {
+        let refused = set_meta(&t.vault, PAGE, "language", Some(bad), NOW);
+        assert!(matches!(refused, Err(Error::Invalid(_))), "{bad}");
+    }
+    let cleared = set_meta(&t.vault, PAGE, "language", None, NOW).unwrap();
+    assert_eq!(cleared.text, text);
+}
+
+#[test]
 fn a_page_is_a_talk_with_a_theme_of_its_own_and_an_ordinary_page_again() {
     let t = dev_vault();
     let text = "---\ntitle: Layout\nmine:  kept   # as it was\n---\n## One\n\n<!-- look: steps -->\n\n1. A\n2. B\n";

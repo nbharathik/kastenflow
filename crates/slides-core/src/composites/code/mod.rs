@@ -7,6 +7,7 @@
 //! the size shrinks, down to 10 pt, until the longest line and every line fit.
 
 mod focus;
+mod guess;
 mod highlight;
 mod lexer;
 mod palette;
@@ -19,6 +20,7 @@ use crate::model::{Align, CodeEl, CodeTheme, Element, Paragraph, VAlign};
 use crate::resolve::Rect;
 use crate::themes::is_dark;
 use crate::units::points_to_units;
+pub use guess::guess_language;
 use highlight::{Tok, highlight};
 use palette::{Kind, Palette, palette};
 

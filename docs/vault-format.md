@@ -67,6 +67,7 @@ ai:
     get_latest: auto          # auto (default), ask or manual
     fetch_interval: 15        # minutes between looks at the backup; 0 turns looking off
     keep_files: 7             # backup files kept in a folder, 3 to 60
+    plain_zip: false          # also a ZIP of the plain files beside each backup file
   ```
 - Missing keys take their defaults. Unknown keys are ignored when read and are kept, with comments and their order, when KastenFlow saves the file. Settings of the chat panel (how many chats the list keeps, how many may work at once) are not in this file: they belong to each computer.
 
@@ -110,7 +111,8 @@ My notes/
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
-  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer; a line of your own keeps
+                                 a page out of history and the backup, unless history has it already, and Health names it
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -119,7 +121,7 @@ A template in `templates/` fills these placeholders when a page starts from it: 
 
 `templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
 
-A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
+A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. `fields` may name what changes each time, such as `fields: [Topic]`: the body marks each with `{{Topic}}`, and the app asks for it before the action runs. Braces that `fields` does not name are plain words. **Save as action** in the chat writes such a file, numbered when its name is taken (`quiz-me-2.md`). KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
 
@@ -172,6 +174,8 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[[Title]]`, `[[Title#Heading]]`, `[[Title\|alias]]` | A link to another note. Alone on its line, it shows as a page block. |
 | `[[projects/trip/pages/plan\|Plan]]` | A link to a note by its path (without `.md`), written when other notes share its title. A title several notes share goes to the one in the linking note's project first. |
 | `![[Title]]` | The note, shown in place |
+| `Some words ^k3x9ab` | A block's name: `^`, then letters, digits and hyphens, after a space at the end of a paragraph, a list item or a heading. After a table, a code block, a quote or a whole list it stands alone on a line, with an empty line before it. The page does not show it |
+| `[[Title#^k3x9ab]]`, `![[Title#^k3x9ab]]` | A link to the block of that name, and that block shown in place |
 | `![[boards/plan.canvas]]`, `![[tags/paper.yaml#Pipeline]]` | A whiteboard, or a tag's database view, inside the page |
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
@@ -179,7 +183,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
-| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
+| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed, and the name of a saved view is rewritten when the view is renamed in the app; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
@@ -206,6 +210,21 @@ goal: 8
 ````
 
 The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
+
+A form is a widget too, so a page with a form is a page like any other:
+
+````markdown
+```widget
+form
+tag: reading-log
+help: One entry for each book you finish
+ask: author (required)
+ask: status
+body: yes
+```
+````
+
+It is not kept in the tag's YAML, because it is something to open, pin and embed, which only pages are, and a tag can have several. It is not a layout named in the frontmatter, because a version that does not know forms would show an empty page. As it is, KastenFlow 1.2.5 and older, and every other editor, show the lines above as a block of text and leave them alone. The pages it makes are ordinary pages with the tag and its properties; nothing in them says that they came from a form.
 
 ### Columns
 
@@ -269,7 +288,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
 
 ### New names and types
 
@@ -313,7 +332,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 
 | Key | Views | Meaning |
 | --- | --- | --- |
-| `group_by` | kanban, table, timeline | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline. |
+| `group_by` | kanban, table, timeline, chart | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline, any property (or `created`, `updated`) for a chart. |
 | `sort` | table and others | A list of `{key, dir}` with `dir` `asc` or `desc`; later entries break ties. |
 | `filter`, `filter_mode` | all | A list of `{key, op, value}`; `filter_mode: any` matches a row that meets any filter, otherwise it must meet all. |
 | `sub_items` | table | `true` shows sub-pages as rows inside their parent. `hide_sub_items: true` on other views hides them. |
@@ -323,10 +342,15 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
+| `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
+| `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
+| `color_by` | chart, kanban | A second property told apart by colour. |
+| `largest_first`, `hide_empty`, `numbers` | chart | `true` puts the largest group first, leaves out empty ones, shows the numbers under the chart. |
 
 ```yaml
 views:
   - {name: Plan, type: timeline, start: begin, end: finish, group_by: status, scale: month}
+  - {name: Spent, type: chart, chart: column, group_by: day, interval: month, measure: sum, value: price, color_by: status}
   - {name: Work, type: table, group_by: status, sub_items: true, calcs: {points: sum}, wrap: true, density: compact, filter_mode: any}
 ```
 
@@ -360,7 +384,8 @@ The words for days mean the same in filters, collections, the search box (`updat
 |---|---|
 | `today`, `yesterday`, `tomorrow` | That day |
 | `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
-| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `last-7-days`, `last-30-days` | 7 or 30 days, today the last of them |
+| `next-7-days` | Today and the 7 days after it |
 | `this-month`, `last-month`, `this-year` | The whole month or year |
 | `overdue` | Every day before today, for what is not done |
 
@@ -594,8 +619,8 @@ props:
     - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
 ```
 
-- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
-- `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- `tab` says that the line is the **Board** (`board`), the **Timeline** (`timeline`) or the list of pages that `![[Trip#view:Pages]]` shows (`pages`), which every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
 - When a property or an option of `#task` is renamed, the views over tasks follow; views over pages do not, since the property there is another one.
@@ -658,7 +683,7 @@ Look at the week's page and add what I should do next.
 
 **What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
 
-**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. When you rename a tag, the automations that name it follow in the same change, and one that is on stays on. A project is named by its folder, which keeps its name when the project gets another title.
 
 **What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
 
@@ -674,6 +699,27 @@ skipped:
 ```
 
 An entry is dropped when its file is gone or smaller than the limit. Keys it does not know are kept.
+
+## Favourites, pins and tab sets
+
+`.kasten/desk.json` keeps how you arranged the vault for yourself, so that it is the same on each of your computers:
+
+```json
+{
+  "favourites": ["library/ideas.md"],
+  "format": "kasten-desk",
+  "formatVersion": 1,
+  "pinnedPages": [],
+  "pinnedProjects": ["thesis"],
+  "projectOrder": ["thesis", "garden"],
+  "tabSets": []
+}
+```
+
+- It is written a moment after a click and goes into history with your typing, never as a step of its own. Undo and restoring the vault to an earlier time leave it as it is.
+- When two computers changed it, it is joined entry by entry: what either added is there, what either took out is gone, and a tab set both saved differently under one name is there twice.
+- What is open, and how large the window's parts are, stays on the computer.
+- Keys a version does not know are kept. A file that cannot be read is never written over. Agents do not change it.
 
 ## Published pages
 
@@ -714,9 +760,10 @@ A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.h
 
 **Comments and web highlights** are small companion files that sit beside their page and go with it:
 
-- `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
+- `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. An answer is an entry like any other, with the anchor of the comment it answers and `replyTo`, that comment's id; whether it is resolved goes by that comment, and one whose comment is not in the file is a comment of its own. When its author corrected a comment, `text` is the new words and `edited` the time; history keeps the old ones. Versions before 1.2.6 keep both keys and show an answer as a comment of its own. There is no delete; a comment is resolved.
 - `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
+- **Marked on two computers**: highlights and comments, in PDFs and in pages, are joined one by one by `id`. The new ones of both are there, and one that was removed stays removed unless the other computer changed it meanwhile. A passage with a `group` stays or goes as one. A comment both reworded has both wordings, one below the other.
 - The page and its companion files are one thing: renaming, moving, nesting, converting, duplicating (the companion file is copied), trashing (with sub-pages) and restoring a page do the same to them in the same change, so Undo carries them too. `verify` reports a companion file whose page is gone, or one that cannot be read.
 
 ## The bibliography
@@ -821,7 +868,7 @@ Notes from another app come in as a project, in one change:
 
 - pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
 - pictures and files in `assets/<name>/`, PDFs in `sources/`;
-- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag and its values in `props`. A number's unit is in the property's name (`budget_eur`), and an e-mail address is a link that begins with `mailto:`;
 - a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
 
 `.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.

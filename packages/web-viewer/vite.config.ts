@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import { keptFiles, licences, policy, sampleVault } from "./build/plugins.ts";
+import { DECK_POLICY, deckFrame, keptFiles, licences, policy, sampleVault } from "./build/plugins.ts";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -24,12 +24,12 @@ export default defineConfig({
   // Relative, so that the page runs in any folder of a site.
   base: "./",
   resolve: { alias },
-  plugins: [react(), sample(), policy(), licenceTexts, keptFiles(join(root, "public"), join(root, "src/sw.ts"))],
+  plugins: [react(), sample(), policy(), deckFrame(join(root, "deck"), () => [react(), policy(DECK_POLICY), licenceTexts]), licenceTexts, keptFiles(join(root, "public"), join(root, "src/sw.ts"))],
   worker: { format: "es", plugins: () => [licenceTexts] },
   build: {
     target: "es2022",
     modulePreload: { polyfill: false },
-    // Fonts stay files: the page's policy knows no data: addresses.
+    // Fonts stay files: the page's policy allows data: addresses for pictures only.
     assetsInlineLimit: 0,
   },
   server: { port: 1432, strictPort: true },

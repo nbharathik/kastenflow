@@ -22,8 +22,8 @@ import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import { Legend, NodeCard } from "./GraphParts";
 import type { Handlers } from "./controller";
-import { howToOpen, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
-import { modelOf, scopeKey, type Model } from "./graph-model";
+import { howToOpen, linkNodes, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
+import { modelOf, scopeKey, spoken, type Model } from "./graph-model";
 import { useGraphPrefs, type ScopeChoice } from "./graph-prefs";
 import { useFullScreen } from "./use-full-screen";
 import { useLayout } from "./use-layout";
@@ -127,6 +127,11 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
       reload();
       useWorkspace.getState().openPath(made.meta.path, opens(plainClick));
     },
+    linkOnto: async (from, to) => {
+      const [source, target] = [model.nodes[from], model.nodes[to]];
+      if (!source || !target) return;
+      if (await linkNodes(source, target, model.edges.some((e) => e.from === from && e.to === to), reload)) reload();
+    },
   };
 
   const around = (path: string) => {
@@ -137,6 +142,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pick = (index: number) => {
     setSelectedId(model.nodes[index]?.id ?? null);
     canvas.current?.focusNode(index);
+    canvas.current?.focus();
   };
 
   const full = useFullScreen();
@@ -168,12 +174,10 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         {graph && <FilterMenu graph={graph} filters={prefs.filters} onFilters={(filters) => patch({ filters })} tags={tags} />}
         <LookControls colourBy={prefs.colourBy} onColourBy={(colourBy) => patch({ colourBy })} opens={prefs.opens} onOpens={(next) => patch({ opens: next })} />
         <span className="flex-1" />
+        <span className="kasten-graph-acts">
         <IconButton icon="page-plus" label="New page" onClick={() => useWorkspace.getState().newPage({ project: home }, "right")} />
         <IconButton icon="refresh" label="Lay the graph out again" onClick={() => setRound((n) => n + 1)} />
-        <IconButton icon="zoom-in" label="Zoom in" onClick={() => canvas.current?.zoomBy(1.4)} />
-        <IconButton icon="zoom-out" label="Zoom out" onClick={() => canvas.current?.zoomBy(1 / 1.4)} />
-        <IconButton icon="fit" label="Fit the graph in the window" onClick={() => canvas.current?.fit()} />
-        {!embedded && <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full screen" : "Full screen"} active={full.on} onClick={full.toggle} />}
+        </span>
       </div>
 
       <div className="kasten-graph-stage">
@@ -184,7 +188,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
           model={model}
           places={layout.places}
           handlers={handlers}
-          label="Graph of your pages and the links between them. Arrow keys move along links, Enter opens, plus and minus zoom."
+          label="Graph of your pages and the links between them. Arrow keys move along links, Enter opens, Escape clears the selection, plus and minus zoom, 0 fits."
           colourBy={prefs.colourBy}
           selected={selected}
           nameAll={model.nodes.length <= 40}
@@ -199,7 +203,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
             node={node}
             projectTitle={node.project ? titles.get(node.project) : undefined}
             onOpen={() => void openNode(node, opens(plainClick), projectForGhost(node.kind === "ghost" ? model.neighbours[selected]!.map((n) => model.nodes[n]) : [], home))}
-            onAround={!fixed && node.path ? () => around(node.path!) : undefined}
+            onAround={!fixed && node.path && !(choice === "page" && node.path === anchor) ? () => around(node.path!) : undefined}
             onClose={() => setSelectedId(null)}
           />
         )}
@@ -211,8 +215,14 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
           </Said>
           <Legend model={model} by={prefs.colourBy} titles={titles} />
         </div>
+        <div className="kasten-graph-zoom" role="group" aria-label="Zoom">
+          <IconButton icon="zoom-in" label="Zoom in (+)" size="sm" onClick={() => canvas.current?.zoomBy(1.4)} />
+          <IconButton icon="zoom-out" label="Zoom out (-)" size="sm" onClick={() => canvas.current?.zoomBy(1 / 1.4)} />
+          <IconButton icon="fit" label="Fit the graph in the window (0)" size="sm" onClick={() => canvas.current?.fit()} />
+          {!embedded && <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full screen" : "Full screen"} size="sm" active={full.on} onClick={full.toggle} />}
+        </div>
         <Said as="p" about="graph-more" className="sr-only">
-          {node ? `Selected ${node.title}, ${node.kind}, ${node.links} links` : ""}
+          {node ? spoken(model, selected) : ""}
         </Said>
       </div>
     </div>

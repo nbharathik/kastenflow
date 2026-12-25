@@ -8,6 +8,7 @@ import { Markdown } from "../../../chat/markdown/Markdown";
 import { splitFrontmatter } from "../../../pages/markdown/frontmatter";
 import { useWorkspace } from "../../store";
 import type { PaletteRow } from "./types";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 const REST_MS = 120;
 /** More than fits the box is not read into elements. */
@@ -57,7 +58,7 @@ export default function PalettePreview({ row }: { row: PaletteRow | undefined })
     };
     const timer = setTimeout(() => {
       const { client } = useWorkspace.getState();
-      if (!client || !row?.path?.endsWith(".md")) return show(null);
+      if (!client || !row?.path || !isPagePath(row.path)) return show(null);
       client.read(row.path).then(
         (note) => show(startOf(note.text)),
         // A page that cannot be read has its name and no text here; opening it says why.

@@ -5,10 +5,11 @@
 
 use kasten_core::backup::{BackUpNow, SyncAnswer};
 use kasten_core::{Instant, Kasten};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::blocking;
 use super::contract::BackupError;
+use crate::closing::ask;
 use crate::commands::notes::OpenVault;
 use crate::git_host::visibility;
 
@@ -23,12 +24,29 @@ pub async fn backup_now(
     let kasten = state.require().map_err(BackupError::other)?;
     let asked = app.clone();
     let answer = blocking(move || {
+        // What a page's own window cannot write is said there, and goes with the next backup.
+        ask::page_windows_write(&asked);
         visibility::require_cleared(&asked, &kasten)?;
         Ok::<_, BackupError>(kasten.back_up_now(Instant::now().millis))
     })
     .await?;
     crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     Ok(answer)
+}
+
+/// Tries the backup because the person asked: it is restored into a folder of
+/// its own in the app's cache, compared with the vault, and deleted.
+#[tauri::command]
+pub async fn try_backup(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<kasten_core::BackupTrial, BackupError> {
+    let kasten = state.require().map_err(BackupError::other)?;
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| BackupError::other(err.to_string()))?;
+    blocking(move || Ok::<_, BackupError>(kasten.try_backup(&cache, Instant::now())?)).await
 }
 
 /// What the look at the backup should do now, without making it: whether a
@@ -76,8 +94,11 @@ pub async fn backup_look(
     unsaved_edits: bool,
 ) -> Result<SyncAnswer, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
+    let asked = app.clone();
     let answer = blocking(move || {
-        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, false)?)
+        // The main window speaks only for itself: a page in a window of its own is asked here.
+        let unsaved = unsaved_edits || ask::page_windows_unsaved(&asked);
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved, false)?)
     })
     .await?;
     tell(&app, &answer);
@@ -96,7 +117,8 @@ pub async fn sync_now(
     let asked = app.clone();
     let answer = blocking(move || {
         visibility::require_cleared(&asked, &kasten)?;
-        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, true)?)
+        let unsaved = unsaved_edits || !ask::page_windows_write(&asked).is_empty();
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved, true)?)
     })
     .await?;
     tell(&app, &answer);

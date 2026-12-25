@@ -388,6 +388,7 @@ impl Kasten {
             after,
             decided: None,
             decided_by: None,
+            kept: false,
         };
         let rel = Proposal::pending_path(&proposal.id);
         self.apply(&session.actor(), "propose", false, now.millis, |vault| {
@@ -445,9 +446,11 @@ impl Kasten {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut proposal = Proposal::read(self.vault.root(), id)?;
         proposal.status = ProposalStatus::Rejected;
-        self.archive(&Actor::Human, proposal, by, "reject", now)
+        self.archive(&Actor::Human, proposal, by, "reject", now)?;
+        Ok(())
     }
 
+    /// Moves a decided proposal to the archive; answers the commit that did.
     pub(super) fn archive(
         &self,
         actor: &Actor,
@@ -455,27 +458,37 @@ impl Kasten {
         by: &str,
         verb: &str,
         now: Instant,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         proposal.decided = Some(now.rfc3339());
         proposal.decided_by = Some(by.to_owned());
         let from = Proposal::pending_path(&proposal.id);
         let to = Proposal::archive_path(&proposal.id);
-        self.apply(actor, verb, false, now.millis, |vault| {
+        self.apply_committing(actor, verb, false, now.millis, &[], |vault| {
             let root = vault.root();
             // A move, then the decision written into the moved file. Without
             // the second the proposal goes back: it would be gone from Review
             // and undecided.
             let mut done = Rollback::default();
-            done.rename(&root.join(&from), &root.join(&to))?;
+            // An accepted undo of the session that asked for it has taken the
+            // waiting file out already: only the decision is left to write.
+            let waits = root.join(&from).exists();
+            if waits {
+                done.rename(&root.join(&from), &root.join(&to))?;
+            }
             if let Err(err) = proposal.write(root, &to) {
                 done.put_back();
                 return Err(err);
             }
             Ok(Change {
                 message: format!("{verb}: {}", proposal.summary()),
-                paths: vec![from.clone(), to.clone()],
+                paths: waits
+                    .then(|| from.clone())
+                    .into_iter()
+                    .chain([to.clone()])
+                    .collect(),
                 value: (),
             })
         })
+        .map(|((), commit)| commit)
     }
 }

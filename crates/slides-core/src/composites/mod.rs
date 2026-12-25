@@ -10,29 +10,29 @@
 //! them inside the box, and `measure.rs` estimates how much room text takes so
 //! that sizes are chosen to fit.
 
-mod audio;
+pub(crate) mod audio;
 mod build;
 pub(crate) mod card_grid;
-mod chart;
+pub(crate) mod chart;
 mod chat;
 mod citation;
 mod code;
-mod embed;
+pub(crate) mod embed;
 mod geom;
 mod guide;
 mod math;
 mod measure;
 mod media;
-mod qr;
+pub(crate) mod qr;
 mod step_label;
-mod timer;
+pub(crate) mod timer;
 mod token_probs;
 mod video;
 
 pub(crate) use build::insets;
 pub use build::{Parts, plain_text};
 pub use chart::{ChartLook, chart_look};
-pub use code::{warm_up, warm_up_step};
+pub use code::{guess_language, warm_up, warm_up_step};
 pub use embed::provider::provider_of;
 pub use guide::guidance;
 pub use math::math_image_path;

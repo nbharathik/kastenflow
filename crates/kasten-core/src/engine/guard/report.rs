@@ -64,15 +64,16 @@ impl Kasten {
 
     fn guard_changes(&self, history: &History, session: &GuardSession) -> Result<Vec<GuardChange>> {
         let log = history.since(&session.before, MOST_COMMITS)?;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let by_git = history.made_with_git();
         let others: Vec<GuardSession> = self
             .all_guards()
             .into_iter()
-            .filter(|s| s.id != session.id && s.is_agent() && s.copy.is_none())
+            .filter(|s| s.id != session.id && s.is_agent())
             .collect();
         let mut out = Vec::new();
-        for commit in log.iter().filter(|c| !c.merge) {
+        // The app's own joins with another computer's work are nobody's change here.
+        for commit in log.iter().filter(|c| !c.merge || by_git.contains(&c.id)) {
             let Some((kind, shared)) = whose(session, commit, &by_git, &others) else {
                 continue;
             };
@@ -151,6 +152,14 @@ fn whose(
     by_git: &HashSet<String>,
     others: &[GuardSession],
 ) -> Option<(GuardKind, bool)> {
+    // Made with git in the terminal: whatever its words say, KastenFlow did not sign it.
+    if by_git.contains(&commit.id) {
+        if session.copy.is_some() || !ran_at(session, commit.time) {
+            return None;
+        }
+        let shared = others.iter().any(|s| ran_at(s, commit.time));
+        return Some((GuardKind::Outside, shared));
+    }
     if commit.agent {
         if commit.session.as_deref() != Some(session.id.as_str()) {
             return None;
@@ -168,13 +177,12 @@ fn whose(
         {
             Some((GuardKind::PutBack, false))
         } else {
-            Some((GuardKind::Outside, named.len() > 1))
+            // Of an agent in a copy it is only a guess, so "Undo all" leaves it.
+            Some((
+                GuardKind::Outside,
+                named.len() > 1 || session.copy.is_some(),
+            ))
         };
-    }
-    // Made with git in the terminal: nobody signed it.
-    if session.copy.is_none() && by_git.contains(&commit.id) && ran_at(session, commit.time) {
-        let shared = others.iter().any(|s| ran_at(s, commit.time));
-        return Some((GuardKind::Outside, shared));
     }
     None
 }

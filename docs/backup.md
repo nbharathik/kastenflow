@@ -1,85 +1,47 @@
 # GitHub sync and backup
 
-Keep your notes in a private GitHub repository of your own, so a lost or
-broken computer never loses them and your other computers and your phone have
-them too. The repository holds your notes and their whole history. KastenFlow
-sends your changes soon after you pause, and brings in what your other
-computers and your phone sent, by itself.
+Keep your notes in a private GitHub repository of your own, so a lost or broken computer never
+loses them, and your other computers and your phone have them too. The repository holds your notes
+and their whole history. KastenFlow sends your changes soon after you pause, and brings in what
+your other computers and your phone sent, by itself.
 
 - [Set it up](#set-it-up)
-- [Sign in](#sign-in)
-- [See how the backup is doing](#see-how-the-backup-is-doing)
-- [When a backup does not go through](#when-a-backup-does-not-go-through)
+- [See how it is doing](#see-how-it-is-doing)
 - [Use your notes on another computer](#use-your-notes-on-another-computer)
 - [When two computers changed the same page](#when-two-computers-changed-the-same-page)
-- [From your phone](#from-your-phone)
-- [If you move or rename the vault's folder](#if-you-move-or-rename-the-vaults-folder)
-- [If the history on this computer is damaged](#if-the-history-on-this-computer-is-damaged)
+- [Keep backup files, or use another host](#keep-backup-files-or-use-another-host)
+- [Go back to an earlier day](#go-back-to-an-earlier-day)
 - [What is not in the backup](#what-is-not-in-the-backup)
-- [Files over 100 MB](#files-over-100-mb)
-- [If the repository becomes public](#if-the-repository-becomes-public)
-- [If the copy on GitHub was changed](#if-the-copy-on-github-was-changed)
-- [Settings → Backup and sync](#settings--backup-and-sync)
+- [Change when it happens](#change-when-it-happens)
+- [When something is wrong](#when-something-is-wrong)
 
 ## Set it up
 
-You can start from any of these:
+Open Settings → Backup and sync and choose **Set up GitHub sync**. The same setup opens from **Set
+up backup** in the palette and on Home.
 
-- the vault's name at the foot of the sidebar, then **Backup off** and **Set up
-  backup** (with the status bar on, **Backup off** stands there too);
-- the **Keep your notes safe** notice that appears after you create a vault, the
-  card on Home while backup is off (**Not now** hides it for a week), or the
-  line "History is on this computer only" in History (**Back it up**);
-- **Set up backup** in the command palette (Ctrl+K) or in Settings → Backup and sync.
+1. **Where.** Choose **GitHub**, or GitHub and a folder together.
+2. **Sign in.** KastenFlow shows a short code, copies it and opens GitHub's page in your browser.
+   Confirm there and the setup goes on by itself. If the code runs out, press **Get a new code**.
+3. **A private repository.** Choose **Create private repo**, or pick one of yours from the list.
+   Then the first sync runs.
 
-The setup is one panel, in three steps:
+You can close the setup with `Escape` and go on later where you left it.
 
-1. **Where.** Choose the **GitHub** card. The same panel also offers another
-   Git host and a folder (a backup file in a folder such as Dropbox or a disk).
-2. **Sign in.** See [Sign in](#sign-in). If you are already signed in, this step
-   is skipped.
-3. **A private repository.** Choose **Create private repo** (its name is filled in
-   and checked for you), or pick one of your own private repositories from the
-   list. The list shows repositories that earlier KastenFlow backups made first,
-   and you can search it.
+**Other ways to sign in** takes a token, or uses the GitHub command line (`gh`) if it is signed in
+on this computer. For a token, KastenFlow opens GitHub's page with the name and the permission
+filled in, and checks the token before it is saved. Your sign-in is kept in your system's keychain
+and is sent only to GitHub. If there is no keychain, it lasts until you close KastenFlow, which says
+so.
 
-Then the first backup runs, with a bar that shows how many changes are left
-and how many megabytes. When it finishes, the panel says so and you are done.
-If it does not go through, the panel says why and **Try again** sends it again;
-the repository it made is kept and used. You can close the panel at any time
-with Escape: your place is kept and the setup starts again where you left it.
+A repository that already holds this vault's history is joined, and what is there is brought in
+first. One that holds something else is never written to.
 
-A repository you pick is looked at first. An empty one is used at once. One
-that already holds this vault's history is joined, and **Get latest** runs
-before anything is sent. One that holds something else is never written to:
-the panel says so and offers **Restore** (to open it as a vault in an empty
-folder) or **Pick another**.
+## See how it is doing
 
-## Sign in
-
-Choose the way that suits you. All three end the same way.
-
-- **Sign in with GitHub** (the usual way). KastenFlow shows a short code, copies
-  it, and opens GitHub's sign-in page in your browser. Confirm there and the
-  panel moves on by itself. If the code runs out, press **Get a new code**.
-- **A token.** Choose the token option and KastenFlow opens GitHub's token page
-  with the name and the permissions it needs already filled in. Paste the token
-  back. It is checked (that you are signed in, that the repository is visible
-  and that you may write to it) before it is saved.
-- **The GitHub command line.** If `gh` is already signed in on this computer,
-  one button uses it. The option only appears when `gh` is found.
-
-Your token is kept in your system's keychain and is sent only to GitHub. If the
-keychain is not available, KastenFlow keeps the sign-in until you close it and
-says so. **Sign out** (Settings → Backup and sync) removes it from this computer and
-gives you the link to revoke it on GitHub.
-
-## See how the backup is doing
-
-Click the vault's name at the foot of the sidebar: the first line of its menu
-says how sync stands. The words stand beside the name itself only while there is
-no backup, something is wrong or a sync is running. The status bar, when it is
-on, always shows them. It is one of these:
+Click the vault's name at the foot of the sidebar. The first line of its menu says how the sync
+stands. Beside the name itself you see it only while there is no backup, a sync is running or
+something is wrong.
 
 | It says | What it means |
 | --- | --- |
@@ -88,191 +50,140 @@ on, always shows them. It is one of these:
 | Syncing | It is happening now. |
 | Offline, will sync later | GitHub cannot be reached. Everything is safe here and goes later. |
 | Needs attention | Something only you can decide or put right, with a button for it. |
+| Sync is off | Your notes are on this computer only. **Set up sync** starts the setup. |
 
-Choose the line for the details, **Sync now**, **Open on GitHub** and the
-settings. **Sync now** always answers with a notice: what came in, what was sent,
-that everything is up to date, or why it could not. The tray menu has *Back up
-now* and *Get latest*; how a backup from there went is said in the window, and in
-a notification while the window is closed.
-
-## When a backup does not go through
-
-The notice, and the panel behind that line, say what
-happened and what to do. Nothing is ever forced, and your notes stay safe on
-this computer meanwhile.
-
-| What happened | What to do |
-| --- | --- |
-| GitHub could not be reached | Nothing: KastenFlow tries again by itself. **Try again** does it at once. |
-| GitHub no longer takes the sign-in (the token is wrong, was revoked or ran out) | Sign in again, or paste a new token, in Settings → Backup and sync. |
-| GitHub shows no such repository (it was renamed or deleted, or the token does not cover it) | Choose it again, or sign in again, in Settings → Backup and sync. |
-| The backup has changes from another computer | Nothing: they are brought in and your changes go after them. Both are kept. |
-| A file in the vault's history is over 100 MB | See [Files over 100 MB](#files-over-100-mb). |
-| The repository is public | See [If the repository becomes public](#if-the-repository-becomes-public). |
-
-A page that could not be saved in the vault is named, because its last changes
-cannot be in the backup either. **Get latest** waits until it is saved.
+Choose the line for the details, **Sync now** and **Open on GitHub**. The tray menu has **Back up
+now** and **Get latest**.
 
 ## Use your notes on another computer
 
-1. On the new computer, choose **Restore from a backup** where you open a vault.
-2. Choose **Sign in to open my backup from GitHub**. Your repositories are listed,
-   KastenFlow backups first, with a search box.
-3. Pick the repository and an **empty** folder to restore into.
+1. On the new computer, choose **Restore from a backup…** where you open a vault.
+2. Sign in to GitHub and pick your repository. KastenFlow's own backups are listed first.
+3. Choose where the vault goes. The folder must be empty.
 
-Your notes come back with every page and the whole history, and the backup is
-set up on the new computer too.
+Your notes come back with every page and the whole history, and the new computer syncs from then
+on. Your favourites, pins and tab sets come along; saved chats and app settings do not.
 
-From then on both computers stay the same by themselves. KastenFlow
+Both computers now stay the same by themselves. Changes go out about 30 seconds after you pause.
+KastenFlow looks for changes from elsewhere when it starts, every 5 minutes, and when the internet is
+back. Different lines of one page, and different properties, simply go together. A notice says
+what came in, with **See changes**.
 
-- sends your changes about 30 seconds after you pause, soon after you leave a
-  page, and when you close it;
-- looks for changes from elsewhere when it starts and every 5 minutes, and at
-  once when the internet is back or another computer was quicker;
-- joins both computers' changes: different lines of one page, and different
-  properties, simply go together. Lines both of you added to the same day's
-  journal page all stay.
-
-Nothing is brought in while a page still has unsaved typing; it is tried again a
-moment later. A notice says what came, with **See changes**. Under Settings →
-Backup and sync → *Changes from other computers* you can have KastenFlow ask
-first, or do it only by hand, and choose how many minutes lie between looks (0
-turns looking off). Everything is on one branch, the one your vault has (usually
-`main`), so an older KastenFlow on another computer goes on working with it.
+What you write [on your phone](on-your-phone.md) comes in the same way: notes to your Inbox, journal
+lines to the page of their day. **Undo** in the notice moves those lines to your Inbox instead.
 
 ## When two computers changed the same page
 
-When both changed the **same lines** or the same property, KastenFlow does not
-guess. Your page stays as it is on this computer, and the other version is kept
-beside it, as "Plan (from other computer 2026-09-28 10-20)". The page says
-**Changed on two computers**. Choose **Choose** to see both side by side, and take
-for each place:
+When both changed the **same lines**, KastenFlow does not guess. Your page stays as it is on this
+computer, and the other version is kept beside it. The page says **Changed on two computers**. Press
+**Choose** to see both side by side, and take for each place **Keep mine**, **Keep theirs** or
+**Keep both**.
 
-- **Keep mine**, this computer's words,
-- **Keep theirs**, the other computer's, or
-- **Keep both**, one after the other.
+What you did not take goes to the trash, and **Undo** brings the choice back. There is no hurry:
+until you choose, both are there, on every computer. For a whiteboard, a deck or a picture you
+choose one of the two, or keep both as files of their own.
 
-The version you did not take goes to the trash, and Undo brings the choice back.
-There is no hurry: until you choose, both are there, on every computer. For a
-board, a deck or a picture you choose one of the two, or keep both as files of
-their own.
+**Settle pages changed on two computers** in the palette goes through all that wait. Second copies
+that OneDrive, Dropbox, Nextcloud or Syncthing left are listed in Settings → Privacy and safety →
+**Vault health**, where **Compare** shows both.
 
-## From your phone
+## Keep backup files, or use another host
 
-What you write with [your notes on your phone](on-your-phone.md) comes in with the
-next sync: notes to your inbox, which says how many were captured on the go, and
-journal lines to the page of their day, the oldest first. Each comes in once.
-**Undo** in the notice takes the lines out of the journal again and puts them in
-your inbox, where they stay.
+Both are in Settings → Backup and sync. Backup files work beside GitHub or on their own; another git
+host takes the place of GitHub.
 
-Settings → Vault health also lists second copies that OneDrive, Dropbox,
-Nextcloud and Syncthing leave: **Compare** shows both, and the one you do not
-keep goes to the trash.
+- **Backup files:** choose a folder, such as one that Dropbox, Google Drive or OneDrive keeps, or a
+  disk. Once a day KastenFlow writes the whole vault with its history to one file there and keeps the
+  newest seven. Backup files are not encrypted, so choose a folder only you can read.
+  **Plain files beside them** in Settings also writes a ZIP of the notes, pictures and boards that
+  opens on any computer without KastenFlow. The newest three are kept.
+- **Back up to another git host:** give the address of an empty private repository, such as one on
+  GitLab, Gitea or your own server, with a token, or an SSH address that uses the keys of this
+  computer. The token is checked, kept in your system's keychain and sent only to that host.
 
-## If you move or rename the vault's folder
+**Restore from a backup…** takes a git address or a backup file too.
 
-The backup is set for each vault on each computer. When you open a vault whose
-folder was moved or renamed, KastenFlow knows it again and asks once: **Go on as
-before** keeps the same repository and the same folder for backup files, **No,
-leave it off** starts without a backup. A copy of a vault is not taken for the
-vault itself: it starts without one.
+A vault that somebody shares with you may name a repository of its own. Nothing is sent there from
+your computer until you choose **Sync there**.
 
-## If the history on this computer is damaged
+## Go back to an earlier day
 
-The vault opens without it, and nothing is backed up until it is back. Settings →
-Vault health offers to bring the whole history back from your backup, or from a
-backup file, or to start a new one. With a backup, bringing the history back from
-it is the better way: every version it holds is there at once, and what changed
-here since becomes the next entry. The damaged history is moved to
-`.git-damaged-` and the time, in the vault's folder, and never deleted.
-
-A backup you have goes on after a new history too. The next time it is reached,
-the new history is joined with the one it holds, from the entry this computer
-last sent. Its versions come back that way, nothing in it is replaced, and what
-another computer sent since comes with Get latest. Only when this computer no
-longer knows what it sent does the app ask for a new backup.
-
-Sometimes only an older version is damaged, one the backup does not hold yet.
-Then new versions are still kept on this computer, nothing is backed up, and
-Vault health offers the same ways back.
+- **One page:** open **Page history** in the palette and restore a version.
+- **One project:** choose **Take back to a day…** in its menu and pick a day. You see first what would
+  change; the rest of the vault stays as it is, and **Undo** reverses it.
+- **The whole vault:** in **History**, choose **Restore everything to this point**. Files made since
+  then go to the trash, and **Undo** reverses it.
+- **Something you deleted:** it is in **Trash**. **Empty trash** removes files from the folder for
+  good, only when you ask and never through an agent. What was in them stays in the vault's history.
+  A file the history does not hold, such as one your `.gitignore` names, stays in the trash.
 
 ## What is not in the backup
 
-- **Saved chats and app settings.** They stay on each computer, in the app's own
-  folder. Set them up again on a new computer.
-- **Your keys and tokens.** API keys and the GitHub token live in the system
-  keychain.
-- **Files over 100 MB.** See below.
-- **Files that cannot be read.** Another program may hold a file, or your account
-  may not open it. The rest is backed up, the panel behind the status bar's
-  backup item names the file and says why, and it is tried again every ten
-  minutes.
-- **Copies of a damaged history** (`.git-damaged-…`). They stay on this computer.
+- **Saved chats and app settings** stay on each computer. To keep a chat, save it as a note.
+- **Your keys and tokens** are in the system's keychain.
+- **Files over 100 MB**, because GitHub does not take them. They go on working on your computer, and
+  Settings → Backup and sync lists them. To back one up, make it smaller.
+- **Files that cannot be read**, for instance because another program holds them. They are named and
+  tried again every ten minutes.
 
-The weekly check names what is in no backup too.
+The history goes along, so a note you deleted long ago is still in the repository. Keep the
+repository private.
 
-Backup copies your notes' history too, so a note you deleted a long time ago is
-still in the repository. Keep the repository private.
+## Change when it happens
 
-## Files over 100 MB
+In Settings → Backup and sync:
 
-GitHub does not accept files over 100 MB. KastenFlow leaves such a file out of
-the backup, keeps working with it normally on your computer, and lists it so you
-can see what was skipped. The status line says how many files are left out;
-**Show it** points to them. To back one up, make it smaller or keep it outside
-the vault. The list is a small file in the vault, `.kasten/backup-skip.yaml`
-([the format](vault-format.md)). A file between 50 and 100 MB is backed up, with
-a warning that it is large.
+- **When to back up:** **As I work** (about 30 seconds after a pause, and at least once an hour),
+  **Every hour**, or **Only when I close or by hand**.
+- **Changes from other computers:** **Automatically**, **Ask me** or **Only by hand**, and how many
+  minutes lie between looks.
+- **Backup files to keep:** seven, or any number from 3 to 60.
+- **Try the backup** restores it into a temporary folder, compares every file with your vault and
+  deletes the folder again. KastenFlow does this by itself once a month while you do nothing, never
+  on battery or on a line you pay for by use. **Vault health** says how it went.
+- **How safe it is** says who can read the repository, whether GitHub protects it against being
+  rewritten, when it was last checked and which files are left out.
 
-A file that size which is in the vault's history already (another program put it
-there) keeps the whole history out of GitHub, and the notice names it. Use
-another Git host then, or backup files in a folder: both are in Settings →
-Backup.
+## When something is wrong
 
-## If the repository becomes public
+Nothing is ever forced, and your notes stay safe on this computer meanwhile. The line in the
+vault's menu says what happened.
 
-Your notes are private, so the backup must be too. KastenFlow checks the
-repository when you link it, shortly after you open the vault, once a day, and
-before each **Back up now** and **Get latest**, from the tray too. If it finds it
-public, **backup pauses**: nothing is sent anywhere until you decide, also after a
-restart without a connection. The line says **Backup paused**, and the panel
-behind it and Settings → Backup and sync offer:
+| What happened | What to do |
+| --- | --- |
+| GitHub could not be reached | Nothing: it is tried again by itself. **Try again** does it at once. |
+| GitHub no longer takes the sign-in | Choose **Sign in again**, or paste a new token. |
+| GitHub shows no such repository | It was renamed or deleted, or the token does not cover it. Choose it again with **Change…** in Settings → Backup and sync, or sign in again. |
+| The backup has changes from another computer | Nothing: they are brought in and yours go after them. |
+| The history holds a file over 100 MB | GitHub does not take that history. Use another git host, or backup files. |
 
-- **Make it private** (one click), or
-- **I want a public backup** (it is remembered on this computer).
+### The repository became public
 
-Linking a public repository is refused in the first place.
+KastenFlow checks this when you link the repository, after you open the vault, once a day and before
+each **Back up now** and **Get latest**. If it finds the repository public, nothing is sent until you
+decide: **Make it private**, or **I want a public backup**.
 
-## If the copy on GitHub was changed
+### The copy on GitHub was changed
 
-KastenFlow never rewrites the history on GitHub and never forces anything. If it
-finds that the copy there no longer holds what it sent before (for example
-someone reset it), it **stops backing up** rather than guess, and says so. You
-can then:
+KastenFlow never rewrites the history on GitHub. If the copy there no longer holds what was sent
+before, for example because someone reset it, it stops and lets you choose: **Save my full
+history as a copy there**, or **Carry on with the backup as it is now**.
 
-- **Save this computer's full history to a safety branch** (a new branch named
-  `kasten/recovered-` and today's date, with your whole history), or
-- **Carry on with the backup as it is now.**
+### You moved or renamed the vault's folder
 
-Where your GitHub plan allows it, KastenFlow also asks GitHub to protect the
-repository against force pushes and deletion, and tells you plainly in
-Settings → Backup and sync → How safe it is when your plan does not.
+KastenFlow knows the vault again and asks once: **Go on as before** keeps the same backup, **No, leave
+it off** starts without one. A copy of a vault starts without a backup.
 
-## Settings → Backup and sync
+### The history on this computer is damaged
 
-Everything in one place; each row has a plain sentence.
+The vault opens without it, and nothing is backed up until it is back. Settings → Privacy and safety
+→ **Vault health** offers three ways:
 
-- **Set up backup**, the GitHub account (sign in, sign out) and the backup address.
-- **When to back up:** *As I work* (about 30 seconds after a pause), *Every hour*, or
-  *Only when I close or by hand*.
-- **Changes from other computers:** *Automatically* (default), *Ask me*
-  or *Only by hand*, and how many minutes between looks (5; 0 turns looking off).
-- **Backup files:** if you also write backup files to a folder, how many to keep
-  (7 by default, from 3 to 60).
-- **State of the backup:** whether the repository is private, whether it is protected, when
-  that was last checked, which files are not backed up and how large the history
-  is. A fact that is not known yet reads "Not checked yet".
-- **What is not in the backup**, in words.
+- **Bring the history back from your backup** is the best: every version it holds is there at once,
+  and what changed here since becomes the next entry.
+- **Bring the history back from a backup file** does the same from a file.
+- **Start a new history** keeps every page as it is now. If you have a backup, the new history is
+  joined with it the next time it is reached, so the older versions come back.
 
-Other ways to back up (any Git host, or a backup file in a folder) and restoring a
-point in time are in the [user guide](guide.md#backup-and-restore).
+The damaged history is never deleted. It moves to a folder in the vault whose name begins with
+`.git-damaged-`.

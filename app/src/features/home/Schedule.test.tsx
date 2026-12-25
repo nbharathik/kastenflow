@@ -3,16 +3,22 @@
 // group with its own cap that opens in place; one line when the day is quiet,
 // and a line of its own when a calendar could not be read.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
-import type { TaskRow } from "../../lib/vault/types";
+import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import type { CalendarInfo, ExternalEvent } from "../calendar/external/types";
 import { useTaskRows } from "../dashboard/task-rows";
 import { HomeSectionView } from "./HomeSections";
 import { HOME_DEFAULT, homeSections } from "./sections";
 import { useWorkspace } from "../workspace/store";
+
+const setDay = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../tasks/act", async (all) => ({ ...(await all<object>()), setDay }));
+
+const addTask = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../tasks/add", async (all) => ({ ...(await all<object>()), addTask }));
 
 let desktop = true;
 let calendars: CalendarInfo[] = [];
@@ -29,7 +35,7 @@ vi.mock("../calendar/external/api", () => ({
   onCalendarsChanged: () => Promise.resolve(() => {}),
 }));
 
-import { calendarEvents } from "../calendar/external/api";
+import { calendarEvents, calendarRefresh } from "../calendar/external/api";
 import { useFeeds } from "../calendar/external/store";
 import { Schedule } from "./Schedule";
 
@@ -79,15 +85,15 @@ describe("Home → Today", () => {
     expect(rowsOf(within(card).getByRole("list", { name: "All day" }))).toEqual(["Company holiday"]);
     expect(within(card).queryByText(/Tomorrow/)).toBeNull();
     // Where the event is and whose it is are in its tooltip, so a row keeps to one line.
-    expect(within(card).getByRole("button", { name: /Lunch/ }).title).toBe("12:00–13:00 · Lunch · Work · The corner place");
+    expect(within(card).getByRole("button", { name: /Lunch/ }).title).toBe("12:00–13:00, Lunch, Work, The corner place");
   });
 
   it("marks the next meeting with how long until it", async () => {
     events = [at("08:12", "08:30", { title: "Standup" }), at("10:00", "11:00", { title: "Review" })];
     render(<Schedule />);
     await meetings();
-    expect(screen.getByText("Next up · in 12 min")).toBeTruthy();
-    expect(screen.queryByText(/Next up · in 2 h/)).toBeNull();
+    expect(screen.getByText("Next up, in 12 min")).toBeTruthy();
+    expect(screen.queryByText(/Next up, in 2 h/)).toBeNull();
   });
 
   it("folds the meetings that are over into 'N earlier', which opens in place, above a line for now", async () => {
@@ -96,7 +102,7 @@ describe("Home → Today", () => {
     render(<Schedule />);
     const group = await meetings();
     expect(rowsOf(group)).toEqual(["12:00–13:00Lunch"]);
-    expect(screen.getByText("Next up · in 1 h")).toBeTruthy();
+    expect(screen.getByText("Next up, in 1 h")).toBeTruthy();
     expect(within(group).getByRole("separator", { name: "Now" })).toBeTruthy();
     const toggle = within(group).getByRole("button", { name: "2 earlier" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -213,6 +219,73 @@ describe("Home → Today", () => {
     expect(screen.getByRole("region", { name: "Today" }).textContent).toContain("Nothing more today.");
   });
 
+  it("says how much is left from before, task pages too, and moves it to today", async () => {
+    useWorkspace.setState({ notes: [{ path: "library/t.md", title: "Task page", kind: "page", tags: ["task"], props: { due: dayFrom(-2) }, icon: null } as unknown as NoteMeta] });
+    useTaskRows.setState({ rows: [todo("Late", { due: dayFrom(-1) }), todo("Later", { due: dayFrom(1) })] });
+    render(<Schedule />);
+    const card = await screen.findByRole("region", { name: "Today" });
+    expect(await within(card).findByRole("button", { name: "2 from before" })).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Move to today" }));
+    expect(setDay).toHaveBeenCalledWith([expect.objectContaining({ name: "Late" }), expect.objectContaining({ name: "Task page" })], today);
+    useWorkspace.setState({ notes: [] });
+  });
+
+  it("offers up to three things to take up when nothing is planned, the nearest first", async () => {
+    useTaskRows.setState({ rows: [todo("No day", { due: null }), todo("Next week", { due: dayFrom(7) }), todo("Tomorrow", { due: dayFrom(1) }), todo("Some day", { due: null })] });
+    render(<Schedule />);
+    const card = await screen.findByRole("region", { name: "Today" });
+    expect(await within(card).findByText("Nothing on today. You could take up:")).toBeTruthy();
+    expect(within(card).getAllByRole("checkbox").map((box) => box.getAttribute("aria-label"))).toEqual(["Tomorrow", "Next week", "No day"]);
+  });
+
+  it("looks at tomorrow in the evening, and moves what is left there", async () => {
+    clock(19);
+    useTaskRows.setState({ rows: [todo("Left"), todo("First", { due: dayFrom(1) })] });
+    render(<Schedule />);
+    const tomorrow = await screen.findByRole("region", { name: "Tomorrow" });
+    expect(within(tomorrow).getByRole("checkbox", { name: "First" })).toBeTruthy();
+    fireEvent.click(within(tomorrow).getByRole("button", { name: "Move what is left to tomorrow" }));
+    expect(setDay).toHaveBeenCalledWith([expect.objectContaining({ name: "Left" })], dayFrom(1));
+  });
+
+  it("names a calendar whose last read did not work, and never calls such a day empty", async () => {
+    calendars = [{ ...work, error: "Not found" }];
+    render(<Schedule />);
+    const card = await screen.findByRole("region", { name: "Today" });
+    expect(await within(card).findByText(/Couldn't reach Work/)).toBeTruthy();
+    expect(within(card).queryByText(/Nothing on today/)).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calendarRefresh).toHaveBeenCalledWith("c1", null));
+  });
+
+  it("opens the next meeting's note, made once", async () => {
+    const create = vi.fn(async () => null);
+    const openPath = vi.fn();
+    const was = useWorkspace.getState();
+    useWorkspace.setState({ create, openPath });
+    events = [at("10:00", "10:30", { title: "Review" })];
+    render(<Schedule />);
+    fireEvent.click(await screen.findByRole("button", { name: "Notes" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: "Review", props: { date: today } }), true);
+    await act(async () => useWorkspace.setState({ notes: [{ path: "library/r.md", title: "Review", kind: "page", tags: ["meeting"], props: { date: today }, icon: null } as unknown as NoteMeta] }));
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+    expect(openPath).toHaveBeenCalledWith("library/r.md");
+    expect(create).toHaveBeenCalledTimes(1);
+    useWorkspace.setState({ notes: [], create: was.create, openPath: was.openPath });
+  });
+
+  it("adds a to-do for today in place, and Escape puts the field away", async () => {
+    render(<Schedule />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add for today" }));
+    const field = screen.getByRole("textbox", { name: "Add a to-do in Today" });
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "Water the plants" } });
+    fireEvent.submit(field.closest("form")!);
+    await waitFor(() => expect(addTask).toHaveBeenCalledWith(expect.objectContaining({ text: "Water the plants" }), { day: today }));
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Add for today" })).toBeTruthy();
+  });
+
   it("holds its place while the to-dos are read", () => {
     useTaskRows.setState({ rows: null });
     render(<Schedule />);
@@ -262,10 +335,10 @@ describe("Home's Today section", () => {
 });
 
 describe("Home's sections", () => {
-  it("has Today among the usual ones, after the list and before the to-dos", () => {
+  it("has Today among the usual ones, between what needs you and what you were on", () => {
     expect(HOME_DEFAULT).toContain("schedule");
     const list = homeSections(null);
-    expect(list.indexOf("schedule")).toBeGreaterThan(list.indexOf("recent"));
-    expect(list.indexOf("schedule")).toBe(list.indexOf("todo") - 1);
+    expect(list.indexOf("schedule")).toBeGreaterThan(list.indexOf("needs"));
+    expect(list.indexOf("schedule")).toBe(list.indexOf("goon") - 1);
   });
 });

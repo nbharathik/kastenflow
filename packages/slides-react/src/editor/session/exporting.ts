@@ -18,6 +18,7 @@ import { DEFAULT_PRINT, type PrintOptions, isHandout, mountPrintLayout, printDec
 import { handedOn } from "../../export/stills.ts";
 import { officePictures, svgTwins } from "../../export/svg-twins.ts";
 import { zipStored } from "../../export/zip.ts";
+import { formatDate } from "../../render/footer.ts";
 import type { DeliveredFile } from "../host.ts";
 import type { EditorSession } from "./session.ts";
 
@@ -114,8 +115,9 @@ export class Exports {
    * The deck as an editable PowerPoint file. It is made to the end though the deck is closed while its pictures are read. `animations` says
    * what its living animations become: their picture when left out.
    */
-  pptx(options: ExportOptions & { animations?: AnimationsAs } = {}, job: ExportJob = {}): Promise<Exported> {
-    return this.s.whileWorking(this.office(options, job));
+  pptx({ scope, ...options }: ExportOptions & { animations?: AnimationsAs; scope?: PngOptions["scope"] } = {}, job: ExportJob = {}): Promise<Exported> {
+    // Which slide is open is asked now: another may be by the time the pictures are read.
+    return this.s.whileWorking(this.office(scope === "current" ? { ...options, only: this.s.slide.id } : options, job));
   }
 
   private async office({ animations = "still", ...options }: ExportOptions & { animations?: AnimationsAs }, job: ExportJob): Promise<Exported> {
@@ -131,7 +133,7 @@ export class Exports {
       }
       const pictures = await this.pictures(engine.deck, pictured.pictures, job);
       await writing(job);
-      const written = engine.exportPptx(pictures, options);
+      const written = engine.exportPptx(pictures, { today: formatDate("yyyy-MM-dd", new Date()), ...options });
       const { bytes } = written;
       const warnings = [...pictured.warnings, ...written.warnings];
       return { file: { name: fileNameOf(engine.deck.title, "pptx"), bytes, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }, warnings };

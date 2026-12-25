@@ -35,6 +35,7 @@ const WRITING: Duration = Duration::from_secs(8);
 const COMMANDS: &[&str] = &[
     "page_window_close",
     "tell_windows",
+    "pages_saved",
     "app_info",
     "vault_ready",
     "vault_status",
@@ -126,6 +127,7 @@ const COMMANDS: &[&str] = &[
     "animation_known",
     "list_decks",
     "read_deck",
+    "search_slides",
     "save_deck",
     "list_deck_templates",
     "list_layout_library",
@@ -157,6 +159,11 @@ pub fn is_page_window(label: &str) -> bool {
     label
         .strip_prefix(PREFIX)
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The names of the open windows.
+pub fn labels() -> Vec<String> {
+    open().keys().cloned().collect()
 }
 
 pub fn may_call(command: &str) -> bool {
@@ -285,7 +292,7 @@ pub fn open_page_window(app: AppHandle, path: String) -> Result<(), String> {
 /// A window saved these files, or, with none named, may have changed any: the others look at them again.
 #[tauri::command]
 pub fn tell_windows(app: AppHandle, window: Window, paths: Vec<String>) {
-    let mut others: Vec<String> = open().keys().cloned().collect();
+    let mut others = labels();
     if others.is_empty() {
         return;
     }
@@ -307,8 +314,7 @@ pub fn page_window_close(window: Window) -> Result<(), String> {
 /// Has every page window write and close, before the app goes. Answers the files of those that could not in time.
 #[tauri::command(async)]
 pub fn close_page_windows(app: AppHandle) -> Vec<String> {
-    let labels: Vec<String> = open().keys().cloned().collect();
-    for label in &labels {
+    for label in &labels() {
         let _ = app.emit_to(label.as_str(), CLOSING, ());
     }
     let since = Instant::now();
@@ -379,6 +385,7 @@ mod tests {
         for command in [
             "empty_trash",
             "restore_vault",
+            "restore_project_to",
             "set_config",
             "set_agent_policy",
             "open_vault",

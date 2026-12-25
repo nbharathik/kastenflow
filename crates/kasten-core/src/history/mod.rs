@@ -20,6 +20,7 @@ mod locks;
 mod log;
 mod log_walk;
 mod loose;
+mod made_here;
 mod mend;
 pub(crate) mod merging;
 mod moved;
@@ -73,7 +74,7 @@ pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
-pub(crate) use shelter::{bring_back, is_gone};
+pub(crate) use shelter::{bring_back, is_gone, take_the_place};
 pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
@@ -128,6 +129,9 @@ pub struct History {
     logs: Mutex<kept_log::KeptLogs>,
     /// The last answers of `first_change`.
     makings: Mutex<kept_log::KeptMakings>,
+    /// Where history goes on from while an agent is watched, as this program
+    /// knows it: the refs in the vault are in the agent's reach (history/guarding.rs).
+    mark: Mutex<Option<guarding::Mark>>,
 }
 
 impl std::fmt::Debug for History {
@@ -160,6 +164,7 @@ impl History {
             damage: Mutex::default(),
             logs: Mutex::default(),
             makings: Mutex::default(),
+            mark: Mutex::default(),
         }
     }
 
@@ -263,6 +268,7 @@ impl History {
             }
             drop(was);
             self.folders_were_read()?;
+            paths.retain(|path| !Self::kept_out(&repo, &index, path));
             self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
@@ -283,7 +289,7 @@ impl History {
         }
         let went: Vec<String> = asked
             .iter()
-            .filter(|path| !self.is_left_out(path))
+            .filter(|path| paths.contains(path) && !self.is_left_out(path))
             .cloned()
             .collect();
         self.commit_index(&message(&went), actor, op, trailers)
@@ -347,7 +353,7 @@ impl History {
             &tree,
             &parents,
         )?;
-        Self::guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
+        self.guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
         Ok(Some(id.to_string()))
     }
 

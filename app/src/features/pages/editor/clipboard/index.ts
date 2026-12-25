@@ -10,9 +10,11 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { milkdownCodec } from "../milkdown-codec";
 import { boxedLines } from "./boxes";
+import { chatMath } from "./chat-math";
 import { copiedText, copySerializer, inTheirList } from "./copy";
 import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
 import { pasteCells } from "./grid";
+import { nodesTooDeep } from "../too-deep";
 import { tabbedRows, tableOf } from "./tables";
 import { isOwnHtml, languageName, tidyHtml } from "./tidy-html";
 import { wordsAlone } from "./words-alone";
@@ -38,7 +40,7 @@ function read(ctx: Ctx, text: string): Fragment {
   const rows = tabbedRows(text);
   if (rows) return Fragment.from(tableOf(schema, rows));
   const codec = milkdownCodec(ctx);
-  const blocks = codec.parse(boxedLines(text)).filter((node) => !codec.isBlank?.(node));
+  const blocks = codec.parse(chatMath(boxedLines(text))).filter((node) => !codec.isBlank?.(node));
   // Something Markdown shows nothing for, such as a link's address on its own, is still the words that were copied.
   return blocks.length > 0 ? Fragment.fromArray(blocks) : plainLines(schema, text);
 }
@@ -104,6 +106,7 @@ export const clipboardPlugin = $prose((ctx) => {
       clipboardTextParser: (text, _$context, plain) => new Slice(plain ? plainLines(schema, text) : read(ctx, text), 0, 0),
       // By now the editor has opened both ends as far as they go. A block dragged within the page keeps its own.
       transformPasted(slice, view, plain) {
+        if (nodesTooDeep(slice.content)) slice = new Slice(plainLines(schema, slice.content.textBetween(0, slice.content.size, "\n")), 0, 0);
         const list = slice.openStart === 0 && slice.openEnd === 0 && isList(slice.content.firstChild);
         const refit = foreign || plain || list;
         foreign = false;

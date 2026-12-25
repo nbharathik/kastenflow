@@ -1,21 +1,56 @@
-# Agent modes
+# AI agents
 
 An AI agent can read and change your notes: the chat in KastenFlow, Claude Code,
-Codex or any other client you connect, or an agent in a terminal (see [Connect AI agents](guide.md#connect-ai-agents)).
+Codex or any other client you [connect](#connect-ai-agents), or an agent in a terminal.
 You decide how much it may do without asking. There are three modes, and you can
 give each project its own.
 
+- [Connect AI agents](#connect-ai-agents)
 - [The three modes](#the-three-modes)
 - [Choose a mode](#choose-a-mode)
 - [Autonomous mode, its time box and its mark](#autonomous-mode-its-time-box-and-its-mark)
+- [See and steer your agents](#see-and-steer-your-agents)
 - [What no mode allows](#what-no-mode-allows)
 - [How the limits count](#how-the-limits-count)
 - [Checkpoints and going back](#checkpoints-and-going-back)
 - [Undo this chat's changes](#undo-this-chats-changes)
+- [When an agent changes the page you have open](#when-an-agent-changes-the-page-you-have-open)
+- [Suggestions in the page](#suggestions-in-the-page)
 - [Many changes at once: the batch tool](#many-changes-at-once-the-batch-tool)
 - [What agents can do](#what-agents-can-do)
-- [Files KastenFlow writes for agents](#files-kastenflow-writes-for-agents)
+- [Skills](#skills)
+- [Routines and what agents did today](#routines-and-what-agents-did-today)
 - [Claude Code and Codex in KastenFlow](#claude-code-and-codex-in-kastenflow)
+- [Files KastenFlow writes for agents](#files-kastenflow-writes-for-agents)
+
+## Connect AI agents
+
+An agent you use outside KastenFlow, such as Claude Code or Claude Desktop, can work in your vault too. It
+reads and writes through KastenFlow's own tools, under the mode you chose. The vault needs its history
+turned on first.
+
+**With a click.** Open **Settings → AI agents → Connect an app** and press **Connect** beside Claude Code,
+Claude Desktop, Cursor, VS Code or Codex. Then start that program again. **Disconnect** takes the
+connection out. KastenFlow adds only its own entry to the program's settings, and keeps a copy of the file as it was the first time.
+
+**By hand.** *Connect by hand* on the same page copies these lines with the full path of the app on your computer:
+
+```sh
+# Claude Code
+claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes
+
+# Programs that connect by address: http://127.0.0.1:7433/mcp, with a token
+kasten-app --mcp --vault ~/Notes --http
+```
+
+**Copy the token** is on that page too. For other programs with an `mcpServers` setting, copy the ready-made entry.
+
+**From a terminal.** An agent in a terminal needs no connection. It uses the same tools through the `kastenflow`
+command, under the same rules ([MCP tools](mcp-tools.md#from-a-terminal)).
+
+**Is it working?** Open **Agents** (`Ctrl+K`, "Go to Agents"), choose **Connect an agent** and press **Test**.
+Some things need KastenFlow open, such as building a PDF or drawing a slide
+([When the app has to be open](mcp-tools.md#when-the-app-has-to-be-open)).
 
 ## The three modes
 
@@ -23,14 +58,15 @@ give each project its own.
 | --- | --- | --- | --- |
 | A normal change from a connected agent | Waits for you | Done at once | Done at once |
 | A change from the chat panel | Shown as a preview you apply | Shown as a preview you apply, unless that chat has **Apply directly** | Applied at once |
-| A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or board nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
+| A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or whiteboard nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
 | Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
-Waiting means the change appears in **Review** with a before-and-after. Accept it
-and it is made; reject it and nothing changes.
+Waiting means the change appears in **Review**, drawn as the page will look. Accept it
+and it is made; reject it and nothing changes. A change to a page's text also shows
+[in the page itself](#suggestions-in-the-page).
 
 ## Choose a mode
 
@@ -68,7 +104,7 @@ most trusting, it has a time limit and it is always visible.
 
 ## See and steer your agents
 
-**Agents**, under Tools in the sidebar, shows every agent that is connected or did
+**Agents** (in **All views**, under Tools, or `Ctrl+K` and "Go to Agents") shows every agent that is connected or did
 something today: the chat, Claude Code or Codex, and agents in a terminal. Each says
 what it is doing now, in which project and mode, how much it changed and what waits
 for you. When two agents work on the same page, a line says so.
@@ -173,6 +209,39 @@ after you restart KastenFlow.
 why, while the vault is on Review everything (the chat always previews) or
 Autonomous (the chat always applies at once). It matters only in Balanced.
 
+## When an agent changes the page you have open
+
+The change goes into the page while you look at it. Only the blocks that differ
+are touched, so your cursor, your selection, the scroll and your own Ctrl+Z stay
+as they are. New words fade in, and a tag beside the page says who is editing.
+
+- **You come first.** A change to the block you are writing in waits until you
+  leave the block or stop typing for a few seconds. If you go on writing there,
+  your words stay, and the agent's become a suggestion you can keep or undo.
+- **The bar at the foot of the page** says who changed how many blocks. **Show
+  changes** draws them in the page, **Undo** takes back what the agent changed and
+  keeps what you wrote since, and **Keep** accepts it. Places that are out of
+  view are one click away.
+- **Follow** (the eye in the bar) scrolls to each change as it comes. It is off
+  until you turn it on, and it never moves the page while you write.
+
+A change made by another program is shown the same way, without a name.
+
+## Suggestions in the page
+
+A change to a page's text that waits for you is drawn in the page when you open it:
+new words are green and underlined, removed words struck through. You can go on
+writing meanwhile.
+
+- **Keep** and **Undo** stand at each change, and **Keep all** and **Undo all** in the
+  bar at the foot of the page. Each decision has **Undo** in its notice.
+- **Change this…** asks the agent for another version of that one change.
+- **Alt+↓** and **Alt+↑** go to the next and the previous change. **Alt+Enter** keeps
+  the change you are at and **Alt+Shift+Backspace** undoes it.
+- **Show in the page**, on a card in Review or in the chat, leads to the change.
+- A change that no longer fits what you wrote since is named in the bar, and **Ask
+  again** asks for a new one.
+
 ## Many changes at once: the batch tool
 
 An agent can send up to 100 changes (1 MB) in one `batch` call, such as tagging 40
@@ -195,7 +264,7 @@ In the chat panel, a batch is shown as one preview.
 
 ## What agents can do
 
-Besides notes, boards and decks, agents can now arrange and look after more:
+Besides notes, whiteboards and decks, agents can arrange and look after more:
 
 - **Structure:** put a page inside another or take it out, set the order of
   sub-pages, start a project (empty or from a setup), save a project as a setup,
@@ -208,7 +277,7 @@ Besides notes, boards and decks, agents can now arrange and look after more:
   page edit like any other: locked pages stay as they are and one undo takes it back.
 - **Tidying up:** find notes that say the same, merge notes (the links to them move
   along), split a long page into sub-pages, and see a whole project at a glance.
-- **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
+- **Housekeeping:** duplicate and restore notes, add, answer and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.
 - **LaTeX:** write a whole paper: start a document, write and add to its files, add
@@ -228,10 +297,42 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 
 The complete list, with one line for each tool, is in [MCP tools](mcp-tools.md).
 
+## Skills
+
+A skill is a page that tells your AI how you want something done. Open **Skills** from **All views**, or press
+`Ctrl+K` and type "Go to Skills". There are three kinds:
+
+- **How to do things**: meeting notes, a weekly review.
+- **How it should look and sound**: your writing, your slides.
+- **What to remember about me**: who you are and who you write for.
+
+**Add one.** **Ready ones** can be read and added with a click. **New skill** lets you write one, pick a page you have, or
+pick two or three pages or decks you like and let the AI write their style down. You read and change it before
+it is added. **Use as an AI skill** in a page's ••• menu works too; **Stop using as a skill** takes it back, and the page stays.
+
+**Use one.** Name it in the chat, or choose **Try it** in a skill's menu. Your AI also looks for skills that fit before it
+writes pages, slides or whiteboards. The switch on a row turns a skill off, and your AI never gets one that is off.
+
+**In Claude Code and Codex.** Once connected, they see the same skills. In Claude Code each one is a command, such as
+`/mcp__kasten__meeting-notes`. In Codex, name the skill in your message. For a program that is not connected,
+**Save as a file** gives you a `SKILL.md`.
+
+What an AI adds or changes in a skill waits in **Review** in every agent mode, Autonomous too. A skill that comes with an
+import or a page saved from the web arrives switched off: read it, then switch it on.
+
+## Routines and what agents did today
+
+A routine is a run you set up in your agent's own program to repeat, such as a daily check of your conference notes. It works with
+KastenFlow closed. Each run is one session, which you can take back whole. For something KastenFlow itself should
+do at a time, see [Automations](automations.md).
+
+**Agents today** is a part of Home you can turn on with **Customize home**. It lists each session of today: the agent, how many changes it made, what waits for you, and
+**Undo**. **Today by agents** in History shows the same changes one by one. Your own edits are in neither.
+
 ## Claude Code and Codex in KastenFlow
 
 Claude Code and Codex can run in a terminal inside KastenFlow, on your real
-vault. Before the first one starts in a vault, KastenFlow says what an agent can
+vault. Press `Ctrl+K` and type "Start Claude Code" or "Start Codex". Before the first one starts in a vault, KastenFlow says what an agent can
 do here and shows every file it would add. Nothing is written until you press
 **Start**. Without history no agent starts, because nothing could be taken back.
 
@@ -256,8 +357,10 @@ look at*.
   with the reason. If the agent still runs, it goes on and may change more.
 - When two agents work at once, a change made past the tools can be either's. It
   says so, and **Undo all** leaves it.
-- If an agent rewrites the vault's history, KastenFlow puts the history back and
-  the list says so.
+- If an agent rewrites or deletes the vault's history, KastenFlow puts the history
+  back within seconds, and the list says so.
+- If KastenFlow was closed while an agent worked, or a copy still waits for your
+  look, the terminal's start screen lists it under **From before**.
 
 ### Working in a copy
 

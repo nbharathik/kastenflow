@@ -4,18 +4,13 @@
 
 import "./comments.css";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { brief } from "../../annotations/brief";
-import { versionTime } from "../../panel/history/versions";
-import { useUnsent } from "../../workspace/unsent";
-import { authorName, openIn, type PlacedComment } from "./comment-groups";
+import { commentDraft, commentSent, setCommentDraft, useCommentDraft, writeCommentDrafts, type DraftPage } from "./comment-drafts";
+import { authorName, openIn, saidAt, type PlacedComment } from "./comment-groups";
+import { useAddFocus } from "./focus-add";
 import { Words } from "../../../ui/Words";
-
-function when(created: string | null): string | null {
-  const time = created ? Date.parse(created) : Number.NaN;
-  return Number.isFinite(time) ? versionTime(time) : null;
-}
 
 interface ItemProps {
   item: PlacedComment;
@@ -28,10 +23,10 @@ interface ItemProps {
 }
 
 function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemProps) {
-  const { comment, place } = item;
+  const { comment, answers = [], place } = item;
   const author = authorName(comment.author);
   const resolved = Boolean(comment.resolved);
-  const time = when(comment.created);
+  const time = saidAt(comment.created);
   const quote = comment.anchor.quote;
   const found = "range" in place && place.range !== null;
   return (
@@ -52,6 +47,16 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
           <p className="kasten-comment-quote">“{brief(quote)}”</p>
         ))}
       <p className="kasten-comment-text">{comment.text}</p>
+      {answers.length > 0 && (
+        <ul className="kasten-comment-answers" aria-label="Answers">
+          {answers.map((answer) => (
+            <li key={answer.id}>
+              <span className="kasten-comment-author">{authorName(answer.author).name}</span>
+              <p className="kasten-comment-text">{answer.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="kasten-comment-actions">
         {resolved ? (
           <button type="button" className="kasten-comment-btn" onClick={() => onResolve(false)}>
@@ -72,27 +77,46 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
   );
 }
 
-interface AddProps {
+export interface AddProps {
   label: string;
-  /** What the words begun here are kept under, until they are sent. */
-  unsent: string;
-  /** The words it will be on. */
+  /** Whose words are being written: they are kept until they are sent (comment-drafts.ts). */
+  page: DraftPage;
+  /** The part of the page they are for, of all it has now. */
+  part: string;
+  parts: readonly string[];
+  /** The words of the page the comment will be on. */
   about?: string | null;
   onAbout?: () => void;
+  /** The pane whose panel can ask for the cursor here. */
+  pane?: string | null;
   onAdd(text: string): Promise<boolean>;
 }
 
 /** A place to write a comment. */
-export function AddComment({ label, unsent, about, onAbout, onAdd }: AddProps) {
+export function AddComment({ label, page, part, parts, about, onAbout, pane = null, onAdd }: AddProps) {
   const row = useId();
-  const [text, setText] = useUnsent(unsent);
+  const text = useCommentDraft(page, part, parts);
   const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useAddFocus(field, pane);
+  // Hidden or closed, the field leaves nothing waiting; nor does the window.
+  useEffect(() => {
+    window.addEventListener("pagehide", writeCommentDrafts);
+    document.addEventListener("visibilitychange", writeCommentDrafts);
+    return () => {
+      window.removeEventListener("pagehide", writeCommentDrafts);
+      document.removeEventListener("visibilitychange", writeCommentDrafts);
+      writeCommentDrafts();
+    };
+  }, []);
   const submit = async () => {
-    if (!text.trim() || busy) return;
+    // As they are now: the key can come before the field was drawn with the last letter.
+    const words = commentDraft(page, part, parts);
+    if (!words.trim() || busy) return;
     setBusy(true);
-    const added = await onAdd(text);
+    const added = await onAdd(words);
     setBusy(false);
-    if (added) setText("");
+    if (added) commentSent(page, part, words, parts);
   };
   return (
     <form
@@ -116,22 +140,26 @@ export function AddComment({ label, unsent, about, onAbout, onAdd }: AddProps) {
           )}
         </p>
       )}
-      <textarea
-        rows={2}
-        value={text}
-        placeholder="Add a comment…"
-        aria-label={label}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault();
-            void submit();
-          }
-        }}
-      />
-      <button type="submit" className="kasten-comment-btn is-primary" disabled={!text.trim() || busy}>
-        <Words room="Adding…">{busy ? "Adding…" : "Comment"}</Words>
-      </button>
+      <div className="kasten-comment-field">
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          placeholder="Add a comment…"
+          aria-label={label}
+          onChange={(event) => setCommentDraft(page, part, event.target.value, parts)}
+          onBlur={writeCommentDrafts}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+        />
+        <button type="submit" className="kasten-comment-btn is-primary" disabled={!text.trim() || busy}>
+          <Words room="Adding…">{busy ? "Adding…" : "Comment"}</Words>
+        </button>
+      </div>
     </form>
   );
 }
@@ -155,25 +183,29 @@ interface StackProps {
   /** A line under the title. */
   note?: string;
   className?: string;
+  /** The only stack there is: it needs no heading over it. */
+  bare?: boolean;
 }
 
-export function CommentStack({ title, number, items, showResolved, onGo, onResolve, onShow, onAttach, attachTitle, add, note, className = "" }: StackProps) {
+export function CommentStack({ title, number, items, showResolved, onGo, onResolve, onShow, onAttach, attachTitle, add, note, className = "", bare = false }: StackProps) {
   const head = useId();
   const open = openIn(items);
   const shown = showResolved ? items : items.filter((item) => !item.comment.resolved);
   return (
     <section className={`kasten-comment-stack${className ? ` ${className}` : ""}`} aria-label={typeof title === "string" ? `Comments: ${title}` : "Comments"}>
-      <h3 data-flip={head} className="kasten-comment-stack-head">
-        {number !== undefined && <span className="kasten-comment-stack-number">{number}</span>}
-        {onGo ? (
-          <button type="button" title="Go to this section" onClick={onGo}>
-            {title}
-          </button>
-        ) : (
-          <span>{title}</span>
-        )}
-        {items.length > 0 && <span className="kasten-comment-stack-count">{open > 0 ? `${open} open` : "all resolved"}</span>}
-      </h3>
+      {!bare && (
+        <h3 data-flip={head} className="kasten-comment-stack-head">
+          {number !== undefined && <span className="kasten-comment-stack-number">{number}</span>}
+          {onGo ? (
+            <button type="button" title="Go to this section" onClick={onGo}>
+              {title}
+            </button>
+          ) : (
+            <span>{title}</span>
+          )}
+          {items.length > 0 && <span className="kasten-comment-stack-count">{open > 0 ? `${open} open` : "all resolved"}</span>}
+        </h3>
+      )}
       {note && <p data-flip={`${head} note`} className="kasten-comment-note">{note}</p>}
       {shown.length > 0 && (
         <ul className="kasten-comment-list">
@@ -182,7 +214,7 @@ export function CommentStack({ title, number, items, showResolved, onGo, onResol
           ))}
         </ul>
       )}
-      {add && <AddComment key={add.unsent} {...add} />}
+      {add && <AddComment key={add.part} {...add} />}
     </section>
   );
 }

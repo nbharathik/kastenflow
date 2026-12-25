@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { BoardTemplate } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
@@ -46,7 +47,13 @@ export function NewBoard() {
   const [project, setProject] = useState(() => useBoards.getState().draftProject ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The button it was opened with has the focus again when nothing is made.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => useBoards.setState({ creating: false, draftProject: null });
+  const giveUp = () => {
+    flushSync(close);
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  };
   // A template names the board when the person does not.
   const from = templates.find((t) => t.id === template);
   const name = title.trim() || (from?.title ?? "");
@@ -74,17 +81,20 @@ export function NewBoard() {
         e.preventDefault();
         void create();
       }}
-      onKeyDown={(e) => e.key === "Escape" && close()}
+      onKeyDown={(e) => e.key === "Escape" && giveUp()}
       className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas p-3 shadow-card"
     >
-      <input
-        autoFocus
-        aria-label="Title"
-        placeholder={from ? from.title : "Name it, e.g. Trip ideas"}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
-      />
+      {/* In a box of its own: the field shows its place itself, not the frame around the whole form. */}
+      <div className="flex min-w-[200px] flex-1">
+        <input
+          autoFocus
+          aria-label="Title"
+          placeholder={from ? from.title : "Name it, e.g. Trip ideas"}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
+        />
+      </div>
       <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent">
         <option value="">No project</option>
         {projects(notes).map((p) => (
@@ -96,13 +106,13 @@ export function NewBoard() {
       <button type="submit" disabled={!name || busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
         Create
       </button>
-      <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
+      <button type="button" onClick={giveUp} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
         Cancel
       </button>
       {templates.length > 0 && (
         <fieldset className="mt-1 flex w-full flex-wrap gap-3">
           <legend className="mb-2 text-12 text-muted">Start from</legend>
-          <Choice title="Empty board" board={null} chosen={!from} onChoose={() => setTemplate(null)} />
+          <Choice title="Empty whiteboard" board={null} chosen={!from} onChoose={() => setTemplate(null)} />
           {templates.map((t) => (
             <Choice key={t.id} title={t.title} board={t.board} chosen={t === from} onChoose={() => setTemplate(t.id)} />
           ))}

@@ -34,11 +34,14 @@ const meta = (title: string): NoteMeta => ({
 });
 const file = (title: string): NoteFile => ({ meta: meta(title), text: "", hash: "h" });
 
+const askAssistant = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("./ask", () => ({ askAssistant }));
+
 const capture = vi.fn(async (markdown: string) => file(markdown.split("\n")[0]!));
-const clipUrl = vi.fn(async (url: string) => file(url));
+const clipPage = vi.fn(async (url: string) => ({ kind: "saved", note: file(url) }));
 
 function setup(kind = "memory") {
-  useWorkspace.setState({ client: { kind, capture, clipUrl } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
+  useWorkspace.setState({ client: { kind, capture, clipPage } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
   render(<CaptureBar />);
   return screen.getByRole("textbox", { name: "Quick note" }) as HTMLTextAreaElement;
 }
@@ -52,7 +55,7 @@ beforeEach(async () => {
   // "New smart page" is offered once the person has turned smart pages on (they start off).
   usePlugins.setState({ on: { smart: true } });
   capture.mockClear();
-  clipUrl.mockClear();
+  clipPage.mockClear();
   useShell.setState({ paletteOpen: false, gallery: null });
   useDecks.setState({ creating: false, draftProject: null });
   useBoards.setState({ creating: false, draftProject: null });
@@ -64,9 +67,9 @@ afterEach(() => {
 });
 
 describe("the capture field", () => {
-  it("invites a thought, or a slash for actions", () => {
+  it("invites a thought, a name or a question, or a slash for actions", () => {
     const box = setup();
-    expect(box.placeholder).toBe("Write something down. [] makes a to-do, / lists actions");
+    expect(box.placeholder).toBe("Write, find or ask. [] makes a to-do, / lists actions");
     expect(box.hasAttribute("data-capture-box")).toBe(true);
   });
 
@@ -118,7 +121,7 @@ describe("the capture field", () => {
     type(box, "https://example.com/article");
     const clip = screen.getByRole("button", { name: "Clip the page" });
     await act(async () => void fireEvent.click(clip));
-    expect(clipUrl).toHaveBeenCalledWith("https://example.com/article");
+    expect(clipPage).toHaveBeenCalledWith("https://example.com/article");
     expect(capture).not.toHaveBeenCalled();
   });
 
@@ -128,6 +131,56 @@ describe("the capture field", () => {
     expect(screen.queryByRole("button", { name: "Clip the page" })).toBeNull();
     await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
     expect(capture).toHaveBeenCalled();
+  });
+});
+
+describe("finding and asking", () => {
+  const paper = { ...meta("Paper plan"), path: "library/paper.md" };
+
+  it("lists what has such a name, and Enter still keeps the words until one is chosen", async () => {
+    const box = setup();
+    act(() => useWorkspace.setState({ notes: [paper] }));
+    type(box, "paper");
+    const list = await screen.findByRole("listbox", { name: "In your notes" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Paper plan"]);
+    expect(box.closest("form")!.textContent).toContain("to the Inbox");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box.closest("form")!.textContent).toContain("opens it");
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    expect(box.closest("form")!.textContent).toContain("to the Inbox");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+    expect(useWorkspace.getState().place).toEqual({ view: "page", path: "library/paper.md" });
+    expect(capture).not.toHaveBeenCalled();
+    expect(box.value).toBe("");
+  });
+
+  it("looks for nothing in a to-do", async () => {
+    const box = setup();
+    act(() => useWorkspace.setState({ notes: [paper] }));
+    type(box, "[] paper");
+    await screen.findByText(/to-do for today's journal/);
+    expect(screen.queryByRole("listbox", { name: "In your notes" })).toBeNull();
+  });
+
+  it("offers to search for a few words that were kept, which takes the note back", async () => {
+    const trash = vi.fn(async () => "trash/paper.md");
+    const box = setup();
+    act(() => useWorkspace.setState({ trash } as never));
+    type(box, "paper plan");
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Search for “paper plan” instead" })));
+    expect(useShell.getState()).toMatchObject({ paletteOpen: true, paletteQuery: "paper plan" });
+    expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
+  });
+
+  it("asks the assistant with Ctrl+Shift+Enter, and keeps nothing", async () => {
+    const box = setup();
+    type(box, "What did I plan for May?");
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, shiftKey: true }));
+    expect(box.value).toBe("");
+    await waitFor(() => expect(askAssistant).toHaveBeenCalledWith("What did I plan for May?"));
+    expect(capture).not.toHaveBeenCalled();
   });
 });
 
@@ -141,6 +194,7 @@ describe("a slash at the start", () => {
       "Quick note",
       "Today's journal",
       "From a template",
+      "New project",
       "New deck",
       "New whiteboard",
       "New smart page",

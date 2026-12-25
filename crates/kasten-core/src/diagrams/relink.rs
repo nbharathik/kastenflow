@@ -48,6 +48,11 @@ pub(crate) fn retarget_with(body: &str, now: impl Fn(&str) -> Option<String>) ->
     for span in link_spans(body) {
         let inner = &body[span.clone()];
         let cut = inner.find(['|', '#']).unwrap_or(inner.len());
+        // In a table the bar before the alias is written `\|`.
+        let cut = match inner[..cut].strip_suffix('\\') {
+            Some(target) if inner[cut..].starts_with('|') => target.len(),
+            _ => cut,
+        };
         let raw = &inner[..cut];
         let written = raw.trim();
         // In a table the `|` before an alias is written `\|`.

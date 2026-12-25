@@ -1,6 +1,6 @@
 // The deck kept while the host's assistant works on its design, and what is done about each slide it changed. The assistant writes the
-// deck's file and the editor opens it again (`session.load`), which ends the undo history, so the way back is kept here: the deck as it
-// was, and one engine operation for each slide put back.
+// deck's file and the editor opens it again (`session.load`) as one step of undo. The way back slide by slide is kept
+// here: the deck as it was, and one engine operation for each slide put back.
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 
@@ -34,9 +34,9 @@ export function reviewWords({ rows, moved }: DesignReview): string {
 export class DesignWatch {
   private review: DesignReview = NOTHING;
   private base: Deck | null = null;
-  /** The deck and the engine seen last: another engine means the deck was opened again from its file, so the change came from outside. */
+  /** The deck seen last, and how many changes had come from outside by then. */
   private last: Deck;
-  private engine: EditorSession["core"];
+  private outside: number;
   private touched = new Set<string>();
   /** A change of the review itself is being made. */
   private acting = false;
@@ -48,7 +48,7 @@ export class DesignWatch {
 
   constructor(private readonly session: EditorSession) {
     this.last = session.deck;
-    this.engine = session.core;
+    this.outside = session.outsideChanges;
     session.onDispose(() => this.stop());
   }
 
@@ -146,17 +146,17 @@ export class DesignWatch {
 
   private keep(): void {
     this.base = this.last = this.session.deck;
-    this.engine = this.session.core;
+    this.outside = this.session.outsideChanges;
     this.touched = new Set();
     this.publish(NOTHING);
   }
 
   private follow(): void {
-    const { deck, core } = this.session;
+    const { deck, outsideChanges } = this.session;
     if (deck === this.last || !this.base) return;
-    const [was, outside] = [this.last, core !== this.engine];
+    const [was, outside] = [this.last, outsideChanges !== this.outside];
     this.last = deck;
-    this.engine = core;
+    this.outside = outsideChanges;
     if (this.acting) return;
     if (!outside) {
       const moved = advance(this.base, was, deck);

@@ -14,7 +14,6 @@ pub mod views;
 use std::sync::{Arc, OnceLock};
 
 use kasten_core::Kasten;
-use kasten_core::automation::FOLDER;
 use kasten_core::automation::ledger::Ledger;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -73,14 +72,10 @@ pub fn stop(app: &AppHandle) {
     }
 }
 
-/// Files changed outside the app: the window hears of it when an automation
-/// may be among them.
+/// Files changed outside the app: the window reads its automations again. One
+/// may be among them, or a result that waits here may have come with them.
 pub fn files_changed(app: &AppHandle, paths: &[String], everything: bool) {
-    let ours = |path: &String| {
-        path.split_once('/')
-            .is_some_and(|(folder, _)| folder == FOLDER)
-    };
-    if everything || paths.iter().any(ours) {
+    if everything || !paths.is_empty() {
         changed(app);
     }
 }

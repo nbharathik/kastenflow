@@ -51,10 +51,10 @@ export function ShowOver({ over, deck, plan, spot, imageUrl, onGo, onQuestion, o
   };
   return (
     <>
-      {notes ? (
+      {notes && spot ? (
         <Over>
           <aside className="ks-pv-dark ks-pv-sheet" aria-label="Speaker notes">
-            <SpokenNotes notes={spot?.slide.notes} slide={spot?.slide.id ?? null} step={spot?.step ?? 0} size={size} scrolling={false} />
+            <SpokenNotes notes={spot.slide.notes} slide={spot.slide.id} step={spot.step} size={size} scrolling={false} />
           </aside>
         </Over>
       ) : null}

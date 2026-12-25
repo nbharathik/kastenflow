@@ -1,4 +1,4 @@
-//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final]`: the
+//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final|animate]`: the
 //! deck as a PowerPoint file (or, for `-o out.pdf`, `out.png` and `out.html`, drawn by a browser: see `drawn`). Pictures are read from the assets folder, which is the
 //! deck's own folder unless `--assets` names another. A slide with steps is a slide
 //! for each state, or with `--steps final` just the state after the last click. A
@@ -73,6 +73,7 @@ pub fn run(args: &Args) -> Result<(), Failure> {
     }
     let options = Options {
         steps: steps_mode(args)?,
+        today: Some(deckfile::today()),
         ..Options::default()
     };
     let out = out.unwrap_or_else(|| deck_path.with_extension("pptx"));
