@@ -141,16 +141,19 @@ let readers = 0;
 
 /** The vault's to-dos, read again a moment after the notes change. Any number of
  * dashboards share one read; the wait ends with the last of them, and another
- * vault never shows the first one's to-dos. */
-export function useTaskList(): ListedTask[] | null {
-  const notes = useWorkspace((s) => s.notes);
+ * vault never shows the first one's to-dos. With `wanted` false nothing is read
+ * or watched: for a block that asks for pages, or is scrolled far away. */
+export function useTaskList(wanted = true): ListedTask[] | null {
+  const notes = useWorkspace((s) => (wanted ? s.notes : null));
   useEffect(() => {
+    if (!wanted) return;
     openLists++;
     return () => {
       if (--openLists === 0) pages = [];
     };
-  }, []);
+  }, [wanted]);
   useEffect(() => {
+    if (!notes) return;
     readers++;
     if (notes !== askedFor) {
       askedFor = notes;
@@ -168,7 +171,7 @@ export function useTaskList(): ListedTask[] | null {
       askedFor = null;
     };
   }, [notes]);
-  return useTaskRows((s) => s.rows);
+  return useTaskRows((s) => (wanted ? s.rows : null));
 }
 
 /** Open to-dos first: overdue, then by day (undated last), then by page and line. */

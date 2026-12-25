@@ -1,6 +1,6 @@
-// The keyboard on the hub's cards or rows: the arrows, Home, End and Page keys
-// move between them (one tab stop for the whole list), Enter opens the
-// overview, Shift+Enter the project page, P pins, the menu key opens the
+// The keyboard on the hub's cards: the arrows, Home, End and Page keys
+// move between them (one tab stop for the whole list), Enter opens
+// the project (Shift+Enter too), P pins, the menu key opens the
 // menu, and Alt with an arrow moves the project in the order it is kept in.
 
 import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
@@ -21,11 +21,9 @@ export interface NavActions {
 interface Options {
   /** The projects in the order they are shown. */
   order: readonly string[];
-  /** Cards to a row now (1 for the list), and the rows a Page key skips. */
+  /** Cards to a row now, and the rows a Page key skips. */
   columns(): number;
   rows: number;
-  /** Draws and scrolls to the item at an index, for a list that draws only some of its items. */
-  reveal?(index: number): void;
   actions: NavActions;
 }
 
@@ -36,7 +34,7 @@ function cardOf(root: HTMLElement | null, folder: string): HTMLElement | null {
   return [...(root?.querySelectorAll<HTMLElement>("[data-card]") ?? [])].find((el) => el.dataset.card === folder) ?? null;
 }
 
-export function useCardNav({ order, columns, rows, reveal, actions }: Options) {
+export function useCardNav({ order, columns, rows, actions }: Options) {
   const root = useRef<HTMLUListElement>(null);
   const [asked, setActive] = useState<string | null>(null);
   /** The project whose card takes the focus once it is drawn. */
@@ -55,7 +53,6 @@ export function useCardNav({ order, columns, rows, reveal, actions }: Options) {
   const focusCard = (folder: string) => {
     const index = order.indexOf(folder);
     if (index < 0) return;
-    reveal?.(index);
     want.current = folder;
     setActive(folder);
     // Drawn already: no render is coming to run the effect.

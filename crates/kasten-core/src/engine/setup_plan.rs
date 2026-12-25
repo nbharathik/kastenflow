@@ -13,6 +13,7 @@ use super::kits::with_ids;
 use super::setup_saved::{Loaded, load};
 use super::setups::{Manifest, SetupPlan, SetupTarget, VAULT};
 use crate::atomic::write_atomic;
+use crate::diagrams::{EXT, SIDECAR_EXT};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, read_map, set_key, split, still_readable};
 use crate::ops::eol_of;
@@ -20,6 +21,9 @@ use crate::props::{props_of, set_props};
 use crate::slug::slugify;
 use crate::time::Instant;
 use crate::vault::Vault;
+
+/// What a file of a setup may end in.
+pub(super) const EXTS: [&str; 6] = [".md", ".yaml", ".canvas", ".deck", EXT, SIDECAR_EXT];
 
 /// What a plan works out: where things go and what is already there.
 pub(super) struct Planned {
@@ -173,8 +177,12 @@ pub(super) fn plan_setup(vault: &Vault, id: &str, target: &SetupTarget) -> Resul
             Some(vault_file) => vault_file.to_owned(),
             None => format!("projects/{folder}/{rel}"),
         };
-        let file = vault.file_of(&path, &[".md", ".yaml", ".canvas", ".deck"])?;
-        exists.push(fs::symlink_metadata(&file).is_ok());
+        let there = |path: &str| -> Result<bool> {
+            Ok(fs::symlink_metadata(vault.file_of(path, &EXTS)?).is_ok())
+        };
+        // A diagram's picture belongs to its source: one is not put beside another's.
+        let source = path.strip_suffix(".svg").filter(|s| s.ends_with(EXT));
+        exists.push(there(&path)? || source.is_some_and(|s| there(s).unwrap_or(true)));
         files.push((path, raw));
     }
     let add = manifest
@@ -194,7 +202,8 @@ pub(super) fn plan_setup(vault: &Vault, id: &str, target: &SetupTarget) -> Resul
     })
 }
 
-/// A setup file's text with its placeholders filled.
+/// A setup file's text with its placeholders filled. A diagram has none: its
+/// picture carries the hash of its source, so both stay as they are.
 pub(super) fn fill(
     raw: &str,
     path: &str,
@@ -202,6 +211,9 @@ pub(super) fn fill(
     ids: &mut HashMap<String, String>,
     now: Instant,
 ) -> String {
+    if path.ends_with(EXT) || path.ends_with(SIDECAR_EXT) {
+        return raw.to_owned();
+    }
     let json = path.ends_with(".deck") || path.ends_with(".canvas");
     let project = if json {
         for_json(&planned.title)

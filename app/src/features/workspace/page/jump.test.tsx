@@ -2,13 +2,14 @@
 // found, which the find bar marks.
 
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
 import { searchedWords, usePageJump } from "./jump";
 import { NotePage } from "./NotePage";
 import { pageLinks } from "./page-links";
+import { pageParts } from "./page-parts";
 
 const PATH = "library/trip.md";
 const BODY = "Intro line.\n\n## Packing\n\nBring the tent.\n\n## Route\n\nTake the coast road past the lighthouse.\n";
@@ -25,6 +26,8 @@ async function open(jump: { heading?: string; find?: string[] }) {
   return editor;
 }
 
+// The panel, the find bar and their like are at hand, as in a window that has been at rest.
+beforeAll(pageParts);
 beforeEach(() => {
   localStorage.clear();
   vault = new MemoryVault({ [PATH]: `---\ntitle: Trip\n---\n${BODY}` });

@@ -28,30 +28,32 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
   const [picked, setPicked] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(false);
   const texts = useRef(new Map<string, string | null>());
-  const loaded = versions !== null;
+  // Counts the restores: each is a version of its own, and shows without the pause.
+  const [restores, setRestores] = useState(0);
+  const read = useRef(-1);
 
   useEffect(() => {
     let live = true;
-    // At once when the tab opens; after a pause while the page is being edited.
+    // At once when the tab opens and after a restore; after a pause while the page is being edited.
     const timer = setTimeout(
       () => {
         client.history(note.path, LIMIT).then(
           (found) => {
             if (!live) return;
+            read.current = restores;
             setVersions(found);
             setError(null);
           },
           (err: unknown) => live && setError(errorText(err)),
         );
       },
-      loaded ? 1000 : 0,
+      read.current === restores ? 1000 : 0,
     );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-    // `loaded` only picks the delay; it is no reason to fetch again.
-  }, [client, note.path, note.modified, status]);
+  }, [client, note.path, note.modified, status, restores]);
 
   const index = versions ? Math.max(0, versions.findIndex((v) => v.id === picked)) : 0;
   const selected = useRef<HTMLLIElement | null>(null);
@@ -130,6 +132,10 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
         texts={texts.current}
         showChanges={showChanges}
         onShowChanges={setShowChanges}
+        onRestored={() => {
+          setPicked(null);
+          setRestores((n) => n + 1);
+        }}
         page={page}
       />
     </div>

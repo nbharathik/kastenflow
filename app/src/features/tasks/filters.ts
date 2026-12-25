@@ -5,6 +5,7 @@ import { isDay, longDay } from "../../lib/dates";
 import { daySpan, dayWordOf, inSpan, type DayWord } from "../../lib/day-words";
 import { lineIcon } from "../../ui/glyph";
 import { STATUS_NAMES, type Status } from "../../ui/StatusMark";
+import { listedDone, type ListedTask } from "../dashboard/task-rows";
 import { isOver, type TaskEntry } from "./entries";
 
 export { whereOf } from "./entries";
@@ -70,6 +71,18 @@ export function filterTasks(entries: readonly TaskEntry[], tab: TaskTab, filter:
     if (words.length === 0) return true;
     const hay = `${entry.name} ${entry.due ?? ""} ${entry.page}`.toLowerCase();
     return words.every((w) => hay.includes(w));
+  });
+}
+
+/** To-dos of pages alone, for a list that asks for them by state and day: those done a moment ago keep their place, as in the view. */
+export function filterRows(rows: readonly ListedTask[], status: StatusFilter | "done", due: DueFilter, today: string, weekStart = 1): ListedTask[] {
+  const span = due === "any" || due === "none" ? null : daySpan(due, today, weekStart);
+  return rows.filter((row) => {
+    const done = listedDone(row);
+    if (status !== "all" && done !== (status === "done")) return false;
+    if (due === "none") return !row.due;
+    // What is done is not overdue.
+    return !span || (row.due !== null && inSpan(row.due, span) && !(due === "overdue" && done));
   });
 }
 

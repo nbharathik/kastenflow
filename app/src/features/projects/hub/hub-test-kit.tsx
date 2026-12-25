@@ -10,6 +10,7 @@ import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
+import type { HubLayout } from "./hub-model";
 import { DEFAULT_HUB, useHubPrefs } from "./hub-prefs";
 import { ProjectsHub } from "./ProjectsHub";
 import { projectNote } from "./test-support";
@@ -30,9 +31,10 @@ export interface Fake {
   notes: NoteMeta[];
 }
 
-/** Puts the stores back to a clean start and gives the workspace a fake client for `list`. */
-export function setup(list: ProjectSummary[], extra: Record<string, unknown> = {}): Fake {
+/** Puts the stores back to a clean start and gives the workspace a fake client for `list`. The gallery was chosen before, unless `layout` is null (nothing saved). */
+export function setup(list: ProjectSummary[], extra: Record<string, unknown> = {}, layout: HubLayout | null = "gallery"): Fake {
   localStorage.clear();
+  if (layout) localStorage.setItem("kasten.projects-hub", JSON.stringify({ "test-vault": { layout } }));
   useHubPrefs.setState({ vault: "", prefs: DEFAULT_HUB });
   usePrefs.setState({ pinnedProjects: [], projectOrder: [], tabSets: [], newTabs: false, pageLinksOpen: "here" });
   const notes = list.map((s) => projectNote(s.folder, s.title, { props: propsOf(s) }));
@@ -60,6 +62,7 @@ export function setup(list: ProjectSummary[], extra: Record<string, unknown> = {
     }),
     create: vi.fn(async (draft: { title: string; kind: string; project?: string }) => fileOf(projectNote(draft.project ?? "new", draft.title, { path: `projects/${draft.project ?? "new"}/pages/${draft.title}.md`, kind: draft.kind as NoteMeta["kind"] }))),
     listSetups: vi.fn(async () => []),
+    projectContents: vi.fn(async () => ({ pages: 0, boards: 0, decks: 0, diagrams: 0, files: 0 })),
     ...extra,
   } as unknown as Fake["client"];
   useWorkspace.setState({ client: client as unknown as VaultClient, ready: true, notes, ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
@@ -69,12 +72,12 @@ export function setup(list: ProjectSummary[], extra: Record<string, unknown> = {
 /** Draws the hub and waits for its first answer. */
 export async function mountHub(name: "Project gallery" | "Project list" = "Project gallery"): Promise<void> {
   render(<ProjectsHub />);
-  await screen.findByRole("list", { name });
+  await screen.findByRole(name === "Project list" ? "grid" : "list", { name });
 }
 
-/** The card or row of a project. */
+/** The card of a project. */
 export const cardOf = (title: string): HTMLElement => screen.getByRole("button", { name: `Open ${title}` }).closest("li")!;
-/** The titles shown, in order. */
+/** The titles of the cards shown, in order. */
 export const titles = (): string[] => screen.getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label")!.slice("Open ".length));
 
 /** Opens the filter button's menu. */
@@ -89,3 +92,9 @@ export function filterBy(filter: string, choice: string | RegExp): void {
 }
 /** Turns the archive on or off, which is a switch in the menu. */
 export const switchArchived = (): void => void fireEvent.click(within(openFilters()).getByRole("menuitemcheckbox", { name: /^Archived/ }));
+
+/** The list, its rows (not the headers of its groups) and their titles, in order. */
+export const theList = (): HTMLElement => screen.getByRole("grid", { name: "Project list" });
+export const rows = (): HTMLElement[] => [...theList().querySelectorAll<HTMLElement>(".ui-row")];
+export const rowTitles = (): string[] => rows().map((row) => row.querySelector(".ui-row-title")!.textContent!);
+export const rowOf = (title: string): HTMLElement => rows()[rowTitles().indexOf(title)]!;

@@ -4,8 +4,9 @@ import { firstVisible } from "../visible-dom";
 const EVERY_MS = 60;
 const WAIT_MS = 20_000;
 
-/** Puts the caret in the page called `title` that is about to open in the pane in use, once it is there. A person who presses or clicks anything meanwhile stays where they are. */
-export function focusPageSoon(title: string): void {
+/** Puts the caret in the page called `title` that is about to open in the pane in use, once it is there: in its text, or in its title with
+ * the words picked, to be written over. A person who presses or clicks anything meanwhile stays where they are. */
+export function focusPageSoon(title: string, part: "text" | "title" = "text"): void {
   const until = performance.now() + WAIT_MS;
   const went = new AbortController();
   for (const kind of ["keydown", "pointerdown"]) window.addEventListener(kind, () => went.abort(), { capture: true, signal: went.signal });
@@ -17,7 +18,9 @@ export function focusPageSoon(title: string): void {
     const shown = pane?.querySelector<HTMLTextAreaElement>(".kasten-page-title")?.value === title;
     const text = shown ? pane?.querySelector<HTMLElement>(".ProseMirror[contenteditable='true']") : null;
     if (text) {
-      text.focus({ preventScroll: true });
+      const field = part === "title" ? pane?.querySelector<HTMLTextAreaElement>(".kasten-page-title") : null;
+      (field ?? text).focus({ preventScroll: true });
+      field?.select();
       went.abort();
     } else setTimeout(look, EVERY_MS);
   };

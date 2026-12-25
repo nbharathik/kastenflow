@@ -9,6 +9,7 @@ use slides_core::{Effect, FxKind, FxStart, MotionDirection, Slide, StepFx, StepS
 
 use crate::color::Color;
 use crate::cx::Cx;
+use crate::film;
 use crate::steps::clicks_of;
 use crate::xml::Xml;
 
@@ -27,10 +28,10 @@ struct Event {
 }
 
 /// A counter for the numbers `p:cTn` is given.
-struct Counter(u32);
+pub struct Counter(u32);
 
 impl Counter {
-    fn next(&mut self) -> u32 {
+    pub fn next(&mut self) -> u32 {
         self.0 += 1;
         self.0
     }
@@ -313,16 +314,25 @@ fn click(cx: &mut Cx, n: &mut Counter, evs: &[Event], width: f64, height: f64) -
     )
 }
 
-/// Writes the slide's `p:timing`; nothing for a slide with no steps.
+/// Writes the slide's `p:timing`: its clicks, and the films on it; nothing for a slide with neither.
 pub fn write(x: &mut Xml, cx: &mut Cx, slide: &Slide) {
-    let clicks = clicks_of(slide);
-    if clicks == 0 {
+    write_clicks(x, cx, slide, clicks_of(slide));
+}
+
+/// Writes only what starts the films of a page, whose steps are pages of their own.
+pub fn write_films(x: &mut Xml, cx: &mut Cx, slide: &Slide) {
+    write_clicks(x, cx, slide, 0);
+}
+
+fn write_clicks(x: &mut Xml, cx: &mut Cx, slide: &Slide, clicks: u32) {
+    let films = std::mem::take(&mut cx.films);
+    if clicks == 0 && films.is_empty() {
         return;
     }
     let (width, height) = (cx.deck.size.w.max(1.0), cx.deck.size.h.max(1.0));
     let mut n = Counter(2);
     let mut told = false;
-    let mut sequence = String::new();
+    let mut sequence = film::with_page(&mut n, &films);
     for k in 1..=clicks {
         let evs = events(cx, slide, k, &mut told);
         if !evs.is_empty() {
@@ -332,15 +342,17 @@ pub fn write(x: &mut Xml, cx: &mut Cx, slide: &Slide) {
     if told {
         cx.warn("dimmed and highlighted steps are not animated in the file; the element stays as it is styled");
     }
+    sequence.push_str(&film::with_click(&mut n, &films));
     if sequence.is_empty() {
         return;
     }
-    x.verbatim(&timing_markup(&sequence));
+    let films = film::nodes(&mut n, &films);
+    x.verbatim(&timing_markup(&sequence, &films));
 }
 
-fn timing_markup(sequence: &str) -> String {
+fn timing_markup(sequence: &str, films: &str) -> String {
     format!(
-        r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{sequence}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"#
+        r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{sequence}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>{films}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"#
     )
 }
 

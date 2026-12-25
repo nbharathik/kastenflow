@@ -9,7 +9,7 @@ import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
 import { useTrashRequest } from "../trash/request";
-import { cardOf, filterBy, mountHub, setup, titles } from "./hub-test-kit";
+import { cardOf, filterBy, mountHub, rowOf, rowTitles, setup, theList, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
 
 // As once the window has rested a moment.
@@ -117,12 +117,15 @@ describe("the card's menu", () => {
     expect(client.create).toHaveBeenCalledWith(expect.objectContaining({ kind: "page", title: "Update 2026-10-11", project: "photos", template: "project-update", date: "2026-10-11" }));
   });
 
-  it("opens the overview in a tab", async () => {
+  it("opens the project in a tab, and has its overview", async () => {
     setup([photos]);
     await mountHub();
     open("Photo organiser");
     fireEvent.click(screen.getByRole("menuitem", { name: /^Open in new tab/ }));
-    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "overview"]);
+    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "page"]);
+    open("Photo organiser");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
+    expect(useWorkspace.getState().place.view).toBe("overview");
   });
 
   it("offers to resume the tabs saved for the project, and for no other", async () => {
@@ -190,16 +193,16 @@ describe("the keyboard", () => {
     expect(document.activeElement).toBe(card("Garden"));
   });
 
-  it("opens the overview on Enter, the project page on Shift+Enter, a tab on Ctrl+Enter", async () => {
+  it("opens the project on Enter and on Shift+Enter, a tab on Ctrl+Enter", async () => {
     setup([photos]);
     await mountHub();
     card("Photo organiser").focus();
     fireEvent.keyDown(card("Photo organiser"), { key: "Enter", ctrlKey: true });
-    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "overview"]);
+    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "page"]);
     fireEvent.keyDown(card("Photo organiser"), { key: "Enter", shiftKey: true });
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/photos/_project.md" });
     fireEvent.keyDown(card("Photo organiser"), { key: "Enter" });
-    expect(useWorkspace.getState().place).toEqual({ view: "overview", path: "projects/photos/_project.md" });
+    expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/photos/_project.md" });
   });
 
   it("pins on P, and keeps the focus on the card as it moves", async () => {
@@ -263,19 +266,16 @@ describe("a long list", () => {
     setup(many(200));
     await mountHub();
     fireEvent.click(screen.getByRole("button", { name: "List" }));
-    await screen.findByRole("list", { name: "Project list" });
-    expect(titles().length).toBeLessThan(40);
-    expect(titles()[0]).toBe("Project 001");
-    const first = screen.getByRole("button", { name: "Open Project 001" });
-    first.focus();
+    await screen.findByRole("grid", { name: "Project list" });
+    expect(rowTitles().length).toBeLessThan(60);
+    expect(rowTitles()[0]).toBe("Project 001");
+    act(() => theList().focus());
     act(() => {
-      fireEvent.keyDown(first, { key: "End" });
+      fireEvent.keyDown(theList(), { key: "End" });
     });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open Project 200" })));
-    expect(titles().length).toBeLessThan(60);
-    expect(titles().at(-1)).toBe("Project 200");
-    // The rows not drawn are blank space, so the list is as tall as 200 rows.
-    expect(screen.getByRole("list", { name: "Project list" }).style.paddingTop).not.toBe("0px");
+    await waitFor(() => expect(rowTitles().at(-1)).toBe("Project 200"));
+    expect(rowOf("Project 200").dataset.current).toBe("");
+    expect(rowTitles().length).toBeLessThan(80);
   });
 
   it("sorts 200 projects by recent activity without drawing them twice", async () => {

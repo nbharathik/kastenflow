@@ -98,6 +98,7 @@ mod underway;
 mod vault;
 pub mod vectors;
 pub mod watch;
+pub mod widget;
 
 pub use aside::keep_aside;
 pub use config::Config;
@@ -117,7 +118,7 @@ pub use engine::{
 };
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
-    setups,
+    SetupThing, setups,
 };
 pub use engine::{DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange};
 pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};

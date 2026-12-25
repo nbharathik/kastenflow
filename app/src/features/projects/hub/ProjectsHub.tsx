@@ -1,36 +1,43 @@
-// Projects: every project at a glance, as a gallery of cards or a compact
-// list. Each shows its status and health, how its to-dos are going, what to do
-// next and when it last changed. Search, filter, sort, pin, re-status and archive from here, and start a
-// new project from a setup. The data is one read of the project summaries,
-// read again when the vault's notes, boards or decks change.
+// Projects: every project at a glance, as a list in groups or a gallery of
+// cards. Each says how it is going, what comes next, how far it is and when it
+// is due. Search, filter, sort, pin, re-status and archive from here, and start
+// a new project by typing its name. The data is one read of the project
+// summaries, read again when the vault's notes, boards or decks change.
 
 import "../state/state.css";
 import "./hub.css";
 import "./cards.css";
 
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/shallow";
 
 import { freeKey, inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Segmented, type Choice } from "../../../ui/Segmented";
 import { ViewFrame } from "../../../ui/ViewFrame";
+import { Loading } from "../../../ui/Wait";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
+import { moveProject } from "../../workspace/project-actions";
 import { useWorkspace } from "../../workspace/store";
+import { noteAt } from "../../workspace/tree";
 import { NextActionDialog } from "../../review-screens/project/NextActionDialog";
 import { refOfSummary, type ProjectRef } from "../../review-screens/project/refs";
 import { setUpSkills } from "../skills/setup-skills";
 import { cardMenu } from "./card-menu";
 import type { CardActions } from "./CardParts";
-import { Collection, Skeleton } from "./Collection";
+import { Gallery, Skeleton } from "./Collection";
 import { HubBar } from "./HubBar";
 import { HubEmpty, type EmptyKind } from "./HubEmpty";
-import { canShift, openOverviewOf, openPageOf, shiftProject, togglePin } from "./hub-actions";
-import { filterProjects, hubStats, sortProjects, statusCounts, type Focus, type HubLayout } from "./hub-model";
+import { HubList } from "./HubList";
+import { canShift, openPageOf, shiftProject, togglePin } from "./hub-actions";
+import { dueOf, groupProjects, landing, neighbour } from "./hub-groups";
+import { filterProjects, hubStats, sortProjects, statusCounts, type Focus, type HubLayout, type HubStats } from "./hub-model";
 import { hubFilters, type HubFilters } from "./hub-filters";
 import { useHubPrefs } from "./hub-prefs";
-import { NewProject } from "./NewProject";
+import { NewProjectRow } from "./NewProjectRow";
+import { StatStrip } from "./StatStrip";
 import type { NavActions } from "./use-card-nav";
 import { useSummaries } from "./use-summaries";
 
@@ -38,6 +45,9 @@ const LAYOUTS: readonly Choice<HubLayout>[] = [
   { value: "gallery", label: "Gallery", icon: "gallery" },
   { value: "list", label: "List", icon: "list" },
 ];
+
+/** Among the archived projects nothing needs a look. */
+const NO_STATS: HubStats = { active: 0, overdue: 0, projectsOverdue: 0, reviews: 0, stale: 0 };
 
 interface MenuAt {
   s: ProjectSummary;
@@ -59,6 +69,7 @@ export function ProjectsHub() {
     setSettingUp(true);
     void setUpSkills().finally(() => setSettingUp(false));
   };
+  /** A new project is being named, in the first row. */
   const [naming, setNaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   /** The project whose next action is being picked. */
@@ -75,10 +86,15 @@ export function ProjectsHub() {
   const choose = useHubPrefs.getState().set;
 
   const all = useMemo(() => list ?? [], [list]);
-  const shown = useMemo(
-    () => sortProjects(filterProjects(all, { status: prefs.status, archived, focus, text: searched }, now), prefs.sort, { projectOrder, pinnedProjects }),
-    [all, now, prefs.status, archived, focus, searched, prefs.sort, projectOrder, pinnedProjects],
+  const asList = prefs.layout === "list";
+  const pick = useCallback(
+    (away: boolean) => sortProjects(filterProjects(all, { status: prefs.status, archived: away, focus, text: searched }, now), prefs.sort, { projectOrder, pinnedProjects }),
+    [all, now, prefs.status, focus, searched, prefs.sort, projectOrder, pinnedProjects],
   );
+  const shown = useMemo(() => pick(archived), [pick, archived]);
+  const groups = useMemo(() => (asList ? groupProjects(shown, archived ? [] : pick(true), archived) : []), [asList, shown, archived, pick]);
+  const days = useWorkspace(useShallow((s) => all.map((p) => dueOf(noteAt(s.notes, p.path)?.props))));
+  const dues = useMemo(() => new Map(all.flatMap((p, i) => (days[i] ? [[p.folder, days[i]] as const] : []))), [all, days]);
   const stats = useMemo(() => hubStats(all, now), [all, now]);
   const counts = useMemo(() => statusCounts(all, archived), [all, archived]);
   const archivedCount = useMemo(() => all.filter((s) => s.archived).length, [all]);
@@ -87,13 +103,15 @@ export function ProjectsHub() {
   /** The order can be changed by hand when the list is whole and in that order. */
   const reorderable = prefs.sort === "manual" && prefs.status === "all" && !archived && focus === null && searched.trim() === "";
 
-  // "/" goes to the search field from anywhere in the window that is not a field.
+  // "/" goes to the search field and C (or N) names a new project, from anywhere in the window that is not a field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !freeKey(event)) return;
+      const makes = !event.shiftKey && /^[cn]$/i.test(event.key) && usePrefs.getState().singleKeys;
       // With several panes, only the one that has the focus answers; behind a dialog, none does.
-      if (modalOpen() || !inFocusedPane(root.current)) return;
+      if ((event.key !== "/" && !makes) || modalOpen() || !inFocusedPane(root.current)) return;
       event.preventDefault();
+      if (makes) return setNaming(true);
       field.current?.focus();
       field.current?.select();
     };
@@ -115,7 +133,7 @@ export function ProjectsHub() {
   const navActions: NavActions = {
     open: (folder, how) => {
       const s = byFolder(folder);
-      if (s) openOverviewOf(s, how);
+      if (s) openPageOf(s, how);
     },
     page: (folder, how) => {
       const s = byFolder(folder);
@@ -129,21 +147,36 @@ export function ProjectsHub() {
     shift: (folder, step) => reorderable && shiftProject(folders, folders.indexOf(folder), step),
   };
 
-  const change = ({ status, ...rest }: Partial<HubFilters>) => {
+  const change = ({ status, archived }: Partial<HubFilters>) => {
     if (status !== undefined) choose({ status });
-    if (rest.focus !== undefined) setFocus(rest.focus);
-    if (rest.archived !== undefined) setArchived(rest.archived);
+    if (archived !== undefined) setArchived(archived);
   };
-  const filters = hubFilters({ status: prefs.status, focus, archived }, change, { status: counts, stats, archived: archivedCount });
-  const on = filters.filter((f) => f.value !== null).length;
+  const filters = hubFilters({ status: prefs.status, archived }, change, { status: counts, archived: archivedCount });
+  const on = filters.filter((f) => f.value !== null).length + (focus === null ? 0 : 1);
   const narrowed = on > 0 || text.trim() !== "";
-  const clearFilters = () => change({ status: "all", focus: null, archived: false });
+  const clearFilters = () => {
+    change({ status: "all", archived: false });
+    setFocus(null);
+  };
   const clear = () => {
     setText("");
     clearFilters();
   };
   const layouts = useMemo(() => <Segmented label="Layout" value={prefs.layout} choices={LAYOUTS} onChange={(layout) => choose({ layout })} iconsOnly />, [prefs.layout, choose]);
-  const kind: EmptyKind | null = error !== null && list === null ? "error" : list === null ? null : all.length === 0 ? "none" : shown.length > 0 ? null : archived && archivedCount === 0 ? "archived" : "matches";
+  const kind: EmptyKind | null = error !== null && list === null ? "error" : list === null ? null : all.length === 0 ? "none" : shown.length > 0 || groups.length > 0 ? null : archived && archivedCount === 0 ? "archived" : "matches";
+
+  /** The project `s` may change places with, one step earlier or later. */
+  const besides = (s: ProjectSummary, step: -1 | 1): string | null => {
+    if (!reorderable) return null;
+    if (asList) return neighbour(groups, pinned, s.folder, step);
+    const at = folders.indexOf(s.folder);
+    return canShift(folders, at, step) ? folders[at + step]! : null;
+  };
+  const shift = (s: ProjectSummary, step: -1 | 1) => {
+    const other = besides(s, step);
+    const at = folders.indexOf(s.folder);
+    if (other) moveProject(folders, at, landing(folders, at, other, step === 1));
+  };
 
   return (
     <ViewFrame
@@ -165,12 +198,23 @@ export function ProjectsHub() {
             onClearFilters={clearFilters}
             sort={prefs.sort}
             onSort={(sort) => choose({ sort })}
-            onDown={() => root.current?.querySelector<HTMLElement>("[data-card]")?.focus()}
+            onDown={() => root.current?.querySelector<HTMLElement>("[data-card], [data-list-keys]")?.focus()}
             shown={narrowed ? `${shown.length} of ${archived ? all.length : counts.all}` : undefined}
-          />
+          >
+            <StatStrip stats={archived ? NO_STATS : stats} focus={focus} onFocus={setFocus} />
+          </HubBar>
         )}
-        {list === null && error === null && <Skeleton />}
-        {kind && (
+        {naming && <NewProjectRow onClose={() => setNaming(false)} />}
+        {list === null &&
+          error === null &&
+          (asList ? (
+            <Loading when label="Loading the projects" shape="list">
+              {null}
+            </Loading>
+          ) : (
+            <Skeleton />
+          ))}
+        {kind && !(kind === "none" && naming) && (
           <HubEmpty
             kind={kind}
             error={error}
@@ -181,10 +225,15 @@ export function ProjectsHub() {
             onRetry={reload}
           />
         )}
-        {kind === null && list !== null && <Collection shown={shown} layout={prefs.layout} now={now} pinned={pinned} cardActions={cardActions} navActions={navActions} />}
+        {kind === null &&
+          list !== null &&
+          (asList ? (
+            <HubList groups={groups} order={reorderable ? folders : null} now={now} pinned={pinned} dues={dues} actions={cardActions} still={text !== ""} />
+          ) : (
+            <Gallery shown={shown} now={now} pinned={pinned} cardActions={cardActions} navActions={navActions} />
+          ))}
       </div>
 
-      {naming && <NewProject onClose={() => setNaming(false)} />}
       {pinning && <NextActionDialog project={pinning} onClose={() => setPinning(null)} />}
       {menu && (
         <PointMenu
@@ -196,9 +245,10 @@ export function ProjectsHub() {
           items={cardMenu({
             s: menu.s,
             pinned: pinned.has(menu.s.folder),
-            earlier: reorderable && canShift(folders, folders.indexOf(menu.s.folder), -1),
-            later: reorderable && canShift(folders, folders.indexOf(menu.s.folder), 1),
-            onShift: (step) => shiftProject(folders, folders.indexOf(menu.s.folder), step),
+            earlier: besides(menu.s, -1) !== null,
+            later: besides(menu.s, 1) !== null,
+            list: asList,
+            onShift: (step) => shift(menu.s, step),
             onNextAction: (s) => setPinning(refOfSummary(s)),
           })}
         />

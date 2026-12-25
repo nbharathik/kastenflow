@@ -260,3 +260,60 @@ fn a_project_that_is_not_there_or_a_folder_that_is_not_one_is_refused() {
         "nothing is made for a project that is not there"
     );
 }
+
+/// Files an import left in the project's own folders, which no page links to.
+const LOOSE: [&str; 4] = [
+    "assets/trip/.meta/spare.png.json",
+    "assets/trip/data/table.json",
+    "assets/trip/spare.png",
+    "sources/trip/unread.pdf",
+];
+
+fn with_loose_files() -> crate::bibliography::support::Fresh {
+    let f = trip();
+    f.put_bytes("assets/trip/spare.png", b"a spare picture");
+    f.put(
+        "assets/trip/.meta/spare.png.json",
+        super::project::CARD_PLAIN,
+    );
+    f.put("assets/trip/data/table.json", "[1]");
+    f.put_bytes("sources/trip/unread.pdf", super::project::PDF);
+    // Another project's, and one whose folder only begins alike.
+    f.put_bytes("assets/other/x.png", b"x");
+    f.put_bytes("assets/trip-2/x.png", b"x");
+    f
+}
+
+#[test]
+fn files_of_the_project_that_nothing_links_to_are_listed_and_go_along() {
+    let f = with_loose_files();
+    let plan = f.k.plan_export(FOLDER).unwrap();
+    let loose: Vec<&str> = plan.unlinked.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(loose, LOOSE);
+    assert!(plan.files.iter().all(|f| !LOOSE.contains(&f.path.as_str())));
+
+    let dest = Dest::new();
+    let done = f.k.export_project(FOLDER, &dest.dir, NOW).unwrap();
+    assert_eq!(done.files, plan.files.len() + LOOSE.len());
+    for path in LOOSE {
+        assert!(dest.path(path).is_file(), "{path}");
+    }
+    assert!(!dest.path("assets/other/x.png").exists());
+    assert!(!dest.path("assets/trip-2/x.png").exists());
+    assert_eq!(done.outside, plan.outside);
+}
+
+#[test]
+fn unlinked_files_left_out_are_said_to_be() {
+    let f = with_loose_files();
+    let dest = Dest::new();
+    let done =
+        f.k.export_project_with(FOLDER, &dest.dir, false, NOW)
+            .unwrap();
+    for path in LOOSE {
+        assert!(!dest.path(path).exists(), "{path}");
+    }
+    let said = "3 files of the project that no page links to were left out";
+    assert!(done.outside.iter().any(|s| s == said), "{:?}", done.outside);
+    assert!(dest.text(MANIFEST_FILE).contains(said));
+}

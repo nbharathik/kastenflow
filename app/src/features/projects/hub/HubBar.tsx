@@ -1,5 +1,5 @@
 // The one quiet row over the projects: the search, the filters behind their
-// button, and the sort. The filters that are on stand under it.
+// button, what needs a look, and the sort. The filters that are on stand under it.
 
 import type { ReactNode, RefObject } from "react";
 
@@ -16,13 +16,15 @@ interface Props {
   onClearFilters(): void;
   sort: SortId;
   onSort(sort: SortId): void;
-  /** Arrow Down in the search field goes to the first card. */
+  /** Arrow Down in the search field goes to the projects. */
   onDown(): void;
   /** How many of them are shown, while something narrows the list. */
   shown?: ReactNode;
+  /** What needs a look, beside the filters. */
+  children?: ReactNode;
 }
 
-export function HubBar({ field, text, onText, filters, onClearFilters, sort, onSort, onDown, shown }: Props) {
+export function HubBar({ field, text, onText, filters, onClearFilters, sort, onSort, onDown, shown, children }: Props) {
   return (
     <div className="kasten-hub-tools">
       <div className="kasten-hub-row-tools">
@@ -45,6 +47,7 @@ export function HubBar({ field, text, onText, filters, onClearFilters, sort, onS
           }}
         />
         <FilterButton filters={filters} />
+        {children}
         <span className="ml-auto">
           <Dropdown quiet label="Sort" value={sort} options={SORTS.map((s) => ({ value: s.id, label: s.label }))} onChange={(value) => onSort(value as SortId)} />
         </span>

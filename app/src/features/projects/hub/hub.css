@@ -1,7 +1,7 @@
-/* The Projects hub: a calm page of cards. An 8px grid, hairline edges, one
+/* The Projects hub: a calm list, or a page of cards. An 8px grid, hairline edges, one
    card look. Nothing moves on hover, and all colour comes from the theme's
    tokens. The cards and rows are in cards.css, the status marks in
-   ../state/state.css and the New project dialog in new-project.css. */
+   ../state/state.css and the setups in new-project.css. */
 
 .kasten-hub {
   container: kasten-hub / inline-size;
@@ -17,6 +17,61 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* What needs a look: quiet words among the filters. */
+.kasten-hub-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.kasten-hub-stat {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+.kasten-hub-stat:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-hub-stat[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.kasten-hub-stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The name of a new project, as the first row. */
+.kasten-hub-naming {
+  display: flex;
+  height: var(--row-list);
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--space-4);
+  margin-top: var(--space-3);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.kasten-hub-naming input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  font-size: var(--text-13);
+  font-weight: 500;
+  outline: none;
+}
+.kasten-hub-naming input::placeholder {
+  color: var(--color-faint);
+  font-weight: 400;
 }
 
 /* The search, the filter button and the sort; under them the filters that are on. */
