@@ -46,6 +46,7 @@ mod batch_rollback;
 mod bibliography;
 mod board_notes;
 pub use board_notes::{MadeNote, Turned};
+pub(crate) use stage::renamed;
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -166,6 +167,7 @@ mod smart_author;
 mod smart_create;
 mod smart_history;
 mod smart_into;
+mod smart_origin;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -375,6 +377,9 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// Automations whose files followed a tag's new name, until the ledger
+    /// takes them (engine/automations.rs).
+    followed: Mutex<Vec<automations::Followed>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -464,6 +469,7 @@ impl Kasten {
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            followed: Mutex::default(),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();

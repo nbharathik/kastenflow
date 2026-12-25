@@ -209,6 +209,21 @@ goal: 8
 
 The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
 
+A form is a widget too, so a page with a form is a page like any other:
+
+````markdown
+```widget
+form
+tag: reading-log
+help: One entry for each book you finish
+ask: author (required)
+ask: status
+body: yes
+```
+````
+
+It is not kept in the tag's YAML, because it is something to open, pin and embed, which only pages are, and a tag can have several. It is not a layout named in the frontmatter, because a version that does not know forms would show an empty page. As it is, KastenFlow 1.2.5 and older, and every other editor, show the lines above as a block of text and leave them alone. The pages it makes are ordinary pages with the tag and its properties; nothing in them says that they came from a form.
+
 ### Columns
 
 Columns are written as HTML comments on lines of their own, so any other Markdown program shows the text in order:
@@ -666,7 +681,7 @@ Look at the week's page and add what I should do next.
 
 **What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
 
-**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. When you rename a tag, the automations that name it follow in the same change, and one that is on stays on. A project is named by its folder, which keeps its name when the project gets another title.
 
 **What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
 
@@ -851,7 +866,7 @@ Notes from another app come in as a project, in one change:
 
 - pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
 - pictures and files in `assets/<name>/`, PDFs in `sources/`;
-- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag and its values in `props`. A number's unit is in the property's name (`budget_eur`), and an e-mail address is a link that begins with `mailto:`;
 - a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
 
 `.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.

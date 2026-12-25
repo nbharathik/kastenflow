@@ -19,7 +19,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "changes"}`;
 
 /** What kind of thing a staged file is, for its heading. */
-export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Board", animation: "Animation" } as const;
+export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Whiteboard", animation: "Animation" } as const;
 
 /** The files that cannot be put together with the vault as it is now. */
 export const staleOf = (view: ChangesView): FileChange[] => view.files.filter((file) => file.stale);
@@ -83,12 +83,11 @@ export async function discardChanges(chat: string): Promise<Done<null>> {
   }
 }
 
-/** Plans the staged steps again on the vault as it is now. */
-export async function recalcChanges(chat: string): Promise<Done<Recalculated>> {
+/** Plans the staged steps again on the vault as it is now; with what the set holds then. */
+export async function recalcChanges(chat: string): Promise<Done<Recalculated & { view: ChangesView }>> {
   try {
     const value = await useChat.getState().ensure().recalcChanges(chat);
-    await loadChanges(chat);
-    return { ok: true, value };
+    return { ok: true, value: { ...value, view: await loadChanges(chat) } };
   } catch (err) {
     return { ok: false, error: message(err) };
   }

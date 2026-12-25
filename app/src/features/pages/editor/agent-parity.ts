@@ -46,6 +46,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   "list-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "gallery-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "calendar-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
+  "chart-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   database: "tool exists: edit_page, set_tag_views; an embed of the tag's view",
   "ask-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
   "continue-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
@@ -79,6 +80,7 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 
 /** The page menu ("Page options"), by the row's label. */
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
+  "Read this page aloud": "UI only: the computer reads the words to the person",
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
   "Opens in": "UI only: where a click opens a page",
   "Pages inside open in": "UI only: where a click opens a page",
@@ -142,6 +144,8 @@ export const PAGE_MENU_PLUGINS: Readonly<Record<string, Parity>> = {
 
 /** The page's palette commands (`workspace/overlays/page-commands.ts`), by id. */
 export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
+  "read-aloud": "UI only: the computer reads the words to the person",
+  "read-page-aloud": "UI only: the computer reads the words to the person",
   "trash-page": "tool exists: trash_note",
   "rename-page": "tool exists: rename_note",
   "page-skill": "UI only: a person chooses which pages their agents follow",
@@ -186,6 +190,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
 export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
+  "Read aloud": "UI only: the computer reads the words to the person",
   "Animate this": "tool exists: animation, edit_page",
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",

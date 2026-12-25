@@ -79,10 +79,10 @@ export function libraryFilters(filters: Filters, change: (patch: Partial<Filters
     dateDef("created", "Created", "calendar", filters.created, (created) => change({ created })),
     {
       id: "no-board",
-      label: "On no board",
+      label: "On no whiteboard",
       icon: "board",
-      value: filters.noBoard ? "On no board" : null,
-      options: [{ value: "on", label: "On no board", detail: waiting }],
+      value: filters.noBoard ? "On no whiteboard" : null,
+      options: [{ value: "on", label: "On no whiteboard", detail: waiting }],
       onPick: () => change({ noBoard: true }),
       onClear: () => change({ noBoard: false }),
     },

@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 
 use super::{Turn, changes_info};
 use crate::chat::budget::{LoopGuard, Meter, Pause};
-use crate::chat::model::{Image, ToolCall, ToolOutput};
+use crate::chat::model::{Image, Message, ToolCall, ToolOutput};
 use crate::chat::plan::{self, PlanItem};
 use crate::chat::summary::{Described, describe};
 use crate::chat::{EventKind, ToolResultInfo, ToolUse};
@@ -136,8 +136,11 @@ impl Turn<'_> {
 
     /// Runs `calls` in order, reads together. Each gets a result. The pause
     /// is the budget that ran out, if one did: the calls after it did not run.
+    /// `messages` is the thread so far. It is saved with the results after each
+    /// call that may write, so a chat the app closes on never does one twice.
     pub(super) async fn run_calls(
         &self,
+        messages: &[Message],
         calls: &[ToolCall],
         meter: &mut Meter,
         watch: &mut LoopGuard,
@@ -204,6 +207,12 @@ impl Turn<'_> {
             for (call, output) in group.iter().zip(results) {
                 watch.saw(call, &output);
                 outputs.push(output);
+            }
+            // The last call's result is saved with the whole step.
+            if !self.reads(call) && end < calls.len() {
+                let mut so_far = messages.to_vec();
+                so_far.push(Message::Results(outputs.clone()));
+                self.checkpoint(&so_far, plan);
             }
             at = end;
         }

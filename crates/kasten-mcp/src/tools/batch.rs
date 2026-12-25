@@ -9,7 +9,7 @@ use kasten_core::{Error, Result};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::lookup::Lookup;
+use super::lookup::{Lookup, Staged, Writes, locked};
 use super::*;
 use crate::params::*;
 use crate::params_pages::EditPageArgs;
@@ -80,13 +80,15 @@ pub(crate) fn batchable_names() -> String {
     BATCHABLE
         .iter()
         .map(|(name, _)| *name)
+        .chain(["animation"])
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 /// The batch as one op: every change built (and its notes looked up) first;
 /// a change that cannot be built refuses the whole batch.
-pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs) -> Result<AgentOp> {
+/// `made` are the changes of its `animation` items, in order (`batch_animations.rs`).
+pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs, made: Vec<AgentOp>) -> Result<AgentOp> {
     let total = a.ops.len();
     if total == 0 {
         return Err(Error::Invalid(
@@ -106,9 +108,16 @@ pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs) -> Result<AgentOp> {
             sent / 1024
         )));
     }
+    let mut made = made.into_iter();
     let mut ops = Vec::with_capacity(total);
     for (index, item) in a.ops.into_iter().enumerate() {
         let place = format!("Change {} of {total} ({})", index + 1, item.tool);
+        if item.tool == "animation"
+            && let Some(op) = made.next()
+        {
+            ops.push(op);
+            continue;
+        }
         let Some((_, build)) = BATCHABLE.iter().find(|(name, _)| *name == item.tool) else {
             return Err(Error::Invalid(format!(
                 "{place} cannot be part of a batch. A batch holds: {}. Nothing in the batch was changed.",
@@ -129,4 +138,28 @@ pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs) -> Result<AgentOp> {
         ops,
         reason: a.reason,
     })
+}
+
+/// Looks everything of the batch up, as a call would, and makes nothing: what is wrong is said before a program is run.
+pub(super) fn looked_up(
+    k: &Kasten,
+    writes: Writes,
+    a: BatchArgs,
+    made: Vec<AgentOp>,
+) -> Result<()> {
+    let op = match writes {
+        Writes::Direct => batch_op(k, a, made)?,
+        Writes::Staged(set) => batch_op(
+            &Staged {
+                kasten: k,
+                set: &locked(set),
+            },
+            a,
+            made,
+        )?,
+    };
+    match op {
+        AgentOp::Batch { ops, .. } => kasten_core::batch::check_shape(&ops),
+        _ => Ok(()),
+    }
 }

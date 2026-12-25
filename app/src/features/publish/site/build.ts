@@ -3,7 +3,7 @@
 // from here.
 
 import { languageOf } from "@kasten-slides/react/language-of";
-import { escapeHtml, pageLanguage, pageToHtml, readPage, type Page, type Picture, type Resolver, type Target } from "@kastenflow/web-viewer/render";
+import { escapeHtml, pageLanguage, pageToHtml, readPage, type Block, type Inline, type Page, type Picture, type Resolver, type Target } from "@kastenflow/web-viewer/render";
 
 import { COVERS, isPictureCover } from "../../pages/page/covers";
 import type { PublishedNow, PublishedPage, PublishSource, SiteFile, SourcePage } from "../types";
@@ -31,8 +31,16 @@ export interface Around {
   /** The pictures and diagrams (`library/flow.drawio`) of the vault, by path. */
   files: string[];
   cite?: Resolver["cite"];
+  /** A chart of a tag that stands in a page: its picture as an SVG and its numbers. Null when that view is no chart. */
+  chart?(tag: string, view: string): Promise<SiteChart | null>;
   /** Makes pictures of drawings; a test puts its own in. */
   draw?: Draw;
+}
+
+export interface SiteChart {
+  name: string;
+  svg: string;
+  numbers: { columns: string[]; rows: string[][] };
 }
 
 export interface SiteBuild {
@@ -136,10 +144,14 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
       return { page, had, tree: readPage(body, places.resolver(page.path, around.cite)), cover: pictureCover(page, places) };
     });
 
+    // A chart in a page goes out as a picture with its numbers under it.
+    const charts = new Map<string, string>();
+    for (const { tree } of read) tree.blocks = await drawCharts(tree.blocks, around, charts);
+
     // Pictures first: only what could be read has a place in a page.
     const wanted = new Set(read.flatMap((r) => [...picturesIn(r.tree), ...(r.cover ? [r.cover] : [])]));
     const loaded = new Map<string, Loaded>();
-    for (const path of wanted) loaded.set(path, await loadPicture(path, source.slug, around.readAsset, draw));
+    for (const path of wanted) loaded.set(path, await loadPicture(path, source.slug, async (at) => (charts.has(at) ? new TextEncoder().encode(charts.get(at)) : around.readAsset(at)), draw));
     const pictureAt = (path: string): SitePicture | null => {
       const found = loaded.get(path);
       return found && !("problem" in found) ? found : null;
@@ -224,6 +236,29 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
       return id ? `${place.address === here ? "" : way}#${id}` : way;
     }
   }
+}
+
+/** The blocks with each chart among them drawn: its picture, and its numbers behind a line that opens. */
+async function drawCharts(list: readonly Block[], around: Around, drawn: Map<string, string>): Promise<Block[]> {
+  const out: Block[] = [];
+  for (const block of list) {
+    if (block.type === "columns") out.push({ ...block, columns: await Promise.all(block.columns.map((column) => drawCharts(column, around, drawn))) });
+    else if (block.type === "quote" || block.type === "callout" || block.type === "toggle") out.push({ ...block, children: await drawCharts(block.children, around, drawn) });
+    else {
+      const chart = block.type === "embed" && block.target.to === "file" && block.target.kind === "database" ? await around.chart?.(block.target.title, block.heading) : null;
+      if (!chart) {
+        out.push(block);
+        continue;
+      }
+      const path = `Chart “${chart.name}”.svg`;
+      drawn.set(path, chart.svg);
+      const words = (text: string): Inline[] => (text ? [{ type: "text", text }] : []);
+      const { columns, rows } = chart.numbers;
+      out.push({ type: "figure", picture: { from: "vault", path }, alt: `Chart: ${chart.name}`, caption: "", scale: 1 });
+      out.push({ type: "toggle", open: false, summary: words("The numbers"), children: [{ type: "table", align: columns.map((_, i) => (i === 0 ? null : "right")), head: columns.map(words), rows: rows.map((row) => row.map(words)) }] } as Block);
+    }
+  }
+  return out;
 }
 
 function headingsOf(page: Page | undefined): Map<string, string> {

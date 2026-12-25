@@ -1,29 +1,28 @@
 # Animations
 
 An animation is a picture that moves and that you can touch: a pendulum you swing, a curve with a slider, a sorting
-that goes one step per click. It is written as a small program, most often by an AI agent, and kept as an ordinary
-picture file. Where the program can run, it is alive. Everywhere else you see its still picture.
+that goes one step per click. You can take a ready one, ask AI for one, or write it yourself. It is a small program kept as an
+ordinary picture file: where the program can run it is alive, and everywhere else you see its still picture.
 
-- [What it is made of](#what-it-is-made-of)
+- [Add one](#add-one)
 - [Use one](#use-one)
 - [Pictures and films](#pictures-and-films)
+- [What it is made of](#what-it-is-made-of)
 - [Write one](#write-one)
 - [What an agent is told](#what-an-agent-is-told)
 - [How it is kept safe](#how-it-is-kept-safe)
 
-## What it is made of
+## Add one
 
-One file in `assets/`, such as `assets/pendulum.animation.svg`. It is a normal SVG picture, so a Markdown editor, GitHub,
-a browser, a phone or PowerPoint shows the still without knowing anything about animations. The program, its inputs and
-its settings are inside the same file as text. [The vault format](vault-format.md#animations) describes it.
+- **In a page**, type `/animation` to choose one that is there already, **Ask AI for an animation** or **Write an animation**
+  in the same menu for a new one. Or select text and choose **Animate this**.
+- **On a slide**, choose **Insert → Media → Animation…**. The window lists the ones in your notes and twenty ready ones, such as
+  a sine wave, a pendulum, the water cycle or a binary search. **Ask AI…** and **Write it myself** are at the top.
 
-A page shows it as a picture:
+![The Animation window with the animations in your notes and the ready ones](screenshots/animation-gallery.webp)
 
-```markdown
-![A pendulum you can swing](assets/pendulum.animation.svg)
-```
-
-A slide shows it as a picture element with that file. An older KastenFlow shows the still in both and loses nothing.
+At the corner of an animation in a page are **Change it with AI**, **Edit the animation**, and a menu with **Edit the code**, **Save as…**, its
+caption and its size.
 
 ## Use one
 
@@ -45,9 +44,10 @@ A program that this computer has not met waits for a click on Play. One that was
 before, starts by itself when its file says so. Out of sight it pauses. A few run at once on a page; the others show
 their still until you click them.
 
-In a page, type `/animation` for one that is there already, or `/ask` and `/write` for a new one, or select text and choose
-**Animate this**. It is a block like any picture: drag it, put it into a column, pull its right edge for the width, give it a caption. The
-handle or the edge picks it, Enter goes into it, Escape comes back. It lives in a peek and in an embedded page (`![[Page]]`) as well.
+In a page it is a block like any picture: drag it, put it into a column, pull its right edge for the width. The
+handle or the edge picks it, Enter goes into it, Escape comes back. During a talk the show's own keys play its steps
+([Living animations](presenting.md#living-animations)).
+
 On a whiteboard it plays while its card is picked or pointed at; a double click lets you use what is in it, Escape gives the keys back
 to the board.
 
@@ -67,6 +67,20 @@ Every animation can be made into:
 needs nothing else. Only the web page holds the program and its numbers. A saved picture, a print, a copied page and a picture
 put in a LaTeX document are the still alone, in light colours. A project exported as a bundle holds the whole file and the
 tables and pictures it reads, because a bundle is there to be brought into a vault again.
+
+## What it is made of
+
+One file in `assets/`, such as `assets/pendulum.animation.svg`. It is a normal SVG picture, so a Markdown editor, GitHub,
+a browser, a phone or PowerPoint shows the still without knowing anything about animations. The program, its inputs and
+its settings are inside the same file as text. [The vault format](vault-format.md#animations) describes it.
+
+A page shows it as a picture:
+
+```markdown
+![A pendulum you can swing](assets/pendulum.animation.svg)
+```
+
+A slide shows it as a picture element with that file. An older KastenFlow shows the still in both and loses nothing.
 
 ## Write one
 
@@ -112,15 +126,16 @@ read in a room, words behind a shape or with a line through them, colours that a
 that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
 not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
 
-An agent has one tool for animations in pages, `animation` ([MCP tools](mcp-tools.md#animations)). It writes the program and puts it
+An agent has one tool for animations, `animation` ([MCP tools](mcp-tools.md#animations)). It writes the program and puts it
 under a heading in one change, which one undo takes back, and it is held to the same limits, locks and reviews as every other change. A
 review shows the picture and the code. A program an agent wrote waits for your Allow to run before it is checked and drawn. Until then,
 and while the app is closed, the file has a plain picture that says "Not drawn yet". A file that came from elsewhere is never run for
 an agent.
 
-For a slide an agent uses `place_animation`. A program that does not run is not placed, and the slide and the vault stay as they
-were. KastenFlow has to be open, because its window is what runs the program, and a program an agent wrote waits there for your
-Allow to run. The file and the change to the slide are one step to undo.
+With `batch` an agent makes a whole page with its animations, at most five, in one change and one undo.
+
+On a slide it is the same tool. There a program that does not run is not placed, and the slide and the vault stay as they were.
+KastenFlow has to be open, because its window is what runs the program. The file and the change to the slide are one step to undo.
 
 ## How it is kept safe
 

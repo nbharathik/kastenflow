@@ -182,6 +182,11 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-core/src/automation/ledger.rs",
+                1,
+                "the record of an automation's old run in the app's own data on this computer, past the hundred kept of each and never one that waits or runs; nothing of the vault",
+            ),
+            (
                 "crates/kasten-core/src/engine/guard/copy_apply.rs",
                 1,
                 "a file the person said the agent's moved one takes the place of, whose bytes history holds, under the op's rollback",

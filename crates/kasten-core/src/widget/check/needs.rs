@@ -187,6 +187,31 @@ fn ends(part: &Part, found: &mut Found) {
     }
 }
 
+/// The title is asked anyway, so a form without properties is one too.
+fn form(part: &Part, found: &mut Found) {
+    if part
+        .one("tag")
+        .is_none_or(|tag| tag.trim_start_matches('#').is_empty())
+    {
+        found.add(
+            part.line,
+            "A form needs tag: the tag each new page gets, such as tag: book",
+        );
+    }
+    let mut asked: Vec<String> = Vec::new();
+    for ask in part.all("ask").filter(|a| !a.value.is_empty()) {
+        let key = ask.value.split(" (").next().unwrap_or_default();
+        let key = key.trim().to_lowercase();
+        if asked.contains(&key) {
+            found.add(
+                ask.line,
+                format!("“{}” is asked for twice", short(&ask.value)),
+            );
+        }
+        asked.push(key);
+    }
+}
+
 /// What is missing in a part, or does not go together.
 pub(super) fn needs(part: &Part, found: &mut Found) {
     if info(&part.kind).is_some_and(|i| i.holds_parts()) && part.parts.is_empty() {
@@ -217,6 +242,7 @@ pub(super) fn needs(part: &Part, found: &mut Found) {
         ),
         "slider" | "counter" => ends(part, found),
         "field" => field(part, found),
+        "form" => form(part, found),
         "text" if part.title.is_empty() && part.one("more").is_none() => {
             found.add(part.line, "A text needs words: text: Hello");
         }

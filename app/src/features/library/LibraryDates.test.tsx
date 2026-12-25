@@ -65,17 +65,17 @@ describe("filters behind one button", () => {
     expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const rows = [...screen.getByRole("menu", { name: "Filter" }).querySelectorAll("[data-menu-label]")].map((row) => row.textContent);
-    expect(rows).toEqual(["Type", "Project", "Tag", "Updated", "Created", "On no board", "Not linked"]);
+    expect(rows).toEqual(["Type", "Project", "Tag", "Updated", "Created", "On no whiteboard", "Not linked"]);
   });
 
   it("turn the board switches on and off from the menu, and show them as chips", () => {
-    flip(/^On no board/);
+    flip(/^On no whiteboard/);
     flip(/^Not linked/);
     expect(stored().filters).toMatchObject({ noBoard: true, orphans: true });
     expect(within(screen.getByRole("group", { name: "Filters that are on" })).getByText("Not linked")).toBeTruthy();
     flip(/^Not linked/);
     expect(stored().filters).toMatchObject({ noBoard: true, orphans: false });
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter: On no board" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: On no whiteboard" }));
     expect(stored().filters.noBoard).toBe(false);
   });
 
