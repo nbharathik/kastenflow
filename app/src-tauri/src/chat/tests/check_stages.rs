@@ -51,7 +51,8 @@ fn a_test_that_passes_sent_a_tool_the_encrypted_reasoning_and_the_effort() {
     );
     assert_eq!(asked[1].header("authorization"), Some("Bearer at-1"));
     let sent = asked[2].json();
-    assert_eq!(sent["tools"][0]["name"], "connection_test");
+    let tools = crate::chat::offer::tools(&[]);
+    assert_eq!(sent["tools"].as_array().unwrap().len(), tools.len());
     assert_eq!(sent["include"], json!(["reasoning.encrypted_content"]));
     assert_eq!(sent["reasoning"], json!({"effort": "high"}));
 }

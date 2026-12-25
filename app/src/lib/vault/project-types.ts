@@ -71,7 +71,7 @@ export interface ProjectSummary {
   tasks: TaskCounts;
   /** To-do lines (`- [ ]`) in the project's notes, by their day. */
   checklist: TaskCounts;
-  /** The newest thing in the project, notes, boards and decks alike. */
+  /** The newest thing in the project, notes, boards, decks and diagrams alike. */
   latest: { modified: number; path: string; title: string; kind: string } | null;
   /** The newest note tagged `project-update`; `date` is its `date` property. */
   lastUpdate: { path: string; title: string; date: string | null } | null;
@@ -79,6 +79,7 @@ export interface ProjectSummary {
   notes: number;
   boards: number;
   decks: number;
+  diagrams: number;
 }
 
 /** A way of starting a project: a few pages, a whiteboard, sometimes a deck. */
@@ -105,12 +106,22 @@ export interface SetupPage {
   included: boolean;
 }
 
+/** One whiteboard, deck or diagram of a project that a saved setup could keep. */
+export interface SetupThing {
+  path: string;
+  title: string;
+  kind: "board" | "deck" | "diagram";
+  /** Ticked to start with: directly in the project or in one of its own folders. */
+  included: boolean;
+}
+
 /** What a project has that a setup could keep: the dialog's checklist. */
 export interface SetupSource {
   /** The project's folder under `projects/`. */
   folder: string;
   title: string;
   pages: SetupPage[];
+  things: SetupThing[];
   /** The tags whose schemas (and views) come along. */
   tags: string[];
   /** The names of the default properties that come along. */
@@ -210,9 +221,9 @@ export interface ProjectOps {
   previewSetup(id: string, target: SetupTarget): Promise<SetupPlan>;
   /** Adds a setup's files in one commit that Undo takes back; never replaces a file. */
   applySetup(id: string, target: SetupTarget): Promise<AppliedSetup>;
-  /** What the project has that a setup could keep: its pages (the ones directly under `pages/` ticked), tags and properties. `project` is its folder. */
+  /** What the project has that a setup could keep: its pages (the ones directly under `pages/` ticked), whiteboards, decks, diagrams, tags and properties. `project` is its folder. */
   previewProjectSetup(project: string): Promise<SetupSource>;
-  /** Saves the project as a setup new projects can start from: the pages in `pages` (vault paths), its tags' schemas and default properties, in one commit that Undo takes back. A blank `slug` makes the file name of the title. */
+  /** Saves the project as a setup new projects can start from: the pages, whiteboards, decks and diagrams in `pages` (vault paths), its tags' schemas and default properties, in one commit that Undo takes back. A blank `slug` makes the file name of the title. */
   saveProjectSetup(project: string, title: string, pages: string[], slug?: string): Promise<SavedSetup>;
   /** Gives a saved setup another name. */
   renameSetup(id: string, name: string): Promise<SetupInfo>;

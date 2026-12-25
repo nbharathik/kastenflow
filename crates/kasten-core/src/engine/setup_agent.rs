@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::Kasten;
 use super::boards::project_of;
 use super::setup_saved::yaml_path;
+use super::setup_things::{HELD, kind_of};
 use crate::agent::AgentOp;
 use crate::error::{Error, Result};
 use crate::history::Actor;
@@ -67,11 +68,20 @@ impl Kasten {
             .iter()
             .filter(|path| path.contains("/pages/"))
             .count();
+        let things = saved
+            .written
+            .iter()
+            .filter(|path| {
+                path.strip_suffix(HELD)
+                    .is_some_and(|p| kind_of(p).is_some())
+            })
+            .count();
         Ok(json!({
             "setup": saved.id,
             "name": saved.name,
             "path": yaml_path(&saved.slug),
             "pages": kept,
+            "things": things,
             "written": saved.written,
         }))
     }
@@ -104,6 +114,20 @@ impl Kasten {
             "with no pages".to_owned()
         } else {
             format!("with the pages {}", names.join(", "))
+        };
+        let things: Vec<String> = plan
+            .things
+            .iter()
+            .filter_map(|path| {
+                let kind = kind_of(path)?;
+                let name = path.rsplit('/').next()?.strip_suffix(kind.ext)?;
+                Some(format!("the {} “{name}”", kind.word))
+            })
+            .collect();
+        let with = if things.is_empty() {
+            with
+        } else {
+            format!("{with}, {}", things.join(", "))
         };
         format!(
             "Save the project “{project_name}” as your setup “{}” ({with}, and the tag databases the project uses). New projects can then start from it",

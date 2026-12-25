@@ -28,34 +28,32 @@ pub(super) fn icon_of(page: &NoteMeta) -> String {
     }
 }
 
-pub(super) fn summary_of(pages: usize, tags: usize) -> String {
-    match (pages, tags) {
-        (0, 0) => "A project to start from, kept as it is.".to_owned(),
-        (p, 0) => format!(
-            "{} saved from one of your projects.",
-            plural(p, "page", "pages")
-        ),
-        (0, t) => format!(
-            "{} saved from one of your projects.",
-            plural(t, "tag database", "tag databases")
-        ),
-        (p, t) => format!(
-            "{} and {} saved from one of your projects.",
-            plural(p, "page", "pages"),
-            plural(t, "tag database", "tag databases")
+/// What the setup holds, in a sentence, from how many of each there are.
+pub(super) fn summary_of(counts: &[(usize, &str, &str)]) -> String {
+    let parts: Vec<String> = counts
+        .iter()
+        .filter(|(n, ..)| *n > 0)
+        .map(|(n, one, many)| plural(*n, one, many))
+        .collect();
+    match parts.split_last() {
+        None => "A project to start from, kept as it is.".to_owned(),
+        Some((last, [])) => format!("{last} saved from one of your projects."),
+        Some((last, rest)) => format!(
+            "{} and {last} saved from one of your projects.",
+            rest.join(", ")
         ),
     }
 }
 
-/// The manifest, written so a person can read and change it.
+/// The manifest, written so a person can read and change it. `lists` is what
+/// it keeps, by key (`pages`, `boards`…, `tags`).
 pub(super) fn manifest_text(
     title: &str,
     icon: &str,
     summary: &str,
     home: &str,
     props: &Map<String, Value>,
-    pages: &[String],
-    tags: &[String],
+    lists: &[(&str, &[String])],
 ) -> Result<String> {
     let mut out = format!(
         "name: {}\nicon: {}\nsummary: {}\nhome: {}\n",
@@ -73,10 +71,10 @@ pub(super) fn manifest_text(
         }
         out.push_str(&format!("props: {json}\n"));
     }
-    for (key, list) in [("pages", pages), ("tags", tags)] {
+    for (key, list) in lists {
         if !list.is_empty() {
             out.push_str(&format!("{key}:\n"));
-            for item in list {
+            for item in *list {
                 out.push_str(&format!("  - {}\n", yaml_scalar(item)));
             }
         }
@@ -100,16 +98,32 @@ mod tests {
     }
 
     #[test]
+    fn the_summary_counts_what_there_is() {
+        let of = |p, b, t| {
+            summary_of(&[
+                (p, "page", "pages"),
+                (b, "whiteboard", "whiteboards"),
+                (t, "tag database", "tag databases"),
+            ])
+        };
+        assert_eq!(of(0, 0, 0), "A project to start from, kept as it is.");
+        assert_eq!(of(0, 1, 0), "1 whiteboard saved from one of your projects.");
+        assert_eq!(
+            of(2, 1, 1),
+            "2 pages, 1 whiteboard and 1 tag database saved from one of your projects."
+        );
+    }
+
+    #[test]
     fn the_manifest_lists_what_is_kept_and_refuses_huge_props() {
         let none = Map::new();
         let text = manifest_text(
             "Kit",
             "🗂️",
-            &summary_of(1, 0),
+            &summary_of(&[(1, "page", "pages"), (0, "tag", "tags")]),
             "pages/a.md",
             &none,
-            &["pages/a.md".into()],
-            &[],
+            &[("pages", &["pages/a.md".into()]), ("tags", &[])],
         )
         .unwrap();
         assert!(
@@ -122,6 +136,6 @@ mod tests {
         );
         let mut big = Map::new();
         big.insert("k".into(), Value::String("x".repeat(MAX_PROPS_BYTES)));
-        assert!(manifest_text("Kit", "🗂️", "s", "h", &big, &[], &[]).is_err());
+        assert!(manifest_text("Kit", "🗂️", "s", "h", &big, &[]).is_err());
     }
 }

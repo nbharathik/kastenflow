@@ -87,7 +87,7 @@ describe("Choosing the vault", () => {
     expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents/Notes");
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
     // The recommended kit is picked unless another choice is made.
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Notes/My notes", true, "My notes", "daily-planner");
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Notes/My notes", true, "My notes", "daily-planner"));
   });
 
   it("starts a new vault with the kit picked, or blank, and opens the kit's page after", async () => {
@@ -100,7 +100,7 @@ describe("Choosing the vault", () => {
     fireEvent.click(within(create).getByRole("radio", { name: /Getting Things Done/ }));
     expect(within(create).getByText(/Next actions\./)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd");
+    await waitFor(() => expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd"));
     expect(localStorage.getItem("kasten.first-page")).toBe("library/getting-things-done.md");
   });
 
@@ -112,7 +112,7 @@ describe("Choosing the vault", () => {
     fireEvent.click(await within(create).findByRole("radio", { name: /Blank/ }));
     expect(within(create).getByText(/Just the templates/)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined));
     expect(localStorage.getItem("kasten.first-page")).toBeNull();
   });
 
@@ -142,7 +142,7 @@ describe("Choosing the vault", () => {
     fireEvent.change(folder, { target: { value: "/home/a/Documents/Work" } });
     expect(await within(open).findByText("Work notes", {}, SURVEYED)).toBeTruthy();
     await act(async () => fireEvent.click(within(open).getByRole("button", { name: "Open vault" })));
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Work", false, undefined, undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Work", false, undefined, undefined));
   });
 
   it("warns before a vault goes in a folder a sync app copies", async () => {
@@ -172,6 +172,6 @@ describe("Choosing the vault", () => {
     fireEvent.click(within(failed).getByRole("button", { name: "Show the folder" }));
     expect(api.revealInFolder).toHaveBeenCalledWith();
     await act(async () => fireEvent.click(within(failed).getByRole("button", { name: "Try again" })));
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined));
   });
 });

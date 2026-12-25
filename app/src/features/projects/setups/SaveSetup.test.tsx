@@ -147,6 +147,32 @@ describe("the Save as a setup dialog", () => {
   });
 });
 
+describe("whiteboards, decks and diagrams", () => {
+  it("offers them as ticks, and a new project gets its own with links that lead to them", async () => {
+    const board = await vault.createBoard("Map", "trip");
+    const diagram = await vault.createDiagram("Route", "trip");
+    await vault.saveBody("projects/trip/pages/plan.md", `![[${diagram.split("/").at(-1)}]]\n`, (await vault.read("projects/trip/pages/plan.md")).hash);
+    await open("trip");
+    await within(dialog()).findByRole("checkbox", { name: /^Map/ });
+    expect(box("Map").checked).toBe(true);
+    expect(box("Route").checked).toBe(true);
+    expect(within(dialog()).getByText("2 pages, 1 whiteboard and 1 diagram kept")).toBeTruthy();
+    fireEvent.click(box("Map"));
+    expect(within(dialog()).getByText("2 pages and 1 diagram kept")).toBeTruthy();
+    fireEvent.click(box("Map"));
+    fireEvent.click(save());
+    await waitFor(() => expect(useSaveSetupRequest.getState().request).toBeNull());
+    const mine = (await vault.listSetups()).find((s) => s.saved)!;
+    const name = (path: string) => path.split("/").at(-1)!;
+    expect(mine.files).toEqual([`boards/${name(board)}`, `diagrams/${name(diagram)}`, "pages/packing.md", "pages/plan.md"]);
+    expect(mine.summary).toBe("2 pages, 1 whiteboard, 1 diagram and 1 tag database saved from one of your projects.");
+    const done = await vault.applySetup(mine.id, { kind: "new", title: "Rome" });
+    expect(done.written).toEqual(expect.arrayContaining([`projects/rome/boards/${name(board)}`, `projects/rome/diagrams/${name(diagram)}`]));
+    expect((await vault.read("projects/rome/pages/plan.md")).text).toContain(`![[projects/rome/diagrams/${name(diagram)}]]`);
+    expect((await vault.diagram(`projects/rome/diagrams/${name(diagram)}`)).xml).toBe((await vault.diagram(diagram)).xml);
+  });
+});
+
 describe("asking for the dialog", () => {
   it("is on the project of where the person is, else it asks which", async () => {
     await useWorkspace.getState().connect({ client: vault });
@@ -160,8 +186,8 @@ describe("asking for the dialog", () => {
   });
 
   it("says what comes along in a sentence, and nothing when nothing does", () => {
-    expect(alsoKept({ folder: "a", title: "A", pages: [], tags: ["paper", "task"], props: [] })).toBe("Also kept: the properties and views of #paper, #task.");
-    expect(alsoKept({ folder: "a", title: "A", pages: [], tags: [], props: ["summary", "area"] })).toBe("Also kept: the default properties summary, area.");
-    expect(alsoKept({ folder: "a", title: "A", pages: [], tags: [], props: [] })).toBe("");
+    expect(alsoKept({ tags: ["paper", "task"], props: [] })).toBe("Also kept: the properties and views of #paper, #task.");
+    expect(alsoKept({ tags: [], props: ["summary", "area"] })).toBe("Also kept: the default properties summary, area.");
+    expect(alsoKept({ tags: [], props: [] })).toBe("");
   });
 });
