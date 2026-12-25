@@ -18,7 +18,7 @@ import { putBack, spotOf, takeBackPlaced } from "./placing";
 import { saveRecent } from "./recent";
 import { putMarksBack, setAside } from "./set-aside";
 import { dropStats } from "./note-stats";
-import { flushAllFor, flushOpenPage, reloadOpenPage } from "./page/open-page";
+import { flushAllFor, flushOpenPage, reloadOpenPage, shareSaved } from "./page/open-page";
 import { usePrefs } from "./prefs";
 import type { WorkspaceState } from "./store-types";
 import * as tabs from "./tabs";
@@ -316,6 +316,8 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       set((s) => ({ notes: s.notes.filter((n) => !moved.has(n.path)), recent }));
       get().followMoves(moved);
       upsert(note.meta);
+      // A page open on it shows its new name, whoever gave it; the pane it was typed in has it already.
+      shareSaved(null, note);
       // Pages open on notes whose links the op rewrote show the new text.
       for (const path of relinked) reloadOpenPage(path);
       await get().refresh();

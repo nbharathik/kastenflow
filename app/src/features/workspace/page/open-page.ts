@@ -270,8 +270,9 @@ export function takeIn(note: NoteFile): void {
   }
 }
 
-/** Has the other panes open on a page show what one of them saved, and build on it: to them it is no change from outside the app. */
-export function shareSaved(by: PageSession, note: NoteFile): void {
+/** Has the other panes open on a page show what one of them (`by`, null for something else in the window) saved, and build on it: to them
+ * it is no change from outside the app. */
+export function shareSaved(by: PageSession | null, note: NoteFile): void {
   for (const { session, reload } of [...open]) {
     if (session !== by && session.currentHash !== note.hash && among(session.path, [note.meta.path]) && !session.adopt(note)) reload();
   }
