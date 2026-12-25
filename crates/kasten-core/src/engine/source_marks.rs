@@ -5,7 +5,8 @@
 use std::fs;
 
 use super::bibliography::person_only;
-use super::highlight_cards::quoted;
+use super::highlight_cards::quoted_before;
+use super::source_notes::plain;
 use super::sources::{check_source, read_sidecar, stem};
 use super::{Change, Kasten};
 use crate::companions::HIGHLIGHTS;
@@ -21,9 +22,14 @@ use crate::time::Instant;
 use crate::vault::Vault;
 
 /// `text` with the quotation of `old` saying `new`, when the page still has
-/// exactly the line a highlight card is made with, once.
+/// exactly the line a highlight card is or was made with, once.
 fn requoted(text: &str, old: &str, new: &str) -> Option<String> {
-    let (was, now) = (format!("> {}", quoted(old)), format!("> {}", quoted(new)));
+    let line = |quote: String| format!("> {quote}");
+    requoted_as(text, &line(plain(old)), &line(plain(new)))
+        .or_else(|| requoted_as(text, &line(quoted_before(old)), &line(plain(new))))
+}
+
+fn requoted_as(text: &str, was: &str, now: &str) -> Option<String> {
     let mut at = text.len() - split(text).body.len();
     let mut found = None;
     for line in text[at..].split_inclusive('\n') {

@@ -1,13 +1,10 @@
-// A look or an import under way: what it is doing, how far it is, and Cancel.
+// A look, an import or its undo under way: what it is doing, how far it is, and Cancel.
 // A quick one shows nothing, so the view does not flash.
 
 import { formatCount } from "../../lib/format-count";
 import { Button } from "../../ui/Button";
 import { useAfter } from "../../ui/Wait";
-import { LABELS, canStop, cancel, doing, useImportJob, type Busy } from "./job";
-
-/** Nothing shows for this long. */
-const QUIET_MS = 400;
+import { LABELS, QUIET_MS, canStop, cancel, doing, useImportJob, type Busy } from "./job";
 
 export function ImportWork({ busy }: { busy: Busy }) {
   const job = useImportJob();
