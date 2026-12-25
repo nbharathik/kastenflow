@@ -18,6 +18,7 @@ import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
 import { historyOf, type PageHistory } from "./page-history";
 import { moveSection } from "./sections/reorder";
+import { talkEditorOf, type TalkEditor } from "./talk/api";
 
 export interface PageEditorHandle {
   /** Puts the caret at the start of the page, as Enter in the title does. */
@@ -79,6 +80,8 @@ export interface PageEditorHandle {
   showWords(range: Range, quote: string): boolean;
   /** Paints highlights over the page's words, all of them at once; none clears. */
   paint(list: readonly Painted[]): void;
+  /** The page as a talk: where the caret is in its sections, and what is chosen for their slides. */
+  talk(): TalkEditor;
 }
 
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
@@ -190,5 +193,6 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       return true;
     },
     paint: (list) => setPainted(view(), list),
+    talk: () => talkEditorOf(view().dom)!,
   };
 }
