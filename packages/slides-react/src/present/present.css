@@ -191,6 +191,22 @@
   opacity: 1;
 }
 
+/* The round button of a show that moves on by itself: above the toolbar and the strip of the pens, and gone with the pointer like the arrows. */
+.ks-show .reveal .playback {
+  left: calc(12 * var(--ks-ui));
+  bottom: calc(56 * var(--ks-ui));
+  opacity: 0;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
+}
+
+.ks-show.is-active .reveal .playback {
+  opacity: 1;
+}
+
+.ks-show:has(.ks-ink-tools) .reveal .playback {
+  bottom: calc(96 * var(--ks-ui));
+}
+
 .ks-show .reveal .progress {
   color: #4f8cff;
   background-color: rgb(128 128 128 / 0.25);
@@ -213,7 +229,8 @@
   width: 100%;
   height: 100%;
   border: 0;
-  background: transparent;
+  /* A page that names no ground of its own is on white, as in a browser. Until it has loaded the frame itself is see-through. */
+  background: #fff;
   transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
