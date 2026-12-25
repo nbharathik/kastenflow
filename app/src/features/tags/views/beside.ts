@@ -1,0 +1,14 @@
+// Shows a view's page beside it. Every view does this through here, so that
+// how a page is shown beside a list is decided in one place.
+
+import { usePeek } from "../../peek/store";
+import { useWorkspace } from "../../workspace/store";
+
+/** Shows the page at `path` beside the view, or closes what is beside it. */
+export function openBeside(path: string | null): void {
+  if (path === null) usePeek.getState().close();
+  else useWorkspace.getState().openPath(path, "peek-side");
+}
+
+/** The page shown beside right now, for a view's `peek` in useListKeys. */
+export const useBeside = (): string | null => usePeek((s) => (s.peek?.mode === "side" ? s.peek.path : null));

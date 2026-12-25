@@ -8,6 +8,7 @@ import { isDoneIn } from "../../lib/done";
 import type { NoteMeta, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
+import { firstColumns } from "./views/shown";
 
 export const VIEW_KINDS: readonly TagViewKind[] = ["table", "kanban", "list", "gallery", "calendar", "timeline"];
 
@@ -129,6 +130,8 @@ export function newView(kind: TagViewKind, schema: TagSchema | null, views: read
     if (dates[1]) view.end = dates[1].key;
     view.scale = "month";
   }
+  const columns = firstColumns(kind, schema, view.group_by);
+  if (columns) view.columns = columns;
   return view;
 }
 
@@ -323,8 +326,6 @@ function compareValues(a: unknown, b: unknown, def: PropDef | undefined, key: st
   }
 }
 
-/** The notes a view shows, filtered and sorted; empty values sort last
- * either way, and title breaks ties. */
 /** The notes whose title or a property's value holds `query`, ignoring
  * case: the view's quick find, which is not saved with it. */
 export function findInView(notes: readonly NoteMeta[], query: string): NoteMeta[] {
@@ -342,6 +343,8 @@ function manualRank(order: unknown): Map<string, number> | null {
   return rank;
 }
 
+/** The notes a view shows, filtered and sorted; empty values sort last
+ * either way, and title breaks ties. */
 export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow()): NoteMeta[] {
   const defs = new Map((schema?.properties ?? []).map((p) => [p.key, p]));
   const filters = view.filter ?? [];

@@ -1,29 +1,42 @@
-// What every view of a tag database gets from the database around it.
+// What every view gets from what stands around it: a tag's database, one in a
+// page, a project's saved table, or a list of pages somebody picked.
 
 import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
 
-export interface ViewProps {
-  /** The tag, as its schema or its notes write it. */
+/** Where a view's pages come from, and what can be done with them as a set.
+ * A tag gives only `tag`, `schema` and `notes`: its pages are those that carry
+ * it. A fixed list of pages says itself how a page joins, leaves and is moved. */
+export interface ViewSource {
+  /** The tag, as its schema or its notes write it; else a name of the source's
+   * own, under which folds, scroll and picks are remembered. */
   tag: string;
-  /** Its schema, or null for a tag without one. */
+  /** The properties the pages have, or null when none are described. */
   schema: TagSchema | null;
-  /** The view shown, as saved. */
-  view: TagView;
-  /** The notes it shows: the tag's, filtered and sorted by the view. */
+  /** The notes it shows, filtered and sorted by the view. */
   notes: NoteMeta[];
-  /** All the tag's notes in the view's sort order, filters aside: what a table
+  /** All the source's notes in the view's sort order, filters aside: what a table
    * with sub-items finds the parents of matching rows in. Without it, `notes`. */
   pool?: readonly NoteMeta[];
-  /** Saves a change to this view (its group, its columns...) into the tag's YAML. */
+  /** Makes the page "+ New" adds, with these property values, for a source that
+   * is not one tag's. Without it, New makes a note carrying the tag. */
+  add?(title: string, props?: Record<string, unknown>): Promise<NoteMeta | null>;
+  /** What the view is called for screen readers, in place of "Notes tagged #tag". */
+  label?: string;
+  /** Takes pages out of the source, not out of the vault. Without it, there is no such action. */
+  takeOut?(paths: readonly string[]): void;
+  /** Keeps the pages in this order, for a source whose order is its own. Without it, a tag's view keeps the order by hand itself. */
+  reorder?(paths: readonly string[]): void;
+  /** Adds or changes the properties the source describes, for one that is not a tag's. */
+  saveProperties?(properties: TagSchema["properties"]): Promise<boolean>;
+}
+
+export interface ViewProps extends ViewSource {
+  /** The view shown, as saved. */
+  view: TagView;
+  /** Saves a change to this view (its group, its columns...). */
   onChange(next: TagView): void;
   /** Where "+ New" makes a note: this project folder, else the library. */
   project?: string | null;
   /** Leaves out the view's own bar, for a view inside a dashboard. */
   bare?: boolean;
-  /** Makes the note "+ New" adds, for a table that is not one tag's (a
-   * project's saved table); the table lists it once it exists. Without it,
-   * New makes a note carrying the tag. */
-  add?(title: string): Promise<NoteMeta | null>;
-  /** What the table is called for screen readers, in place of "Notes tagged #tag". */
-  label?: string;
 }
