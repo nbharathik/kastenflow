@@ -21,6 +21,8 @@ export interface Outcome {
   text: string;
   /** Nobody is there to take it (Kasten is closed, off or not paired), so no other clip can go either. */
   away?: boolean;
+  /** Kasten is there, but took too long over this one. */
+  slow?: boolean;
   /** This browser has to be paired first. */
   unpaired?: boolean;
 }
@@ -58,7 +60,11 @@ async function attempt(env: SendEnv, settings: Settings, clip: Clip): Promise<Ou
       case "closed":
       case "off":
       case "busy":
+      case "old":
+      case "unknown":
         return { kind: "waits", text, away: true };
+      case "slow":
+        return { kind: "waits", text, slow: true };
       case "saved":
         return { kind: "saved", text: `${text}${error.existing[0] ? ` as “${error.existing[0].title}”` : ""}` };
       case "invalid":
@@ -85,6 +91,8 @@ async function settle(storage: StorageArea, clip: Clip, outcome: Outcome): Promi
     await tell(storage, clip.id, false, `${outcome.text}. Nothing was sent: open the extension on that page to save another snapshot.`);
     return dropClip(storage, clip.id);
   }
+  // Too slow twice: it is set aside for the person to say, so that it does not hold up the others each time.
+  if (outcome.slow) return changeClip(storage, clip.id, (now) => (now.slow ? { ...now, why: `${sentence(outcome.text)} It is not tried again by itself.`, held: "refused" } : { ...now, why: outcome.text, slow: true }));
   if (outcome.kind !== "waits") return changeClip(storage, clip.id, (now) => ({ ...now, why: outcome.text, held: outcome.kind === "saved" ? "saved" : "refused" }));
   if (!outcome.away && clip.why !== outcome.text) await changeClip(storage, clip.id, (now) => ({ ...now, why: outcome.text }));
 }

@@ -13,7 +13,7 @@ import type { Point } from "../model/placement";
 import { addLink, addNotes } from "../state/making";
 import type { Tool } from "../state/tools";
 import { BoardPicker } from "./BoardPicker";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ERASER, Glyph, HAND, PEN, ToolIcon, type ToolIconName } from "./icons";
 
 type View = "list" | "link" | "note" | "board";
@@ -56,7 +56,7 @@ export function AddMenu({ centre, tool, onTool }: { centre: () => Point; tool: T
     focusBoard(root.current);
   };
   return (
-    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, close)}>
+    <span ref={root} className="relative inline-flex" onKeyDown={closeOnEscape(open, () => backToButton(root.current, close))}>
       <button type="button" className="kasten-tool has-word" aria-label="More tools" aria-haspopup="menu" aria-expanded={open} aria-pressed={TOOLS.some((t) => t.tool === tool)} title="Pen, hand, link, note, board and more" onClick={() => (open ? close() : setOpen(true))}>
         <ToolIcon name="more" />
         <span className="kasten-tool-word" aria-hidden="true">

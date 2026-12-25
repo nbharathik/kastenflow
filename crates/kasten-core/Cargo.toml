@@ -22,6 +22,9 @@ slides-bib.workspace = true
 # Codex' settings are changed in place, with the person's lines and comments
 # left as they are. Already in the tree (the lock file has it).
 toml_edit = "0.25.15"
+# The plain files beside a backup file, for who wants them without this app.
+# The same one the slides and the app write their packages with.
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 criterion = "0.8.2"

@@ -38,8 +38,8 @@ export function noticeLine(notice: Notice | null): HTMLElement | null {
   return notice ? h("p", { class: notice.bad ? "notice is-bad" : "notice", role: notice.bad ? "alert" : "status" }, notice.text) : null;
 }
 
-/** What went wrong with a request, as the popup says it. A token Kasten does
- * not know is forgotten at once, so the next view asks to pair again. */
+/** What went wrong with a request, as the popup says it. A token that Kasten
+ * turns away is forgotten at once, so the next view asks to pair again. */
 export async function trouble(env: PopupEnv, error: unknown): Promise<{ text: string; unpaired: boolean }> {
   const unpaired = error instanceof KastenError && error.trouble === "unpaired";
   if (unpaired) await forgetPairing(env.storage).catch(() => {});

@@ -55,6 +55,8 @@ export interface ListOptions {
   /** The picked rows, when the view keeps them itself. */
   picked?: readonly string[];
   onPicked?(ids: string[]): void;
+  /** Picks everything, where the list holds only the first of many rows (a "Show more" at its foot). */
+  onPickAll?(): void;
   /** Rows that can be picked, where some of them cannot (a "Show more" among the pages). */
   mayPick?(id: string): boolean;
   /** A picked row that is out of sight and not gone: in a tree, under a row that was folded. It stays picked. */
@@ -296,6 +298,10 @@ export class ListKeys {
       default: {
         if (command.type === "peek" && options.onTick && shape.where.has(state.current ?? "")) {
           options.onTick(this.subjects());
+          return true;
+        }
+        if (command.type === "pick-all" && options.pickable && options.onPickAll) {
+          options.onPickAll();
           return true;
         }
         if (options.onSide && command.type === "go" && (command.to === "left" || command.to === "right")) {
