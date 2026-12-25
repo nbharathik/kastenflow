@@ -127,5 +127,7 @@ function watch(): () => void {
 export function useStartWatch(): void {
   const ready = useWorkspace((s) => s.ready);
   const client = useWorkspace((s) => s.client);
-  useEffect(() => (ready && client ? watch() : undefined), [ready, client]);
+  useEffect(() => {
+    if (ready && client) return watch();
+  }, [ready, client]);
 }

@@ -56,7 +56,6 @@
   z-index: var(--z-tooltip);
   border: 2px solid var(--color-accent);
   border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 4px var(--color-soft);
   pointer-events: none;
 }
 .kasten-show-words {

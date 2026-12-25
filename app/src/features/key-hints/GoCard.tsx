@@ -16,7 +16,9 @@ export function GoCard() {
   useOccludes(true, () => (box.current ? boxOf(box.current.getBoundingClientRect()) : null));
   const rows = Object.entries(GO_KEYS).map(([letter, id]) => ({ letter, name: viewName(commandLabel(id)) }));
   const words = rows.map(({ letter, name }) => `${letter}, ${name}`).join("; ");
-  useEffect(() => say(`Go to: ${words}`, { about: "go" }), [words]);
+  useEffect(() => {
+    say(`Go to: ${words}`, { about: "go" });
+  }, [words]);
   return (
     <div ref={box} role="group" aria-label="Go to: press a letter" className="kasten-go">
       <p>Go to</p>
