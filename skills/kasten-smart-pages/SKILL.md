@@ -1,6 +1,6 @@
 ---
 name: kasten-smart-pages
-description: Build live dashboards, trackers, maps, timelines, calendars, boards and galleries in the user's KastenFlow vault as smart pages (a small folder of HTML and JavaScript that reads the user's notes) with the kasten MCP server's smart_create, smart_check, smart_read, smart_edit and smart_write_file tools and the page kit. Use when asked for a dashboard, tracker, status board, deadline countdown, map of places, timeline or gallery that should stay current as notes change.
+description: Build live dashboards, trackers, maps, timelines, calendars, boards and galleries in the user's KastenFlow vault as smart pages (a small folder of HTML and JavaScript that reads the user's notes) with the kasten MCP server's smart_create, smart_check, smart_render, smart_read, smart_edit and smart_write_file tools and the page kit. Use when asked for a dashboard, tracker, status board, deadline countdown, map of places, timeline or gallery that should stay current as notes change.
 ---
 
 # Making smart pages
@@ -13,9 +13,11 @@ If the smart tools are not in your list, `find_tools` with `smart` shows them an
 
 Smart pages are a plugin the user turns on, for the vault or for one project, and they start off. While they are off the smart tools are not there, and the one smart tool you have is `request_smart_pages`: give a short reason, and a project if you need them only there. It turns nothing on; the request waits for the user in every mode, and only they can accept it. Ask once, say what you asked for, and go on with a normal page until you are told they are on. A refusal that says smart pages are off for a project means the same.
 
-## Smart page or normal page?
+## Widget, smart page, Studio or normal page?
 
-- **Smart page:** a dashboard, a tracker, a status board, a deadline countdown, a map, a timeline, a calendar, a gallery. Anything that is a view of many notes and should stay current.
+- **Widget:** one small thing in a page, such as a counter, a small chart, a button or a short list. It has no code and needs no permission. Add it with the `widget` tool instead of writing code for it.
+- **Smart page:** a dashboard, a tracker, a status board, a deadline countdown, a map, a timeline, a calendar, a gallery. Anything that is a view of many notes and should stay current, as a page of its own or as a block in another page.
+- **Studio:** a whole project that is an app, with several screens and data of its own (the `studio` tool). Too much for one block in a page.
 - **Normal page:** prose, meeting notes, an essay, a plan. Write those with `create_note` and `edit_page`.
 - **The data always lives in notes.** Never write dates, places, names or statuses into the HTML or JavaScript. The page reads notes by tag, so the user edits a note and the page follows. If the notes do not exist yet, make them first (a `batch` of `create_note` with `add_tags` and `update_props`) and give the tag a schema with `update_tag_schema` so the properties are typed.
 - **The page has no network.** No web address, `fetch`, `XMLHttpRequest`, WebSocket, CDN script, web font or remote picture. It can use only its own folder and the kit at `smart://kit/1/`. If a picture is needed, it has to be a file the user put in the page's folder.
@@ -24,10 +26,10 @@ Smart pages are a plugin the user turns on, for the vault or for one project, an
 
 1. **Look at the notes.** `query_tag` shows the notes of the tag and the properties they really have. Use those property names; if there are none yet, say so and make a few notes with the properties the page needs.
 2. **Start from the nearest example.** Conference tracker (dates, places, deadlines), reading dashboard (statuses and counts), project status board (a board, what is due, a table). Copy its three files and change the tag, the properties and the components.
-3. **Make the page in one call.** `smart_create` takes a `title`, the `files` (each `{ path, content }`: `index.html`, `app.js`, optionally your own `smart.yaml`) and, instead of your own `smart.yaml`, `queries` and `views`. Give it a project when the page belongs to one. In Review mode the page waits for the user; say so and stop.
-4. **Check.** `smart_check` lists problems by file and line: network use, missing or unclosed tags, files that are not there, queries that ask for a tag or property that does not exist. Fix every error, then check again. It does not run the page.
-5. **Read what the app saw.** After the user opened the page, `smart_read` lists the files with their hashes, the problems and the last errors the page reported (script errors and rejected calls). Fix those. If there are none, say you could not run the page yourself.
-6. **Change a file.** `smart_edit` takes the `page`, the `file`, the `base_hash` from `smart_read` and `steps` (`replace` text that is in the file exactly once, or `rewrite`). All steps are made or none. If you are told the file changed since you read it, read it again. `smart_write_file` replaces or adds a whole file (an existing file needs its hash), and `smart_delete_file` moves a file to the trash. `smart_render` does not draw a picture, so never promise one.
+3. **Make the page in one call.** `smart_create` takes a `title`, the `files` (each `{ path, content }`: `index.html`, `app.js`, optionally your own `smart.yaml`) and, instead of your own `smart.yaml`, `queries` and `views`. Add `settings` for what the user may want to change (see below). Give it a project when the page belongs to one. To show it in a page the user already has, give `into` that page and, if it matters where, `after` a heading (it goes under it) or the text of a block (it goes after it): both are one change and one undo. A locked page is refused. In Review mode the page waits for the user; say so and stop.
+4. **Check.** `smart_check` lists problems by file and line: network use, unclosed tags, files that are not there, queries for a tag or property that does not exist, settings the code uses and `smart.yaml` does not declare. Fix every error, then check again. It does not run the page.
+5. **Look.** `smart_render` runs the page where it can reach nothing and gives a picture, the text that stood on it and its errors. Read the text and the errors first, then look at the picture: is anything cut off, empty or hard to read? Try `width: 380` and `theme: "dark"` too. It presses nothing, so say which buttons you did not try. If it answers `drawn: false`, read the reason: code that never stops is yours to fix; where there is no browser, say you have not seen the page. `smart_read` has the errors the app saw after the user opened it.
+6. **Change a file.** `smart_edit` takes the `page`, the `file`, the `base_hash` from `smart_read` and `steps` (`replace` text that is in the file exactly once, or `rewrite`). All steps are made or none. If you are told the file changed since you read it, read it again. `smart_write_file` replaces or adds a whole file (an existing file needs its hash), and `smart_delete_file` moves a file to the trash. When a page the user already allowed to run gets new code from you, it waits until they allow it again: tell them.
 
 ## The files
 
@@ -63,6 +65,19 @@ kasten.watch(
 );
 ```
 
+## Settings: what the user changes without code
+
+Whatever the user is likely to want different (the title, the tag, a colour, a goal) is a setting, not a value in `app.js`. Declare at most 12, in `smart_create`'s `settings` or in `smart.yaml`:
+
+```yaml
+settings:
+  - { key: title, label: Title, type: text, default: My books }
+  - { key: tag, label: Notes tagged, type: tag, default: reading }
+  - { key: goal, label: Books this year, type: number, default: 20, min: 1 }
+```
+
+Types: `text`, `number` (`min`, `max`), `color` (accent, blue, green, amber, red, purple, teal, grey), `tag`, `choice` (`options`), `toggle`, `date`. An element with `data-setting="title"` shows the value by itself, and a colour is `var(--setting-<key>)`. In code use `kasten.onSettings((settings) => ...)`, which runs once they are known and on every change, or `kasten.setting(key, fallback)`. The values the user chose are in `data/settings.json`: read them with `smart_read`, and leave that file alone unless asked.
+
 ## What a page can ask the app
 
 Every call returns a promise: `kasten.watch(query, onNotes, onError)` (keeps a query live and returns a function that stops it), `kasten.query({ tag, filter, sort, limit })`, `kasten.list`, `kasten.read(id)`, `kasten.search(text, limit)`, `kasten.journal(date)`, `kasten.project()`, `kasten.tasks`, `kasten.board(path)`, `kasten.open(idOrPath)`, `kasten.theme()`, `kasten.resize(px)` and `kasten.log(...)`. A page changes notes only with `kasten.update({ id, props })`, `kasten.addTags({ id, tags })`, `kasten.createNote({ title, tags, props, body })`, `kasten.append({ id, md })` and `kasten.toggleTodo({ id, index })`: they run under the project's agent mode, and the answer is `{ status: "done", result }` or `{ status: "pending_review", proposal, reason }`. Each call takes one object, not several arguments (`kasten.toggle(id, index)` is the one short form). A failed call rejects with a `kit.KastenError` whose `code` says why.
@@ -91,7 +106,7 @@ The helpers: `kit.dates` (`daysUntil`, `dateInfo`, `formatDate`, `isoDate`, `com
 - **Estimates are marked.** If a date is not final (a property such as an estimate flag), pass `announced: false` rather than hiding it.
 - **Work with both themes and the keyboard.** Use the kit's stylesheet and components and no colours of your own; give every component a `label`.
 - **Small and plain.** One page, a few components, no libraries. Prefer the kit over hand-drawn markup.
-- **Say what you could not see.** You cannot run the page. After `smart_check` is clean, tell the user what you built, which tag and properties it reads, and that they should open it and tell you what looks wrong.
+- **Say what you saw.** Tell the user what you built, which tag, properties and settings it has, whether you saw a picture of it, and what you did not try.
 
 ## The three examples
 

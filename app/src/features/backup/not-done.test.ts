@@ -13,8 +13,8 @@ import { useWorkspace } from "../workspace/store";
 import { runBackUpNow } from "./back-up-now";
 import { runGetLatest } from "./latest";
 import { tellPublic } from "./look";
-import { saidOf } from "./popover-model";
 import { useBackupPopover } from "./popover-state";
+import { syncStateOf } from "./sync-state";
 
 const toast = vi.fn();
 const answers: Record<string, () => unknown> = {};
@@ -83,8 +83,8 @@ describe("a backup that needs the person", () => {
     tellPublic(paused, told);
     expect(toast).toHaveBeenCalledTimes(1);
     expect(said()[1]).toMatchObject({ failed: true, action: { label: "Choose" } });
-    expect(saidOf(vault, paused)).toMatchObject({ tone: "failing", label: "Backup paused" });
-    expect(saidOf(vault, { ...paused, paused: false }).label).toBe("Backup waiting for you");
+    expect(syncStateOf(vault, paused)).toMatchObject({ state: "attention", tone: "failing", action: { id: "publicRepo" } });
+    expect(syncStateOf(vault, { ...paused, paused: false }).action?.id).toBe("confirm");
   });
 
   it("shows what the tray's backup left to decide", () => {

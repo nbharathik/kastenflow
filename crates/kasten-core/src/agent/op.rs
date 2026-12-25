@@ -360,15 +360,27 @@ pub enum AgentOp {
     /// A new smart page made whole: the page with `layout: smart` and its
     /// code folder (`files`, text only, with an `index.html`), in one commit.
     /// Nothing is there yet to be read, so no base.
+    ///
+    /// With `into` the new page is also shown in that page: an embed on a line
+    /// of its own, in the same commit. Where it goes is worked out against the
+    /// page as it is when the op runs, so writing in the page meanwhile is kept.
     SmartCreate {
         title: String,
-        /// The project folder to put it in; none means the library.
+        /// The project folder to put it in; none means the project of `into`,
+        /// else the library.
         #[serde(default)]
         project: Option<String>,
         /// Path of the parent page.
         #[serde(default)]
         parent: Option<String>,
         files: Vec<SmartNewFile>,
+        /// Path of the page to show it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
+        /// Where in that page: under this heading, or after the block with
+        /// this text; its end when none is given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<String>,
         #[serde(default)]
         reason: Option<String>,
     },
@@ -505,8 +517,8 @@ pub enum AgentOp {
     RestoreNote {
         path: String,
     },
-    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `layout`
-    /// or `slides-theme`. No value takes the key off.
+    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `opens`,
+    /// `layout`, `slides-theme` or `language`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,

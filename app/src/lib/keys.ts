@@ -9,6 +9,17 @@ export function typingIn(target: EventTarget | null): boolean {
   return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 }
 
+/** Text being written in. A checkbox or a slider is an input too, but holds none. */
+const TEXT = 'textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="color"])';
+
+/** Whether a letter pressed at `target` would be written there. */
+export function editing(target: EventTarget | null): boolean {
+  const el = target instanceof HTMLElement ? target : null;
+  if (!el) return false;
+  const host = el.closest("[contenteditable]");
+  return el.isContentEditable || el.matches(TEXT) || (host !== null && host.getAttribute("contenteditable") !== "false");
+}
+
 /** Whether a key pressed in the window is free for a view to take. */
 export function freeKey(event: KeyboardEvent): boolean {
   return !event.defaultPrevented && !event.isComposing && !typingIn(event.target);

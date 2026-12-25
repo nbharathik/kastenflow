@@ -33,6 +33,8 @@ export interface SessionInfo {
   undone: boolean;
   /** Until when it works without asking, in milliseconds since the Unix epoch; null or absent when it asks as the mode says. */
   trustedUntil?: number | null;
+  /** The chat's own session, when this is a second agent's in that chat: the chat's undo takes back both. */
+  chat?: string;
 }
 
 /** One agent session's share of a day (the core's `activity_digest`). Only

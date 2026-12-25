@@ -10,6 +10,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { Button } from "../../ui/Button";
+import { useBackupStatus } from "../backup/use-backup-status";
+import { useClashes } from "../clashes/store";
 import { useBrowserOn } from "../browser/prefs";
 import { browserBackend } from "../browser/backend";
 import { useDiagramEditor } from "../diagrams/editor";
@@ -70,10 +72,14 @@ export function HealthCenter() {
     return () => clearTimeout(timer);
   }, [client, stamp, pending, commitError]);
 
+  const remote = useVaultStatus((s) => s.status?.remote ?? null);
+  const backup = useBackupStatus((s) => s.status);
+  const clashList = useClashes((s) => s.list);
+  const clashes = useMemo(() => (clashList ? new Set(clashList.map((item) => item.copy)) : null), [clashList]);
   const editorInstalled = editor ? editor.installed : null;
   const sections = useMemo(
-    () => (health ? sectionsOf({ health, saves, commitError, report, diagrams, notes, editorInstalled, browser: { available: browserBackend().available, on: browserOn } }) : []),
-    [health, saves, commitError, report, diagrams, notes, editorInstalled, browserOn],
+    () => (health ? sectionsOf({ health, saves, commitError, report, diagrams, notes, remote, backup, clashes, editorInstalled, browser: { available: browserBackend().available, on: browserOn } }) : []),
+    [health, saves, commitError, report, diagrams, notes, remote, backup, clashes, editorInstalled, browserOn],
   );
 
   if (!client) return null;

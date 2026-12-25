@@ -7,6 +7,7 @@
 //! lines with `can_use_tool`, which are answered on its input
 //! (`allow_line`, `deny_line`). This is the protocol the Agent SDK speaks.
 
+use crate::chat::model::Used;
 use serde_json::{Value, json};
 
 use super::items::{Ask, Finish, Item, Problem, classify, content_text};
@@ -173,6 +174,17 @@ impl ClaudeParser {
         let mut out = Vec::new();
         if let Some(id) = text_of(&event["session_id"]) {
             out.push(Item::Session(id.to_owned()));
+        }
+        let usage = &event["usage"];
+        if let Some(fresh) = usage["input_tokens"].as_u64() {
+            let n = |key: &str| usage[key].as_u64().unwrap_or(0);
+            let cached = n("cache_read_input_tokens");
+            out.push(Item::Used(Used {
+                input: fresh + n("cache_creation_input_tokens") + cached,
+                output: n("output_tokens"),
+                cached,
+                requests: event["num_turns"].as_u64().unwrap_or(1),
+            }));
         }
         out.push(Item::Finished(Finish { ok, text, problem }));
         out

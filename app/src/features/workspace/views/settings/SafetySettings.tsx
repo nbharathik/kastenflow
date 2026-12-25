@@ -10,6 +10,7 @@ import { useBrowserPrefs } from "../../../browser/prefs";
 import { useCalendars } from "../../../calendar/external/store";
 import { useChat } from "../../../chat/store";
 import { HealthSettings } from "../../../health/HealthSettings";
+import { OldTextRow } from "../../../search/old/OldTextRow";
 import { loadUpdates } from "../../../updates/prefs";
 import { useVaultStatus } from "../../status";
 import { VaultSafety } from "../VaultSafety";
@@ -89,6 +90,7 @@ export function SafetySettings() {
       </Group>
       <Group title="History" sub>
         <VaultSafety Row={SAFETY_ROW} part="history" />
+        <OldTextRow />
       </Group>
       <HealthSettings />
     </>

@@ -13,18 +13,20 @@ const STATES: Record<EditorSession["state"]["saving"]["status"], SaveState> = { 
 export function showDeckSaving(path: string, session: Pick<EditorSession, "state" | "subscribe">): () => void {
   const { setSaveState } = useShell.getState();
   let named: string | undefined;
+  let closed = false;
   const say = () => {
     const { saving, deck } = session.state;
-    setSaveState(path, STATES[saving.status]);
+    if (!closed) setSaveState(path, STATES[saving.status]);
     // A deck that is saved under another name has it on its tab and in the lists too.
     if (saving.status !== "saved" || deck.title === named) return;
     if (named !== undefined) void useDecks.getState().load();
     named = deck.title;
   };
   say();
-  const stop = session.subscribe(say);
+  // Listened to until the session itself ends: a tab that closes writes its last words after this, and a name among them is for the lists too.
+  session.subscribe(say);
   return () => {
-    stop();
+    closed = true;
     setSaveState(path, "saved");
   };
 }

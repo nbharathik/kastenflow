@@ -146,6 +146,54 @@ fn power_lost_between_the_steps_loses_nothing() {
 }
 
 #[test]
+fn a_pack_that_was_cut_short_never_costs_the_small_files() {
+    for left in [0, 2, 1_000_000] {
+        let (_t, k) = open();
+        write_versions(&k, 5);
+        let before = all(k.root());
+        let pack = k.root().join(".git/objects/pack");
+        // The run ends when the pack is in place.
+        let _ =
+            k.pack_history(&|| fs::read_dir(&pack).is_ok_and(|mut found| found.next().is_some()));
+        let small = loose(k.root());
+        assert_eq!(small, before.len());
+        let file = fs::read_dir(&pack)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.extension().is_some_and(|ext| ext == "pack"))
+            .expect("a pack");
+        let mut held = fs::read(&file).unwrap();
+        // Cut to nothing, to half, or whole in length with a piece of it zeroed.
+        if left == 1_000_000 {
+            let middle = held.len() / 2;
+            held[middle..middle + 40].fill(0);
+        } else {
+            held.truncate(held.len().checked_div(left).unwrap_or(0));
+        }
+        fs::remove_file(&file).unwrap();
+        fs::write(&file, &held).unwrap();
+
+        let k = Kasten::open(k.root()).unwrap();
+        k.pack_history(NEVER).unwrap();
+        assert_eq!(all(k.root()), before, "{left}");
+        assert_eq!(k.log(None, 100).unwrap().len(), 6);
+        // What it held is in a new pack, and the damaged one is kept.
+        assert_eq!(loose(k.root()), 0, "{left}");
+        let kept: Vec<_> = fs::read_dir(k.root().join(".git/damaged-objects"))
+            .unwrap()
+            .flatten()
+            .map(|e| fs::read(e.path()).unwrap())
+            .collect();
+        assert!(kept.contains(&held), "{left}");
+        write_versions(&k, 2);
+        let k = Kasten::open(k.root()).unwrap();
+        assert!(k.notices().is_empty(), "{:?}", k.notices());
+        assert_eq!(k.log(None, 100).unwrap().len(), 8);
+    }
+}
+
+#[test]
 fn a_damaged_version_stays_where_it_is() {
     let (_t, k) = open();
     write_versions(&k, 3);

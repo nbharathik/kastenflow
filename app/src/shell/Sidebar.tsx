@@ -33,7 +33,7 @@ export function Sidebar() {
   const above = useCallback(() => [...(nav.current?.querySelectorAll<HTMLElement>("[data-nav-main]") ?? [])].at(-1)?.focus(), []);
 
   return (
-    <nav ref={nav} aria-label="Sidebar" data-peek-closes className="side">
+    <nav ref={nav} id="sidebar" aria-label="Sidebar" data-peek-closes className="side">
       <div className="side-top">
         <button type="button" className="side-search" onClick={() => useShell.getState().setPalette(true)}>
           <Icon name="search" className="size-4" />

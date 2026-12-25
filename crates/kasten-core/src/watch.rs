@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use notify::event::{AccessKind, AccessMode, ModifyKind};
 use notify::{EventKind, RecursiveMode, Watcher};
 
+use crate::bridge::{Bell, is_mail};
 use crate::error::{Error, Result};
 
 /// How long the folder must be quiet before changes are reported.
@@ -64,10 +65,31 @@ pub struct Changes {
 /// watcher could not follow is reported once, with `rescan` set, so the
 /// caller reads the vault again instead of trusting an incomplete list.
 pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Result<VaultWatcher> {
+    watch_with(root, None, on_change)
+}
+
+/// `watch`, which also rings `bell` the moment a request to the app appears in
+/// the mailbox (`bridge`), so one watcher does for both.
+pub fn watch_with(
+    root: &Path,
+    bell: Option<Bell>,
+    on_change: impl Fn(Changes) + Send + 'static,
+) -> Result<VaultWatcher> {
     let root: PathBuf = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
-    let mut watcher = notify::recommended_watcher(tx)
-        .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
+    let (at, ringer) = (root.clone(), bell.clone());
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        if let Some(bell) = &ringer
+            && rings(&at, &event)
+        {
+            bell.ring();
+        }
+        if matters(&at, &event) {
+            // The pump ends after this does.
+            let _ = tx.send(event);
+        }
+    })
+    .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
     watcher
         .watch(&root, RecursiveMode::Recursive)
         .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
@@ -75,14 +97,51 @@ pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Resul
         .name("kasten-watch".into())
         .spawn(move || pump(&rx, &root, &on_change));
     started.map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
+    if let Some(bell) = &bell {
+        bell.watched();
+    }
     Ok(VaultWatcher { _watcher: watcher })
 }
 
-/// Whether an event says that something was only looked at. Closing a file
-/// that was written is no such event.
+/// Whether a file was only opened or read. Linux reports that too, and the
+/// engine reads each file it is told of: taken for a change, one look at a
+/// note would be told, read and told again for as long as the app is open.
 fn only_read(kind: &EventKind) -> bool {
-    matches!(kind, EventKind::Access(access)
-        if !matches!(access, AccessKind::Close(AccessMode::Write)))
+    matches!(kind, EventKind::Access(how) if !matches!(how, AccessKind::Close(AccessMode::Write)))
+}
+
+/// Whether an event may be a change to report. What names only files Kasten
+/// keeps for itself goes no further: the index writes to its own often.
+fn matters(root: &Path, event: &notify::Result<notify::Event>) -> bool {
+    match event {
+        Err(_) => true,
+        Ok(event) if event.need_rescan() => true,
+        Ok(event) if only_read(&event.kind) => false,
+        Ok(event) => {
+            event.paths.is_empty()
+                || event
+                    .paths
+                    .iter()
+                    .any(|path| !path.starts_with(root) || relevant(root, path).is_some())
+        }
+    }
+}
+
+/// Whether the mailbox has to be looked at: something came into it, or events
+/// were lost.
+fn rings(root: &Path, event: &notify::Result<notify::Event>) -> bool {
+    match event {
+        Err(_) => true,
+        Ok(event) => {
+            event.need_rescan()
+                || (!only_read(&event.kind)
+                    && !matches!(event.kind, EventKind::Remove(_))
+                    && event
+                        .paths
+                        .iter()
+                        .any(|path| path.strip_prefix(root).is_ok_and(is_mail)))
+        }
+    }
 }
 
 /// Gathers events until the folder is quiet and reports them, until the
@@ -117,7 +176,6 @@ fn pump(
         };
         let (waited, before) = (!pending.is_empty(), pending.seen());
         match received {
-            Some(Ok(event)) if only_read(&event.kind) && !event.need_rescan() => {}
             Some(Ok(event)) => {
                 // An overflow is flagged by the system; an event that names no
                 // file (other than a file being read) says something changed

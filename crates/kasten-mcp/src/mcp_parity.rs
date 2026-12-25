@@ -39,7 +39,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl) or layout (sections). Title: rename_note. A page's lock is only the user's to set. Locked pages are refused."
+        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl), opens (where the page, the pages inside it and its links open: here, tab, right, peek-side, peek-center, stack) or layout (sections). Title: rename_note. A page's lock is only the user's to set. Locked pages are refused."
     )]
     async fn set_note_meta(
         &self,
@@ -185,7 +185,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it.",
+        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it. query: words that must all be in it, its comment or its source's title; source: one PDF or page by path, title or id; color: yellow, green, blue, pink or purple; limit: 50 unless given, at most 200; skip: the `next` of the last answer.",
         annotations(read_only_hint = true)
     )]
     async fn list_highlights(

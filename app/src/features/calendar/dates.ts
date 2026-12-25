@@ -26,6 +26,13 @@ const DATE_KEYS = new Set(["due", "date", "start", "end", "deadline", "scheduled
 /** A property value as a day: `2026-10-01` or a time stamp. */
 export const asDay = (value: unknown): string | null => (typeof value === "string" ? dayOf(value) : null);
 
+/** The pages on the day their property `key` holds, whoever describes it. */
+export const daysIn = (notes: readonly NoteMeta[], key: string): DateItem[] =>
+  notes.flatMap((note) => {
+    const day = note.kind === "template" ? null : asDay(note.props[key]);
+    return day ? [{ path: note.path, note, key, day, tag: null }] : [];
+  });
+
 /** Schemas, as a lookup of which tag makes which key a date. */
 const typedCache = new WeakMap<readonly TagSchema[], Map<string, string>>();
 

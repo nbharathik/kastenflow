@@ -9,15 +9,23 @@
   height: 100%;
 }
 
+/* The bar for picked rows lies over the table's foot. */
+.kasten-tagdb-body:has(> .kasten-table) {
+  position: relative;
+}
+
 /* Option colours come from the page palette (tokens.css). */
 :root[data-theme="dark"] :is(.kasten-table, .kasten-table-pop) {
   --edge-shade: color-mix(in srgb, var(--color-scrim) 80%, transparent);
 }
 
 .kasten-table {
-  --row-h: 36px;
-  --head-h: 36px;
-  --cell-line: color-mix(in srgb, var(--color-line) 88%, transparent);
+  --row-h: 34px;
+  --head-h: 34px;
+  /* Room kept before a title for the grip and the checkbox; the header, "+ New" and the groups line up with it. */
+  --lead: 38px;
+  --cell-line: color-mix(in srgb, var(--color-line) 70%, transparent);
+  --column-line: color-mix(in srgb, var(--color-line) 40%, transparent);
   --row-bg: var(--color-canvas);
   --row-hover: color-mix(in srgb, var(--color-ink) 3.5%, var(--color-canvas));
   --edge-shade: color-mix(in srgb, var(--color-ink) 8%, transparent);
@@ -27,10 +35,7 @@
   /* Content-high, up to the room there is; never squeezed below a few rows. */
   max-height: max(100%, 300px);
   overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-xl);
   background: var(--color-canvas);
-  box-shadow: var(--shadow-card);
 }
 
 .kasten-table-scroll {
@@ -40,7 +45,7 @@
   overflow: auto;
   outline: none;
   overscroll-behavior-x: contain;
-  font-size: var(--text-13);
+  font-size: var(--text-14);
 }
 
 .kasten-table-head,
@@ -58,8 +63,8 @@
   top: 0;
   z-index: 3;
   height: var(--head-h);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-panel);
+  border-bottom: 1px solid var(--cell-line);
+  background: var(--color-canvas);
   color: var(--color-muted);
   font-size: var(--text-13);
   transition: box-shadow var(--motion-base);
@@ -73,14 +78,48 @@
   position: relative;
   display: flex;
   min-width: 0;
-  border-right: 1px solid var(--cell-line);
-  background: var(--color-panel);
+  background: var(--color-canvas);
 
   &.is-title {
     position: sticky;
     left: 0;
     z-index: 2;
+
+    & > .kasten-table-th-button {
+      padding-left: var(--lead);
+    }
   }
+
+  &.is-lifted {
+    opacity: 0.4;
+  }
+
+  /* The copy that follows the pointer while a column is dragged. */
+  &.is-ghost {
+    position: fixed;
+    z-index: var(--z-float);
+    border-radius: var(--radius-sm);
+    background: var(--color-raised);
+    box-shadow: var(--shadow-pop);
+    color: var(--color-ink);
+    pointer-events: none;
+  }
+}
+
+/* Where the dragged column would land. */
+.kasten-table-drop-line {
+  position: absolute;
+  left: 0;
+  z-index: 4;
+  width: 2px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+body.kasten-table-column-dragging,
+body.kasten-table-column-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
 }
 
 .kasten-table-th-button {
@@ -103,7 +142,7 @@
   }
 
   &:focus-visible {
-    outline-offset: -2px;
+    outline-offset: var(--focus-inset);
   }
 
   & .is-sort {
@@ -136,10 +175,10 @@
 .kasten-table-resize {
   position: absolute;
   top: 0;
-  right: -4px;
+  right: -3px;
   bottom: 0;
   z-index: 1;
-  width: 8px;
+  width: 6px;
   outline: none;
   cursor: col-resize;
   touch-action: none;
@@ -149,7 +188,7 @@
     position: absolute;
     top: 5px;
     bottom: 5px;
-    left: 3px;
+    left: 2px;
     width: 2px;
     border-radius: var(--radius-xs);
     background: var(--color-accent);
@@ -241,17 +280,23 @@ body.kasten-table-resizing * {
   min-width: 0;
   padding: 0 10px;
   overflow: hidden;
-  border-right: 1px solid var(--cell-line);
+  border-right: 1px solid var(--column-line);
   white-space: nowrap;
   cursor: default;
+  user-select: none;
 
-  /* Only the active or edited cell draws its ring: a thin outline drawn
-     inside the cell's edge, so neither its clipping nor its neighbours'
-     borders cut it, and the same whether or not the grid has focus. */
-  &.is-active,
+  /* Only the active or edited cell draws its ring, while the table has the
+     keys: a thin outline inside the cell's edge, so neither its clipping nor
+     its neighbours' borders cut it. */
+  .kasten-table-scroll:focus &.is-active,
   &.is-editing {
     outline: 1.5px solid var(--color-accent);
     outline-offset: -1.5px;
+  }
+
+  .kasten-table-scroll:focus &.is-ranged,
+  &.is-filling {
+    background-color: color-mix(in srgb, var(--color-accent) 9%, var(--cell-bg));
   }
 
   &.is-editing {
@@ -277,13 +322,27 @@ body.kasten-table-resizing * {
   /* Its title cuts itself short; the edge below reaches past the cell. */
   overflow: visible;
   background: var(--cell-bg);
+  padding-left: var(--lead);
   font-weight: 500;
   cursor: pointer;
+}
 
-  &:hover .kasten-table-title {
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--color-ink) 35%, transparent);
-    text-underline-offset: 3px;
+/* The corner that fills the cells below when it is dragged down. */
+.kasten-table-corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: none;
+  width: 8px;
+  height: 8px;
+  border-top-left-radius: var(--radius-xs);
+  background: var(--color-accent);
+  cursor: crosshair;
+  touch-action: none;
+
+  .kasten-table-scroll:focus & {
+    display: block;
   }
 }
 
@@ -298,4 +357,20 @@ body.kasten-table-resizing * {
   width: 10px;
   background: linear-gradient(to right, var(--edge-shade), transparent);
   pointer-events: none;
+}
+
+/* Inside a page the table is as tall as its rows up to a height, and scrolls by itself past that. */
+.kasten-page-editor .kasten-db-embed-body:has(.kasten-table) {
+  height: auto;
+  overflow: visible;
+
+  & .kasten-tagdb,
+  & .kasten-tagdb-body {
+    height: auto;
+    min-height: 0;
+  }
+
+  & .kasten-table {
+    max-height: min(560px, 60vh);
+  }
 }

@@ -111,7 +111,7 @@ fn the_kept_parts_are_added_to_the_package_with_their_own_relationships() {
     let el = chart();
     let bytes = with_cx(|cx| {
         xml_of(cx, &Element::Raw(el));
-        let mut package = crate::package::Package::new();
+        let mut package = crate::package::Package::default();
         std::mem::take(&mut cx.shared.kept).add_to(&mut package);
         package
             .names()
@@ -213,7 +213,7 @@ fn ole_object(part_type: &str, part_name: &str, kind: &str) -> RawEl {
 fn written_with(el: RawEl) -> (String, Vec<String>, Vec<String>) {
     with_cx(|cx| {
         let out = xml_of(cx, &Element::Raw(el));
-        let mut package = crate::package::Package::new();
+        let mut package = crate::package::Package::default();
         std::mem::take(&mut cx.shared.kept).add_to(&mut package);
         let names = package.names().into_iter().map(str::to_owned).collect();
         let warnings = cx

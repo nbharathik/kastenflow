@@ -198,8 +198,12 @@ project.
   calendar, map, timeline, countdown, gallery, table, stat, bar, line, donut, sparkline
   and legend), so a page uses the same look as the app and follows your light or dark
   theme.
-- An agent can make the page and read what went wrong, but it cannot see the picture of
-  it: it says that it could not run the page, and you look.
+- An agent can look at the page it made with `smart_render`: a picture, the text on it
+  and its errors. This runs the page's code once, without your **Allow to run**, in a
+  browser of its own with no network, which can change nothing and is thrown away
+  afterwards. Only the command-line `kasten-mcp` does this, where Chrome, Chromium or
+  Edge is installed; an agent in the app's own chat says that it could not see the
+  page, and you look.
 - An agent cannot turn a page into a smart page by changing its header, and a page
   an agent made while you hold agents to Review everything does not run until you
   allow it.

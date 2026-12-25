@@ -20,6 +20,10 @@ export interface FrontActions {
     /** Opens or shuts every sub-item; absent without sub-items. */
     expandAll?(): void;
     collapseAll?(): void;
+    /** Opens the panel that adds a filter, the view's search and its properties. */
+    filter?(): void;
+    search?(): void;
+    properties?(): void;
   };
   table: {
     selectAll(): void;

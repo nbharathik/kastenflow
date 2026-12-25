@@ -1,21 +1,17 @@
-// The table's foot: "+ New" opens a title field under the rows; Enter makes
-// a note carrying the tag, with the values the view's filters imply so it
-// shows up here, and the field stays for the next one. Escape closes it.
-// The count of notes shown sits on the right.
+// The table's last row: "+ New", in line with the titles. A click, C or the
+// down arrow from the last row opens a field for the title; Enter makes a page
+// with the values that let the view show it, and the field stays for the next
+// one. Escape, or the up arrow in an empty field, goes back to the rows. While
+// it is open the row stays in sight at the foot, however long the table is.
 
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
-import type { NoteMeta, TagSchema, TagView } from "../../../../lib/vault/types";
-import { useWorkspace } from "../../../workspace/store";
-import { addNote } from "../../actions";
-import { titleOf } from "../../../workspace/names";
-import { useNoteHome } from "../../home";
-import { Glyph } from "./icons";
-import { fillOf } from "./prefill";
-import { MadeContext } from "../../use-membership";
-import { addSubItem } from "./sub-moves";
-import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
+import type { NoteMeta } from "../../../../lib/vault/types";
 import { lineIcon } from "../../../../ui/glyph";
+import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
+import { titleOf } from "../../../workspace/names";
+import { Glyph } from "./icons";
+import { Said } from "../../../../ui/Said";
 
 const FRESH_MS = 1600;
 
@@ -40,94 +36,92 @@ export function useFresh(notes: readonly NoteMeta[], reveal: (row: number) => vo
 }
 
 interface NewRowProps {
-  tag: string;
-  view: TagView;
-  schema: TagSchema | null;
-  count: number;
-  /** The note made, so the table can show where it went. */
+  /** The name of what the page joins: "#tag", or what the source is called. */
+  into: string;
+  /** Whether that is a tag's database. */
+  tagged: boolean;
+  /** The field is open. */
+  open: boolean;
+  onOpen(): void;
+  /** Closes the field; `back` gives the keys to the rows, to the page made last when there is one. */
+  onClose(back: boolean, last: string | null): void;
+  /** Makes the page; its path, or null when it was refused (which is told). */
+  make(title: string): Promise<string | null>;
+  /** The page made, so the table can show where it went. */
   onAdded(path: string): void;
-  /** The foot, where Tab past the table's last cell lands. */
+  /** How many notes the view shows, for screen readers. */
+  count: number;
+  /** Past the last row: its place among the rows drawn. */
+  pos: number;
+  /** The row, where Tab past the table's last cell lands. */
   footRef: RefObject<HTMLDivElement | null>;
-  /** Makes the note for a table that is not one tag's; without it, a note carrying the tag. */
-  add?(title: string): Promise<NoteMeta | null>;
-  /** What the table is called, in place of "#tag". */
-  label?: string;
-  /** The row a new sub-item is being made under: the field opens for it, and
-   * new rows are its sub-items until it is closed. */
-  under?: NoteMeta | null;
-  onUnderDone?(): void;
+  /** The row a new sub-item is being made under. */
+  under: NoteMeta | null;
+  /** The group new pages go into, by its name. */
+  group: string | null;
 }
 
-export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label, under = null, onUnderDone }: NewRowProps) {
-  const [adding, setAdding] = useState(false);
+export function NewRow({ into, tagged, open, onOpen, onClose, make, onAdded, count, pos, footRef, under, group }: NewRowProps) {
   const [title, setTitle] = useState("");
-  const home = useNoteHome();
-  const told = useContext(MadeContext);
-  useEffect(() => {
-    if (under) setAdding(true);
-  }, [under]);
-  const close = () => {
-    setAdding(false);
+  const last = useRef<string | null>(null);
+  const close = (back: boolean) => {
     setTitle("");
-    onUnderDone?.();
+    onClose(back, last.current);
+    last.current = null;
   };
   const create = async () => {
     const text = title.trim();
-    if (!text) return;
+    if (!text) return close(true);
     setTitle("");
-    const made = under
-      ? addSubItem(tag, under, text, add ? {} : fillOf(view, schema), add)
-      : add
-        ? add(text).then((meta) => meta?.path ?? null)
-        : addNote(tag, text, fillOf(view, schema), home).then((note) => note?.meta.path ?? null);
-    const path = await made.catch((err: unknown) => {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
-      return null;
-    });
+    const path = await make(text);
     if (path) {
-      told(path);
+      last.current = path;
       onAdded(path);
     }
     // The core said why (toasted); what was typed comes back to try again.
     else setTitle((typed) => typed || text);
   };
+  const label = under ? `Title of a new sub-item of ${titleOf(under)}` : tagged ? `Title of a new row in ${into}` : `Title of a new page in ${into}`;
+  const hint = under ? `Sub-item of “${titleOf(under)}”, then Enter` : group ? `New in “${group}”, then Enter` : "Type a title, then Enter";
   return (
-    <div ref={footRef} className="kasten-table-foot">
-      {adding ? (
-        <form
-          className="kasten-table-new"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <span className="kasten-table-icon" aria-hidden="true">
-            <IconOrEmoji icon={lineIcon("page")} />
-          </span>
-          <input
-            autoFocus
-            aria-label={under ? `Title of a new sub-item of ${titleOf(under)}` : label ? `Title of a new page in ${label}` : `Title of a new row in #${tag}`}
-            placeholder={under ? `Sub-item of “${titleOf(under)}”, then Enter…` : "Title, then Enter…"}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                close();
-              }
+    <div ref={footRef} role="row" aria-rowindex={pos + 2} className={`kasten-table-new-row${open ? " is-open" : ""}`}>
+      <div role="gridcell" className="kasten-table-new-cell">
+        {open ? (
+          <form
+            className="kasten-table-new"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
             }}
-            onBlur={() => !title.trim() && close()}
-          />
-        </form>
-      ) : (
-        <button type="button" className="kasten-table-new-button" aria-label="New row" onClick={() => setAdding(true)}>
-          <Glyph name="plus" />
-          New
-        </button>
-      )}
-      <span className="kasten-table-count" aria-live="polite">
-        {count.toLocaleString()} {count === 1 ? "note" : "notes"}
-      </span>
+          >
+            <span className="kasten-table-icon" aria-hidden="true">
+              <IconOrEmoji icon={lineIcon("page")} />
+            </span>
+            <input
+              autoFocus
+              aria-label={label}
+              placeholder={hint}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || (e.key !== "Escape" && !(e.key === "ArrowUp" && !title))) return;
+                e.preventDefault();
+                e.stopPropagation();
+                close(true);
+              }}
+              onBlur={() => !title.trim() && close(false)}
+            />
+          </form>
+        ) : (
+          <button type="button" className="kasten-table-new-button" aria-label="New row" onClick={onOpen} onKeyDown={(e) => (e.key === "ArrowUp" || e.key === "Escape") && (e.preventDefault(), e.stopPropagation(), onClose(true, null))}>
+            <Glyph name="plus" />
+            New
+          </button>
+        )}
+        <Said about="results" className="kasten-table-count sr-only">
+          {count.toLocaleString()} {count === 1 ? "note" : "notes"}
+        </Said>
+      </div>
     </div>
   );
 }

@@ -117,7 +117,8 @@ describe("a slip in a database", () => {
 
   it("asks before a new type leaves values behind, and changes nothing until then", async () => {
     render(<TagDatabase tag="task" />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Properties/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Properties" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Edit properties/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Type of status" }), { target: { value: "number" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
     expect(await screen.findByText(/^status: 2 notes of 2 have a value that cannot be a number/)).toBeTruthy();
@@ -128,21 +129,21 @@ describe("a slip in a database", () => {
 });
 
 describe("a page made in a view", () => {
+  const newPage = () => within(screen.getByRole("toolbar", { name: "View settings" })).getByRole("button", { name: "New page" });
+
   it("takes the values the filters ask for", async () => {
     render(<TagDatabase tag="task" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Doing" }));
-    fireEvent.click(screen.getByRole("button", { name: "New note" }));
-    const field = screen.getByRole("textbox", { name: "New note in #task" });
-    fireEvent.change(field, { target: { value: "Pack bags" } });
-    await act(async () => fireEvent.submit(field.closest("form")!));
-    await expect.poll(() => useWorkspace.getState().notes.find((n) => n.title === "Pack bags")?.props).toEqual({ status: "Doing" });
+    const known = new Set(useWorkspace.getState().notes.map((n) => n.path));
+    await act(async () => fireEvent.click(newPage()));
+    await expect.poll(() => useWorkspace.getState().notes.find((n) => !known.has(n.path))?.props).toEqual({ status: "Doing" });
     expect(screen.queryByText(/filters hide/)).toBeNull();
   });
 
   it("stays in sight with a word why when it still does not match, until the view is left", async () => {
     render(<TagDatabase tag="task" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Open" }));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "+ New" })));
+    await act(async () => fireEvent.click(newPage()));
     expect(await screen.findByText("Showing 1 added page that this view’s filters hide.")).toBeTruthy();
     expect(screen.getByText("The view asks for: due is not empty.")).toBeTruthy();
     expect(screen.getByText("Untitled")).toBeTruthy();

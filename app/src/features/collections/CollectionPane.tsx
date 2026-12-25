@@ -1,6 +1,6 @@
 // One collection, open: its name and what it finds, the notes it found as a
 // table, a list or a gallery with the selected one previewed beside them, and
-// the actions on the notes ticked. The list keeps its place (the note
+// the bar for the notes picked. The list keeps its place (the note
 // selected and how far it is scrolled) while a note is opened and left.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Menu } from "../../shell/Menu";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { inTrash } from "../workspace/undo";
+import { PagesBar, type MoreAction } from "../pick/PagesBar";
 import { addToAiContext, peekNote } from "./actions";
 import { BoardDialog } from "./BoardDialog";
 import { describeDisplay, describeWhen } from "./describe";
@@ -26,8 +27,15 @@ import { PreviewPane } from "./PreviewPane";
 import { openCollection } from "./requests";
 import { DEFAULT_COLUMNS, ResultGallery, ResultList, ResultTable, type RowsProps } from "./ResultRows";
 import { useCollectionRun } from "./use-run";
+import { Said } from "../../ui/Said";
 
 type Dialog = "edit" | "rename" | "trash" | "pin" | "board" | null;
+
+/** What the bar can do here besides what it does everywhere. */
+const MORE: readonly MoreAction[] = [
+  { label: "Add to AI context", icon: "sparkle", run: (notes) => addToAiContext(notes) },
+  { label: "Peek", icon: "glance", run: ([first]) => first && peekNote(first.path) },
+];
 
 const plural = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
 
@@ -155,31 +163,6 @@ export function CollectionPane({ collection }: { collection: Collection }) {
         </p>
       )}
 
-      {picked.length > 0 && (
-        <div role="toolbar" aria-label="Notes ticked" className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-2 text-13">
-          <span className="font-medium tabular-nums" aria-live="polite">
-            {picked.length} ticked
-          </span>
-          <Button size="sm" onClick={() => picked.forEach((n) => useWorkspace.getState().openPath(n.path, "tab"))}>
-            Open in tabs
-          </Button>
-          <Button size="sm" onClick={() => setDialog("board")}>
-            Add to board…
-          </Button>
-          <Button size="sm" onClick={() => addToAiContext(picked)}>
-            Add to AI context
-          </Button>
-          {picked.length === 1 && (
-            <Button size="sm" onClick={() => peekNote(picked[0]!.path)}>
-              Peek
-            </Button>
-          )}
-          <Button size="sm" tone="quiet" onClick={() => setChecked(new Set())}>
-            Clear
-          </Button>
-        </div>
-      )}
-
       <div className="flex min-h-0 flex-1">
         <div
           ref={scroller}
@@ -194,11 +177,11 @@ export function CollectionPane({ collection }: { collection: Collection }) {
             <p className="py-8 text-center text-14 text-muted">Looking…</p>
           ) : (
             <>
-              <p className="mb-2 text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" className="mb-2 text-13 text-muted">
                 {plural(run.total, "note")}
                 {run.total > run.notes.length ? `, the first ${run.notes.length.toLocaleString()} shown` : ""}
                 {run.capped ? ". The search stops at 5,000 notes" : ""}
-              </p>
+              </Said>
               {notes.length === 0 ? (
                 <p className="py-10 text-center text-14 text-muted">Nothing matches yet. Edit the collection to widen it, or add notes that fit.</p>
               ) : kind === "gallery" ? (
@@ -210,6 +193,13 @@ export function CollectionPane({ collection }: { collection: Collection }) {
               )}
             </>
           )}
+          <PagesBar
+            rows={picked}
+            total={notes.length}
+            onPickAll={() => setChecked(new Set(notes.map((n) => n.path)))}
+            onClear={() => setChecked(new Set())}
+            more={MORE}
+          />
         </div>
         {preview && note && (
           <PreviewPane

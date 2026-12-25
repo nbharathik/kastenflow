@@ -63,6 +63,12 @@ pub(super) fn said(err: &git2::Error, url: &str) -> Error {
     })
 }
 
+/// Whether `err` says that the server could not be reached, as without the
+/// internet: nothing is wrong then, and a later try does it.
+pub(crate) fn unreachable(err: &Error) -> bool {
+    matches!(err, Error::Backup(why) if why.starts_with("Could not reach "))
+}
+
 fn signed_out(server: &str) -> String {
     format!(
         "{server} no longer takes the sign-in saved on this computer. Sign in again, or paste a new token, in Settings, Backup and sync."

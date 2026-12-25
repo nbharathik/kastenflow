@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::capabilities::Applied;
 use super::errors::StreamError;
-use super::model::{Call, Message, Reply, Stop, ToolCall, ToolOutput, tool_schema};
+use super::model::{Call, Message, Reply, Stop, ToolCall, ToolOutput, Used, tool_schema};
 use super::sse::SseEvent;
 
 mod refusal;
@@ -26,7 +26,7 @@ pub const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 
 /// The `anthropic-beta` header a request with `applied` needs, if any.
 pub fn beta(applied: &Applied) -> Option<&'static str> {
-    applied.claude_effort.map(|_| BINDING_BETA)
+    (applied.claude_effort.is_some() && applied.claude_bound).then_some(BINDING_BETA)
 }
 
 /// `/v1/messages` under `base`, which may be given with or without `/v1`.
@@ -63,10 +63,10 @@ pub fn body(model: &str, max_tokens: u32, call: &Call<'_>, applied: &Applied) ->
         "stream": true,
     });
     if let Some(effort) = applied.claude_effort {
-        body["thinking"] = json!({
-            "type": "adaptive",
-            "block_binding": {"prefix_mismatch_behavior": "drop_block"},
-        });
+        body["thinking"] = json!({"type": "adaptive"});
+        if applied.claude_bound {
+            body["thinking"]["block_binding"] = json!({"prefix_mismatch_behavior": "drop_block"});
+        }
         body["output_config"] = json!({"effort": effort});
     } else if let Some(budget) = applied.thinking_budget {
         body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
@@ -210,6 +210,8 @@ pub struct Stream {
     call_done: bool,
     /// What the last error event meant.
     error: Option<StreamError>,
+    /// What the request took, as far as it was said.
+    used: Option<Used>,
 }
 
 impl Stream {
@@ -274,7 +276,9 @@ impl Stream {
                     _ => {}
                 }
             }
+            "message_start" => self.count(&data["message"]["usage"]),
             "message_delta" => {
+                self.count(&data["usage"]);
                 if let Some(reason) = data["delta"]["stop_reason"].as_str() {
                     self.stop = Some(reason.to_owned());
                     if reason == "refusal" {
@@ -301,10 +305,31 @@ impl Stream {
                     None => message.to_owned(),
                 });
             }
-            // message_start, ping and whatever comes later.
+            // ping and whatever comes later.
             _ => {}
         }
         Ok(None)
+    }
+
+    /// Takes up token counts. What was read is said at the start, what was
+    /// written grows until the end, so the largest of each counts.
+    fn count(&mut self, said: &Value) {
+        if !said.is_object() {
+            return;
+        }
+        let n = |key: &str| said[key].as_u64().unwrap_or(0);
+        let cached = n("cache_read_input_tokens");
+        let input = n("input_tokens") + n("cache_creation_input_tokens") + cached;
+        let used = self.used.get_or_insert_default();
+        used.requests = 1;
+        used.input = used.input.max(input);
+        used.cached = used.cached.max(cached);
+        used.output = used.output.max(n("output_tokens"));
+    }
+
+    /// What the request took, if the API said.
+    pub fn used(&self) -> Option<Used> {
+        self.used
     }
 
     /// The answer was refused: when it said nothing of its own, it says why

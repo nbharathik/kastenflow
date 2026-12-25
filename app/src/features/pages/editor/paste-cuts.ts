@@ -25,9 +25,9 @@ const RAW: readonly [RegExp, RegExp][] = [
   [/^ {0,3}<!--/, /-->/],
   [/^ {0,3}<(?:pre|script|style|textarea)\b/i, /<\/(?:pre|script|style|textarea)>/i],
 ];
-/** Blocks of the app that are kept as several pieces of HTML with ordinary blocks between: toggles and columns. */
-const OPENS = /^\s*(?:<details[\s>]|<!--\s*columns\b)/i;
-const CLOSES = /(?:<\/details>|<!--\s*\/columns\s*-->)\s*$/i;
+/** Blocks of the app that are kept as several pieces of HTML with ordinary blocks between: toggles, columns and views of pages. */
+const OPENS = /^\s*(?:<details[\s>]|<!--\s*columns\b|<!--\s*view\s+(?:list|table|gallery|kanban|board)\b)/i;
+const CLOSES = /(?:<\/details>|<!--\s*\/(?:columns|view)\s*-->)\s*$/i;
 
 /** Every place `text` (its lines ended by `\n`) can be cut at, in order. */
 export function cutsOf(text: string): Cut[] {
