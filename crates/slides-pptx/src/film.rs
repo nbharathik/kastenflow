@@ -10,7 +10,7 @@ use slides_core::{ANIMATION_KEY, ImageEl};
 
 use crate::cx::Cx;
 use crate::import::dom::Node;
-use crate::layouts::open_root;
+use crate::markers;
 use crate::rels;
 use crate::timing::Counter;
 use crate::xml::Xml;
@@ -51,9 +51,7 @@ impl Living {
             x.leaf("a:videoFile", &[("r:link", link)]);
         }
         if let Some(tags) = &self.tags {
-            x.open("p:custDataLst");
-            x.leaf("p:tags", &[("r:id", tags)]);
-            x.close();
+            markers::write_link(x, tags);
         }
         if let Some((_, embed)) = &self.video {
             x.open("p:extLst");
@@ -122,25 +120,14 @@ pub fn prepare(cx: &mut Cx, el: &ImageEl, shape: u32) -> Living {
         if let Some(how) = el.extra.get(ANIMATION_KEY) {
             said[ANIMATION_KEY] = how.clone();
         }
-        let mut x = Xml::document();
-        open_root(&mut x, "p:tagLst");
-        x.leaf("p:tag", &[("name", TAG), ("val", &said.to_string())]);
-        x.close();
-        let tags = &mut cx.shared.animation_tags;
-        tags.push(x.finish());
-        let target = format!("../tags/animation{}.xml", tags.len());
-        living.tags = Some(cx.rels.add(rels::TAGS, &target));
+        living.tags = Some(cx.shape_tag(markers::part_of(TAG, &said.to_string())));
     }
     living
 }
 
 /// The animation a part of tags names: its file, and how it behaves on its slide.
 pub fn read(tags: &Node) -> Option<(String, Option<Value>)> {
-    let tag = tags.children_named("p:tag").find(|tag| {
-        tag.attr("name")
-            .is_some_and(|name| name.eq_ignore_ascii_case(TAG))
-    })?;
-    let said: Value = serde_json::from_str(tag.attr("val")?).ok()?;
+    let said: Value = serde_json::from_str(markers::value_of(tags, TAG)?).ok()?;
     let src = said.get("src")?.as_str()?;
     slides_core::is_animation_path(src).then(|| {
         (

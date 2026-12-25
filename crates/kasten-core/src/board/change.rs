@@ -103,6 +103,31 @@ pub enum BoardChange {
     Restore {
         nodes: Vec<Value>,
         edges: Vec<Value>,
+        /// The ids of the board's nodes, lowest first, when these were taken
+        /// off, so each lies where it lay. Without it they go on top.
+        #[serde(default)]
+        order: Vec<String>,
+    },
+    /// Moves nodes to the `front` or the `back`, or puts them in the `order`
+    /// named, in the places they have (undo). Sections stay behind cards.
+    Stack { ids: Vec<String>, to: String },
+    /// Turns stickies and shapes with words into notes, or with `todo` into
+    /// notes that hold a to-do, each where it stood. The engine makes the
+    /// notes and puts a `Swap` in the place of this (engine/board_notes.rs).
+    Note {
+        ids: Vec<String>,
+        #[serde(default)]
+        todo: bool,
+    },
+    /// Turns cards of notes into stickies with their words; the notes stay in
+    /// the vault. The engine writes it out as `Note`.
+    Unnote { ids: Vec<String> },
+    /// Puts each of these in the place of the node with its id, connections
+    /// kept. Of the notes `made`, those nobody wrote in go to the trash: undo.
+    Swap {
+        nodes: Vec<Value>,
+        #[serde(default)]
+        made: Vec<crate::engine::MadeNote>,
     },
     /// A new shape with its label: `rect`, `rounded`, `ellipse`,
     /// `diamond`, `parallelogram`, `cylinder`, `hexagon`, `document` or
@@ -343,7 +368,18 @@ impl Canvas {
             }
             BoardChange::CardSize { id, size } => self.set_card_size(id, size.as_deref())?,
             BoardChange::Collapse { id, collapsed } => self.set_collapsed(id, *collapsed)?,
-            BoardChange::Restore { nodes, edges } => self.restore(nodes, edges)?,
+            BoardChange::Restore {
+                nodes,
+                edges,
+                order,
+            } => self.restore(nodes, edges, order)?,
+            BoardChange::Stack { ids, to } => self.stack(ids, to)?,
+            BoardChange::Swap { nodes, .. } => self.swap(nodes)?,
+            BoardChange::Note { .. } | BoardChange::Unnote { .. } => {
+                return Err(Error::Invalid(
+                    "Only a board in its vault can make notes".to_owned(),
+                ));
+            }
             BoardChange::Unlink { ids } => {
                 // Arrows only: under a node's id the board keeps its lock and its shape, and the node stays.
                 let gone: HashSet<&str> = ids

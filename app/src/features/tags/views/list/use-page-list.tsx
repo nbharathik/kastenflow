@@ -7,11 +7,12 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type DragEvent
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { useListKeys, type ListKeys, type ListLayout } from "../../../../ui/useListKeys";
 import { relatedNote } from "../../../panel/links/related";
+import { useListPeek } from "../../../peek/order";
 import { usePageActions, type PageActions } from "../../../pick/use-page-actions";
 import { titleOf } from "../../../workspace/names";
 import { usePlaceState } from "../../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../../workspace/store";
-import { openBeside, useBeside } from "../beside";
+import { openBeside } from "../beside";
 import { shownDefs, type ShownDef } from "../shown";
 import type { GroupSpec } from "../table/group";
 import type { ViewProps } from "../types";
@@ -113,7 +114,8 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
 
   const [menuAt, setMenuAt] = useState<RowMenuAt | null>(null);
   const asked = usePageActions({ properties: schema?.properties });
-  const peek = useBeside();
+  // In the order the rows are drawn in; the pages of a folded group are passed over.
+  const beside = useListPeek(useMemo(() => (groups ? groups.filter((g) => !folded.includes(g.head)).flatMap((g) => g.paths) : paths), [groups, paths, folded]));
   // The one list its view is about hears its keys before it was clicked. One that stands in a page with others waits for a click.
   const [main, setMain] = useState(false);
   useLayoutEffect(() => {
@@ -126,8 +128,7 @@ export function usePageList(props: ViewProps, layout: ListLayout = "list", colum
     main,
     pickable: true,
     onOpen: (path, event) => useWorkspace.getState().openPath(path, howFromView(event)),
-    onPeek: openBeside,
-    peek,
+    ...beside,
     onNew,
     onFold: groups ? fold : undefined,
     actions: asked.actions,

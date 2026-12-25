@@ -48,8 +48,18 @@ export function useDeckPreview(info: DeckInfo, wanted = true): Deck | null {
   return deck;
 }
 
-/** The deck at `path` as it was last read for a thumbnail, if it is kept. */
+/** The deck a thumbnail was last drawn from, for a moment's look at it: the file may have changed since. */
 export const keptPreview = (path: string): Deck | null => cache.get(path)?.deck ?? null;
+
+/** The deck in a file's text, only to draw it; null when there is none to be drawn (the editor says why). */
+export function previewOf(text: string): Deck | null {
+  try {
+    const deck = JSON.parse(text) as Partial<Deck> | null;
+    return Array.isArray(deck?.slides) && deck.size && deck.theme && deck.present ? (deck as Deck) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** For tests: forgets every deck kept. */
 export const resetPreviews = (): void => cache.clear();

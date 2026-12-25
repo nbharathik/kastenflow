@@ -3,10 +3,11 @@
    styles.css (--motion-fast, --motion-base, --motion-slow, --ease-standard).
 
    Entrances: what opens fades in and rises a little; toasts and side peeks
-   come in a little from the side. Menus take the base step, dialogs and
-   panels the slow one. Exits are shorter (menus the fast step, dialogs the
-   base one). Distances are variables, so reduced motion can set them to
-   nothing and leave the fade. */
+   come in a little from the side. Menus take the fast step, dialogs the base
+   one and panels the slow one. What can be closed again half-way comes in
+   with a transition from @starting-style, not with keyframes. Exits take no
+   longer. Distances are variables, so reduced motion can set them to nothing
+   and leave the fade. */
 
 @keyframes kasten-fade {
   from {
@@ -28,18 +29,8 @@
   }
 }
 
-/* Dialogs, the palette and peeks: a fade and a rise. `translate` and
-   `scale` are their own properties, so they never undo a panel's own
-   `transform`. */
-@keyframes kasten-rise {
-  from {
-    opacity: 0;
-    translate: 0 var(--motion-rise);
-  }
-}
-
 /* Menus and popups grow from the button that opened them (never from
-   nothing: the scale starts at 0.96). */
+   nothing: the scale starts at 0.98). */
 @keyframes kasten-pop-in {
   from {
     opacity: 0;
@@ -67,13 +58,37 @@
   --motion-enter-scale: 0.99;
   --motion-side: 12px;
   --motion-rise: 8px;
-  --motion-pop-from: 0.96;
+  --motion-pop-from: 0.98;
+}
+
+/* What is pointed at or pressed looks so in the same frame; only the way back takes its time. While it is pressed, whatever has the wash of
+   the pointer (`--color-hover`) is one step darker, so a press shows on every button without a rule of its own. */
+:is(button, a, summary, [role="option"], [role="menuitem"]):not(:disabled):is(:hover, :active) {
+  transition-duration: 0s;
+}
+:is(button, a, summary, [role="option"], [role="menuitem"]):not(:disabled):active {
+  --color-hover: var(--color-selected);
 }
 
 /* A copy left behind by a panel that has closed (lib/presence.ts) plays
    its own exit only: nothing inside it moves again. */
-[data-ghost] * {
+[data-ghost] *,
+[data-ghost] *::before,
+[data-ghost] *::after {
   animation: none !important;
+}
+/* Nor does it come in once more: a new element would begin at its @starting-style. */
+[data-ghost],
+[data-ghost]::before,
+[data-ghost] *,
+[data-ghost] *::before,
+[data-ghost] *::after {
+  transition: none !important;
+}
+
+/* While things glide beside a panel that opens or closes (lib/room-glide.ts): the panel is cut off at the edge of its room. */
+:is(.kasten-page, [data-window-room])[data-gliding] {
+  overflow: clip;
 }
 
 /* The setting is Off: the tokens take no time, and neither does anything
@@ -93,12 +108,15 @@
   /* One pass, so a looping animation rests on its last frame instead of flickering. */
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  /* Shorter than nothing, so that what comes in from its @starting-style is there in the first frame. */
+  transition-delay: -1ms !important;
   scroll-behavior: auto !important;
 }
 
 /* The computer asks for less motion: short fades take the place of
-   movement. Nothing slides, rises or grows, every length is one fast fade,
-   decorative loops stop, and spinners and progress bars keep going. */
+   movement. Nothing slides, rises or grows, every length is one fast fade
+   (the tokens; forced on every element it would also stretch changes of
+   width that have no transition of their own), decorative loops stop, and spinners and progress bars keep going. */
 :root[data-motion="off"][data-motion-reduced] {
   --motion-fast: 90ms;
   --motion-base: 90ms;
@@ -114,7 +132,6 @@
 :root[data-motion="off"][data-motion-reduced] *:not(.ui-spinner, .kasten-chat-spinner, .kasten-browser-loading, .latex-progress, .latex-progress > span, progress)::before,
 :root[data-motion="off"][data-motion-reduced] *:not(.ui-spinner, .kasten-chat-spinner, .kasten-browser-loading, .latex-progress, .latex-progress > span, progress)::after {
   animation-iteration-count: 1 !important;
-  transition-duration: var(--motion-fast) !important;
   scroll-behavior: auto !important;
 }
 

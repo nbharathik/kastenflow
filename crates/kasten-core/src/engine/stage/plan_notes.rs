@@ -177,9 +177,14 @@ impl Kasten {
             } => {
                 let path = journal_path_in(&self.vault, project.as_deref(), date)?;
                 if !set.is_new(&path) && !self.vault.exists(&path) {
-                    return Ok(Some(Planned::Review(format!(
-                        "The journal for {date} does not exist yet, and making a page is not previewed, so this waits for your review"
-                    ))));
+                    let text = (markdown.as_str(), heading.as_deref());
+                    return Ok(Some(self.plan_new_day(
+                        set,
+                        project.as_deref(),
+                        date,
+                        text,
+                        now,
+                    )?));
                 }
                 self.finish_edit(
                     set,
@@ -227,6 +232,45 @@ impl Kasten {
             }
             _ => return Ok(None),
         }))
+    }
+
+    /// Stages a journal day that is not there yet, made as opening it makes
+    /// it, with `text` added (under its heading, when it names one).
+    fn plan_new_day(
+        &self,
+        set: &mut ChangeSet,
+        project: Option<&str>,
+        date: &str,
+        (markdown, heading): (&str, Option<&str>),
+        now: Instant,
+    ) -> Result<Planned> {
+        let chosen = self.config().journal_template;
+        let new = crate::templated::new_journal_day(&self.vault, project, date, chosen.as_deref())?;
+        let NotePlan::New { path, text, .. } =
+            ops::plan_note(&self.vault, &new, now, &HashSet::new(), None)?
+        else {
+            return Err(Error::Invalid(format!(
+                "The journal for {date} is there already"
+            )));
+        };
+        let body = append_under(split(&text).body, markdown, heading)?;
+        let text = saved_text(&text, &body, now).unwrap_or(text);
+        let note = told(&path, &text, set);
+        self.put_new(
+            set,
+            NewFile {
+                provisional: path.clone(),
+                title: note.meta.title.clone(),
+                op: "journal_append".to_owned(),
+                text,
+                kind: FileKind::Note,
+            },
+        )?;
+        Ok(Planned::Staged {
+            paths: vec![path],
+            summary: format!("Add to the journal for {date}"),
+            result: note_ref(&note),
+        })
     }
 
     /// Stages a new note, with its body, tags and properties.

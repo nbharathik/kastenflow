@@ -19,7 +19,7 @@ import { altMove, moveSort } from "./sort-order";
 import { useTags } from "./store";
 import type { Told } from "./view-undo";
 
-export const KIND_ICONS: Record<TagViewKind, IconName> = { table: "table", kanban: "kanban", list: "list", calendar: "calendar", gallery: "gallery", timeline: "calendar-days" };
+export const KIND_ICONS: Record<TagViewKind, IconName> = { table: "table", kanban: "kanban", list: "list", calendar: "calendar", gallery: "gallery", timeline: "calendar-days", chart: "chart" };
 
 const small = (name: IconName) => <Icon name={name} className="size-4" />;
 

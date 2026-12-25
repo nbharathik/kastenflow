@@ -19,6 +19,7 @@
   outline-offset: 2px;
 }
 .ka-still,
+.ka-paper,
 .ka-holder {
   position: absolute;
   inset: 0;
@@ -29,7 +30,8 @@
 .ka-still {
   pointer-events: none;
 }
-.ka-still[hidden] {
+.ka-still[hidden],
+.ka-paper {
   display: none;
 }
 /* The frame is laid out while it is built, and seen only when its first picture is there. */
@@ -218,9 +220,20 @@
     background: ButtonText;
   }
 }
+/* Paper gets the still, never the frame: whole, and in light colours whatever the page's are. */
 @media print {
   .ka-row,
-  .ka .ka-start {
+  .ka-holder,
+  .ka .ka-start,
+  .ka-still:has(+ .ka-paper) {
     display: none;
+  }
+  .ka-paper,
+  .ka-still[hidden]:not(:has(+ .ka-paper)) {
+    display: block;
+  }
+  /* A print with the page's dark background on it. */
+  .ka-paper {
+    background: #ffffff;
   }
 }

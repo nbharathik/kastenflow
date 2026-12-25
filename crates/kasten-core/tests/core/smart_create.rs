@@ -24,6 +24,8 @@ fn create(title: &str, files: Vec<SmartNewFile>) -> AgentOp {
         parent: None,
         files,
         reason: Some("test".into()),
+        into: None,
+        after: None,
     }
 }
 
@@ -179,6 +181,8 @@ fn a_locked_parent_stops_it_and_a_batch_cannot_carry_it() {
         parent: Some(parent.meta.path.clone()),
         files: good(),
         reason: None,
+        into: None,
+        after: None,
     };
     assert!(k.agent_run(&s, &op, NOW).is_err());
     assert_eq!(all_files(&t), before);

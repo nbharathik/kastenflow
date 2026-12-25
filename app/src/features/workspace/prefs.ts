@@ -62,6 +62,10 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where a plain click in the sidebar opens a page; null for as links do. */
+  sidebarOpens: Opens | null;
+  /** A small button to open beside shows on pages and links under the pointer. */
+  openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
@@ -88,6 +92,10 @@ interface Stored extends VaultLists, EasyRead {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** An earlier version of a page shows what it changed. */
+  historyChanges: boolean;
+  /** An open page scrolls to what an agent changes in it. Off unless turned on in the bar that tells of a change. */
+  followEdits: boolean;
   /** Single letters act in lists (J, K, X, C, S…), and G and a letter go to a view. Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
   /** One line names the key of something done with the mouse again and again. */
@@ -198,6 +206,8 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  sidebarOpens: null,
+  openButton: true,
   projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
@@ -211,6 +221,8 @@ const DEFAULTS: Stored = {
   keepTabs: KEEP_DEFAULT,
   subItemsOpen: {},
   agentTint: false,
+  historyChanges: true,
+  followEdits: false,
   singleKeys: true,
   keyTips: true,
   statusBar: false,
@@ -263,6 +275,8 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
+      openButton: saved.openButton !== false,
       projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
@@ -276,6 +290,8 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      historyChanges: saved.historyChanges !== false,
+      followEdits: saved.followEdits === true,
       singleKeys: saved.singleKeys !== false,
       keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,

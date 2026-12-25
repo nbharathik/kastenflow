@@ -8,6 +8,7 @@ import { toMarkdown } from "./to-markdown.ts";
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("ks-notes-open", "1");
 });
 afterEach(() => {
   cleanup();
@@ -328,7 +329,9 @@ describe("the height", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    await setup();
+    const { ui } = await setup();
+    // Nothing was kept, so the notes start folded.
+    act(() => ui.toggleNotes());
     expect(heightOf()).toBe("112px");
     fireEvent.keyDown(grip(), { key: "ArrowUp" });
     expect(heightOf()).toBe("128px");

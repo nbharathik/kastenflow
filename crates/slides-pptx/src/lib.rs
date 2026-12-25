@@ -24,6 +24,7 @@ mod markers;
 mod master;
 mod media;
 mod notes;
+mod numbers;
 mod package;
 mod presentation;
 mod props;
@@ -179,7 +180,7 @@ pub fn export_with(
             });
         }
     }
-    let mut package = Package::new();
+    let mut package = Package::of_language(deck.present.language.as_deref());
 
     // The master and layouts come first, so the pictures they use are numbered first.
     let (master_xml, master_rels) = part(deck, &mut shared, |cx| master::write(cx, layouts.len()));
@@ -357,12 +358,12 @@ pub fn export_with(
         images,
         warnings,
         kept,
-        animation_tags,
+        shape_tags,
         ..
     } = shared;
     images.add_to(&mut package);
-    for (n, xml) in animation_tags.into_iter().enumerate() {
-        let name = format!("ppt/tags/animation{}.xml", n + 1);
+    for (n, xml) in shape_tags.into_iter().enumerate() {
+        let name = format!("ppt/tags/shape{}.xml", n + 1);
         package.add(&name, package::CT_TAGS, xml);
     }
     kept.add_to(&mut package);

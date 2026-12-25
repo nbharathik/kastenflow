@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import type { PropDef, PropertyChange, TagSchema } from "../../lib/vault/types";
 import { Modal } from "../../ui/Modal";
+import { Words } from "../../ui/Words";
 import { validKey } from "../panel/properties/values";
 import { PROPERTY_TYPES } from "./bar/property-types";
 import { FormulaField } from "./formula/FormulaField";
@@ -111,7 +112,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
             Back
           </button>
           <button type="button" className="kasten-tagdb-button is-primary" disabled={saving} onClick={() => void save(true)}>
-            {saving ? "Saving…" : "Change it"}
+            <Words room="Change it">{saving ? "Saving…" : "Change it"}</Words>
           </button>
         </div>
       </Modal>
@@ -162,7 +163,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           Cancel
         </button>
         <button type="button" className="kasten-tagdb-button is-primary" disabled={Boolean(wrong) || saving} onClick={() => void save(false)}>
-          {saving ? "Saving…" : "Save"}
+          <Words room="Saving…">{saving ? "Saving…" : "Save"}</Words>
         </button>
       </div>
     </Modal>

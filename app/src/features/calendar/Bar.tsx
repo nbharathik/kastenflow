@@ -28,7 +28,7 @@ interface LayerProps {
 export function BarLayer({ bars, week, colors, dragging }: LayerProps) {
   if (!bars.length) return null;
   return (
-    <div className="kasten-cal-bars">
+    <div role="gridcell" aria-label="Over several days" className="kasten-cal-bars">
       {bars.map((bar) => {
         const id = rangeId(bar.range);
         return (
@@ -79,13 +79,18 @@ const RangeBar = memo(function RangeBar({ range, lane, from, to, starts, ends, w
   return (
     <div
       role="button"
-      tabIndex={0}
+      tabIndex={-1}
       draggable
       data-chip={rangeId(range)}
+      data-from={week[from]}
+      data-to={week[to]}
+      // One that goes on in another week has a part in each: those take their places at once.
+      data-flip={starts && ends ? rangeId(range) : undefined}
       aria-label={`${title}, ${rangeLabel(range.start, range.end, today)}`}
       title={rangeTitle(range)}
       className={`kasten-cal-bar${starts ? " is-start" : ""}${ends ? " is-end" : ""}${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}${resizing ? " is-resizing" : ""}`}
       style={style}
+      data-opens={range.path}
       onClick={(event) => actions.open(range.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(range.path, "tab")}

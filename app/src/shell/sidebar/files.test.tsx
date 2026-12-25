@@ -6,6 +6,7 @@ import { NOTE_DRAG } from "../../features/workspace/drag";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { derive } from "../../features/workspace/store-layout";
+import { loadPalette } from "../../features/workspace/overlays/palette/PaletteHost";
 import { useWorkspace } from "../../features/workspace/store";
 import { initialLayout } from "../../features/workspace/tabs";
 import { useShell } from "../../lib/store";
@@ -24,7 +25,7 @@ let vault: MemoryVault;
 
 // The palette and the boards view load when first shown; their module-load latency is separate from what is asserted below.
 beforeAll(async () => {
-  await import("../../features/workspace/overlays/Palette");
+  await loadPalette();
   await import("../../features/boards/BoardsHome");
 }, 60_000);
 
@@ -127,9 +128,9 @@ describe("whiteboards in the sidebar", () => {
     await act(async () => useWorkspace.getState().openPath(BOARD));
     await act(async () => useWorkspace.getState().go({ view: "home" }));
     const jump = await screen.findByRole("region", { name: "Recent" });
-    const tile = within(jump).getByRole("button", { name: /Launch plan/ });
-    expect(tile.textContent).toContain("Whiteboard");
-    await act(async () => fireEvent.click(tile));
+    const row = within(jump).getByRole("row", { name: /Launch plan/ });
+    expect(row.textContent).toContain("Whiteboard");
+    await act(async () => fireEvent.click(within(row).getByText("Launch plan")));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: BOARD });
   });
 

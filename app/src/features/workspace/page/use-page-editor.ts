@@ -4,13 +4,16 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject, type UIEvent } from "react";
 
+import { isoDay } from "../../../lib/dates";
 import { focusIsFree } from "../../../lib/focus";
 import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
 import { useNews } from "../../../lib/use-kept";
+import { goAlone, setLiveEditor, typedIn } from "../../live/live-page";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
 import { presentingIn } from "../../pages/editor/sections/presenting";
 import { titleOf } from "../names";
 import { useWorkspace } from "../store";
+import { takeCarriedUndo } from "./carry";
 import { noteAt } from "../tree";
 import { usePageJump, usePageJumps } from "./jump";
 import { keepSpot, leave } from "./left-at";
@@ -30,6 +33,8 @@ interface PageEditorOptions {
   /** The tab whose page this is, which remembers where it was left; null in a peek or a card. */
   tab: string | null;
   paneId: string;
+  /** Starts the page again on a text its editor could not take in place. */
+  onRestart: (session: PageSession, body: string) => void;
 }
 
 /** The page's text as typed, held outside React state: typing draws only
@@ -73,12 +78,14 @@ const BELOW_TOP = 40;
 /** Whether a link to a heading or to words of this page is about to be followed: it decides where the page is scrolled. */
 const jumping = (path: string): boolean => usePageJump.getState().jump?.path === path;
 
-export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId }: PageEditorOptions) {
+export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId, onRestart }: PageEditorOptions) {
   const [body] = useState(() => bodyStore(loaded.body));
   const onBody = useCallback(
     (next: string) => {
-      body.set(next);
+      typedIn(session);
       session.editBody(next);
+      // The session may have joined it with what came from elsewhere.
+      body.set(session.text);
     },
     [session, body],
   );
@@ -145,17 +152,23 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         setPageHistory(session, null);
         setPageInsert(session, null);
         setPageShow(session, null);
+        setLiveEditor(session, null);
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
-      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
+      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
+      // A peek that became the full page goes on with its undo.
+      const undo = takeCarriedUndo(session.path);
+      if (undo) handle.history.take(undo);
       setPageInsert(session, handle.insertView);
       setPageShow(session, (next) => {
         if (!handle.show(next)) return false;
+        goAlone(session);
         body.set(next);
         return true;
       });
+      setLiveEditor(session, handle, { onText: body.set, restart: (text) => onRestart(session, text) });
       hold.current?.filled();
       if (settled.current) return;
       settled.current = true;
@@ -165,8 +178,11 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         const focus = Boolean(keep.focused) && focusIsFree() && useWorkspace.getState().layout.focus === paneId;
         if (!jumping(session.path)) handle.placeCaret(keep.caret, focus);
       } else if (journal && !compact && !headless && !loaded.body.trim()) {
-        // An empty journal day is there to be written in.
-        handle.focusStart();
+        // An empty journal day is there to be written in, unless the person went on elsewhere while it loaded.
+        if (focusIsFree() && useWorkspace.getState().layout.focus === paneId) handle.focusStart();
+      } else if (journal && tab !== null && loaded.note.meta.title === isoDay(new Date()) && focusIsFree() && useWorkspace.getState().layout.focus === paneId) {
+        // Today goes on where it ends, also when it began with a template: the page is opened to write in.
+        if (!jumping(session.path)) handle.focusEnd();
       } else if (tab !== null && document.activeElement === document.body && useWorkspace.getState().layout.focus === paneId) {
         // Nothing has the keys, as when the window starts on this page: they scroll it.
         const box = bodyRoot.current?.closest<HTMLElement>(".kasten-page-main");
@@ -176,7 +192,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         box.focus({ preventScroll: true });
       }
     },
-    [loaded, session, journal, compact, headless, tab, paneId, body],
+    [loaded, session, journal, compact, headless, tab, paneId, body, onRestart],
   );
   return { body, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll };
 }

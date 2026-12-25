@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-
 import { lazyNow } from "../../../lib/lazy-now";
 import { Wait } from "../../../ui/Wait";
 
@@ -9,9 +7,7 @@ const BoardCanvas = lazyNow(() => import("./BoardCanvas").then((m) => m.BoardCan
 /** A whiteboard, loaded on first use. `embedded`: shown inside a page, its bars away until it is worked on. */
 function Board({ path, embedded = false }: { path: string; embedded?: boolean }) {
   return (
-    <Suspense fallback={<Wait view label="Opening the board" />}>
-      <BoardCanvas path={path} embedded={embedded} />
-    </Suspense>
+    <BoardCanvas waiting={<Wait view label="Opening the board" />} path={path} embedded={embedded} />
   );
 }
 

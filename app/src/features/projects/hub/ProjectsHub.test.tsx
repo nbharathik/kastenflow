@@ -3,14 +3,18 @@
 // ProjectsHubActions.test.tsx.
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fetchPutOff } from "../../../lib/later";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useHubPrefs } from "./hub-prefs";
-import { cardOf, mountHub, rowTitles, setup, titles } from "./hub-test-kit";
+import { cardOf, filterBy, mountHub, openFilters, rowTitles, setup, switchArchived, titles } from "./hub-test-kit";
 import { ProjectsHub } from "./ProjectsHub";
 import { garden, NOW, old, photos, taxes, trip } from "./test-support";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -83,24 +87,24 @@ describe("finding projects", () => {
     expect(document.querySelector(".ui-panebar-count")?.textContent).toBe("2");
   });
 
-  it("narrows to a status with the chips, which count what they would show", async () => {
+  it("narrows to a status, whose choices count what they would show, and a chip says so", async () => {
     setup([photos, trip, taxes]);
     await mountHub();
-    const chips = within(screen.getByRole("group", { name: "Status" }));
-    expect(chips.getByRole("button", { name: "All 3" })).toBeTruthy();
-    fireEvent.click(chips.getByRole("button", { name: "Paused 1" }));
+    expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
+    filterBy("Status", "Paused 1");
     expect(titles()).toEqual(["Trip"]);
-    expect(chips.getByRole("button", { name: "Paused 1" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(chips.getByRole("button", { name: "Done 1" }));
+    expect(screen.getByRole("button", { name: "Status: Paused" })).toBeTruthy();
+    expect(screen.getByText("1 of 3")).toBeTruthy();
+    filterBy("Status", "Done 1");
     expect(titles()).toEqual(["Taxes"]);
-    fireEvent.click(chips.getByRole("button", { name: "All 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Status" }));
     expect(titles()).toHaveLength(3);
   });
 
-  it("remembers the status chip, the sort and the layout for the vault", async () => {
+  it("remembers the status, the sort and the layout for the vault", async () => {
     setup([photos, trip]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: "Paused 1" }));
+    filterBy("Status", "Paused 1");
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     const saved = JSON.parse(localStorage.getItem("kasten.projects-hub")!) as Record<string, unknown>;
     expect(saved["test-vault"]).toEqual({ layout: "list", sort: "manual", status: "paused" });
@@ -113,7 +117,7 @@ describe("finding projects", () => {
   it("shows only the archived projects when asked, and brings one back from its menu", async () => {
     const { client } = setup([photos, old]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
+    switchArchived();
     expect(titles()).toEqual(["Old plans"]);
     expect(within(cardOf("Old plans")).getByText("Archived")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More for Old plans" }));
@@ -160,9 +164,9 @@ describe("finding projects", () => {
     setup([photos, trip]);
     await mountHub();
     fireEvent.change(screen.getByRole("textbox", { name: "Search projects" }), { target: { value: "zzz" } });
-    fireEvent.click(screen.getByRole("button", { name: "Done 0" }));
-    expect(await screen.findByText("No project matches.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    filterBy("Status", "Done 0");
+    expect(await screen.findByText("No project matches “zzz” and the filter that is on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     await waitFor(() => expect(titles()).toHaveLength(2));
     expect((screen.getByRole("textbox", { name: "Search projects" }) as HTMLInputElement).value).toBe("");
   });
@@ -187,18 +191,18 @@ describe("finding projects", () => {
 });
 
 describe("the counts above the list", () => {
-  it("count active projects, overdue to-dos, reviews due and stale projects", async () => {
+  it("count overdue to-dos, reviews due and stale projects", async () => {
     setup([photos, trip, garden, taxes]);
     await mountHub();
     const strip = within(screen.getByRole("group", { name: "Project figures" }));
-    expect(screen.getByRole("button", { name: "Active 2" })).toBeTruthy();
-    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 untouched for 30 days"]);
+    expect(within(openFilters()).queryByRole("menuitem", { name: /overdue/i })).toBeNull();
+    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 quiet"]);
   });
 
   it("narrow the list when pressed, and let go when pressed again", async () => {
     setup([photos, trip, garden]);
     await mountHub();
-    const stale = () => screen.getByRole("button", { name: /^\d+ untouched/ });
+    const stale = () => screen.getByRole("button", { name: /^\d+ quiet/ });
     const overdue = () => screen.getByRole("button", { name: /^\d+ overdue/ });
     fireEvent.click(stale());
     expect(titles()).toEqual(["Garden"]);
@@ -230,8 +234,8 @@ describe("empty states", () => {
   it("say when none is archived", async () => {
     setup([photos]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
-    expect(screen.getByText("No project is archived.")).toBeTruthy();
+    switchArchived();
+    expect(screen.getByText("No project is archived")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show the projects" }));
     expect(titles()).toEqual(["Photo organiser"]);
   });

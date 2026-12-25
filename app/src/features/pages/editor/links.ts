@@ -21,7 +21,7 @@ export interface PageLink {
  * right, the side stack, or a peek (as chosen, at the side or in the
  * centre). The editor asks for the first five, from the click's keys; a page
  * shown in a peek or a quick-glance card sends a plain click on. */
-export type LinkHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type LinkHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
 /** The way a click on a link asks to open it: Ctrl or Cmd for a tab, with Alt
  * for the pane to the right, Shift for the side stack, Alt for a split; the
@@ -98,6 +98,8 @@ export interface LinkProvider {
   mountDiagram?(host: HTMLElement, path: string): () => void;
   /** Opens the diagram at `path` in a tab (or as `how` says). */
   openDiagram?(path: string, how?: LinkHow): void;
+  /** Draws the animation at `path` into `host`, alive, with its small bar; returns how to take it away. */
+  mountAnimation?(host: HTMLElement, path: string, how?: AnimationMount): () => void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
   /** Why no smart page can be made on this page now, with what turns them on; null when they are on. */
@@ -348,6 +350,16 @@ export function isFileTarget(target: string): boolean {
   return extension !== undefined && FILE_EXTENSIONS.has(extension.toLowerCase());
 }
 
+/** What the place an animation stands in can do with it; an embed of another page gives none of it. */
+export interface AnimationMount {
+  /** Rows for the menu of its bar, such as its caption. */
+  actions?: { label: string; onSelect(): void }[];
+  /** Takes it out of the page; its file stays. */
+  onRemove?(): void;
+  /** Escape was pressed in the living picture: the page has the keys again. */
+  onLeave?(): void;
+}
+
 export interface EmbedSource {
   stamp: string;
   load(): Promise<EmbeddedPage>;
@@ -412,6 +424,8 @@ export interface EmbeddedPage {
   markdown: string;
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
+  /** The vault path of a file the page links to; null for the web. */
+  fileOf?(src: string): string | null;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };

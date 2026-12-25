@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { FilterButton, FilterChips, type FilterDef } from "../../ui/FilterChips";
 import { Icon } from "../../ui/Icon";
 import { Kbd } from "../../ui/Kbd";
 import { PaneBar, type PaneAction, type PaneCrumb } from "../../ui/PaneBar";
@@ -85,6 +86,32 @@ function Waiting() {
   );
 }
 
+const TAGS = Array.from({ length: 40 }, (_, i) => ({ value: `t${i}`, label: `#tag ${i + 1}`, detail: String(40 - i) }));
+
+function Filters() {
+  const [on, setOn] = useState<Record<string, string | null>>({ status: "Active", tag: "#tag 3" });
+  const def = (id: string, label: string, icon: FilterDef["icon"], options: FilterDef["options"]): FilterDef => ({
+    id,
+    label,
+    icon,
+    options,
+    value: on[id] ?? null,
+    onPick: (value) => setOn({ ...on, [id]: options.find((o) => o.value === value)!.label }),
+    onClear: () => setOn({ ...on, [id]: null }),
+  });
+  const filters = [
+    def("status", "Status", "circle-dot", ["Active", "Paused", "Done"].map((label) => ({ value: label, label }))),
+    def("tag", "Tag", "tag", TAGS),
+    def("archived", "Archived", "archive", [{ value: "on", label: "Archived" }]),
+  ];
+  return (
+    <div className="design-row">
+      <FilterButton filters={filters} />
+      <FilterChips filters={filters} onClearAll={() => setOn({})} />
+    </div>
+  );
+}
+
 export function BarsSection() {
   const [count, setCount] = useState(3);
   return (
@@ -95,6 +122,8 @@ export function BarsSection() {
       ))}
       <Pane width={1000} crumbs={LONG_NAME} />
       <Pane width={340} crumbs={LONG_NAME} actions={OFF} />
+      <h3>FilterButton and FilterChips: a few choices, a long list, a switch</h3>
+      <Filters />
       <h3>PickBar: many actions, busy, and small for a sidebar</h3>
       <div className="design-row">
         <Button onClick={() => setCount(count > 0 ? 0 : 3)}>{count > 0 ? "Let go" : "Pick three"}</Button>

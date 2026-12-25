@@ -146,22 +146,71 @@ impl Kasten {
                 }
             }
         }
-        let history = self.history.get().ok_or_else(|| {
-            Error::Invalid(
-                "A batch is undone as one step, which needs the vault's history. Turn on history first, or send the changes one at a time".to_owned(),
-            )
-        })?;
-        let checkpoint = self.checkpoint_before(actor, ops.len(), now)?;
         let total = ops.len();
         let mut trailers = vec![("Kasten-Batch", total.to_string())];
         if guard == Guard::Person {
             // An agent's commit says its op already; a person's does not.
             trailers.insert(0, ("Kasten-Op", "batch".to_owned()));
         }
+        self.run_as_one(
+            (actor, total, &trailers),
+            now,
+            |unsaved| self.refuse_unsaved(ops, unsaved),
+            || {
+                let results = ops.iter().enumerate().try_fold(
+                    Vec::with_capacity(total),
+                    |mut results, (index, op)| -> Result<Vec<Value>> {
+                        // The same guardrails as for a single change, once more,
+                        // under the lock and against what the earlier changes left.
+                        let step = self.may_fail_batch(index).and_then(|()| {
+                            let made = self.guarded(guard, op, &results)?;
+                            let value = self.execute(actor, &made, now)?;
+                            Ok((made, value))
+                        });
+                        match step {
+                            Ok((made, value)) => {
+                                if guard == Guard::Person {
+                                    batch::refs::follow(&mut results, &made, &value);
+                                }
+                                results.push(value);
+                                Ok(results)
+                            }
+                            Err(err) => Err(refused(index, total, op, &err)),
+                        }
+                    },
+                )?;
+                let message = match label.map(one_line).filter(|l| !l.is_empty()) {
+                    Some(label) => label,
+                    None => format!("batch: {} ({total} changes)", batch::describe(ops)),
+                };
+                Ok((json!({ "changes": total, "results": results }), message))
+            },
+        )
+    }
+
+    /// Runs `steps`, many ops of the engine, as one change: under one hold of
+    /// the write lock, all made or none, in one commit with the message they
+    /// give and `trailers`. `count` is about how many changes they are, for
+    /// the checkpoint before a big one. `first` is given the files with
+    /// changes History does not hold, before anything is written. Gives what
+    /// the steps gave and the commit, none when they wrote nothing.
+    pub(super) fn run_as_one<T>(
+        &self,
+        (actor, count, trailers): (&Actor, usize, &[(&str, String)]),
+        now: Instant,
+        first: impl FnOnce(&BTreeSet<String>) -> Result<()>,
+        steps: impl FnOnce() -> Result<(T, String)>,
+    ) -> Result<(T, Option<String>)> {
+        let history = self.history.get().ok_or_else(|| {
+            Error::Invalid(
+                "A batch is undone as one step, which needs the vault's history. Turn on history first, or send the changes one at a time".to_owned(),
+            )
+        })?;
+        let checkpoint = self.checkpoint_before(actor, count, now)?;
         let mut before: Option<Before> = None;
         let mut ran: Vec<String> = Vec::new();
         let mut rolled: Option<Revision> = None;
-        let outcome = self.apply_committing(actor, "batch", false, now.millis, &trailers, |_| {
+        let outcome = self.apply_committing(actor, "batch", false, now.millis, trailers, |_| {
             let mut started = Before {
                 dirty: history.dirty()?.into_iter().collect(),
                 tally: actor
@@ -170,43 +219,18 @@ impl Kasten {
                 kept_count: self.kept_count(actor, now),
                 images: BTreeMap::new(),
             };
-            self.refuse_unsaved(ops, &started.dirty)?;
+            first(&started.dirty)?;
             let scope = Scope::start(self);
-            let results = ops.iter().enumerate().try_fold(
-                Vec::with_capacity(total),
-                |mut results, (index, op)| -> Result<Vec<Value>> {
-                    // The same guardrails as for a single change, once more,
-                    // under the lock and against what the earlier changes left.
-                    let step = self.may_fail_batch(index).and_then(|()| {
-                        let made = self.guarded(guard, op, &results)?;
-                        let value = self.execute(actor, &made, now)?;
-                        Ok((made, value))
-                    });
-                    match step {
-                        Ok((made, value)) => {
-                            if guard == Guard::Person {
-                                batch::refs::follow(&mut results, &made, &value);
-                            }
-                            results.push(value);
-                            Ok(results)
-                        }
-                        Err(err) => Err(refused(index, total, op, &err)),
-                    }
-                },
-            );
+            let results = steps();
             let paths = scope.paths();
             started.images = scope.images();
             drop(scope);
             match results {
-                Ok(results) => {
+                Ok((value, message)) => {
                     ran.clone_from(&paths);
                     before = Some(started);
-                    let message = match label.map(one_line).filter(|l| !l.is_empty()) {
-                        Some(label) => label,
-                        None => format!("batch: {} ({total} changes)", batch::describe(ops)),
-                    };
                     Ok(super::Change {
-                        value: json!({ "changes": total, "results": results }),
+                        value,
                         paths,
                         message,
                     })
@@ -233,9 +257,10 @@ impl Kasten {
         if let Some(revision) = rolled {
             self.announce(revision);
         }
-        // A batch that was rolled back never happened: its "Before a batch"
-        // checkpoint would only offer a restore to where the vault already is.
-        if outcome.is_err()
+        // A batch that was rolled back never happened, and one that wrote
+        // nothing changed nothing: its "Before a batch" checkpoint would only
+        // offer a restore to where the vault already is.
+        if !outcome.as_ref().is_ok_and(|(_, commit)| commit.is_some())
             && let Some(id) = checkpoint
         {
             let _ = self
@@ -273,7 +298,7 @@ impl Kasten {
 
     /// Fails like a full disk before change `index`, when a test asked for it
     /// with `fail_batch_after`.
-    fn may_fail_batch(&self, index: usize) -> Result<()> {
+    pub(super) fn may_fail_batch(&self, index: usize) -> Result<()> {
         let mut state = self.state();
         if state.fail_batch_after.is_some_and(|n| index >= n) {
             state.fail_batch_after = None;

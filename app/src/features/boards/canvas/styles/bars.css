@@ -32,6 +32,13 @@
   animation: kasten-fade var(--motion-base) var(--ease-standard);
 }
 
+/* The page editor has a bar of the same name, laid over the text: this one is
+   placed by its wrapper, which needs its size. */
+.kasten-toolbar.kasten-selbar {
+  position: relative;
+  z-index: auto;
+}
+
 /* Only the bar's own buttons, not what is in the panels that open from it. */
 .kasten-toolbar > button,
 .kasten-toolbar > span > button {

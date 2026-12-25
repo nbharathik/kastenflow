@@ -14,7 +14,7 @@ import { tagPlace } from "./place";
 import { askNewTag, useNewTag } from "./requests";
 import { useTags } from "./store";
 import { EmptyState } from "../../ui/States";
-import { Icon } from "../../ui/Icon";
+import { ViewFrame } from "../../ui/ViewFrame";
 
 export function TagsHome() {
   const notes = useWorkspace((s) => s.notes);
@@ -36,20 +36,12 @@ export function TagsHome() {
   const open = (tag: string, event?: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; button: number }) =>
     useWorkspace.getState().go(tagPlace(tag), event ? howFrom(event) : "here");
 
+  const actions = useMemo(() => [{ id: "new", label: "New tag", icon: "plus" as const, text: true, onSelect: () => setMaking(true) }], []);
+
   return (
-    <div className="kasten-tags-home">
-      <header>
-        <h1>
-          <Icon name="tag" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Tags
-        </h1>
-        <p>Every tag with its notes. Open one to see it as a table, a board, a list, a gallery or a calendar, or show it inside a page with /database.</p>
-      </header>
+    <ViewFrame title="Tags" count={tags.length} actions={actions} className="kasten-tags-home">
       <div className="kasten-tags-tools">
         <input type="search" aria-label="Find a tag" placeholder="Find a tag…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="button" className="kasten-tagdb-button is-primary" onClick={() => setMaking(true)}>
-          New tag
-        </button>
       </div>
       {making && (
         <NewTag
@@ -90,7 +82,7 @@ export function TagsHome() {
           })}
         </ul>
       )}
-    </div>
+    </ViewFrame>
   );
 }
 

@@ -6,8 +6,9 @@
 
 import "./new-project.css";
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { SetupInfo } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { IconButton } from "../../../ui/Button";
@@ -18,7 +19,7 @@ import { noteAt } from "../../workspace/tree";
 import { openLayoutPicker } from "../layouts/request";
 import { addSetup } from "./create-project";
 
-const SetupDialog = lazy(() => import("./SetupDialog").then((m) => ({ default: m.SetupDialog })));
+const SetupDialog = lazyNow(() => import("./SetupDialog").then((m) => m.SetupDialog));
 
 /** Saved setups named in the line; the rest are in the dialog. */
 const MOST_SAVED = 3;
@@ -92,9 +93,7 @@ export function NewProjectStart({ project }: { project: NoteMeta }) {
         </div>
       )}
       {more && (
-        <Suspense fallback={null}>
-          <SetupDialog project={home} onClose={() => setMore(false)} />
-        </Suspense>
+        <SetupDialog project={home} onClose={() => setMore(false)} />
       )}
     </>
   );

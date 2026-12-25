@@ -33,6 +33,9 @@ export const DEFAULT_KEYS: Keymap = {
   redo: ["Mod+Shift+Z", "Mod+Y"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
+  // Along the list beside a side peek.
+  "peek-next": ["Mod+Shift+J"],
+  "peek-prev": ["Mod+Shift+K"],
   shortcuts: ["Mod+Shift+/"],
   // In a text of a deck this is subscript, which sees the key first.
   settings: ["Mod+,"],
@@ -54,6 +57,9 @@ export const DEFAULT_KEYS: Keymap = {
   "zoom-in": ["Mod+=", "Mod+Shift+="],
   "zoom-out": ["Mod+-"],
   "zoom-reset": ["Mod+0"],
+  // Heard only while a page shows what an agent suggests (features/suggestions), also in its text.
+  "suggestion-keep": ["Alt+Enter"],
+  "suggestion-undo": ["Alt+Shift+Backspace"],
 };
 
 export { isMac };

@@ -6,12 +6,15 @@
 // in, between blocks (drop-place.ts), or upright at a block's edge to put it
 // beside (in columns). A folded toggle held under the pointer opens. The page
 // scrolls near its edges, letting go moves the block in one step
-// (move-block.ts), and Escape puts it back.
+// (move-block.ts), and Escape puts it back. Either way the copy glides the
+// last bit to its place, and the blocks around slide.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import type { Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { cornerOf, settleCopy } from "../../../../lib/drop";
+import { motionKind } from "../../../../lib/flip";
 import { framePace, nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import { carryFolds, foldAt } from "../blocks/folds";
 import { placeBeside, tidyColumn } from "../columns/edit";
@@ -20,7 +23,8 @@ import { sideAt } from "../columns/side-drop";
 import { el } from "../ui/dom";
 import { blocksGone, blocksOver, dropBlocks, type PageBlocks } from "../../../workspace/page-blocks";
 import { blocksOf } from "../clipboard/carry";
-import { blocksIn, type BlocksAt } from "./block-range";
+import { glideBlocks } from "./block-glide";
+import { blocksIn, pickedBlocks, type BlocksAt } from "./block-range";
 import { dropPlace, isFolded, levelOf, lineOf } from "./drop-place";
 import { moveBlockTo } from "./move-block";
 import { moveBlocksTo } from "./move-blocks";
@@ -40,6 +44,8 @@ function picture(blocks: readonly HTMLElement[], width: number): HTMLElement {
     copy.querySelectorAll<HTMLInputElement>("input, textarea").forEach((field, i) => {
       field.value = fields[i]?.value ?? "";
     });
+    // A living animation is carried as its still: a copy of its frame is empty.
+    for (const still of copy.querySelectorAll<HTMLElement>(".ka-still")) still.hidden = false;
     for (const node of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) for (const name of PICTURE_ONLY) node.removeAttribute(name);
     copy.classList.remove("ProseMirror-selectednode", "kasten-block-lifted", "kasten-range-picked");
     ghost.append(copy);
@@ -50,6 +56,21 @@ function picture(blocks: readonly HTMLElement[], width: number): HTMLElement {
 
 /** How long a folded toggle's title is held under the pointer before it opens. */
 const OPENS_AFTER = 600;
+
+/** The first of the blocks that were put down: a move leaves them selected. */
+function landedAt(view: EditorView): globalThis.Node | null {
+  const picked = pickedBlocks(view.state.selection);
+  return picked && view.nodeDOM(picked.from);
+}
+
+/** The copy glides to `place`, which shows again as it arrives. */
+function settle(ghost: HTMLElement, place: globalThis.Node | null): void {
+  const block = place instanceof HTMLElement ? place : null;
+  const carried = ghost.firstElementChild;
+  // Unseen by an animation, not by a style: the block's own element stays as the editor made it.
+  const unseen = block && motionKind() === "slide" ? block.animate?.([{ opacity: 0 }, { opacity: 0 }], 1000) : undefined;
+  settleCopy(ghost, cornerOf(carried ?? ghost), block && cornerOf(block), () => unseen?.cancel());
+}
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
@@ -268,7 +289,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     window.removeEventListener("blur", onCancel);
     // A click, not a drag: the grip's click opens the block menu.
     if (ghost) {
-      ghost.remove();
+      if (quiet) ghost.remove();
       line?.remove();
       document.documentElement.classList.remove("kasten-dragging-block");
       swallowClick();
@@ -288,10 +309,11 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
       if (tr) {
         // An open toggle stays open where it lands.
         carryFolds(view, start, end);
-        view.dispatch(tr);
+        glideBlocks(view, start, into ?? start, () => view.dispatch(tr), null);
         // The arrows and Ctrl+Z go on from the block, which stays picked.
         view.focus();
       }
+      settle(ghost, tr ? landedAt(view) : view.nodeDOM(start));
     }
     onEnd();
   }

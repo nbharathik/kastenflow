@@ -52,6 +52,10 @@ export function useTestEditor(options: KastenCrepeOptions = {}) {
     get doc() {
       return editor.view.state.doc;
     },
+    get note(): OpenNote {
+      if (!note) throw new Error("no note open");
+      return note;
+    },
     open(body: string) {
       note = openNote(crepe, body);
       return editor;

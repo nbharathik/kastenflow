@@ -1,0 +1,7 @@
+{
+  "format": "kasten-text-highlights",
+  "version": 1,
+  "highlights": [
+    {"id":"h1","anchor":{"section":null,"nth":0,"quote":"It can be learned.","prefix":"Slow looking is a habit. ","suffix":""},"color":"yellow","comment":"yes","created":"2026-10-01T09:00:00Z","newer":"kept"}
+  ]
+}

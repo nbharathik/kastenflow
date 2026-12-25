@@ -220,6 +220,9 @@ importers:
       '@kasten-slides/animation':
         specifier: workspace:*
         version: link:../packages/animation
+      '@kasten-slides/canvas':
+        specifier: workspace:*
+        version: link:../packages/canvas
       '@kasten-slides/react':
         specifier: workspace:*
         version: link:../packages/slides-react

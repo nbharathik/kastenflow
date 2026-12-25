@@ -42,6 +42,9 @@ const KEY_ACTIONS: Record<string, () => void> = {
   settings: () => openSettingsAt({ focusSearch: true }),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
+  // With no peek open there is no list to go along.
+  "peek-next": () => void import("../peek/order").then((m) => m.peekStep(1)),
+  "peek-prev": () => void import("../peek/order").then((m) => m.peekStep(-1)),
   // At once, before the commands are loaded: what is typed next belongs in the chat, not in the page.
   "chat-dock": chatShortcut,
 };
@@ -134,10 +137,11 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);
-  if (!binding || !id) return null;
+  // A suggested change has its keys from the page that shows it (features/suggestions); elsewhere they do nothing.
+  if (!binding || !id || id.startsWith("suggestion-")) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
-  if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
+  if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
   if ((id === "undo" || id === "redo") && undoesItself(event.target)) return null;
   // On macOS Option types characters and Option+arrow moves by word. A function key types nothing.
   if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding) && !/F\d+$/.test(binding)) return null;

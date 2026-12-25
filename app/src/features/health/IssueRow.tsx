@@ -3,7 +3,9 @@
 
 import { useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { openClash } from "../clashes/open";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
@@ -11,14 +13,14 @@ import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { Goto, Issue, Level } from "./health-sections";
 import { planRepair, type RepairContext } from "./repairs";
 
-/** Opens what an issue points at: a file, the Review view, or a place in Settings. */
+/** Opens what an issue points at: a file, the Review or Automations view, or a place in Settings. */
 export function open(to: Goto): void {
   if ("path" in to) useWorkspace.getState().openPath(to.path, "tab");
   else if ("view" in to) useWorkspace.getState().go({ view: to.view });
   else openSettingsAt({ group: to.settings, ...(to.row ? { row: to.row } : {}) });
 }
 
-const wordsOf = (to: Goto): string => ("path" in to ? "Open" : "view" in to ? "Open Review" : "Open settings");
+const wordsOf = (to: Goto): string => ("path" in to ? "Open" : "view" in to ? (to.view === "review" ? "Open Review" : "Open Automations") : "Open settings");
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -54,13 +56,13 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   };
 
   return (
-    <li className="kasten-health-issue" data-issue={issue.id} data-level={level}>
+    <FoldBox as="li" open={previewing} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
       <span aria-hidden="true" className="kasten-health-issue-dot" />
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
         {issue.detail && <span className="kasten-health-issue-detail">{issue.detail}</span>}
         {plan && previewing && (
-          <div className="kasten-health-preview" role="group" aria-label="What the fix would do">
+          <div data-fold-body="" className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>
               {plan.will.map((line) => (
                 <li key={line}>{line}</li>
@@ -81,7 +83,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             )}
             <div className="kasten-health-preview-actions">
               <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
-                {busy ? "Working…" : "Do it"}
+                <Words room="Working…">{busy ? "Working…" : "Do it"}</Words>
               </Button>
               <Button size="sm" tone="quiet" onClick={() => setPreviewing(false)}>
                 Cancel
@@ -114,6 +116,6 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
           )}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

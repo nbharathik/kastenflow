@@ -12,3 +12,9 @@
   z-index: var(--z-popover);
   padding: 8px;
 }
+
+/* The colours to look at, over the list; not there while there is one colour only. */
+.kasten-text-hl-filter {
+  display: flex;
+  justify-content: flex-end;
+}

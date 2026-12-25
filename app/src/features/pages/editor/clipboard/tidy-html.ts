@@ -1,6 +1,7 @@
 // HTML from other apps, put the way the page's own schema reads it: ticked
 // boxes, formulas, the language of code, lists from word processors, tables.
 
+import { BOX, isTick } from "./boxes";
 import { officeLists } from "./lists";
 import { plainTables } from "./tables";
 
@@ -36,6 +37,10 @@ function codeBlocks(body: HTMLElement): void {
   for (const pre of body.querySelectorAll("pre")) {
     if (pre.closest("[data-math-block]")) continue;
     const language = languageOf(pre);
+    // A chat writes the language above its code, in the same box.
+    const code = pre.querySelectorAll("code");
+    const above = code.length === 1 ? pre.textContent!.replace(code[0]!.textContent!, "").trim() : null;
+    if (above && languageName(above) === language) pre.replaceChildren(code[0]!);
     for (const br of pre.querySelectorAll("br")) br.replaceWith("\n");
     const lines = [...pre.children].filter((child) => child.localName === "div");
     const text = lines.length > 0 && lines.length === pre.children.length ? lines.map((line) => line.textContent!.replace(/\n$/, "")).join("\n") : pre.textContent!;
@@ -75,12 +80,32 @@ function checkboxes(body: HTMLElement): void {
     // The picture of the box, in a document's list.
     else li.querySelector(":scope > img")?.remove();
   }
+  // A box said in characters: `[x] milk` in an item of a list.
+  for (const li of body.querySelectorAll("li")) {
+    const words = li.dataset.itemType === "task" ? null : firstText(li);
+    const said = words && BOX.exec(words.data);
+    if (!said) continue;
+    li.dataset.itemType = "task";
+    li.dataset.checked = String(isTick(said[1]!));
+    words.data = words.data.slice(said[0].length);
+  }
+}
+
+/** The first words of an item itself, not of a list in it. */
+function firstText(li: HTMLElement): Text | null {
+  const walk = li.ownerDocument.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+  let text = walk.nextNode() as Text | null;
+  while (text && !text.data.trim()) text = walk.nextNode() as Text | null;
+  return text?.parentElement?.closest("li") === li ? text : null;
 }
 
 /** `html` from another app, ready for the page to read. */
 export function tidyHtml(html: string): string {
   const { body } = new DOMParser().parseFromString(html, "text/html");
-  for (const el of body.querySelectorAll("style, script, title, meta, link, template, noscript")) el.remove();
+  // A button, such as "Copy code", is no part of the text.
+  for (const el of body.querySelectorAll("style, script, title, meta, link, template, noscript, button")) el.remove();
+  // Word processors underline the words of a link by hand; the page does it by itself.
+  for (const el of body.querySelectorAll<HTMLElement>('a[href] [style*="underline"]')) el.style.removeProperty("text-decoration");
   // Google Docs wraps everything in bold that is not bold.
   for (const wrap of body.querySelectorAll('b[id^="docs-internal-guid"]')) wrap.replaceWith(...wrap.childNodes);
   officeLists(body);

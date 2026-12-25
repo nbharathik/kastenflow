@@ -25,6 +25,15 @@ export function savedText(time: number): string {
   return new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/**
+ * Saves the deck and makes a version of it, the words in an open box too. It answers also when that fails (a disk that is full, a vault
+ * without history): the list can still be read, and undo has what a restore replaces.
+ */
+async function keepNow(session: DialogProps["session"]): Promise<void> {
+  await session.flush().catch(() => undefined);
+  await session.host.history?.keep?.().catch(() => undefined);
+}
+
 /** A version in a list: when, who, and the few words for it (with how many slides it changed, once that is worked out). */
 const labelOf = (version: DeckVersion, step?: StepSize): string => `${savedText(version.time)} · ${version.author} · ${versionWords(version, step)}`;
 
@@ -83,11 +92,15 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
   useEffect(() => {
     if (!history) return void setVersions([]);
     let live = true;
-    history.versions().then(
+    // What was done a moment ago is the first in the list.
+    const list = keepNow(session).then(() => history.versions());
+    list.then(
       (found) => {
         if (!live) return;
         setVersions(found);
-        setLeft((now) => now ?? found[0]?.id ?? null);
+        // Where the deck as it is now was just made the newest version, the one before it is what a person came for.
+        const first = (history.keep ? found[1] : undefined) ?? found[0];
+        setLeft((now) => now ?? first?.id ?? null);
       },
       () => {
         if (!live) return;
@@ -98,7 +111,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
     return () => {
       live = false;
     };
-  }, [history, named]);
+  }, [session, history, named]);
 
   const sizes = useStepSizes(history, versions);
   const before = useVersion(session, left, versions !== null);
@@ -110,7 +123,10 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
   /** Writes the deck, and says whether it is saved: only then is it said to be saved as a new version. */
   const saved = async (what: string): Promise<boolean> => {
     await session.flush();
-    if (session.state.saving.status === "saved") return true;
+    if (session.state.saving.status === "saved") {
+      await session.host.history?.keep?.().catch(() => undefined);
+      return true;
+    }
     setProblem(`${what} is brought back on the screen, but the deck could not be saved yet. Settle the save in the editor; it is not a new version until then.`);
     return false;
   };
@@ -118,10 +134,12 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
   const restore = async (): Promise<void> => {
     if (before.state !== "ready" || working) return;
     setProblem(null);
-    const done = session.run(() => session.core.apply("replace_deck", { deck: before.deck }));
-    if (!done) return setProblem("That version could not be brought back.");
     setWorking(true);
     try {
+      // The deck as it is now is a version of its own before another takes its place.
+      await keepNow(session);
+      const done = session.run(() => session.core.apply("replace_deck", { deck: before.deck }));
+      if (!done) return setProblem("That version could not be brought back.");
       if (!(await saved("That version"))) return;
     } finally {
       setWorking(false);
@@ -137,10 +155,11 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
     setProblem(null);
     const at = before.deck.slides.findIndex((s) => s.id === slide.id);
     const follows = at > 0 ? before.deck.slides[at - 1]?.id : undefined;
-    const done = session.run(() => session.core.apply("put_slide", { slide, ...(follows ? { after: follows } : {}) }));
-    if (!done) return setProblem("That slide could not be brought back.");
     setWorking(true);
     try {
+      await keepNow(session);
+      const done = session.run(() => session.core.apply("put_slide", { slide, ...(follows ? { after: follows } : {}) }));
+      if (!done) return setProblem("That slide could not be brought back.");
       if (!(await saved("That slide"))) return;
     } finally {
       setWorking(false);
