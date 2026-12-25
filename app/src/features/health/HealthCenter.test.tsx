@@ -106,6 +106,7 @@ describe("the health page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("group", { name: "What the fix would do" })).toBeNull();
     expect(await paths()).toContain(COPY);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: `Preview the fix: ${COPY}` }));
   });
 
   it("opens an issue's file in a tab", async () => {
@@ -139,6 +140,19 @@ describe("the health page", () => {
     expect(screen.getByRole("group", { name: "What the fix would do" }).textContent).toContain("empty page called “Hotels”");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Do it" })));
     await waitFor(async () => expect((await vault.list()).find((n) => n.title === "Hotels")?.path.startsWith("projects/trip/")).toBe(true));
+    // The link leads somewhere now: the same fix again would make a second page.
+    await waitFor(() => expect(section("References and files").textContent).toContain("All 4 notes look fine"));
+  });
+
+  it("hands the focus to the next problem when one is put right", async () => {
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report());
+    const gone = (title: string, path: string) => ({ kind: "unresolved-link", path, detail: `[[${title}]] points to no note` });
+    vi.spyOn(vault, "verify").mockResolvedValue({ notes: 4, boards: 0, decks: 0, gitObjects: 0, problems: [gone("Hotels", "projects/trip/pages/plan.md"), gone("Trains", "library/Plan.md")] });
+    render(<HealthCenter />);
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Check now" })));
+    fireEvent.click(screen.getByRole("button", { name: /^Preview the fix: \[\[Hotels\]\]/ }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Do it" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Preview the fix: \[\[Trains\]\]/ })));
   });
 
   it("goes to Review from the proposals and to the settings that fix a backup", async () => {
