@@ -63,6 +63,7 @@ pub mod note_name;
 pub mod note_text;
 mod ops;
 pub mod pages;
+pub mod plan;
 pub mod policy;
 mod preimage;
 pub mod props;
