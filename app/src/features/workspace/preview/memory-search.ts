@@ -4,8 +4,11 @@
 // app in a browser.
 
 import type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "../../../lib/vault/search-types";
+import { dayOf } from "../../../lib/dates";
+import { inSpan } from "../../../lib/day-words";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { spanOfValue } from "../../library/date-filter";
 import { MemoryMarks } from "./memory-marks";
 import { oldSamples } from "./old-samples";
 
@@ -32,7 +35,12 @@ export function readQuery(query: string): Asked {
     else if (kind === "type") tests.push((n) => n.kind === value);
     else if (kind === "after") tests.push((n) => new Date(n.modified).toISOString().slice(0, 10) >= value);
     else if (kind === "before") tests.push((n) => new Date(n.modified).toISOString().slice(0, 10) < value);
-    else words.push(value);
+    else if (kind === "updated" || kind === "created" || kind === "on") {
+      const span = spanOfValue(value);
+      const within = (day: string | null) => day !== null && span !== null && inSpan(day, span);
+      if (!span) words.push(value);
+      else tests.push((n) => (kind !== "created" && within(dayOf(n.updated) ?? dayOf(n.modified))) || (kind !== "updated" && within(dayOf(n.created))));
+    } else words.push(value);
   }
   return { words: words.filter(Boolean), fits: (note) => tests.every((test) => test(note)) };
 }

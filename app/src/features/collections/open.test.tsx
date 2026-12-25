@@ -32,8 +32,10 @@ async function palette(text: string) {
   await screen.findByRole("navigation", { name: "Sidebar" });
   act(() => useShell.getState().setPalette(true));
   const dialog = await screen.findByRole("dialog", { name: "Search and commands" });
-  const box = within(dialog).getByRole("textbox", { name: "Search" });
+  const box = within(dialog).getByRole("combobox", { name: "Search" });
   fireEvent.change(box, { target: { value: text } });
+  // The rows load after the field.
+  await within(dialog).findByRole("listbox", {}, LOAD);
   return { dialog, box };
 }
 

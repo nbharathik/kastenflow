@@ -27,6 +27,14 @@ export function setWebUrl(layout: Layout, tabId: string, url: string): Layout {
   return found ? { ...layout, panes } : layout;
 }
 
+/** A search tab looks for `query` now, so it reopens with it: no step in its way back. */
+export function setSearchQuery(layout: Layout, tabId: string, query: string): Layout {
+  const pane = layout.panes.find((p) => p.tabs.some((t) => t.id === tabId));
+  const tab = pane?.tabs.find((t) => t.id === tabId);
+  if (!pane || tab?.place.view !== "search" || (tab.place.query ?? "") === query) return layout;
+  return withPane(layout, pane.id, (p) => withTab(p, tabId, (t) => ({ ...t, place: { view: "search", ...(query ? { query } : {}) } })));
+}
+
 /** With pages opening in new tabs (Settings), whether going from `current`
  * to `next` gets its own tab: a page, board, PDF or tag database does,
  * except the journal's days and a board entered from its parent board,
