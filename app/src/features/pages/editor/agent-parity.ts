@@ -190,6 +190,8 @@ export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
   Highlight: "tool exists: edit_page; ==words== around the words",
+  "Inline code": EDIT,
+  Link: EDIT,
   "Group into toggle": "tool exists: edit_page; the toggle step",
   "Turn into columns": "tool exists: edit_page; the wrap_columns step",
   Columns: "UI only: opens the entries for the columns a block is in",
