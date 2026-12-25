@@ -3,7 +3,7 @@
 //! reads as a calendar, and a failed refresh keeps the last copy and says why.
 
 use super::fetch::{Answer, Validators};
-use super::ics::parse;
+use super::ics::parse::{self, Feed};
 use super::service::Calendars;
 use super::store::{Entry, Meta, Store};
 
@@ -71,14 +71,31 @@ pub fn finish_refresh(
     answer: Result<Answer, String>,
     now: i64,
 ) -> Result<bool, String> {
+    finish_with(store, calendars, id, answer, now, &parse::parse)
+}
+
+/// `finish_refresh`, with what reads the feed.
+pub(super) fn finish_with(
+    store: &Store,
+    calendars: &Calendars,
+    id: &str,
+    answer: Result<Answer, String>,
+    now: i64,
+    read: &dyn Fn(&str) -> Result<Feed, String>,
+) -> Result<bool, String> {
     store.entry(id)?;
     let mut meta = store.meta(id);
     let had_error = meta.error.clone();
     meta.checked = Some(now);
+    if matches!(answer, Ok(Answer::Fresh { .. })) {
+        // Noted before the feed is read: one that ends the app is not asked
+        // for again as soon as it starts.
+        store.save_meta(id, &meta)?;
+    }
     let answer = answer.and_then(|answer| match answer {
         Answer::Unchanged => Ok(None),
         Answer::Fresh { text, validators } => {
-            let feed = parse::parse(&text)?;
+            let feed = read(&text)?;
             Ok(Some((text, validators, feed)))
         }
     });

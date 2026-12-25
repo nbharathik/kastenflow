@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { dayFrom } from "../../lib/dates";
+import { useToday } from "../../lib/use-today";
 import type { Collection } from "../../lib/vault/collection-types";
 import type { TagSchema } from "../../lib/vault/types";
 import { usePrefs } from "../workspace/prefs";
@@ -46,7 +46,7 @@ export function useCollectionRun(collection: Collection | undefined): RunState {
   const again = useCallback(() => setRound((n) => n + 1), []);
 
   const key = collection && !collection.problem ? `${collection.path}|${collection.hash}` : "";
-  const day = dayFrom();
+  const day = useToday();
   useEffect(() => {
     if (!client || !collection || key === "") return;
     let cancelled = false;

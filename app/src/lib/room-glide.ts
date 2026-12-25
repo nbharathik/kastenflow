@@ -315,14 +315,16 @@ export function useTakesOver(holder: RefObject<HTMLElement | null>): void {
 /** What the panes share with the columns beside them (AppShell). */
 export const windowRoom = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-window-room]");
 
-/** For a column that is on the page only while it is open: the room glides as it comes and as it goes. */
-export function useTakesRoom(column: RefObject<HTMLElement | null>): void {
+/** For a column that is on the page only while it is open: the room glides as it comes and as it goes. `room` answers null when nothing is to move, as
+ * for a column that comes with its view. */
+export function useTakesRoom(column: RefObject<HTMLElement | null>, room: () => HTMLElement | null = windowRoom): void {
   const first = useRef<Places | null | undefined>(undefined);
-  const room = windowRoom;
   if (first.current === undefined) first.current = seenIn(room());
+  const asked = useRef(room);
+  asked.current = room;
   useLayoutEffect(() => {
     const el = column.current;
-    const box = room();
+    const box = asked.current();
     if (first.current && box && el) {
       const ms = slidePanel(box, el, true, null);
       glideRoom(box, first.current, ms || ROOM_MS);
@@ -330,10 +332,10 @@ export function useTakesRoom(column: RefObject<HTMLElement | null>): void {
     first.current = null;
     return () => {
       // The window still shows the column; a moment later it is gone.
-      const before = seenIn(room());
+      const now = asked.current();
+      const before = seenIn(now);
       queueMicrotask(() => {
-        const now = room();
-        if (before && now && !el?.isConnected) glideRoom(now, before);
+        if (before && now?.isConnected && !el?.isConnected) glideRoom(now, before);
       });
     };
   }, [column]);

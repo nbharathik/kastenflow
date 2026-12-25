@@ -30,7 +30,8 @@ import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { OldHits, ReplaceDialog } from "./extras";
+import { useThings } from "../workspace/things";
+import { OldHits, ReplaceDialog, ThingHits } from "./extras";
 import { Filters } from "./Filters";
 import { usePassages } from "./passages";
 import { hasFilter, onlyProject, wordsOf } from "./query-edit";
@@ -47,6 +48,8 @@ import { useMeaning } from "./use-meaning";
 const FOLLOW_MS = 250;
 /** How long after the last letter the tab keeps what it looks for. */
 const KEEP_MS = 500;
+/** The most hits on whiteboards and in diagrams: more are found with more words. */
+const THINGS = 20;
 const NO_KEYS: OpenEvent = { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
 const RECENT = "recent:";
 
@@ -64,6 +67,7 @@ export function SearchView({ query: saved }: { query?: string }) {
 
   const asked = useDayQuery(query).trim();
   const { answer, error, waiting, showMore, retry } = useFound(client, asked, notes);
+  const things = useThings(client, asked, THINGS);
   const words = wordsOf(query);
   const meaning = useMeaning(asked, words);
   const hits = answer?.query === asked && answer.hits.length === 0 && meaning.hits ? meaning.hits : answer?.hits;
@@ -87,6 +91,20 @@ export function SearchView({ query: saved }: { query?: string }) {
     [rows, used],
   );
   const beside = useBeside(frame, spotOf);
+  // The page slides in and out when it was asked for by hand; one that comes with an answer is simply there.
+  const byHand = useRef(false);
+  useLayoutEffect(() => {
+    byHand.current = false;
+  });
+  const { show: showBeside } = beside;
+  const show = useCallback(
+    (row: string | null) => {
+      byHand.current = true;
+      showBeside(row);
+    },
+    [showBeside],
+  );
+  const room = useCallback(() => (byHand.current ? (list.current?.parentElement ?? null) : null), []);
 
   const openRow = (id: string, event: OpenEvent) => {
     if (id.startsWith(RECENT)) return setQuery(id.slice(RECENT.length));
@@ -96,7 +114,7 @@ export function SearchView({ query: saved }: { query?: string }) {
     if (hit.kind === "more") return setOpen((was) => new Set(hit.more === 0 ? [...was].filter((p) => p !== hit.found.path) : [...was, hit.found.path]));
     const how = howFrom(event);
     // With the page beside the list a click chooses the hit, and one more opens it. Enter always opens.
-    if (beside.reading && how === "here" && !("key" in event) && beside.row !== id) return beside.show(id);
+    if (beside.reading && how === "here" && !("key" in event) && beside.row !== id) return show(id);
     keepSearch(query);
     openAt(spot.path, spot, how);
   };
@@ -106,7 +124,7 @@ export function SearchView({ query: saved }: { query?: string }) {
     onOpen: openRow,
     onPeek: (id) => {
       if (id !== null) keepSearch(query);
-      beside.show(id !== null && rows.of.has(id) ? id : null);
+      show(id !== null && rows.of.has(id) ? id : null);
     },
     peek: beside.row,
     onFilter: () => focusField(),
@@ -205,14 +223,13 @@ export function SearchView({ query: saved }: { query?: string }) {
   const pages = new Set(hits?.map((h) => h.path)).size;
   const count = answer && asked && pages > 0 ? `${formatCount(pages)}${answer.more ? "+" : ""}` : undefined;
   const slow = useDelayed(waiting);
-  const nothing = asked !== "" && !waiting && error === null && answer !== null && ids.length === 0;
+  const nothing = asked !== "" && !waiting && error === null && answer !== null && ids.length === 0 && !things.waiting && things.hits.length === 0;
   const spot = useMemo(() => (beside.reading && beside.row ? spotOf(beside.row) : null), [beside.reading, beside.row, spotOf]);
   const steady = useSteady(spot);
   const scope: ReplaceScope = scopeOf(query, hits?.map((h) => h.path) ?? []);
 
   const openSpot = useCallback(() => steady && openAt(steady.path, steady), [steady]);
   const onStep = useCallback((by: 1 | -1) => latest.current.step(by), []);
-  const { show } = beside;
   const closeReader = useCallback(() => show(null), [show]);
 
   return (
@@ -240,7 +257,7 @@ export function SearchView({ query: saved }: { query?: string }) {
         <div className="kasten-search-body">
           <div ref={list} className="kasten-search-list" data-scroll-rows="" data-keep-scroll="found" data-slow={(slow && answer !== null) || undefined}>
             <p role="status" className="sr-only">
-              {!asked ? "" : waiting ? (slow ? "Searching…" : "") : `${count ?? 0} ${pages === 1 ? "page" : "pages"} found`}
+              {!asked ? "" : waiting ? (slow ? "Searching…" : "") : `${count ?? 0} ${pages === 1 ? "page" : "pages"} found${things.hits.length > 0 ? `, and ${things.hits.length} on whiteboards and in diagrams` : ""}`}
             </p>
             {asked && answer?.meant && (
               <p className="kasten-search-meant">
@@ -262,7 +279,7 @@ export function SearchView({ query: saved }: { query?: string }) {
                 onNew={() => void useWorkspace.getState().create({ kind: "page", title: words })}
               />
             ) : !asked ? (
-              <p className="kasten-search-line">{recents.length > 0 ? "Searched lately" : "Finds words in every page, card and journal day."}</p>
+              <p className="kasten-search-line">{recents.length > 0 ? "Searched lately" : "Finds words in every page, card and journal day, on whiteboards and in diagrams."}</p>
             ) : (
               slow && answer === null && <p className="kasten-search-line">Searching…</p>
             )}
@@ -286,13 +303,18 @@ export function SearchView({ query: saved }: { query?: string }) {
                 Show {PAGE} more pages
               </Button>
             )}
+            {things.hits.length > 0 && (
+              <Suspense fallback={null}>
+                <ThingHits hits={things.hits} />
+              </Suspense>
+            )}
             {OldHits && old && words && (
               <Suspense fallback={null}>
                 <OldHits query={asked} />
               </Suspense>
             )}
           </div>
-          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} />}
+          {client && steady && asked && !nothing && <Reader client={client} spot={steady} onOpen={openSpot} onStep={onStep} onClose={closeReader} room={room} />}
         </div>
       </ViewFrame>
       {dialog === "save" && <SaveCollectionDialog saved={savedQuery(query)} onClose={() => setDialog(null)} />}

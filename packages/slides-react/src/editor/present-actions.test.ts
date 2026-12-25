@@ -15,7 +15,7 @@ const slide = (id: string, extra: Partial<Slide> = {}): Slide => ({ id, layout: 
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
 
 function session(current = "b", extra: Record<string, unknown> = {}): EditorSession {
-  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, commitOpen: () => {}, ...extra } as unknown as EditorSession;
+  return { deck, state: { slideId: current }, exports: {}, commitOpen: () => {}, goTo: () => {}, ...extra } as unknown as EditorSession;
 }
 
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
@@ -118,6 +118,20 @@ describe("the editor's own way of presenting", () => {
     defaultActions(session(), host()).present?.("current", { view: "scroll" });
     await until(() => expect(document.querySelector(".ks-show-scroll")).not.toBeNull());
     expect(document.querySelector(".reveal")).toBeNull();
+    await leave();
+  });
+
+  it("takes in the words still being typed before it shows or exports the deck", async () => {
+    const commitOpen = vi.fn();
+    const html = vi.fn(async () => {
+      expect(commitOpen).toHaveBeenCalledTimes(1);
+      return Promise.reject(new Error("far enough"));
+    });
+    defaultActions(session("a", { commitOpen, exports: { html } }), host()).exportAs?.("html");
+    await until(() => expect(html).toHaveBeenCalled());
+    defaultActions(session("a", { commitOpen }), host()).present?.("start");
+    expect(commitOpen).toHaveBeenCalledTimes(2);
+    await until(ready);
     await leave();
   });
 

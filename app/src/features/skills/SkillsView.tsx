@@ -36,6 +36,7 @@ import { NewSkill } from "./NewSkill";
 import { askSkill, keepDraft, useSkillAsk } from "./request";
 import { saveSkillFile } from "./skill-file";
 import { SkillSwitch } from "./SkillSwitch";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 const FILTERS = [{ value: "all" as const, label: "All" }, ...PLACES.map((value) => ({ value, label: PLACE_NAMES[value] }))];
@@ -79,7 +80,7 @@ async function trashSkills(paths: readonly string[]): Promise<void> {
   if (gone.length === 0) return;
   toast(`Moved ${gone.length} skills to the trash`, {
     label: "Undo",
-    run: undoMany(gone, { name: (path) => path.split("/").pop()!.replace(/\.md$/, ""), did: "restored", gone: "was already back", back: (path) => useWorkspace.getState().restore(path, () => {}) }),
+    run: undoMany(gone, { name: (path) => withoutPageEnding(path.split("/").pop()!), did: "restored", gone: "was already back", back: (path) => useWorkspace.getState().restore(path, () => {}) }),
   });
 }
 

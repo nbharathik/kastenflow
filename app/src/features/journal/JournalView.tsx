@@ -1,6 +1,6 @@
 import "./journal.css";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useToday } from "../../lib/use-today";
 import type { TagSchema } from "../../lib/vault/types";
@@ -10,14 +10,14 @@ import { useEventDrop } from "../calendar/external/use-event-drop";
 import { useSchemas } from "../calendar/use-data";
 import { dayDraft, placeKey } from "../workspace/drafts";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
+import { useTabId } from "../workspace/pane-context";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
-import { journalDays } from "../workspace/tree";
 import { Wait } from "../../ui/Wait";
 import { useNarrow } from "../../lib/use-narrow";
 import { BlankDay } from "./BlankDay";
 import { DayList } from "./DayList";
-import { dayMarks, dayOfPath } from "./feed";
+import { dayMarks, dayOfPath, journalPath, pagesByDay } from "./feed";
 import { pickDay } from "./pick-day";
 
 const NO_SCHEMAS: readonly TagSchema[] = [];
@@ -34,9 +34,10 @@ export function JournalView({ path }: { path?: string }) {
   const today = useToday();
   // Opened on today, it stays on that day past midnight: the page being
   // written never changes under the writer.
-  const [openedOn] = useState(today);
+  const [openedOn, setOpenedOn] = useState(today);
+  if (path !== undefined && openedOn !== today) setOpenedOn(today);
   const day = dayOfPath(path, openedOn);
-  const pages = useMemo(() => new Map(journalDays(notes).map((n) => [n.title, n])), [notes]);
+  const pages = useMemo(() => pagesByDay(notes), [notes]);
   const marks = useMemo(() => dayMarks(notes, dateItems(notes, schemas), dateRanges(notes, schemas)), [notes, schemas]);
   const note = pages.get(day);
   const root = useRef<HTMLDivElement>(null);
@@ -55,6 +56,13 @@ export function JournalView({ path }: { path?: string }) {
   // Today opens as a page to write in, with no file behind it until the first
   // input makes one (drafts.ts). The day it opened on stays so past midnight.
   const page = note?.path ?? (day === today || day === openedOn ? dayDraft(day) : null);
+
+  // Past midnight its tab says which day it is on, so that Journal goes to
+  // the new day, and the day before and after are counted from the one shown.
+  const tab = useTabId();
+  useEffect(() => {
+    if (path === undefined && openedOn !== today && tab !== null) useWorkspace.getState().settlePlace(tab, { view: "journal", path: journalPath(openedOn) });
+  }, [path, openedOn, today, tab]);
 
   return (
     <div ref={root} className="kasten-journal">

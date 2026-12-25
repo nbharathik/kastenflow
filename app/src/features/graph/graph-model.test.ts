@@ -145,7 +145,7 @@ describe("the graph for a screen reader", () => {
   it("says what is selected and where the arrows can go", () => {
     const model = modelOf(graph, SHOW_ALL);
     expect(spoken(model, 3)).toBe("d, page, linked with ghost:gap");
-    expect(spoken(model, 5)).toBe("ghost:gap, a page nobody has made, linked with d");
+    expect(spoken(model, 5)).toBe("ghost:gap, missing page, linked with d");
     expect(spoken(model, 4)).toBe("e, page, no links");
     expect(spoken({ ...model, neighbours: [[1, 2, 3, 4, 6]] }, 0)).toBe("a, page, linked with b, c, d and 2 more");
     expect(spoken(model, -1)).toBe("");

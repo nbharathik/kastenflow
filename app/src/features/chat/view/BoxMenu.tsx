@@ -53,6 +53,7 @@ export function BoxMenu({ id, menu }: { id: string; menu: BoxMenuState }) {
           ))}
         </div>
       ))}
+      {menu.note && <p className="kasten-chat-menu-empty">{menu.note}</p>}
     </div>
   );
 }

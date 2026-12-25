@@ -68,7 +68,7 @@ pub(crate) use markdown::relative;
 pub(crate) mod unfinished;
 mod walk;
 mod warnings;
-mod watch;
+pub(crate) mod watch;
 
 use std::path::Path;
 
@@ -80,7 +80,8 @@ use crate::slug::slugify;
 use crate::time::Instant;
 
 pub(crate) use markdown::{Link, link_path, percent_decode, rewrite_links, without_title};
-pub(crate) use plan::clean_title;
+pub(crate) use plan::{clean_title, in_words, plural};
+pub(crate) use report::report_text;
 pub use types::{
     ImportConflict, ImportConflictKind, ImportKind, ImportOptions, ImportSummary, Imported,
     ImportedBefore,
@@ -119,10 +120,13 @@ impl Kasten {
         go_on: &dyn Fn(ImportProgress) -> bool,
     ) -> Result<ImportSummary> {
         self.take_back_import();
+        let watch = Watch {
+            what: "import",
+            go_on,
+        };
         if let Some(root) = self.bundle_folder(source, options)? {
-            return Ok(bundle::prepare(self, &root, now)?.summary);
+            return Ok(bundle::prepare(self, &root, now, &watch)?.summary);
         }
-        let watch = Watch { go_on };
         Ok(self.make_plan(source, options, now, &watch)?.summary())
     }
 
@@ -148,12 +152,16 @@ impl Kasten {
         go_on: &dyn Fn(ImportProgress) -> bool,
     ) -> Result<Imported> {
         self.take_back_import();
+        let watch = Watch {
+            what: "import",
+            go_on,
+        };
         if let Some(root) = self.bundle_folder(source, options)? {
-            let prepared = bundle::prepare(self, &root, now)?;
+            let prepared = bundle::prepare(self, &root, now, &watch)?;
             let done = self.apply_committing(actor, "import", false, now.millis, &[], |vault| {
                 Ok(Change {
                     value: (),
-                    paths: bundle::write_import(vault, &prepared)?,
+                    paths: bundle::write_import(vault, &prepared, &watch)?,
                     message: prepared.message.clone(),
                 })
             });
@@ -164,7 +172,6 @@ impl Kasten {
                 commit,
             });
         }
-        let watch = Watch { go_on };
         let plan = self.make_plan(source, options, now, &watch)?;
         let summary = plan.summary();
         if plan.nothing_new() {

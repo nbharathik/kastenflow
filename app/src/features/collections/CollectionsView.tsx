@@ -45,8 +45,8 @@ export function CollectionsView({ path }: { path?: string }) {
   const examples = list ? missingExamples(list) : [];
   return (
     <ViewFrame title="Collections" width="full" count={list?.length} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
-      <div className="flex min-h-0 flex-1">
-      <nav aria-label="Collections" className="kasten-collections-list flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line p-3" data-keep-scroll="collections">
+      <div className="@container flex min-h-0 flex-1">
+      <nav aria-label="Collections" className="kasten-collections-list flex w-64 shrink-0 @max-3xl:w-44 flex-col gap-3 overflow-y-auto border-r border-line p-3" data-keep-scroll="collections">
         {list === null && <Wait label="Reading your collections" />}
         {error && <ErrorLine className="px-1" message={`The collections could not be read: ${error}`} safe="Their files are unchanged." onRetry={reload} />}
         <ul className="space-y-0.5">

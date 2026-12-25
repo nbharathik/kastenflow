@@ -4,6 +4,7 @@ mod animations;
 mod archive;
 mod code_pictures;
 mod comments;
+mod copy_slide;
 mod decks;
 mod designs;
 mod editor_only;

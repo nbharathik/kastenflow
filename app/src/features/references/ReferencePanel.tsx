@@ -111,7 +111,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
   const file = [bib.managed, ...bib.external].find((f) => f.path === row.file);
   const cited = uses ? uses.pages.length + uses.decks.length + uses.assets.length : 0;
   return (
-    <aside aria-labelledby={headId} className="flex h-full w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-line bg-panel">
+    <aside aria-labelledby={headId} className="flex h-full w-[26rem] max-w-full shrink-0 flex-col @max-[56rem]:absolute @max-[56rem]:inset-y-0 @max-[56rem]:right-0 @max-[56rem]:z-20 @max-[56rem]:shadow-pop overflow-y-auto border-l border-line bg-panel">
       <header className="flex items-start gap-2 p-4 pb-2">
         <div className="min-w-0 flex-1">
           <h2 id={headId} className="truncate font-mono text-14 font-semibold" title={entry.key}>

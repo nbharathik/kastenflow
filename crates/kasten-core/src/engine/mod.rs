@@ -62,6 +62,7 @@ mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
+mod desk;
 mod diagram_agent;
 mod diagram_edit;
 mod diagram_picture;
@@ -154,6 +155,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;
@@ -230,6 +232,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -301,6 +304,21 @@ const OWN_FOLDERS: [&str; 4] = [".kasten", ".kasten/cache", ".kasten/proposals",
 fn own_folders_in_place(root: &Path) -> Result<()> {
     for folder in OWN_FOLDERS {
         crate::local_paths::check_tree(&root.join(folder))?;
+    }
+    Ok(())
+}
+
+/// Refuses a vault in a newer format, before anything is written in it. It is
+/// left as it is also when its `settings` do not read here.
+fn refuse_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
+    let format = match settings {
+        Ok(config) => config.format,
+        Err(_) => Config::named_format(root).unwrap_or(FORMAT),
+    };
+    if format > FORMAT {
+        return Err(Error::Invalid(format!(
+            "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
+        )));
     }
     Ok(())
 }
@@ -389,22 +407,12 @@ impl Kasten {
     pub fn open(root: impl Into<PathBuf>) -> Result<Kasten> {
         let vault = Vault::open(crate::local_paths::resolve_root(&root.into())?)?;
         own_folders_in_place(vault.root())?;
+        let settings = Config::load(vault.root());
+        refuse_newer(vault.root(), &settings)?;
         // Before anything else is written: new files are placed with hard
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = Config::load(vault.root());
-        // Before anything is written: a newer format is left as it is, also
-        // when its settings do not read here.
-        let format = match &settings {
-            Ok(config) => config.format,
-            Err(_) => Config::named_format(vault.root()).unwrap_or(FORMAT),
-        };
-        if format > FORMAT {
-            return Err(Error::Invalid(format!(
-                "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
-            )));
-        }
         let lock = WriteLock::new(vault.root());
         // A change that was cut short is put back before the index reads the
         // files. What is being made this moment, another program finishes; and

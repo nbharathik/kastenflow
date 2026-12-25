@@ -5,6 +5,7 @@ import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
+import { takeDiagramPlace, usePlaceRequests } from "../workspace/place-requests";
 import { useWorkspace } from "../workspace/store";
 import { DiagramImage } from "./DiagramImage";
 import { DrawioFrame } from "./DrawioFrame";
@@ -109,6 +110,14 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
     useDiagrams.setState({ templateFor: null });
     session.current?.showTemplates();
   }, [status, wantsTemplates]);
+
+  // A search hit goes to its box, in an editor that is open already or as soon as it is ready.
+  const goTo = usePlaceRequests((s) => s.diagram?.path === current.current && current.current !== "" ? s.diagram : null);
+  useEffect(() => {
+    if (!goTo || !session.current) return;
+    const place = takeDiagramPlace(goTo.path);
+    if (place) session.current.show(place);
+  }, [goTo, status]);
 
   const tell = (err: unknown) => useWorkspace.getState().toast(message(err), "failed");
   const shown = current.current || file?.path || path;

@@ -35,6 +35,8 @@ export const DEFAULT_KEYS: Keymap = {
   redo: ["Mod+Shift+Z", "Mod+Y"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
+  // A function key writes nothing, so it works in a text too; on a Mac those keys do other things unless Fn is held.
+  letters: ["F8", "Mod+;"],
   // Along the list beside a side peek.
   "peek-next": ["Mod+Shift+J"],
   "peek-prev": ["Mod+Shift+K"],

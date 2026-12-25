@@ -69,6 +69,14 @@ export function CollectionPane({ collection }: { collection: Collection }) {
     scroller.current.scrollTop = start.scroll;
   }, [run, start.scroll]);
 
+  // The row previewed stays in sight as the keys move it.
+  const shownRow = useRef(active);
+  useEffect(() => {
+    if (shownRow.current === active) return;
+    shownRow.current = active;
+    scroller.current?.querySelector('[aria-selected="true"], [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
   const activate = useCallback(
     (path: string) => {
       setActive(path);
@@ -112,13 +120,16 @@ export function CollectionPane({ collection }: { collection: Collection }) {
     if (!client) return;
     try {
       const trashed = await client.trashCollection(collection.path);
+      const pinned = usePins.getState().pins;
       usePins.getState().forget(collection.path);
       movePosition(collection.path, null);
       useWorkspace.getState().go({ view: "collections" });
       toast(`Moved the collection “${collection.name}” to the trash. Your notes are not touched`, {
         label: "Undo",
         run: async () => {
-          openCollection((await client.restoreCollection(trashed)).path);
+          const { path } = await client.restoreCollection(trashed);
+          usePins.getState().putBack(pinned, collection.path, path);
+          openCollection(path);
           return true;
         },
         fits: () => inTrash(trashed),
@@ -130,7 +141,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
 
   const days = describeWhen(collection.when);
   return (
-    <section aria-label={collection.name} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <section aria-label={collection.name} className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-3">
         <span className="text-16">
           <IconOrEmoji icon={collectionIcon(collection.icon)} />
@@ -150,7 +161,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
           items={[
             { label: "Rename…", onSelect: () => setDialog("rename") },
             homePinned ? { label: "Unpin from Home", onSelect: () => usePins.getState().unpin({ kind: "home" }, collection.path) } : { label: "Pin to Home", onSelect: () => usePins.getState().pin({ kind: "home" }, collection.path) },
-            { label: "Pin to a project’s overview…", onSelect: () => setDialog("pin") },
+            { label: "Pin to a project…", onSelect: () => setDialog("pin") },
             preview ? { label: "Hide the preview", onSelect: () => setPreview(false) } : { label: "Show the preview", onSelect: () => setPreview(true) },
             "divider",
             { label: "Move to trash", danger: true, onSelect: () => void trash() },
@@ -167,7 +178,8 @@ export function CollectionPane({ collection }: { collection: Collection }) {
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      {/* In a narrow pane the preview stands under the list, not beside it. */}
+      <div className="flex min-h-0 flex-1 @max-2xl:flex-col">
         <div
           ref={scroller}
           className="min-w-0 flex-1 overflow-y-auto px-6 py-3"
@@ -207,18 +219,15 @@ export function CollectionPane({ collection }: { collection: Collection }) {
           <PreviewPane
             note={note}
             onClose={() => setPreview(false)}
-            onBoard={() => {
-              setChecked(new Set([note.path]));
-              setDialog("board");
-            }}
+            onBoard={() => setDialog("board")}
           />
         )}
       </div>
 
-      {dialog === "edit" && <EditCollectionDialog collection={collection} onClose={() => setDialog(null)} onSaved={() => {}} />}
+      {dialog === "edit" && <EditCollectionDialog collection={collection} properties={[...defs.keys(), ...notes.flatMap((n) => Object.keys(n.props))]} onClose={() => setDialog(null)} />}
       {dialog === "rename" && <RenameDialog name={collection.name} onRename={rename} onClose={() => setDialog(null)} />}
       {dialog === "pin" && <PinDialog path={collection.path} onClose={() => setDialog(null)} />}
-      {dialog === "board" && <BoardDialog notes={picked.length > 0 ? picked : note ? [note] : []} onClose={() => setDialog(null)} onDone={() => setChecked(new Set())} />}
+      {dialog === "board" && <BoardDialog notes={note ? [note] : []} onClose={() => setDialog(null)} />}
     </section>
   );
 }

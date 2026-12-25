@@ -1,4 +1,4 @@
-// "Add to board": the whiteboards, found as you type, or a new one. The notes
+// "Add to a whiteboard": the whiteboards, found as you type, or a new one. The notes
 // land on the board as cards (the Library's own action); a note already on it
 // stays where it is.
 
@@ -13,7 +13,7 @@ import { Wait } from "../../ui/Wait";
 import { useWorkspace } from "../workspace/store";
 import { addNotesToBoard } from "./actions";
 
-export function BoardDialog({ notes, onClose, onDone }: { notes: readonly NoteMeta[]; onClose(): void; onDone?(): void }) {
+export function BoardDialog({ notes, onClose }: { notes: readonly NoteMeta[]; onClose(): void }) {
   const id = useId();
   const [boards, setBoards] = useState<BoardInfo[] | null>(null);
   const [text, setText] = useState("");
@@ -43,21 +43,20 @@ export function BoardDialog({ notes, onClose, onDone }: { notes: readonly NoteMe
     if (busy) return;
     setBusy(true);
     await addNotesToBoard(paths, board, notes);
-    onDone?.();
     onClose();
   };
 
   return (
     <Modal labelledBy={`${id}-title`} onClose={onClose} className="ui-dialog">
       <h2 id={`${id}-title`} className="ui-dialog-title">
-        Add {notes.length === 1 ? "the note" : `${notes.length} notes`} to a board
+        Add {notes.length === 1 ? "the note" : `${notes.length} notes`} to a whiteboard
       </h2>
       <div className="ui-dialog-body space-y-2">
         <input
           autoFocus
           className="ui-field w-full"
-          aria-label="Find a board or name a new one"
-          placeholder="Find a board, or name a new one"
+          aria-label="Find a whiteboard or name a new one"
+          placeholder="Find a whiteboard, or name a new one"
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -67,11 +66,11 @@ export function BoardDialog({ notes, onClose, onDone }: { notes: readonly NoteMe
             else if (q) void go({ title: text.trim() });
           }}
         />
-        <ul className="max-h-64 overflow-y-auto" aria-label="Boards">
+        <ul className="max-h-64 overflow-y-auto" aria-label="Whiteboards">
           {boards === null && (
-            <li>{problem ? <ErrorLine message={`The boards could not be read: ${problem}`} onRetry={() => setRound((n) => n + 1)} /> : <Wait label="Reading the boards" />}</li>
+            <li>{problem ? <ErrorLine message={`The whiteboards could not be read: ${problem}`} onRetry={() => setRound((n) => n + 1)} /> : <Wait label="Reading the whiteboards" />}</li>
           )}
-          {boards !== null && shown.length === 0 && <li className="py-2 text-13 text-muted">{q ? "No board has that name." : "No boards yet."}</li>}
+          {boards !== null && shown.length === 0 && <li className="py-2 text-13 text-muted">{q ? "No whiteboard has that name." : "No whiteboards yet."}</li>}
           {shown.map((board) => (
             <li key={board.path}>
               <button type="button" disabled={busy} onClick={() => void go(board)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover">
@@ -84,7 +83,7 @@ export function BoardDialog({ notes, onClose, onDone }: { notes: readonly NoteMe
             <li>
               <button type="button" disabled={busy} onClick={() => void go({ title: text.trim() })} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 text-accent hover:bg-hover">
                 <Icon name="plus" className="size-4" />
-                <span className="truncate">New board “{text.trim()}”</span>
+                <span className="truncate">New whiteboard “{text.trim()}”</span>
               </button>
             </li>
           )}

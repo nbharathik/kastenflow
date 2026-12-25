@@ -1,40 +1,37 @@
-// What Home adds to its pane's row: the greeting and the date as one quiet
-// line, "+ New" and Customize.
+// What Home adds to its pane's row: the date, Customize and "+ New".
 
-import { useClock, useToday } from "../../lib/use-today";
+import { dateOf } from "../../lib/dates";
+import { useToday } from "../../lib/use-today";
 import { Customize } from "../dashboard/Customize";
-import { sameList } from "../dashboard/sections";
 import { usePrefs } from "../workspace/prefs";
 import { NewMenu } from "./NewMenu";
-import { HOME_DEFAULT, HOME_SECTIONS, homeSections } from "./sections";
+import { HOME_DEFAULT, HOME_SECTIONS, homeSections, homeZones, savedHome, type HomeSection } from "./sections";
 
-export function greeting(hour = new Date().getHours()): string {
-  if (hour < 5) return "Good evening";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
-const greetingAt = (now: Date) => greeting(now.getHours());
-const dateLine = (now: Date) => now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+const dateLine = (day: string) => dateOf(day).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
 export function HomeAside() {
-  const sections = homeSections(usePrefs((s) => s.homeSections));
-  // The clock moves the greeting on (morning to afternoon) and the day rolls at midnight.
-  const hello = useClock(greetingAt, 60_000);
-  useToday();
+  const saved = usePrefs((s) => s.homeSections);
+  const sections = homeSections(saved);
+  const zones = homeZones(saved);
+  // Rolls on at midnight.
+  const today = useToday();
+  const save = (next: string[] | null) => usePrefs.getState().set({ homeSections: next });
   return (
     <>
-      <p className="kasten-home-hello">
-        {hello} · {dateLine(new Date())}
-      </p>
+      <p className="kasten-home-date">{dateLine(today)}</p>
       <Customize
         label="Home"
         defs={HOME_SECTIONS}
         sections={sections}
         defaults={HOME_DEFAULT}
-        resetLabel="Reset to the simple layout"
-        onChange={(next) => usePrefs.getState().set({ homeSections: sameList(next, HOME_DEFAULT) ? null : next })}
+        resetLabel="Reset to the usual layout"
+        columns={{
+          of: (id: HomeSection) => zones.get(id) ?? "main",
+          put: (id, column) => save(savedHome(sections, new Map(zones).set(id, column))),
+          moved: saved?.some((word) => /^(main|side):/.test(word)) ?? false,
+          reset: () => save(null),
+        }}
+        onChange={(next) => save(savedHome(next, zones))}
       />
       <NewMenu />
     </>

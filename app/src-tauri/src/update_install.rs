@@ -17,7 +17,7 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use tauri_plugin_window_state::AppHandleExt;
 
 use crate::closing::MAIN;
-use crate::closing::ask::{Wrote, write_first};
+use crate::closing::ask::{Wrote, names, write_first};
 use crate::commands::notes::OpenVault;
 
 /// The event that carries the download's progress.
@@ -97,16 +97,7 @@ fn not_written(wrote: &Wrote) -> Option<String> {
     let what = match wrote {
         Wrote::All => return None,
         Wrote::NoAnswer => "Something is still being saved".to_owned(),
-        Wrote::NotAll(files) => {
-            let named: Vec<String> = files.iter().take(3).map(|f| format!("“{f}”")).collect();
-            let more = files.len() - named.len();
-            let more = if more > 0 {
-                format!(" and {more} more")
-            } else {
-                String::new()
-            };
-            format!("Could not save {}{more}", named.join(", "))
-        }
+        Wrote::NotAll(files) => format!("Could not save {}", names(files)),
     };
     Some(format!(
         "{what}, so the new version was not installed. Try again once it is saved"

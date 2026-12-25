@@ -73,6 +73,20 @@ impl Template {
         let (middle, tail) = rest.split_once("@@BODY@@").unwrap_or((rest, ""));
         format!("{head}{title}{middle}{body}{tail}")
     }
+
+    /// Whether `text` is one of the templates as a new document gets it, under
+    /// any title: nobody has written in it yet. A single other character, a
+    /// blank line too, says that somebody has.
+    pub fn is_untouched(text: &str) -> bool {
+        Template::ALL.into_iter().any(|template| {
+            let source = template.source();
+            let (head, rest) = source.split_once("@@TITLE@@").unwrap_or((source, ""));
+            let end = rest.replace("@@BODY@@", template.starter());
+            text.strip_prefix(head)
+                .and_then(|text| text.strip_suffix(end.as_str()))
+                .is_some_and(|title| !title.contains(['\n', '\r']))
+        })
+    }
 }
 
 /// How text going into an existing document is laid out: by the class it names.
@@ -118,6 +132,26 @@ mod tests {
             "{tex}"
         );
         assert!(!tex.contains("Introduction"));
+    }
+
+    #[test]
+    fn a_template_nobody_wrote_in_is_known_by_its_text() {
+        for t in Template::ALL {
+            let fresh = t.render("Fish & {Chips}", None);
+            assert!(Template::is_untouched(&fresh), "{}", t.name());
+            for touched in [
+                fresh.replace("Introduction", "Introduction."),
+                fresh.replace("\\author{}", "\\author{Me}"),
+                fresh.replace("\\end{document}", "Mine.\n\\end{document}"),
+                fresh.replace("Chips\\}}", "Chips\\}}\n% a thought\n\\thanks{}"),
+                format!("{fresh}\n"),
+                t.render("Fish", Some("Words from a page")),
+            ] {
+                assert_ne!(touched, fresh);
+                assert!(!Template::is_untouched(&touched), "{touched}");
+            }
+        }
+        assert!(!Template::is_untouched(""));
     }
 
     #[test]

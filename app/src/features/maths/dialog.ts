@@ -1,4 +1,4 @@
-// Whether the dialog with the person's maths commands is open. The window's frame listens to it, so nothing that reads maths is in here.
+// Whether "Your maths commands" is open. By itself, so that the window can ask without the reader of formulas.
 
 import { create } from "zustand";
 

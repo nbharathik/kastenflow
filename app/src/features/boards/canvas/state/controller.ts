@@ -23,12 +23,14 @@ import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
 export interface BoardDeps {
-  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
+  client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importSource" | "importDiagram">;
   notes(): readonly NoteMeta[];
   toast(text: string, how?: NoticeHow): void;
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
+  /** The board is at `path` now. */
+  moved?(path: string): void;
   /** Reads the lists of notes again, after notes were made or put away. */
   refresh?(): Promise<void>;
   /** Moves a note to the trash (with the app's own undo toast). */
@@ -72,7 +74,7 @@ export class BoardController {
   private sized: { id: string; width: number; height: number } | null = null;
 
   constructor(
-    readonly path: string,
+    public path: string,
     doc: BoardDoc,
     readonly deps: BoardDeps,
   ) {
@@ -80,6 +82,14 @@ export class BoardController {
     this.words = new BoardWords(path, () => this.title, () => this.onSaving());
     this.queue = new BoardQueue(deps.client, path, doc, (next) => showDoc(this.store, next), (server) => this.words.over(server));
     this.history = new BoardHistory(this.queue, () => this.store.setState({ canUndo: this.history.canUndo, canRedo: this.history.canRedo }));
+  }
+
+  /** The board was renamed or moved: from here on everything is about it there. */
+  moveTo(path: string): void {
+    this.path = path;
+    this.deps.moved?.(path);
+    this.queue.path = path;
+    this.words.moveTo(path);
   }
 
   get doc(): BoardDoc {

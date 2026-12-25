@@ -115,6 +115,14 @@ describe("keeping links where they went", () => {
     expect(keepLinks("[[Notes]] and text", before, after, new Map(), from, from)).toBeNull();
   });
 
+  it("follows the links in a table and leaves its cells whole", () => {
+    const [before, after] = [new Directory(vault()), new Directory(renamed("library/reading.md", "Plan", "library/plan.md"))];
+    const from = place("projects/trip/pages/list.md");
+    expect(keepLinks("| [[Reading\\|a]] | [[Reading#Now\\|b]] | [[Reading]] |", before, after, moved([["library/reading.md", "library/plan.md"]]), from, from)).toBe(
+      "| [[library/plan\\|a]] | [[library/plan#Now\\|b]] | [[library/plan\\|Plan]] |",
+    );
+  });
+
   it("names the path when a new title is in use nearer the link", () => {
     const [before, after] = [new Directory(vault()), new Directory(renamed("library/reading.md", "Plan", "library/plan.md"))];
     const from = place("projects/trip/pages/list.md");

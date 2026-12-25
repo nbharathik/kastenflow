@@ -121,8 +121,8 @@ describe("the menus", () => {
     await choose("Move to project");
     await choose("Summer trip");
     await waitFor(async () => expect(await files()).toContain("projects/trip/boards/reading.canvas"));
-    // The controller kept for the old path is let go.
-    expect(heldBoards()).toBe(0);
+    // Its controller went along, with its undo.
+    expect(heldBoards()).toBe(1);
   });
 });
 

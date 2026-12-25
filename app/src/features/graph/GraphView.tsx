@@ -22,7 +22,7 @@ import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import { Legend, NodeCard } from "./GraphParts";
 import type { Handlers } from "./controller";
-import { howToOpen, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
+import { howToOpen, linkNodes, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
 import { modelOf, scopeKey, spoken, type Model } from "./graph-model";
 import { useGraphPrefs, type ScopeChoice } from "./graph-prefs";
 import { useFullScreen } from "./use-full-screen";
@@ -127,6 +127,11 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
       reload();
       useWorkspace.getState().openPath(made.meta.path, opens(plainClick));
     },
+    linkOnto: async (from, to) => {
+      const [source, target] = [model.nodes[from], model.nodes[to]];
+      if (!source || !target) return;
+      if (await linkNodes(source, target, model.edges.some((e) => e.from === from && e.to === to), reload)) reload();
+    },
   };
 
   const around = (path: string) => {
@@ -137,6 +142,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pick = (index: number) => {
     setSelectedId(model.nodes[index]?.id ?? null);
     canvas.current?.focusNode(index);
+    canvas.current?.focus();
   };
 
   const full = useFullScreen();
@@ -168,8 +174,10 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         {graph && <FilterMenu graph={graph} filters={prefs.filters} onFilters={(filters) => patch({ filters })} tags={tags} />}
         <LookControls colourBy={prefs.colourBy} onColourBy={(colourBy) => patch({ colourBy })} opens={prefs.opens} onOpens={(next) => patch({ opens: next })} />
         <span className="flex-1" />
+        <span className="kasten-graph-acts">
         <IconButton icon="page-plus" label="New page" onClick={() => useWorkspace.getState().newPage({ project: home }, "right")} />
         <IconButton icon="refresh" label="Lay the graph out again" onClick={() => setRound((n) => n + 1)} />
+        </span>
       </div>
 
       <div className="kasten-graph-stage">
@@ -195,7 +203,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
             node={node}
             projectTitle={node.project ? titles.get(node.project) : undefined}
             onOpen={() => void openNode(node, opens(plainClick), projectForGhost(node.kind === "ghost" ? model.neighbours[selected]!.map((n) => model.nodes[n]) : [], home))}
-            onAround={!fixed && node.path ? () => around(node.path!) : undefined}
+            onAround={!fixed && node.path && !(choice === "page" && node.path === anchor) ? () => around(node.path!) : undefined}
             onClose={() => setSelectedId(null)}
           />
         )}

@@ -82,6 +82,7 @@ export function AnswerActions({ answer, thread }: { answer: Answer; thread: stri
   });
   const earlier = useChat((s) => Boolean(s.threads[thread] && viewingEarlier(s.threads[thread])));
   const about = useChat((s) => askedOf(s.threads[thread], answer.id)?.id ?? null);
+  const atCaret = useChat((s) => Boolean(askedOf(s.threads[thread], answer.id)?.caret));
   const front = usePageInFront();
   const text = answerText(answer);
   // An answer that failed or was cut short is not something to put in a page's place.
@@ -123,7 +124,12 @@ export function AnswerActions({ answer, thread }: { answer: Answer; thread: stri
     : [];
   return (
     <div className="kasten-chat-actions">
-      {whole && about && (
+      {whole && about && atCaret && (
+        <button type="button" className="kasten-chat-place" disabled={busy} title="Put this in the page, where the cursor was when you asked" onClick={() => place("below")}>
+          Insert
+        </button>
+      )}
+      {whole && about && !atCaret && (
         <>
           <button type="button" className="kasten-chat-place" disabled={busy} title="Put this in place of the text you asked about" onClick={() => place("replace")}>
             Replace

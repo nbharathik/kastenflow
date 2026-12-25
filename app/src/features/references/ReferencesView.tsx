@@ -101,7 +101,7 @@ export function ReferencesView() {
         ...(bib && rows.length === 0 ? [] : [{ id: "add", label: "Add a paper…", icon: "plus" as const, text: true, onSelect: add }]),
       ]}
     >
-      <div className="flex min-h-0 flex-1">
+      <div className="@container relative flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
         {error && (
           <ErrorLine className="mx-6 mt-3" message={`Your bibliography could not be read: ${error}`} safe="Its files are unchanged." onRetry={reload} />
@@ -127,7 +127,7 @@ export function ReferencesView() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
+        <div className="@container min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
           {bib && rows.length === 0 ? (
             <Empty />
           ) : bib && shown.length === 0 ? (

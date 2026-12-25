@@ -10,6 +10,7 @@ import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
 import { editing, modalOpen } from "../../lib/keys";
 import { startGo } from "../key-hints/go";
+import { toggleLetters } from "../letters/start";
 import { keyUsed } from "../key-hints/mouse-count";
 import { presenting } from "../key-hints/presenting";
 import { usePlugins } from "../../plugins/registry";
@@ -22,7 +23,8 @@ import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { focusedPane } from "./tabs";
 import { redoNewest, undoNewest } from "./undo";
-import { openSettingsAt } from "./views/settings/jump";
+import { openSettingsAt, useSettingsJump } from "./views/settings/jump";
+import { leaveSettings } from "./views/settings/leaving";
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -38,7 +40,12 @@ function turnTab(step: 1 | -1): void {
 
 /** What keys do that the palette's commands do not, or do differently. */
 const KEY_ACTIONS: Record<string, () => void> = {
-  palette: () => useShell.getState().setPalette(!useShell.getState().paletteOpen),
+  palette: () => {
+    const { paletteOpen, setPalette } = useShell.getState();
+    // From Settings it takes the window's place; a half-filled form is asked about first.
+    if (!paletteOpen && useSettingsJump.getState().open) leaveSettings(() => setPalette(true));
+    else setPalette(!paletteOpen);
+  },
   shortcuts: () => useShell.getState().setShortcuts(!useShell.getState().shortcutsOpen),
   back: stepBack,
   forward: stepForward,
@@ -56,6 +63,7 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "peek-prev": () => void import("../peek/order").then((m) => m.peekStep(-1)),
   // At once, before the commands are loaded: what is typed next belongs in the chat, not in the page.
   "chat-dock": chatShortcut,
+  letters: toggleLetters,
 };
 
 /** Whether Ctrl+Z belongs to what is being edited: text, a whiteboard or a deck, which each keep an undo of their own. With
@@ -145,6 +153,9 @@ const goOn = (): void =>
     runFor(id)?.();
   });
 
+/** Whether Settings is the only dialog open. */
+const onlySettings = (): boolean => useSettingsJump.getState().open && document.querySelectorAll('[aria-modal="true"]').length === 1;
+
 /** The action for a key press, or null. Exported for tests. */
 export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
@@ -157,8 +168,8 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   // A suggested change has its keys from the page that shows it (features/suggestions); elsewhere they do nothing.
   if (!binding || !id || id.startsWith("suggestion-")) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
-  // the shortcut sheet still closes it, and Back closes a center peek.
-  if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
+  // the shortcut sheet still closes it, the palette opens from Settings, and Back closes a center peek.
+  if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && (shell.paletteOpen || onlySettings())) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
   if ((id === "undo" || id === "redo") && undoesItself(event.target)) return null;
   // On macOS Option types characters and Option+arrow moves by word. A function key types nothing.
   if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding) && !/F\d+$/.test(binding)) return null;
@@ -174,6 +185,18 @@ function stepAgain(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   if (!event.repeat) runFor(id!)?.();
+}
+
+/** The key for the letters is seen before anything else: they are for a dialog, an open menu and an editor as well. */
+function lettersFirst(event: KeyboardEvent): void {
+  if (event.isComposing || idFor(bindingOf(event, isMac())) !== "letters") return;
+  // A key being chosen in Settings, and a show, keep it.
+  if (document.querySelector("[data-takes-keys]") || presenting()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.repeat) return;
+  keyUsed("letters");
+  toggleLetters();
 }
 
 export function useGlobalShortcuts(): void {
@@ -200,6 +223,7 @@ export function useGlobalShortcuts(): void {
       held = null;
       action();
     });
+    window.addEventListener("keydown", lettersFirst, true);
     window.addEventListener("keydown", stepAgain, true);
     window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
@@ -210,6 +234,7 @@ export function useGlobalShortcuts(): void {
     const idle = early && typeof requestIdleCallback === "function" ? requestIdleCallback(() => void loadCommands(), { timeout: 3000 }) : null;
     const timer = early && idle === null ? setTimeout(() => void loadCommands(), 1500) : null;
     return () => {
+      window.removeEventListener("keydown", lettersFirst, true);
       window.removeEventListener("keydown", stepAgain, true);
       window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);

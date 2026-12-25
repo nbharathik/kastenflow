@@ -28,7 +28,7 @@ export function dayMarks(notes: readonly NoteMeta[], items: readonly DateItem[],
     if (!mark) marks.set(day, (mark = { journal: false, activity: 0, due: 0, ongoing: 0 }));
     return mark;
   };
-  for (const n of journalDays(notes)) at(n.title).journal = true;
+  for (const day of pagesByDay(notes).keys()) at(day).journal = true;
   for (const [day, found] of activityByDay(notes)) at(day).activity += found.created.length + found.edited.length;
   for (const item of items) at(item.day).due += 1;
   for (const range of ranges) for (const day of eachDay(range)) at(day).ongoing += 1;
@@ -65,6 +65,16 @@ export function dayOfNote(note: NoteMeta): string | null {
  * since it was made (as a day was looked at, by an earlier version). One without words that was changed has a picture or a drawing. */
 export function written(note: NoteMeta): boolean {
   return note.excerpt.trim() !== "" || note.words > 0 || note.created === null || note.created !== note.updated;
+}
+
+/** The vault's journal pages by the day they are for. */
+export function pagesByDay(notes: readonly NoteMeta[]): Map<string, NoteMeta> {
+  const pages = new Map<string, NoteMeta>();
+  for (const note of journalDays(notes)) {
+    const day = dayOfNote(note);
+    if (day && (!pages.has(day) || note.path === journalPath(day))) pages.set(day, note);
+  }
+  return pages;
 }
 
 /** The days the journal lists beside the page, newest first: today and

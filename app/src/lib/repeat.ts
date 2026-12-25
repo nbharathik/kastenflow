@@ -193,3 +193,14 @@ export function withoutDay(text: string): string {
 /** What a list calls the to-do `text`: its words without its day, which the
  * list says beside them. One that is only a day keeps it. */
 export const todoName = (text: string): string => withoutDay(text) || text;
+
+/** What a list calls the to-do in its row. The lists have its words without the marks of links, so a day written as a link
+ * (`[[2026-10-07]] 09:00`) is a bare day there, and goes as well. */
+export function rowName({ text, due }: { text: string; due: string | null }): string {
+  if (due === null || dueAt(text)) return todoName(text);
+  const bare = new RegExp(`(?<![\\p{L}\\p{N}-])${due}(?![\\p{L}\\p{N}-])`, "u").exec(text);
+  if (!bare) return text;
+  const rest = text.slice(bare.index + due.length);
+  const left = `${text.slice(0, bare.index).trimEnd()}${timeAfter(rest) !== null ? rest.replace(/^[ \t]+\d{1,2}:\d{2}/, "") : rest}`.trim();
+  return left || text;
+}
