@@ -90,6 +90,8 @@ export interface PngTools {
   signal?: AbortSignal | undefined;
   /** Told how many bytes each picture has, so that it can say when there are too many for a file. */
   weigh?: (bytes: number) => void;
+  /** For a file that is worth nothing with a page missing: a page that cannot be drawn ends the export with these words, and is not left out. */
+  missing?: (page: PrintPage) => string;
 }
 
 export interface SlidePicture {
@@ -172,7 +174,7 @@ export async function pageDrawer(deck: Deck, slides: Slide[], tools: Pick<PngToo
  * cannot draw is left out and told of; when it can draw none, that is an error.
  */
 export async function slidePictures(deck: Deck, options: PngOptions, tools: PngTools = {}): Promise<PngResult> {
-  const { current, progress, signal, weigh } = tools;
+  const { current, progress, signal, weigh, missing } = tools;
   const pages = pngPages(deck, options, current);
   const nothing = nothingToShow(deck, pages.length);
   if (nothing !== null) throw new Error(nothing);
@@ -188,6 +190,8 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
     if (bytes) {
       weigh?.(bytes.length);
       pictures.push({ name: entryName(page, deck.slides.length, withStep), bytes, number: page.number });
+    } else if (missing) {
+      throw new Error(missing(page));
     } else {
       warnings.push(`The picture of slide ${page.number}${page.step !== undefined && withStep ? ` (step ${page.step})` : ""} could not be drawn.`);
     }

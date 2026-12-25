@@ -1,5 +1,7 @@
 import { type CSSProperties, type JSX, type KeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SLIM_FILMSTRIP } from "../chrome/room.ts";
+import { useUiValue } from "../chrome/useUiValue.ts";
 import { dispatchKey } from "../commands/index.ts";
 import { lintOf } from "../lint/service.ts";
 import { addSlide } from "../new-slide.ts";
@@ -51,7 +53,9 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
 
   // The width the person chose for the filmstrip decides how big the thumbnails are, and so how tall a row is.
   const sized = useFilmstripWidth(ui);
-  const thumb = thumbWidth(sized.width);
+  // In a narrow editor it is slim, whatever was chosen (`chrome/room.ts`).
+  const width = useUiValue(ui, (state) => state.room.slimFilmstrip) ? SLIM_FILMSTRIP : sized.width;
+  const thumb = thumbWidth(width);
   const layout = useMemo(() => layoutFilmstrip(deck, folded, thumb, only), [deck.slides, deck.sections, deck.size, folded, thumb, only]);
   const latest = useRef(layout);
   latest.current = layout;
@@ -320,7 +324,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
     </div>
   );
   return (
-    <FilmstripFrame width={sized.width} onResize={sized.set} onKeep={sized.keep}>
+    <FilmstripFrame width={width} onResize={sized.set} onKeep={sized.keep}>
       {strip}
       <TalkLength session={session} ui={ui} deck={deck} />
     </FilmstripFrame>

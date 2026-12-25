@@ -3,6 +3,7 @@
 
 import { chromeOf } from "../chrome/chrome.ts";
 import { type CommandContext, textFormat } from "../commands/index.ts";
+import { seeAsItems } from "../see-as/items.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { SEPARATOR, commandItem, groups, submenu } from "./build.ts";
 import { historyLabel } from "./history-label.ts";
@@ -67,11 +68,12 @@ function editItems(ctx: CommandContext): MenuItem[] {
 function viewItems(ctx: CommandContext): MenuItem[] {
   const { present } = ctx.ui.actions;
   return groups(
-    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
+    [submenu("zoom", "Zoom", zoomItems(ctx), "zoom-in"), submenu("views", "Views", viewModeItems(ctx), "presentation"), submenu("see-as", "See it as…", seeAsItems(ctx), "eye"), submenu("new-slides", "New slides", newSlidesItems(ctx), "plus")],
     [
       ...["view.notes", "view.filmstrip", "view.snap", "lint.badges"].map((id) => commandItem(id, ctx)),
       ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),
       commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
+      commandItem("view.format-bar", ctx, { checked: chromeOf(ctx.ui).state.formatBar }),
     ],
     ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])].map((id) => commandItem(id, ctx)),
     [commandItem("view.full-screen", ctx)],
