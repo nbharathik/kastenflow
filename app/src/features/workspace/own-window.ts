@@ -49,6 +49,7 @@ const line = (): BroadcastChannel | null => (channel ??= typeof BroadcastChannel
 
 /** Tells the other windows that these files were saved here; with none named, that any may have changed. */
 export function tellOtherWindows(paths: readonly string[]): void {
+  // Not told, another window keeps what it shows until the next change of that file; nothing is lost.
   if (inTauri()) void invoke("tell_windows", { paths }).catch(() => {});
   else line()?.postMessage(paths);
 }
