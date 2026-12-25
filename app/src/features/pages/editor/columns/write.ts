@@ -13,7 +13,7 @@ import { contextualParser } from "../../markdown/codec";
 import { loadMarkdown, saveMarkdown, type MarkdownCodec } from "../../markdown/lossless";
 import type { MdNode } from "../blocks/mdast";
 import { milkdownCodec } from "../milkdown-codec";
-import { remembering } from "./recent";
+import { remembering } from "../../markdown/recent";
 import { markerRanges, withoutColumns } from "./remark";
 import { composeColumns, splitSource, type OriginalColumns } from "./serialize";
 import { contextOf, sourceOf } from "./source";
