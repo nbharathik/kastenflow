@@ -111,6 +111,7 @@ class MathInlineView implements NodeView {
 
   destroy(): void {
     this.unwatch();
+    waiting.delete(this.dom);
     this.close(false);
   }
 
@@ -224,6 +225,7 @@ class MathBlockView implements NodeView {
 
   destroy(): void {
     this.unwatch();
+    waiting.delete(this.preview);
   }
 
   ignoreMutation(mutation: { target: globalThis.Node }): boolean {

@@ -12,6 +12,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 - [Group rows and calculate](#group-rows-and-calculate)
 - [Select rows and change many at once](#select-rows-and-change-many-at-once)
 - [Put rows in your own order](#put-rows-in-your-own-order)
+- [Add pages with a form](#add-pages-with-a-form)
 - [Sub-items](#sub-items)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
 - [Charts](#charts)
@@ -25,7 +26,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 
 ## Make a database
 
-1. Open **Tag Database** (`G` and then `D`, or **All views** at the foot of the sidebar), press
+1. Open **Tags** (`G` and then `D`, or **All views** at the foot of the sidebar), press
    **New tag** and type a name, such as *books*.
 2. Press the **+** after the last column to add a property: a number, a date, a choice and so on.
 3. Press **New** to make a page with the tag. It opens beside the view, ready for its title.
@@ -143,8 +144,26 @@ it, leaves it as it is and takes back the rest.
 ## Put rows in your own order
 
 When a table has no sort, no grouping and no sub-items, each title cell has a grip. Drag a row by
-it, or press **Alt+↑** or **Alt+↓**. The order is saved with the view. Add a sort and your order is
+it, or press **Alt+↑** or **Alt+↓**. Pick several rows and they move together. The order is saved with the view. Add a sort and your order is
 set aside; it comes back when you remove the sort.
+
+## Add pages with a form
+
+For a reading log, expenses or contacts: a form asks for the properties you choose, in your order,
+and makes one page of each answer.
+
+- **Make one:** the arrow beside **New** has **New with a form…**. The first time, a page with the form
+  opens with its settings: the tag, the properties, which are **Required**, a line of help, and
+  whether to ask for the page's text. Drag a property to move it.
+- **Fill it in** with the keys: **Tab** goes to the next field, **Enter** adds the page and the first
+  field is ready for the next one. In the text, **Ctrl+Enter** adds.
+- What does not fit is said at its field. What you typed stays, also when the window is closed or
+  the page could not be saved.
+- The form is a page: pin it, choose it as the place of a quick note, or show it in another page with
+  `![[Reading log form]]`. **More** → **Forms…** and `Ctrl+K` list them all. Type `/form` to put one
+  in a page.
+- When a property it asks for is renamed or deleted, the form says which one is gone and offers
+  another.
 
 ## Sub-items
 
@@ -192,6 +211,15 @@ The view's filters and its search count here too. Press a mark to list its pages
 groups**. A pie shows at most six parts and other charts thirty groups; the rest is one part,
 "Other".
 
+The arrow at the end of the line takes the chart elsewhere:
+
+- **Put on a slide** makes a slide with a real chart, in a new presentation or at the end of one you
+  have. When its numbers have changed since, the presentation says so, and **Review** shows the old
+  numbers beside the new ones before anything changes. One large number has no slide.
+- **Copy the numbers** for a spreadsheet, or save a picture (PNG) or a drawing (SVG).
+
+A published page shows the chart as a picture with its numbers. On paper the numbers go with it.
+
 KastenFlow 1.2.5 does not know charts. It leaves them out of the tabs, shows the other views as
 before, and keeps the chart in the file.
 
@@ -226,7 +254,9 @@ list of links**, in the block's menu, makes the view an ordinary list again.
 On a page of a project, type `/` and choose **Project tasks**, **Project board**, **Project
 timeline**, **Project pages** or one of the project's own views. What you change in it is changed
 in the project. The arrow in its corner opens it there. In the text it is one line,
-`![[Trip#view:Board]]`, which you can also write in a page of another project.
+`![[Trip#view:Board]]`, which you can also write in a page of another project. When a view is renamed
+in its project, these lines are changed with it. **Project pages** has its filter and sort above it;
+they are kept for the project, so every page that shows it shows the same.
 
 **Change project layout** in the command palette arranges a project's page: **Board + notes**,
 **Timeline + tasks** or **Sub-pages in two columns**. Your text is kept, and one **Undo** takes the

@@ -1,0 +1,124 @@
+/* The card beside commented words (CommentCard.tsx). */
+
+.kasten-comment-spot {
+  position: absolute;
+  z-index: var(--z-popover);
+  top: 0;
+  left: 0;
+  height: 0;
+}
+
+.kasten-comment-card {
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  font-size: var(--text-13);
+  line-height: 1.5;
+}
+
+.kasten-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  & + & {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--notion-line-soft);
+  }
+}
+
+.kasten-thread-foot {
+  display: flex;
+  margin-left: -8px;
+}
+
+.kasten-said.is-answer {
+  padding-left: 10px;
+  border-left: 2px solid var(--notion-line-soft);
+}
+
+.kasten-said-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  color: var(--notion-text-2);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+.kasten-said-author {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--notion-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+
+  &.is-agent {
+    color: var(--kasten-agent);
+  }
+}
+
+/* Its room is kept while it is not shown. */
+.kasten-page .kasten-said-correct {
+  height: 24px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  color: var(--notion-text-2);
+  font-size: var(--text-12);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: var(--notion-hover);
+    color: var(--notion-text);
+  }
+
+  .kasten-said:hover &,
+  .kasten-said:focus-within & {
+    opacity: 1;
+  }
+}
+
+.kasten-said-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.kasten-words-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  & textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 32px;
+    max-height: 200px;
+    padding: 5px 8px;
+    border: 1px solid var(--notion-line);
+    border-radius: var(--radius-lg);
+    outline: none;
+    background: var(--notion-bg);
+    color: inherit;
+    field-sizing: content;
+    font: inherit;
+    resize: none;
+
+    &:focus {
+      border-color: var(--color-accent);
+    }
+  }
+}
+
+.kasten-words-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}

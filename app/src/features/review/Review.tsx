@@ -1,8 +1,9 @@
 import "./review.css";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FlipList } from "../../lib/FlipList";
+import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
 import type { Proposal } from "../../lib/vault/types";
 import { showAgent } from "../agents/show";
 import { waitWords } from "../agents/policy";
@@ -14,7 +15,8 @@ import { bySession, oldestFirst, type SessionGroup } from "./group";
 import { ProposalCard } from "./ProposalCard";
 import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
-import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
+import { ErrorLine } from "../../ui/States";
+import { BUTTON, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
@@ -49,6 +51,21 @@ export function Review() {
     },
     [order, gone],
   );
+
+  // J and K lead to the first card while no card has the focus, as after opening this view with the mouse.
+  // A and R wait for that: they decide only on a card that is seen to be picked.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if ((key !== "j" && key !== "k") || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event) || modalOpen()) return;
+      const first = cards.current.get(order.find((id) => !gone.has(id)) ?? "");
+      if (!first || !inFocusedPane(first)) return;
+      event.preventDefault();
+      first.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [order, gone]);
 
   const onDecide = useCallback(
     (p: Proposal, verb: Verb) => {
@@ -92,9 +109,7 @@ export function Review() {
     >
       {error && (
         <div className="mt-4">
-          <Callout tone="bad" icon="alert" role="alert">
-            Could not read the review queue: {error}
-          </Callout>
+          <ErrorLine message={`Could not read the review queue: ${error}`} safe="Your notes are unchanged." onRetry={() => void useReview.getState().refresh()} />
         </div>
       )}
 

@@ -129,7 +129,7 @@ export function TodoRow({ row, today, showPage, where = "page", flip, timed = fa
   const project = where === "project" ? projectName(row.path) : null;
   const open = (event: Parameters<typeof howFromView>[0]) => openTodo(row, howFromView(event));
   return (
-    <li data-flip={flip} className={`kasten-todo${row.done ? " is-done" : ""}`}>
+    <li data-flip={flip} data-rove-row="" className={`kasten-todo${row.done ? " is-done" : ""}`}>
       <input
         type="checkbox"
         data-rove=""

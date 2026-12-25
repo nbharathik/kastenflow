@@ -26,7 +26,7 @@ pub(crate) const STILL_FETCHING: &str = "The build is still fetching the TeX pac
 /// Why a build could not start, in words an assistant can pass on. When there
 /// is no engine, it is told plainly, and told not to keep trying.
 pub(crate) fn told_plainly(err: BuildError) -> String {
-    if err.next == Some("allow-lua") {
+    if err.next.is_some_and(|next| next.starts_with("allow-")) {
         format!(
             "{} The person has to allow it first, in the document's preview in the app. Tell them, and do not change the engine to get around it.",
             err.message

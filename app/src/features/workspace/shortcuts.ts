@@ -15,11 +15,13 @@ import { keyUsed } from "../key-hints/mouse-count";
 import { presenting } from "../key-hints/presenting";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
+import { hearTyping } from "./last-typed";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
 import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
+import { focusedPane } from "./tabs";
 import { redoNewest, stepOnPage, undoNewest } from "./undo";
 import { openSettingsAt, useSettingsJump } from "./views/settings/jump";
 import { leaveSettings } from "./views/settings/leaving";
@@ -27,6 +29,13 @@ import { leaveSettings } from "./views/settings/leaving";
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return Boolean(el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
+}
+
+/** The next tab or the one before; where there is no other, it says so. */
+function turnTab(step: 1 | -1): void {
+  const { layout, toast, cycleTab } = useWorkspace.getState();
+  if (focusedPane(layout).tabs.length < 2) return toast(layout.panes.length > 1 ? "This pane has only one tab" : "This is the only tab");
+  cycleTab(step);
 }
 
 /** What keys do that the palette's commands do not, or do differently. */
@@ -40,8 +49,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   shortcuts: () => useShell.getState().setShortcuts(!useShell.getState().shortcutsOpen),
   back: stepBack,
   forward: stepForward,
-  "next-tab": () => useWorkspace.getState().cycleTab(1),
-  "prev-tab": () => useWorkspace.getState().cycleTab(-1),
+  "next-tab": () => turnTab(1),
+  "prev-tab": () => turnTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
   undo: () => void undoNewest(),
   redo: () => void redoNewest(),
@@ -112,8 +121,16 @@ export function runFor(id: string): (() => void) | null {
       },
     ]),
   );
-  return commands.get(id) ?? null;
+  // Some commands come with what is in front (a table's groups), after the list was made.
+  if (!commands.has(id) && loaded.allCommands().some((c) => c.id === id)) {
+    commands = null;
+    return runFor(id);
+  }
+  return commands.get(id) ?? GONE;
 }
+
+/** A key set for a command that is not there: its plugin is off, or what it works on is not open. */
+const GONE = () => useWorkspace.getState().toast("The command of this key is not available here. Its plugin may be off");
 
 /** The id of the command bound to a key. */
 function idFor(binding: string | null): string | undefined {
@@ -222,6 +239,7 @@ export function useGlobalShortcuts(): void {
     window.addEventListener("keydown", undoBesideText, true);
     window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
+    document.addEventListener("input", hearTyping, true);
     // The commands load once the window is quiet, so the first key finds them
     // (not in development or tests: Vite compiles each file as it is asked for, and a key loads them anyway).
     const early = !import.meta.env.DEV && import.meta.env.MODE !== "test";
@@ -233,6 +251,7 @@ export function useGlobalShortcuts(): void {
       window.removeEventListener("keydown", undoBesideText, true);
       window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("input", hearTyping, true);
       if (idle !== null) cancelIdleCallback(idle);
       if (timer !== null) clearTimeout(timer);
       stop();

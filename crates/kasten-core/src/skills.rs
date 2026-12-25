@@ -146,12 +146,12 @@ impl Skill {
             title: note.title.clone(),
             kind: text("Kind"),
             for_,
+            // A status that is no text (`Status: false`) is not `active`, as in the app.
             active: match note.props.get("Status") {
                 None | Some(Value::Null) => true,
-                Some(Value::String(said)) => {
-                    said.trim().is_empty() || said.trim().eq_ignore_ascii_case("active")
+                Some(Value::String(s)) => {
+                    s.trim().is_empty() || s.trim().eq_ignore_ascii_case("active")
                 }
-                // `Status: false`, written by hand, says no.
                 Some(_) => false,
             },
             status,

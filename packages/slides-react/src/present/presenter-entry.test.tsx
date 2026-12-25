@@ -95,6 +95,8 @@ it("draws every kind of element, having loaded the engine itself", async () => {
   const slide = () => host.querySelector<HTMLElement>('.ks-pv-now [data-slide="all"]');
   for (let turn = 0; turn < 500 && !slide(); turn++) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
   expect(slide()).not.toBeNull();
+  // Parts the window loads when it first needs them: all of them are there before anything is judged, or taken away.
+  await act(async () => void (await vi.dynamicImportSettled()));
   expect(fetched).toHaveBeenCalledTimes(1);
 
   const drawn = (type: string) => slide()?.querySelector(`[data-el="e-${type}"]`);

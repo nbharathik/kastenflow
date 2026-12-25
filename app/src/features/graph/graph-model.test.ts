@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { GraphNode, VaultGraph } from "../../lib/vault/types";
-import { SHOW_ALL, colourOf, findNodes, hasFilters, indexOfId, kindCounts, labelThreshold, modelOf, neighbourToward, neighbourhood, radiusOf, scopeKey } from "./graph-model";
+import { SHOW_ALL, colourOf, findNodes, hasFilters, indexOfId, kindCounts, labelThreshold, modelOf, neighbourToward, neighbourhood, nodeNearest, radiusOf, scopeKey, spoken } from "./graph-model";
 
 const node = (id: string, kind = "page", over: Partial<GraphNode> = {}): GraphNode => ({ id, path: kind === "ghost" ? null : id, title: id.replace(/^.*\//, "").replace(/\.md$/, ""), kind, project: null, links: 0, ...over });
 
@@ -138,5 +138,21 @@ describe("kinds, scopes and arrow keys", () => {
     expect(neighbourToward(model, places, 1, 0, -1)).toBe(2);
     expect(neighbourToward(model, places, 1, 1, 0)).toBe(6);
     expect(neighbourToward(model, places, 1, 0, 1)).toBe(-1);
+  });
+});
+
+describe("the graph for a screen reader", () => {
+  it("says what is selected and where the arrows can go", () => {
+    const model = modelOf(graph, SHOW_ALL);
+    expect(spoken(model, 3)).toBe("d, page, linked with ghost:gap");
+    expect(spoken(model, 5)).toBe("ghost:gap, missing page, linked with d");
+    expect(spoken(model, 4)).toBe("e, page, no links");
+    expect(spoken({ ...model, neighbours: [[1, 2, 3, 4, 6]] }, 0)).toBe("a, page, linked with b, c, d and 2 more");
+    expect(spoken(model, -1)).toBe("");
+  });
+
+  it("finds the node a walk begins at", () => {
+    expect(nodeNearest([0, 0, 10, 10, 50, 0], 12, 8)).toBe(1);
+    expect(nodeNearest([], 0, 0)).toBe(-1);
   });
 });

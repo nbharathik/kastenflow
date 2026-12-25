@@ -1,24 +1,41 @@
 //! A Notion page's text as Kasten keeps it: without the title heading
 //! Notion writes first, a database row without the `Column: value` lines
-//! that repeat its values, and callouts (`<aside>`) as `> [!note]` blocks.
+//! that repeat its values (`notion_rows`), callouts (`<aside>`) as
+//! `> [!note]` blocks, and the files of a row's columns shown on its page.
 
 use std::collections::HashSet;
 
-use super::markdown::{link_path, percent_decode, without_title};
-use super::notion_db::notion_moment;
+use super::markdown::{link_path, percent_decode};
+use super::notion_dates::notion_moment;
 use super::notion_read::{Database, Page};
-use super::plan::{last_part, parent_folder};
+use super::notion_rows::{titled, without_values};
+use super::plan::{last_part, loses_marks, parent_folder};
 use super::prose::map_prose;
 use super::resolve::{Resolver, Target, rewrite_body};
 use crate::frontmatter::split;
 
 /// A page's body: without its title heading, callouts as KastenFlow's, days
-/// as links, and links pointing where things went.
-pub(crate) fn page_body(page: &Page, at: &str, title: &str, resolver: &Resolver) -> String {
+/// as links, and links pointing where things went. For a database's row (its
+/// `values`: the column names and the row) without the lines that repeat them.
+/// A heading with marks a title cannot hold stays.
+pub(crate) fn page_body(
+    page: &Page,
+    at: &str,
+    title: &str,
+    resolver: &Resolver,
+    values: Option<(&[String], &[String])>,
+) -> String {
     let Some(f) = &page.file else {
         return String::new();
     };
-    let body = without_title(split(&page.text).body, &page.wanted);
+    let (heading, body) = titled(split(&page.text).body, &page.wanted);
+    let mut body = match values {
+        Some((headers, row)) => without_values(body, headers, row),
+        None => body.to_owned(),
+    };
+    if let Some(heading) = heading.filter(|h| loses_marks(h)) {
+        body = format!("# {heading}\n\n{body}");
+    }
     let body = map_prose(&callouts(&body), days);
     rewrite_body(&body, at, Some(title), f.folder(), resolver)
 }
@@ -45,32 +62,39 @@ fn days(text: &str) -> String {
     out + rest
 }
 
-/// The columns of a database whose every value is a file of the export.
+/// A cell of files: Notion writes the spaces in their paths as `%20`, so that
+/// `, ` stands only between two.
+fn parts(value: &str) -> impl Iterator<Item = &str> {
+    value.split(", ").map(str::trim).filter(|p| !p.is_empty())
+}
+
+/// The columns of a database that hold files of the export. Some of them may
+/// be on the web instead.
 pub(crate) fn file_values(db: &Database, resolver: &Resolver) -> HashSet<usize> {
     let folder = parent_folder(&db.dir);
-    let is_file = |part: &str| matches!(resolver.markdown(part, folder), Some(Target::File(_)));
+    let is_file = |part: &str| {
+        !is_web(part) && matches!(resolver.markdown(part, folder), Some(Target::File(_)))
+    };
     (0..db.columns.len())
         .filter(|i| {
-            let mut values = db
-                .rows
-                .iter()
-                .filter_map(|row| row.get(i + 1))
-                .flat_map(|value| value.split(','))
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .peekable();
-            values.peek().is_some() && values.all(is_file)
+            let cells = db.rows.iter().filter_map(|row| row.get(i + 1));
+            let values: Vec<&str> = cells.flat_map(|value| parts(value)).collect();
+            values.iter().any(|v| is_file(v)) && values.iter().all(|v| is_web(v) || is_file(v))
         })
         .collect()
 }
 
+fn is_web(part: &str) -> bool {
+    part.starts_with("https://") || part.starts_with("http://")
+}
+
 /// A row's files under their column's name, as a page shows them.
 pub(crate) fn shown_files(column: &str, value: &str) -> String {
-    let links: Vec<String> = value
-        .split(',')
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
+    let links: Vec<String> = parts(value)
         .map(|part| {
+            if is_web(part) {
+                return format!("<{part}>");
+            }
             let path = percent_decode(part);
             let name = last_part(&path);
             let ext = name.rsplit_once('.').map_or("", |(_, ext)| ext);
@@ -85,27 +109,6 @@ pub(crate) fn shown_files(column: &str, value: &str) -> String {
     } else {
         format!("**{column}:** {}\n\n", links.join(" "))
     }
-}
-
-/// A row's page repeats its values as `Column: value` lines under the title.
-pub(crate) fn without_values(body: &str, headers: &[String]) -> String {
-    let names: Vec<String> = headers
-        .iter()
-        .skip(1)
-        .map(|h| h.trim().to_lowercase())
-        .collect();
-    if names.is_empty() {
-        return body.to_owned();
-    }
-    let mut end = 0;
-    for line in body.split_inclusive('\n') {
-        let key = line.split_once(':').map(|(k, _)| k.trim().to_lowercase());
-        if !key.is_some_and(|k| names.contains(&k)) {
-            break;
-        }
-        end += line.len();
-    }
-    body[end..].trim_start_matches(['\n', '\r']).to_owned()
 }
 
 /// Notion's `<aside>` callouts as `> [!note]` blocks.

@@ -126,6 +126,28 @@ fn a_key_goes_only_to_the_address_it_was_saved_for() {
 }
 
 #[test]
+fn a_provider_that_moves_leaves_no_key_behind() {
+    let v = vault();
+    let keys = MemoryKeys::default();
+    let at = |url: &str| input("Hosted", "openai", url, "m");
+    let first = at("https://one.example/v1");
+    providers::save(&v.kasten, &keys, first.clone(), Some("sk-one".into())).unwrap();
+    // Another path at the same place keeps it.
+    let listed = providers::save(&v.kasten, &keys, at("https://one.example/v2"), None).unwrap();
+    assert!(listed[0].has_key);
+    let second = at("https://two.example/v1");
+    providers::save(&v.kasten, &keys, second, Some("sk-two".into())).unwrap();
+    assert_eq!(
+        key_of(&v.kasten, &keys, "Hosted").as_deref(),
+        Some("sk-two")
+    );
+    assert_eq!(keys.get("Hosted @ https://one.example").unwrap(), None);
+    providers::remove(&v.kasten, &keys, "Hosted").unwrap();
+    let again = providers::save(&v.kasten, &keys, first, None).unwrap();
+    assert!(!again[0].has_key, "nothing of it is left");
+}
+
+#[test]
 fn keys_travel_over_https_or_stay_on_this_computer() {
     let v = vault();
     let keys = MemoryKeys::default();

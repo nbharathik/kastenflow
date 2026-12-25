@@ -113,20 +113,30 @@ describe("where the notices go", () => {
     expect(noticeSpot(60, false)).toBeNull();
   });
 
-  it("is above the bar for picked rows where that reaches into the corner, and not where it ends before it", () => {
-    document.body.innerHTML = '<div class="ui-pickbar-place is-foot"><div class="ui-pickbar"><span class="ui-pickbar-slot"></span></div></div>';
+  it("is above the bar for picked rows, which stays at the foot", () => {
+    document.body.innerHTML = '<div class="ui-pickbar"></div>';
     const bar = document.querySelector(".ui-pickbar")!;
-    place(bar, 410, 696, 1190, 736);
-    expect(noticeSpot(40, false)).toEqual({ bottom: 768 - 696 + 8 });
-    // And above a panel the bar opened.
-    const panel = document.createElement("div");
-    panel.setAttribute("role", "dialog");
-    document.querySelector(".ui-pickbar-slot")!.append(panel);
-    place(panel, 1070, 400, 1358, 688);
-    expect(noticeSpot(40, false)).toEqual({ bottom: 768 - 400 + 8 });
-    panel.remove();
-    place(bar, 300, 696, 900, 736);
-    expect(noticeSpot(40, false)).toBeNull();
+    place(bar, 600, 700, 1050, 740);
+    expect(noticeSpot(60, false)).toEqual({ bottom: 768 - 700 + 8 });
+    // One that does not reach under the notices is in nobody's way.
+    place(bar, 300, 700, 900, 740);
+    expect(noticeSpot(60, false)).toBeNull();
+  });
+
+  it("does not move as a notice is pressed, so that the press on Undo arrives", async () => {
+    document.body.innerHTML = '<button class="kasten-ai-button"></button><button id="page"></button>';
+    const ai = document.querySelector(".kasten-ai-button")!;
+    place(ai, 1310, 712, 1350, 752);
+    useWorkspace.setState({ toasts: [] });
+    render(<Toasts />);
+    act(() => useWorkspace.getState().toast("Moved it", { label: "Undo", run: () => true }));
+    const notices = screen.getByRole("region", { name: "Notices" });
+    expect(notices.style.bottom).toBe("64px");
+    place(ai, 1310, 600, 1350, 640);
+    act(() => screen.getByRole("button", { name: "Undo" }).focus());
+    expect(notices.style.bottom).toBe("64px");
+    act(() => document.getElementById("page")!.focus());
+    expect(notices.style.bottom).toBe("176px");
   });
 
   it("is above the open backup popover", () => {

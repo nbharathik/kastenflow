@@ -5,7 +5,7 @@
 
 use kasten_core::backup::{BackUpNow, SyncAnswer};
 use kasten_core::{Instant, Kasten};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::blocking;
 use super::contract::BackupError;
@@ -32,6 +32,21 @@ pub async fn backup_now(
     .await?;
     crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     Ok(answer)
+}
+
+/// Tries the backup because the person asked: it is restored into a folder of
+/// its own in the app's cache, compared with the vault, and deleted.
+#[tauri::command]
+pub async fn try_backup(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<kasten_core::BackupTrial, BackupError> {
+    let kasten = state.require().map_err(BackupError::other)?;
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| BackupError::other(err.to_string()))?;
+    blocking(move || Ok::<_, BackupError>(kasten.try_backup(&cache, Instant::now())?)).await
 }
 
 /// What the look at the backup should do now, without making it: whether a

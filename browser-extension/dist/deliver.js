@@ -39,7 +39,11 @@ async function attempt(env, settings, clip) {
             case "closed":
             case "off":
             case "busy":
+            case "old":
+            case "unknown":
                 return { kind: "waits", text, away: true };
+            case "slow":
+                return { kind: "waits", text, slow: true };
             case "saved":
                 return { kind: "saved", text: `${text}${error.existing[0] ? ` as “${error.existing[0].title}”` : ""}` };
             case "invalid":
@@ -66,6 +70,9 @@ async function settle(storage, clip, outcome) {
         await tell(storage, clip.id, false, `${outcome.text}. Nothing was sent: open the extension on that page to save another snapshot.`);
         return dropClip(storage, clip.id);
     }
+    // Too slow twice: it is set aside for the person to say, so that it does not hold up the others each time.
+    if (outcome.slow)
+        return changeClip(storage, clip.id, (now) => (now.slow ? { ...now, why: `${sentence(outcome.text)} It is not tried again by itself.`, held: "refused" } : { ...now, why: outcome.text, slow: true }));
     if (outcome.kind !== "waits")
         return changeClip(storage, clip.id, (now) => ({ ...now, why: outcome.text, held: outcome.kind === "saved" ? "saved" : "refused" }));
     if (!outcome.away && clip.why !== outcome.text)

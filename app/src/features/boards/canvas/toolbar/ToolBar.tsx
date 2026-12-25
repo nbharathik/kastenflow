@@ -5,7 +5,7 @@
 // show beside the strip only while it is the tool. The strip rests quietly
 // until the pointer comes to it (unless the setting keeps it at full strength).
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import type { ShapeKind } from "../../../../lib/vault/types";
 import { useBoardPrefs } from "../../board-prefs";
@@ -18,7 +18,7 @@ import { PEN_SIZES, setPen } from "../state/pen";
 import { setTool, shapeOfTool, type Tool } from "../state/tools";
 import { AddMenu } from "./AddMenu";
 import { ColorDot } from "./ColorDot";
-import { moveAlong } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong } from "./dismiss";
 import { ERASER, Glyph, SELECT, ToolIcon } from "./icons";
 
 function ShapeGlyph({ kind }: { kind: ShapeKind }) {
@@ -64,6 +64,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
   const solid = useBoardPrefs((s) => s.alwaysToolbar);
   const [shapes, setShapes] = useState(false);
   const [lastShape, setLastShape] = useState<ShapeKind>("rect");
+  const root = useRef<HTMLDivElement>(null);
   const shape = shapeOfTool(tool);
   const inking = tool === "draw" || tool === "erase";
   const pick = (next: Tool) => {
@@ -76,7 +77,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
     if (tool !== "draw") pick("draw");
   };
   return (
-    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={(e) => e.key === "Escape" && setShapes(false)}>
+    <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={closeOnEscape(shapes, () => backToButton(root.current, () => setShapes(false)))} ref={root}>
       <ToolButton word="Select" label="Select" keys="V" pressed={tool === "select"} onClick={() => pick("select")}>
         <Glyph d={SELECT} />
       </ToolButton>
@@ -99,7 +100,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
           <ShapeGlyph kind={shape ?? lastShape} />
         </ToolButton>
         {shapes && (
-          <div className="kasten-pop kasten-beside kasten-shapes" role="group" aria-label="Shapes" onKeyDown={moveAlong}>
+          <div ref={focusFirst} className="kasten-pop kasten-beside kasten-shapes" role="group" aria-label="Shapes" onKeyDown={moveAlong}>
             {SHAPES.map(({ kind, name }) => (
               <button
                 key={kind}
@@ -109,6 +110,7 @@ export function ToolBar({ centre }: { centre: () => Point }) {
                 aria-label={name}
                 title={name}
                 onClick={() => {
+                  focusBoard(root.current);
                   setLastShape(kind);
                   pick(`shape:${kind}`);
                 }}

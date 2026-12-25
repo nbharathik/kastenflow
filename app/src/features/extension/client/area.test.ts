@@ -9,13 +9,13 @@ import { pickArea } from "../../../../../browser-extension/src/area-pick";
 import { onArea, onMenuClick, sendNow } from "../../../../../browser-extension/src/background";
 import { base64, smaller } from "../../../../../browser-extension/src/crop";
 import type { Clip } from "../../../../../browser-extension/src/waiting";
-import { TAB, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
+import { TAB, TOKEN, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
 
 const AREA = { x: 10, y: 20, width: 100, height: 50, viewWidth: 1000, viewHeight: 500 };
 const tab = { ...TAB, windowId: 3 };
 
 function setup(answer: (call: Call) => Answer | undefined = () => undefined, stored: Record<string, unknown> = {}) {
-  const storage = memory({ token: "tok", ...stored });
+  const storage = memory({ token: TOKEN, ...stored });
   const fake = kasten(answer);
   return { storage, fake, ...browser(storage, fake.send, null) };
 }

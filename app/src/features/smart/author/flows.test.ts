@@ -119,7 +119,7 @@ describe("a template of the person's own", () => {
     const author = new FakeAuthor();
     expect(await saveSmartTemplate("library/a.md", "Reading list", author)).toBe(true);
     expect(author.templates).toEqual([{ page: "library/a.md", name: "Reading list" }]);
-    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Your templates when you start a new smart page.");
+    expect(toasts[0]).toBe("Kept as “Reading list”. It is under Yours when you start a new smart page.");
   });
 
   it("says why it could not be kept", async () => {

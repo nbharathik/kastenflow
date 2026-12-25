@@ -8,6 +8,27 @@
   margin-bottom: 8px;
 }
 
+/* In a small chat the open list gives way, so the message box is never pushed out of sight. */
+.kasten-chat-foot:has(> .kasten-changes) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  & > * {
+    flex: none;
+  }
+
+  & > .kasten-changes {
+    flex: 0 1 auto;
+    min-height: 0;
+
+    & > :not(.kasten-changes-view) {
+      flex: none;
+    }
+  }
+}
+
 .kasten-changes-bar {
   display: flex;
   flex-wrap: wrap;
@@ -36,6 +57,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
   max-height: min(35vh, 320px);
   overflow: auto;
   padding: 10px;

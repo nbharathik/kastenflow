@@ -36,6 +36,9 @@ pub struct BackupConfig {
     /// How many of its own backup files each computer keeps (3 to 60).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keep_files: Option<u64>,
+    /// Whether a ZIP of the plain files is written beside each backup file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plain_zip: Option<bool>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -55,6 +58,14 @@ impl Config {
     pub fn backup_files_kept(&self) -> usize {
         let wanted = self.backup.as_ref().and_then(|b| b.keep_files);
         wanted.map_or(7, |n| n.clamp(3, 60) as usize)
+    }
+
+    /// Whether a ZIP of the plain files stands beside the backup files.
+    pub fn plain_zip(&self) -> bool {
+        self.backup
+            .as_ref()
+            .and_then(|b| b.plain_zip)
+            .unwrap_or_default()
     }
 
     /// How long changes rest before they go to the backup. Two minutes was

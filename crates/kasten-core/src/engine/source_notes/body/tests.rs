@@ -132,18 +132,18 @@ fn a_chapter_marked_later_comes_before_the_ones_after_it() {
     assert_eq!(
         shape(&body),
         [
-            "## 1. Introduction",
+            "## 1\\. Introduction",
             "> Words a",
-            "## 2. Method",
-            "### 2.1 Data",
+            "## 2\\. Method",
+            "### 2\\.1 Data",
             "> Words b",
-            "## 3. Results",
+            "## 3\\. Results",
             "> Words c",
         ],
         "{body}"
     );
     assert!(
-        body.contains("## 3. Results\n\nMy words.\n\n> Words c"),
+        body.contains("## 3\\. Results\n\nMy words.\n\n> Words c"),
         "{body}"
     );
 }

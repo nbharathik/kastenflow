@@ -14,7 +14,7 @@ import { copyOutline } from "../state/export";
 import { layout } from "../state/gestures";
 import { openExport, usePictureDialog } from "../state/picture/open";
 import { present } from "../state/present";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ToolIcon, type ToolIconName } from "./icons";
 import { LayoutMenu } from "./LayoutMenu";
 
@@ -55,7 +55,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
     void action();
   };
   return (
-    <div ref={root} className="kasten-chrome kasten-actions" role="toolbar" aria-label="Whiteboard actions" onKeyDown={closeOnEscape(panel !== null, close)}>
+    <div ref={root} className="kasten-chrome kasten-actions" role="toolbar" aria-label="Whiteboard actions" onKeyDown={closeOnEscape(panel !== null, () => backToButton(root.current, close))}>
       {!embedded && (
         <button type="button" className="kasten-tool" aria-label="Present" title="Present the sections as slides (P)" onClick={() => present(board)}>
           <ToolIcon name="present" className="size-4" />

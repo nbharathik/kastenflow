@@ -425,6 +425,12 @@ fn a_skill_is_in_use_only_while_its_status_is_active_or_missing() {
     };
     assert!(active(json!("active")));
     assert!(!active(json!("draft")));
+    // Written by hand as something that is no text, it is off, as the app shows it.
+    let file = k.root().join(&path);
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("Status: draft", "Status: false")).unwrap();
+    k.reindex().unwrap();
+    assert!(!k.find_skill("Tone").unwrap().unwrap().active);
     assert!(active(json!(null)));
     // What is written there by hand is a no when it is not a yes.
     let file = t.vault.root().join(&path);

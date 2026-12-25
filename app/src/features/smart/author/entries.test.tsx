@@ -12,6 +12,7 @@ import { forgetProjectSmart, useProjectSmart } from "../availability";
 import { NewMenu } from "../../home/NewMenu";
 import { KEY_SECTIONS } from "../../shortcuts/catalog";
 import { allCommands } from "../../workspace/overlays/commands";
+import { fitsHere } from "../../workspace/overlays/needs";
 import { registerPage } from "../../workspace/page/open-page";
 import { usePageLayouts } from "../../workspace/page/page-layout";
 import type { PageSession } from "../../workspace/page/page-session";
@@ -90,9 +91,9 @@ describe("the palette", () => {
   it("offers the ones that change a page only where they apply", () => {
     const palette = new Map(allCommands().map((c) => [c.id, c]));
     // No page is open here: only starting a new one applies.
-    expect(palette.get("smart-new")!.when?.() ?? true).toBe(true);
+    expect(fitsHere(palette.get("smart-new")!)).toBe(true);
     for (const id of ["smart-turn-into", "smart-back", "smart-edit-code", "smart-save-template", "smart-export-html", "smart-improve", "smart-fix-errors", "smart-present"]) {
-      expect(palette.get(id)!.when?.(), id).toBe(false);
+      expect(fitsHere(palette.get(id)!), id).toBe(false);
     }
   });
 
@@ -174,7 +175,7 @@ describe("while smart pages are off (the plugin's default)", () => {
     const palette = new Map(allCommands().map((c) => [c.id, c]));
     expect(palette.get("smart-new")!.when?.()).toBe(false);
     for (const id of ["smart-turn-into", "smart-edit-code", "smart-save-template", "smart-export-html", "smart-improve", "smart-fix-errors", "smart-present", "smart-page-layout", "smart-page-flip", "smart-page-history"]) {
-      expect(palette.get(id)!.when?.(), id).toBe(false);
+      expect(fitsHere(palette.get(id)!), id).toBe(false);
     }
   });
 
