@@ -29,7 +29,7 @@ const RUNS = {
   narrow: { theme: "light", size: { width: 760, height: 480 } },
 };
 /** The screens whose menus are walked, by their palette command; the page comes first. */
-const SCREENS = ["Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "New page", "Show or hide the right panel"];
+const SCREENS = ["Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tags", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "New page", "Show or hide the right panel"];
 /** Palette commands that open a dialog. */
 const DIALOGS = ["Move this page to…", "New page from a template…", "Add a starter kit…", "Add a paper…", "New collection…", "Keyboard shortcuts", "Settings", "Turn off slide numbers in every deck…", "Export a project…", "Compare papers…", "Set up backup", "Rename or merge a tag…"];
 

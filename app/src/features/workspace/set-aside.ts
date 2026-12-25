@@ -25,6 +25,9 @@ function remembered(): [string, Mark[]][] {
   );
 }
 
+/** Whether anything in the trash had a place in one of the lists. */
+export const anySetAside = (): boolean => remembered().length > 0;
+
 /** Takes the pages in `going`, and all that is in the project's `folder`, off the lists, and remembers where they were. */
 export function setAside(trashed: string, going: readonly string[], folder: string | null): void {
   const prefs = usePrefs.getState();

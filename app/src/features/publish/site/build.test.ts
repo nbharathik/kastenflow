@@ -146,6 +146,37 @@ See [](../../hidden/pages/merger-three.md), [note](kasten:note/01SECRETID), [pap
     expect(all(site)).not.toMatch(/Salary|lawyer|quietly|hidden\/|merger-two|SECRETID|secret-|unseen|evil\.example|<script|onerror|javascript:|\/home\/|kasten:|01ID|\.md\b/i);
   });
 
+  it("is not in what a page has but does not show", async () => {
+    const files = ["assets/scan-of-sam-2.png", "assets/wide.png"];
+    const body = `![Scan of Sam](../../../assets/scan-of-sam-2.png) and ![Scan of Sam.PNG](../../../assets/wide.png) and ![A wide view](../../../assets/wide.png)
+
+![Scan of Sam](../../../assets/scan-of-sam-2.png "Scan of Sam")
+
+[![](file:///home/sam/unseen-one.png)](https://example.com/a) and [![](../../../../sam/unseen-two.png)](https://example.com/b)
+
+$$
+\\nonsense{ % unseen-remark
+$$
+
+$x % unseen-in-line$
+
+> [!note] ${"Long words ".repeat(250)}<!-- unseen-in-title --> [plan](../../hidden/unseen-plan.md)
+
+\`\`\`widget
+unknown: Thing
+  # unseen-note
+\`\`\``;
+    const site = await buildSite(one(body), around({ files, readAsset: () => Promise.resolve(PNG) }));
+    const doc = read(textOf(site, "trip-plan/index.html"));
+    expect(all(site)).not.toMatch(/unseen|\/home\/|\.md\b/i);
+    expect([...doc.querySelectorAll("img")].map((i) => i.alt)).toEqual(["", "", "A wide view", "Scan of Sam"]);
+    // Words that stand on the page are the person's own.
+    expect(doc.querySelector("figcaption")?.textContent).toBe("Scan of Sam");
+    expect([...doc.querySelectorAll(".body a")].map((a) => a.textContent)).toEqual(["example.com", "example.com"]);
+    const what = site.dropped.map((d) => d.what);
+    expect(what).toEqual(["Pictures that are not in the vault (2)", "Hidden comments (3)", "A widget that cannot be read"]);
+  });
+
   it("is told of in the preview: what became plain text, and what was left out", async () => {
     const site = await buildSite(one(SECRETS), around());
     expect(site.plain.map((p) => p.words)).toEqual(["merger-plan", "the plan", "merger-three", "note", "paper", "x", "run"]);

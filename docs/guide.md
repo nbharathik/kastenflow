@@ -93,6 +93,9 @@ More: [Whiteboards and diagrams](whiteboards.md).
 everything you wrote and shows the sentences. **All notes** lists every page and card, to
 filter by project, tag and date.
 
+`Ctrl+Alt+E` goes back to where you last typed, with the cursor where it was. Press it again for the
+place before that.
+
 Give pages a tag, and the tag becomes a table, a board or a calendar of them.
 
 More: [Find things again](search.md), [Tables and databases](databases.md).
@@ -172,7 +175,7 @@ KastenFlow says so and keeps what you wrote.
 | Start | [What is new](whats-new.md), [All keys](keys.md), [Coming from another app](import.md) |
 | Write | [Pages](pages.md), [Keys while you write](writing-keys.md), [Tables and databases](databases.md), [Widgets](widgets.md), [Smart pages](smart-pages.md) |
 | Plan and find | [Your day](day.md), [Projects](projects.md), [Whiteboards and diagrams](whiteboards.md), [Find things again](search.md) |
-| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md) |
+| Show and share | [Slides](slides.md), [Presenting](presenting.md), [Animations](animations.md), [Publish a page](publishing.md), [What each export keeps](exports.md) |
 | Read | [Papers and references](papers.md), [Keep things from the web](captures.md), [LaTeX](latex.md) |
 | Safe and everywhere | [GitHub sync and backup](backup.md), [Your notes on your phone](on-your-phone.md) |
 | AI and plugins | [The chat](chat.md), [Agents](agents.md), [Automations](automations.md), [MCP tools](mcp-tools.md), [Plugins](plugins.md) |

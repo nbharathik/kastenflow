@@ -41,13 +41,13 @@ import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
-import type { Place } from "../tabs";
+import { goToLastTyped } from "../go-typed";
 import { showNotices } from "../notices";
 import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
+import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
 import { askNewStudio } from "../../studio/requests";
-import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
 import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
@@ -64,7 +64,7 @@ import { newTag } from "../../tags/requests";
 import type { Need } from "./needs";
 import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
-import { toggleSidebar } from "../../../shell/sidebar/shown";
+import { closeTab, outOfFocusMode, pinPage, reopenTab, switchSidebar, switchSidebarCards, switchWidth, togglePanel, toggleStack } from "./window-actions";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
 
@@ -77,6 +77,8 @@ export interface Command {
   needs?: Need;
   /** Whether it applies here; without it, always. */
   when?(): boolean;
+  /** What its key says where it does not apply, as a short sentence. */
+  why?: string;
   run(): void;
 }
 
@@ -86,8 +88,9 @@ const shell = () => useShell.getState();
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
   { id: "form", label: "New with a form…", words: "add entry tag database properties fill in log expenses contacts survey", run: () => void import("../../forms/open").then((m) => m.chooseForm()) },
-  { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
-  { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
+  { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, why: "Nothing to go back to in this tab", run: stepBack },
+  { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, why: "Nothing to go forward to in this tab", run: stepForward },
+  { id: "last-typed", label: "Go to where you last typed", words: "back last edit cursor caret write previous place again before", run: goToLastTyped },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
   { id: "kits", label: "Add a starter kit…", words: "kit daily planner second brain para zettelkasten gtd getting things done", run: () => shell().openGallery({ kits: true }) },
   { id: "new-card", label: "Quick note", words: "capture card thought inbox create", run: () => captureCard() },
@@ -103,11 +106,11 @@ export const COMMANDS: Command[] = [
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "replace-many", label: "Replace in many pages…", words: "find replace all project vault", run: () => replaceInMany() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
-  { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
+  { id: "tags", label: "Go to Tags", words: "tag database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
   { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
   { id: "collections", label: "Go to Collections", words: "saved searches queries filters smart lists", run: () => workspace().go({ view: "collections" }) },
   { id: "new-tag", label: "New tag…", words: "create tag database table properties", run: () => newTag() },
-  { id: "new-studio", label: "New Studio…", words: "create project agent writes web page app", when: inTauri, run: () => askNewStudio(true) },
+  { id: "new-studio", label: "New Studio…", words: "create project agent writes web page app", when: inTauri, why: "A Studio needs the desktop app", run: () => askNewStudio(true) },
   { id: "new-collection", label: "New collection…", words: "save search saved filter smart list query create", run: () => newCollection() },
   { id: "automations", label: "Go to Automations", words: "workflow routine schedule by itself automatic trigger agent run every week", run: () => workspace().go({ view: "automations" }) },
   { id: "new-automation", label: "New automation…", words: "workflow routine schedule automatic trigger create make agent every week", run: () => newAutomation() },
@@ -125,7 +128,7 @@ export const COMMANDS: Command[] = [
   { id: "maths-commands", label: "Your maths commands…", words: "latex macros newcommand formulas katex equation shortcuts define", run: () => openMathsDialog() },
   { id: "compare-papers", label: "Compare papers…", words: "comparison table synthesis literature review sources outline evidence", run: () => openCompare() },
   { id: "graph", label: "Open graph", words: "go to links network map connections backlinks orphans ghosts missing pages", run: () => workspace().go({ view: "graph" }) },
-  { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => onOpenPlace((place) => workspace().openRight({ view: "graph", path: place.path })) },
+  { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => workspace().openRight({ view: "graph", path: workspace().place.path }) },
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
@@ -147,12 +150,13 @@ export const COMMANDS: Command[] = [
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
   { id: "agents", label: "Go to Agents", words: "who is working now claude code codex terminal mcp connect pause turn off trust undo automations", run: () => workspace().go({ view: "agents" }) },
   { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
-  { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
+  { id: "export-page", label: "Export this page…", words: "pdf word docx html web page markdown save as download share send file", needs: "page", run: () => exportOpenPage() },
+  { id: "export-project", label: "Export a project…", words: "pdf word html markdown bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
   { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
   { id: "chat-add-selection", label: "Add selection to chat", words: "ai snippet quote context selected text keep ask", run: () => void import("../../chat/selection/add").then((m) => m.addSelectionToChat()) },
   { id: "chat-copy-answer", label: "Copy the last chat answer", words: "ai assistant reply copy clipboard response", run: () => void import("../../chat/keys").then((m) => m.copyShownAnswer()) },
   { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: focusComposer },
-  { id: "running-chats", label: "Show running chats", words: "agents working background paused progress chats busy", run: () => useRunningChats.getState().show(true) },
+  { id: "running-chats", label: "Show running chats", words: "agents working background paused progress chats busy", run: () => outOfFocusMode(() => useRunningChats.getState().show(true)) },
   { id: "chat", label: "Go to Chat", words: "ai assistant ask claude model llm conversation", run: () => workspace().go({ view: "chat" }) },
   { id: "new-chat", label: "New chat", words: "ai assistant ask claude start conversation create", run: () => void newChat() },
   { id: "trash", label: "Go to Trash", words: "deleted restore", run: () => workspace().go({ view: "trash" }) },
@@ -166,9 +170,9 @@ export const COMMANDS: Command[] = [
   { id: "clashes", label: "Settle pages changed on two computers", words: "conflict clash copy versions sync merge choose mine theirs both", run: () => openClash() },
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
-  { id: "sidebar", label: "Show or hide the sidebar", run: () => toggleSidebar() },
-  { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: () => shell().togglePanel(workspace().layout.focus) },
-  { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => openHistory() },
+  { id: "sidebar", label: "Show or hide the sidebar", run: switchSidebar },
+  { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: togglePanel },
+  { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => outOfFocusMode(openHistory) },
   { id: "focus", label: "Focus mode", words: "zen distraction free", run: () => shell().toggleFocus() },
   { id: "markdown", label: "Show the Markdown file", words: "source raw", needs: "page", run: () => shell().toggleSource() },
   { id: "fold-sections", label: "Fold all sections", words: "collapse close divider hide ---", needs: "page", run: () => foldSectionsOfPage(true) },
@@ -177,21 +181,31 @@ export const COMMANDS: Command[] = [
   { id: "duplicate", label: "Duplicate this page", words: "copy clone", needs: "movable", run: () => onOpenPage((path) => void workspace().duplicate(path)) },
   { id: "move-up", label: "Move this page up", words: "order sub-page earlier higher reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, -1)) },
   { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, 1)) },
-  { id: "full-width", label: "Full width pages", words: "wide", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "full" ? "normal" : "full" }) },
-  { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "wide" ? "normal" : "wide" }) },
-  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
+  { id: "full-width", label: "Full width pages", words: "wide", run: () => switchWidth("full") },
+  { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => switchWidth("wide") },
+  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => printOpenPage() },
   { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
-  { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
-  { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
+  { id: "close-tab", label: "Close tab", run: closeTab },
+  { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: reopenTab },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
-  { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },
-  { id: "own-window", label: "Open in its own window", words: "second screen separate detach pop out monitor", needs: "place", run: () => onOpenPlace((place) => (hasOwnWindow(place.path) ? void openInOwnWindow(place.path) : workspace().toast("Only a page, a whiteboard or a deck can have a window of its own"))) },
-  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage((path) => usePrefs.getState().togglePinnedPage(path)) },
-  { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
-  { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },
-  { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
-  { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, run: showKeptWords },
+  { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", run: () => workspace().openRight(workspace().place) },
+  {
+    id: "own-window",
+    label: "Open in its own window",
+    words: "second screen separate detach pop out monitor",
+    needs: "place",
+    run: () => {
+      const { path } = workspace().place;
+      if (path && hasOwnWindow(path)) void openInOwnWindow(path);
+      else workspace().toast("Only a page, a whiteboard or a deck can have a window of its own");
+    },
+  },
+  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage(pinPage) },
+  { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: switchSidebarCards },
+  { id: "stack", label: "Show or hide the side stack", words: "quick glance heptabase cards side panel beside", run: toggleStack },
+  { id: "stack-page", label: "Open this page in the side stack", words: "quick glance beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, why: "Every word was saved: none are kept here", run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
   { id: "letters", label: "Letters on everything that can be pressed", words: "keyboard hints vimium link hints press click without mouse accessibility", run: lettersAfterThis },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
@@ -246,12 +260,6 @@ function foldSectionsOfPage(folded: boolean): void {
   if (foldAllSections(folded) === 0) workspace().toast("This page has no sections yet: a line of --- starts one.");
 }
 
-/** Runs `action` on the place in the focused tab when it is something to open (a page, whiteboard or deck). */
-function onOpenPlace(action: (place: Place) => void): void {
-  const { place } = workspace();
-  if (place.path) action(place);
-}
-
 /** Runs `action` on the open page when it is a page or card. */
 function onOpenPage(action: (path: string) => void): void {
   const { place, notes } = workspace();
@@ -297,6 +305,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Alt+F10 (text selected)", "Go to the text's buttons"],
       ["Ctrl+Shift+H", "Highlight with the last colour"],
       ["[[ or @", "Link a page or a day"],
+      ["Alt+Enter", "Open the link at the cursor"],
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
@@ -320,6 +329,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
       ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
+      ["Ctrl+Alt+K", "Copy link to the block"],
       ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],

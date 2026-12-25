@@ -70,6 +70,7 @@ export const ENTRIES: SettingEntry[] = [
       ["textSize", "Text size", PAGE_OWN, "font size larger smaller bigger reading"],
       ["pageWidth", "Page width", "How wide page text runs: the usual column, a wider one, or the whole window.", "full width wide normal column margins"],
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
+      ["language", "Language of this vault", "What your pages are written in, for spelling, screen readers and exports. A page can name its own in its menu, and a deck in its Page setup.", "danish english spelling screen reader sprog lang"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
       ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
       ["aloudRate", "Reading aloud, speed", "How fast Read aloud speaks; 1× is the voice's own speed. The voice is one of this computer's, so nothing is sent anywhere.", "read aloud speak voice listen speech tts fast slow accessibility", { when: canReadAloud }],
@@ -283,7 +284,9 @@ export const ENTRIES: SettingEntry[] = [
     ["others", "Changes from other computers", "Automatically joins both computers' changes and overwrites nothing: where both changed the same lines, the other version is kept as a copy beside the page. Ask me tells you first. Only by hand never looks.", "get latest pull fetch sync interval minutes look automatic ask manual conflict", { card: "When it happens", only: "desktop" }],
     ["files", "Backup files", "For Dropbox, Google Drive, OneDrive or a disk: a file of the whole vault in their folder, written daily. Not encrypted.", "folder bundle dropbox drive onedrive disk"],
     ["keep", "Backup files to keep", "How many of this computer's backup files stay in the folder, from 3 to 60. Seven by default.", "retention count folder bundle", { card: "When it happens", only: "desktop" }],
+    ["zip", "Plain files beside them", "Also writes a ZIP of the notes, pictures and boards as plain files beside each backup file. It opens on any computer without KastenFlow. The newest 3 are kept. Not encrypted.", "zip plain markdown copy export open without app archive", { card: "When it happens", only: "desktop" }],
     ["safety", "State of the backup", "Whether the backup is private and locked against rewriting, when it was last read back whole, which files were left out and how big the history is.", "private public visibility protection verify size 100 mb skipped", { card: "How safe it is", only: "desktop" }],
+    ["trial", "Try the backup", "Restores the backup into a temporary folder, compares every file with this vault and deletes the folder. KastenFlow does it once a month while you do nothing, never on battery or a line you pay for by use.", "test restore works verify compare proof monthly", { card: "How safe it is", only: "desktop" }],
     ["notin", "What is not in the backup", "Saved chats, attachments in chats and this app's settings stay on this computer. Save a chat as a note to keep it in the vault.", "chats attachments settings missing excluded", { card: "How safe it is", only: "desktop" }],
   ]),
   ...make("search", [

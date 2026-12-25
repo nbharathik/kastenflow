@@ -8,7 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { motionMs } from "../../../../lib/motion";
 import { FIT } from "../fit";
 import { useBoard, useBoardState } from "../context";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { backToButton, closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ToolIcon } from "./icons";
 
 const percent = (s: { transform: [number, number, number] }) => Math.round(s.transform[2] * 100);
@@ -36,7 +36,7 @@ export function ViewControl({ minimap, onMinimap }: Props) {
     action();
   };
   return (
-    <div ref={root} className="kasten-chrome kasten-view" role="toolbar" aria-label="View" onKeyDown={closeOnEscape(open, close)}>
+    <div ref={root} className="kasten-chrome kasten-view" role="toolbar" aria-label="View" onKeyDown={closeOnEscape(open, () => backToButton(root.current, close))}>
       <button type="button" className="kasten-tool" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => void board.undo()}>
         <ToolIcon name="undo" />
       </button>

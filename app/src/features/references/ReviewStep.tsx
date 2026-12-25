@@ -68,7 +68,7 @@ export function ReviewStep({ add, close }: { add: Add; close(): void }) {
             Key
           </label>
           <input id={keyId} type="text" className="ui-field font-mono" spellCheck={false} aria-invalid={add.problem !== null} aria-describedby={`${keyId}-note`} value={draft.key} onChange={(event) => add.setKey(event.target.value)} />
-          <p id={`${keyId}-note`} className={`mt-1 text-11 ${add.problem && draft.key ? "text-danger" : "text-muted"}`}>
+          <p id={`${keyId}-note`} className={`mt-1 text-12 ${add.problem && draft.key ? "text-danger" : "text-muted"}`}>
             {add.problem && draft.key ? add.problem : `Cite it in a page as [@${draft.key || "key"}]. The key is made from the first author, the year and the title; change it if you like.`}
           </p>
         </div>

@@ -21,6 +21,8 @@ describe("slash menu matching", () => {
     expect(keys("math")).toEqual(["math", "inline-equation"]);
     expect(keys("$$")[0]).toBe("math");
     expect(keys("details")[0]).toBe("toggle");
+    // The block of that name, then another that answers to the word.
+    expect(keys("citation")).toEqual(["citation", "quote"]);
   });
 
   it("matches words inside labels, and ignores case", () => {

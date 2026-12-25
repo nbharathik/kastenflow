@@ -117,6 +117,7 @@ pub use engine::DiagramPicture;
 pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
+pub use engine::NamedBlock;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
@@ -127,10 +128,10 @@ pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
-    BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
-    Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef, NoteStats, Outcome,
-    Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
-    computer_name, kits,
+    BackupTrial, BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea,
+    Kasten, KitInfo, Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef,
+    NoteStats, Outcome, Placed, Problem, ProjectBack, QUIET_MS, Report, SessionInfo, Tick,
+    TriedFrom, UndoConflict, Undone, VaultRestore, computer_name, kits,
 };
 pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
@@ -149,6 +150,7 @@ pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,
 };
+pub use engine::{KeptAsset, TrashedAssets};
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,
@@ -156,6 +158,7 @@ pub use engine::{
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+pub use engine::{Merged, MoveTo, MoveWhat, MovedBlocks};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};

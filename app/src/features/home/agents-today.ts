@@ -1,8 +1,8 @@
 // Words and times for Home's "Agents today": what an agent session did, said
 // the way a person would, with no op, commit or session id in sight.
 
+import { count } from "../../lib/count";
 import type { Digest, DigestSession, NoteMeta } from "../../lib/vault/types";
-import { count } from "../review/words";
 
 /** Sessions shown before "and N more". */
 export const SESSION_LIMIT = 3;
@@ -13,11 +13,11 @@ export function waitingFirst<T extends Pick<DigestSession, "proposalsWaiting">>(
   return [...sessions].sort((a, b) => (b.proposalsWaiting > 0 ? b.proposalsWaiting : 0) - (a.proposalsWaiting > 0 ? a.proposalsWaiting : 0));
 }
 
-/** "5 agents · 23 changes · 2 waiting for you"; the last part only when something waits. */
+/** "5 agents, 23 changes, 2 waiting for you"; the last part only when something waits. */
 export function summaryLine(digest: Pick<Digest, "sessions" | "changes" | "waiting">): string {
   const parts = [count(digest.sessions.length, "agent"), count(digest.changes, "change")];
   if (digest.waiting > 0) parts.push(`${digest.waiting} waiting for you`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 /** The strip under Home's top line: "Agents changed 23 things today". */

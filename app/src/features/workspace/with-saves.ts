@@ -9,34 +9,35 @@
 // The lists say which calls those are; the compiler names a call that is in
 // none of them when the client grows.
 
+import type { MergedNotes, MovedBlocks } from "../../lib/vault/move-types";
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
 import { deckNow, deckWent } from "./deck-went";
 import { nowAt } from "./drafts";
 import { pathsOf, tellOtherWindows } from "./own-window";
 import { forgetAhead } from "./page/ahead";
 import { NotSavedError } from "./page/not-saved";
-import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
+import { flushAllFor, flushOpenPage, flushPath, pagesMoved, reloadOpenPage, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard", "createBoardFrom", "saveBoardTemplate",
-  "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
+  "addComment", "replyComment", "editComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
 ] as const satisfies readonly MethodName[];
 
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
-const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard", "moveDeck"] as const satisfies readonly MethodName[];
+const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard", "moveBlocks", "mergeNotes", "moveDeck"] as const satisfies readonly MethodName[];
 
 /** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "settleProposalPart", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes", "automationRun", "automationApply",
+  "importNotes", "trashAssets", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes", "automationRun", "automationApply",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
-const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProjectSetup"] as const satisfies readonly MethodName[];
+const WHOLE = ["restoreVault", "restoreProjectTo", "restoreToCheckpoint", "exportProject", "saveProjectSetup"] as const satisfies readonly MethodName[];
 
 /** An editor's own saves, and changes to files no page is open on: nothing is saved before them, but they are waited for. */
 const SAVES = [
@@ -47,7 +48,7 @@ const SAVES = [
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",
   "rejectProposal", "setAgentPolicy", "setAgentAccess", "setAgentOwnMode", "renameSetup", "trashSetup",
-  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation", "automationSave", "automationTrash",
+  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation", "restoreAssets", "automationSave", "automationTrash",
 ] as const satisfies readonly MethodName[];
 
 /** Names of the client's calls: one it does not have does not compile. */
@@ -64,7 +65,7 @@ type Left = Names<
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
-  | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
+  | "projectBack" | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
   | "agentsNow" | "untrustSession" | "testAgentServer"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
@@ -102,6 +103,9 @@ const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert
 /** What an open page or deck saves itself with. */
 const OWN_SAVE = new Set<string>(["saveBody", "setMeta", "saveDeck"] satisfies MethodName[]);
 
+/** The calls that move text between pages: each answers with the page asked about, and names the others it wrote. */
+const TEXT_MOVED = new Set<string>(["moveBlocks", "mergeNotes"] satisfies MethodName[]);
+
 const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
 const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
 
@@ -114,6 +118,12 @@ function movesOf(from: string, answer: unknown): Map<string, string> {
   const note = has(answer, "note") ? answer.note : answer;
   if (isNote(note)) moves.set(nowAt(from), note.meta.path);
   return moves;
+}
+
+/** Has the pages open on what moved text changed take it in. */
+function takeInMoved(answer: MovedBlocks | MergedNotes): void {
+  takeIn(answer.note);
+  for (const path of ["page" in answer ? answer.page.path : null, ...answer.relinked]) if (path !== null) reloadOpenPage(path);
 }
 
 /** `client`, with the waiting edits a call depends on saved before it. */
@@ -172,6 +182,8 @@ export function withSaves(client: VaultClient): VaultClient {
       try {
         const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
         if (first) notesOf(answer).forEach(takeIn);
+        if (name === "nameBlock") takeIn((answer as { note: NoteFile }).note);
+        if (TEXT_MOVED.has(name)) takeInMoved(answer as MovedBlocks | MergedNotes);
         tellOtherWindows(pathsOf(args, answer));
         return answer;
       } finally {

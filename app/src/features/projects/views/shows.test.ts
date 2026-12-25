@@ -13,6 +13,9 @@ describe("what a project's view needs", () => {
     expect(missingFor(line, [STATUS])).toEqual([START, DUE]);
     expect(missingFor(line, [DUE])).toEqual([]);
     expect(missingFor({ ...board, type: "list" }, [])).toEqual([]);
+    expect(missingFor({ ...board, type: "calendar" }, [])).toEqual([DUE]);
+    // Pages may have a day under any name.
+    expect(missingFor({ ...board, type: "calendar", of: "pages" }, [])).toEqual([]);
   });
 
   it("never stands beside a property of the same name", () => {

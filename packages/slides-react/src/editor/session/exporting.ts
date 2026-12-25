@@ -115,8 +115,9 @@ export class Exports {
    * The deck as an editable PowerPoint file. It is made to the end though the deck is closed while its pictures are read. `animations` says
    * what its living animations become: their picture when left out.
    */
-  pptx(options: ExportOptions & { animations?: AnimationsAs } = {}, job: ExportJob = {}): Promise<Exported> {
-    return this.s.whileWorking(this.office(options, job));
+  pptx({ scope, ...options }: ExportOptions & { animations?: AnimationsAs; scope?: PngOptions["scope"] } = {}, job: ExportJob = {}): Promise<Exported> {
+    // Which slide is open is asked now: another may be by the time the pictures are read.
+    return this.s.whileWorking(this.office(scope === "current" ? { ...options, only: this.s.slide.id } : options, job));
   }
 
   private async office({ animations = "still", ...options }: ExportOptions & { animations?: AnimationsAs }, job: ExportJob): Promise<Exported> {

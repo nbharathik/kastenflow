@@ -4,6 +4,7 @@
 
 import { relativeTime } from "../../../../lib/dates";
 import type { BackupStatus } from "../../../../lib/vault/backup-types";
+import { TrialRow } from "../../../backup/TrialRow";
 import { useBackupStatus } from "../../../backup/use-backup-status";
 import { useEffect } from "react";
 import { useVaultStatus } from "../../status";
@@ -55,6 +56,7 @@ export function SafetyRows() {
           ))}
         </dl>
       </Row>
+      <TrialRow />
       <Row id="backup.notin" detail="Saved chats, attachments in chats and this app's settings are not in the backup. To keep a chat, save it as a note: notes are in the vault, so they are backed up." />
     </>
   );

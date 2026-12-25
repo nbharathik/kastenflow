@@ -78,7 +78,15 @@ pub struct StoryChunk {
     pub markdown: String,
 }
 
-/// The first sentence of some Markdown, at most [`POINT_CHARS`] characters long.
+/// Where the brackets around the byte at `at` begin, when it stands between two: a link's words, or a citation such as `[@key, p. 4]`.
+fn bracket_around(text: &str, at: usize) -> Option<usize> {
+    let open = text[..at].rfind(['[', ']'])?;
+    let closes = text[at..].find(['[', ']']).map(|i| &text[at + i..]);
+    (text[open..].starts_with('[') && closes.is_some_and(|rest| rest.starts_with(']')))
+        .then_some(open)
+}
+
+/// The first sentence of some Markdown, at most [`POINT_CHARS`] characters long. A stop between brackets ends no sentence.
 fn first_sentence(markdown: &str) -> String {
     let flat = markdown.split_whitespace().collect::<Vec<_>>().join(" ");
     let end = flat
@@ -89,12 +97,22 @@ fn first_sentence(markdown: &str) -> String {
                     .chars()
                     .next()
                     .is_none_or(char::is_whitespace)
+                && bracket_around(&flat, i).is_none()
         })
         .map_or(flat.len(), |(i, c)| i + c.len_utf8());
     let sentence = &flat[..end];
     if sentence.chars().count() > POINT_CHARS {
-        let cut: String = sentence.chars().take(POINT_CHARS - 1).collect();
-        format!("{}…", cut.trim_end())
+        let most = sentence
+            .char_indices()
+            .nth(POINT_CHARS - 1)
+            .map_or(sentence.len(), |(i, _)| i);
+        // Half a citation says nothing.
+        let end = match bracket_around(sentence, most) {
+            Some(open) if sentence[open..].starts_with("[@") => open,
+            _ => most,
+        };
+        let cut = sentence[..end].trim_end_matches('\\').trim_end();
+        format!("{cut}…")
     } else {
         sentence.to_owned()
     }

@@ -16,7 +16,13 @@ export function RawBox({ cx, label }: { cx: RenderCx; label: string }): JSX.Elem
   );
 }
 
-/** What an import could not understand: the picture it kept of it, or failing that a labelled grey box. */
+/** What an object an import kept is, in a word for a person. The PowerPoint export says the same. */
+function kindOf(original: string | null | undefined): string {
+  const known: Record<string, string> = { chart: "Chart", smartart: "Diagram", table: "Table", media: "Film or sound", picture: "Picture" };
+  return known[original?.replace(/^pptx:/, "") ?? ""] ?? "Object from another program";
+}
+
+/** What an import could not understand: the picture it kept of it, or failing that a box that says what it was. */
 export function RawView({ element, cx }: ViewProps<"raw">): JSX.Element {
   const [failed, setFailed] = useState<string | null>(null);
   const preview = element.preview ? (cx.imageUrl ? cx.imageUrl(element.preview) : element.preview) : undefined;
@@ -32,5 +38,5 @@ export function RawView({ element, cx }: ViewProps<"raw">): JSX.Element {
       />
     );
   }
-  return <RawBox cx={cx} label={element.original ?? "Unsupported content"} />;
+  return <RawBox cx={cx} label={element.alt?.trim() || element.name?.trim() || kindOf(element.original)} />;
 }

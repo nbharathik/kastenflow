@@ -113,6 +113,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** What was last chosen in the export window, read by `export/window/choices.ts`; null before the first export. */
+  exportChoices: Readonly<Record<string, unknown>> | null;
   /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
   palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
@@ -235,6 +237,7 @@ const DEFAULTS: Stored = {
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  exportChoices: null,
   palettePreview: true,
   comeBack: true,
   aloudRate: 1,
@@ -305,6 +308,7 @@ function load(): Stored {
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
       palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
       aloudRate: aloudRate(saved.aloudRate),

@@ -1,0 +1,52 @@
+/* The name of a block (block-name.ts): it takes no room and is not read out.
+   While the block is pointed at, a small mark says that links can go to it. */
+
+.kasten-page-editor .kasten-block-name,
+.kasten-page-editor .kasten-block-name-line {
+  position: relative;
+  user-select: none;
+
+  &::after {
+    content: "^";
+    position: absolute;
+    left: 4px;
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+    font-weight: 400;
+    line-height: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+}
+
+.kasten-page-editor .kasten-block-name-line {
+  height: 0;
+  margin: 0;
+  padding: 0;
+
+  &::after {
+    top: -10px;
+    left: -10px;
+  }
+}
+
+.kasten-page-editor :is(p, h1, h2, h3, h4, h5, h6):hover > .kasten-block-name::after,
+.kasten-page-editor .ProseMirror :hover + .kasten-block-name-line::after {
+  opacity: 1;
+}
+
+/* A name with no block above it names nothing: it is shown, as what the file says. */
+.kasten-page-editor .kasten-block-name-line:first-child {
+  height: auto;
+  color: var(--notion-text-3);
+  font-size: var(--text-13);
+
+  &::before {
+    content: "^" attr(data-block-name);
+  }
+
+  &::after {
+    content: none;
+  }
+}

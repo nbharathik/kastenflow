@@ -27,6 +27,7 @@ pub mod journals;
 pub mod marks;
 pub mod maths;
 pub mod meta;
+pub mod moves;
 pub mod notes;
 pub mod plans;
 pub mod projects;

@@ -40,8 +40,8 @@ export function showMe(step: Step): void {
     if (!el && performance.now() - began < WAIT_MS) return void setTimeout(look, 60);
     if (!el) return useWorkspace.getState().toast(step.say);
     el.scrollIntoView?.({ block: "nearest" });
-    // The keyboard goes there too, so Enter does what is pointed at. A new page keeps its own caret.
-    if (step.open !== "page") el.focus({ preventScroll: true });
+    // The keyboard goes there too: Enter does what is pointed at, and a new page is written in there and not in its title.
+    el.focus({ preventScroll: true });
     useShown.setState({ step, el });
   };
   look();

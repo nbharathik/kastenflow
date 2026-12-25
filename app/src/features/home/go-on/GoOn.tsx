@@ -23,6 +23,7 @@ import { setAside, setWorkPinned } from "../../workspace/worked";
 import { CardBoundary } from "../CardBoundary";
 import { Section, SectionAction } from "../Section";
 import type { GoOnCard } from "./model";
+import { OpenAgain } from "./OpenAgain";
 import { goOn, useGoOn, useLastLine, useNextLine } from "./use-go-on";
 
 /** Apart from the rest: a slide's picture brings the Slides package with it. */
@@ -67,6 +68,7 @@ function Cards({ cards }: { cards: readonly GoOnCard[] }) {
           <Card key={card.path} card={card} />
         ))}
       </div>
+      <OpenAgain />
     </Section>
   );
 }
@@ -77,7 +79,7 @@ const Card = memo(function Card({ card }: { card: GoOnCard }) {
     { label: pinned ? "Unpin from “Go on with”" : "Keep in front here", icon: <Icon name={pinned ? "pin-off" : "pin"} className="size-4" />, hint: "P", onSelect: () => setWorkPinned(path, !pinned) },
     { label: "Not now", icon: <Icon name="close" className="size-4" />, hint: "Del", onSelect: () => notNow(card) },
   ];
-  const facts = [card.where, card.at === null ? null : relativeTime(card.at)].filter(Boolean).join(" · ");
+  const facts = [card.where, card.at === null ? null : relativeTime(card.at)].filter(Boolean).join(", ");
   return (
     <div className="kasten-goon-card" data-flip={path}>
       <button

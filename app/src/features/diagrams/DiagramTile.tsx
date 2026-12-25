@@ -70,7 +70,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
         <button type="button" aria-label={`Open ${info.title}`} onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <Icon name="diagram" className="size-4 shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate text-14">{info.title}</span>
-          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "Library"}</span>
+          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "No project"}</span>
           <span className={`w-44 truncate text-12 ${info.problem ? "text-danger" : "text-muted"}`}>{detail}</span>
         </button>
         {menu}

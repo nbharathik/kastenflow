@@ -56,9 +56,9 @@ export const keep = (slides: readonly SlideRef[], name?: string): Promise<boolea
   });
 
 /** Puts kept slides after `after` in the deck that is open in an editor, and shows them. The editor's own undo takes them out. */
-export const insertKept = (slides: readonly SlideRef[], path: string, after: string): Promise<boolean> =>
+export const insertKept = (slides: readonly SlideRef[], path: string, after: string, look: CopyLook = "deck"): Promise<boolean> =>
   doing("Could not insert the slides", async (client) => {
-    const { slides: made } = await copySlides(client, slides, { deck: path }, "deck", { after });
+    const { slides: made } = await copySlides(client, slides, { deck: path }, look, { after });
     openDeck(path)?.selectSlides(made);
   });
 
