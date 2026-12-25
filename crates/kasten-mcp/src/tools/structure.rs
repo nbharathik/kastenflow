@@ -34,10 +34,28 @@ pub(crate) fn reorder_children(k: &dyn Lookup, a: ReorderChildrenArgs) -> Result
     Ok(AgentOp::ReorderChildren { parent, ids })
 }
 
-pub(crate) fn create_project(_: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+pub(crate) fn create_project(k: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+    let setup = a.setup.map(|given| setup_id(k, given)).transpose()?;
     Ok(AgentOp::CreateProject {
         title: a.title,
-        setup: a.setup,
+        setup,
+    })
+}
+
+/// The id of a setup that is named by what it is called, when one setup is
+/// called so; everything else stays as it was given.
+fn setup_id(k: &dyn Lookup, given: String) -> Result<String> {
+    let setups = k.kasten().list_setups()?;
+    let named = given.trim();
+    if setups.iter().any(|setup| setup.id == named) {
+        return Ok(given);
+    }
+    let mut called = setups
+        .into_iter()
+        .filter(|setup| setup.name.to_lowercase() == named.to_lowercase());
+    Ok(match (called.next(), called.next()) {
+        (Some(setup), None) => setup.id,
+        _ => given,
     })
 }
 
@@ -47,6 +65,28 @@ pub(super) fn project_page(k: &dyn Lookup, reference: &str) -> Result<String> {
         k.resolve(&format!("projects/{}/_project.md", reference.trim()))
             .map_err(|_| first)
     })
+}
+
+/// The folder of the project `reference` means, by its folder name or its
+/// title. Refused when there is none, such as one that still waits for review:
+/// a note in its folder would belong to no project, and the project would get
+/// another folder later.
+pub(super) fn project_folder(k: &dyn Lookup, reference: &str) -> Result<String> {
+    let named = reference.trim();
+    let of = |reference: &str| {
+        let page = k.resolve(reference).ok()?;
+        let folder = page
+            .strip_prefix("projects/")?
+            .strip_suffix("/_project.md")?;
+        Some(folder.to_owned())
+    };
+    of(&format!("projects/{named}/_project.md"))
+        .or_else(|| of(named))
+        .ok_or_else(|| {
+            Error::Invalid(format!(
+                "No project called “{named}”; list_projects names them. One that waits for review is not there yet"
+            ))
+        })
 }
 
 pub(crate) fn list_setups(k: &kasten_core::Kasten) -> Result<Value> {
