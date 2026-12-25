@@ -211,3 +211,18 @@ export function cellsFromContents(contents: Pick<ClipContents, "html" | "text">)
   const rows = rowsOfText(contents.text);
   return rows.length > 0 ? textsOfRows(rows) : null;
 }
+
+/**
+ * The cells of a text that is nothing but a table, as a spreadsheet copies it: two or more rows with tabs that all have the same number of
+ * cells, and a word in every column (lines of code set in with tabs have none in the first). Null for any other text.
+ */
+export function tableOfText(text: string): Text[][] | null {
+  const lines = text.replace(/[\r\n]+$/, "");
+  if (!lines.includes("\t")) return null;
+  const rows = parseDelimited(lines, "\t");
+  const width = rows[0]?.length ?? 0;
+  if (rows.length < 2 || width < 2 || width > MOST_COLUMNS || rows.length * width > MOST_PLACES) return null;
+  if (rows.some((row) => row.length !== width)) return null;
+  for (let col = 0; col < width; col++) if (rows.every((row) => row[col]?.trim() === "")) return null;
+  return textsOfRows(rows);
+}
