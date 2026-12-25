@@ -8,7 +8,7 @@ import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile, TrashedAssets } from "./asset-types";
 import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
@@ -199,6 +199,8 @@ export function tauriVault(label: string): VaultClient {
     },
     assetUsage: (path) => invoke<AssetUsage>("asset_usage", { path }),
     assetsUsage: () => invoke<Record<string, AssetUsage>>("assets_usage"),
+    trashAssets: (paths) => invoke<TrashedAssets>("trash_assets", { paths }),
+    restoreAssets: (trashed) => invoke<string[]>("restore_assets", { trashed }),
     importSource: (name, bytes) => invoke<string>("import_source", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
     readSource: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_source", { path })),
     sources: () => invoke<SourceInfo[]>("list_sources"),

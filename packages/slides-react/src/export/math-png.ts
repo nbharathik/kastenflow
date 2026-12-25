@@ -8,6 +8,7 @@ import { type Deck, type Element, type Theme, expandComposite } from "@kasten-sl
 import { hasFormula, mathSize, renderMath } from "../render/math.ts";
 import { colorOf } from "../theme/index.ts";
 import type { ExportJob } from "./job.ts";
+import { formulaSize } from "./formula-size.ts";
 import { katexStyles } from "./katex-css.ts";
 import { rasterize } from "./raster.ts";
 
@@ -31,12 +32,12 @@ export function mathPicturesIn(expansion: Element | null): { name: string; w: nu
   return found;
 }
 
-/** The page of a formula: its markup, centred in a box of `w` x `h` units, at the formula's size and colour. Null when there is nothing to draw or KaTeX cannot read it. */
-export function mathPage(element: Extract<Element, { type: "math" }>, theme: Theme, w: number, h: number): string | null {
+/** The page of a formula: its markup, centred in a box of `w` x `h` units, at the formula's size (times `fit`) and colour. Null when there is nothing to draw or KaTeX cannot read it. */
+export function mathPage(element: Extract<Element, { type: "math" }>, theme: Theme, w: number, h: number, fit = 1): string | null {
   if (!hasFormula(element.latex)) return null;
   const rendered = renderMath(element.latex, element.inline === true, "html");
   if (!rendered.ok) return null;
-  const style = `width:${w}px;height:${h}px;font-size:${mathSize(element.fontSize)}px;color:${colorOf(theme, element.color ?? "text1")}`;
+  const style = `width:${w}px;height:${h}px;font-size:${mathSize(element.fontSize) * fit}px;color:${colorOf(theme, element.color ?? "text1")}`;
   return `<div class="ks-math" style="${style}">${rendered.html}</div>`;
 }
 
@@ -84,7 +85,9 @@ export async function mathPictures(deck: Deck, tools: MathPictureTools = {}): Pr
       if (!page) continue;
       const css = await styles(page);
       if (!css) continue;
-      const bytes = await raster(page, `${css}\n${MATH_PAGE_CSS}`, w, h, scale);
+      const size = await formulaSize(page);
+      const fit = size ? Math.min(1, w / size.w, h / size.h) : 1;
+      const bytes = await raster((fit < 1 ? mathPage(element, deck.theme, w, h, fit) : null) ?? page, `${css}\n${MATH_PAGE_CSS}`, w, h, scale);
       if (bytes) made.set(name, bytes);
     }
   }

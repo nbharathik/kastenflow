@@ -46,8 +46,8 @@ import { showNotices } from "../notices";
 import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
+import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
 import { askNewStudio } from "../../studio/requests";
-import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
 import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
@@ -150,7 +150,8 @@ export const COMMANDS: Command[] = [
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
   { id: "agents", label: "Go to Agents", words: "who is working now claude code codex terminal mcp connect pause turn off trust undo automations", run: () => workspace().go({ view: "agents" }) },
   { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
-  { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
+  { id: "export-page", label: "Export this page…", words: "pdf word docx html web page markdown save as download share send file", needs: "page", run: () => exportOpenPage() },
+  { id: "export-project", label: "Export a project…", words: "pdf word html markdown bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
   { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
   { id: "chat-add-selection", label: "Add selection to chat", words: "ai snippet quote context selected text keep ask", run: () => void import("../../chat/selection/add").then((m) => m.addSelectionToChat()) },
   { id: "chat-copy-answer", label: "Copy the last chat answer", words: "ai assistant reply copy clipboard response", run: () => void import("../../chat/keys").then((m) => m.copyShownAnswer()) },
@@ -182,7 +183,7 @@ export const COMMANDS: Command[] = [
   { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, 1)) },
   { id: "full-width", label: "Full width pages", words: "wide", run: () => switchWidth("full") },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => switchWidth("wide") },
-  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
+  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => printOpenPage() },
   { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
   { id: "close-tab", label: "Close tab", run: closeTab },

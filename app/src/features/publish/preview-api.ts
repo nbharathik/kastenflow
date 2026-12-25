@@ -3,6 +3,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
+import { vaultLanguage } from "../workspace/language/vault-language";
 import { useWorkspace } from "../workspace/store";
 import type { PublishApi } from "./api";
 import { readLayout } from "../workspace/page/page-layout";
@@ -55,6 +56,7 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
   const leftOut: LeftOut[] = [];
   const pages: SourcePage[] = [];
   const taken = new Set<string>();
+  const usual = await vaultLanguage(client());
   const notes = chosen(ask, await client().list());
   if (notes[0]!.locked) throw new Error("This page is locked, so it is never published. Unlock it first");
   for (const [i, note] of notes.entries()) {
@@ -64,7 +66,7 @@ async function source(ask: PublishAsk): Promise<PublishSource> {
       continue;
     }
     const { prefix, body } = splitFrontmatter((await client().read(note.path)).text);
-    const language = readLayout(prefix).language ?? null;
+    const language = readLayout(prefix).language ?? usual;
     let slug = i === 0 ? "" : slugOf(note.title);
     for (let n = 2; i > 0 && taken.has(slug); n++) slug = `${slugOf(note.title)}-${n}`;
     taken.add(slug);

@@ -57,7 +57,7 @@ type Passed =
   | "duplicateDiagram" | "restoreDiagram" | "animations" | "animation" | "createAnimation" | "editAnimation" | "trashAnimation" | "restoreAnimation"
   | "animationKnown" | "allowAnimation" | "animationsToDraw" | "proposals" | "acceptProposal" | "acceptProposalHunks" | "settleProposalPart"
   | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "commitChanges" | "watch" | "importSource"
-  | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage"
+  | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage" | "trashAssets" | "restoreAssets"
   | "saveDownload" | "readSource" | "sources" | "highlights" | "allHighlights" | "addHighlight" | "editHighlight" | "removeHighlight"
   | "highlightCard" | "addHighlights" | "putBackHighlights" | "rereadHighlights" | "renameSource" | "trashSource" | "restoreSource" | "sourceNotes"
   | "fetchSource" | "planImport" | "importNotes" | "cancelImport" | "onImportProgress" | "undoCommit" | "findUnder" | "replaceUnder" | "findWithin"
