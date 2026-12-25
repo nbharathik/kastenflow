@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject, type UIEvent } from "react";
 
+import { isoDay } from "../../../lib/dates";
 import { focusIsFree } from "../../../lib/focus";
 import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
 import { useNews } from "../../../lib/use-kept";
@@ -147,7 +148,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
-      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
+      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
       // A peek that became the full page goes on with its undo.
       const undo = takeCarriedUndo(session.path);
@@ -169,6 +170,9 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       } else if (journal && !compact && !headless && !loaded.body.trim()) {
         // An empty journal day is there to be written in, unless the person went on elsewhere while it loaded.
         if (focusIsFree() && useWorkspace.getState().layout.focus === paneId) handle.focusStart();
+      } else if (journal && tab !== null && loaded.note.meta.title === isoDay(new Date()) && focusIsFree() && useWorkspace.getState().layout.focus === paneId) {
+        // Today goes on where it ends, also when it began with a template: the page is opened to write in.
+        if (!jumping(session.path)) handle.focusEnd();
       } else if (tab !== null && document.activeElement === document.body && useWorkspace.getState().layout.focus === paneId) {
         // Nothing has the keys, as when the window starts on this page: they scroll it.
         const box = bodyRoot.current?.closest<HTMLElement>(".kasten-page-main");

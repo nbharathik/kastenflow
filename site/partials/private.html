@@ -1,81 +1,26 @@
-<section class="section" id="backup" aria-labelledby="backup-title">
+<section class="section" id="private" aria-labelledby="private-title">
         <div class="wrap">
           <header class="section-head" data-reveal>
-            <p class="label">Backup</p>
-            <h2 id="backup-title">Never lose <span class="hl">a note</span></h2>
-            <p class="lead">KastenFlow backs your notes up to a private GitHub repository that belongs to you. Set it up once, in a few clicks.</p>
+            <p class="label">Yours and safe</p>
+            <h2 id="private-title">Your files, your computer, <span class="hl">your backup</span></h2>
+            <p class="lead">KastenFlow works offline with a folder you choose. There is no account to make, and AI and backup are off until you set them up.</p>
           </header>
-          <div class="private-grid">
-            <article data-reveal><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-user" /></svg></span><h3>1. Sign in</h3><p>Sign in with GitHub using a code, or use a token or the GitHub command line instead.</p></article>
-            <article data-reveal style="--d: 1"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-git" /></svg></span><h3>2. A private repo</h3><p>KastenFlow makes a private repository for you, or you pick one you already have.</p></article>
-            <article data-reveal style="--d: 2"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg></span><h3>3. Backed up</h3><p>Every change is backed up within minutes. The menu of your vault says when, and a problem shows at once.</p></article>
+          <div class="private-grid" id="backup">
+            <article data-reveal><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg></span><h3>Plain files</h3><p>Pages are Markdown, whiteboards are JSON Canvas, and a deck is one text file. Other apps can read them, with or without KastenFlow.</p></article>
+            <article data-reveal style="--d: 1"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg></span><h3>Every change is kept</h3><p>History is saved with git on your computer. See what a page said last month, and bring any version back.</p></article>
+            <article data-reveal style="--d: 2"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg></span><h3>A private backup</h3><p>Sign in with GitHub once, and your changes go to a private repository of your own by themselves. Your other computers stay the same. If a backup fails, the app says so.</p></article>
           </div>
-          <p class="lead" data-reveal>Your notes and their full history are backed up. Saved chats and app settings are not, because they stay on your computer. Very large files (over 100 MB) are left out and listed. If the repository is made public, backup pauses until it is private again. Nothing is ever force-pushed.</p>
-        </div>
-      </section>
+          <p class="lead after" data-reveal>Your notes and their full history are backed up. Chats, settings and files over 100 MB stay on your computer. If the repository is ever made public, backup pauses until you decide.</p>
 
-      <section class="section" id="plugins" aria-labelledby="plugins-title">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <p class="label">Plugins</p>
-            <h2 id="plugins-title">Switch on <span class="hl">what you need</span></h2>
-            <p class="lead">KastenFlow starts light. Extra tools are official plugins that you switch on in Settings. Turning one off never hides your files.</p>
-          </header>
-          <div class="private-grid">
-            <article data-reveal><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-layout" /></svg></span><h3>draw.io</h3><p>Flowcharts, architecture drawings and sketches in an editor of their own, shown as pictures in pages, slides and whiteboards.</p></article>
-            <article data-reveal style="--d: 1"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-sigma" /></svg></span><h3>LaTeX</h3><p>Write papers in your vault with a PDF preview that follows your typing, errors that point to the line, and Send to LaTeX from any page.</p></article>
-            <article data-reveal style="--d: 2"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-globe" /></svg></span><h3>Browser</h3><p>A browser tab inside KastenFlow, web previews in your slides, and saving pages as papers or captures.</p></article>
+          <div class="plugins" id="plugins" data-reveal>
+            <h3>Switch on only what you need</h3>
+            <ul>
+              <li><b>draw.io</b><span>Flowcharts and architecture drawings in an editor of their own.</span></li>
+              <li><b>LaTeX</b><span>Papers with a PDF preview that follows your typing.</span></li>
+              <li><b>Smart pages</b><span>Dashboards and trackers that draw themselves from your notes, in a closed box.</span></li>
+              <li><b>Browser</b><span>A browser tab, web previews in slides, and saving pages.</span></li>
+            </ul>
+            <p>Turning a plugin off never hides your files.</p>
           </div>
-          <p class="lead" data-reveal>Pages can also draw themselves. A smart page shows a dashboard, a map or a timeline of your notes, and runs in a closed box with no network. Start from a ready-made page, or ask your AI to build one.</p>
-        </div>
-      </section>
-
-      <section class="section" id="private" aria-labelledby="private-title">
-        <div class="wrap">
-          <header class="section-head" data-reveal>
-            <p class="label">Privacy</p>
-            <h2 id="private-title">Your notes stay <span class="hl">on your computer</span></h2>
-            <p class="lead">KastenFlow works offline with files in a folder you choose. AI and online backups are optional.</p>
-          </header>
-          <div class="private-grid">
-            <article data-reveal><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-user" /></svg></span><h3>No account</h3><p>Open a folder and start writing. No KastenFlow account is needed.</p></article>
-            <article data-reveal style="--d: 1"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg></span><h3>Local files</h3><p>Your notes are Markdown files you can open in other apps. Choose where to keep your backups.</p></article>
-            <article data-reveal style="--d: 2"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-key" /></svg></span><h3>Optional connections</h3><p>Connect AI or an online backup when you need it. API keys are stored in your system keychain.</p></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section zone-dark ai-zone" id="ai" aria-labelledby="ai-title">
-        <div class="wrap">
-          <div class="ai-top">
-            <header class="section-head" data-reveal>
-              <p class="label">AI tools</p>
-              <h2 id="ai-title">Optional AI <span class="hl">assistance</span></h2>
-              <p class="lead">Connect your preferred model to ask about notes, summarise pages or work on a draft. AI changes are marked on the page and listed in History.</p>
-              <div class="cta-row">
-                <a class="cta cta-glass" href="#app" data-view="ai">Try the sample chat<svg class="i" aria-hidden="true"><use href="#i-arrow-up-right" /></svg></a>
-              </div>
-            </header>
-
-            <div class="ai-connect" data-reveal style="--d: 1">
-              <div class="code-card">
-                <div class="code-head">
-                  <span>Connect an MCP client</span>
-                  <button type="button" class="copy-btn" data-copy="claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes"><svg class="i" aria-hidden="true"><use href="#i-copy" /></svg><span>Copy</span></button>
-                </div>
-                <pre><code><span class="c-dim">$</span> claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes</code></pre>
-                <p class="code-note">The app is the server. Settings → AI agents copies this line with its path on your computer.</p>
-              </div>
-              <p class="ai-models">Supports Anthropic's API, OpenAI-compatible servers and local models. AI is optional.</p>
-            </div>
-          </div>
-
-          <ul class="checks">
-            <li data-reveal><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-sparkle" /></svg></span><b>Preview answers.</b><span>Review writing suggestions before adding them to a page.</span></li>
-            <li data-reveal style="--d: 1"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg></span><b>Protected notes.</b><span>Agents cannot permanently delete notes, rewrite history or edit locked notes.</span></li>
-            <li data-reveal style="--d: 2"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-eye" /></svg></span><b>Review changes.</b><span>Large removals, new templates and batches of edits go to the review queue.</span></li>
-            <li data-reveal style="--d: 3"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-undo" /></svg></span><b>Undo a session.</b><span>Revert an agent's changes from History.</span></li>
-            <li data-reveal style="--d: 4"><span class="icon-box"><svg class="i" aria-hidden="true"><use href="#i-key" /></svg></span><b>Stored API keys.</b><span>Keys stay in your system keychain and are sent only to the configured provider.</span></li>
-          </ul>
         </div>
       </section>

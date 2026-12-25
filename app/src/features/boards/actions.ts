@@ -92,3 +92,11 @@ export async function duplicateBoard(path: string, open = false): Promise<string
   toast(`Made “${boardTitle(useBoards.getState().list, copy)}”`, { label: "Undo", run: (say) => useWorkspace.getState().trash(copy, false, say), fits: () => known(copy) !== undefined });
   return copy;
 }
+
+/** Keeps a board as a template under `title`, for new boards to start from. */
+export async function saveTemplate(path: string, title: string): Promise<string | null> {
+  const template = await attempt((c) => c.saveBoardTemplate(path, title.trim()), toast, () => saveTemplate(path, title));
+  if (!template) return null;
+  toast(`Saved “${title.trim()}” as a template`, { label: "Undo", run: (say) => useWorkspace.getState().trash(template, false, say) });
+  return template;
+}

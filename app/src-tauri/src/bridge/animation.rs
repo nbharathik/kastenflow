@@ -111,7 +111,7 @@ fn checked(answer: &str) -> Result<Value, String> {
 }
 
 /// Asks a person to allow the program an agent wrote. Anything but their "allow" keeps it from running.
-fn permission(
+pub(super) fn permission(
     side: &dyn Side,
     place: &str,
     client: &str,

@@ -5,8 +5,8 @@ import { dayFrom } from "../../lib/dates";
 import { useTaskRows } from "../dashboard/task-rows";
 import { journalPath } from "../journal/feed";
 import { useTags } from "../tags/store";
+import { useFlags } from "../workspace/flags";
 import { MemoryVault } from "../workspace/preview/memory-vault";
-import { usePageJump } from "../workspace/page/jump";
 import { useWorkspace } from "../workspace/store";
 import { Tasks } from "./TasksView";
 
@@ -22,124 +22,111 @@ const SEED = {
 
 beforeEach(async () => {
   localStorage.clear();
+  useFlags.setState({ on: [] });
   useTaskRows.setState({ rows: null });
   useTags.setState({ schemas: null });
   await useWorkspace.getState().connect({ client: new MemoryVault(SEED) });
 });
 afterEach(cleanup);
 
-const labels = () => screen.queryAllByRole("checkbox").map((b) => b.getAttribute("aria-label"));
+/** The tasks shown, by their checkboxes' names. */
+const shown = () => screen.queryAllByRole("checkbox", { name: /^Pick / }).map((box) => box.getAttribute("aria-label")!.slice("Pick ".length));
+const task = (name: string) => screen.findByRole("checkbox", { name: `Pick ${name}` });
+const rowOf = (name: string) => screen.getByRole("checkbox", { name: `Pick ${name}` }).closest<HTMLElement>("[data-row]")!;
+const tab = (name: string) => fireEvent.pointerDown(screen.getByRole("tab", { name }), { button: 0 }) && fireEvent.click(screen.getByRole("tab", { name }));
+async function filterBy(filter: string, choice: string) {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${filter}`) }));
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(choice) }));
+}
+const text = async (path: string) => (await useWorkspace.getState().client!.read(path).catch(() => null))?.text ?? "";
 
 describe("Tasks", () => {
-  it("filters to-dos by place, day and words, and groups them by project", async () => {
+  it("shows to-dos and task pages, narrows them by place, day and words, and groups them by project", async () => {
     render(<Tasks />);
-    await screen.findByRole("checkbox", { name: /Fix the bike/ });
-    expect(labels()).toHaveLength(3);
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "project:trip" } });
-    expect(labels().every((l) => !l!.includes("bike"))).toBe(true);
-    fireEvent.change(screen.getByRole("combobox", { name: "Day" }), { target: { value: "overdue" } });
-    expect(labels()).toEqual([expect.stringContaining("Book flights")]);
-    fireEvent.change(screen.getByRole("combobox", { name: "Day" }), { target: { value: "any" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "all" } });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a to-do" }), { target: { value: "adapt" } });
-    expect(labels()).toEqual([expect.stringContaining("Adapters")]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a to-do" }), { target: { value: "" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Group by" })).getByRole("button", { name: "Project" }));
-    expect(screen.getByRole("region", { name: "Seaside trip" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Other pages" })).toBeTruthy();
+    await task("Fix the bike");
+    expect(shown().sort()).toEqual(["Adapters", "Book flights", "Book the hotel", "Fix the bike", "Weed the garden"]);
+    await filterBy("Where", "Seaside trip");
+    expect(shown().sort()).toEqual(["Adapters", "Book flights", "Book the hotel"]);
+    await filterBy("Day", "Overdue");
+    expect(shown()).toEqual(["Book flights"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(shown()).toHaveLength(5);
+    fireEvent.keyDown(document.body, { key: "/" });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Find a task" }), { target: { value: "adapt" } });
+    expect(shown()).toEqual(["Adapters"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Find a task" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Display" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: /Project/ }));
+    expect(screen.getByRole("rowgroup", { name: "Seaside trip" })).toBeTruthy();
+    expect(screen.getByRole("rowgroup", { name: "Other pages" })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem("kasten.tasks.view")!).by).toBe("project");
   });
 
   it("shows everything when the place saved is gone", async () => {
     localStorage.setItem("kasten.tasks.view", JSON.stringify({ filter: { where: "project:gone" } }));
     render(<Tasks />);
-    await screen.findByRole("checkbox", { name: /Fix the bike/ });
-    expect(labels()).toHaveLength(3);
-    expect((screen.getByRole("combobox", { name: "Where" }) as HTMLSelectElement).value).toBe("all");
+    await task("Fix the bike");
+    expect(shown()).toHaveLength(5);
+    expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
   });
 
   it("shows a to-do as written, dashes and pluses included", async () => {
     await useWorkspace.getState().connect({ client: new MemoryVault({ "library/misc.md": "---\ntitle: Misc\n---\n- [ ] Pack snacks - fruit + nuts\n" }) });
     render(<Tasks />);
-    expect(await screen.findByRole("checkbox", { name: "Pack snacks - fruit + nuts" })).toBeTruthy();
+    expect(await task("Pack snacks - fruit + nuts")).toBeTruthy();
     expect(screen.getByText("Pack snacks - fruit + nuts")).toBeTruthy();
   });
 
   it("shows #task notes as a board, in one place or everywhere", async () => {
+    localStorage.setItem("kasten.tasks.view", JSON.stringify({ mode: "board" }));
     render(<Tasks />);
-    fireEvent.click(within(screen.getByRole("group", { name: "Show tasks as" })).getByRole("button", { name: "Board" }));
     await expect.poll(() => document.body.textContent).toContain("Weed the garden");
     await expect.poll(() => document.body.textContent).toContain("Book the hotel");
-    await act(async () => fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "project:trip" } }));
+    await act(async () => filterBy("Where", "Seaside trip"));
     await expect.poll(() => document.body.textContent).not.toContain("Weed the garden");
     expect(document.body.textContent).toContain("Book the hotel");
   });
 
-  it("adds a to-do to today's journal, or to the project chosen", async () => {
+  it("adds a to-do to today's journal with its day, or to the project chosen", async () => {
     render(<Tasks />);
-    await screen.findByRole("checkbox", { name: /Fix the bike/ });
-    const add = screen.getByRole("textbox", { name: "Add a to-do" });
-    fireEvent.change(add, { target: { value: "Call the plumber" } });
-    await act(async () => fireEvent.submit(add.closest("form")!));
-    const vault = useWorkspace.getState().client!;
-    await expect.poll(async () => (await vault.read(journalPath(TODAY)).catch(() => null))?.text ?? "").toContain("- [ ] Call the plumber");
+    await task("Fix the bike");
+    const add = (group: string) => screen.getByRole("textbox", { name: `Add a to-do in ${group}` });
+    fireEvent.change(add("No day"), { target: { value: "Call the plumber tomorrow" } });
+    expect(within(add("No day").closest("form")!).getByText("Tomorrow")).toBeTruthy();
+    await act(async () => fireEvent.submit(add("No day").closest("form")!));
+    await expect.poll(() => text(journalPath(TODAY))).toContain(`- [ ] Call the plumber @${dayFrom(1)}`);
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Where" }), { target: { value: "project:trip" } });
-    fireEvent.change(add, { target: { value: "Buy sunscreen" } });
-    await act(async () => fireEvent.submit(add.closest("form")!));
-    await expect.poll(async () => (await vault.read("projects/trip/_project.md")).text).toContain("- [ ] Buy sunscreen");
+    await filterBy("Where", "Seaside trip");
+    fireEvent.change(add("Today"), { target: { value: "Buy sunscreen" } });
+    await act(async () => fireEvent.submit(add("Today").closest("form")!));
+    await expect.poll(() => text("projects/trip/_project.md")).toContain(`- [ ] Buy sunscreen @${TODAY}`);
   });
 
-  it("says so when the filters hide the to-do just added, and shows it on request", async () => {
+  it("moves with the arrows and ticks with Space", async () => {
     render(<Tasks />);
-    await screen.findByRole("checkbox", { name: /Fix the bike/ });
-    const notices = () => useWorkspace.getState().toasts.filter((t) => t.text.includes("the filters hide"));
-    const add = screen.getByRole("textbox", { name: "Add a to-do" });
-    const put = async (text: string) => {
-      fireEvent.change(add, { target: { value: text } });
-      await act(async () => fireEvent.submit(add.closest("form")!));
-      await expect.poll(() => (add as HTMLInputElement).value).toBe("");
-    };
-    fireEvent.change(screen.getByRole("combobox", { name: "Day" }), { target: { value: "today" } });
-    await put(`Water the plants @${TODAY}`);
-    expect(notices()).toEqual([]);
-    await put("Call the plumber");
-    expect(notices().map((t) => t.text)).toEqual(["Added “Call the plumber”, which the filters hide"]);
-    await act(async () => void notices()[0]!.action!.run());
-    expect(await screen.findByRole("checkbox", { name: "Call the plumber" })).toBeTruthy();
+    await task("Fix the bike");
+    const list = screen.getByRole("grid", { name: "Tasks" });
+    act(() => list.focus());
+    fireEvent.keyDown(list, { key: "End" });
+    expect(document.querySelector("[data-row][data-current]")).toBe(rowOf(shown().at(-1)!));
+    for (let i = 0; i < 9 && !rowOf("Fix the bike").hasAttribute("data-current"); i++) fireEvent.keyDown(list, { key: "ArrowUp" });
+    fireEvent.keyDown(list, { key: " " });
+    await expect.poll(() => text("library/misc.md")).toContain("- [x] Fix the bike");
+    tab("Done");
+    await expect.poll(() => shown().sort(), { timeout: 5_000 }).toEqual(["Fix the bike", "Passport"]);
   });
 
-  it("goes on to the next to-do when the ticked one leaves the list", async () => {
+  it("shows a task beside the list, and goes on to the next", async () => {
     render(<Tasks />);
-    const box = await screen.findByRole("checkbox", { name: "Adapters" }, { timeout: 5000 });
-    const next = screen.getAllByRole("checkbox")[screen.getAllByRole("checkbox").indexOf(box) + 1]?.getAttribute("aria-label") ?? screen.getAllByRole("checkbox").at(-2)!.getAttribute("aria-label");
-    act(() => box.focus());
-    fireEvent.click(box);
-    await expect.poll(() => screen.queryByRole("checkbox", { name: "Adapters" }), { timeout: 5000 }).toBeNull();
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(next);
-  });
-
-  it("opens the page at the to-do, with the pointer and with Enter", async () => {
-    render(<Tasks />);
-    const box = await screen.findByRole("checkbox", { name: "Adapters" }, { timeout: 5000 });
-    fireEvent.click(screen.getByRole("button", { name: "Adapters" }));
-    expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "projects/trip/pages/packing.md" });
-    expect(usePageJump.getState().jump).toMatchObject({ path: "projects/trip/pages/packing.md", find: ["Adapters"] });
-    usePageJump.setState({ jump: null });
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(usePageJump.getState().jump).toMatchObject({ find: ["Adapters"] });
-  });
-
-  it("moves between to-dos with the arrows", async () => {
-    render(<Tasks />);
-    await screen.findByRole("checkbox", { name: /Book flights/ });
-    const boxes = screen.getAllByRole("checkbox");
-    boxes[0]!.focus();
-    fireEvent.keyDown(boxes[0]!, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(boxes[1]);
-    fireEvent.keyDown(boxes[1]!, { key: "End" });
-    expect(document.activeElement).toBe(boxes.at(-1));
-    fireEvent.keyDown(boxes.at(-1)!, { key: "Home" });
-    expect(document.activeElement).toBe(boxes[0]);
+    await task("Fix the bike");
+    const list = screen.getByRole("grid", { name: "Tasks" });
+    act(() => list.focus());
+    fireEvent.keyDown(list, { key: "Home" });
+    fireEvent.keyDown(list, { key: "ArrowRight" });
+    const peek = await screen.findByRole("complementary", { name: `Beside the list: ${shown()[0]}` });
+    expect(within(peek).getByText("1 of 5")).toBeTruthy();
+    fireEvent.click(within(peek).getByRole("button", { name: "The one below" }));
+    expect(await screen.findByRole("complementary", { name: `Beside the list: ${shown()[1]}` })).toBeTruthy();
   });
 });

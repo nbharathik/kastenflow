@@ -157,6 +157,8 @@ pub(super) fn read(path: &str, bytes: &[u8], title: Option<&str>, seed: u64) -> 
     let options = ImportOptions {
         seed,
         title: title.map(str::to_owned).or(stem),
+        // As the app reads them: a chart can be drawn and changed, an object kept as it was cannot.
+        native_charts: true,
         ..ImportOptions::default()
     };
     let made = import(bytes, &options).map_err(|e| {

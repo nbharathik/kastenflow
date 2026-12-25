@@ -1,7 +1,7 @@
 // Making a deck from a PowerPoint file: the WebAssembly build of the Slides core reads it, the vault keeps
 // its pictures (remembering they came from this file), and the deck is made from the text it gives.
 
-import { importPptx, loadSlides, renamePictures } from "@kasten-slides/wasm";
+import { type ImportReport, importPptx, loadSlides, renamePictures } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../lib/vault/types";
 
@@ -16,7 +16,12 @@ export interface ImportedDeck {
   kept: number;
   /** Things the import could not do exactly and told about. */
   notes: number;
+  /** Those things in words, each said once however many slides have it, without the objects counted in `kept`. */
+  changed?: string[];
 }
+
+/** How many things that came over differently are told in words. */
+const MOST_TOLD = 3;
 
 /** The file's name without its ending, to call a deck the file gives no title of its own. */
 export function titleFor(file: Pick<File, "name">): string {
@@ -40,12 +45,25 @@ export async function importDeck(client: VaultClient, file: File, project: strin
   }
   const path = await client.createDeck(title, project, renamePictures(imported.deck, kept));
   const { report } = imported;
-  return { path, title, slides: report.slides, pictures: report.pictures, kept: report.raw.length, notes: report.warnings.length };
+  return { path, title, slides: report.slides, pictures: report.pictures, kept: report.raw.length, notes: report.warnings.length, changed: changedIn(report) };
+}
+
+function changedIn(report: ImportReport): string[] {
+  const kept = new Set(report.raw.map((object) => object.element));
+  return [...new Set(report.warnings.filter(({ element }) => element === null || !kept.has(element)).map(({ message }) => message))];
+}
+
+/** "The slide's comments were not imported; an equation in the text was left out, and 2 more." */
+function told(changed: readonly string[]): string {
+  if (changed.length === 0) return "";
+  const words = changed.slice(0, MOST_TOLD).join("; ");
+  const more = changed.length - MOST_TOLD;
+  return ` ${words.charAt(0).toUpperCase()}${words.slice(1)}${more > 0 ? `, and ${more} more` : ""}.`;
 }
 
 /** What to tell the person once the deck is made. */
 export function summary(done: ImportedDeck): string {
   const slides = `${done.slides} ${done.slides === 1 ? "slide" : "slides"}`;
   const kept = done.kept > 0 ? ` ${done.kept} ${done.kept === 1 ? "thing was" : "things were"} kept as ${done.kept === 1 ? "a picture" : "pictures"} and cannot be edited here.` : "";
-  return `Imported “${done.title}”: ${slides}.${kept}`;
+  return `Imported “${done.title}”: ${slides}.${kept}${told(done.changed ?? [])}`;
 }

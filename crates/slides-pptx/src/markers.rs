@@ -70,21 +70,38 @@ impl Marker {
 
 /// The part that holds the tags of a page: its marker alone.
 pub fn write(marker: &Marker) -> Vec<u8> {
+    part_of(TAG, &marker.to_words())
+}
+
+/// A part of tags with one tag.
+pub fn part_of(name: &str, value: &str) -> Vec<u8> {
     let mut x = Xml::document();
     open_root(&mut x, "p:tagLst");
-    x.leaf("p:tag", &[("name", TAG), ("val", &marker.to_words())]);
+    x.leaf("p:tag", &[("name", name), ("val", value)]);
     x.close();
     x.finish()
 }
 
-/// The marker in a part of tags, which may hold those of other programs too.
-pub fn read(tags: &Node) -> Option<Marker> {
+/// Names the part that holds the tags of a page or a shape, by its relationship.
+pub fn write_link(x: &mut Xml, relationship: &str) {
+    x.open("p:custDataLst");
+    x.leaf("p:tags", &[("r:id", relationship)]);
+    x.close();
+}
+
+/// What the tag `name` says in a part of tags, which may hold those of other programs too.
+pub fn value_of<'a>(tags: &'a Node, name: &str) -> Option<&'a str> {
     tags.children_named("p:tag")
         .find(|tag| {
             tag.attr("name")
-                .is_some_and(|name| name.eq_ignore_ascii_case(TAG))
-        })
-        .and_then(|tag| Marker::from_words(tag.attr("val")?))
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        })?
+        .attr("val")
+}
+
+/// The marker in a part of tags.
+pub fn read(tags: &Node) -> Option<Marker> {
+    Marker::from_words(value_of(tags, TAG)?)
 }
 
 /// Reads a notes line as a marker; None if it is not one.

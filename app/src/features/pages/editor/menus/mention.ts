@@ -98,7 +98,7 @@ class MentionMenuView {
           : trigger === "database"
             ? databaseSections(query, links, kind, (link) => this.embedLater(link, "Adding the database…"))
             : trigger === "embed"
-              ? sections(trigger, query, links, (value) => this.embedLater(value, ""))
+              ? (headingSections(query, links, (value) => this.embedLater(value, ""), () => this.redraw()) ?? sections(trigger, query, links, (value) => this.embedLater(value, "")))
               : ((trigger === "link" || trigger === "mention") && headingSections(query, links, (value) => this.insert(value), () => this.redraw())) || [
                   ...sections(trigger, query, links, (value, create, after) => this.insert(value, create, after)),
                   ...(trigger === "mention" && query.trim() ? this.papers(query) : []),
@@ -186,9 +186,12 @@ class MentionMenuView {
    * once it is made. */
   private insert(value: string, create?: string, after = ""): void {
     const { state } = this.view;
-    const from = mentionKey.getState(state)?.from;
+    const typedAt = mentionKey.getState(state)?.from;
     const type = state.schema.nodes.wiki_link;
-    if (from == null || !type) return;
+    if (typedAt == null || !type) return;
+    // `![[` shows the page in place, as the file says it.
+    const embed = mentionKey.getState(state)?.trigger === "link" && state.doc.textBetween(Math.max(state.doc.resolve(typedAt).start(), typedAt - 1), typedAt, "\n", "\ufffc") === "!";
+    const from = embed ? typedAt - 1 : typedAt;
     if (create) {
       const links = linksOf(this.ctx);
       void Promise.resolve(links.create?.(create)).then((page) => {
@@ -196,11 +199,11 @@ class MentionMenuView {
         if (text && text !== value) nameMade(this.view, from, value, text, create);
       });
     }
-    const link = type.create({ value, embed: false });
+    const link = type.create({ value, embed });
     const $from = state.doc.resolve(from);
     // From the slash menu, a link that fills its line is a page block: it
-    // stays alone there, and writing goes on in a new line below.
-    const whole = mentionKey.getState(state)?.block && $from.parent.type.name === "paragraph" && $from.parentOffset === 0 && state.selection.head === $from.end();
+    // stays alone there, and writing goes on in a new line below. So does a page shown in place.
+    const whole = (embed || mentionKey.getState(state)?.block) && $from.parent.type.name === "paragraph" && $from.parentOffset === 0 && state.selection.head === $from.end();
     const tr = state.tr.replaceWith(from, state.selection.head, link).setMeta(mentionKey, { close: true } satisfies MentionMeta);
     if (whole) {
       const below = tr.mapping.map($from.after());

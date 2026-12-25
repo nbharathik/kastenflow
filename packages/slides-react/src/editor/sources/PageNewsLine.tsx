@@ -1,9 +1,11 @@
+import type { Deck, Element } from "@kasten-slides/wasm";
 import { type JSX, useEffect, useRef, useState } from "react";
 
 import { editorOf, focusHome } from "../focus/home.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
+import { useEditorValue } from "../useEditor.ts";
 import { useUiState } from "../useUi.ts";
 import type { PageNews } from "./news.ts";
 import "./page-news.css";
@@ -18,13 +20,38 @@ function whenIdle(job: () => void): () => void {
   return () => clearTimeout(timer);
 }
 
+/** How the slides stood with their pages when each was last made: it changes with an update and with its undo, and not with other work. */
+const madeFrom = (deck: Deck): string => {
+  const marks: string[] = [];
+  const walk = (elements: readonly Element[]): void => {
+    for (const element of elements) {
+      if (element.source?.hash) marks.push(`${element.id} ${element.source.hash}`);
+      if (element.type === "group") walk(element.children);
+    }
+  };
+  for (const slide of deck.slides) {
+    if (slide.talk) marks.push(`${slide.id} ${JSON.stringify(slide.talk)}`);
+    walk(slide.elements);
+  }
+  return marks.join("|");
+};
+
+const known = new WeakMap<Deck, string>();
+/** Worked out once for each state of the deck: it is asked for at every change of the editor. */
+function marksOf(deck: Deck): string {
+  let marks = known.get(deck);
+  if (marks === undefined) known.set(deck, (marks = madeFrom(deck)));
+  return marks;
+}
+
 /**
  * A quiet line in the top bar when the pages the slides were made from have changed since: how many slides are older, a way to the review, and
- * a cross that puts it away until a page changes again. It looks once the deck is drawn, and again after a review; it changes nothing.
+ * a cross that puts it away until a page changes again. It looks once the deck is drawn, and again after a review or an update; it changes nothing.
  */
 export function PageNewsLine({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
   const { dialog } = useUiState(ui);
   const reviewing = dialog === "review-sources";
+  const made = useEditorValue(session, (state) => marksOf(state.deck));
   const [news, setNews] = useState<PageNews | null>(null);
   const box = useRef<HTMLSpanElement>(null);
 
@@ -44,7 +71,7 @@ export function PageNewsLine({ session, ui }: { session: EditorSession; ui: Edit
       live = false;
       cancel();
     };
-  }, [session, reviewing]);
+  }, [session, reviewing, made]);
 
   const close = async (): Promise<void> => {
     if (!news) return;

@@ -12,7 +12,7 @@ import { dateFilterSpan, spanOfValue, type DateFilter } from "./date-filter";
 
 export { updatedSince } from "./date-filter";
 
-export type Kind = "all" | "card" | "page" | "project" | "journal";
+export type Kind = "all" | "card" | "page" | "project" | "journal" | "animation";
 export type SortKey = "updated" | "created" | "title" | "type" | "place" | "tags" | "boards" | "backlinks";
 export type SortDir = "asc" | "desc";
 
@@ -45,6 +45,8 @@ export const KINDS: readonly { id: Kind; label: string }[] = [
   { id: "page", label: "Pages" },
   { id: "project", label: "Projects" },
   { id: "journal", label: "Journal" },
+  // Not notes but files of assets/: the Library shows a list of its own for them.
+  { id: "animation", label: "Animations" },
 ];
 
 /** The sort menu's presets; table headers can sort by the other keys too. */

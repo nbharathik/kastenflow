@@ -2,6 +2,7 @@
 // small map of what is on it; double-click goes in), an image, or any
 // other file by name.
 
+import { isAnimationPath } from "@kasten-slides/animation/file";
 import { useStore } from "@xyflow/react";
 import { memo, useEffect, useState } from "react";
 
@@ -11,6 +12,7 @@ import { useWorkspace } from "../../../workspace/store";
 import { onBoardFiles } from "../../events";
 import { cssColor, tint } from "../colors";
 import { isFar } from "../context";
+import { AnimationPicture } from "./AnimationPicture";
 import { boardPreview, type Preview } from "./nested-preview";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
@@ -90,7 +92,9 @@ export const ImageNode = memo(function ImageNode({ id, data, selected }: BoardNo
     <div className={`kasten-node kasten-image${node.missing ? " kasten-missing" : ""}`} aria-label={`Image: ${name}`}>
       <SideHandles id={id} />
       {selected && <Resizer id={id} minWidth={60} minHeight={60} />}
-      {url && !node.missing ? (
+      {node.file && !node.missing && isAnimationPath(node.file) ? (
+        <AnimationPicture id={id} path={node.file} name={name} url={url} selected={selected === true} />
+      ) : url && !node.missing ? (
         <img src={url} alt={name} draggable={false} loading="lazy" decoding="async" />
       ) : (
         <div className="kasten-image-placeholder">

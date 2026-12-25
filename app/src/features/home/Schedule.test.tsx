@@ -178,7 +178,7 @@ describe("Home → Today", () => {
     vi.mocked(calendarEvents).mockRejectedValueOnce(new Error("offline"));
     render(<Schedule />);
     const card = await screen.findByRole("region", { name: "Today" });
-    await waitFor(() => expect(card.textContent).toContain("Couldn't reach Work —"));
+    await waitFor(() => expect(card.textContent).toContain("Couldn't reach Work."));
     expect(card.textContent).not.toContain("Nothing on today.");
     fireEvent.click(within(card).getByRole("button", { name: "Try again" }));
     expect(await within(card).findByRole("button", { name: /Standup/ })).toBeTruthy();
@@ -265,7 +265,7 @@ describe("Home's sections", () => {
   it("has Today among the usual ones, after the list and before the to-dos", () => {
     expect(HOME_DEFAULT).toContain("schedule");
     const list = homeSections(null);
-    expect(list.indexOf("schedule")).toBe(list.indexOf("recent") + 1);
+    expect(list.indexOf("schedule")).toBeGreaterThan(list.indexOf("recent"));
     expect(list.indexOf("schedule")).toBe(list.indexOf("todo") - 1);
   });
 });

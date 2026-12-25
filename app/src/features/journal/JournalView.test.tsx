@@ -59,6 +59,16 @@ describe("journal", () => {
     expect(row(days, twoDaysAgo).textContent).toContain("Walked by the river.");
   });
 
+  it("puts the cursor below what today's template wrote, not among its words", async () => {
+    vault = new MemoryVault({ ...SEED, "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n# Morning\n\n## Evening\n' });
+    await openJournal();
+    await expect.poll(() => document.activeElement?.classList.contains("ProseMirror"), { timeout: 20_000 }).toBe(true);
+    const at = document.getSelection()?.anchorNode;
+    const block = (at instanceof Element ? at : at?.parentElement)?.closest("p, h1, h2");
+    expect(block?.tagName).toBe("P");
+    expect(block?.textContent).toBe("");
+  });
+
   it("opens an earlier day from the list, makes its page only on writing, and goes back", async () => {
     const days = await openJournal();
     await act(async () => fireEvent.click(row(days, yesterday)));

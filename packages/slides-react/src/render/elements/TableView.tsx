@@ -18,6 +18,8 @@ export function TableView({ element, box, cx, hideText, hideCell }: ViewProps<"t
   const layout = drawnTable(theme, element, box.w, box.h);
   const base = cellStyleOf(theme);
   const grid = colorOf(theme, "text2", GRID_ALPHA);
+  // Side by side with the lines a cell names itself, so that a line which goes leaves the thin grid behind.
+  const gridColors = { borderTopColor: grid, borderRightColor: grid, borderBottomColor: grid, borderLeftColor: grid };
   const table = (
     <table className="ks-table" style={{ width: box.w, height: layout.rows.reduce((total, height) => total + height, 0) }}>
       <colgroup>
@@ -39,7 +41,7 @@ export function TableView({ element, box, cx, hideText, hideCell }: ViewProps<"t
                   key={laid.col}
                   colSpan={laid.colSpan}
                   rowSpan={laid.rowSpan}
-                  style={{ borderColor: grid, background: fill ? colorOf(theme, fill.color, fill.alpha) : undefined, ...cellBorders(theme, look, laid.cell.borders) }}
+                  style={{ ...gridColors, background: fill ? colorOf(theme, fill.color, fill.alpha) : undefined, ...cellBorders(theme, look, laid.cell.borders) }}
                 >
                   {!hideText && !(hideCell && hideCell.row === laid.row && hideCell.col === laid.col) && (
                     <TextArea cx={cx} text={{ ...text, insets: cellInsets(look, laid.cell) }} baseStyle={base} width={laid.width} height={laid.height} valign={laid.cell.text.valign ?? cellValignOf(theme)} />

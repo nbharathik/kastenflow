@@ -27,3 +27,15 @@ export function roveKeys(event: KeyboardEvent<HTMLElement>): void {
   event.preventDefault();
   all[to]?.focus();
 }
+
+/** Goes from the line at the top of Home into the first list under it that can take the keys. False when there is none. */
+export function intoLists(from: HTMLElement): boolean {
+  const first = from.closest(".kasten-home")?.querySelectorAll<HTMLElement>(".kasten-home-body [data-list-keys], .kasten-home-body [data-rove]") ?? [];
+  for (const el of first) {
+    // A list of its own has its keys on itself; it has a row to stand on or is passed by.
+    if (el.closest("[inert]") || (el.hasAttribute("data-list-keys") && !el.querySelector("[data-row]"))) continue;
+    el.focus();
+    return true;
+  }
+  return false;
+}
