@@ -6,7 +6,7 @@ import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
-import { useChat } from "../features/chat/store";
+import { forgetChats } from "../features/chat/forget";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
@@ -63,9 +63,8 @@ import { Panes } from "./Panes";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
-// The chat's code loads when it is first opened, and What's new when a
-// release is shown.
-const ChatDock = lazy(() => import("../features/chat/ChatDock").then((m) => ({ default: m.ChatDock })));
+// The AI button comes after the first frame and the chat's own code when it is first opened; What's new loads when a release is shown.
+const ChatHost = lazy(() => import("../features/chat/ChatHost"));
 // The AI panels beside the pages load when the first one is opened (the list of open panels is all that stays here).
 const AiPanels = lazy(() => import("../features/chat/panels/AiPanels"));
 const WhatsNew = lazy(() => import("../features/updates/WhatsNew"));
@@ -130,7 +129,6 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
-  const chatOpen = useShell((s) => s.chatOpen);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
@@ -198,7 +196,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           forgetProjectSmart();
           // The AI panels and chats belong to the vault they were opened in (a page of the same path in this one is another page).
           usePanels.getState().clear();
-          useChat.getState().forgetThreads();
+          forgetChats();
           void usePlugins.getState().sync();
         }
       },
@@ -234,7 +232,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="flex min-h-0 flex-1" data-peek-closes>
+            <div className="relative flex min-h-0 flex-1" data-peek-closes>
               <Panes />
               {stackOpen && !focusMode && (
                 <Suspense fallback={null}>
@@ -248,13 +246,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                   </Suspense>
                 </ViewBoundary>
               )}
-              {chatOpen && !focusMode && (
-                <ViewBoundary place="chat">
-                  <Suspense fallback={null}>
-                    <ChatDock />
-                  </Suspense>
-                </ViewBoundary>
-              )}
+              <Suspense fallback={null}>
+                <ChatHost />
+              </Suspense>
             </div>
           )}
         </main>

@@ -6,6 +6,7 @@
 import type { Binding, ChatBudgets, ChatLimits, RequestOutcome, ThreadSummary } from "../agent-types";
 import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS } from "../agent-types";
 import type { ChatClient } from "../client";
+import { lineWith, saidIn } from "../said-line";
 
 type Agent = Pick<
   ChatClient,
@@ -14,6 +15,7 @@ type Agent = Pick<
   | "dropAttachment"
   | "continueTurn"
   | "threads"
+  | "searchChats"
   | "load"
   | "saveUi"
   | "state"
@@ -82,6 +84,12 @@ export function previewAgent(): Agent {
       return [...saved.entries()]
         .sort((a, b) => b[1].updated - a[1].updated)
         .map(([id, { ui, updated }]): ThreadSummary => ({ id, title: titleOf(ui), updated, status: "idle", provider: "Preview", model: "canned-replies", archived: archived.has(id), bound: ties.get(id) ?? null }));
+    },
+    async searchChats(query) {
+      return [...saved.entries()].flatMap(([id, { ui }]) => {
+        const line = lineWith(saidIn((ui as { messages?: unknown[] } | null)?.messages ?? []), query);
+        return line ? [{ id, snippet: line }] : [];
+      });
     },
     async newThread() {
       return { id: `chat-preview-${Date.now().toString(36)}${++counter}` };

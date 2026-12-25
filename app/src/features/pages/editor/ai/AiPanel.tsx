@@ -22,11 +22,12 @@ import { modelFor } from "../../../chat/prefs";
 import { runInChat } from "../../../chat/run-action";
 import { useChat } from "../../../chat/store";
 import type { ActionRun, AiAction, ExplainScope, WriteAction } from "../../../chat/types";
-import { aiRange, closingAi, type AiOpen, type AiRange } from "./ai";
+import { aiRange, closingAi, LEAVE, type AiOpen, type AiRange } from "./ai";
 import { ActionRow, iconOf } from "./ActionRow";
 import { continueInChat, copyAnswer, pageChip, pageFacts } from "./explain";
 import { cleanAnswer, pageText, placeAnswer, wholePage, type Placing } from "./place";
 import { useAnswer } from "./useAnswer";
+import { useInView } from "./useInView";
 
 interface Props {
   view: EditorView;
@@ -62,6 +63,8 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const answer = useAnswer(open.action === "ask" && !open.slug ? "asking" : "writing");
   const { phase, text, note, error } = answer;
   const input = useRef<HTMLInputElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useInView(card);
   const [chosen] = useState(() => {
     const range = aiRange(view.state);
     return Boolean(range && range.to > range.from);
@@ -154,6 +157,11 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
     onClose();
     view.focus();
   };
+  // Escape in the page's own text (ai.ts).
+  useEffect(() => {
+    open.host.addEventListener(LEAVE, discard);
+    return () => open.host.removeEventListener(LEAVE, discard);
+  });
   const ask = (what: string) => {
     const wanted = what.trim();
     if (wanted) void begin({ kind: "ask", asking: wanted });
@@ -198,7 +206,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const preview = client().kind === "preview";
   const heading = kind === "action" ? (action?.title ?? "AI action") : TITLES[kind];
   return (
-    <div className="kasten-ai" role="dialog" aria-label={heading} onKeyDown={onKey}>
+    <div ref={card} className="kasten-ai" role="dialog" aria-label={heading} onKeyDown={onKey}>
       <div className="kasten-ai-head">
         <Icon name={kind === "action" && action ? iconOf(action) : kind === "explain" ? "bulb" : "sparkle"} className="kasten-ai-mark" />
         {kind === "ask" ? (

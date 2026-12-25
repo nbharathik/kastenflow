@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { forgetChats } from "./forget";
 import { forgetPageThreads, freshThreadOfPage, threadOfPage } from "./panels/page-thread";
 import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
@@ -30,7 +31,8 @@ describe("switching vault", () => {
     const other = useChat.getState().start();
     expect(Object.keys(useChat.getState().threads)).toEqual(expect.arrayContaining([first, other]));
 
-    useChat.getState().forgetThreads();
+    // The way the window says it: it does not load the chat for this.
+    forgetChats();
     const s = useChat.getState();
     expect(s.threads).toEqual({});
     expect(s.order).toEqual([]);

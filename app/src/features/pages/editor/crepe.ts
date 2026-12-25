@@ -15,6 +15,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { annotationPaint } from "../../annotations/paint";
 import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
+import { trackedPlugin } from "./ai/tracked";
 import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
 import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
@@ -185,7 +186,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(annotationPaint)
     .use(findPlugin)
     .use(citePlugin)
-    .use(aiPlugin)
+    .use([aiPlugin, trackedPlugin])
     .use(imageBlock)
     .use(pasteFiles)
     .use(pastePictures)
