@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { ImportButton } from "./ImportButton";
+import { radioTab, walkRadios } from "./grid-keys";
 import { MINE, makeDeck } from "./make-deck";
 import { PurposeRow, PurposeStrip } from "./PurposeRow";
 import { useDecks } from "./store";
@@ -13,7 +14,9 @@ export function NewDeck() {
   const notes = useWorkspace((s) => s.notes);
   const [title, setTitle] = useState("");
   const [project, setProject] = useState(() => useDecks.getState().draftProject ?? "");
-  const [template, setTemplate] = useState("Light");
+  const [picked, setTemplate] = useState("Light");
+  // One of the person's own may go to the Trash while it is picked: the form is back on the first look then, not on a file that is gone.
+  const template = useDecks((s) => (picked.startsWith(MINE) && !s.templates.some(({ path }) => `${MINE}${path}` === picked) ? "Light" : picked));
   const [shape, setShape] = useState("16:9");
   const [examples, setExamples] = useState(true);
   const [purpose, setPurpose] = useState<string | undefined>(undefined);
@@ -82,18 +85,20 @@ export function NewDeck() {
         <TemplateGallery value={template} onPick={setTemplate} size={size} purpose={purpose} />
       </section>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {/* The gallery is longer than most windows: what makes the deck stays in sight under it. */}
+      <div data-corner-bar="" className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-b-xl border-t border-line bg-canvas px-4 py-3">
         {own ? (
           <p className="text-13 text-muted">The slides take the shape of the template.</p>
         ) : (
-          <div role="radiogroup" aria-label="Slide shape" className="flex items-center gap-1">
+          <div role="radiogroup" aria-label="Slide shape" onKeyDown={walkRadios} className="flex items-center gap-1">
             <span className="mr-1 text-12 font-medium text-muted">Shape</span>
-            {shapes.map((choice) => (
+            {shapes.map((choice, index) => (
               <button
                 key={choice.name}
                 type="button"
                 role="radio"
                 aria-checked={choice.name === shape}
+                tabIndex={radioTab(index, shapes.findIndex(({ name }) => name === shape))}
                 onClick={() => setShape(choice.name)}
                 className={`h-8 rounded-lg border px-2.5 text-13 outline-none transition focus-visible:ring-2 focus-visible:ring-accent ${choice.name === shape ? "border-accent bg-accent/10 text-ink" : "border-line text-muted hover:bg-hover hover:text-ink"}`}
               >
@@ -118,12 +123,12 @@ export function NewDeck() {
         <button type="submit" disabled={busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
           Create
         </button>
+        {error && (
+          <p role="alert" className="w-full text-13 text-danger">
+            {error}
+          </p>
+        )}
       </div>
-      {error && (
-        <p role="alert" className="w-full text-13 text-danger">
-          {error}
-        </p>
-      )}
     </form>
   );
 }

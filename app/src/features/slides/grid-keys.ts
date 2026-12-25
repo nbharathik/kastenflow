@@ -1,6 +1,8 @@
 // Arrow keys between the cards of the Slides home. One card is a tab stop at a time (the one last used); the arrows move the focus
 // from card to card, by row and by column in a grid and by row in a list.
 
+import type { KeyboardEvent } from "react";
+
 export type Move = "left" | "right" | "up" | "down" | "first" | "last";
 
 const MOVES: Record<string, Move> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Home: "first", End: "last" };
@@ -27,4 +29,21 @@ export function columnsOf(cards: readonly Element[]): number {
     columns += 1;
   }
   return Math.max(1, columns);
+}
+
+/** The one choice of a radio group that Tab stops at: the one picked, else the first. */
+export const radioTab = (index: number, picked: number): 0 | -1 => (index === Math.max(picked, 0) ? 0 : -1);
+
+/** `onKeyDown` of a radio group: the arrows, Home and End go to another choice by row and column, and pick it, as radios do. */
+export function walkRadios(event: KeyboardEvent<HTMLElement>): void {
+  const target = event.target as HTMLElement;
+  const move = moveOf(event.key);
+  // A box to write a name in may stand among the choices, and keeps its own keys.
+  if (!move || target.getAttribute("role") !== "radio" || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const next = radios[nextIndex(move, radios.indexOf(target), radios.length, columnsOf(radios))];
+  if (!next || next === target) return;
+  next.focus();
+  next.click();
 }

@@ -1,12 +1,13 @@
 import { LayoutThumb } from "@kasten-slides/react";
 import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, slidesLoaded, themeCards } from "@kasten-slides/wasm";
 import type { Deck, ThemeCard } from "@kasten-slides/wasm";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
 import type { DeckInfo } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { DeckThumb } from "./DeckThumb";
+import { radioTab, walkRadios } from "./grid-keys";
 import { MINE } from "./make-deck";
 import { useDecks } from "./store";
 import { type TemplateFile, duplicateTemplate, readTemplate, renameTemplate } from "./templates";
@@ -82,7 +83,7 @@ export function useTemplates(size: { w: number; h: number }, purpose?: string): 
   return state;
 }
 
-const CARD = "rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
+const CARD = "scroll-mb-20 rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
 
 const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
 
@@ -98,11 +99,11 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size, p
   const open = earlier || cards.get(value)?.earlier === true;
   const old = shown.filter(({ card }) => card?.earlier);
   const list = (label: string, items: typeof shown) => (
-    <div role="radiogroup" aria-label={label} className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-      {items.map(({ name, deck, card }) => {
+    <div role="radiogroup" aria-label={label} onKeyDown={walkRadios} className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
+      {items.map(({ name, deck, card }, index) => {
         const on = name === value;
         return (
-          <button key={name} type="button" role="radio" aria-checked={on} aria-label={`${name} template`} onClick={() => onPick(name)} className={`${CARD} ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`}>
+          <button key={name} type="button" role="radio" aria-checked={on} tabIndex={radioTab(index, items.findIndex((item) => item.name === value))} aria-label={`${name} template`} onClick={() => onPick(name)} className={`${CARD} ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`}>
             <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
               <div className="overflow-hidden rounded border border-line shadow-card">
                 <DeckThumb deck={deck} frame="deck" hints={purpose !== undefined} />
@@ -173,7 +174,7 @@ function useTemplateDeck(info: DeckInfo, purpose?: string): { deck: Deck | null;
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 /** One template of the person's own: drawn with its first slide and the layouts it brings, picked with a click, and kept up with the actions under it. */
-function MyTemplate({ info, purpose, on, onPick, failed }: { info: DeckInfo; purpose?: string; on: boolean; onPick(): void; failed(message: string): void }) {
+function MyTemplate({ info, purpose, on, tab, onPick, failed }: { info: DeckInfo; purpose?: string; on: boolean; tab: 0 | -1; onPick(): void; failed(message: string): void }) {
   const { deck, talk } = useTemplateDeck(info, purpose);
   const client = useWorkspace((s) => s.client);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -196,15 +197,19 @@ function MyTemplate({ info, purpose, on, onPick, failed }: { info: DeckInfo; pur
       () => useDecks.getState().load(),
       (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
     );
+  // A key ends the naming by giving the focus back to the card; leaving the box is what settles the name, once.
+  const card = useRef<HTMLButtonElement>(null);
+  const dropped = useRef(false);
   const rename = () => {
-    const title = renaming;
+    const title = dropped.current ? null : renaming;
+    dropped.current = false;
     setRenaming(null);
     if (client && title !== null && title.trim() && title.trim() !== info.title) run(renameTemplate(client, info.path, title));
   };
 
   return (
     <div className={`${CARD} flex flex-col ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`} data-template={info.path}>
-      <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <button ref={card} type="button" role="radio" aria-checked={on} tabIndex={tab} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
           <div className="overflow-hidden rounded border border-line shadow-card">
             <DeckThumb deck={talk ?? deck} frame="deck" hints={talk !== null} />
@@ -235,8 +240,11 @@ function MyTemplate({ info, purpose, on, onPick, failed }: { info: DeckInfo; pur
           onChange={(event) => setRenaming(event.target.value)}
           onBlur={rename}
           onKeyDown={(event) => {
-            if (event.key === "Enter") rename();
-            else if (event.key === "Escape") setRenaming(null);
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            // Not the form's Enter, which makes a deck.
+            event.preventDefault();
+            dropped.current = event.key === "Escape";
+            card.current?.focus();
           }}
           className="mx-1 mb-0.5 mt-1.5 h-7 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
         />
@@ -274,9 +282,9 @@ export const TemplateGallery = memo(function TemplateGallery({ value, onPick, si
         {mine.length === 0 ? (
           <p className="text-13 text-muted">Open a deck and choose File, Save as template to keep its colours, fonts and layouts here, then start new decks from it.</p>
         ) : (
-          <div role="radiogroup" aria-label="My templates" className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-            {mine.map((info) => (
-              <MyTemplate key={info.path} info={info} purpose={purpose} on={value === `${MINE}${info.path}`} onPick={() => onPick(`${MINE}${info.path}`)} failed={setProblem} />
+          <div role="radiogroup" aria-label="My templates" onKeyDown={walkRadios} className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
+            {mine.map((info, index) => (
+              <MyTemplate key={info.path} info={info} purpose={purpose} on={value === `${MINE}${info.path}`} tab={radioTab(index, mine.findIndex(({ path }) => value === `${MINE}${path}`))} onPick={() => onPick(`${MINE}${info.path}`)} failed={setProblem} />
             ))}
           </div>
         )}

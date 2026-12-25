@@ -48,6 +48,20 @@ const shapes = () => within(screen.getByRole("radiogroup", { name: "Slide shape"
 const made = (client: VaultClient) => JSON.parse((client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]![2] as string) as { size: { w: number; h: number }; theme: { name: string }; slides: { layout: string }[] };
 
 describe("the template gallery", () => {
+  it("is one Tab stop, and the arrows pick the next template", async () => {
+    useWorkspace.setState({ client: fakeVault(), notes: [] });
+    render(<NewDeck />);
+    await waitFor(() => expect(templates()).toHaveLength(17));
+    const stops = (cards: HTMLElement[]) => cards.filter((card) => card.tabIndex === 0);
+    expect(stops(shapes())).toHaveLength(1);
+    const [light, dark] = templates();
+    light!.focus();
+    fireEvent.keyDown(light!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(dark);
+    expect(dark!.getAttribute("aria-checked")).toBe("true");
+    expect(stops(templates())).toEqual([dark]);
+  });
+
   it("has a card for every design, each drawn with a title slide and two example slides", async () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     render(<NewDeck />);
