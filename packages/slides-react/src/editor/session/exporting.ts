@@ -12,6 +12,7 @@ import { DEFAULT_PNG, type PngOptions, slidePictures } from "../../export/png.ts
 import { posterPaths } from "../../export/posters.ts";
 import { DEFAULT_PRINT, type PrintOptions, mountPrintLayout, printDeck } from "../../export/print.tsx";
 import { pixelsOf, rasterizeJpeg } from "../../export/raster.ts";
+import { handedOn } from "../../export/stills.ts";
 import { officePictures, svgTwins } from "../../export/svg-twins.ts";
 import { zipStored } from "../../export/zip.ts";
 import type { DeliveredFile } from "../host.ts";
@@ -89,7 +90,11 @@ export class Exports {
       const bytes = await this.read(path);
       if (!bytes) return;
       weigh(bytes.length);
-      found.set(path, bytes);
+      try {
+        found.set(path, handedOn(path, bytes));
+      } catch {
+        // An animation that cannot be read is a grey box in the file, and a warning.
+      }
     }, job);
     await officePictures(found, undefined, job);
     await svgTwins(found, this.read, undefined, job);
