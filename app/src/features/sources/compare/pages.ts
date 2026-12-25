@@ -88,7 +88,9 @@ export function outlineMarkdown(items: readonly { paper: PaperRef; highlights: r
   return items
     .map(({ paper, highlights }) => {
       const body = highlights.length > 0 ? highlights.map((h) => quoteBlock(paper, h)).join("\n") : "No highlights chosen yet.\n";
-      return `## ${label(`${paper.label}: ${paper.title}`)}\n\n${body}`;
+      // A PDF without a reference is named by its title alone.
+      const name = paper.label === paper.title ? paper.title : `${paper.label}: ${paper.title}`;
+      return `## ${label(name)}\n\n${body}`;
     })
     .join("\n");
 }
