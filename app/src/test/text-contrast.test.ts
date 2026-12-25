@@ -118,3 +118,38 @@ describe("text contrast", () => {
     });
   }
 });
+
+describe("marks and tints", () => {
+  const PAGE = readFileSync(join(SRC, "features", "pages", "editor", "styles", "tokens.css"), "utf8");
+  const NAMES = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red", "teal"];
+  /** The page's colours by name, first as light sets them and then as dark does. */
+  const painted = (name: string) => [...PAGE.matchAll(new RegExp(`--notion-${name}: rgb\\((\\d+) (\\d+) (\\d+)`, "g"))].map((m) => `#${m.slice(1, 4).map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`);
+
+  it("lets a tag, a status and coloured text be read on their own tint, in both themes", () => {
+    const short: string[] = [];
+    for (const name of NAMES) {
+      const [text, tint] = [painted(name), painted(`${name}-bg`)];
+      expect(text).toHaveLength(2);
+      for (const i of [0, 1]) {
+        const r = ratio(text[i]!, tint[i]!);
+        if (r < 4.5) short.push(`${name}, ${i ? "dark" : "light"}: ${r.toFixed(2)}`);
+      }
+    }
+    expect(short).toEqual([]);
+  });
+
+  it("draws the edge of a field and the keyboard's ring at 3:1 on every surface", () => {
+    expect(CSS).toContain("--focus-ring: 2px solid var(--color-accent);");
+    const short: string[] = [];
+    for (const [theme, set] of Object.entries(THEMES)) {
+      const accents = ["blue", "violet", "green", "orange", "pink", "graphite"].map((name) => ({ ...set, ...tokens(`:root[data-accent="${name}"]`), ...(theme === "dark" ? tokens(`:root[data-theme="dark"][data-accent="${name}"]`) : {}) }).accent!);
+      for (const surface of ["canvas", "panel", "well", "raised"]) {
+        for (const mark of [set.edge!, ...accents]) {
+          const r = ratio(mark, set[surface]!);
+          if (r < 3) short.push(`${theme}: ${mark} on ${surface}: ${r.toFixed(2)}`);
+        }
+      }
+    }
+    expect(short).toEqual([]);
+  });
+});

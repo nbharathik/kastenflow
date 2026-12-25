@@ -4,7 +4,7 @@
 use super::Kasten;
 use crate::error::Result;
 use crate::history::CommitInfo;
-use crate::index::TaskRow;
+use crate::index::{NoteFilter, TaskFilter, TaskRow};
 use crate::note::{NoteFile, NoteMeta};
 use crate::search::{Backlink, DayMention, Hit};
 
@@ -20,6 +20,12 @@ impl Kasten {
         let mut notes = self.with_index(|index| index.notes())?;
         notes.retain(|note| note.kind != crate::note::AI_ACTION);
         Ok(notes)
+    }
+
+    /// The notes `filter` asks for, found in the index: `list` narrowed
+    /// without every note being read. Templates are not among them.
+    pub fn notes_like(&self, filter: &NoteFilter) -> Result<Vec<NoteMeta>> {
+        self.with_index(|index| index.notes_like(filter))
     }
 
     /// The notes at `paths` that exist, in the order asked: what the app
@@ -84,6 +90,11 @@ impl Kasten {
 
     pub fn tasks(&self) -> Result<Vec<TaskRow>> {
         self.with_index(|index| index.tasks())
+    }
+
+    /// The to-dos `filter` asks for, each with the id of its note.
+    pub fn tasks_like(&self, filter: &TaskFilter) -> Result<Vec<(Option<String>, TaskRow)>> {
+        self.with_index(|index| index.tasks_like(filter))
     }
 
     /// The path of the note titled `title`, if any.

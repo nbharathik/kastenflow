@@ -26,6 +26,7 @@ import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
 import { placeEmbed, startLink } from "./mention";
 import { whenLeft, withoutMark } from "./own-mark";
+import { startSmartPick } from "./smart-pick";
 import { isFixedText } from "./places";
 import { habit, recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
@@ -131,6 +132,12 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   if (action.type === "deck") {
     return (state, _dispatch, view) => {
       if (view) startDeckPick(view, ctx, state.selection.from);
+      return Boolean(view);
+    };
+  }
+  if (action.type === "smart-block") {
+    return (state, _dispatch, view) => {
+      if (view) startSmartPick(view, ctx, state.selection.from);
       return Boolean(view);
     };
   }

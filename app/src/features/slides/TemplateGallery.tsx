@@ -80,9 +80,9 @@ export function useTemplates(size: { w: number; h: number }): Templates {
   return state;
 }
 
-const CARD = "rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none";
+const CARD = "rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
 
-const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none";
+const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
 
 /**
  * The built-in templates to start a deck from, as cards with live thumbnails: the title slide large and two example slides beside
@@ -187,7 +187,7 @@ function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean;
 
   return (
     <div className={`${CARD} flex flex-col ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`} data-template={info.path}>
-      <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
           <div className="overflow-hidden rounded border border-line shadow-card">
             <DeckThumb deck={deck} frame="deck" />
@@ -215,7 +215,7 @@ function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean;
             if (event.key === "Enter") rename();
             else if (event.key === "Escape") setRenaming(null);
           }}
-          className="mx-1 mb-0.5 mt-1.5 h-7 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent/60"
+          className="mx-1 mb-0.5 mt-1.5 h-7 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
         />
       ) : null}
       <div className="mt-auto flex flex-wrap gap-0.5 px-0.5 pt-1" role="group" aria-label={`Actions for ${info.title}`}>

@@ -20,6 +20,10 @@
 .kasten-todo-add:focus-within {
   background: var(--color-hover);
 }
+.kasten-todo-add:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
 .kasten-todo input[type="checkbox"] {
   width: 15px;
   height: 15px;

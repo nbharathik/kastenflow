@@ -49,6 +49,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   template: "tool exists: apply_template, list_templates",
   board: "tool exists: edit_page, create_board; an embed of the board",
   deck: "tool exists: edit_page, create_deck; an embed of the deck",
+  "smart-block": "tool exists: smart_create, edit_page; an embed of the smart page",
   citation: "tool exists: edit_page, list_references; [@key] in the text",
   "smart-page": "tool exists: set_note_meta; layout sections",
   "ask-block": "UI only: asks a model for a block; an outside agent makes one with widget",

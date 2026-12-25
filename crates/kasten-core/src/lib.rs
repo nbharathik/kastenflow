@@ -112,7 +112,9 @@ pub use engine::PersonBatch;
 pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
 pub use engine::tag_props;
+pub use engine::UndonePage;
 pub use engine::{Activity, ActivityIndex};
+pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
     BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,

@@ -4,6 +4,15 @@
 .kasten-smart {
   position: relative;
   width: 100%;
+  border-radius: var(--radius-md);
+  outline: none;
+}
+
+/* The keyboard is in the page: its own document has the focus, so the ring is drawn round the frame here. */
+.kasten-smart[data-keys],
+.kasten-smart:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .kasten-smart[data-fill="true"] {
@@ -13,12 +22,24 @@
   min-height: 0;
 }
 
+.kasten-smart[data-fill="true"][data-keys],
+.kasten-smart[data-fill="true"]:focus-visible {
+  outline-offset: var(--focus-inset);
+}
+
+/* Out of sight until its document has loaded, so it never shows in the wrong colours or half made. */
 .kasten-smart-frame {
   display: block;
   width: 100%;
   border: 0;
   background: var(--color-canvas);
   color-scheme: normal;
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.kasten-smart-frame[data-ready] {
+  opacity: 1;
 }
 
 .kasten-smart[data-fill="true"] .kasten-smart-frame {
@@ -27,22 +48,129 @@
   height: 100%;
 }
 
-/* Waiting is one quiet line; a problem is a plain card with a hairline. */
+/* Waiting is one quiet line, in the room the page will have. */
 .kasten-smart-wait {
   margin: 0;
   padding: 8px 2px;
-  color: var(--color-faint);
+  color: var(--color-muted);
   font-size: var(--text-13);
 }
 
-.kasten-smart-note {
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-panel);
+.kasten-smart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kasten-smart-loading[data-over] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kasten-smart-slow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--color-muted);
   font-size: var(--text-13);
+  pointer-events: auto;
+}
+
+/* Why the page is not there, and the button that helps. */
+.kasten-smart-state,
+.kasten-smart-note {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+}
+
+.kasten-smart-state {
+  display: flex;
+  max-width: 640px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.kasten-smart-state[data-compact] {
+  max-width: none;
+  min-height: 48px;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.kasten-smart-state p {
+  margin: 0;
+}
+
+.kasten-smart-state-line strong {
+  font-weight: 600;
+}
+
+.kasten-smart-state[data-compact] > .kasten-smart-state-line {
+  flex: 1 1 200px;
+}
+
+.kasten-smart-state-error {
+  max-width: 100%;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.kasten-smart-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kasten-smart > .kasten-smart-state {
+  margin: 0;
+}
+
+.kasten-smart[data-fill="true"] > .kasten-smart-state,
+.kasten-smart-page > .kasten-smart-state {
+  margin: 24px auto;
+}
+
+/* The count of errors lies across the lower edge of the page, at its right, so that it moves nothing as it comes and covers next to nothing. */
+.kasten-smart > .kasten-smart-errors {
+  position: absolute;
+  z-index: 1;
+  right: 4px;
+  bottom: -14px;
+  left: 4px;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  margin: 0;
+  pointer-events: none;
+}
+
+.kasten-smart > .kasten-smart-errors > * {
+  pointer-events: auto;
+}
+
+.kasten-smart > .kasten-smart-errors > .ui-btn {
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-ring-strong);
+}
+
+.kasten-smart[data-fill="true"] > .kasten-smart-errors {
+  bottom: 8px;
+  right: 8px;
+}
+
+/* A page that is not running has no room to lie over. */
+.kasten-smart > .kasten-smart-state + .kasten-smart-errors {
+  position: static;
+  margin-top: 4px;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .kasten-smart-errors {
@@ -116,6 +244,26 @@
   padding: 8px 16px 12px;
 }
 
+/* In the pane the row over it is the pane's own, and the page fills the rest. */
+.ui-frame.kasten-smart-page {
+  gap: 0;
+  padding: 0;
+}
+
+.ui-frame.kasten-smart-page > .ui-frame-head {
+  margin: 0;
+  padding: 0 16px;
+}
+
+.ui-frame.kasten-smart-page > .kasten-smart-history,
+.ui-frame.kasten-smart-page > .kasten-author {
+  padding: 8px 16px 12px;
+}
+
+.kasten-smart-page > .kasten-smart-loading {
+  flex: 1;
+}
+
 .kasten-smart-bar {
   display: flex;
   align-items: center;
@@ -143,14 +291,82 @@
 }
 
 .kasten-smart-block {
+  position: relative;
+  isolation: isolate;
   margin: 4px 0;
 }
 
-.kasten-smart-paused {
+/* A frame in a process of its own keeps the pointer to itself. This edge round it, as wide as the block's
+   margin, is where the window learns that the pointer goes in, and it counts as over the block until it comes out. */
+.kasten-smart-block::before {
+  position: absolute;
+  z-index: -1;
+  inset: -4px;
+  content: "";
+}
+
+/* Shown in another page it is that page's own content: no card, no head, as tall as it is. */
+.kasten-page-editor .kasten-embed:has(> .kasten-embed-body > .kasten-smart-embed-body) {
+  position: relative;
+  overflow: visible;
+  border: 0;
+  box-shadow: none;
+  cursor: default;
+
+  &.ProseMirror-selectednode::after {
+    position: absolute;
+    border: 2px solid var(--notion-selection);
+    border-radius: inherit;
+    content: "";
+    inset: -2px;
+    pointer-events: none;
+  }
+
+  & > .kasten-embed-head {
+    display: none;
+  }
+
+  & > .kasten-embed-body {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    font-size: inherit;
+  }
+}
+
+/* Over the block's top right corner, not over the page in it. It reaches into the block by a little, so the pointer can go there. */
+.kasten-smart-tools {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% - 4px);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-ring-strong);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.kasten-smart-block:hover > .kasten-smart-tools,
+.kasten-smart-block:focus-within > .kasten-smart-tools,
+.kasten-smart-tools[data-held],
+.kasten-smart-tools:has([aria-expanded="true"]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .kasten-smart-tools {
+    position: static;
+    width: fit-content;
+    margin: 0 0 4px auto;
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .kasten-smart-full {
@@ -169,52 +385,13 @@
   margin: 0;
 }
 
-.kasten-smart-off {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 8px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-panel);
-  color: var(--color-muted);
-  font-size: var(--text-13);
-}
-
-.kasten-smart-allow {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-panel);
-  font-size: var(--text-13);
-}
-
-.kasten-smart-allow p {
-  margin: 0;
-}
-
-.kasten-smart-allow-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.kasten-smart-allow.is-compact {
-  padding: 8px 12px;
-}
-
 .kasten-smart-allow-note,
 .kasten-smart-warning {
   color: var(--color-muted);
 }
 
 .kasten-smart-allow-problem {
-  color: var(--color-ink);
+  color: var(--color-danger);
 }
 
 .kasten-smart-options {
@@ -229,98 +406,4 @@
 
 .kasten-smart-warning {
   margin: 4px 0 0;
-}
-
-.kasten-smart-history {
-  display: grid;
-  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-  font-size: var(--text-13);
-}
-
-@media (max-width: 720px) {
-  .kasten-smart-history {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.kasten-smart-versions {
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-
-.kasten-smart-versions button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-ink);
-  text-align: left;
-}
-
-.kasten-smart-versions button:hover,
-.kasten-smart-versions button[aria-current="true"] {
-  background: var(--color-raised);
-}
-
-.kasten-smart-version-when {
-  color: var(--color-muted);
-  font-size: var(--text-12);
-}
-
-.kasten-smart-version {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  overflow: auto;
-}
-
-.kasten-smart-version-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.kasten-smart-version-head .ui-btn {
-  margin-left: auto;
-}
-
-.kasten-smart-file {
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  overflow: auto;
-  max-height: 20rem;
-}
-
-.kasten-smart-file-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--color-line-strong);
-  background: var(--color-raised);
-  font-size: var(--text-12);
-}
-
-.kasten-smart-file-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-family: var(--font-mono, monospace);
-  text-overflow: ellipsis;
-}
-
-.kasten-smart-file-status {
-  color: var(--color-muted);
 }
