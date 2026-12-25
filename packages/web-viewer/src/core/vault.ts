@@ -1,7 +1,7 @@
 // The vault as lists a person walks through: projects with their pages, the
 // library, the inbox, the journal by day, tags, and other folders.
 
-import { addDays, dayOf, daysBetween } from "./dates";
+import { addDays, dayOf, dayOfStamp, daysBetween } from "./dates";
 import type { NoteTask } from "./extract";
 import { byName, type FileInfo } from "./files";
 import { changedAt, isArchived, journalDay, type NoteInfo } from "./note";
@@ -217,8 +217,8 @@ export class Vault {
       if (note.kind === "chat") continue;
       if (note.tags.includes("task")) {
         const finished = /^done$/i.test(String(note.props.status ?? ""));
-        const due = String(note.props.due ?? "").slice(0, 10);
-        if (finished === done) out.push({ key: note.path, path: note.path, title: this.placeOf(note), text: note.title, done, ...(/^\d{4}-\d\d-\d\d$/.test(due) ? { due } : {}) });
+        const due = dayOfStamp(String(note.props.due ?? ""));
+        if (finished === done) out.push({ key: note.path, path: note.path, title: this.placeOf(note), text: note.title, done, ...(due ? { due } : {}) });
       }
       for (const task of note.tasks) if (task.done === done && task.text) out.push(rowOf(note, task));
     }

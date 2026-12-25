@@ -141,7 +141,7 @@ function Waiting() {
         : sending === "token"
           ? "GitHub no longer accepts your token. Paste a new one in Settings."
           : sending === "missing"
-            ? "GitHub does not find the branch. Look at it in Settings."
+            ? "GitHub does not find your notes. Look under Connection in Settings."
             : sending === "wait"
               ? "GitHub asks to wait a while. They are sent later."
               : sending && sending !== "now"
