@@ -22,7 +22,6 @@ import {
   WATCH_DEBOUNCE_MS,
   bridgeError,
   isWriteCall,
-  requestIdOf,
   type BridgeAnswer,
   type BridgeError,
   type BridgeEvent,
@@ -31,6 +30,7 @@ import {
   type SettingValues,
   type SmartTheme,
 } from "../../lib/vault/smart-types";
+import { requestIdOf } from "../../lib/vault/smart-parse";
 import { asBridgeError, type SmartBackend } from "./backend";
 import { checkMessage, type VaultCall } from "./schema";
 
