@@ -127,6 +127,26 @@ fn restores_the_whole_vault_as_a_new_commit() {
 }
 
 #[test]
+fn a_whole_vault_restore_leaves_what_waits_in_review() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let start = k.log(None, 1).unwrap()[0].id.clone();
+    let dir = root.join(".kasten/proposals");
+    fs::create_dir_all(dir.join("archive")).unwrap();
+    fs::write(dir.join("one.json"), "{\"id\": \"one\"}\n").unwrap();
+    fs::write(dir.join("archive/two.json"), "{\"id\": \"two\"}\n").unwrap();
+    fs::write(root.join("inbox/made-later.md"), "Later.\n").unwrap();
+    k.commit_external().unwrap();
+
+    k.restore_vault(&Actor::Human, &start, NOW).unwrap();
+    assert!(!root.join("inbox/made-later.md").exists());
+    assert!(dir.join("one.json").is_file());
+    assert!(dir.join("archive/two.json").is_file());
+}
+
+#[test]
 fn a_whole_vault_restore_keeps_the_settings_as_they_are_now() {
     use kasten_core::config_keys::{AgentMode, AgentsConfig};
     let t = dev_vault();

@@ -1,11 +1,12 @@
 // What a deck can be saved as and the choices of each kind, remembered from one time to the next on this computer: how a slide with
 // steps goes to PowerPoint is asked once, and is there the next time.
 
-import type { ExportOptions, Slide } from "@kasten-slides/wasm";
+import type { Deck, Element, ExportOptions, Slide } from "@kasten-slides/wasm";
 
 import type { AnimationsAs } from "../../export/animation-pictures.ts";
 import type { PngOptions, PngScale } from "../../export/png.ts";
 import type { PrintOptions } from "../../export/print.tsx";
+import { cropFrame } from "../../render/crop.ts";
 import type { EditorUi } from "../ui-state.ts";
 import type { IconName } from "../ui/icons.ts";
 
@@ -19,9 +20,9 @@ export interface ExportChoices {
   kind: ExportKind;
   pdf: { steps: PrintOptions["steps"] };
   handout: { sheet: Sheets };
-  pptx: { scope: PngOptions["scope"]; steps: NonNullable<ExportOptions["steps"]>; notes: boolean; animations: AnimationsAs; includeHidden: boolean };
+  pptx: { scope: PngOptions["scope"]; steps: NonNullable<ExportOptions["steps"]>; notes: boolean; animations: AnimationsAs; includeHidden: boolean; cutCropped: boolean };
   png: { scope: PngOptions["scope"]; scale: PngScale; steps: PngOptions["steps"] };
-  html: { notes: boolean; voice: boolean };
+  html: { notes: boolean; voice: boolean; cutCropped: boolean };
   print: { sheet: Sheets | "slide"; steps: PrintOptions["steps"] };
 }
 
@@ -39,9 +40,9 @@ const FIRST: ExportChoices = {
   kind: "pdf",
   pdf: { steps: "final" },
   handout: { sheet: "notes" },
-  pptx: { scope: "all", steps: "animate", notes: true, animations: "still", includeHidden: false },
+  pptx: { scope: "all", steps: "animate", notes: true, animations: "still", includeHidden: false, cutCropped: true },
   png: { scope: "all", scale: 2, steps: "final" },
-  html: { notes: false, voice: true },
+  html: { notes: false, voice: true, cutCropped: true },
   print: { sheet: "slide", steps: "final" },
 };
 
@@ -62,8 +63,8 @@ export function readChoices(): ExportChoices {
     kind: oneOf(kept.kind, KINDS.map(({ kind }) => kind), FIRST.kind),
     pdf: { steps: oneOf(kept.pdf?.["steps"], steps, FIRST.pdf.steps) },
     handout: { sheet: oneOf(kept.handout?.["sheet"], ["notes", "2", "3", "6"] as const, FIRST.handout.sheet) },
-    // Hidden slides in a file that is handed on are asked for each time, as the notes of a web page are.
-    pptx: { scope: FIRST.pptx.scope, steps: oneOf(kept.pptx?.["steps"], ["animate", "expand", "final"] as const, FIRST.pptx.steps), notes: kept.pptx?.["notes"] !== false, animations: oneOf(kept.pptx?.["animations"], ["still", "steps", "film"] as const, FIRST.pptx.animations), includeHidden: false },
+    // Hidden slides and the cropped parts of pictures in a file that is handed on are asked for each time, as the notes of a web page are.
+    pptx: { scope: FIRST.pptx.scope, steps: oneOf(kept.pptx?.["steps"], ["animate", "expand", "final"] as const, FIRST.pptx.steps), notes: kept.pptx?.["notes"] !== false, animations: oneOf(kept.pptx?.["animations"], ["still", "steps", "film"] as const, FIRST.pptx.animations), includeHidden: false, cutCropped: true },
     png: { scope: FIRST.png.scope, scale: oneOf(kept.png?.["scale"], [1, 2, 4] as const, FIRST.png.scale), steps: oneOf(kept.png?.["steps"], steps, FIRST.png.steps) },
     // Notes in a page that is handed on are asked for each time: a choice of last month would give them away unseen.
     html: { ...FIRST.html },
@@ -82,6 +83,12 @@ export function keepChoices(choices: ExportChoices): void {
 
 /** Whether a slide stays out of a PowerPoint file unless it is asked for: PowerPoint has no backup slides, so there they are hidden ones. */
 export const isAway = (slide: Slide): boolean => slide.hidden === true || slide.backup === true;
+
+/** Whether a picture of the deck is cropped. */
+export function hasCropped(deck: Deck): boolean {
+  const cropped = (elements: readonly Element[]): boolean => elements.some((element) => (element.type === "group" ? cropped(element.children) : element.type === "image" && cropFrame(element.crop) !== null));
+  return cropped([...deck.slides, ...(deck.theme.layouts ?? [])].flatMap((one) => one.elements ?? [])) || cropped(deck.theme.master ?? []);
+}
 
 /** The pages of a handout or a printout, as the maker of pages asks for them. */
 export function pagesFor(sheet: Sheets | "slide", steps: PrintOptions["steps"] = "final"): PrintOptions {

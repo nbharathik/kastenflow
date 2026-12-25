@@ -4,6 +4,7 @@
 //! writes vault content.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use serde::Serialize;
 
@@ -19,10 +20,35 @@ pub struct VaultPath {
     pub exists: bool,
 }
 
+/// The folder the app was started in, noted before the app leaves it.
+static STARTED_IN: OnceLock<PathBuf> = OnceLock::new();
+
+/// Notes the folder the app was started in and, on Windows, goes on in its
+/// own folder: there a library looked for by its bare name is also looked for
+/// in the current folder, which may be anybody's.
+pub fn leave_start_folder() {
+    if let Ok(here) = std::env::current_dir() {
+        let _ = STARTED_IN.set(here);
+    }
+    if cfg!(windows)
+        && let Ok(exe) = std::env::current_exe()
+        && let Some(own) = exe.parent()
+    {
+        let _ = std::env::set_current_dir(own);
+    }
+}
+
+fn started_in() -> Option<PathBuf> {
+    STARTED_IN
+        .get()
+        .cloned()
+        .or_else(|| std::env::current_dir().ok())
+}
+
 /// Reads `KASTEN_VAULT`, if set.
 pub fn from_env() -> Option<VaultPath> {
     let raw = std::env::var_os("KASTEN_VAULT")?;
-    let cwd = std::env::current_dir().ok()?;
+    let cwd = started_in()?;
     Some(resolve(Path::new(&raw), &cwd, dev_repo_root()))
 }
 

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::paths::Place;
-use super::{Verdict, check_call, check_call_in, weigh};
+use super::{Verdict, check_call, check_call_in, check_call_in_copy, weigh};
 
 /// A folder with a vault in it (`Vault`, with a `notes` folder) and another folder beside it.
 struct Folder(PathBuf);
@@ -140,6 +140,25 @@ fn writing_onto_the_vaults_files_is_refused() {
             "dd if=/dev/zero of=notes/a.md",
             "curl -o notes/page.html https://example.org",
             "ln -s BESIDE/x.md notes/x.md",
+            "for f in notes/*.md; do sed -i 's/a/b/' \"$f\"; done",
+            "for f in *.md; do echo x > \"$f\"; done",
+            "for f in *.md; do cp BESIDE/x \"$f\"; done",
+            "for f in *.md; do echo x | tee \"$f\"; done",
+            "mv -t BESIDE .git",
+            "mv --target-directory=BESIDE notes/a.md",
+            "curl -sSLo notes/a.md https://example.org",
+            "wget -qO notes/a.md https://example.org",
+            "sort -onotes/a.md notes/a.md",
+            "rsync -t BESIDE/x notes/",
+            "patch -p1 < BESIDE/x.patch",
+            "tar xzf BESIDE/x.tgz",
+            "tar -xf BESIDE/x.tar -C notes",
+            "unzip BESIDE/x.zip",
+            "gio trash notes/a.md",
+            "ruby -i -pe 'x' notes/a.md",
+            "bash <<< 'rm notes/a.md'",
+            "echo 'rm notes/a.md' | sh",
+            "cat <<EOF | bash\nrm notes/a.md\nEOF",
             "apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: notes/a.md\n@@\n-a\n+b\n*** End Patch\nEOF",
         ],
         true,
@@ -172,6 +191,11 @@ fn rewriting_history_is_refused() {
         "git reflog expire --all",
         "/usr/bin/git reset",
         "bash -c 'git reset --hard'",
+        "GIT_DIR=VAULT/.git git reset --hard",
+        "cd BESIDE && GIT_DIR=VAULT/.git git reset --hard",
+        "cd BESIDE && env GIT_DIR=VAULT/.git git reset",
+        "cd BESIDE && export GIT_DIR=VAULT/.git; git reset",
+        "git -c alias.x='reset --hard' x",
     ];
     all("Bash", &commands, true);
     all("PowerShell", &["git reset --hard", "& git clean -fd"], true);
@@ -219,6 +243,17 @@ fn what_reads_or_works_elsewhere_passes() {
             "rsync -a ./ host:backup/",
             "curl -o - https://example.org",
             "curl -s https://example.org | sort",
+            "curl -sSLo BESIDE/x https://example.org",
+            "curl -H 'X-foo: o' https://example.org",
+            "tar czf BESIDE/x.tgz notes",
+            "tar tf BESIDE/x.tgz",
+            "tar -xf BESIDE/x.tar -C BESIDE",
+            "unzip -l BESIDE/x.zip",
+            "unzip BESIDE/x.zip -d BESIDE",
+            "patch --dry-run -p1 < BESIDE/x.patch",
+            "perl -MList::Util -ne print notes/a.md",
+            "echo 'rm notes/a.md' | cat",
+            "GIT_DIR=BESIDE/.git git log",
             "git log --oneline -5",
             "git diff HEAD~1 -- notes/a.md",
             "git status",
@@ -270,6 +305,14 @@ fn powershell_and_the_old_prompt() {
             "cmd /c del /q notes",
             "cmd.exe /c \"echo x > notes/a.md\"",
             "Set-Content notes/a.md @'\nx\n'@",
+            "Get-ChildItem | ForEach-Object { Set-Content $_ 'x' }",
+            "foreach ($f in dir) { Set-Content -Path $f -Value x }",
+            "Expand-Archive BESIDE/x.zip -DestinationPath notes",
+            "Expand-Archive BESIDE/x.zip",
+            "robocopy BESIDE VAULT /MIR",
+            "iex 'Remove-Item notes/a.md'",
+            "'Remove-Item notes/a.md' | iex",
+            "powershell -EncodedCommand cgBtACAAbgBvAHQAZQBzAC8AYQAuAG0AZAA=",
         ],
         true,
     );
@@ -286,6 +329,8 @@ fn powershell_and_the_old_prompt() {
             "Set-Content -Path BESIDE/x -Value notes/a.md",
             "Write-Output @'\nRemove-Item notes/a.md\n'@",
             "Write-Output 'it''s; rm notes'",
+            "Expand-Archive BESIDE/x.zip BESIDE/out",
+            "robocopy VAULT BESIDE /MIR",
             "cmd /c dir",
             "git status",
             "kasten tool list_notes",
@@ -385,7 +430,14 @@ fn capitals_count_only_where_the_system_says_so() {
     let folder = Folder::new();
     let path = folder.vault().to_string_lossy().replace("Vault", "VAULT") + "/notes/a.md";
     let call = json!({ "tool_name": "Edit", "tool_input": { "file_path": path } }).to_string();
-    let says = |fold| denied(&weigh(&Place::new(&folder.vault(), fold), &call, false));
+    let says = |fold| {
+        denied(&weigh(
+            &Place::new(&folder.vault(), fold),
+            &folder.vault(),
+            &call,
+            false,
+        ))
+    };
     assert!(says(true));
     if cfg!(target_os = "linux") {
         assert!(!says(false));
@@ -430,5 +482,38 @@ fn the_reason_says_what_to_do_instead() {
             panic!("{command} passed");
         };
         assert!(why.contains(instead), "{why}");
+    }
+}
+
+#[test]
+fn an_agent_in_a_copy_does_not_reach_the_vault_by_its_whole_path() {
+    let folder = Folder::new();
+    let copy = folder.0.join("beside");
+    let says = |command: &str| {
+        let call = json!({
+            "cwd": copy,
+            "tool_name": "Bash",
+            "tool_input": { "command": folder.fill(command) },
+        });
+        denied(&check_call_in_copy(
+            &copy,
+            &folder.vault(),
+            &call.to_string(),
+        ))
+    };
+    for command in [
+        "rm VAULT/notes/a.md",
+        "echo x > VAULT/n.md",
+        "git reset",
+        "git -C VAULT reset",
+    ] {
+        assert!(says(command), "{command}");
+    }
+    for command in [
+        "rm notes/a.md",
+        "echo x > $KASTEN_VAULT/n.md",
+        "cat VAULT/notes/a.md",
+    ] {
+        assert!(!says(command), "{command}");
     }
 }

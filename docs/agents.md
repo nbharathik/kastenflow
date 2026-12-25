@@ -440,11 +440,17 @@ them before the first is written, and nothing is written until you agree.
   in other folders are notes like any other. Agents cannot change the two through
   KastenFlow.
 
-Claude Code also asks KastenFlow before each step it takes (`kasten agent-check`). A
-command that would delete, overwrite or edit a file of the vault, or rewrite its
-history, is not run, and the agent is told what to use instead. This catches honest
-mistakes, not an agent that sets out to get past it; History is what lets you take
-anything back.
+Claude Code also asks KastenFlow before each step it takes (`kasten agent-check`). The
+usual commands that delete, overwrite or edit a file of the vault, or rewrite its
+history, are not run, and the agent is told what to use instead. This catches slips. It
+does not know every way to change a file, and it does not hold an agent that sets out to
+get past it: what gets through is seen by the watch, and History lets you take it back.
+
+**A vault can bring programs of its own.** Hooks, servers and helpers in its `.claude`,
+`.codex` or `.mcp.json` run with your rights as soon as an agent starts. KastenFlow names
+them with the whole command before the first start, and asks again when one is added or
+anything else in those files changes. If a setting switches all hooks off, Claude Code
+does not start, since nothing would be checked.
 
 In an agent's hands the `kasten` command only reads, captures to the inbox as that agent
 and runs the agents' tools (`kasten tool`). Undoing, restoring, accepting a proposal,

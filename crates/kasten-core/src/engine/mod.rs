@@ -760,7 +760,7 @@ impl Kasten {
                     for path in &change.paths {
                         state.edits.insert(path.clone(), now);
                     }
-                    state.last_edit = Some(now);
+                    state.edited(now);
                     state.typed = Some(now);
                     drop(state);
                     self.keep_pending();
@@ -788,7 +788,7 @@ impl Kasten {
                             for path in &change.paths {
                                 state.edits.insert(path.clone(), now);
                             }
-                            state.last_edit = Some(now);
+                            state.edited(now);
                             return Err(err);
                         }
                     };

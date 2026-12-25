@@ -34,7 +34,7 @@ fn an_agent_gets_its_session_and_no_secret() {
     let worker = Worker {
         client: "codex",
         session: "s-1",
-        safe: false,
+        copy_of: None,
     };
     let env = read(build(
         vars(&FULL),
@@ -61,7 +61,7 @@ fn an_agent_on_a_copy_is_told_so() {
     let worker = Worker {
         client: "claude-code",
         session: "s-2",
-        safe: true,
+        copy_of: Some(Path::new("/vault")),
     };
     let env = read(build(vars(&FULL), Path::new("/copy"), &[], Some(&worker)));
     assert_eq!(

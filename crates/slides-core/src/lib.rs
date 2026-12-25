@@ -21,6 +21,7 @@ pub mod ops;
 pub mod outline;
 pub mod page;
 pub mod parts;
+pub mod photo;
 pub mod resize;
 pub mod resolve;
 pub mod table_fit;

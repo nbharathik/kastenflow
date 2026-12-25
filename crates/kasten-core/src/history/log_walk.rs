@@ -59,11 +59,11 @@ pub(super) fn is_about(repo: &Repository, commit: &Commit, path: Option<&str>) -
 }
 
 /// Whether a commit is listed for the file followed, which is then where it
-/// was before the commit: a moved deck goes on at its earlier place.
+/// was before the commit: a moved deck or a renamed page goes on at its earlier place.
 fn is_next(repo: &Repository, commit: &git2::Commit, file: &mut Option<Follow>) -> Result<bool> {
     let listed = is_about(repo, commit, file.as_ref().map(|file| file.path.as_str()))?;
     if let Some(file) = file.as_mut().filter(|_| listed) {
-        file.step(commit)?;
+        file.step(repo, commit)?;
     }
     Ok(listed)
 }
@@ -98,7 +98,7 @@ pub(super) fn walk_log(
         {
             out.push(info(&commit));
             if let (Some(file), Some(parent)) = (&mut file, &parent) {
-                file.step(&commit)?;
+                file.step(repo, &commit)?;
                 // Moved by this entry: it goes on at its earlier place.
                 if at.as_ref() != Some(&file.path) {
                     before = Some(place(repo, &parent.tree()?, &file.path, None));
@@ -150,7 +150,7 @@ pub(super) fn walk_around(
         }
         if let Some(file) = &mut file {
             // Where a list is lost, the file is looked for where it was last known.
-            let _ = file.step(&commit);
+            let _ = file.step(repo, &commit);
         }
         out.push(info(&commit));
     }

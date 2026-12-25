@@ -184,7 +184,7 @@ export function withSaves(client: VaultClient): VaultClient {
         if (first) notesOf(answer).forEach(takeIn);
         if (name === "nameBlock") takeIn((answer as { note: NoteFile }).note);
         if (TEXT_MOVED.has(name)) takeInMoved(answer as MovedBlocks | MergedNotes);
-        tellOtherWindows(pathsOf(args, answer));
+        tellOtherWindows(pathsOf(args, answer), MOVED.has(name) ? movesOf(args[0] as string, answer) : undefined);
         return answer;
       } finally {
         written();

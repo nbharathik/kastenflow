@@ -5,11 +5,14 @@
 mod block;
 mod claude;
 mod codex;
+mod foreign;
 mod rules;
 
 use serde::Serialize;
 
 use block::{Block, bom};
+pub use foreign::{Foreign, ForeignSettings};
+pub(crate) use foreign::{PLACES, foreign};
 
 pub(crate) const SETTINGS: &str = ".claude/settings.json";
 pub(crate) const CONFIG: &str = ".codex/config.toml";

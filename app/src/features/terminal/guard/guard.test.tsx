@@ -210,6 +210,20 @@ describe("the question before the first agent", () => {
     expect(await openAgree()).toBe(true);
   });
 
+  it("names what the vault itself starts, and says yes to just that", async () => {
+    app = guardDemo({ starts: [{ path: ".mcp.json", setting: "mcpServers.a", text: "npx -y thing" }] });
+    const seen: unknown[] = [];
+    const agree = app.agree;
+    app.agree = async (mark) => (seen.push(mark), agree(mark));
+    setTerminalBackend(app as unknown as TerminalBackend);
+    const answer = openAgree();
+    const list = await screen.findByRole("list", { name: "This vault also starts these programs" });
+    expect(list.textContent).toContain("npx -y thing");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await answer).toBe(true);
+    expect(seen).toEqual(["mark"]);
+  });
+
   it("writes nothing on Not now", async () => {
     const answer = openAgree();
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));

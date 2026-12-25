@@ -91,10 +91,6 @@ impl Place {
         }
     }
 
-    pub(super) fn root(&self) -> &Path {
-        &self.given
-    }
-
     /// `path`, as written by a tool working in `cwd`.
     pub(super) fn join(&self, cwd: &Path, path: &str) -> PathBuf {
         cwd.join(native(path))

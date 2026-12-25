@@ -10,7 +10,6 @@ use kasten_core::publish::{ItemPage, PublishSource};
 
 use super::contract::{PublishSend, SiteFile};
 use super::html::{self, About};
-use super::pictures;
 
 /// The largest file that goes out.
 pub const MOST_FILE: usize = 10 * 1024 * 1024;
@@ -278,7 +277,7 @@ fn picture(
     read: &dyn Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<Vec<u8>, String> {
     let bytes = bytes_of(file, read)?;
-    let (kind, bytes) = pictures::clean(&bytes)
+    let (kind, bytes) = slides_core::photo::clean(&bytes)
         .map_err(|why| format!("The picture {} cannot go out: {why}", name_of(file)))?;
     let ext = file.path.rsplit('.').next().unwrap_or_default();
     if !kind.fits(ext) {
