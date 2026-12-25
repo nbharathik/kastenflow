@@ -217,7 +217,7 @@
   text-align: left;
   white-space: normal;
   transform-origin: top left;
-  animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+  animation: kasten-pop-in var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-set-pop[data-state="closing"] {

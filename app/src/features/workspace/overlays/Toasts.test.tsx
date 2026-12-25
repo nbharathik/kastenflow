@@ -27,9 +27,9 @@ describe("Toasts", () => {
     act(() => vi.advanceTimersByTime(TOAST_MS.plain * 3));
     expect(texts()).toEqual(["Saved a copy"]);
     fireEvent.pointerLeave(card);
-    act(() => vi.advanceTimersByTime(TOAST_MS.plain));
-    expect(card.classList.contains("is-leaving")).toBe(true);
-    act(() => vi.advanceTimersByTime(TOAST_MS.leave));
+    act(() => vi.advanceTimersByTime(TOAST_MS.plain - 1));
+    expect(texts()).toEqual(["Saved a copy"]);
+    act(() => vi.advanceTimersByTime(1));
     expect(texts()).toEqual([]);
   });
 

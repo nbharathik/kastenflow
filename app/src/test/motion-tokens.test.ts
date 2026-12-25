@@ -172,7 +172,6 @@ describe("motion tokens", () => {
   it("gives every overlay and menu class an enter rule and an exit rule", () => {
     const sheets = STYLES.map((path) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
     const closing = sheets.flatMap((text) => [...text.matchAll(/([^{};]+)\{/g)].map((m) => m[1]!.trim())).filter((selector) => selector.includes('[data-state="closing"]'));
-    const toastLeaves = sheets.some((text) => /\.kasten-toast\s*\{[\s\S]*&\.is-leaving/.test(text));
 
     const surfaces = new Set(entrances().flatMap((e) => e.classes.filter((c) => SURFACE.test(c))));
     // The classes known to be surfaces are really found, so the scan is not blind.
@@ -182,7 +181,6 @@ describe("motion tokens", () => {
     const names = (name: string) => closing.some((selector) => new RegExp(`\\.${name}(?![\\w-])`).test(selector));
     const missing = [...surfaces].filter((name) => {
       if (IN_OVERLAY.has(name) || name in NO_EXIT_YET) return false;
-      if (name === "kasten-toast") return !toastLeaves;
       return !names(name);
     });
     expect(missing).toEqual([]);
