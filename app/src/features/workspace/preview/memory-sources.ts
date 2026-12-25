@@ -62,8 +62,8 @@ export class MemorySources extends MemoryAgents {
   protected readonly pdfs = new Map<string, Uint8Array>();
   protected readonly samples = new Map<string, () => Promise<Uint8Array>>();
 
-  constructor(seed: Record<string, string>, storage?: PreviewStorage, now: () => number = Date.now) {
-    super(seed, storage, now);
+  constructor(seed: Record<string, string>, storage?: PreviewStorage, now: () => number = Date.now, times?: Readonly<Record<string, number>>) {
+    super(seed, storage, now, times);
     // The sample sidecars, for a preview saved before it had any.
     this.data.sidecars ??= Object.fromEntries(Object.entries(seed).filter(([path]) => path.endsWith(".highlights.json")));
   }

@@ -35,6 +35,13 @@ describe("what puts a project's state back", () => {
     expect(previousState({ status: "done" }, { status: "Paused" })).toEqual({ status: "Done" });
   });
 
+  it("puts a pause back with its day and its reason", () => {
+    const paused = { status: "Paused", paused_until: "2026-11-20", paused_for: "under review" };
+    expect(previousState(paused, { status: "Active" })).toEqual({ status: "Paused", pausedUntil: "2026-11-20", pausedFor: "under review" });
+    expect(previousState({ status: "Paused" }, { pausedUntil: "2026-11-20" })).toEqual({ pausedUntil: null });
+    expect(previousState({}, { status: "Paused", pausedUntil: "2026-11-20" })).toEqual({ status: null });
+  });
+
   it("does the same for the health", () => {
     expect(previousState({}, { health: "At risk" })).toEqual({ health: null });
     expect(previousState({ health: "blocked" }, { health: null })).toEqual({ health: "Blocked" });

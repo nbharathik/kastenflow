@@ -66,6 +66,8 @@ export interface ListOptions {
   onFilter?(): void;
   /** Folds or opens a group. */
   onFold?(group: string, folded: boolean): void;
+  /** Enter on a group's header, where the group has a page of its own; false when it has none, and the header folds. */
+  onOpenGroup?(group: string, event: OpenEvent): boolean;
   /** For a tree, whose rows hold rows: what → (`right`) and ← do on a row or a header. The row to go to, or null when it folded, unfolded or did nothing. */
   onSide?(id: string, right: boolean): string | null;
   /** What the letters, Del and Ctrl+K do. Only the keys of the actions given here are taken. */
@@ -228,7 +230,7 @@ export class ListKeys {
   }
 
   open(id: string, event: OpenEvent): void {
-    if (this.shape.heads.has(id)) return this.fold(id);
+    if (this.shape.heads.has(id)) return void (this.options.onOpenGroup?.(id, event) || this.fold(id));
     this.set(goTo(this.state, this.shape, id));
     this.options.onOpen?.(id, event);
   }

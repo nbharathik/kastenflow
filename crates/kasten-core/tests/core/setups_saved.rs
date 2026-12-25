@@ -149,10 +149,18 @@ fn a_project_is_saved_as_a_setup_in_one_commit_and_listed_after_the_built_in_one
     let ids: Vec<&str> = all.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["research", "writing", "presentation", "saved:study-kit"]
+        [
+            "research",
+            "writing",
+            "presentation",
+            "course",
+            "experiment",
+            "trip",
+            "saved:study-kit"
+        ]
     );
     assert!(all[..3].iter().all(|s| !s.saved));
-    let mine = &all[3];
+    let mine = &all[6];
     assert!(mine.saved);
     assert_eq!(mine.name, "Study kit");
     assert_eq!(

@@ -22,6 +22,11 @@ describe("the project calls", () => {
     expect(sent.change).toEqual({ status: "Paused", health: null });
   });
 
+  it("send how a project stands with its day", async () => {
+    await tauriProjects.projectStanding("projects/a/_project.md", { state: "Stuck", text: "No venue" }, "2026-10-07");
+    expect(invoke).toHaveBeenCalledWith("project_standing", { path: "projects/a/_project.md", standing: { state: "Stuck", text: "No venue" }, today: "2026-10-07" });
+  });
+
   it("ask for summaries by the person's day, today unless one is given", async () => {
     await tauriProjects.projectSummaries("2026-10-06");
     expect(invoke).toHaveBeenLastCalledWith("project_summaries", { today: "2026-10-06" });

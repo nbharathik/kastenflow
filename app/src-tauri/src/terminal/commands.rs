@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kasten_core::guard::{GuardFile, GuardFileState, GuardSession};
+use kasten_core::guard::{Foreign, GuardFile, GuardFileState, GuardSession};
 use kasten_core::{Instant, Kasten};
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -41,6 +41,9 @@ pub struct TerminalInfo {
     history: bool,
     left_out: usize,
     protect_url: Option<String>,
+    /// What the vault itself starts for agents, and a mark of it for the yes.
+    starts: Vec<Foreign>,
+    mark: String,
 }
 
 /// A terminal that was started.
@@ -103,10 +106,13 @@ pub fn terminal_info(app: AppHandle, vault: State<'_, OpenVault>) -> Result<Term
         .collect();
     let history = kasten.has_history();
     let files = standing(&vault.run(Kasten::guard_files)?);
+    let foreign = kasten.guard_foreign();
+    let mark = agree::mark(&foreign.all);
     Ok(TerminalInfo {
         agents,
         // Without the files no agent starts, so whoever took them out is shown them, and asked, again.
-        agreed: files != GuardFileState::Missing && agree::agreed(&settings, &folder(&kasten)),
+        agreed: files != GuardFileState::Missing
+            && agree::agreed(&settings, &folder(&kasten), &mark),
         files,
         history,
         left_out: if history {
@@ -115,6 +121,8 @@ pub fn terminal_info(app: AppHandle, vault: State<'_, OpenVault>) -> Result<Term
             0
         },
         protect_url: protect_url(settings.confirmed_remote(&folder(&kasten))),
+        starts: foreign.starts,
+        mark,
     })
 }
 
@@ -124,19 +132,36 @@ pub fn terminal_guard_preview(vault: State<'_, OpenVault>) -> Result<Vec<GuardFi
 }
 
 /// The person read what the files say and lets agents work in this vault.
+/// `seen` is the mark of what the vault starts itself, as they were shown it.
+/// Without it the files are written, and what they were not shown is asked about at the next start.
 #[tauri::command(async)]
-pub fn terminal_agree(app: AppHandle, vault: State<'_, OpenVault>) -> Result<(), String> {
+pub fn terminal_agree(
+    app: AppHandle,
+    vault: State<'_, OpenVault>,
+    seen: Option<String>,
+) -> Result<(), String> {
     crate::plugins::require(&app, PLUGIN)?;
     let kasten = vault.require()?;
+    let now = || agree::mark(&kasten.guard_foreign().all);
+    let before = now();
+    if seen.as_ref().is_some_and(|seen| *seen != before) {
+        return Err(
+            "What this vault starts for agents has just changed. Close this and look at it again"
+                .to_owned(),
+        );
+    }
     vault.run(|k| k.write_guard_files(Instant::now()))?;
-    agree::set(&config_dir(&app)?, &folder(&kasten), true)
+    if seen.is_none() && !before.is_empty() {
+        return Ok(());
+    }
+    agree::set(&config_dir(&app)?, &folder(&kasten), Some(&now()))
 }
 
 /// Takes the files out again, and the yes with them: the next agent asks first.
 #[tauri::command(async)]
 pub fn terminal_guard_remove(app: AppHandle, vault: State<'_, OpenVault>) -> Result<(), String> {
     let kasten = vault.require()?;
-    agree::set(&config_dir(&app)?, &folder(&kasten), false)?;
+    agree::set(&config_dir(&app)?, &folder(&kasten), None)?;
     vault.run(|k| k.remove_guard_files(Instant::now()))?;
     Ok(())
 }
@@ -171,6 +196,16 @@ pub(super) fn may_start(kasten: &Kasten, agreed: bool) -> Result<(), String> {
     }
 }
 
+/// Claude Code asks KastenFlow's check through a hook: with hooks switched off in the vault, nothing would be checked.
+pub(super) fn check_is_on(kind: Kind, off_in: Option<&str>) -> Result<(), String> {
+    match off_in {
+        Some(path) if kind == Kind::ClaudeCode => Err(format!(
+            "“disableAllHooks” in {path} switches KastenFlow's check off, so Claude Code does not start. Take that line out first"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The folder for a new copy of the vault, among the app's own data.
 fn copy_folder(app: &AppHandle) -> Result<PathBuf, String> {
     let name = format!("{}-{}", Instant::now().millis, std::process::id());
@@ -188,10 +223,8 @@ fn begin(
         return Ok(None);
     }
     let copy = safe.then(|| copy_folder(app)).transpose()?;
-    // An agent in a copy does not reach the vault's own history.
-    if copy.is_none() {
-        shelter(&data_dir(app)?, kasten);
-    }
+    // An agent in a copy can still reach the vault's own history by its whole path.
+    shelter(&data_dir(app)?, kasten);
     crate::crash::caught(|| {
         kasten
             .guard_start(kind.client(), copy.as_deref(), Instant::now())
@@ -216,8 +249,13 @@ pub fn terminal_open(
     // A shell is the person's own: nothing is asked of it, and it works on the vault itself.
     let safe = safe && kind.is_agent();
     if kind.is_agent() {
-        let agreed = agree::agreed(&AppSettings::load(&config), &folder(&kasten));
-        crate::crash::caught(|| may_start(&kasten, agreed))?;
+        crate::crash::caught(|| {
+            let foreign = kasten.guard_foreign();
+            let mark = agree::mark(&foreign.all);
+            let agreed = agree::agreed(&AppSettings::load(&config), &folder(&kasten), &mark);
+            may_start(&kasten, agreed)?;
+            check_is_on(kind, foreign.check_off.as_deref())
+        })?;
     }
     let saved = AllPrefs::load(&config).claude_code.command;
     let mut folders = programs::folders(&Places::from_env(), kasten.root());
@@ -241,7 +279,7 @@ pub fn terminal_open(
     let worker = worker.map(|session| env::Worker {
         client: kind.client(),
         session,
-        safe,
+        copy_of: safe.then(|| kasten.root()),
     });
     let spec = Spec {
         program: program.path,

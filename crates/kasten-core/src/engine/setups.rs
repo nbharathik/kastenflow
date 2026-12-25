@@ -1,5 +1,5 @@
-//! Project setups: a way of starting a project (Research, Writing,
-//! Presentation) as a few pages, a whiteboard and sometimes a deck, added to a
+//! Project setups: a way of starting a project (Research, Paper,
+//! Talk, Course, Experiment, Trip) as a few pages, a whiteboard and sometimes a deck, added to a
 //! new project or to one that exists. Each setup is a folder in
 //! `defaults/setups/` laid out as it lands in the project's folder, with a
 //! `setup.json` (icon, name, summary, the page to open, the properties the
@@ -45,7 +45,7 @@ macro_rules! setup {
 }
 
 /// In the order they are offered; each one's files sorted by path.
-pub(super) const SETUPS: [Setup; 3] = [
+pub(super) const SETUPS: [Setup; 6] = [
     setup!("research":
         "boards/literature-map.canvas", "pages/literature-review.md",
         "pages/research-questions.md", "vault/tags/experiment.yaml", "vault/tags/reading.yaml",
@@ -56,6 +56,11 @@ pub(super) const SETUPS: [Setup; 3] = [
     setup!("presentation":
         "boards/storyboard.canvas", "decks/talk.deck", "pages/talk-notes.md",
     ),
+    setup!("course": "pages/assignments.md", "pages/course-plan.md", "pages/questions.md"),
+    setup!("experiment":
+        "pages/log.md", "pages/protocol.md", "pages/results.md", "vault/tags/experiment.yaml",
+    ),
+    setup!("trip": "pages/bookings.md", "pages/days.md", "pages/packing-list.md"),
 ];
 
 /// Where a file of a setup goes outside the project's folder.

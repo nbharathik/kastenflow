@@ -4,14 +4,17 @@
 
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
+import { howFromPage } from "../../features/workspace/open-how";
 import { usePeek } from "../../features/peek/store";
 import { useWorkspace } from "../../features/workspace/store";
 import { getReady } from "../../features/workspace/page/get-ready";
 import { noteAt } from "../../features/workspace/tree";
 import type { ListGroup } from "../../ui/list-core";
 import { useListKeys, type ListKeys } from "../../ui/useListKeys";
+import { openView } from "../NavRow";
 import { foldRow, foldSection, newNear, openRow, pathOfRow, startRename, stepRow } from "./open-row";
 import type { SideRow, SideSection } from "./rows";
+import { SECTION_VIEW } from "./sections";
 
 /** Rows that say something and do nothing. */
 const SILENT = new Set(["none", "naming"]);
@@ -83,6 +86,11 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
       if (!byKey && keys.state.picked.size > 0 && row.kind === "note") return keys.pick(id);
       if (row.kind === "more") brought.current = { section: row.section, at: tree.section(id)!.rows.findIndex((r) => r.id === id) };
       openRow(row, event);
+    },
+    onOpenGroup: (head, event) => {
+      const to = SECTION_VIEW[tree.section(head)!.id];
+      if (to) openView(to.view, howFromPage(event));
+      return to !== undefined;
     },
     onFold: (head, folded) => foldSection(tree.section(head)!.id, folded),
     onSide: (id, right) => {

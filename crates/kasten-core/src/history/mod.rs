@@ -77,7 +77,7 @@ pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
 pub(crate) use shelter::{bring_back, is_gone, take_the_place};
-pub(crate) use span::{SpanChange, SpanCommit};
+pub(crate) use span::{LINK_FOLLOWING_OPS, SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 

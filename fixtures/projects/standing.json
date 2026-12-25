@@ -1,0 +1,42 @@
+{
+  "about": "How a project stands, on its page: what is read as the newest line under Updates, and what the page is after a line is added. The core and the browser preview are both held to these.",
+  "read": [
+    { "why": "no heading", "body": "# Plan\n\n- 2026-10-01 On track: no\n", "standing": null },
+    { "why": "the heading alone", "body": "## Updates\n", "standing": null },
+    { "why": "newest first", "body": "## Updates\n\n- 2026-10-07 At risk: The venue is late\n- 2026-10-01 On track: All booked\n", "standing": { "state": "At risk", "text": "The venue is late", "day": "2026-10-07" } },
+    { "why": "added at the bottom by hand, any case, any level", "body": "### updates\n* 2026-10-01 on track: All booked\n* 2026-10-07 stuck: No venue\n", "standing": { "state": "Stuck", "text": "No venue", "day": "2026-10-07" } },
+    { "why": "two of one day: the first", "body": "## Updates\n\n- 2026-10-07 Stuck: Later\n- 2026-10-07 On track: Earlier\n", "standing": { "state": "Stuck", "text": "Later", "day": "2026-10-07" } },
+    { "why": "by hand without a state", "body": "## Updates\n\n- 2026-10-07 Sent the paper: at last\n", "standing": { "state": null, "text": "Sent the paper: at last", "day": "2026-10-07" } },
+    { "why": "by hand with a colon after the day", "body": "## Updates\n\n- 2026-10-07: Sent the paper\n", "standing": { "state": null, "text": "Sent the paper", "day": "2026-10-07" } },
+    { "why": "by hand without a day or a state", "body": "## Updates\n\n- Sent the paper\n", "standing": { "state": null, "text": "Sent the paper", "day": null } },
+    { "why": "a line with a day goes before one without", "body": "## Updates\n\n- Sent the paper\n- 2026-10-01 On track: Yes\n", "standing": { "state": "On track", "text": "Yes", "day": "2026-10-01" } },
+    { "why": "a day without a bullet, among words", "body": "## Updates\n\nWhat happened.\n\n2026-10-07 At risk: Late\n", "standing": { "state": "At risk", "text": "Late", "day": "2026-10-07" } },
+    { "why": "a state is more than the first words", "body": "## Updates\n\n- 2026-10-07 On track again\n", "standing": { "state": null, "text": "On track again", "day": "2026-10-07" } },
+    { "why": "a state alone", "body": "## Updates\n\n- 2026-10-07 On track\n", "standing": { "state": "On track", "text": "", "day": "2026-10-07" } },
+    { "why": "no real day", "body": "## Updates\n\n- 2026-02-30 On track: No\n", "standing": { "state": null, "text": "2026-02-30 On track: No", "day": null } },
+    { "why": "to-dos and lines inside others are no updates", "body": "## Updates\n\n- [ ] 2026-10-09 Call\n- 2026-10-07 On track: Yes\n  - 2026-10-08 Stuck: no\n", "standing": { "state": "On track", "text": "Yes", "day": "2026-10-07" } },
+    { "why": "the section ends at the next heading of its level", "body": "## Updates\n\n### 2025\n\n- 2025-10-07 On track: Yes\n\n## Log\n\n- 2026-10-07 Stuck: no\n", "standing": { "state": "On track", "text": "Yes", "day": "2025-10-07" } },
+    { "why": "a heading and a line in code", "body": "```\n## Updates\n- 2026-10-09 Stuck: no\n```\n\n## Updates\n\n```\n- 2026-10-08 Stuck: no\n```\n- 2026-10-07 On track: Yes\n", "standing": { "state": "On track", "text": "Yes", "day": "2026-10-07" } },
+    { "why": "Windows line ends", "body": "## Updates\r\n\r\n- 2026-10-07 On track: Yes\r\n", "standing": { "state": "On track", "text": "Yes", "day": "2026-10-07" } }
+  ],
+  "add": [
+    { "why": "an empty page", "body": "", "state": "On track", "text": "All booked", "after": "## Updates\n\n- 2026-10-08 On track: All booked\n" },
+    { "why": "no heading: made at the end", "body": "# Plan\n\nWords.\n", "state": "At risk", "text": "Late", "after": "# Plan\n\nWords.\n\n## Updates\n\n- 2026-10-08 At risk: Late\n" },
+    { "why": "no heading and no last line end", "body": "Words.", "state": "Stuck", "text": "No venue", "after": "Words.\n\n## Updates\n\n- 2026-10-08 Stuck: No venue\n" },
+    { "why": "blank lines at the end stay", "body": "Words.\n\n", "state": "Stuck", "text": "No venue", "after": "Words.\n\n## Updates\n\n- 2026-10-08 Stuck: No venue\n" },
+    { "why": "newest first, words between stay", "body": "## Updates\n\nHow it goes.\n\n- 2026-10-01 On track: Yes\n\n## Log\n\nx\n", "state": "Stuck", "text": "No venue", "after": "## Updates\n\nHow it goes.\n\n- 2026-10-08 Stuck: No venue\n- 2026-10-01 On track: Yes\n\n## Log\n\nx\n" },
+    { "why": "words under the heading and no update", "body": "## Updates\nHow it goes.\n", "state": "Stuck", "text": "No venue", "after": "## Updates\n\n- 2026-10-08 Stuck: No venue\n\nHow it goes.\n" },
+    { "why": "the heading alone, before another", "body": "## Updates\n\n## Log\n", "state": "Stuck", "text": "No venue", "after": "## Updates\n\n- 2026-10-08 Stuck: No venue\n\n## Log\n" },
+    { "why": "the heading ends the page", "body": "Words.\n\n## Updates", "state": "Stuck", "text": "No venue", "after": "Words.\n\n## Updates\n\n- 2026-10-08 Stuck: No venue\n" },
+    { "why": "a line without a bullet is not joined", "body": "## Updates\n\n2026-10-01 On track: Yes\n", "state": "Stuck", "text": "No venue", "after": "## Updates\n\n- 2026-10-08 Stuck: No venue\n\n2026-10-01 On track: Yes\n" },
+    { "why": "above a smaller heading", "body": "## Updates\n\n### 2025\n\n- 2025-10-01 On track: Yes\n", "state": "Stuck", "text": "No venue", "after": "## Updates\n\n- 2026-10-08 Stuck: No venue\n\n### 2025\n\n- 2025-10-01 On track: Yes\n" },
+    { "why": "a heading in code is no heading", "body": "```md\n## Updates\n```\n", "state": "Stuck", "text": "No venue", "after": "```md\n## Updates\n```\n\n## Updates\n\n- 2026-10-08 Stuck: No venue\n" },
+    { "why": "Windows line ends", "body": "## Updates\r\n\r\n- 2026-10-01 On track: Yes\r\n", "state": "Stuck", "text": "No venue", "after": "## Updates\r\n\r\n- 2026-10-08 Stuck: No venue\r\n- 2026-10-01 On track: Yes\r\n" },
+    { "why": "one line, whatever was typed", "body": "", "state": "on track", "text": "  All\r\n\n# booked\t\u202enow\u0007 ", "after": "## Updates\n\n- 2026-10-08 On track: All # booked now\n" }
+  ],
+  "refused": [
+    { "why": "no sentence", "body": "", "state": "On track", "text": " \n " },
+    { "why": "another word", "body": "", "state": "Blocked", "text": "No venue" },
+    { "why": "a code block never closed", "body": "```\nx\n", "state": "On track", "text": "Yes" }
+  ]
+}

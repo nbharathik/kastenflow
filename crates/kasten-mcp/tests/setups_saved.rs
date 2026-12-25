@@ -181,11 +181,19 @@ fn the_setups_on_offer_are_listed_with_the_ones_the_user_saved() {
     let ids: Vec<&str> = rows.iter().filter_map(|r| r["id"].as_str()).collect();
     assert_eq!(
         ids,
-        ["research", "writing", "presentation", "saved:study-kit"]
+        [
+            "research",
+            "writing",
+            "presentation",
+            "course",
+            "experiment",
+            "trip",
+            "saved:study-kit"
+        ]
     );
-    assert_eq!(rows[3]["saved"], true);
-    assert_eq!(rows[3]["name"], "Study kit");
-    assert_eq!(rows[3]["tags"], json!(["paper"]));
+    assert_eq!(rows[6]["saved"], true);
+    assert_eq!(rows[6]["name"], "Study kit");
+    assert_eq!(rows[6]["tags"], json!(["paper"]));
 }
 
 #[test]

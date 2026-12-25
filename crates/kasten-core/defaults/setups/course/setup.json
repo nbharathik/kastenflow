@@ -1,0 +1,7 @@
+{
+  "icon": "🎓",
+  "name": "Course",
+  "summary": "A plan of the weeks, the assignments as to-dos, and a page for what to ask.",
+  "home": "pages/course-plan.md",
+  "props": {"status": "Active"}
+}

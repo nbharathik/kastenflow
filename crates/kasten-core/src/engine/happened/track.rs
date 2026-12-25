@@ -7,20 +7,7 @@ use git2::Oid;
 
 use super::ticks::{Todos, ticked};
 use crate::error::Result;
-use crate::history::{CommitInfo, History, SpanChange, SpanCommit};
-
-/// Ops that rewrite the links in other pages along with what they are about:
-/// a page they only touched was not worked on.
-const FOLLOWED: [&str; 8] = [
-    "rename_note",
-    "rename_tag",
-    "rename_diagram",
-    "move_note",
-    "move_diagram",
-    "nest_note",
-    "convert_note",
-    "trash_note",
-];
+use crate::history::{CommitInfo, History, LINK_FOLLOWING_OPS, SpanChange, SpanCommit};
 
 /// Ops that bring files in whole, to-dos done long ago among them.
 const BROUGHT: [&str; 7] = [
@@ -144,7 +131,7 @@ impl<'a> Tracks<'a> {
         if op == "propose" {
             return Ok(());
         }
-        let follows = FOLLOWED.contains(&op)
+        let follows = LINK_FOLLOWING_OPS.contains(&op)
             && commit
                 .changes
                 .iter()
