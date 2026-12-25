@@ -8,7 +8,8 @@ import { expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../../..");
 const sheets = ["app/src", "packages/slides-react/src"].flatMap((dir) =>
   readdirSync(join(ROOT, dir), { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".css"))
+    // The styles written into an exported web page (`export/html-*.css`) are never in the app's window.
+    .filter((name) => name.endsWith(".css") && !/[\\/]html-[\w-]+\.css$/.test(name))
     .map((name) => ({ file: relative(ROOT, join(ROOT, dir, name)), css: readFileSync(join(ROOT, dir, name), "utf8").replace(/\/\*[\s\S]*?\*\//g, "") })),
 );
 const having = (rule: RegExp) => sheets.flatMap(({ file, css }) => (css.match(rule) ?? []).map((hit) => `${file}: ${hit}`));

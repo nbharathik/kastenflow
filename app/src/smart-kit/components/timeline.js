@@ -8,7 +8,9 @@
   const kit = root.kit;
   const h = kit.h;
   const D = kit.dates;
-  const TRACK_PX = 640; // an assumed width, only used to keep labels from overlapping
+  const TRACK_PX = 640; // the track's width until it can be measured, to keep labels from overlapping
+  const SIDE_PX = 192; // the lane names and the room at the right (kit-visual.css)
+  const LABEL_PX = 224; // a longer title is cut there
   const PAD_DAYS = 3;
   const MIN_SPAN = 14;
   const ROW_REM = 2;
@@ -82,15 +84,21 @@
     return out;
   }
 
+  /** The room a title needs, in pixels. */
+  const labelPx = (it) => Math.min(LABEL_PX, it.title.length * 6.5 + 24);
+  const barPx = (it, b, px) => Math.max(0.01, fraction(it.end, b) - fraction(it.start, b)) * px;
+  /** A bar too short for its title has the title beside it. */
+  const isShort = (it, b, px) => it.range && barPx(it, b, px) < labelPx(it);
+
   /** Give each item of one lane a row so labels do not overlap. Returns the number of rows. */
-  function pack(items, b) {
+  function pack(items, b, px) {
     const ends = [];
     items
       .slice()
       .sort((p, q) => D.compareDates(p.start, q.start))
       .forEach((it) => {
         const left = fraction(it.start, b) * 100;
-        const label = ((it.title.length * 6.5 + 24) / TRACK_PX) * 100;
+        const label = ((labelPx(it) + (isShort(it, b, px) ? barPx(it, b, px) : 0)) / px) * 100;
         const right = Math.max(fraction(it.end, b) * 100, left + label);
         let row = ends.findIndex((e) => e < left - 0.5);
         if (row < 0) row = ends.length;
@@ -113,9 +121,11 @@
     if (it.id && bridge) bridge.open(it.id).catch(() => {});
   }
 
-  function item(it, b, today, opts) {
+  function item(it, b, px, today, opts) {
     const f = fraction(it.start, b);
     const style = { "--x": f.toFixed(4), "--row": String(it.row) };
+    const short = isShort(it, b, px);
+    if (short) style["--bar"] = Math.max(6, barPx(it, b, px)).toFixed(0) + "px";
     if (it.range) style["--w"] = Math.max(0.01, fraction(it.end, b) - f).toFixed(4);
     const past = today && D.compareDates(it.end, today) < 0;
     const text = h("span.kit-tl-text", {}, it.title);
@@ -124,12 +134,12 @@
     const inner = clickable
       ? h("button.kit-tl-btn", { type: "button", "data-roving": "", "aria-label": describe(it, opts), onClick: () => open(it, opts) }, mark, text)
       : h("span.kit-tl-btn", {}, mark, text);
-    return h("li.kit-tl-item", { key: it.index, style, "data-kind": it.range ? "range" : "point", "data-state": it.announced ? "announced" : "est", "data-when": past ? "past" : "later", "aria-label": clickable ? null : describe(it, opts) }, inner);
+    return h("li.kit-tl-item", { key: it.index, style, "data-kind": it.range ? "range" : "point", "data-short": short ? "" : null, "data-state": it.announced ? "announced" : "est", "data-when": past ? "past" : "later", "aria-label": clickable ? null : describe(it, opts) }, inner);
   }
 
   kit.defineComponent("timeline", {
     tick: 3600000,
-    view(data, options) {
+    view(data, options, api) {
       const { items, skipped } = normalise(data);
       if (!items.length) return kit.emptyView(options.empty || "No dated items yet.");
       const now = typeof options.now === "function" ? options.now() : options.now;
@@ -140,9 +150,11 @@
       items.forEach((it) => {
         if (!names.includes(it.lane)) names.push(it.lane);
       });
+      api._width = api.el.clientWidth;
+      const px = api._width > SIDE_PX + 100 ? api._width - SIDE_PX : TRACK_PX;
       const lanes = names.map((name) => {
         const mine = items.filter((it) => it.lane === name);
-        return { name, mine, rows: mine.length ? pack(mine, b) : 1 };
+        return { name, mine, rows: mine.length ? pack(mine, b, px) : 1 };
       });
       const showToday = opts.today !== false && D.compareDates(today, b.lo) >= 0 && D.compareDates(today, b.hi) <= 0;
       return h(
@@ -154,7 +166,7 @@
             "div.kit-tl-lane",
             { key: "lane-" + lane.name, role: "group", "aria-label": lane.name ? "Lane " + lane.name : "Events" },
             h("span.kit-tl-name", {}, lane.name),
-            h("ul.kit-tl-track", { role: "list", style: { "--rows": String(lane.rows), "--row-h": ROW_REM + "rem" } }, lane.mine.map((it) => item(it, b, today, opts))),
+            h("ul.kit-tl-track", { role: "list", style: { "--rows": String(lane.rows), "--row-h": ROW_REM + "rem" } }, lane.mine.map((it) => item(it, b, px, today, opts))),
           ),
         ),
         showToday ? h("div.kit-tl-today", { role: "img", "aria-label": "Today, " + D.formatDate(today, opts), style: { "--x": fraction(today, b).toFixed(4) } }, h("span", {}, "Today")) : null,
@@ -164,8 +176,10 @@
     after(el, opts, api) {
       if (api._roving) api._roving.refresh();
       else api._roving = kit.keys.roving(el, { orientation: "both" });
+      kit.onWidth(api);
     },
     teardown(api) {
+      if (api._sizes) api._sizes.disconnect();
       if (api._roving) api._roving.destroy();
     },
   });

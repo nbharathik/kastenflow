@@ -33,9 +33,9 @@ pub struct SetNoteMetaArgs {
     pub note: String,
     /// What to change: `icon` (an emoji or icon name), `cover` (a picture's
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
-    /// or full), `text` (small, normal, large or xl), `layout` (sections, or
-    /// talk: its slides stand beside it) or `slides-theme` (the look of a
-    /// talk's slides: a built-in theme's name or a template deck's path).
+    /// or full), `text` (small, normal, large or xl), `layout` (sections or
+    /// talk) or `slides-theme` (a built-in theme's name or a template deck's
+    /// path).
     pub key: String,
     /// The new value; null or left out takes the setting off the page.
     pub value: Option<String>,
@@ -356,9 +356,9 @@ pub struct BoardEditArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct RenameBoardArgs {
-    /// The whiteboard: its title or vault path (`.canvas`).
+    /// Its title or vault path.
     pub board: String,
-    /// The new title. Its file, and the links, embeds and cards that name it, follow.
+    /// The new title. Links, embeds and cards that name it follow.
     pub title: String,
 }
 
@@ -366,9 +366,9 @@ pub struct RenameBoardArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MoveBoardArgs {
-    /// The whiteboard: its title or vault path (`.canvas`).
+    /// Its title or vault path.
     pub board: String,
-    /// The project's folder name under projects/; left out moves it to the library.
+    /// The project's folder name; left out: the library.
     pub project: Option<String>,
 }
 
@@ -376,7 +376,7 @@ pub struct MoveBoardArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DuplicateBoardArgs {
-    /// The whiteboard: its title or vault path (`.canvas`).
+    /// Its title or vault path.
     pub board: String,
 }
 
@@ -384,7 +384,7 @@ pub struct DuplicateBoardArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct RenameDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// The new title. Links and embeds that name it follow.
     pub title: String,
@@ -394,9 +394,9 @@ pub struct RenameDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MoveDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
-    /// The project's folder name under projects/; left out moves it to the library.
+    /// The project's folder name; left out: the library.
     pub project: Option<String>,
 }
 
@@ -404,7 +404,7 @@ pub struct MoveDiagramArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DuplicateDiagramArgs {
-    /// The diagram: its title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
 }
 

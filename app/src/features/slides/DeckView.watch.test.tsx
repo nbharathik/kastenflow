@@ -31,6 +31,7 @@ vi.mock("./events", async (original) => ({
     return () => void watchers.delete(listener);
   },
   onAssetFiles: () => () => {},
+  assetFilesChanged: () => {},
   assetVersion: () => 0,
 }));
 

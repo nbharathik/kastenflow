@@ -292,7 +292,7 @@ pub(super) fn place_code_picture(
         place_args["alt"] = json!("A picture drawn by code");
     }
     let block = serde_json::to_value(&kept.generator).map_err(|e| invalid(e.to_string()))?;
-    let mut out = place::place_image_with(agent, store, &place_args, Some(&block))?;
+    let mut out = place::place_image_with(agent, store, &place_args, &[("generator", block)])?;
     tell(&mut out, &kept);
     Ok(out)
 }

@@ -121,6 +121,35 @@ fn offers_no_tool_that_deletes_or_rewrites_history() {
 }
 
 #[test]
+fn one_captured_line_is_read_and_a_longer_text_is_kept() {
+    let v = vault();
+    let mut c = Client::start(&v.0, "claude-code");
+    let mut captured = |markdown: &str, tags: serde_json::Value| {
+        let told = c
+            .call("capture", json!({"markdown": markdown, "tags": tags}))
+            .unwrap();
+        assert_eq!(told["status"], json!("done"), "{told}");
+        let path = told["result"]["path"].as_str().unwrap().to_owned();
+        let text = std::fs::read_to_string(v.0.join(&path)).unwrap();
+        (path, text)
+    };
+    // A project it names stays words: an agent's captures go to the inbox.
+    let (path, text) = captured(
+        "Call Ana @2030-12-25 2pm >photo-organiser #work",
+        json!(["phone"]),
+    );
+    assert_eq!(path, "inbox/call-ana-photo-organiser.md");
+    assert!(text.contains("phone") && text.contains("work"), "{text}");
+    assert!(
+        text.ends_with("---\n- [ ] Call Ana @2030-12-25 14:00 >photo-organiser #work\n"),
+        "{text}"
+    );
+    let (_, text) = captured("Call Ben @2030-12-25 2pm\n[] and Eve", json!([]));
+    assert!(text.ends_with("---\n[] and Eve\n"), "{text}");
+    assert!(text.contains("title: Call Ben @2030-12-25 2pm"), "{text}");
+}
+
+#[test]
 fn an_agent_captures_edits_a_section_and_reads_back() {
     let v = vault();
     let mut c = Client::start(&v.0, "claude-code");
