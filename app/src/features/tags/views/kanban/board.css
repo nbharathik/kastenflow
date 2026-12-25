@@ -18,8 +18,6 @@
   }
   .kasten-kanban[data-carrying] {
     cursor: grabbing;
-    user-select: none;
-    -webkit-user-select: none;
   }
 
   .kasten-kanban-board {

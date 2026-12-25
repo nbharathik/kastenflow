@@ -50,8 +50,6 @@
 
   &[data-carrying] {
     cursor: grabbing;
-    user-select: none;
-    -webkit-user-select: none;
   }
 }
 
