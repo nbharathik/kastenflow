@@ -40,23 +40,31 @@ interface FindState {
 /** Stands for an inline node that is not text, so no match spans it. */
 const OBJECT = "￼";
 
-const WORD_BEFORE = /[\p{L}\p{N}_]$/u;
+const WORD_BEFORE = /[\p{L}\p{N}\p{M}_]$/u;
 const WORD_AFTER = /^[\p{L}\p{N}_]/u;
+/** An accent written as a character of its own belongs to the letter before it: `cafe` is not in `café`. */
+const ACCENT = /^\p{M}/u;
+
+/** `text` in lower case and as long as it was: a letter whose lower case is longer (`İ`) stays. */
+function lowered(text: string): string {
+  const lower = text.toLowerCase();
+  if (lower.length === text.length) return lower;
+  return Array.from(text, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c)).join("");
+}
 
 /** Where `query` occurs in `doc`, in the order it stands; only in the blocks between `from` and `to` when given. */
 export function findMatches(doc: Node, query: string, options: Partial<FindOptions> = {}, from = 0, to = doc.content.size): Match[] {
   const { matchCase = false, wholeWord = false } = options;
-  const needle = matchCase ? query : query.toLowerCase();
+  const needle = matchCase ? query : lowered(query);
   if (!needle) return [];
   const found: Match[] = [];
   /** Where the needle stands in `text`, as [start, end) pairs. */
   const occurrences = (text: string): [number, number][] => {
-    const hay = matchCase ? text : text.toLowerCase();
-    // Lower-casing can change a string's length; then positions are unsure.
-    if (hay.length !== text.length) return [];
+    const hay = matchCase ? text : lowered(text);
     const out: [number, number][] = [];
     for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + needle.length)) {
       const end = i + needle.length;
+      if (ACCENT.test(text.slice(end, end + 2))) continue;
       if (wholeWord && (WORD_BEFORE.test(text.slice(Math.max(0, i - 2), i)) || WORD_AFTER.test(text.slice(end, end + 2)))) continue;
       out.push([i, end]);
     }
@@ -250,13 +258,20 @@ export function step(view: EditorView, by: 1 | -1): void {
   show(view, view.state.tr.setMeta(key, { index: next }));
 }
 
+/** Puts `text` in the place of `match` with the look of its first letter: the whole text of a link stays a link, code stays code. */
+function put(tr: Transaction, match: Match, text: string): void {
+  if (!text) return void tr.delete(match.from, match.to);
+  const marks = tr.doc.nodeAt(match.from)?.marks ?? [];
+  tr.replaceWith(match.from, match.to, tr.doc.type.schema.text(text, marks));
+}
+
 /** Replaces the current match and moves to the next after it. */
 export function replaceCurrent(view: EditorView, text: string): void {
   const { query, options, matches, index } = findState(view.state);
   const match = matches[index];
-  if (!match) return;
+  if (!match || !view.editable) return;
   const tr = view.state.tr;
-  tr.insertText(text, match.from, match.to);
+  put(tr, match, text);
   // The next match after the new text, which may itself hold the query.
   const found = findMatches(tr.doc, query, options);
   const after = found.findIndex((m) => m.from >= match.from + text.length);
@@ -266,10 +281,10 @@ export function replaceCurrent(view: EditorView, text: string): void {
 /** Replaces every match, in one step Mod+Z undoes. Returns how many. */
 export function replaceAll(view: EditorView, text: string): number {
   const { matches } = findState(view.state);
-  if (matches.length === 0) return 0;
+  if (matches.length === 0 || !view.editable) return 0;
   const tr = view.state.tr;
   // Last first, so the places still to do are where they were.
-  for (const match of [...matches].reverse()) tr.insertText(text, match.from, match.to);
+  for (const match of [...matches].reverse()) put(tr, match, text);
   view.dispatch(tr);
   return matches.length;
 }

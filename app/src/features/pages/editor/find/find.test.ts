@@ -207,3 +207,25 @@ describe("showing a match that is hidden", () => {
     clearFind(editor.view);
   });
 });
+
+describe("what a replace leaves alone", () => {
+  it("keeps the address of a link, and code as code, when all of their words are replaced", () => {
+    const text = "See [Paris](https://a.example/paris), **Paris** and `Paris`.\n";
+    editor.open(text);
+    setQuery(editor.view, "paris");
+    expect(replaceAll(editor.view, "Rome")).toBe(3);
+    expect(editor.save()).toBe("See [Rome](https://a.example/paris), **Rome** and `Rome`.\n");
+    undo(editor.view.state, editor.view.dispatch);
+    setQuery(editor.view, "paris");
+    replaceCurrent(editor.view, "Rome");
+    expect(editor.save()).toBe("See [Rome](https://a.example/paris), **Paris** and `Paris`.\n");
+  });
+
+  it("finds words beside a letter whose lower case is longer, and never half of an accented letter", () => {
+    editor.open("İstanbul cafe, cafe\u0301 and café.\n");
+    setQuery(editor.view, "cafe");
+    expect(texts()).toEqual(["cafe"]);
+    replaceAll(editor.view, "bar");
+    expect(editor.save()).toBe("İstanbul bar, cafe\u0301 and café.\n");
+  });
+});
