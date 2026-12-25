@@ -133,11 +133,12 @@ export class InkStore {
     this.change({ live: this.drawing });
   }
 
-  extend(x: number, y: number): void {
+  /** The pen went on to a place, or over several since the last frame (`x, y, x, y, ...`): one change, however many there are. */
+  extend(...places: number[]): void {
     const stroke = this.drawing;
     const slide = this.current.slide;
     if (!stroke || !slide || stroke.points.length >= MOST_POINTS) return;
-    const grown = { ...stroke, points: [...stroke.points, x, y] };
+    const grown = { ...stroke, points: [...stroke.points, ...places].slice(0, MOST_POINTS) };
     this.drawing = grown;
     this.change({ live: grown });
     const at = this.now();

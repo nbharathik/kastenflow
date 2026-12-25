@@ -4,11 +4,12 @@
 
 import { isoDay } from "../../../lib/dates";
 import { deckLink } from "../../../lib/kasten-links";
-import type { DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import type { DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, SlideQuery, SlidesFound, Trashed } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { relinkBoards } from "./board-extras";
 import { retarget } from "./diagram-text";
 import { MemoryBoards } from "./memory-boards";
+import { findSlides } from "./slide-search";
 import { sampleDeckTimes } from "./sample-decks";
 import { contentHash, slugify, stamps } from "./vault-text";
 
@@ -23,6 +24,7 @@ const TEMPLATES = "templates/slides/";
 interface Head {
   title: string | null;
   slides: number;
+  kept: boolean;
 }
 
 /** The envelope of a deck's text, or why it is not a deck (deck/head.rs). */
@@ -40,7 +42,7 @@ export function deckHead(text: string): Head {
   if (!Number.isInteger(deck.formatVersion) || (deck.formatVersion as number) < 1) throw bad("it has no format version");
   if (!Array.isArray(deck.slides)) throw bad("it has no slides list");
   if (deck.title !== undefined && deck.title !== null && typeof deck.title !== "string") throw bad("its title is not text");
-  return { title: typeof deck.title === "string" ? deck.title : null, slides: deck.slides.length };
+  return { title: typeof deck.title === "string" ? deck.title : null, slides: deck.slides.length, kept: deck["x-kept"] === true };
 }
 
 const stemOf = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.deck$/, "");
@@ -109,7 +111,7 @@ export class MemoryDecks extends MemoryBoards {
         const size = new TextEncoder().encode(text).length;
         try {
           const head = deckHead(text);
-          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.editedAt(path, text), size, problem: null };
+          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.editedAt(path, text), size, ...(head.kept ? { kept: true as const } : {}), problem: null };
         } catch (err) {
           return { path, title: stemOf(path), project, slides: 0, modified: this.editedAt(path, text), size, problem: err instanceof Error ? err.message : String(err) };
         }
@@ -119,6 +121,10 @@ export class MemoryDecks extends MemoryBoards {
 
   async decks(): Promise<DeckInfo[]> {
     return this.listed(false);
+  }
+
+  async searchSlides(ask: SlideQuery): Promise<SlidesFound> {
+    return findSlides(this.listed(false).map(({ path, title, project, modified }) => ({ path, title, project, modified, text: this.deckText(path) })), ask);
   }
 
   async deckTemplates(): Promise<DeckInfo[]> {

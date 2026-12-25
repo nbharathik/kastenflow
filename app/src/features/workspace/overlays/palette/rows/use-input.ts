@@ -24,6 +24,7 @@ import { paletteGroups } from "./index";
 import type { ByMeaning, PaletteInput, PaletteList, PaletteOptions } from "./input";
 import { useKeep } from "./keep";
 import { prefixOf } from "./prefixes";
+import { useFoundSlides } from "./slides";
 import { recentSearches } from "./searches";
 import { useThings } from "../../../things";
 import { THINGS_ASKED } from "./things";
@@ -101,6 +102,7 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
   const sources = useSources((s) => s.list);
   const tasks = useTaskRows((s) => s.rows);
   const answer = useFound(q);
+  const slides = useFoundSlides(useWorkspace((s) => s.client), q, asks(q));
   const things = useThings(useWorkspace((s) => s.client), prefixOf(q) ? "" : q, THINGS_ASKED).hits;
   const keep = useKeep(query);
   // Commands of a plugin turned on or off, and keys changed, while the box is open.
@@ -142,6 +144,7 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
       here: open ? noteAt(notes, open) : undefined,
       found: answer.notes,
       foundFor: answer.query,
+      slides,
       things,
       keep,
       meaning: byMeaning,
@@ -149,6 +152,6 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
     };
     return paletteGroups(input);
     // `plugins` and `keymap` are read by the commands' rows.
-  }, [atOpen, query, notes, boards, decks, diagrams, sources, tasks, recent, open, answer, things, byMeaning, meaning, ask, keep, plugins, keymap]);
+  }, [atOpen, query, notes, boards, decks, diagrams, sources, tasks, recent, open, answer, slides, things, byMeaning, meaning, ask, keep, plugins, keymap]);
   return { groups, pending: asks(q) && answer.query !== q, meant: answer.query === q ? (answer.notes?.meant ?? null) : null };
 }
