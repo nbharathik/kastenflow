@@ -11,6 +11,7 @@ import type { PageHighlights } from "../../lib/vault/annotation-types";
 import type { Highlight, HighlightEdit, NewHighlight, NoteFile, SourceChapter, SourceHighlights, SourceInfo, SourceNotes } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import type { Say } from "../workspace/undo";
+import { isPagePath } from "../../lib/vault/note-name";
 
 interface SourcesState {
   /** Every PDF in sources/, by title; null until read. */
@@ -247,7 +248,7 @@ export const useSources = create<SourcesState>()((set, get) => {
 
     async card(source, id) {
       // Words of a page kept from the web are dragged onto a board the same way.
-      if (source.endsWith(".md")) return (await import("../annotations/page-marks")).markCard(source, id);
+      if (isPagePath(source)) return (await import("../annotations/page-marks")).markCard(source, id);
       const note = await attempt("The card was not made", async (c) => {
         const saved = await savedId(partsOf(get().highlights[source] ?? [], id).map(rootOf)[0] ?? id);
         return saved === null ? null : { root: saved, file: await c.highlightCard(source, saved, isoDay(new Date())) };

@@ -7,13 +7,14 @@ import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { readAhead } from "./ahead";
 import { loadNotePage } from "./LazyNotePage";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 /** The code each kind of file opens with. Tests leave it out: what they open loads its own. */
 function codeFor(path: string): Promise<unknown> | null {
   if (import.meta.env.MODE === "test") return null;
   if (path.endsWith(".canvas")) return import("../../boards/canvas/BoardCanvas");
   if (path.endsWith(".deck")) return import("../../slides/DeckView");
-  return path.endsWith(".md") ? loadNotePage() : null;
+  return isPagePath(path) ? loadNotePage() : null;
 }
 
 /** Gets the file at `path` ready to be opened; anything else is left alone. */
