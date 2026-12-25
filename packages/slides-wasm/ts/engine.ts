@@ -198,7 +198,9 @@ export class DeckEngine {
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
     // A step made of a batch holds the whole deck, so whatever comes next is covered by it. That copy takes time in a long deck, so only
     // what writes words is done so, never a drag.
-    if (this.openSlide !== null && WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
+    // Replacing words everywhere may write the first title too.
+    const writes = op === "replace_all" || (WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide);
+    if (this.openSlide !== null && writes) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;
