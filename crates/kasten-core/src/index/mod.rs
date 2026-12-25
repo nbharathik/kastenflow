@@ -7,6 +7,7 @@ mod embed;
 mod filters;
 mod graph;
 mod journals;
+mod link_counts;
 mod marks;
 mod narrow;
 mod projects;
