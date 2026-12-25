@@ -44,6 +44,6 @@ export const SHOTS = [
   }),
   { name: "phone", size: PHONE, folder: "site/img", width: 660, then: (page) => page.getByText("Notes", { exact: true }).last().click() },
   docs("home", { view: "home" }),
-  docs("project", { view: "page", path: "projects/note-taking-study/_project.md" }),
+  docs("project", { view: "page", path: "projects/photo-organiser/_project.md" }),
   docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
 ];

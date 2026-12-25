@@ -73,7 +73,7 @@ Read and search your notes in your phone's browser, straight from your private r
 
 ## Connect an agent
 
-AI is optional. There is a chat in the app, and Claude Code, Codex and other MCP clients can work in your notes too:
+AI is optional. There is a chat in the app, and Claude Code and Codex can run in a terminal beside your notes. They and other MCP clients can also connect from outside:
 
 ```sh
 claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes
@@ -85,9 +85,9 @@ claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes
 
 - **Plain files.** Pages are Markdown, whiteboards are JSON Canvas and a deck is one text file, all in a folder you choose.
 - **Every change is kept** in a git history on your computer, and any page can go back to an earlier version. What you delete waits in the trash.
-- **A private backup** if you want one: a private GitHub repository, another git host, or a folder that Dropbox, Google Drive or OneDrive keeps in step.
+- **A private backup** if you want one: a private GitHub repository, which also keeps your computers the same, another git host, or a folder that Dropbox, Google Drive or OneDrive keeps in step.
 
-See [Back up to GitHub](docs/backup.md) and the [security policy](docs/community/SECURITY.md).
+See [GitHub sync and backup](docs/backup.md) and the [security policy](docs/community/SECURITY.md).
 
 ## Guides
 
