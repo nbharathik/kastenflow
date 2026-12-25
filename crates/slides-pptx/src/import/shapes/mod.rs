@@ -2,6 +2,7 @@
 //! element of a deck it is (or into `raw`, when it is something a deck cannot
 //! hold).
 
+mod adjust;
 mod base;
 mod chart;
 mod cxn;

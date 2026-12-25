@@ -4,6 +4,42 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+/* The cards of a list are cells of the grid round it, so the colours of the theme in use can stand under its row. */
+.ks-th-cards {
+  display: contents;
+}
+.ks-th-sets {
+  position: relative;
+  grid-column: 1 / -1;
+  min-height: 28px;
+}
+.ks-th-setlist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ks-th-set {
+  display: block;
+  height: 28px;
+  padding: 4px;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius);
+  transition: border-color var(--ks-fast) var(--ks-ease);
+}
+.ks-th-set .ks-sp-strip {
+  height: 100%;
+}
+.ks-th-set:hover {
+  border-color: var(--ks-line-strong);
+}
+.ks-th-set.is-on {
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 1px var(--ks-accent);
+}
+.ks-th-set:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
 .ks-th-group {
   margin: 14px 0 6px;
   color: var(--ks-muted);

@@ -200,7 +200,11 @@ fn three() -> Mock {
         match req.route() {
             "/repos/ada/empty" => Resp::json(200, repo("ada", "empty", true)),
             "/repos/ada/mine" => Resp::json(200, repo("ada", "mine", false)),
-            "/repos/ada/other" => Resp::json(200, repo("ada", "other", true)),
+            "/repos/ada/other" => {
+                let mut found = repo("ada", "other", true);
+                found["permissions"] = json!({"push": false});
+                Resp::json(200, found)
+            }
             "/repos/ada/empty/commits" => {
                 Resp::json(409, json!({"message":"Git Repository is empty."}))
             }
@@ -237,6 +241,7 @@ fn a_repository_is_empty_this_vaults_or_unrelated() {
     assert_eq!(mine.protection.state, ProtectionState::Protected);
     let other = run(check(&http, &ep, Some("tok"), "ada/other", &ids)).unwrap();
     assert_eq!(other.content, RepoContent::Unrelated);
+    assert!(mine.writable && !other.writable);
     let unknown = run(check(&http, &ep, Some("tok"), "ada/other", &[])).unwrap();
     assert_eq!(unknown.content, RepoContent::Unknown);
 }

@@ -1,52 +1,115 @@
-// What a view shows and in which order: its filters and sorts as chips, a
-// board's "group by" and a calendar's date. Every change is saved with the
-// view in the tag's YAML.
+// The one bar over a view: its views as tabs, then Filter, Search,
+// Properties, More and New. Under it, only while something is on, what the
+// view is sorted, filtered and grouped by, as chips. Every change is saved
+// with the view; the search is not.
 
-import { useRef, useState } from "react";
+import "./bar/bar.css";
 
-import type { NoteMeta, TagSchema, TagView } from "../../lib/vault/types";
-import { Dropdown } from "../library/Dropdown";
-import { fieldsOf, type Field } from "./filter/conditions";
-import { AddFilter, FilterChips, useFilterProblems } from "./filter/Filters";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+
+import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
+import type { NoteMeta, PropDef, TagSchema, TagView } from "../../lib/vault/types";
+import { Menu, type MenuEntry } from "../../shell/Menu";
+import { isShown } from "../../shell/visible-dom";
+import { Button, IconButton } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
+import { SearchField } from "../../ui/SearchField";
+import { usePrefs } from "../workspace/prefs";
+import { Chips } from "./bar/Chips";
+import { withoutFilters } from "./bar/fields";
+import { FilterPanel } from "./bar/FilterPanel";
+import { canSort, freeGroup, freeGroups, groupItems, moreItems, sortItems } from "./bar/more-items";
+import { PropertiesPanel, showsProperties } from "./bar/PropertiesPanel";
+import { useToolbar } from "./bar/use-toolbar";
+import { fieldsOf } from "./filter/conditions";
+import { useFilterProblems } from "./filter/problems";
 import { useFrontActions } from "./in-front";
-import { keyLabel } from "./model";
-import { altMove, moveSort } from "./sort-order";
 import type { SubItems } from "./sub-items";
-import { SubItemsMenu } from "./SubItemsMenu";
-import { TableOptions } from "./TableOptions";
+import { groupChoices, withGroup } from "./views/table/group";
 import { collapseAll, expandAll } from "./views/table/open-rows";
-import { groupChoices } from "./views/table/group";
-import { TimelineSettings } from "./views/timeline/TimelineSettings";
 
-interface ViewBarProps {
+export { FilteredEmpty } from "./bar/FilteredEmpty";
+
+export interface ViewBarProps {
   view: TagView;
   schema: TagSchema | null;
   shown: number;
   total: number;
   /** The notes the filters choose among, so one that can never match says why. */
   rows?: readonly NoteMeta[];
-  onChange(next: TagView): void;
+  /** `notice` is said with an Undo; without it the change is only remembered for Ctrl+Z. */
+  onChange(next: TagView, notice?: string): void;
   /** A quick find over the view's notes, kept out of the saved view. */
   find?: { query: string; onQuery(query: string): void };
   /** The "Sub-items" menu's data (useSubItems); without it the bar has no such menu. */
   subItems?: { menu: SubItems["menu"]; present: boolean };
+  /** The views to choose from (ViewTabs), at the bar's left. */
+  tabs?: ReactNode;
+  /** In a page: a little lower, and its keys are taken only while the focus is in it. */
+  inPage?: boolean;
+  /** Makes a page; without it there is no "New". */
+  onNew?(): void;
+  onAddExisting?(): void;
+  /** Saves the properties the pages have, for "New property". */
+  onSaveProperties?(properties: PropDef[]): Promise<boolean>;
+  /** Opens the editor of all properties. */
+  onEditProperties?(): void;
+  /** Renames the tag, or merges it with another. */
+  onRenameTag?(): void;
 }
 
-export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems }: ViewBarProps) {
+type Open = "filter" | "add" | "properties" | null;
+
+export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onAddExisting, onSaveProperties, onEditProperties, onRenameTag }: ViewBarProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const propertiesButton = useRef<HTMLButtonElement>(null);
+  const plus = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState<Open>(null);
+  const [asked, setAsked] = useState(false);
+  const toolbar = useToolbar(root);
+
   const fields = fieldsOf(schema, view);
   const problems = useFilterProblems(view, schema, rows);
   // Nothing is shown and one filter alone sees to that: it is said where the rows would be.
   const never = shown === 0 ? (problems.find(Boolean) ?? null) : null;
-  const sorts = view.sort ?? [];
-  const selects = (schema?.properties ?? []).filter((p) => p.type === "select");
-  const dates = (schema?.properties ?? []).filter((p) => p.type === "date");
-  const set = (patch: Partial<TagView>) => onChange({ ...view, ...patch });
-  // The sort chip being dragged to a new place in the order.
-  const [dragging, setDragging] = useState<number | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const filters = view.filter ?? [];
+  const sorted = canSort(view);
+  const sorts = sorted ? (view.sort ?? []) : [];
+  const spec = freeGroup(view, schema);
+  const free = freeGroups(view, schema);
+  const group = spec && {
+    label: free.find((c) => c.key === spec.key)?.label ?? spec.key,
+    items: groupItems(view, schema, onChange),
+    onRemove: () => onChange(withGroup(view, null)),
+  };
+  const searching = find !== undefined && (asked || find.query !== "");
+  const count = shown !== total ? `${shown.toLocaleString()} of ${total.toLocaleString()}` : null;
+  const chips = filters.length > 0 || sorts.length > 0 || group !== null;
+
+  const search = () => {
+    setAsked(true);
+    root.current?.querySelector<HTMLInputElement>(".kasten-bar-search input")?.focus();
+  };
+  // Only what is not on yet is offered by "+".
+  const more: MenuEntry[] = [
+    { label: "Filter", icon: <Icon name="filter" className="size-4" />, onSelect: () => setOpen("add") },
+    ...(sorted ? [{ label: "Sort by", icon: <Icon name="sort" className="size-4" />, submenu: sortItems(view, fields, onChange) }] : []),
+    ...(free.length > 0 && !group ? [{ label: "Group by", icon: <Icon name="group" className="size-4" />, submenu: groupItems(view, schema, onChange) }] : []),
+  ];
+
+  /** Takes off all that is on, and offers it back. */
+  const clear = () => {
+    let next = withoutFilters(view);
+    if (sorted) delete next.sort;
+    if (group) next = withGroup(next, null);
+    onChange(next, `Cleared what was set in “${view.name}”`);
+  };
+
+  // What the palette can do to this view (see commands.ts).
   const menu = subItems?.menu ?? null;
   const subOn = view.type === "table" && view.sub_items === true && menu !== null;
-  // What the palette can do to this view (see commands.ts).
+  const canShow = showsProperties(view) || onSaveProperties !== undefined || onEditProperties !== undefined;
   useFrontActions("bar", root, {
     view,
     schema,
@@ -54,89 +117,97 @@ export function ViewBar({ view, schema, shown, total, rows, onChange, find, subI
     groups: view.type === "table" ? groupChoices(view, schema) : undefined,
     expandAll: subOn && menu.parents.length > 0 ? () => expandAll(menu.openKey, menu.parents) : undefined,
     collapseAll: subOn ? () => collapseAll(menu.openKey) : undefined,
+    filter: () => setOpen("filter"),
+    search: find && search,
+    properties: canShow ? () => setOpen("properties") : undefined,
   });
+  useSlash(root, inPage, find ? search : () => setOpen("filter"));
 
   return (
-    <div ref={root} className="kasten-tagdb-bar" role="toolbar" aria-label="View settings">
-      {view.type === "kanban" && selects.length > 0 && (
-        <Dropdown label="Group by" value={view.group_by ?? selects[0]!.key} options={selects.map((p) => ({ value: p.key, label: p.key }))} onChange={(group_by) => set({ group_by })} />
-      )}
-      {view.type === "calendar" && dates.length > 0 && (
-        <Dropdown label="By" value={view.date ?? dates[0]!.key} options={dates.map((p) => ({ value: p.key, label: p.key }))} onChange={(date) => set({ date })} />
-      )}
-      {view.type === "timeline" && <TimelineSettings view={view} schema={schema} onChange={onChange} />}
-      {subItems && <SubItemsMenu view={view} menu={subItems.menu} present={subItems.present} onChange={onChange} />}
-      <TableOptions view={view} schema={schema} onChange={onChange} />
-      <FilterChips view={view} schema={schema} problems={problems} onChange={set} />
-      {view.type !== "calendar" && view.type !== "timeline" &&
-        sorts.map((s, i) => (
-          <span
-            key={`s:${s.key}:${sorts.slice(0, i).filter((x) => x.key === s.key).length}`}
-            className={`kasten-tagdb-rule${dragging === i ? " is-dragging" : ""}`}
-            draggable={sorts.length > 1}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", keyLabel(view, s.key));
-              setDragging(i);
-            }}
-            onDragOver={(e) => dragging !== null && e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragging !== null) set({ sort: [...moveSort(sorts, dragging, i)] });
-              setDragging(null);
-            }}
-            onDragEnd={() => setDragging(null)}
-          >
-            <button
-              type="button"
-              aria-label={`Sort ${keyLabel(view, s.key)} ${s.dir === "asc" ? "descending" : "ascending"}`}
-              title={sorts.length > 1 ? `Drag, or Alt with an arrow key, to change the order (${i + 1} of ${sorts.length})` : undefined}
-              onClick={() => set({ sort: sorts.map((x, j) => (j === i ? { ...x, dir: x.dir === "asc" ? "desc" : "asc" } : x)) })}
-              onKeyDown={(e) => {
-                const to = e.altKey ? altMove(e.key, i) : null;
-                if (to === null || to < 0 || to >= sorts.length) return;
-                e.preventDefault();
-                set({ sort: [...moveSort(sorts, i, to)] });
+    <div ref={root} className={`kasten-bar${inPage ? " is-in-page" : ""}`} role="toolbar" aria-label="View settings" {...toolbar}>
+      <div className="kasten-bar-row">
+        {tabs}
+        <span className="flex-1" />
+        <IconButton ref={filterButton} className="kasten-bar-tool" icon="filter" label="Filter" aria-haspopup="dialog" aria-expanded={open === "filter"} onClick={() => setOpen(open === "filter" ? null : "filter")} />
+        {find &&
+          (searching ? (
+            <SearchField
+              className="kasten-bar-search"
+              value={find.query}
+              onChange={find.onQuery}
+              placeholder="Search in this view"
+              input={{
+                role: "searchbox",
+                autoFocus: asked,
+                // The first Escape empties it (the field's own), the next one closes it.
+                onKeyDown: (event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setAsked(false);
+                  requestAnimationFrame(() => root.current?.querySelector<HTMLElement>("[data-bar-search]")?.focus());
+                },
+                onBlur: () => setAsked(false),
               }}
-            >
-              {sorts.length > 1 && <span className="text-muted">{i + 1}</span>} {keyLabel(view, s.key)} {s.dir === "asc" ? "↑" : "↓"}
-            </button>
-            <button type="button" aria-label={`Remove the sort by ${keyLabel(view, s.key)}`} onClick={() => set({ sort: sorts.filter((_, j) => j !== i) })}>
-              ×
-            </button>
-          </span>
-        ))}
-      <AddFilter view={view} schema={schema} onAdd={(f) => set({ filter: [...(view.filter ?? []), f] })} />
-      {view.type !== "calendar" && view.type !== "timeline" && <AddSort keys={fields.filter((k) => !sorts.some((s) => s.key === k.key))} onAdd={(key) => set({ sort: [...sorts, { key, dir: "asc" }] })} />}
-      <span className="flex-1" />
-      {find && (
-        <input
-          type="search"
-          value={find.query}
-          onChange={(e) => find.onQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && find.query && (e.stopPropagation(), find.onQuery(""))}
-          placeholder="Find in view…"
-          aria-label="Find in this view"
-          className="kasten-tagdb-find"
-        />
-      )}
-      {shown !== total && (
-        <span className="text-13 text-muted">
-          {shown.toLocaleString()} of {total.toLocaleString()}
-        </span>
-      )}
+            />
+          ) : (
+            <IconButton className="kasten-bar-tool" data-bar-search="" icon="search" label="Search in this view" title="Search in this view (/)" onClick={search} />
+          ))}
+        {!chips && count && <span className="kasten-bar-count">{count}</span>}
+        {canShow && (
+          <IconButton
+            ref={propertiesButton}
+            className="kasten-bar-tool"
+            icon="sliders"
+            label="Properties"
+            title="Properties: what the view shows of its pages"
+            aria-haspopup="dialog"
+            aria-expanded={open === "properties"}
+            onClick={() => setOpen(open === "properties" ? null : "properties")}
+          />
+        )}
+        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onRenameTag })}>
+          <Icon name="more" className="size-[17px]" />
+        </Menu>
+        {onNew && (
+          <Button tone="primary" icon="plus" className="kasten-bar-new kasten-bar-tool" aria-label="New page" title="New page" onClick={onNew}>
+            New
+          </Button>
+        )}
+      </div>
+      {chips && <Chips view={view} fields={fields} problems={problems} group={group} sorted={sorted} more={more} plus={plus} count={count} onChange={onChange} onClear={clear} />}
       {never && (
-        <p className="kasten-tagdb-why" role="status">
+        <p className="kasten-bar-note" role="status">
           {never}
         </p>
       )}
+      {(open === "filter" || open === "add") && (
+        <FilterPanel
+          anchor={open === "add" && plus.current ? plus : filterButton}
+          align={open === "add" ? "left" : "right"}
+          fields={fields}
+          onFilter={(filter) => onChange({ ...view, filter: [...filters, filter] })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === "properties" && <PropertiesPanel anchor={propertiesButton} view={view} schema={schema} onChange={onChange} onSaveProperties={onSaveProperties} onEdit={onEditProperties} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function AddSort({ keys, onAdd }: { keys: Field[]; onAdd: (key: string) => void }) {
-  if (keys.length === 0) return null;
-  return (
-    <Dropdown label="Sort" value="" display="+ Sort" options={keys.map((k) => ({ value: k.key, label: k.label }))} onChange={(key) => key && onAdd(key)} />
-  );
+/** `/` opens the search of the view in front: in a tab from anywhere in it, in a page only from inside the database. */
+function useSlash(root: RefObject<HTMLElement | null>, inPage: boolean, run: () => void): void {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const bar = root.current;
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event) || !usePrefs.getState().singleKeys || modalOpen() || !bar) return;
+      if (inPage ? !bar.parentElement?.contains(document.activeElement) : !inFocusedPane(bar) || !isShown(bar)) return;
+      event.preventDefault();
+      latest.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [root, inPage]);
 }

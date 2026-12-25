@@ -70,6 +70,16 @@ export class MemoryNotes {
     };
   }
 
+  /** Dates the samples by what they say themselves (`updated`), so that a list of what is recent has an order. Notes kept from an earlier visit stay as they are. */
+  datedAsWritten(): this {
+    if (readStored(this.storage?.load())) return this;
+    for (const [path, file] of Object.entries(this.data.files)) {
+      const at = Date.parse(metaFor(path, file.text, file.modified).updated ?? "");
+      if (at < file.modified) file.modified = at;
+    }
+    return this;
+  }
+
   /** Takes in what another window of the preview saved: its storage is the one both have. */
   catchUp(): void {
     this.data = readStored(this.storage?.load()) ?? this.data;

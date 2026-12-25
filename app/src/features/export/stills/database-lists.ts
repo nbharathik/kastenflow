@@ -8,9 +8,8 @@ import { resolveLink } from "../../../lib/vault/assets";
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { dateItems, dateRanges } from "../../calendar/dates";
 import { isPictureCover } from "../../pages/page/covers";
-import { isFormula } from "../../tags/formula/rows";
 import { columnsOf, groupDef } from "../../tags/model";
-import { cardDefs } from "../../tags/views/kanban/model";
+import { shownDefs } from "../../tags/views/shown";
 import { keysOf, laneDef, lanesOf, readItems } from "../../tags/views/timeline/items";
 import { titleOf } from "../../workspace/names";
 import { factLine, relationName, type DatabaseRows } from "./database-rows";
@@ -36,8 +35,8 @@ function cardLine(rows: DatabaseRows, note: NoteMeta, defs: readonly PropDef[]):
   return [noteLink(note), ...(facts.length > 0 ? [...words(" · "), ...facts] : []), ...(excerpt ? [{ type: "break" } as const, quiet(excerpt)] : [])];
 }
 
-/** The properties a row or a tile shows: the first three, and every calculated one. */
-const rowDefs = (rows: DatabaseRows): PropDef[] => (rows.schema?.properties ?? []).filter((def, i) => i < 3 || isFormula(def));
+/** The properties the view shows, in its order: one that is hidden there is not in an export either. */
+const rowDefs = (rows: DatabaseRows): PropDef[] => shownDefs(rows.view, rows.schema).flatMap(({ def }) => def ?? []);
 
 export function listBlocks(rows: DatabaseRows): Block[] {
   if (rows.shown.length === 0) return [said("No notes here yet.")];
@@ -49,7 +48,7 @@ export function kanbanBlocks(rows: DatabaseRows): Block[] {
   const def = groupDef(rows.view, rows.schema);
   // Without a property to make columns from, the cards are what there is.
   if (!def) return listBlocks(rows);
-  const defs = cardDefs(rows.schema?.properties, def.key);
+  const defs = rowDefs(rows);
   const out: Block[] = [];
   let room = MOST_ROWS;
   for (const column of columnsOf(rows.shown, def)) {

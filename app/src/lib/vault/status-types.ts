@@ -52,6 +52,12 @@ export interface BackupStatus {
   /** The last push was refused because the backup has changes this
    * computer lacks: get the latest first. */
   behind?: boolean;
+  /** The backup's server could not be reached at the last try; a later one goes through by itself. */
+  offline?: boolean;
+  /** A sync is under way. */
+  syncing?: boolean;
+  /** When this computer and the backup last held the same. */
+  lastSync?: number | null;
   /** Files history could not take in, and why: they are in no backup until they can be read. */
   leftOut?: LeftOut[];
 }

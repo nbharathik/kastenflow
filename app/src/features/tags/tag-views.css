@@ -1,101 +1,7 @@
-/* A tag database's view tabs and its view bar: group, date, filters,
-   sorts. */
+/* A tag database: the pick over a board, the list of formula functions, and
+   the room the view has. Its bar is in bar/bar.css. */
 
-/* View tabs */
-
-.kasten-tagdb-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  margin-top: 18px;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.kasten-tagdb-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-
-  & > button[role="tab"] {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 34px;
-    padding: 0 12px;
-    color: var(--color-muted);
-    font-size: var(--text-13);
-    font-weight: 500;
-    transition: color var(--motion-fast);
-
-    &:hover {
-      color: var(--color-ink);
-    }
-  }
-
-  &.is-active > button[role="tab"] {
-    color: var(--color-ink);
-  }
-
-  &.is-active::after {
-    content: "";
-    position: absolute;
-    right: 8px;
-    bottom: -1px;
-    left: 8px;
-    height: 2px;
-    border-radius: var(--radius-xs);
-    background: var(--color-ink);
-  }
-}
-
-.kasten-tagdb-tab-icon {
-  font-size: var(--text-13);
-  opacity: 0.7;
-}
-
-.kasten-tagdb-tab-more,
-.kasten-tagdb-add-view {
-  height: 26px;
-  padding: 0 8px;
-  border-radius: var(--radius-lg);
-  color: var(--color-muted);
-  font-size: var(--text-13);
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
-  }
-}
-
-.kasten-tagdb-rename {
-  height: 28px;
-  margin: 3px 4px;
-  padding: 0 8px;
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 0 0 1.5px var(--color-accent);
-  font-size: var(--text-13);
-  outline: none;
-
-  &[aria-invalid="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--color-danger);
-  }
-}
-
-/* The view bar: group, date, filters, sorts. */
-
-.kasten-tagdb-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 0;
-}
-
-.kasten-tagdb-pick,
-.kasten-tagdb-rule,
-.kasten-tagdb-add {
+.kasten-tagdb-pick {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -103,9 +9,6 @@
   padding: 0 10px;
   border-radius: 999px;
   font-size: var(--text-13);
-}
-
-.kasten-tagdb-pick {
   background: var(--color-panel);
   box-shadow: inset 0 0 0 1px var(--color-line);
   color: var(--color-muted);
@@ -114,66 +17,6 @@
     background: transparent;
     color: var(--color-ink);
     font-weight: 500;
-    outline: none;
-  }
-}
-
-.kasten-tagdb-rule {
-  padding-right: 4px;
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--color-accent);
-  font-weight: 500;
-
-  & button {
-    padding: 0 3px;
-    border-radius: 999px;
-
-    &:hover {
-      background: color-mix(in srgb, var(--color-accent) 18%, transparent);
-    }
-  }
-}
-
-/* The words of a filter: a click changes it. */
-.kasten-tagdb-rule-words {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* A filter that lets nothing through. */
-.kasten-tagdb-rule.is-off {
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  color: var(--color-ink);
-}
-
-/* Why nothing is shown, on a line of its own under the filters. */
-.kasten-tagdb-why {
-  flex-basis: 100%;
-  color: var(--color-muted);
-  font-size: var(--text-13);
-}
-
-.kasten-tagdb-note {
-  color: var(--color-muted);
-  font-size: var(--text-13);
-}
-
-/* A sort being dragged to a new place in the order. */
-.kasten-tagdb-rule.is-dragging {
-  opacity: 0.5;
-}
-
-.kasten-tagdb-add {
-  color: var(--color-muted);
-
-  &:hover {
-    background: var(--color-hover);
-    color: var(--color-ink);
-  }
-
-  & select {
-    background: transparent;
     outline: none;
   }
 }
@@ -204,20 +47,4 @@
 .kasten-tagdb-body {
   flex: 1;
   min-height: 0;
-}
-
-/* The view's quick find, beside its filters. */
-.kasten-tagdb-find {
-  width: 180px;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  outline: none;
-  background: var(--color-canvas);
-  font-size: var(--text-13);
-
-  &:focus {
-    border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
-  }
 }

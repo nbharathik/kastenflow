@@ -16,7 +16,7 @@ let sent: string[];
 const open = () => {
   const outbox = new Outbox({ store, sent: (c) => (sent.push(c.id), Promise.resolve()), changed: () => undefined, pause: () => Promise.resolve() });
   const github = new GitHub({ token: "github_pat_sample", fetch: hub.fetch });
-  return { outbox, send: () => outbox.send(github, repo, "kasten-sync") };
+  return { outbox, send: () => outbox.send(github, repo, "main") };
 };
 const failure = (work: Promise<void>) => work.then(() => "none", troubleOf);
 const kept = () => [...hub.files.keys()].filter((path) => path.startsWith("inbox/web/"));
@@ -184,7 +184,7 @@ describe("two open tabs", () => {
   const tab = (shared: LockManager, sent: () => Promise<void>, turn?: number) => {
     const outbox = new Outbox({ store, sent, changed: () => undefined, pause: () => Promise.resolve(), locks: shared, turn });
     const github = new GitHub({ token: "github_pat_sample", fetch: hub.fetch });
-    return { outbox, send: () => outbox.send(github, repo, "kasten-sync") };
+    return { outbox, send: () => outbox.send(github, repo, "main") };
   };
 
   it("take turns", async () => {

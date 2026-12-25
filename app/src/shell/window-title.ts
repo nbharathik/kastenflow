@@ -14,7 +14,7 @@ import { isDraft } from "../features/workspace/drafts";
 import { titleOf } from "../features/workspace/names";
 import { useWorkspace, type Place } from "../features/workspace/store";
 import { noteAt } from "../features/workspace/tree";
-import { inTauri } from "../lib/api";
+import { inWindow } from "../lib/api";
 import type { BoardInfo, NoteMeta } from "../lib/vault/types";
 import { findNav } from "./nav";
 
@@ -60,6 +60,6 @@ export function useWindowTitle(): void {
   useEffect(() => {
     document.title = title;
     // The title bar only; the page itself shows the same name.
-    if (inTauri()) void getCurrentWindow().setTitle(title).catch(() => {});
+    if (inWindow()) void getCurrentWindow().setTitle(title).catch(() => {});
   }, [title]);
 }

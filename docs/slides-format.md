@@ -295,6 +295,16 @@ or a hex value (`#1a73e8`) for a colour of its own.
 skipped when presenting. A `backup` slide is stacked under the slide above it
 and reached only by going down; the first slide cannot be one.
 
+A slide taken from another deck says where it came from:
+
+```json
+"origin": { "deck": "talks/spring.deck", "deckId": "d-5e0f1a2b", "slide": "s-77aa01cd", "title": "Spring review" }
+```
+
+`deckId` and `slide` are the ids there, `deck` is what the host called the deck (a vault path in KastenFlow)
+and `title` its title at the time. It is only a note: nothing is read from that deck again. A copy of the slide
+keeps it, and a slide that was made here has none.
+
 ### Marks on an assistant's work
 
 A slide may carry `x-agent`: the elements an assistant (an AI agent working through the tools) made or
@@ -352,6 +362,7 @@ give the same id to an element on purpose: that is how a Morph pairs them.
 | `stepStates` | The state (`hidden`, `dimmed`, `normal`, `highlighted`) from each step onward. |
 | `stepFx` | How the change at a step is drawn, by step number from 1: `{ "kind": "fly", "direction": "left", "duration": 0.5, "delay": 0, "start": "after" }`. Kinds: `appear`, `fade`, `fadeUp`, `grow`, `fly`, `zoom`, `wipe`, `float`, `pop`, `pulse`, `colour` (with `color`), `path` (with `dx`, `dy`: it comes in along a line from that far away; one per element). A step that names none uses the deck's effect. |
 | `name`, `alt`, `locked`, `link`, `morphId` | Layer name, alt text, lock, address, Morph link. A `link` is a web address, `slide:<id>`, or `page:<path>` for a page of the host. |
+| `hint` | What an empty slot asks for on this slide, in place of its layout's `prompt`. An editor shows it dimmed while the slot is empty; a show, a thumbnail, an export, a search and an outline never do. Left out when there is none. |
 | `source` | The page of the host the element was made from or points at (see *Pages of the host*). |
 
 The types:
@@ -737,6 +748,10 @@ a word, which lint reports.
 `two-by-two`, a `team`, a `quote` or a `key-number` under the title. Each item has a `title` and a
 `text`. A part is not a composite: it is a group of text boxes, thin lines and picture slots, so
 everything in it can be changed by hand and a file of it needs nothing new.
+`grow_part { slide, id, change, at }` gives an agenda, a timeline, steps, a comparison (up to three), a
+team or a card grid one more item (`add`) or takes one away (`remove`). The others share the room again
+and keep their words and their look. It finds the items by where they stand, whatever the group is
+called, and refuses when they no longer stand evenly.
 `rearrange_slide { slide, look }` shows the words that are on a slide in another way: as steps, a
 timeline, a comparison, a two by two, columns, a table, a key number, a quotation, or beside, under or
 over a larger picture. Both are one step of undo.
@@ -777,10 +792,12 @@ and what the deck keeps is in the element's `source`:
 | `page` | The page, as the host names it (in KastenFlow a vault path such as `projects/talk/plan.md`). |
 | `id`, `title`, `icon` | The host's stable name for the page, and what it was called, when it was read. |
 | `section` | The heading whose section it is; the whole page when absent. |
-| `kind` | `embed` (a live page), `contents` (its words as slide elements), `section`, or `link`. |
+| `kind` | `embed` (a live page), `contents` (its words as slide elements), `section`, `block` (some blocks of the page), `table` (the numbers of a chart), or `link`. |
 | `sync` | Flag the element when the page changes, so it can be updated. |
 | `hash` | A fingerprint (16 hex digits, FNV-1a) of the Markdown it was made from; it ignores line endings and blank lines at the end. |
-| `markdown` | For an embedded page only: the page's words as read, which is what is drawn where the page cannot be read. |
+| `markdown` | For an embedded page, the page's words as read, which is what is drawn where the page cannot be read. For `block` and `table`, what the blocks or the table said, to find them again and to show what changed. |
+| `at`, `part` | For `block`: which block of the page it was, from 0, and which part of it when a long list or paragraph was cut. |
+| `table`, `tag`, `columns` | For `table`: which table of the page, from 0 (or the tag whose pages are the rows, with an empty `page`), and the columns taken, the names first. |
 | `diagram` | For a picture drawn from a diagram of the host (a draw.io file): the diagram's path. `page` names the same file, `kind` is `link` and `hash` is the diagram's fingerprint when the picture was drawn, so the host can offer Update from diagram. |
 | `made` | How the element came to be made from the page. A storyboard writes a fingerprint of what the element said then (16 hex digits of FNV-1a over its words, pictures and looks, but not where it stands, its name, its steps or its link); an element that no longer gives it was changed by hand. Any other text is the host's own word, which the deck keeps and does not read. |
 

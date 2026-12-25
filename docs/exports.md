@@ -32,6 +32,7 @@ To export a page, open its menu and choose **Export…**. To export a deck, choo
 | Citations | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Yes: its key |
 | A page shown in a page | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Yes | In words |
 | Views of a database | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Left out | In words | In words |
+| Views of picked pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages | Simpler: a list of links to the pages |
 | Whiteboards | Picture | Picture | Picture | Picture | Left out | In words | In words |
 | Decks | Picture | Picture | Picture | Picture | Left out | In words | In words |
 | Diagrams | Picture | Picture | Picture | Picture | Picture | In words | In words |

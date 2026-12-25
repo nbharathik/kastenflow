@@ -1,16 +1,18 @@
-# Back up to GitHub
+# GitHub sync and backup
 
-Back up your notes to a private GitHub repository of your own, so a lost or
-broken computer never loses them. The backup holds your notes and their whole
-history. It is not live sync: KastenFlow sends your changes a few minutes
-after you make them and brings in changes from another computer when you ask
-or when it is safe.
+Keep your notes in a private GitHub repository of your own, so a lost or
+broken computer never loses them and your other computers and your phone have
+them too. The repository holds your notes and their whole history. KastenFlow
+sends your changes soon after you pause, and brings in what your other
+computers and your phone sent, by itself.
 
 - [Set it up](#set-it-up)
 - [Sign in](#sign-in)
 - [See how the backup is doing](#see-how-the-backup-is-doing)
 - [When a backup does not go through](#when-a-backup-does-not-go-through)
 - [Use your notes on another computer](#use-your-notes-on-another-computer)
+- [When two computers changed the same page](#when-two-computers-changed-the-same-page)
+- [From your phone](#from-your-phone)
 - [If you move or rename the vault's folder](#if-you-move-or-rename-the-vaults-folder)
 - [If the history on this computer is damaged](#if-the-history-on-this-computer-is-damaged)
 - [What is not in the backup](#what-is-not-in-the-backup)
@@ -75,22 +77,23 @@ gives you the link to revoke it on GitHub.
 ## See how the backup is doing
 
 Click the vault's name at the foot of the sidebar: the first line of its menu
-says how the backup stands, for example **Backed up 2 minutes ago**. The words
-stand beside the name itself while there is no backup or something is wrong
-with it. The status bar, when it is on, always shows them. Choose the line for
-the details:
+says how sync stands. The words stand beside the name itself only while there is
+no backup, something is wrong or a sync is running. The status bar, when it is
+on, always shows them. It is one of these:
 
-- how many changes are waiting, and whether the copy on GitHub was checked;
-- a line if the backup is behind another computer's;
-- warnings: the repository is public, the history was changed, backing up keeps
-  failing, or some files were left out;
-- buttons: **Back up now**, **Get latest**, **Open on GitHub**, **Backup settings**.
+| It says | What it means |
+| --- | --- |
+| Up to date | This computer and the repository hold the same. |
+| 3 changes waiting | They go with the next sync, by themselves. |
+| Syncing | It is happening now. |
+| Offline, will sync later | GitHub cannot be reached. Everything is safe here and goes later. |
+| Needs attention | Something only you can decide or put right, with a button for it. |
 
-**Back up now** always answers with a notice: it is done, there was nothing to
-do, or why it could not. The same commands are in the palette: *Back up now*,
-*Get latest* and *Open backup on GitHub*. The tray menu has the first two; how a
-backup from there went is said in the window, and in a notification while the
-window is closed.
+Choose the line for the details, **Sync now**, **Open on GitHub** and the
+settings. **Sync now** always answers with a notice: what came in, what was sent,
+that everything is up to date, or why it could not. The tray menu has *Back up
+now* and *Get latest*; how a backup from there went is said in the window, and in
+a notification while the window is closed.
 
 ## When a backup does not go through
 
@@ -103,7 +106,7 @@ this computer meanwhile.
 | GitHub could not be reached | Nothing: KastenFlow tries again by itself. **Try again** does it at once. |
 | GitHub no longer takes the sign-in (the token is wrong, was revoked or ran out) | Sign in again, or paste a new token, in Settings → Backup and sync. |
 | GitHub shows no such repository (it was renamed or deleted, or the token does not cover it) | Choose it again, or sign in again, in Settings → Backup and sync. |
-| The backup has changes from another computer | **Get latest**, then back up. Both computers' changes are kept. |
+| The backup has changes from another computer | Nothing: they are brought in and your changes go after them. Both are kept. |
 | A file in the vault's history is over 100 MB | See [Files over 100 MB](#files-over-100-mb). |
 | The repository is public | See [If the repository becomes public](#if-the-repository-becomes-public). |
 
@@ -120,16 +123,51 @@ cannot be in the backup either. **Get latest** waits until it is saved.
 Your notes come back with every page and the whole history, and the backup is
 set up on the new computer too.
 
-Afterwards, **Get latest** brings in changes made on the other computer. It never
-overwrites. By default (Settings → Backup and sync → *Changes from other computers*) it
-does this by itself every 15 minutes, but only when it is safe: nothing here is
-waiting to be backed up, no open page has unsaved changes, and no merge is
-needed. You see a notice, "Brought in 3 changes from another computer", with **See
-changes**. If it is not safe, KastenFlow asks you once. If both computers
-changed the same page, the other version is kept beside yours as a copy.
-Settings → Vault health lists such copies, and the ones OneDrive, Dropbox,
-Nextcloud and Syncthing leave: **Compare** shows both, and the one you do
-not keep goes to the trash.
+From then on both computers stay the same by themselves. KastenFlow
+
+- sends your changes about 30 seconds after you pause, soon after you leave a
+  page, and when you close it;
+- looks for changes from elsewhere when it starts and every 5 minutes, and at
+  once when the internet is back or another computer was quicker;
+- joins both computers' changes: different lines of one page, and different
+  properties, simply go together. Lines both of you added to the same day's
+  journal page all stay.
+
+Nothing is brought in while a page still has unsaved typing; it is tried again a
+moment later. A notice says what came, with **See changes**. Under Settings →
+Backup and sync → *Changes from other computers* you can have KastenFlow ask
+first, or do it only by hand, and choose how many minutes lie between looks (0
+turns looking off). Everything is on one branch, the one your vault has (usually
+`main`), so an older KastenFlow on another computer goes on working with it.
+
+## When two computers changed the same page
+
+When both changed the **same lines** or the same property, KastenFlow does not
+guess. Your page stays as it is on this computer, and the other version is kept
+beside it, as "Plan (from other computer 2026-09-28 10-20)". The page says
+**Changed on two computers**. Choose **Choose** to see both side by side, and take
+for each place:
+
+- **Keep mine**, this computer's words,
+- **Keep theirs**, the other computer's, or
+- **Keep both**, one after the other.
+
+The version you did not take goes to the trash, and Undo brings the choice back.
+There is no hurry: until you choose, both are there, on every computer. For a
+board, a deck or a picture you choose one of the two, or keep both as files of
+their own.
+
+## From your phone
+
+What you write with [your notes on your phone](on-your-phone.md) comes in with the
+next sync: notes to your inbox, which says how many were captured on the go, and
+journal lines to the page of their day, the oldest first. Each comes in once.
+**Undo** in the notice takes the lines out of the journal again and puts them in
+your inbox, where they stay.
+
+Settings → Vault health also lists second copies that OneDrive, Dropbox,
+Nextcloud and Syncthing leave: **Compare** shows both, and the one you do not
+keep goes to the trash.
 
 ## If you move or rename the vault's folder
 
@@ -214,10 +252,10 @@ Settings → Backup and sync → How safe it is when your plan does not.
 Everything in one place; each row has a plain sentence.
 
 - **Set up backup**, the GitHub account (sign in, sign out) and the backup address.
-- **When to back up:** *As I work* (a few minutes after changes), *Every hour*, or
+- **When to back up:** *As I work* (about 30 seconds after a pause), *Every hour*, or
   *Only when I close or by hand*.
-- **Changes from other computers:** *Automatically when safe* (default), *Ask me*
-  or *Only by hand*, and how many minutes between looks (0 turns looking off).
+- **Changes from other computers:** *Automatically* (default), *Ask me*
+  or *Only by hand*, and how many minutes between looks (5; 0 turns looking off).
 - **Backup files:** if you also write backup files to a folder, how many to keep
   (7 by default, from 3 to 60).
 - **State of the backup:** whether the repository is private, whether it is protected, when

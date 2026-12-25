@@ -18,7 +18,7 @@ export type SignInView =
 
 /** Moves on to the repository step as `login`. */
 export function signedInAs(login: string): void {
-  useBackupWizard.getState().patch({ login });
+  useBackupWizard.getState().patch({ login, cannotCreate: false, problem: null });
   useBackupWizard.getState().go("repo");
 }
 

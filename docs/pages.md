@@ -1,4 +1,4 @@
-# Pages: columns, width, folded properties and order
+# Pages: columns, width, folded properties, dates and order
 
 A few ways to shape a page and its place in the sidebar. The basics of writing are in
 [A tour of the app](guide.md#a-tour-of-the-app), and what each key does in
@@ -8,7 +8,9 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 - [Widgets](#widgets)
 - [Page width](#page-width)
 - [Fold a page's properties](#fold-a-pages-properties)
+- [Dates in the text](#dates-in-the-text)
 - [Order of sub-pages](#order-of-sub-pages)
+- [Pictures from the web](#pictures-from-the-web)
 - [The page menu](#the-page-menu)
 
 ## Columns
@@ -124,6 +126,25 @@ A page with a lot of tags and properties can fold them into one line.
 Folding only changes how the page looks. The file is not touched, so nothing is
 written and Undo has nothing to take back.
 
+## Dates in the text
+
+A link to a day, such as `[[2027-01-01]]`, reads as a date: **Today**, **Tomorrow** or
+**Yesterday**, else the weekday and the day, with the year when it is another one. The day needs
+no page of its own. Point at it for the full date. A link with its own words
+(`[[2027-01-01|the launch]]`) keeps them.
+
+- **Write one:** type `@` and a day (`@tomorrow`, `@next fri 3pm`), or `@2027-01-01` and a space.
+- **Change it:** click it, or pick it with the arrow keys and press **Enter**. A small calendar
+  opens on it. Click a day, move with the arrow keys and **Page Up** or **Page Down** and press
+  **Enter**, or type a day in words ("in 3 weeks"). **Escape** leaves it as it was. One Undo
+  takes the change back.
+- **Open the day:** choose *Open the day* in the calendar, or **Ctrl+click** the date for a new
+  tab. A journal page is made when you write in it, not when you look.
+
+The file keeps the plain date, so it means the same in every app and on every day. `@2027-01-01`
+in a file from elsewhere is shown the same way and stays as it is written; put the cursor beside
+it to edit it by hand.
+
 ## Sub-pages
 
 At the foot of a page, below the sub-pages its text does not link to, stands **New
@@ -147,6 +168,33 @@ Each move says what it did, with **Undo** in the notice. At the top or bottom, o
 a page that is not inside another page, you get one sentence saying why nothing
 moved. The order is stored in the parent page's header, and the page footer's
 sub-page list follows it.
+
+## Pictures from the web
+
+A page never loads a picture from the web by itself, because that would tell the site
+that you are reading it, and when. In its place is a quiet box with the picture's
+description, its site, and what you can do:
+
+- **Show once** fetches the picture and shows it until you close the page. Nothing is saved.
+- **Keep in my notes** saves it in the vault's `assets/` folder and changes the link in the
+  page to that file. The description, the caption and the size stay as they are, and one
+  Ctrl+Z takes the change back.
+- **Keep all** (on a page with several) does that for each of them. Those that cannot be
+  loaded stay as they are.
+- **Open** opens the picture's address in the browser.
+
+A picture inside a line of text is a small chip with the same choices in a menu. With the
+keyboard, pick the picture with the arrow keys and press Enter or Tab. In a page shown inside
+another there are only **Show once** and **Open**: open that page to keep its pictures.
+
+When you paste an article that has pictures from the web, one line offers to keep them. Go
+on typing to leave them on the web. An address you type or paste into an empty picture is
+kept at once.
+
+The desktop app fetches the picture directly, without cookies and without saying which page
+it is for. The site still sees your internet address, as with any visit. Pictures up to 20 MB
+are fetched (PNG, JPEG, GIF, WebP, AVIF and SVG, whose scripts and outside links are taken
+out), and never from this computer or the local network.
 
 ## The page menu
 

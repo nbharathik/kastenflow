@@ -47,7 +47,7 @@ describe("the small bar at what is picked", () => {
     act(() => session.select([picture]));
     expect(names()).toEqual(["Crop picture", "Replace picture", "Add a description", "Order", "More"]);
     act(() => session.select([words, plain]));
-    expect(names()).toEqual(["Group", "Align", "Order", "More"]);
+    expect(names()).toEqual(["Group", "Align", "Tidy up", "Order", "More"]);
   });
 
   it("is away while a box is open with only the caret in it, and while something is dragged", async () => {

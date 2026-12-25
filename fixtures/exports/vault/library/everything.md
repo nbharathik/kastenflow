@@ -118,6 +118,12 @@ box: Widgetwords
 
 ![[tags/exportrow.yaml]]
 
+<!-- view gallery {"name":"Reading"} -->
+
+- [[Mentionwords page]] Pickedwords beside it
+
+<!-- /view -->
+
 ![[boards/Boardtitle.canvas]]
 
 ![[decks/export-deck.deck]]

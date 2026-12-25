@@ -24,6 +24,8 @@ const PICTURE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/;
 const EMBED = /^\s*!\[\[[^\]]*\]\]\s*$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const COLUMN_MARKER = /^\s*<!--\s*\/?columns?(?:\s+\d+(?:\/\d+)*)?\s*-->\s*$/i;
+/** The comments around a view of pages: a slide has its links as a list. */
+const VIEW_MARKER = /^\s*<!--\s*(?:\/view|view\s+(?:list|table|gallery|kanban|board)(?:\s+\{.*\})?)\s*-->\s*$/i;
 /** The longest a slide's one line made of prose is, in characters. */
 const LINE = 200;
 /** How deep a list goes on a slide. */
@@ -70,7 +72,7 @@ export function slideOf(section: SectionText): SlideText {
       continue;
     }
     // The comments that make columns are layout, not words; the columns read in order.
-    if (line.trim() === "" || COLUMN_MARKER.test(line)) {
+    if (line.trim() === "" || COLUMN_MARKER.test(line) || VIEW_MARKER.test(line)) {
       flush();
       continue;
     }

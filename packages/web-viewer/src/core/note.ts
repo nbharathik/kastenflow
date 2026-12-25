@@ -1,7 +1,7 @@
 // What the viewer knows of a note without its text: enough for every list,
 // for links, for the journal and for tasks.
 
-import { isDay } from "./dates";
+import { dayOfStamp, isDay } from "./dates";
 import { extract, type NoteLink, type NoteTask } from "./extract";
 import { splitNote } from "./frontmatter";
 import { kindOf, nameOf, projectOf, type NoteKind } from "./paths";
@@ -84,6 +84,9 @@ const plain = (value: Yaml): string | string[] => (Array.isArray(value) ? textsO
 
 /** When a note was last changed, to sort by: the moment, or 0 when it does not say. */
 export const changedAt = (note: NoteInfo): number => Date.parse(note.updated) || Date.parse(note.created) || 0;
+
+/** The day a note was last changed, or null when it does not say. */
+export const changedDay = (note: NoteInfo): string | null => dayOfStamp(note.updated) ?? dayOfStamp(note.created);
 
 export const isArchived = (note: NoteInfo): boolean => String(note.props.archived ?? "").toLowerCase() === "true";
 

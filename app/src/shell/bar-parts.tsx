@@ -146,7 +146,7 @@ export function useBoardParts(path: string | null): BarParts {
     actions: [star(path, favourite)],
     more: [
       { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
-      { label: "All whiteboards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },
+      { label: "All whiteboards", command: "boards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },
       "divider",
       { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(path) },
     ],
@@ -164,7 +164,7 @@ export function useJournalParts(path: string | undefined, shown: boolean): BarPa
       { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pickDay(addDays(day, -1)) },
       { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pickDay(addDays(day, 1)) },
       { id: "today", label: "Today", icon: "calendar-check", quiet: true, disabled: day === today, onSelect: () => pickDay(today) },
-      { id: "calendar", label: "Calendar", icon: "calendar", quiet: true, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) },
+      { id: "calendar", label: "Calendar", icon: "calendar", quiet: true, keys: keyHint("calendar"), onSelect: () => useWorkspace.getState().go({ view: "calendar" }) },
     ],
   };
 }

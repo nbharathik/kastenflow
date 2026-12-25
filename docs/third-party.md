@@ -4,7 +4,8 @@ KastenFlow's own licence is in `LICENSE`. The libraries, icons and typeface that
 listed, each with its licence text, in the app (Settings, About) and in `app/public/third-party-notices.txt`,
 which is written again for every release build. This page is about software KastenFlow can download after you
 ask for it, and it names the libraries that version 1.2.1 added to the app. Version 1.2.2 adds the CodeMirror
-editor packages (MIT) for LaTeX and smart pages' code, and can download Tectonic.
+editor packages (MIT) for LaTeX and smart pages' code, and can download Tectonic. Version 1.2.6 adds the
+terminal, and the libraries it needs are listed below.
 
 ## Libraries added in 1.2.1: checking the ChatGPT sign-in
 
@@ -30,6 +31,27 @@ key, so the advisory does not apply to how it is used.
 
 `slides-bib`, a small BibTeX reader added in the same release, is KastenFlow's own code under Apache-2.0 and has
 no dependencies.
+
+## Libraries added in 1.2.6: the terminal
+
+The terminal runs Claude Code, Codex or your shell on a pseudo terminal of its own. The programs themselves are
+not part of KastenFlow: you install them, and they run with your own account. What KastenFlow adds is compiled
+into the app:
+
+| Library | What it does | Licence (SPDX) |
+| --- | --- | --- |
+| `portable-pty` 0.9.0 | The pseudo terminal on every system (ConPTY on Windows), from the WezTerm project | MIT |
+| `@xterm/xterm` 6.0.0 | Draws the terminal in the window | MIT |
+| `@xterm/addon-fit` 0.11.0 | Fits the terminal to its pane | MIT |
+| `toml_edit` 0.25.15 | Changes Codex' settings file in place, with your own lines and comments left as they are; it was in the app already, through other libraries | MIT OR Apache-2.0 |
+
+`portable-pty` brings in these packages, by the licence each declares. Some are used on Windows only.
+
+| Licence (SPDX) | Crates |
+| --- | --- |
+| MIT | `filedescriptor` 0.8.3, `nix` 0.28.0, `cfg_aliases` 0.1.1, `winreg` 0.10.1 |
+| MIT OR Apache-2.0 | `downcast-rs` 1.2.1, `shared_library` 0.1.9, `shell-words` 1.1.1 |
+| BSD-2-Clause OR Apache-2.0 | `serial2` 0.2.41 |
 
 ## LaTeX: Tectonic
 

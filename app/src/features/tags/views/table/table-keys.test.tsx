@@ -56,8 +56,10 @@ describe("the table from the keyboard", () => {
     expect(active(grid)).toEqual(["Write intro", "urgent"]);
     expect(press(grid, "Tab")).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "New row" }));
-    // Escape lets go of the cell.
+    // Escape goes from the cell to its row, and then lets go.
     grid.focus();
+    expect(press(grid, "Escape")).toBe(false);
+    expect(active(grid)).toEqual(["Write intro", "Title"]);
     expect(press(grid, "Escape")).toBe(false);
     expect(active(grid)).toBeNull();
   });

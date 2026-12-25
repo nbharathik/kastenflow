@@ -22,6 +22,7 @@ views:
   - {name: Open, type: table, columns: [points], filter: [{key: status, op: is_not, value: Done}]}
   - {name: Grouped, type: table, group_by: status, columns: [points], calcs: {points: sum}}
   - {name: Board, type: kanban, group_by: status}
+  - {name: Few, type: list, columns: [points]}
   - {name: Days, type: calendar, date: due}
 `;
 
@@ -88,6 +89,12 @@ describe("a view of a database on paper", () => {
       [[`Book flights · due: ${FIFTH} · points: 10 · ✓ urgent · about: Write intro / What it is about.`]],
     ]);
     expect((await view("Days")).said).toEqual([[["Date", "Title"], [SECOND, "Write intro"], [FIFTH, "Book flights"]], "Without a date (1)", [["Loose end"]]]);
+  });
+
+  it("leaves out the properties a view hides", async () => {
+    const list = JSON.stringify((await view("Few")).said);
+    expect(list).toContain("points: 10");
+    expect(list).not.toMatch(/due|status|about:|Done/);
   });
 
   it("says when there is no such database", async () => {

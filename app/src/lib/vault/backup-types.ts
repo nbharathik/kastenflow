@@ -78,6 +78,8 @@ export interface RepoCheck {
   /** Nothing has been pushed to it yet. */
   empty: boolean;
   content: RepoContent;
+  /** This sign-in may write to it, as far as GitHub says. */
+  writable: boolean;
 }
 
 export interface SignedIn {
@@ -166,6 +168,8 @@ export interface BackupCommands {
   backup_look_due: { args: { unsavedEdits: boolean }; result: LookDue };
   backup_look: { args: { unsavedEdits: boolean }; result: AutoPull };
   backup_status: { args: Record<string, never>; result: BackupStatus };
+  /** Reaches the repository the vault syncs with, and changes nothing. */
+  backup_reach: { args: Record<string, never>; result: null };
   backup_link_existing: { args: { url: string }; result: LinkOutcome };
   /** Saves this computer's full history to a safety branch; answers its name. */
   backup_save_full_history: { args: Record<string, never>; result: string };

@@ -31,10 +31,12 @@ import { mathBlockView, mathEditing, mathInlineView } from "./blocks/math-view";
 import { bgColorSchema, remarkColor, textColorSchema } from "./blocks/color";
 import { remarkToggle, toggleSchema, toggleTitleSchema, toggleTitleView, wrapInToggleCommand } from "./blocks/toggle";
 import { columns } from "./columns";
+import { pagesViews } from "./pages-view";
 import { setTableLinks, tables } from "./tables";
 import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
+import { pickLinks } from "./pick-links/plugin";
 import { dividerView } from "./blocks/divider-view";
 import { codeView } from "./blocks/code-view";
 import { typeAfterPicked } from "./blocks/inline-picked";
@@ -45,10 +47,12 @@ import { openLinkKeys } from "./blocks/open-link";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
+import { atDateInputRule, atDatesPlugin } from "./blocks/at-dates";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
+import { carryBlocks } from "./clipboard/carry";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, filesOf, type FileProvider } from "./files";
 import { keepFocus } from "./keep-focus";
@@ -82,11 +86,11 @@ import { selectionToolbar } from "./menus/toolbar-view";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
-import { webPictures } from "./web-picture/view";
 import { talk } from "./talk";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
 import { widgetKeys, widgetView } from "./widgets/view";
+import { webPictures } from "./web-pictures";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -271,8 +275,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use([keepFocus, typeAfterPicked])
     .use(clipboardPlugin)
+    .use(carryBlocks)
     .use(fileLinks)
-    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
+    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
@@ -282,15 +287,17 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
     .use(columns)
+    .use(pagesViews)
     .use(tables)
     .use([remarkColor, textColorSchema, bgColorSchema].flat())
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
-    // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first.
+    // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first; so do the picked links.
+    .use(pickLinks)
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
-    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   await crepe.create();
   const view = viewOf(crepe);
   madeAs.set(crepe, { root, props: view.props });

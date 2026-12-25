@@ -46,6 +46,8 @@ mod boards;
 mod brainstorm;
 mod brand_kit;
 mod bundles;
+mod captures;
+mod clashes;
 mod collections;
 mod commits;
 mod create;
@@ -163,6 +165,7 @@ pub use studio::{NewStudio, StudioInfo};
 mod state;
 mod structure;
 mod structure_agent;
+mod sync;
 mod tag_lists;
 mod tag_many;
 pub mod tag_props;
@@ -216,6 +219,7 @@ pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
+pub use captures::TakenIn;
 pub use commits::Tick;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
@@ -295,6 +299,9 @@ pub struct Kasten {
     /// Held while a push is under way (engine/push.rs): of two at once, one
     /// would be told that the other moved the backup on.
     push_turn: Mutex<()>,
+    /// Held while a sync is under way (engine/sync.rs), and whether one is.
+    sync_turn: Mutex<()>,
+    syncing: std::sync::atomic::AtomicBool,
     /// Notes' vectors for search by meaning, opened on first use.
     pub(crate) vectors: crate::vectors::Vectors,
     /// The vault's change counters (engine/revision.rs).
@@ -396,6 +403,8 @@ impl Kasten {
             agent_turn: Mutex::new(()),
             backup_turn: Mutex::new(()),
             push_turn: Mutex::new(()),
+            sync_turn: Mutex::new(()),
+            syncing: std::sync::atomic::AtomicBool::new(false),
             vectors: crate::vectors::Vectors::new(vectors),
             revisions: Mutex::new(Revision {
                 epoch: crate::time::Instant::now().millis,

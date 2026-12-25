@@ -117,6 +117,14 @@ pub fn catalog() -> Vec<PluginInfo> {
             Scope::Computer,
             None,
         ),
+        entry(
+            "terminal",
+            "Terminal",
+            "Run Claude Code, Codex or a shell beside your notes, and see and undo what an agent changed.",
+            true,
+            Scope::Computer,
+            None,
+        ),
     ]
 }
 
@@ -154,6 +162,7 @@ pub fn is_on(app: &AppHandle, info: &PluginInfo) -> bool {
             .map(|dir| AppSettings::load(&dir))
             .map(|s| match info.id.as_str() {
                 "browser" => s.browser_on(),
+                "terminal" => s.terminal_on(),
                 _ => info.default_on,
             })
             .unwrap_or(info.default_on),
