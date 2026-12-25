@@ -1,6 +1,6 @@
 //! Putting pages on the web: the window renders them and shows them, and
 //! what the person agreed to comes here. It is checked once more (`check.rs`,
-//! `html.rs`, `pictures.rs`), sent to a repository that holds nothing but
+//! `html.rs`, `slides_core::photo`), sent to a repository that holds nothing but
 //! published pages (`site.rs`, `send.rs`), and remembered in the vault in one
 //! change. The repository of a backup is never touched, no name or date of
 //! anything else in the vault goes along, and the token is in no message.
@@ -11,8 +11,6 @@ mod check;
 pub mod contract;
 mod html;
 mod hub;
-mod picture_exif;
-mod pictures;
 mod send;
 mod site;
 #[cfg(test)]

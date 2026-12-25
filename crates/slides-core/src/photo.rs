@@ -7,8 +7,11 @@
 //! to the picture are copied. A file that does not read cleanly to its end is
 //! refused, so nothing goes out that was not understood.
 
-use super::picture_exif::{exif, orientation, upright};
+mod exif;
 
+use exif::{exif, orientation, upright};
+
+/// The kinds of picture that are read here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Jpeg,
@@ -194,12 +197,30 @@ fn jpeg(bytes: &[u8]) -> Clean {
     Ok(out)
 }
 
-fn crc(parts: [&[u8]; 2]) -> u32 {
-    let mut all = flate2::Crc::new();
-    for part in parts {
-        all.update(part);
+/// What each byte does to the sum a PNG has at the end of each of its pieces.
+const CRC: [u32; 256] = {
+    let mut table = [0; 256];
+    let mut at = 0;
+    while at < 256 {
+        let mut sum = at as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            sum = if sum & 1 == 1 {
+                0xedb8_8320 ^ (sum >> 1)
+            } else {
+                sum >> 1
+            };
+            bit += 1;
+        }
+        table[at] = sum;
+        at += 1;
     }
-    all.sum()
+    table
+};
+
+fn crc(parts: [&[u8]; 2]) -> u32 {
+    let next = |sum: u32, byte: &u8| (sum >> 8) ^ CRC[((sum ^ u32::from(*byte)) & 0xff) as usize];
+    !parts.into_iter().flatten().fold(u32::MAX, next)
 }
 
 fn png(bytes: &[u8]) -> Clean {
@@ -474,3 +495,6 @@ fn avif(bytes: &[u8]) -> Clean {
 fn holds(bytes: &[u8], word: &[u8]) -> bool {
     bytes.windows(word.len()).any(|w| w == word)
 }
+
+#[cfg(test)]
+mod tests;

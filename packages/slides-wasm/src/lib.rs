@@ -13,6 +13,7 @@ mod import;
 mod lint;
 mod look;
 mod pages;
+mod photo;
 mod references;
 mod talk;
 mod talk_update;
@@ -114,6 +115,7 @@ struct ExportOptions {
     include_hidden: Option<bool>,
     steps: Option<StepsOption>,
     only: Option<String>,
+    cut_cropped: Option<bool>,
     today: Option<String>,
 }
 
@@ -407,6 +409,7 @@ impl SlidesEngine {
                     None => defaults.steps,
                 },
                 only: options.only,
+                cut_cropped: options.cut_cropped.unwrap_or(defaults.cut_cropped),
                 today: options.today.as_deref().and_then(slides_pptx::Day::read),
                 ..defaults
             },

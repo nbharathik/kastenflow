@@ -139,5 +139,6 @@ export async function collectPages(client: VaultClient, notes: readonly NoteMeta
     });
     progress?.({ doing, done: docs.length, total: list.length });
   }
+  for (const name of assets.untold) missed.add(`The picture “${name}” could not be read to its end, so it may still say where and when it was taken.`);
   return { title, lang: docs[0]?.lang ?? null, docs, assets: assets.found, missed: [...missed] };
 }

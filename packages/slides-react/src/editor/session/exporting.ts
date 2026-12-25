@@ -12,6 +12,7 @@ import type { PicturedDeck, StudioTools } from "../../export/animation-studio.ts
 import { type ExportJob, drawn, eachOf, roomFor } from "../../export/job.ts";
 import { mathPictures } from "../../export/math-png.ts";
 import { DRAWING, deckPdf } from "../../export/pdf-pages.ts";
+import { safeAddresses } from "../../export/photos.ts";
 import { DEFAULT_PNG, type PngOptions, dataUrlOf, slidePictures } from "../../export/png.ts";
 import { posterPaths } from "../../export/posters.ts";
 import { DEFAULT_PRINT, type PrintOptions, isHandout, mountPrintLayout, printDeck } from "../../export/print.tsx";
@@ -186,32 +187,41 @@ export class Exports {
   }
 
   /** The deck as it is printed, and the addresses of its pictures. */
-  private async printable(options: PrintOptions): Promise<{ deck: Deck; imageUrl: (path: string) => string | undefined }> {
+  private async printable(options: PrintOptions): Promise<{ deck: Deck; imageUrl: (path: string) => string | undefined; release(): void }> {
     const { host } = this.s;
     const { deck, pictures, warnings } = await this.pictured(this.s.deck, options.steps === "each" ? "steps" : "still", {}, { shown: (slide) => !slide.hidden });
-    for (const { message } of warnings) host.notify?.(message);
     const made = new Map([...pictures].map(([path, bytes]) => [path, dataUrlOf(path, bytes)]));
-    return { deck, imageUrl: (path) => made.get(path) ?? host.imageUrl(path) };
+    const safe = await safeAddresses(deck, (path) => made.get(path) ?? host.imageUrl(path), async (path) => pictures.get(path) ?? this.read(path));
+    for (const { message } of [...warnings, ...safe.warnings]) host.notify?.(message);
+    return safe;
   }
 
   /** Opens the print dialog on the deck ("Save as PDF" is a destination there). */
   async print(options: PrintOptions = DEFAULT_PRINT): Promise<void> {
-    const { deck, imageUrl } = await this.printable(options);
-    return printDeck(deck, imageUrl, options);
+    const { deck, imageUrl, release } = await this.printable(options);
+    try {
+      await printDeck(deck, imageUrl, options);
+    } finally {
+      release();
+    }
   }
 
   /** The printout in the page, without printing it (for checks); the returned function takes it out. */
   async mountPrint(options: PrintOptions = DEFAULT_PRINT): Promise<() => void> {
-    const { deck, imageUrl } = await this.printable(options);
-    return mountPrintLayout(deck, imageUrl, options);
+    const { deck, imageUrl, release } = await this.printable(options);
+    const remove = await mountPrintLayout(deck, imageUrl, options);
+    return () => {
+      remove();
+      release();
+    };
   }
 
   /** The deck as one web page that shows it offline. It is loaded when first wanted: it carries reveal.js. */
-  async html(options: { notes?: boolean; voice?: boolean } = {}, job: ExportJob = {}): Promise<Exported> {
+  async html(options: { notes?: boolean; voice?: boolean; cutCropped?: boolean } = {}, job: ExportJob = {}): Promise<Exported> {
     const { host } = this.s;
     const deck = decidedDeck(this.s.deck);
     const { exportHtml } = await import("../../export/html.ts");
-    return exportHtml(deck, host, { name: fileNameOf(deck.title, "html"), notes: options.notes === true, ...(options.voice !== false && host.voice ? { voice: host.voice } : {}) }, job);
+    return exportHtml(deck, host, { name: fileNameOf(deck.title, "html"), notes: options.notes === true, cutCropped: options.cutCropped !== false, ...(options.voice !== false && host.voice ? { voice: host.voice } : {}) }, job);
   }
 
   /** The deck as a Markdown outline. */
