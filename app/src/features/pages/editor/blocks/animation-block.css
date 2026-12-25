@@ -31,7 +31,7 @@
 }
 
 .kasten-animation-block.selected .kasten-animation-live {
-  box-shadow: 0 0 0 3px var(--notion-selection);
+  outline: var(--focus-ring);
 }
 
 .kasten-animation-bar {

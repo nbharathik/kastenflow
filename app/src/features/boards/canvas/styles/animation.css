@@ -33,7 +33,7 @@
   pointer-events: auto;
 }
 .kasten-animation-card.is-inside {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  outline: var(--focus-ring);
 }
 .kasten-animation-card .ka-row {
   position: absolute;
