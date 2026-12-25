@@ -24,6 +24,7 @@ import { HOLDS_PAGES, newPageHome } from "./new-page-home";
 import { pageFiles } from "./page-files";
 import { readLayout } from "./page-layout";
 import { smartLinks } from "./smart-links";
+import { pagesViewLinks } from "./pages-view-links";
 import { clicksOpen, linkedNote, pageLink, pageLinks } from "./page-links";
 import type { PageSession } from "./page-session";
 import { peopleLinks } from "./people-links";
@@ -87,6 +88,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         return true;
       },
       ...databaseLinks(() => (HOLDS_PAGES.has(noteAt(useWorkspace.getState().notes, session.path)?.kind ?? "") ? session.path : null)),
+      ...pagesViewLinks(() => session.path),
       ...projectLinks(() => session.path),
       ...tableDatabaseLinks(client, session, () => noteAt(useWorkspace.getState().notes, session.path)),
       embed: (target) => {

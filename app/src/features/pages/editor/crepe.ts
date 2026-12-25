@@ -31,10 +31,12 @@ import { mathBlockView, mathEditing, mathInlineView } from "./blocks/math-view";
 import { bgColorSchema, remarkColor, textColorSchema } from "./blocks/color";
 import { remarkToggle, toggleSchema, toggleTitleSchema, toggleTitleView, wrapInToggleCommand } from "./blocks/toggle";
 import { columns } from "./columns";
+import { pagesViews } from "./pages-view";
 import { setTableLinks, tables } from "./tables";
 import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
+import { pickLinks } from "./pick-links/plugin";
 import { dividerView } from "./blocks/divider-view";
 import { codeView } from "./blocks/code-view";
 import { typeAfterPicked } from "./blocks/inline-picked";
@@ -49,6 +51,7 @@ import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
+import { carryBlocks } from "./clipboard/carry";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, filesOf, type FileProvider } from "./files";
 import { keepFocus } from "./keep-focus";
@@ -271,6 +274,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use([keepFocus, typeAfterPicked])
     .use(clipboardPlugin)
+    .use(carryBlocks)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use(openLinkKeys)
@@ -282,12 +286,14 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
     .use(columns)
+    .use(pagesViews)
     .use(tables)
     .use([remarkColor, textColorSchema, bgColorSchema].flat())
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
-    // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first.
+    // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first; so do the picked links.
+    .use(pickLinks)
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);

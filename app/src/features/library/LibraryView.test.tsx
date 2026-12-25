@@ -8,6 +8,7 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
+import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
 
 const SEED = {
@@ -24,7 +25,14 @@ let vault: MemoryVault;
 // The "Move to" picker loads when it is opened; its load time is not what these tests are about.
 beforeAll(async () => {
   await import("../workspace/overlays/MovePicker");
+  await loadPagesBar();
 }, 60_000);
+
+/** An action of the bar that has no button of its own. */
+const fromAll = (name: string) => {
+  fireEvent.click(within(screen.getByRole("toolbar", { name: "Picked cards" })).getByRole("button", { name: /^All/ }));
+  fireEvent.click(screen.getByRole("option", { name }));
+};
 
 /** Opens the app on `seed` and goes to the Card Library from the sidebar. */
 async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault: MemoryVault) => void) {
@@ -109,10 +117,10 @@ describe("Card Library", () => {
     fireEvent.click(card("Welcome"), { ctrlKey: true });
     fireEvent.click(card("An idea").querySelector("[data-check]")!);
     expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
-    expect(bar.textContent).toContain("2 selected");
-    fireEvent.click(within(bar).getByRole("button", { name: "Add tag…" }));
-    const input = within(screen.getByRole("dialog", { name: "Add tag" })).getByRole("textbox");
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
+    expect(bar.textContent).toContain("2 picked");
+    fireEvent.click(within(bar).getByRole("button", { name: /^Tag/ }));
+    const input = within(screen.getByRole("dialog", { name: "Tag" })).getByRole("textbox");
     fireEvent.change(input, { target: { value: "#urgent" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect(await screen.findByText("Tagged 2 cards #urgent")).toBeTruthy();
@@ -120,7 +128,7 @@ describe("Card Library", () => {
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["urgent"]);
     expect((await vault.read("projects/demo/pages/roadmap.md")).meta.tags).toEqual(["plan"]);
     // The selection is gone, and the cards show their new tag.
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
     expect(card("An idea").textContent).toContain("urgent");
   });
 
@@ -128,7 +136,7 @@ describe("Card Library", () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
     fireEvent.click(card("An idea"), { metaKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Move to…" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Move(?! to)/ }));
     const input = within(await screen.findByRole("dialog", { name: "Move to" })).getByRole("textbox");
     fireEvent.change(input, { target: { value: "demo" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
@@ -140,9 +148,9 @@ describe("Card Library", () => {
     await openLibrary();
     fireEvent.click(card("Diff metric"), { ctrlKey: true });
     fireEvent.click(card("Roadmap"), { ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Add to board…" }));
-    const picker = screen.getByRole("dialog", { name: "Add to board" });
-    expect(await within(picker).findByText("No boards yet")).toBeTruthy();
+    fromAll("Add to a whiteboard");
+    const picker = screen.getByRole("dialog", { name: "Add to whiteboard" });
+    expect(await within(picker).findByText("No whiteboards yet")).toBeTruthy();
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "Ideas" } });
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));
     expect(await screen.findByText("Added 2 cards to “Ideas”")).toBeTruthy();
@@ -157,7 +165,7 @@ describe("Card Library", () => {
     useWorkspace.getState().clearStack();
     fireEvent.click(card("Roadmap"), { ctrlKey: true });
     fireEvent.click(card("An idea"), { ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: "Open side by side" }));
+    fromAll("Open side by side");
     const { stack, stackOpen } = useWorkspace.getState();
     expect(stackOpen).toBe(true);
     expect(stack).toHaveLength(2);
@@ -177,23 +185,34 @@ describe("Card Library", () => {
     fireEvent.keyDown(second, { key: " " });
     expect(second.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(second, { key: "a", ctrlKey: true });
-    expect(screen.getByRole("toolbar", { name: "Selected cards" }).textContent).toContain("5 selected");
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("5 picked");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+  });
+
+  it("takes the bar's letters while cards are picked: T tags, Ctrl+K lists everything", async () => {
+    await openLibrary();
+    fireEvent.click(card("Welcome"), { ctrlKey: true });
+    fireEvent.keyDown(card("Welcome"), { key: "t" });
+    const input = within(screen.getByRole("dialog", { name: "Tag" })).getByRole("textbox");
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.keyDown(card("Welcome"), { key: "k", ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Everything for these" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /palette/i })).toBeNull();
   });
 
   it("closes a menu with Esc, keeping the selection and the focus", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
-    const button = within(bar).getByRole("button", { name: "Move to…" });
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
+    const button = within(bar).getByRole("button", { name: /^Move(?! to)/ });
     act(() => button.focus());
     fireEvent.click(button);
     const input = within(await screen.findByRole("dialog", { name: "Move to" })).getByRole("textbox");
     expect(document.activeElement).toBe(input);
     await act(async () => fireEvent.keyDown(input, { key: "Escape" }));
     expect(screen.queryByRole("dialog", { name: "Move to" })).toBeNull();
-    expect(bar.textContent).toContain("1 selected");
+    expect(bar.textContent).toContain("1 picked");
     expect(document.activeElement).toBe(button);
   });
 
@@ -203,14 +222,14 @@ describe("Card Library", () => {
     await openLibrary(seed);
     fireEvent.click(card("Extra 1"), { ctrlKey: true });
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
-    const bar = () => screen.getByRole("toolbar", { name: "Selected cards" });
-    fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
+    const bar = () => screen.getByRole("toolbar", { name: "Picked cards" });
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to trash (Del)" }));
     const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
-    expect(bar().textContent).toContain("8 selected");
+    expect(bar().textContent).toContain("8 picked");
 
-    fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Move to trash (Del)" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
     // The project goes whole: the two cards picked inside it went with it, not apart from it.
     expect(await screen.findByText("Moved 1 project and 5 cards, with everything in the project, to the trash")).toBeTruthy();

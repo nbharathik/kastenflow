@@ -19,12 +19,14 @@ export interface RowTools {
   startDrag(event: DragEvent<HTMLElement>, note: NoteMeta): void;
   /** A dragged row was dropped before or after `over`. */
   dropRow(dragged: string, over: NoteMeta, after: boolean): void;
-  /** Opens the row in the side peek. */
+  /** Opens the row beside the table. */
   openSide(path: string): void;
+  /** The row's menu, at a point on the screen. */
+  menu(note: NoteMeta, x: number, y: number): void;
 }
 
 const NOTHING = () => {};
 
-export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRow: NOTHING, openSide: NOTHING };
+export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRow: NOTHING, openSide: NOTHING, menu: NOTHING };
 
 export const RowToolsContext = createContext<RowTools>(NO_TOOLS);

@@ -5,6 +5,8 @@ import { TextButton } from "../../ui/Button.tsx";
 import { Toggle } from "../../ui/Fields.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { useEditorValue } from "../../useEditor.ts";
+import { layoutLook } from "../../try-look/looks.ts";
+import { useTryLook } from "../../try-look/useTryLook.tsx";
 import { useNews } from "../../../use-kept.ts";
 import { backgroundStyle, chooseImage, colorBackground } from "./background.ts";
 import { ColorButton, Row } from "./controls.tsx";
@@ -49,6 +51,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
   const slideNumbers = useEditorValue(session, (state) => state.deck.present.slideNumbers);
   const list = useRef<HTMLDivElement>(null);
   const layout = slide?.layout;
+  const tries = useTryLook(session, (name) => layoutLook(session, name));
 
   // The list shows only a few layouts at once: bring the slide's own into view, in the list and not by moving the panel.
   const revealed = useNews();
@@ -95,7 +98,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
       </PanelSection>
 
       <PanelSection id="layout" title="Layout">
-        <div ref={list} className="ks-sp-layouts" role="listbox" aria-label="Layouts" onKeyDown={(event) => walkOptions(event)}>
+        <div ref={list} className="ks-sp-layouts" role="listbox" aria-label="Layouts" {...tries.list((event) => walkOptions(event))}>
           {theme.layouts.map((layout, i) => (
             <button
               key={layout.name}
@@ -104,6 +107,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
               aria-selected={layout.name === slide.layout}
               tabIndex={stopAt(i, theme.layouts.findIndex((l) => l.name === slide.layout))}
               className={`ks-btn ks-sp-layout${layout.name === slide.layout ? " is-on" : ""}`}
+              {...tries.option(layout.name)}
               onClick={() => applyLayout(session, layout.name)}
             >
               <span className="ks-sp-thumb">
@@ -114,6 +118,7 @@ export function SlideOptions({ session, ui }: PanelProps) {
             </button>
           ))}
         </div>
+        {tries.said}
       </PanelSection>
 
       <PanelSection id="transition" title="Transition">

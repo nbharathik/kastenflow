@@ -114,6 +114,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 match ticked {
                     Ok(tick) if tick.edits.is_some() || tick.external.is_some() || tick.pushed => {
                         crate::page_window::tell(&clock, "vault-committed", &tick);
+                        crate::terminal::vault_committed(&clock);
                     }
                     Ok(_) => {}
                     Err(problem) => {

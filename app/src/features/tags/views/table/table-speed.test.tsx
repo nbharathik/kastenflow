@@ -49,8 +49,8 @@ describe("a table of 2,000 notes", () => {
     const started = performance.now();
     const { grid } = await openTable(bigTag(2000));
     const opened = performance.now() - started;
-    const rows = within(grid).getAllByRole("row").length - 1;
-    expect(grid.getAttribute("aria-rowcount")).toBe("2001");
+    const rows = within(grid).getAllByRole("row").length - 2;
+    expect(grid.getAttribute("aria-rowcount")).toBe("2002");
     expect(rows).toBeGreaterThan(10);
     expect(rows).toBeLessThan(60);
     const body = grid.querySelector<HTMLElement>(".kasten-table-body")!;

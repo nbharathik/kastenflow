@@ -18,6 +18,8 @@ import { placeBeside, tidyColumn } from "../columns/edit";
 import { columnProbe } from "../columns/probe";
 import { sideAt } from "../columns/side-drop";
 import { el } from "../ui/dom";
+import { blocksGone, blocksOver, dropBlocks, type PageBlocks } from "../../../workspace/page-blocks";
+import { blocksOf } from "../clipboard/carry";
 import { blocksIn, type BlocksAt } from "./block-range";
 import { dropPlace, isFolded, levelOf, lineOf } from "./drop-place";
 import { moveBlockTo } from "./move-block";
@@ -104,6 +106,9 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   let grab = { x: 0, y: 0 };
   let level = 0;
   let scroller: HTMLElement | null = null;
+  // The blocks as another place beside the page takes them (a slide), and whether the pointer is over one that would.
+  let blocks: PageBlocks | null = null;
+  let taken = false;
   /** What letting go does, and the place between blocks it goes `into`, if it is one; null where the block cannot land. */
   let target: { into: number | null; drop(): Transaction | null } | null = null;
   let frame = 0;
@@ -174,7 +179,10 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     if (!ghost || !line) return;
     const box = root.getBoundingClientRect();
     ghost.style.transform = `translate3d(${Math.round(x - grab.x - box.left)}px, ${Math.round(y - grab.y - box.top)}px, 0)`;
-    const gap = besideAt() ?? gapAt();
+    taken = blocks !== null && blocksOver(blocks, x, y);
+    // Away from the page no toggle is waited on.
+    if (taken) waitOver(null);
+    const gap = taken ? null : (besideAt() ?? gapAt());
     target = gap;
     // It appears where it belongs, and glides only from one place to the next.
     line.dataset.show = gap === null ? "false" : line.dataset.show === "false" ? "first" : "true";
@@ -197,6 +205,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     level = levelOf(view, source);
     scroller = scrollerOf(view.dom);
     const carried: BlockAt[] = several ? blocksIn(view.state.doc, several).map((node, i, all) => ({ node, pos: start + all.slice(0, i).reduce((sum, n) => sum + n.nodeSize, 0) })) : [source];
+    blocks = blocksOf(view, view.state.doc.slice(start, end));
     ghost = picture(
       carried.flatMap((block) => {
         const dom = view.nodeDOM(block.pos);
@@ -264,9 +273,11 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
       document.documentElement.classList.remove("kasten-dragging-block");
       swallowClick();
     }
+    if (ghost) blocksGone();
     if (ghost && !quiet) {
       onLift(null);
-      const place = land ? target : null;
+      const away = land && taken && blocks !== null && dropBlocks(blocks, x, y);
+      const place = land && !away ? target : null;
       const into = place?.into ?? null;
       // Toggles opened on the way close again, but for the one it lands in.
       for (const pos of opened) {

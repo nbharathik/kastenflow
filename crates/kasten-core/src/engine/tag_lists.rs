@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::tag_props::schema;
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
@@ -16,6 +17,7 @@ use crate::frontmatter::yaml_scalar;
 use crate::history::Actor;
 use crate::slug::slugify;
 use crate::tag_yaml::set_list;
+use crate::tags::follow::Names;
 use crate::tags::{KINDS, TagSchema, VIEW_KINDS, parse_schema};
 use crate::time::Instant;
 
@@ -218,7 +220,14 @@ impl Kasten {
             {
                 items.extend(old.views.into_iter().filter(|view| !shown(view)));
             }
-            let yaml = set_list(&before, key, &items);
+            // What another tool wrote with a property stays with it.
+            let yaml = if key == "properties" {
+                let old = schema::items(&before, key);
+                let (all, _) = schema::properties(&old, &items, &Names::default(), &|_| false);
+                schema::rewritten(&before, key, &old, &all)
+            } else {
+                set_list(&before, key, &items)
+            };
             // A file that no longer parses is left alone.
             let schema = parse_schema(&path, &yaml)?;
             if let Some(dir) = file.parent() {

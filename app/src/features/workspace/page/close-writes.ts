@@ -29,7 +29,7 @@ export function useWritesOnClose(): void {
     }
     const listening = [
       listen<Follows>("kasten://closing", ({ payload }) => void beforeClosing(payload)),
-      listen<"quit" | "restart">("kasten://closing-asks", ({ payload }) => askToLeave(payload)),
+      listen<"quit" | "restart">("kasten://closing-asks", ({ payload }) => void askToLeave(payload)),
       listen<number>("kasten://write-first", ({ payload }) => void writeFirst(payload)),
     ];
     return () => {

@@ -3,10 +3,11 @@
 // from an example or the dialog, and the trash with its Undo.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { loadPagesBar } from "../pick/PagesBar";
 import { CollectionsView } from "./CollectionsView";
 import { useCollectionRequests } from "./requests";
 
@@ -31,6 +32,7 @@ async function setup(files: Record<string, string> = {}) {
   useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
 }
 
+beforeAll(loadPagesBar);
 beforeEach(() => {
   localStorage.clear();
   toast.mockClear();
@@ -89,26 +91,29 @@ describe("the collections place", () => {
     fireEvent.keyDown(list, { key: "ArrowDown" });
     expect(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("heading", { name: "Beta" })).toBeTruthy();
     fireEvent.keyDown(list, { key: " " });
-    expect(screen.getByRole("toolbar", { name: "Notes ticked" }).textContent).toContain("1 ticked");
+    expect(screen.getByRole("toolbar", { name: "Picked pages" }).textContent).toContain("1 picked");
   });
 
   it("offers the actions on the ticked notes", async () => {
     await setup();
     render(<CollectionsView />);
     const rows = within(await table());
-    expect(screen.queryByRole("toolbar", { name: "Notes ticked" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
     fireEvent.click(rows.getByRole("checkbox", { name: "Pick Alpha" }));
     fireEvent.click(rows.getByRole("checkbox", { name: "Pick Beta" }));
-    const bar = within(screen.getByRole("toolbar", { name: "Notes ticked" }));
-    expect(bar.getByText("2 ticked")).toBeTruthy();
-    expect(bar.getAllByRole("button").map((b) => b.textContent)).toEqual(["Open in tabs", "Add to board…", "Add to AI context", "Clear"]);
-    fireEvent.click(bar.getByRole("button", { name: "Open in tabs" }));
-    expect(openPath.mock.calls).toEqual([
-      ["library/a.md", "tab"],
-      ["library/b.md", "tab"],
+    const bar = within(screen.getByRole("toolbar", { name: "Picked pages" }));
+    expect(bar.getByText("2 picked", { selector: ".ui-pickbar-count" })).toBeTruthy();
+    fireEvent.click(bar.getByRole("button", { name: /^All/ }));
+    expect(bar.getByRole("option", { name: "Add to a whiteboard" })).toBeTruthy();
+    expect(bar.getByRole("option", { name: "Add to AI context" })).toBeTruthy();
+    const openTabs = vi.spyOn(useWorkspace.getState(), "openTabs");
+    fireEvent.click(bar.getByRole("option", { name: "Open in tabs" }));
+    expect(openTabs).toHaveBeenCalledWith([
+      { view: "page", path: "library/a.md" },
+      { view: "page", path: "library/b.md" },
     ]);
-    fireEvent.click(bar.getByRole("button", { name: "Clear" }));
-    expect(screen.queryByRole("toolbar", { name: "Notes ticked" })).toBeNull();
+    fireEvent.click(bar.getByRole("button", { name: "Let go" }));
+    expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
   });
 
   it("starts from an example, which is then an ordinary collection that opens", async () => {
