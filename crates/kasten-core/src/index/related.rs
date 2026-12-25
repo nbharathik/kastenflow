@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use super::Index;
 use crate::error::{Error, Result};
+use crate::veil::scope;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +96,9 @@ impl Index {
     /// much the first note uses it and how few notes do; notes much longer
     /// than usual score a little less, as they share words by chance.
     pub fn related(&self, path: &str, limit: usize) -> Result<Vec<Related>> {
+        if scope::hidden(path) {
+            return Err(Error::NotFound(path.to_owned()));
+        }
         let (num, key): (i64, String) = self
             .conn
             .query_row(
@@ -194,6 +198,9 @@ impl Index {
             let Some((path, title, icon, title_key, length)) = row else {
                 continue;
             };
+            if scope::hidden(&path) {
+                continue;
+            }
             let shared: Vec<String> = terms
                 .iter()
                 .filter(|t| t.notes.binary_search(&other).is_ok())

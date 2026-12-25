@@ -31,6 +31,11 @@ pub struct SessionInfo {
     pub commits: usize,
     /// Every commit of the session has been undone.
     pub undone: bool,
+    /// When a person's trust in the session ends, in milliseconds since the
+    /// Unix epoch; left out when it is not trusted now, and always in what
+    /// agents are told (`sessions`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trusted_until: Option<u64>,
 }
 
 /// A commit an undo could not revert without losing a later edit.
@@ -85,7 +90,7 @@ impl Kasten {
                 }
             })
         };
-        Ok(history
+        let mut changed: Vec<ChangedFile> = history
             .changes(rev)?
             .into_iter()
             .map(|c| ChangedFile {
@@ -93,12 +98,31 @@ impl Kasten {
                 after: as_text(&c.path, c.after),
                 path: c.path,
             })
-            .collect())
+            .collect();
+        crate::veil::scope::sift(&mut changed, |file| &file.path);
+        Ok(changed)
     }
 
-    /// Agent sessions, newest first.
+    /// Agent sessions, newest first, as a person sees them: with the trust in
+    /// each at `now`. A trusted session is listed however old it is, so that
+    /// its trust can be seen and stopped.
+    pub fn sessions_with_trust(&self, limit: usize, now: Instant) -> Result<Vec<SessionInfo>> {
+        let trusted = self.trusted_sessions(now);
+        let mut out = Vec::new();
+        for (place, mut info) in self.sessions(usize::MAX)?.into_iter().enumerate() {
+            info.trusted_until = trusted.get(&info.id).copied();
+            if place < limit || info.trusted_until.is_some() {
+                out.push(info);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Agent sessions, newest first. Agents may read this list, so it does not
+    /// say which are trusted (`sessions_with_trust`).
     pub fn sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
-        let log = self.log(None, LOOK_BACK)?;
+        // Who worked and when: nothing here says what was changed.
+        let log = self.as_person(|| self.log(None, LOOK_BACK))?;
         let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
@@ -116,6 +140,7 @@ impl Kasten {
                 last: commit.time,
                 commits: 0,
                 undone: true,
+                trusted_until: None,
             });
             entry.commits += 1;
             entry.started = entry.started.min(commit.time);

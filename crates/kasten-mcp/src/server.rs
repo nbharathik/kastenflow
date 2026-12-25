@@ -8,10 +8,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
-    CallToolResult, ContentBlock, ErrorData, Implementation, ListResourcesResult,
-    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
-    ServerConfig,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
+    Implementation, ListResourcesResult, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResponse, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{NotificationContext, RequestContext, RoleServer};
 use rmcp::{ServerHandler, tool_handler};
@@ -299,7 +300,8 @@ impl KastenServer {
         F: FnOnce(&Kasten) -> kasten_core::Result<T> + Send + 'static,
     {
         let kasten = Arc::clone(&self.kasten);
-        match tokio::task::spawn_blocking(move || work(&kasten)).await {
+        // With the eyes of an AI: what is hidden from it is not there.
+        match tokio::task::spawn_blocking(move || kasten.for_ai(|_| work(&kasten))).await {
             Ok(Ok(value)) => done(&value),
             Ok(Err(err)) => failed(err),
             Err(err) => failed(format!("The operation stopped: {err}")),
@@ -332,6 +334,21 @@ pub fn failed(message: impl std::fmt::Display) -> CallToolResult {
 
 #[tool_handler(router = self.live_router())]
 impl ServerHandler for KastenServer {
+    /// Every tool call, by one way: `door` says what is hidden from AI.
+    async fn call_tool(
+        &self,
+        mut request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        match crate::door::asked_map(&self.kasten, &request.name, request.arguments.take()) {
+            Ok(arguments) => request.arguments = arguments,
+            Err(message) => return Ok(failed(message).into()),
+        }
+        let call = ToolCallContext::new(self, request, context);
+        let response = self.live_router().call(call).await;
+        crate::door::responded(&self.kasten, response)
+    }
+
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -349,11 +366,10 @@ impl ServerHandler for KastenServer {
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        crate::mcp_resources::read(
-            &request.uri,
-            self.kasten.smart_enabled_anywhere(),
-            &self.kasten,
-        )
+        let kasten = &self.kasten;
+        kasten.for_ai(|_| {
+            crate::mcp_resources::read(&request.uri, kasten.smart_enabled_anywhere(), kasten)
+        })
     }
 
     /// An HTTP client that has finished its handshake hears of changes to the tools, as a stdio client does (`stdio` starts that

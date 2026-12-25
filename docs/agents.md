@@ -7,6 +7,7 @@ give each project its own.
 
 - [The three modes](#the-three-modes)
 - [Choose a mode](#choose-a-mode)
+- [Trust a session for an hour](#trust-a-session-for-an-hour)
 - [Autonomous mode, its time box and its mark](#autonomous-mode-its-time-box-and-its-mark)
 - [What no mode allows](#what-no-mode-allows)
 - [How the limits count](#how-the-limits-count)
@@ -43,6 +44,18 @@ and it is made; reject it and nothing changes.
 The mode is read each time an agent writes, so a change applies to its very next
 change. Only you can change it: agents have no tool for it and cannot edit the
 settings.
+
+## Trust a session for an hour
+
+- **History → Agent sessions →** open a session **→ Trust for an hour** lifts its
+  soft limits. What never happens in any mode still never happens.
+- While it lasts, the session says **Trusted until 14:32** in History, in Review and
+  in Home's **Agents today**. The mark goes when the time is up.
+- **Stop trusting**, in the same places, ends it at once: the agent's very next
+  change is held to the limits again. Other sessions keep their trust.
+- From the command line: `kastenflow trust ID` and `kastenflow stop-trusting ID`;
+  `kastenflow sessions` says which are trusted.
+- Only you can do either, and agents are not told which sessions are trusted.
 
 ## Autonomous mode, its time box and its mark
 

@@ -93,7 +93,8 @@ impl Kasten {
             .agent_turn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.stage_held(set, session, op, now)
+        self.refuse_hidden(session, op)?;
+        self.as_person(|| self.stage_held(set, session, op, now))
     }
 
     /// `stage`, with the turn lock already held.

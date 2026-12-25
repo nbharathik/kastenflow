@@ -140,6 +140,7 @@ fn a_window_of_a_smart_pages_name_calls_nothing() {
         "chat_send",
         "set_agent_policy",
         "trust_session",
+        "stop_trusting",
         "accept_proposal",
     ];
     for command in COMMANDS.iter().chain(AUTHOR_COMMANDS).chain(others.iter()) {

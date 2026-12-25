@@ -23,6 +23,7 @@ fn note(path: &str, title: &str, props: Value) -> NoteMeta {
         words: 0,
         props,
         locked: false,
+        hidden_from_ai: None,
         children_order: Vec::new(),
     }
 }

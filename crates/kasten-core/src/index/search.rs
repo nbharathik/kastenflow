@@ -54,7 +54,27 @@ impl Index {
     /// The best matches for `query`, most relevant first: titles equal to
     /// the query, then titles starting with it, then full-text matches by
     /// BM25 with titles weighted ten times the body.
+    ///
+    /// An AI's search looks past what is hidden from it: it asks for more
+    /// matches until enough of them may be shown.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
+        if crate::veil::scope::veil().is_none_or(|veil| veil.is_empty()) {
+            return self.search_all(query, limit);
+        }
+        let mut wanted = limit.saturating_mul(2);
+        loop {
+            let mut hits = self.search_all(query, wanted)?;
+            let all = hits.len() < wanted;
+            crate::veil::scope::sift(&mut hits, |hit| &hit.path);
+            if all || hits.len() >= limit {
+                hits.truncate(limit);
+                return Ok(hits);
+            }
+            wanted = wanted.saturating_mul(4);
+        }
+    }
+
+    fn search_all(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
         let (words, filters) = parse_query(query);
         let expression = match_expression(&words);
         if expression.is_none() && filters == Filters::default() {

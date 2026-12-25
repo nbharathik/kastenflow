@@ -37,7 +37,7 @@ impl Kasten {
         if self.state().edits.is_empty() {
             return Ok(None);
         }
-        self.lock.hold(|| self.commit_edits_held(history))
+        crate::veil::scope::lifted(|| self.lock.hold(|| self.commit_edits_held(history)))
     }
 
     /// `commit_edits` with the write lock held. The paths are read under

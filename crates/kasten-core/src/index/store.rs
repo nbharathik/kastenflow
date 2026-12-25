@@ -58,8 +58,8 @@ fn insert(
     // The page a captured or clipped note came from, to find it saved again.
     let url_key = crate::clip::note_url_key(text, &meta.props);
     tx.execute(
-        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, made, modified, size, excerpt, words, locked, url_key, children_order)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, made, modified, size, excerpt, words, locked, url_key, children_order, hidden)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
         params![
             meta.path,
             meta.id,
@@ -83,6 +83,7 @@ fn insert(
             meta.locked,
             url_key,
             serde_json::to_string(&meta.children_order).unwrap_or_else(|_| "[]".into()),
+            meta.hidden_from_ai,
         ],
     )?;
     let num = tx.last_insert_rowid();
@@ -182,6 +183,11 @@ pub(super) fn settle_days(conn: &mut Connection) -> Result<()> {
 impl Index {
     /// Drops everything and indexes every note again.
     pub fn rebuild(&mut self, vault: &Vault) -> Result<usize> {
+        // The index holds every note, whoever makes it look.
+        crate::veil::scope::lifted(|| self.rebuild_all(vault))
+    }
+
+    fn rebuild_all(&mut self, vault: &Vault) -> Result<usize> {
         let files = vault.files(".md")?;
         let tx = self.conn.transaction()?;
         for table in ["notes", "tags", "links", "tasks", "fts"] {
@@ -208,6 +214,11 @@ impl Index {
     /// folders that appeared, went or were renamed). Other files, and
     /// private folders like `.trash`, are skipped.
     pub fn refresh(&mut self, vault: &Vault, paths: &[String]) -> Result<()> {
+        // The index holds every note, whoever makes it look.
+        crate::veil::scope::lifted(|| self.refresh_all(vault, paths))
+    }
+
+    fn refresh_all(&mut self, vault: &Vault, paths: &[String]) -> Result<()> {
         let paths = self.notes_among(vault, paths)?;
         let tx = self.conn.transaction()?;
         // Counted for `tidy`, in the file, so saves by every process and
@@ -272,6 +283,11 @@ impl Index {
     /// Finds notes whose time or size differs from the index, or that
     /// appeared or went away, and refreshes them. Returns how many.
     pub fn reconcile(&mut self, vault: &Vault) -> Result<usize> {
+        // The index holds every note, whoever makes it look.
+        crate::veil::scope::lifted(|| self.reconcile_all(vault))
+    }
+
+    fn reconcile_all(&mut self, vault: &Vault) -> Result<usize> {
         // The computer may have moved to another zone since.
         settle_days(&mut self.conn)?;
         let files = vault.files(".md")?;

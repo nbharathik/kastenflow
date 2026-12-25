@@ -123,14 +123,17 @@ impl KastenServer {
     ) -> CallToolResult {
         let kasten = Arc::clone(&self.kasten);
         let done = tokio::task::spawn_blocking(move || {
-            call_in(
-                &kasten,
-                session.as_ref(),
-                Writes::Direct,
-                Some(withdrawn.as_ref()),
-                &name,
-                args,
-            )
+            // With the eyes of an AI, as every other tool (`server.rs`, `run`).
+            kasten.for_ai(|_| {
+                call_in(
+                    &kasten,
+                    session.as_ref(),
+                    Writes::Direct,
+                    Some(withdrawn.as_ref()),
+                    &name,
+                    args,
+                )
+            })
         })
         .await;
         match done {

@@ -186,6 +186,9 @@ impl Kasten {
 
         let mut out = Vec::with_capacity(rows.pages.len());
         for page in &rows.pages {
+            if crate::veil::scope::hidden(&page.path) {
+                continue;
+            }
             let props = &page.props;
             let archived = is_archived(props);
             let status =

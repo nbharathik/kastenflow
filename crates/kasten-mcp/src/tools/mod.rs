@@ -198,8 +198,40 @@ impl Called {
 
 /// `call_with`, keeping the pictures a tool drew: `render_slide`, `render_grid`
 /// and `render_diff` answer with one, which an MCP client gets as an image block
-/// and the app's chat shows and gives the model.
+/// and the app's chat shows and gives the model. Whoever calls is taken for an
+/// AI: what is hidden from it is neither found nor named (`door`).
 pub fn call_full(
+    kasten: &Kasten,
+    session: &Session,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    name: &str,
+    args: Value,
+) -> Result<Called, String> {
+    let told = |message| crate::door::told(kasten, message);
+    let args = crate::door::asked(kasten, name, args).map_err(told)?;
+    let called = kasten
+        .for_ai(|_| call_seeing(kasten, session, writes, cancel, name, args))
+        .map_err(told)?;
+    Ok(Called {
+        value: kasten.veil().clean(called.value),
+        images: called.images,
+    })
+}
+
+/// `call` for a smart page's or a Studio's own code, which the person runs in
+/// the app: no AI reads its answer, so nothing is hidden from it.
+pub fn call_for_page(
+    kasten: &Kasten,
+    session: &Session,
+    name: &str,
+    args: Value,
+) -> Result<Value, String> {
+    call_seeing(kasten, session, Writes::Direct, None, name, args).map(|called| called.value)
+}
+
+/// The tool itself, with whatever eyes the caller has.
+fn call_seeing(
     kasten: &Kasten,
     session: &Session,
     writes: Writes,

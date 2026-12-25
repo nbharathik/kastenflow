@@ -55,6 +55,10 @@ pub struct AgentsConfig {
     pub until: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<String, ProjectAgents>,
+    /// Folders, and files without frontmatter (a deck, a board), hidden from
+    /// AI (`true`) or shown inside a hidden folder (`false`), by path.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub hidden: Extra,
     #[serde(flatten)]
     pub extra: Extra,
 }

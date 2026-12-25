@@ -95,6 +95,7 @@ mod time;
 mod trash;
 mod vault;
 pub mod vectors;
+pub mod veil;
 pub mod watch;
 
 pub use aside::keep_aside;
@@ -108,10 +109,10 @@ pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
-    BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
-    Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef, NoteStats, Outcome,
-    Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
-    computer_name, kits,
+    BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, HiddenFromAi, Idea,
+    Kasten, KitInfo, Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef,
+    NoteStats, Outcome, Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone,
+    VaultRestore, computer_name, kits,
 };
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,

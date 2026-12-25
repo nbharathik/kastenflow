@@ -12,6 +12,7 @@ mod project;
 mod restore;
 mod source;
 mod together;
+mod veiled;
 
 pub use contents::ProjectContents;
 pub(crate) use merge::{Taken, merge_into};
@@ -21,6 +22,7 @@ pub(crate) use moving_in::{
 pub(crate) use restore::{bring_back, remove_empty, tidy};
 pub(crate) use source::trash_source_file;
 pub(crate) use together::Together;
+pub(crate) use veiled::Veiled;
 
 use std::fs;
 use std::path::Path;

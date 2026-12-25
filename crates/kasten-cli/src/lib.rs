@@ -66,6 +66,10 @@ const COMMANDS: &[(&str, &str)] = &[
         "lift a session's soft limits: {cmd} trust ID [--minutes 60]",
     ),
     (
+        "stop-trusting",
+        "hold a trusted session to the limits again: {cmd} stop-trusting ID",
+    ),
+    (
         "backup-file",
         "write a backup file of the whole vault: {cmd} backup-file FOLDER",
     ),
@@ -152,6 +156,7 @@ pub fn run(program: &'static str) -> ExitCode {
         "accept" => agents::accept(&args),
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
+        "stop-trusting" => agents::stop_trusting(&args),
         "backup-file" => backup::backup_file(&args),
         "clone-backup" => backup::clone(&args),
         "get-latest" => backup::get_latest(&args),
