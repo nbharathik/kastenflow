@@ -65,10 +65,17 @@ export function droppedOn(notes: readonly NoteMeta[], paths: readonly string[], 
 }
 
 /** Moves the notes dropped on a project, or on Pages with null, there;
- * with `unnest` false, sub-pages already there stay in their page. */
+ * with `unnest` false, sub-pages already there stay in their page. Several
+ * that move are one change, with one notice and one Undo. */
 export async function moveInto(paths: readonly string[], project: string | null, unnest = true): Promise<void> {
   const ws = useWorkspace.getState();
-  for (const dropped of droppedOn(ws.notes, paths, project)) {
+  const all = droppedOn(ws.notes, paths, project);
+  const moving = all.filter((d) => !d.unnest).map((d) => d.note);
+  if (moving.length > 1) {
+    const { moveTogether } = await import("../pick/move-together");
+    await moveTogether(moving, project);
+  }
+  for (const dropped of moving.length > 1 ? all.filter((d) => d.unnest) : all) {
     if (!dropped.unnest) await ws.move(dropped.note.path, project);
     else if (unnest) await nestNote(dropped.note.path, null);
   }

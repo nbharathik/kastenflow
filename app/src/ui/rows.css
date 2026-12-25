@@ -1,6 +1,8 @@
 /* Lists: Row, RowGroup and RowList. Tokens only. A row's look comes from the
    list it is in (`is-list`: 34px with a line under it; `is-nav`: 28px,
-   rounded, no lines), or from its own `size` when it stands alone. */
+   rounded, no lines), or from its own `size` when it stands alone.
+   `ui-own-row` is a row or card with a look of its view's own: it gets only
+   the ring of the keys. */
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
@@ -71,7 +73,7 @@
     transition-duration: 0s;
   }
   /* While the list has the focus, or a field that drives it does. */
-  .ui-list[data-by-keys]:is(:focus-within, [data-led]) :is(.ui-row, .ui-group-head)[data-current] {
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) :is(.ui-row, .ui-group-head, .ui-own-row)[data-current] {
     outline: var(--focus-ring);
     outline-offset: var(--focus-inset);
     border-radius: var(--radius-md);

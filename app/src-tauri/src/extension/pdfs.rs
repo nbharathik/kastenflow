@@ -101,8 +101,7 @@ pub(super) async fn keep(shared: &Arc<Shared>, clip: Option<&str>, body: &[u8]) 
             Some(heard) => heard,
             None => {
                 if asked.running() >= AT_ONCE {
-                    return Reply::no(
-                        StatusCode::TOO_MANY_REQUESTS,
+                    return Reply::keeping(
                         "KastenFlow is fetching other PDFs. Try again in a minute",
                     );
                 }
