@@ -4,9 +4,12 @@
 
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
+import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { scrollMotion } from "../../../lib/motion";
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
@@ -17,6 +20,7 @@ import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } fro
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
 import { historyOf, type PageHistory } from "./page-history";
+import type { Writer } from "./take-in-motion";
 import { moveSection } from "./sections/reorder";
 
 export interface PageEditorHandle {
@@ -40,8 +44,9 @@ export interface PageEditorHandle {
   placeCaret(pos: number, focus: boolean): void;
   /** Scrolls to the heading with this text (the `nth` such heading, from 1;
    * the first by default) and puts the caret in it, unfolding the section it
-   * is in; false when the page has none. */
-  showHeading(text: string, nth?: number): boolean;
+   * is in; false when the page has none. With `smooth` it moves there, unless
+   * motion is off. */
+  showHeading(text: string, nth?: number, smooth?: boolean): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
@@ -61,6 +66,15 @@ export interface PageEditorHandle {
   moveSection(from: number, to: number): boolean;
   /** The page's own undo, for Ctrl+Z while the text does not have the focus. */
   history: PageHistory;
+  /** Goes on with another version of the page's text, in place: only what differs is touched. `by` says who wrote it, once that is
+   * known. "torn" when it could not be done whole: the page has to be started again. */
+  takeIn(body: string, by: Promise<Writer | null>): "done" | "untouched" | "torn";
+  /** The block the caret is in, as a stretch of the page's text; null in an empty line. */
+  caretBlock(): { from: number; to: number } | null;
+  /** The elements that show the blocks at these places of the page's text. */
+  blocksAt(offsets: readonly number[]): HTMLElement[];
+  /** The editor itself, for what is drawn over the page and loads only then (changes/draw.ts). */
+  inside(): { view: EditorView; ctx: Ctx };
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
@@ -107,7 +121,7 @@ export function headingNumber(doc: ProseNode, pos: number): number {
   return Math.max(1, seen);
 }
 
-export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: string) => void): PageEditorHandle {
+export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: string) => void, text: Pick<PageEditorHandle, "takeIn" | "caretBlock" | "blocksAt">): PageEditorHandle {
   const view = () => crepe.editor.ctx.get(editorViewCtx);
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
@@ -142,12 +156,12 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       // The editor's own focus does not scroll: the reader's place is put back by the page, not moved to the caret.
       if (focus) view().focus();
     },
-    showHeading: (text, nth) => {
+    showHeading: (text, nth, smooth = false) => {
       const at = headingAt(view().state.doc, text, nth);
       if (at === null) return false;
       revealPos(view(), at);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
-      (view().nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
+      (view().nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ behavior: smooth ? scrollMotion() : "auto", block: "start" });
       view().focus();
       return true;
     },
@@ -164,6 +178,8 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     moveSection: (from, to) => moveSection(view(), from, to),
     history: historyOf(view()),
     flush,
+    ...text,
+    inside: () => ({ view: view(), ctx: crepe.editor.ctx }),
     annotationText: () => editorText(view().state.doc),
     selectedWords: (most) => {
       const { from, to, empty } = view().state.selection;

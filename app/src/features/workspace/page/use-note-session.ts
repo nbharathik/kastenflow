@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mark } from "../../../lib/trace";
+import { takeArrived } from "../../live/live-page";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
@@ -197,6 +198,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             .then((fresh) => session.current === now && start(fresh, pageView(now)), () => {});
         },
         onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
+        onArrived: (fresh, base) => isOpen(session, next) && takeArrived(next, fresh, base, { client, quiet: false }),
         onRecheck: () => check(),
         onRecovered: (made, title) => {
           const ws = useWorkspace.getState();
@@ -229,6 +231,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             if (next.busy) return next.recheckWhenIdle();
             // Only what the lists show changed (a property, a tag): the page goes on, on the file as it is now.
             if (next.shows(fresh) && next.adopt(fresh)) return;
+            // An open editor takes in what differs, and the person goes on in it.
+            if (takeArrived(next, fresh, next.inFile, { client, quiet: !said })) return;
             start(fresh, pageView(next));
             if (said) useWorkspace.getState().toast("This page changed outside KastenFlow, so it was updated");
           },
@@ -346,7 +350,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
         (fresh) => {
           if (session.current !== current || fresh.hash === current.currentHash) return;
           passTyping(current);
-          if (!current.busy && !(current.shows(fresh) && current.adopt(fresh))) start(fresh, pageView(current));
+          if (current.busy || (current.shows(fresh) && current.adopt(fresh))) return;
+          if (!takeArrived(current, fresh, current.inFile, { client, quiet: false })) start(fresh, pageView(current));
         },
         () => {},
       );
@@ -375,5 +380,14 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     [start],
   );
 
-  return { loaded, error, conflict, dismissConflict: () => setConflict(null), session, reload };
+  /** Starts the page again where the reader is, on a text its editor could not take in place. */
+  const restart = useCallback(
+    (from: PageSession, body: string) => {
+      if (session.current !== from) return;
+      void client.read(from.path).then((note) => session.current === from && start(note, pageView(from), body), () => {});
+    },
+    [client, start],
+  );
+
+  return { loaded, restart, error, conflict, dismissConflict: () => setConflict(null), session, reload };
 }

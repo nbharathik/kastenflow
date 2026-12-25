@@ -135,6 +135,7 @@ const RULES = {
   proposals: "pass",
   acceptProposal: "pass",
   acceptProposalHunks: "pass",
+  settleProposalPart: "pass",
   rejectProposal: "pass",
   sessions: "pass",
   activityDigest: "pass",

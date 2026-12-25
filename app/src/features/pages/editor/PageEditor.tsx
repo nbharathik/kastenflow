@@ -6,6 +6,7 @@ import "./styles/mentions.css";
 import "./styles/blocks.css";
 import "./styles/menus.css";
 import "./styles/agent.css";
+import "./styles/live.css";
 
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx, parserCtx, serializerCtx } from "@milkdown/kit/core";
@@ -24,12 +25,14 @@ import type { FileProvider } from "./files";
 import { FindBar, useFindKeys, type FindOpen } from "./find/FindBar";
 import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
+import { leaveView } from "./leaving";
 import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
 import { finishBigPaste } from "./paste-big";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
 import { openNote, type OpenNote } from "./session";
+import { showTaken } from "./take-in-motion";
 
 export type { PageEditorHandle } from "./page-handle";
 
@@ -191,7 +194,20 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       // written back (a pass over the whole page) and the editor's own "loaded" notice is not answered either.
       sent = created.editor.ctx.get(editorViewCtx).state.doc;
       const openFind = (seed: string) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 }));
-      onReadyRef.current?.(handleFor(created, flush, openFind));
+      const { ctx } = created.editor;
+      const opened = note;
+      const takeIn: PageEditorHandle["takeIn"] = (next, by) => {
+        const editing = ctx.get(editorViewCtx);
+        const was = editing.state.doc;
+        const whole = opened.takeIn(next, (tr) => showTaken(editing, tr, by));
+        const { doc } = editing.state;
+        if (!whole && doc === was) return "untouched";
+        // It is the file's own text, not something typed. Its marks come by the lines of the text before: they are asked for again.
+        sent = doc;
+        setAgentMarks(editing, { blocks: opened.blocks, marks: [] });
+        return whole ? "done" : "torn";
+      };
+      onReadyRef.current?.(handleFor(created, flush, openFind, { takeIn, caretBlock: () => opened.caretBlock(), blocksAt: (offsets) => opened.blocksAt(offsets) }));
       mark("open:ready");
       painted();
     });
@@ -204,7 +220,10 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       setFind(null);
       stopAi?.();
       setAi(null);
-      if (crepe) onReadyRef.current?.(null);
+      if (crepe) {
+        onReadyRef.current?.(null);
+        leaveView(crepe.editor.ctx.get(editorViewCtx));
+      }
       void crepe?.destroy();
     };
   }, [body]);

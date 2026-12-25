@@ -21,7 +21,8 @@ export function topLevel(doc: Node): Node[] {
   return nodes;
 }
 
-const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
+/** An empty line: the page shows it and the file does not have it. */
+export const isBlankNode = (n: Node): boolean => n.type.name === "paragraph" && n.childCount === 0;
 /** Blocks that an empty line ends. Lists, quotes with one in them, code and HTML can go on after it. */
 const ENDED = new Set(["paragraph", "heading", "table"]);
 
@@ -76,7 +77,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
         const steps = { parse: () => root, runSync: (tree: unknown) => remark.runSync(tree as never, markdown) } as unknown as Parameters<typeof ParserState.create>[1];
         return topLevel(ParserState.create(schema, steps)(markdown)).map(withoutTaskSpace);
       };
-      const count = (nodes: Node[]) => nodes.filter((n) => !blank(n)).length;
+      const count = (nodes: Node[]) => nodes.filter((n) => !isBlankNode(n)).length;
       let contextCount: number | null = null;
       return ranges.map((range) => {
         const blocks = children.slice(range.from, range.to);
@@ -85,7 +86,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
           // A reference reads its definition, which may stand anywhere on the page.
           if (range.context || context.length === 0 || !markdown.slice(range.start, range.end).includes("[")) return { ...range, nodes: shown(blocks) };
           contextCount ??= count(shown(context));
-          const all = shown([...blocks, ...context]).filter((n) => !blank(n));
+          const all = shown([...blocks, ...context]).filter((n) => !isBlankNode(n));
           return { ...range, nodes: all.slice(0, all.length - contextCount) };
         } catch {
           return { ...range, nodes: [] };
@@ -98,7 +99,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     serialize: write,
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
-    isBlank: blank,
+    isBlank: isBlankNode,
     ends: (n) => ENDED.has(n.type.name),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // A block the editor changed keeps the bytes of what did not change in it.

@@ -74,10 +74,11 @@ export function Review() {
       middle={
         shown.length > 0 ? (
           <Segmented
-            label="Diff layout"
+            label="How changes are shown"
             value={mode}
             onChange={setMode}
             choices={[
+              { value: "page", label: "As a page" },
               { value: "split", label: "Side by side" },
               { value: "unified", label: "Unified" },
             ]}

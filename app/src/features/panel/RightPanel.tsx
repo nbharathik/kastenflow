@@ -1,30 +1,30 @@
-// The right panel beside an open page: the page's details in one tab (its
-// properties, outline, links and facts, one under the other) and its history in
-// the next and its comments in the third. Ctrl+. shows or hides it;
-// Ctrl+Shift+Y opens it on History. The chat is the window's own, docked at
-// the right (ChatDock), not a tab of each page.
+// The right panel beside an open page: its details in one tab (properties,
+// outline, links and facts, one under the other), its history in the next and
+// its comments in the third; a project's pages have the project's tab first.
+// Ctrl+. shows or hides it; Ctrl+Shift+Y opens it on History. The chat is the
+// window's own, docked at the right (ChatDock), not a tab of each page.
 
 import "./panel.css";
 
-import { useId, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 
 import { useShell } from "../../lib/store";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
-import type { PageSession } from "../workspace/page/page-session";
-import { keyTitle } from "../shortcuts/store";
-import { usePaneId } from "../workspace/pane-context";
-import { HighlightsSection } from "../annotations/HighlightsSection";
+import { PanelTabs, SidePanel } from "../../ui/SidePanel";
+import { ErrorState } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import type { HighlightsModel } from "../annotations/use-text-highlights";
-import { CommentsTab } from "../pages/comments/CommentsTab";
+import { focusAddComment } from "../pages/comments/focus-add";
 import type { CommentsEditor } from "../pages/comments/use-comments";
-import { HistoryTab } from "./history/HistoryTab";
-import { LinksTab } from "./links/LinksTab";
-import { Outline, PageFacts, type OutlineEditor } from "./outline/Outline";
-import type { PanelPage, Reload } from "./page-edit";
-import { PANEL_SHARE, PANEL_TABS, usePanel, usePanelTab, usePanelWidth } from "./panel-store";
-import { PropertiesTab } from "./properties/PropertiesTab";
+import { keyTitle } from "../shortcuts/store";
+import type { PageSession } from "../workspace/page/page-session";
+import { usePaneId } from "../workspace/pane-context";
+import type { OutlineEditor } from "./outline/page-read";
+import { errorText, type PanelPage, type Reload } from "./page-edit";
+import { PANEL_SHARE, usePanel, usePanelTab, usePanelWidth, type PanelTab } from "./panel-store";
 import { ResizeHandle } from "./ResizeHandle";
-import { Icon } from "../../ui/Icon";
+import { tabsFor } from "./tabs";
+import { useTabView } from "./use-tab-view";
 
 export interface RightPanelProps {
   /** The note as the workspace lists it now. */
@@ -47,71 +47,53 @@ export interface RightPanelProps {
 
 export function RightPanel({ note, body, root, client, session, onReload, editor, ready = 0, highlights }: RightPanelProps) {
   const paneId = usePaneId();
-  const tab = usePanelTab(paneId);
+  const chosen = usePanelTab(paneId);
   const width = usePanelWidth(paneId);
   const page = useMemo<PanelPage>(() => ({ client, session, onReload }), [client, session, onReload]);
   const id = useId();
+  const own = tabsFor(note);
+  // A tab this page does not have (the project's, on a page of none) is its details here.
+  const entry = own.find((t) => t.id === chosen) ?? own.find((t) => t.id === "details")!;
+  const { shown, error, retry } = useTabView(entry, client, note);
+  const content = useRef<HTMLDivElement>(null);
+
+  const onComment = useCallback(() => {
+    usePanel.getState().setTab(paneId, "comments");
+    focusAddComment(paneId);
+  }, [paneId]);
+
+  // Each tab comes back scrolled as it was left.
+  const places = useRef(new Map<PanelTab, number>());
+  useLayoutEffect(() => {
+    const scroller = content.current?.parentElement;
+    if (!shown || !scroller) return;
+    const at = places.current.get(shown.id) ?? 0;
+    if (scroller.scrollTop !== at) scroller.scrollTop = at;
+    const keep = () => places.current.set(shown.id, scroller.scrollTop);
+    scroller.addEventListener("scroll", keep, { passive: true });
+    return () => scroller.removeEventListener("scroll", keep);
+  }, [shown?.id]);
 
   return (
-    <aside className="kasten-side-panel" style={{ width, maxWidth: `${PANEL_SHARE * 100}%` }} aria-label="Page details">
-      <ResizeHandle pane={paneId} />
-      <div className="kasten-panel-top">
-        <PanelTabs id={id} pane={paneId} />
-        <button type="button" className="kasten-panel-close" aria-label="Close panel" title={keyTitle("Close panel", "panel")} onClick={() => useShell.getState().togglePanel(paneId)}>
-          <Icon name="close" className="size-4" />
-        </button>
-      </div>
-      <div className="kasten-panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} data-tab={tab}>
-        {tab === "details" && (
-          <>
-            <PropertiesTab note={note} page={page} />
-            <Outline root={root} editor={editor} ready={ready} />
-            <LinksTab note={note} page={page} />
-            {highlights && editor && <HighlightsSection model={highlights} editor={editor} ready={ready} />}
-            <PageFacts note={note} root={root} editor={editor} ready={ready} />
-          </>
+    <SidePanel
+      label="Page details"
+      className="kasten-side-panel"
+      style={{ width, maxWidth: `${PANEL_SHARE * 100}%` }}
+      edge={<ResizeHandle pane={paneId} />}
+      tabs={<PanelTabs label="Panel" ids={id} value={entry.id} onChange={(tab) => usePanel.getState().setTab(paneId, tab)} tabs={own.map((t) => ({ value: t.id, label: t.label, icon: t.icon }))} />}
+      onClose={() => useShell.getState().togglePanel(paneId)}
+      closeTitle={keyTitle("Close panel", "panel")}
+      body={{ role: "tabpanel", id: `${id}-panel-${entry.id}`, "aria-labelledby": `${id}-tab-${entry.id}`, "data-tab": shown?.id, className: "kasten-panel-body" }}
+    >
+      <div ref={content} className="kasten-panel-content">
+        {error ? (
+          <ErrorState message={errorText(error)} onRetry={retry} />
+        ) : shown ? (
+          <shown.view.View note={note} body={body} page={page} root={root} editor={editor} ready={ready} highlights={highlights} onComment={onComment} />
+        ) : (
+          <Wait label={`Opening the ${entry.label.toLowerCase()}`} />
         )}
-        {tab === "history" && <HistoryTab note={note} body={body} page={page} />}
-        {tab === "comments" && editor && <CommentsTab client={client} path={session.path} editor={editor} ready={ready} body={body} />}
       </div>
-    </aside>
-  );
-}
-
-/** A segmented control; arrow keys move between tabs. */
-function PanelTabs({ id, pane }: { id: string; pane: string }) {
-  const tab = usePanelTab(pane);
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const at = PANEL_TABS.findIndex((t) => t.id === tab);
-    const n = PANEL_TABS.length;
-    const next = { ArrowRight: (at + 1) % n, ArrowLeft: (at - 1 + n) % n, Home: 0, End: n - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    usePanel.getState().setTab(pane, PANEL_TABS[next]!.id);
-    buttons.current[next]?.focus();
-  };
-  return (
-    <div className="kasten-panel-tabs" role="tablist" aria-label="Panel" onKeyDown={onKeyDown}>
-      {PANEL_TABS.map((t, i) => (
-        <button
-          key={t.id}
-          ref={(el) => {
-            buttons.current[i] = el;
-          }}
-          type="button"
-          role="tab"
-          id={`${id}-${t.id}`}
-          aria-selected={tab === t.id}
-          aria-controls={`${id}-panel`}
-          tabIndex={tab === t.id ? 0 : -1}
-          className="kasten-panel-tab"
-          onClick={() => usePanel.getState().setTab(pane, t.id)}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
+    </SidePanel>
   );
 }

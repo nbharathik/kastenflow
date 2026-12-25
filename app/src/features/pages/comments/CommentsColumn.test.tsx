@@ -73,7 +73,8 @@ describe("the comments column", () => {
   it("has a stack for the page as a whole and one for each section, named as the section strip names them", async () => {
     await open();
     for (const name of ["Whole page", "Opening words about hashing.", "Plan"]) expect(stack(name)).toBeTruthy();
-    expect(screen.getByText("No comments yet")).toBeTruthy();
+    // The fields to add one say enough.
+    expect(screen.queryByText("No comments yet")).toBeNull();
     expect(screen.queryByRole("region", { name: "Comments: Detached" })).toBeNull();
   });
 

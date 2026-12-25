@@ -13,6 +13,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { annotationPaint } from "../../annotations/paint";
+import { changeDrawing } from "../../changes/draw-plugin";
 import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
 import { findPlugin } from "./find/find";
@@ -39,6 +40,7 @@ import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
 import { wikiLinkView } from "./blocks/wikilink-view";
+import { freshWords } from "./fresh-words";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
@@ -96,6 +98,8 @@ export interface KastenCrepeOptions {
   smart?: boolean;
   /** Called when "/smart page" turns the sections layout on, so the page can keep it. */
   onSmartPage?: () => void;
+  /** A page only to read: nothing in it can be written, from its first frame on, and no menu offers to. */
+  readOnly?: boolean;
 }
 
 /** The token-built code theme and colours, loaded on demand; without them Crepe keeps its own. */
@@ -116,7 +120,7 @@ const spoken = (editable: boolean): Record<string, string> =>
 
 /** Creates and mounts the editor under `root`. */
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}): Promise<Crepe> {
-  const { files } = options;
+  const { files, readOnly = false } = options;
   const theme = await codeTheme();
   let page: EditorView | null = null;
   const crepe = new Crepe({
@@ -133,6 +137,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       [Crepe.Feature.Latex]: false,
       // Kasten draws its own list rows: Crepe's start a small program each.
       [Crepe.Feature.ListItem]: false,
+      // Both only offer to change the words they stand at.
+      ...(readOnly ? { [Crepe.Feature.Toolbar]: false, [Crepe.Feature.LinkTooltip]: false } : {}),
     },
     featureConfigs: {
       [Crepe.Feature.Toolbar]: { buildToolbar },
@@ -165,7 +171,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
-    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page?.editable !== false) })))
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(!readOnly && page?.editable !== false) })))
     .config((ctx) => {
       if (options.links) ctx.set(linkProviderCtx.key, options.links);
       if (files) ctx.set(fileProviderCtx.key, files);
@@ -181,8 +187,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(foldKeyCtx)
     .use(smartCtx)
     .use(smartPageCtx)
-    .use([agentActionsCtx, agentMarks])
+    .use([agentActionsCtx, agentMarks, freshWords].flat())
     .use(annotationPaint)
+    .use(changeDrawing)
     .use(findPlugin)
     .use(citePlugin)
     .use(aiPlugin)
@@ -221,6 +228,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       }),
     );
   }
+  if (readOnly) crepe.setReadonly(true);
   await crepe.create();
   const view = crepe.editor.ctx.get(editorViewCtx);
   page = view;

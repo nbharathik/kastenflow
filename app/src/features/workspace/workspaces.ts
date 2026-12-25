@@ -7,7 +7,7 @@
 
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
-import { usePanel, type PanelTab } from "../panel/panel-store";
+import { isPanelTab, usePanel } from "../panel/panel-store";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { setsOfProject, withoutSet, withSet, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
@@ -48,7 +48,7 @@ function shell(layout: SetLayout, paneId: string): void {
   if (layout.sidebarWidth !== undefined) usePrefs.getState().set({ sidebarWidth: layout.sidebarWidth });
   if (layout.right?.open) {
     useShell.getState().openPanel(paneId);
-    if (layout.right.tab === "details" || layout.right.tab === "history" || layout.right.tab === "comments") usePanel.getState().setTab(paneId, layout.right.tab as PanelTab);
+    if (isPanelTab(layout.right.tab)) usePanel.getState().setTab(paneId, layout.right.tab);
     if (layout.right.width !== undefined) usePanel.getState().setWidth(paneId, layout.right.width);
   }
 }

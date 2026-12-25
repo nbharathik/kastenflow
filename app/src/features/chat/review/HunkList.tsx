@@ -1,50 +1,55 @@
-// A text change drawn hunk by hunk, each with Keep and Undo. Keep is the
-// agent's change; Undo leaves that part as the page has it. Nothing is
-// written here: the choices go back to the card, which writes them as one
-// change when the person applies them.
+// A text change drawn one change at a time, each as the page would look and
+// with Keep and Undo. Keep is the agent's change; Undo leaves that part as the
+// page has it. Nothing is written here: the choices go back to the card, which
+// writes them as one change when the person applies them.
 
-import { DiffStats, DiffView } from "../../review/DiffView";
-import { count } from "../../review/words";
-import type { Hunk } from "./hunks";
+import { useMemo } from "react";
+
+import { made, type TextChange, type TextChanges } from "../../changes/text-changes";
+import { PageChange } from "../../review/PageChange";
 
 interface Props {
-  hunks: readonly Hunk[];
-  /** The hunks the person undid, by index. */
+  path: string;
+  all: TextChanges;
+  /** The changes the person undid, by index. */
   undone: ReadonlySet<number>;
   disabled: boolean;
   label: string;
   onChoose(index: number, keep: boolean): void;
 }
 
-export function HunkList({ hunks, undone, disabled, label, onChoose }: Props) {
+export function HunkList({ path, all, undone, disabled, label, onChoose }: Props) {
   return (
     <ol className="kc-hunks" aria-label={label}>
-      {hunks.map((hunk) => {
-        const out = undone.has(hunk.index);
-        const name = `Change ${hunk.index + 1} of ${hunks.length}`;
+      {all.changes.map((change, index) => {
+        const out = undone.has(index);
+        const name = `Change ${index + 1} of ${all.changes.length}`;
         return (
-          <li key={hunk.index} className="kc-hunk" data-undone={out || undefined}>
+          <li key={change.id} className="kc-hunk" data-undone={out || undefined}>
             <div className="kc-hunk-head">
               <span className="kc-hunk-name">
                 {name}
                 <span className="sr-only">{out ? ", undone" : ", kept"}</span>
               </span>
-              <DiffStats lines={hunk.lines} />
               <span className="kc-hunk-choice" role="group" aria-label={name}>
-                <button type="button" aria-pressed={!out} disabled={disabled} aria-label={`Keep ${name.toLowerCase()}`} onClick={() => onChoose(hunk.index, true)}>
+                <button type="button" aria-pressed={!out} disabled={disabled} aria-label={`Keep ${name.toLowerCase()}`} onClick={() => onChoose(index, true)}>
                   Keep
                 </button>
-                <button type="button" aria-pressed={out} disabled={disabled} aria-label={`Undo ${name.toLowerCase()}`} onClick={() => onChoose(hunk.index, false)}>
+                <button type="button" aria-pressed={out} disabled={disabled} aria-label={`Undo ${name.toLowerCase()}`} onClick={() => onChoose(index, false)}>
                   Undo
                 </button>
               </span>
             </div>
-            <div className="kc-hunk-diff">
-              <DiffView lines={hunk.lines} mode="unified" label={`${name}: ${count(hunk.added, "line")} added, ${count(hunk.removed, "line")} removed`} />
-            </div>
+            <One path={path} all={all} change={change} label={name} />
           </li>
         );
       })}
     </ol>
   );
+}
+
+/** One change, drawn as if it were the only one. */
+function One({ path, all, change, label }: { path: string; all: TextChanges; change: TextChange; label: string }) {
+  const after = useMemo(() => made(all, change), [all, change]);
+  return <PageChange path={path} before={all.before} after={after} label={label} />;
 }

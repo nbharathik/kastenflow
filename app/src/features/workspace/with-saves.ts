@@ -27,7 +27,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "settleProposalPart", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes",
 ] as const satisfies readonly MethodName[];
 

@@ -10,15 +10,19 @@ import type { NoteMeta, Proposal } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { DiagramProposalChange, isDiagramProposal } from "../diagrams/ai/ProposalChange";
 import { iconOf, titleOf } from "../workspace/names";
-import type { CardState, Verb } from "./decide";
+import { isTextChange } from "../chat/review/stale";
+import { showSuggestion } from "../suggestions/store";
+import type { CardState, ChangeMode, Verb } from "./decide";
 import { isDeckProposal } from "./deck/deck-changes";
 import { diffLines } from "./diff";
-import { DiffStats, DiffView, type DiffMode } from "./DiffView";
+import { DiffStats, DiffView } from "./DiffView";
 import { millisOf } from "./group";
-import { BUTTON, Callout, ClientBadge, Kbd, PRIMARY } from "./ui";
+import { PageChange } from "./PageChange";
+import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
+import { Kbd } from "../../ui/Kbd";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
 const DeckChange = lazy(() => import("./deck/DeckChange"));
@@ -26,7 +30,7 @@ const DeckChange = lazy(() => import("./deck/DeckChange"));
 interface CardProps {
   proposal: Proposal;
   state: CardState;
-  mode: DiffMode;
+  mode: ChangeMode;
   /** The target note, when it is a note that exists. */
   note: NoteMeta | undefined;
   onDecide(verb: Verb): void;
@@ -34,7 +38,7 @@ interface CardProps {
   /** Moves focus to the next (1) or previous (-1) card. */
   onStep(delta: 1 | -1): void;
   ref?: Ref<HTMLElement>;
-  /** Draws the change in place of the card's own (the chat draws a text change hunk by hunk). */
+  /** Draws the change in place of the card's own (the chat draws a text change one by one). */
   change?: ReactNode;
   /** Takes the place of Accept and Reject (the chat's stale card and its per-hunk Keep). */
   footer?: ReactNode;
@@ -109,12 +113,17 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
           <>
             <button type="button" className={PRIMARY} disabled={busy} aria-keyshortcuts="A" onClick={() => onDecide("accept")}>
               {state.busy === "accept" ? "Accepting…" : "Accept"}
-              <Kbd onAccent>A</Kbd>
+              <Kbd keys="A" />
             </button>
             <button type="button" className={BUTTON} disabled={busy} aria-keyshortcuts="R" onClick={() => onDecide("reject")}>
               {state.busy === "reject" ? "Rejecting…" : "Reject"}
-              <Kbd>R</Kbd>
+              <Kbd keys="R" />
             </button>
+            {isTextChange(p) && (
+              <button type="button" className={`${BUTTON} is-quiet ml-auto`} onClick={() => showSuggestion(p.id, p.target.path)}>
+                Show in the page
+              </button>
+            )}
           </>
         )}
       </div>
@@ -150,7 +159,7 @@ function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteM
 }
 
 /** The change: slides for a deck, two pictures for a diagram, else a diff when there is text after it, else the core's words. */
-function Change({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
+function Change({ proposal: p, mode }: { proposal: Proposal; mode: ChangeMode }) {
   if (isDiagramProposal(p)) return <DiagramProposalChange proposal={p} />;
   if (!isDeckProposal(p)) return <TextChange proposal={p} mode={mode} />;
   return (
@@ -160,9 +169,13 @@ function Change({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
   );
 }
 
-function TextChange({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
+/** A new page's text, where the agent wrote the whole of it. */
+const isNewPage = (p: Proposal) => p.before === null && (p.op.kind === "create_note" || p.op.kind === "capture");
+
+function TextChange({ proposal: p, mode }: { proposal: Proposal; mode: ChangeMode }) {
   const lines = useMemo(() => (p.after === null ? null : diffLines(p.before ?? "", p.after)), [p.before, p.after]);
   const words = descriptionOf(p.diff);
+  const label = `Changes to ${p.target?.title ?? "the new note"}`;
   if (!lines) {
     return <p className="rounded-md border border-line bg-panel px-3 py-2 text-13">{words || p.diff || "No details."}</p>;
   }
@@ -172,9 +185,13 @@ function TextChange({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode 
         <span className="min-w-0 flex-1 truncate">{words || (p.before === null ? "New text" : p.target?.path ?? "Changes")}</span>
         <DiffStats lines={lines} />
       </div>
-      <div className="max-h-[30rem] overflow-auto">
-        <DiffView lines={lines} mode={mode} label={`Changes to ${p.target?.title ?? "the new note"}`} />
-      </div>
+      {mode === "page" && (isTextChange(p) || isNewPage(p)) ? (
+        <PageChange path={p.target?.path ?? "inbox/new.md"} before={p.before} after={p.after!} label={label} />
+      ) : (
+        <div className="max-h-[30rem] overflow-auto">
+          <DiffView lines={lines} mode={mode === "page" ? "unified" : mode} label={label} />
+        </div>
+      )}
     </div>
   );
 }

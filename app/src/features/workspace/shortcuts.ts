@@ -122,7 +122,8 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);
-  if (!binding || !id) return null;
+  // A suggested change has its keys from the page that shows it (features/suggestions); elsewhere they do nothing.
+  if (!binding || !id || id.startsWith("suggestion-")) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
   if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;

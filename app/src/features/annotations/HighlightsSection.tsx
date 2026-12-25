@@ -56,29 +56,15 @@ interface Props {
   ready: number;
 }
 
-export function HighlightsSection({ model, editor, ready }: Props) {
+export function HighlightsList({ model, editor, ready }: Props) {
   const words = useSelectedWords(editor, ready, MOST_HIGHLIGHT);
   const { placed, error } = model;
+  if (error) return <p className="kasten-panel-empty">The highlights could not be read: {error}</p>;
   return (
-    <section className="kasten-panel-section" aria-label="Highlights">
-      <h3 className="kasten-panel-label">
-        <span>
-          Highlights <span className="kasten-panel-count">{placed?.length ?? 0}</span>
-        </span>
-      </h3>
-      {error ? (
-        <p className="kasten-panel-empty">The highlights could not be read: {error}</p>
-      ) : !placed ? (
-        <p className="kasten-panel-empty">Reading the highlights…</p>
-      ) : placed.length === 0 ? (
-        <p className="kasten-panel-empty">Select words on this page to highlight them.</p>
-      ) : (
-        <ul className="kasten-text-hl-list">
-          {placed.map((item) => (
-            <Item key={item.highlight.id} item={item} model={model} words={words} />
-          ))}
-        </ul>
-      )}
-    </section>
+    <ul className="kasten-text-hl-list">
+      {placed?.map((item) => (
+        <Item key={item.highlight.id} item={item} model={model} words={words} />
+      ))}
+    </ul>
   );
 }

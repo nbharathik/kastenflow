@@ -12,6 +12,8 @@ give each project its own.
 - [How the limits count](#how-the-limits-count)
 - [Checkpoints and going back](#checkpoints-and-going-back)
 - [Undo this chat's changes](#undo-this-chats-changes)
+- [When an agent changes the page you have open](#when-an-agent-changes-the-page-you-have-open)
+- [Suggestions in the page](#suggestions-in-the-page)
 - [Many changes at once: the batch tool](#many-changes-at-once-the-batch-tool)
 - [What agents can do](#what-agents-can-do)
 
@@ -26,8 +28,9 @@ give each project its own.
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
-Waiting means the change appears in **Review** with a before-and-after. Accept it
-and it is made; reject it and nothing changes.
+Waiting means the change appears in **Review**, drawn as the page will look. Accept it
+and it is made; reject it and nothing changes. A change to a page's text also shows
+[in the page itself](#suggestions-in-the-page).
 
 ## Choose a mode
 
@@ -122,6 +125,39 @@ When the chat has made changes, its header offers **Undo this chat's changes**.
 **Apply directly** (a switch on a chat) is greyed out, with a sentence that says
 why, while the vault is on Review everything (the chat always previews) or
 Autonomous (the chat always applies at once). It matters only in Balanced.
+
+## When an agent changes the page you have open
+
+The change goes into the page while you look at it. Only the blocks that differ
+are touched, so your cursor, your selection, the scroll and your own Ctrl+Z stay
+as they are. New words fade in, and a tag beside the page says who is editing.
+
+- **You come first.** A change to the block you are writing in waits until you
+  leave the block or stop typing for a few seconds. If you go on writing there,
+  your words stay, and the agent's become a suggestion you can keep or undo.
+- **The bar at the foot of the page** says who changed how many blocks. **Show
+  changes** draws them in the page, **Undo** takes back what the agent changed and
+  keeps what you wrote since, and **Keep** accepts it. Places that are out of
+  view are one click away.
+- **Follow** (the eye in the bar) scrolls to each change as it comes. It is off
+  until you turn it on, and it never moves the page while you write.
+
+A change made by another program is shown the same way, without a name.
+
+## Suggestions in the page
+
+A change to a page's text that waits for you is drawn in the page when you open it:
+new words are green and underlined, removed words struck through. You can go on
+writing meanwhile.
+
+- **Keep** and **Undo** stand at each change, and **Keep all** and **Undo all** in the
+  bar at the foot of the page. Each decision has **Undo** in its notice.
+- **Change this…** asks the agent for another version of that one change.
+- **Alt+↓** and **Alt+↑** go to the next and the previous change. **Alt+Enter** keeps
+  the change you are at and **Alt+Shift+Backspace** undoes it.
+- **Show in the page**, on a card in Review or in the chat, leads to the change.
+- A change that no longer fits what you wrote since is named in the bar, and **Ask
+  again** asks for a new one.
 
 ## Many changes at once: the batch tool
 

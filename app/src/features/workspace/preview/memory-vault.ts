@@ -105,6 +105,7 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
         op: v.client ? v.summary.slice(0, v.summary.indexOf(":")) || null : null,
         approvedBy: null,
         undoes: v.undoes ?? null,
+        label: v.label ?? null,
       }));
   }
 
@@ -123,8 +124,16 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     }
   }
 
-  async nameVersion(): Promise<string> {
-    throw new Error("Naming a version needs the desktop app: the browser preview keeps no named versions.");
+  /** The name is kept with the version it is for, the newest without `rev`; in the core it is an entry of its own. */
+  async nameVersion(path: string, label: string, rev?: string): Promise<string> {
+    const name = label.split(/\s+/).filter(Boolean).join(" ").slice(0, 120).trim();
+    if (!name) throw new Error("A version needs a name");
+    const list = this.data.versions?.[path] ?? [];
+    const version = rev === undefined ? list.at(-1) : list.find((v) => v.id === rev);
+    if (!version) throw new Error("That version is not in the preview's history");
+    version.label = name;
+    this.persist();
+    return version.id;
   }
 
   async commitEdits(): Promise<string | null> {
@@ -161,8 +170,23 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
   }
 
-  async undoCommit(_commit: string): Promise<Undone> {
-    throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+  /** Only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
+  async undoCommit(commit: string): Promise<Undone> {
+    if (this.undoDecision(commit)) return { reverted: [commit], conflict: null };
+    const [path, list] = Object.entries(this.data.versions ?? {}).find(([, versions]) => versions.some((v) => v.id === commit)) ?? ["", []];
+    const at = list.findIndex((v) => v.id === commit);
+    const [before, version] = [list[at - 1]?.text, list[at]];
+    if (!(version?.summary.startsWith("restore:") || version?.session) || typeof before !== "string") throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+    if (this.data.files[path]?.text !== version.text) return { reverted: [], conflict: { commit, summary: version.summary, path, detail: "It was edited after this change" } };
+    this.verb = "undo";
+    try {
+      this.put(path, before);
+    } finally {
+      this.verb = null;
+    }
+    Object.assign(this.data.versions![path]!.at(-1)!, { summary: `undo: ${version.summary}`, undoes: commit });
+    this.persist();
+    return { reverted: [commit], conflict: null };
   }
 
   // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.

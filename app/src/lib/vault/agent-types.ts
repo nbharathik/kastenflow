@@ -2,6 +2,8 @@
 // waiting for review, sessions, the files a commit changed, and the lines
 // an agent wrote that no one has read yet.
 
+import type { NoteFile } from "./types";
+
 /** An agent op, as stored in a proposal: `kind` and its arguments. */
 export type AgentOp = { kind: string } & Record<string, unknown>;
 
@@ -22,6 +24,29 @@ export interface Proposal {
   after: string | null;
   decided: string | null;
   decidedBy: string | null;
+  /** Some of it was kept already, and the rest still waits. */
+  kept?: boolean;
+}
+
+/** One step of deciding a proposed text change by change. The texts are bodies, without frontmatter. */
+export interface ProposalPart {
+  /** The page's text it was decided on: what stands in the file. */
+  base: string;
+  /** `base` with the changes just kept; null when none was. */
+  body: string | null;
+  /** The page with all that still waits; null when nothing does. */
+  rest: string | null;
+}
+
+export interface SettledPart {
+  /** The page as it was written; null when nothing was kept. */
+  note: NoteFile | null;
+  /** The commit that wrote it, for Undo. */
+  commit: string | null;
+  /** The commit that wrote down the decision: undone, the change waits again. */
+  decision: string | null;
+  /** The proposal as it still waits; null when all of it is decided. */
+  waits: Proposal | null;
 }
 
 export interface SessionInfo {

@@ -13,7 +13,7 @@ import { savedFirst } from "../../chat/saved-first";
 import type { ChatRequest } from "../../chat/types";
 import { addTodo, tickTask } from "../../dashboard/todo-actions";
 import { addQuotation } from "../../sources/compare/insert-highlight";
-import { linkIn } from "../../panel/links/LinksTab";
+import { linkIn } from "../../panel/links/link-in";
 import { setValue } from "../../tags/actions";
 import { runBatchChanges } from "../../tags/views/table/bulk-run";
 import { nestNote } from "../placing";

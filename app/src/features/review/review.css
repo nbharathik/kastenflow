@@ -134,3 +134,23 @@
     transform: none;
   }
 }
+
+/* A change drawn as the page itself (PageChange.tsx): the page's look at the size of a card, with room for the signs beside the blocks. */
+.kr-page-change {
+  overflow: auto;
+  max-height: 30rem;
+  padding: 8px 14px 10px 34px;
+
+  & .kasten-page-editor {
+    --page-font-size: var(--text-14);
+  }
+
+  & .kasten-page-editor .milkdown .ProseMirror {
+    min-height: 0;
+    padding: 0;
+  }
+}
+
+.kr-page-wait {
+  min-height: 3rem;
+}

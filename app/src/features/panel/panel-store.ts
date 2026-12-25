@@ -7,15 +7,10 @@ import { create } from "zustand";
 import { useShell } from "../../lib/store";
 import { useWorkspace } from "../workspace/store";
 
-/** Three tabs: the page's details (properties, outline and links, one under
- * the other), its history and its comments. */
-export type PanelTab = "details" | "history" | "comments";
-
-export const PANEL_TABS: { id: PanelTab; label: string }[] = [
-  { id: "details", label: "Details" },
-  { id: "history", label: "History" },
-  { id: "comments", label: "Comments" },
-];
+/** The panel's tabs (tabs.ts): the page's project, its details (properties,
+ * outline and links, one under the other), its history and its comments. */
+const TABS = ["project", "details", "history", "comments"] as const;
+export type PanelTab = (typeof TABS)[number];
 
 export const PANEL_WIDTH = { min: 240, max: 520, initial: 320 } as const;
 
@@ -26,7 +21,7 @@ export const PANEL_SHARE = 0.45;
 const TAB_KEY = "kasten.panel.tab";
 const WIDTH_KEY = "kasten.panel.width";
 
-const isTab = (value: unknown): value is PanelTab => PANEL_TABS.some((t) => t.id === value);
+export const isPanelTab = (value: unknown): value is PanelTab => TABS.some((tab) => tab === value);
 
 export const clampWidth = (width: number) => Math.round(Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width)));
 
@@ -62,7 +57,7 @@ interface PanelState {
 function savedTab(): PanelTab {
   // A tab saved when properties, outline and links had a tab each opens as Details.
   const saved = load(TAB_KEY);
-  return isTab(saved) ? saved : "details";
+  return isPanelTab(saved) ? saved : "details";
 }
 
 function savedWidth(): number {

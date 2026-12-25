@@ -6,6 +6,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, t
 
 import { focusIsFree } from "../../../lib/focus";
 import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
+import { setLiveEditor, typedIn } from "../../live/live-page";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
 import { presentingIn } from "../../pages/editor/sections/presenting";
 import { useWorkspace } from "../store";
@@ -27,6 +28,8 @@ interface PageEditorOptions {
   /** The tab whose page this is, which remembers where it was left; null in a peek or a card. */
   tab: string | null;
   paneId: string;
+  /** Starts the page again on a text its editor could not take in place. */
+  onRestart: (session: PageSession, body: string) => void;
 }
 
 /** The page's text as typed, held outside React state: typing draws only
@@ -67,12 +70,14 @@ export function useBlank(store: BodyStore, on: boolean): boolean {
 /** Whether a link to a heading or to words of this page is about to be followed: it decides where the page is scrolled. */
 const jumping = (path: string): boolean => usePageJump.getState().jump?.path === path;
 
-export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId }: PageEditorOptions) {
+export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId, onRestart }: PageEditorOptions) {
   const [body] = useState(() => bodyStore(loaded.body));
   const onBody = useCallback(
     (next: string) => {
-      body.set(next);
+      typedIn(session);
       session.editBody(next);
+      // The session may have joined it with what came from elsewhere.
+      body.set(session.text);
     },
     [session, body],
   );
@@ -108,11 +113,13 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         const caret = last?.caret() ?? null;
         leave(session, tab, { ...spot.current, caret, focused: caret !== null });
         setPageHistory(session, null);
+        setLiveEditor(session, null);
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
+      setLiveEditor(session, handle, { onText: body.set, restart: (text) => onRestart(session, text) });
       hold.current?.filled();
       const { keep } = loaded;
       if (keep && keep.caret !== null) {
@@ -124,7 +131,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         handle.focusStart();
       }
     },
-    [loaded, session, journal, compact, headless, tab, paneId],
+    [loaded, session, journal, compact, headless, tab, paneId, body, onRestart],
   );
   return { body, onBody, onSaveFailed, editorReady, onReady, onScroll };
 }

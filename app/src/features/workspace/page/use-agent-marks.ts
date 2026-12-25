@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { AgentMark, Undone, VaultClient } from "../../../lib/vault/types";
 import type { AgentActions } from "../../pages/editor/blocks/agent-marks";
+import { useLive } from "../../live/store";
 import { agentMarksChanged } from "../../review/agent-marked";
 import { showSession } from "../../review/session-request";
 import { useReview } from "../../review/store";
@@ -30,6 +31,9 @@ function undoneWords({ reverted, conflict }: Undone): string {
 export function useAgentMarks(client: VaultClient, session: PageSession, exact: boolean): { marks: readonly AgentMark[]; agent: AgentActions } {
   const [marks, setMarks] = useState<readonly AgentMark[]>(NONE);
 
+  // A change that came into the open editor moved the lines the marks are for.
+  const came = useLive((s) => s.came[session.path]?.steps.length ?? 0);
+
   useEffect(() => {
     if (!exact) return;
     let live = true;
@@ -45,7 +49,7 @@ export function useAgentMarks(client: VaultClient, session: PageSession, exact: 
       live = false;
       clearTimeout(timer);
     };
-  }, [client, session, exact]);
+  }, [client, session, exact, came]);
 
   const agent = useMemo<AgentActions>(
     () => ({

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Proposal } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import type { SessionGroup } from "./group";
+import type { DiffMode } from "./DiffView";
 import { message, useReview } from "./store";
 import { count, proposalLine } from "./words";
 
@@ -100,16 +101,20 @@ export function useDecisions() {
 
 const MODE_KEY = "kasten.review.diff";
 
-/** Side by side or unified, remembered in this browser. */
-export function useDiffMode(): ["split" | "unified", (mode: "split" | "unified") => void] {
-  const [mode, setMode] = useState<"split" | "unified">(() => {
+/** How a text change is drawn: as the page itself, or as lines side by side or unified. */
+export type ChangeMode = "page" | DiffMode;
+
+/** How text changes are drawn, remembered in this browser. */
+export function useDiffMode(): [ChangeMode, (mode: ChangeMode) => void] {
+  const [mode, setMode] = useState<ChangeMode>(() => {
     try {
-      return localStorage.getItem(MODE_KEY) === "unified" ? "unified" : "split";
+      const saved = localStorage.getItem(MODE_KEY);
+      return saved === "unified" || saved === "split" ? saved : "page";
     } catch {
-      return "split";
+      return "page";
     }
   });
-  const choose = useCallback((next: "split" | "unified") => {
+  const choose = useCallback((next: ChangeMode) => {
     setMode(next);
     try {
       localStorage.setItem(MODE_KEY, next);
