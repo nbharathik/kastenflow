@@ -11,6 +11,7 @@ import type { EditorUi } from "../ui-state.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 import { MAX_HEIGHT, MIN_HEIGHT, clampHeight, readHeight, saveHeight } from "./height.ts";
+import { ReadNotes } from "./ReadNotes.tsx";
 import { NotesEditor } from "./NotesEditor.tsx";
 import { firstWords, timeToSay } from "./summary.ts";
 import "./notes.css";
@@ -111,6 +112,7 @@ function OpenNotes({ session, ui, slideId, pane, rises, size }: Props & { pane: 
         <span>Notes</span>
         {time ? <span className="ks-notes-time">{time}</span> : null}
       </button>
+      <ReadNotes session={session} />
       <div
         className={`ks-notes-grip${size.resizing ? " is-active" : ""}`}
         role="separator"

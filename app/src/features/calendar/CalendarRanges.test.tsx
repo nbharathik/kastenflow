@@ -55,7 +55,7 @@ describe("Calendar ranges", () => {
     expect(cell(week[2]!).querySelector(".kasten-cal-lanes")).toBeTruthy();
     expect(within(cell(week[2]!)).getByRole("button", { name: "Ship" })).toBeTruthy();
     expect(cell(week[5]!).querySelector(".kasten-cal-lanes")).toBeNull();
-    expect(screen.getByText("2 dated notes")).toBeTruthy();
+    expect(document.querySelector(".ui-panebar-count")?.textContent).toBe("2");
 
     fireEvent.keyDown(window, { key: "w" });
     const [band] = bars();
@@ -71,10 +71,10 @@ describe("Calendar ranges", () => {
     const others = Object.fromEntries(["Valley", "Lake", "Forest", "Meadow"].map((name) => [`library/${name.toLowerCase()}.md`, trip(start, end, `${name} trip`)]));
     vault = await openCalendar(seed(start, end, others));
     fireEvent.keyDown(window, { key: "w" });
-    // Three lanes and a line for "+2 more" under them, on each day they cover.
+    // Three lanes and a line for "2 more" under them, on each day they cover.
     expect(document.querySelectorAll(".kasten-cal-bar")).toHaveLength(3);
     const more = within(cell(start)).getByRole("button", { name: `2 more over ${longDay(start)}` });
-    expect(more.textContent).toBe("+2 more");
+    expect(more.textContent).toBe("2 more");
     expect(within(cell(end)).getByRole("button", { name: /^2 more over/ })).toBeTruthy();
     expect(within(cell(week[4]!)).queryByRole("button", { name: /more over/ })).toBeNull();
     fireEvent.click(more);
@@ -185,12 +185,12 @@ describe("Calendar ranges", () => {
     await expect.poll(text).toContain(`  start: ${start}\n  end: ${end}\n`);
   });
 
-  it("counts bars that do not fit in “+N more” and lists them there", async () => {
+  it("counts bars that do not fit in “N more” and lists them there", async () => {
     const grid = shownGrid();
     const [start, end] = [grid[1]![1]!, grid[1]![2]!];
     const others = Object.fromEntries(["Valley", "Lake", "Forest"].map((name) => [`library/${name.toLowerCase()}.md`, trip(start, end, `${name} trip`)]));
     vault = await openCalendar(seed(start, end, others));
-    // Three lines a cell: two lanes, and "+2 more" for the two below.
+    // Three lines a cell: two lanes, and "2 more" for the two below.
     expect(document.querySelectorAll(".kasten-cal-bar")).toHaveLength(2);
     const more = within(cell(start)).getByRole("button", { name: /^2 more on/ });
     expect(within(cell(end)).getByRole("button", { name: /^2 more on/ })).toBeTruthy();

@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
 
+import { droppedAt } from "../../../lib/drop";
 import { nudge, scrollerOf, SLOP, swallowClick } from "../../../ui/pointer-drag";
 
 export type Drop = { kind: "beside"; folder: string; after: boolean } | { kind: "into"; group: string };
@@ -35,6 +36,8 @@ export function useRowDrag({ box, allow, drop }: Options) {
     if (event.button !== 0 || event.pointerType === "touch" || !row || target.closest(OWN)) return;
     const folder = row.dataset.row!;
     const from = { x: event.clientX, y: event.clientY };
+    /** How far down the row the pointer holds it. */
+    const grab = event.clientY - row.getBoundingClientRect().top;
     let dragging = false;
     let landing: Drop | null = null;
     let marked: HTMLElement | null = null;
@@ -100,7 +103,10 @@ export function useRowDrag({ box, allow, drop }: Options) {
         end();
         if (!was) return;
         swallowClick();
-        if (to) latest.current.drop(folder, to);
+        if (!to) return;
+        // It slides to its place from where it was let go.
+        droppedAt(folder, { y: at.y - grab });
+        latest.current.drop(folder, to);
       },
       { signal },
     );

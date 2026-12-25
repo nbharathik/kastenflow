@@ -27,11 +27,28 @@
   }
 }
 
+/* The head of a page at the side is every side panel's (ui/side-panel.css): its height and margins, and no line under it. */
+.kasten-peek-side .kasten-peek-head {
+  height: 40px;
+  padding: 0 var(--space-2);
+  border-bottom: 0;
+}
+
 /* A copy left behind (the project's side panel) starts from being open. */
 .kasten-peek-side[data-ghost] {
   opacity: 1;
   translate: none;
   animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
+/* The frame of a peek that grows into its pane (grow.ts). */
+.kasten-peek-frame {
+  position: fixed;
+  z-index: var(--z-surface);
+  transform-origin: 0 0;
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-modal);
+  pointer-events: none;
 }
 
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */

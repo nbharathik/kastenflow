@@ -31,7 +31,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 
 /** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "settleProposalPart", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes", "automationRun", "automationApply",
 ] as const satisfies readonly MethodName[];
 
@@ -42,7 +42,7 @@ const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProj
 const SAVES = [
   "create", "addSkill", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
   "createBoard", "addToBoard", "addSticky", "connect", "group", "boardApply",
-  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros", "saveVoice", "removeVoice",
+  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros", "saveVoice", "removeVoice", "saveAiAction",
   "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",

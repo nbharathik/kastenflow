@@ -24,7 +24,6 @@ let client: VaultClient;
 
 const text = () => document.querySelector<HTMLElement>(".ProseMirror")!;
 const file = async (path: string) => (await vault.read(path)).text;
-const toasts = () => useWorkspace.getState().toasts.map((t) => t.text);
 const wait = (ms: number) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
 
 async function open(path: string, words: string): Promise<HTMLElement> {
@@ -47,7 +46,6 @@ async function type(after: string, more: string): Promise<void> {
 beforeEach(async () => {
   localStorage.clear();
   vault = new MemoryVault(SEED);
-  useWorkspace.setState({ toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
   client = useWorkspace.getState().client!;
 });
@@ -81,7 +79,8 @@ it("a change nobody told of is joined when the page is saved, and writing goes o
   await wait(600);
   expect(text()).toBe(page);
   expect(await file(ALPHA)).toContain("First line, typed and more\n\nSecond line\n\nAdded\n");
-  expect(toasts().join()).toContain("both edits were kept");
+  // Told beside the page, with a way to take it back.
+  expect((await screen.findByRole("region", { name: "Changes to this page" })).textContent).toContain("1 block changed outside KastenFlow");
 });
 
 it("a page it links to is renamed while the line with the link is written: both are in that line, with no copy", async () => {

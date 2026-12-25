@@ -49,6 +49,7 @@ The round button at the lower right opens the chat over the page. The page does 
 writing in it or go to another one. The chat stays, with the words you have not sent and the answer being written.
 
 - `Ctrl+Shift+A` (`Cmd+Shift+A` on a Mac) opens the chat with the cursor in its box. Pressed in the box, it folds the chat.
+  You can start typing at once, also while the chat is still opening.
 - `Esc` stops an answer that is being written; the next `Esc` folds the chat. A folded chat goes on with its answer.
 - The button shows a dot while an answer is written, and a number when chats have finished or need you.
 - Drag the chat by its top to another corner, or choose **Move to the left** or **Move to the top** in its ••• menu.
@@ -92,16 +93,16 @@ If you would rather decide yourself, set **Selected text** in Settings → AI to
 
 ## Write with AI in a page
 
-Select text and choose **Ask AI** in the toolbar: **Make it shorter**, **Make it clearer**, **Translate to…**,
-**Find related notes**, **Use a skill** when you have one, or **Ask something else…**. The answer comes in the chat with **Replace**, **Insert below**
-and **Copy**. Nothing enters the page until you take it, and `Ctrl+Z` takes it back. If the text has changed
-since you asked, nothing is replaced and you are told so.
+Select text and choose **Ask AI** in the toolbar: **Make it shorter**, **Make it clearer**, **Fix spelling and grammar**,
+**Turn into a list**, **Translate to…**, **Find related notes**, one of your actions or skills, or a question of your own.
+The answer comes in the chat with **Replace**, **Insert below** and **Copy**. Nothing enters the page until you take it, and
+`Ctrl+Z` takes it back. If the text has changed since you asked, nothing is replaced and you are told so.
 
-**Explain** in the same toolbar says what the words mean, in a panel that never writes into the page. It reads the
-text nearby or, if you choose so, the whole page. **Continue in chat** takes the answer along.
+**Explain** in the same toolbar says in the chat what the words mean. The chat has the page to read as well; take the page's
+chip away to send the selected words alone.
 
-With nothing selected, type `/` and pick **Ask AI…**, **Continue writing** or **Summarize page**. The answer
-shows as a preview with **Insert**, **Try again** and **Discard**.
+With nothing selected, type `/` and pick **Ask AI…**, **Continue writing**, **Summarize page** or one of the actions.
+**Insert** under the answer puts it where the cursor was.
 
 ## Attach text, pictures and files
 
@@ -188,9 +189,12 @@ has to wait says "Waiting for another chat to finish"; **Stop** takes it out of 
 
 ## Your own actions
 
-The actions behind `/` are short Markdown files. To change one or add your own, put a file in the vault's
-`templates/ai/` folder. One named like a built-in, such as `Compare sources.md`, replaces it. Agents can only
-propose changes to these files.
+When a question worked well, point at it in the chat and press **Save as action**. Give it a name, select any words that
+change each time and choose **Make a field**. The action is then behind `/` in the chat and in a page, and under **Ask AI**
+for selected text. One with fields asks for them first.
+
+Actions are short Markdown files. To change one or write one by hand, put a file in the vault's `templates/ai/` folder. One
+named like a built-in, such as `Compare sources.md`, replaces it. Agents can only propose changes to these files.
 
 ## When something goes wrong
 

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Suspense, lazy, useEffect } from "react";
 
+import { AloudHost } from "../features/aloud/AloudHost";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
@@ -126,6 +127,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
         </Suspense>
       )}
       <Toasts />
+      <AloudHost />
       <Announcer />
       <Tooltips />
     </div>

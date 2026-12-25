@@ -337,7 +337,9 @@
           } catch (e) {
             continue; // Not a link.
           }
-          if (valueOf(path[i], "href") === null || scheme === "javascript:") return;
+          var href = valueOf(path[i], "href");
+          // A place in the page itself; a page shown inside a saved copy has the address of the file around it.
+          if (href === null || cut(href, 0, 1) === "#" || scheme === "javascript:") return;
           if (scheme === here.protocol && host === here.host) return;
           prevent(event);
           warn("KastenFlow: a link to an address outside was pressed in a smart page. A page cannot leave its frame.");

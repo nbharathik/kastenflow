@@ -11,6 +11,7 @@ import { Chip } from "../../../ui/Chip";
 import { Icon } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { openProviders } from "../actions";
+import { useSpots } from "../asked/asked";
 import { usePanelPrefs } from "../panel-prefs";
 import type { Thread } from "../thread";
 import { FoundHere, useFoundHere } from "./FoundHere";
@@ -72,6 +73,14 @@ interface Start {
   fill?: boolean;
 }
 
+/** Starts for a chat opened from the cursor in a page: its answers go in there. */
+const AT_CURSOR: Start[] = [
+  { label: "Brainstorm ideas", text: "Brainstorm ideas for this page. Answer with the new text only." },
+  { label: "Draft an outline", text: "Draft an outline for this page. Answer with the new text only." },
+  { label: "Write a to-do list", text: "Write a to-do list for this page. Answer with the new text only." },
+  { label: "Write about…", text: "Write about ", fill: true },
+];
+
 /** Starts for what the thread is grounded in. */
 function starts(thread: Pick<Thread, "context">): Start[] {
   const about = (kind: string) => thread.context.some((c) => c.kind === kind);
@@ -101,8 +110,9 @@ function starts(thread: Pick<Thread, "context">): Start[] {
   ];
 }
 
-export function Welcome({ thread, onPick }: { thread: Pick<Thread, "context">; onPick: (text: string, send?: boolean) => void }) {
+export function Welcome({ thread, onPick }: { thread: Pick<Thread, "id" | "context">; onPick: (text: string, send?: boolean) => void }) {
   const dock = useChatLinks().variant === "dock";
+  const atCursor = useSpots((s) => thread.id in s);
   return (
     <div className="kasten-chat-empty">
       {!dock && (
@@ -110,9 +120,9 @@ export function Welcome({ thread, onPick }: { thread: Pick<Thread, "context">; o
           <Icon name="chat" className="size-6" />
         </span>
       )}
-      <h2>{dock ? "Ask about what is open" : "Ask about your notes"}</h2>
+      <h2>{atCursor ? "Write with AI" : dock ? "Ask about what is open" : "Ask about your notes"}</h2>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
-        {starts(thread).map(({ label, text, fill }) => (
+        {(atCursor ? AT_CURSOR : starts(thread)).map(({ label, text, fill }) => (
           <Chip key={label} onClick={() => onPick(text, !fill)}>
             {label}
           </Chip>
