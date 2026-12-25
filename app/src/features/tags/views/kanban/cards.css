@@ -41,6 +41,13 @@
   .kasten-kanban-card[data-open] {
     background: var(--color-selected);
   }
+  /* Where a page dragged in from elsewhere lands. */
+  .kasten-kanban-card[data-drop="before"] {
+    box-shadow: var(--shadow-ring), inset 0 2px 0 var(--color-accent);
+  }
+  .kasten-kanban-card[data-drop="after"] {
+    box-shadow: var(--shadow-ring), inset 0 -2px 0 var(--color-accent);
+  }
   .kasten-kanban-card[data-picked] {
     background: var(--color-soft);
   }

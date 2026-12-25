@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VaultClient } from "../../lib/vault/types";
 import type { PagesViewApi } from "../pages/editor/links";
+import { NOTE_DRAG } from "../workspace/drag";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useTags } from "../tags/store";
 import { useWorkspace } from "../workspace/store";
@@ -62,6 +63,14 @@ describe("a view in a page", () => {
     expect(two.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await act(async () => void (await useWorkspace.getState().create({ kind: "page", title: "Lost" }, false)));
     expect(screen.queryByText("1 page is not here right now")).toBeNull();
+  });
+
+  it("puts a page dragged onto it where the pointer is", () => {
+    const { api, state } = block(makeForm("list", ["One", "Two"]));
+    render(<PagesView api={api} page={page} />);
+    const row = screen.getByText("Two").closest<HTMLElement>("[data-row]")!;
+    fireEvent.drop(row, { clientY: 0, dataTransfer: { types: [NOTE_DRAG], getData: () => "library/three.md" } });
+    expect(links(state.text)).toEqual(["One", "Three", "Two"]);
   });
 
   it("shows what the tags of its pages calculate", async () => {
