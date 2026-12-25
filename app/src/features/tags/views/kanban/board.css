@@ -53,8 +53,17 @@
 
   /* A page dragged in from elsewhere lands in this column. */
   .kasten-kanban-col[data-drop="into"] {
+    position: relative;
+  }
+  .kasten-kanban-col[data-drop="into"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* Over "New", which stays at the foot of the column. */
+    z-index: 3;
+    border: 2px solid var(--color-accent);
     border-radius: var(--radius-lg);
-    background: var(--color-soft);
+    pointer-events: none;
   }
 
   .kasten-kanban-head {
