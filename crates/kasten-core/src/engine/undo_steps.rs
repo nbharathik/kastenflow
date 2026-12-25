@@ -9,6 +9,7 @@ use std::fs;
 use crate::deck;
 use crate::error::{Error, Result};
 use crate::history::FileChange;
+use crate::import::watch::{ImportStage, Watch};
 use crate::merge::merge3;
 use crate::rollback::Rollback;
 use crate::vault::Vault;
@@ -118,14 +119,15 @@ pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Wri
 }
 
 /// What undoing `changes` writes. Every path is checked before anything is
-/// read or written.
-pub(super) fn plan(vault: &Vault, changes: &[FileChange]) -> Planned<Vec<Write>> {
+/// read or written; `watch` can stop it.
+pub(super) fn plan(vault: &Vault, changes: &[FileChange], watch: &Watch) -> Planned<Vec<Write>> {
     let files = changes
         .iter()
         .map(|c| vault.committed_file(&c.path))
         .collect::<Result<Vec<_>>>()?;
     let mut writes = Vec::new();
-    for (change, file) in changes.iter().zip(&files) {
+    for (i, (change, file)) in changes.iter().zip(&files).enumerate() {
+        watch.step(ImportStage::Preparing, i, changes.len())?;
         writes.extend(take_out(change, crate::atomic::read_if_there(file)?)?);
     }
     Ok(writes)

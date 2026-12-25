@@ -73,7 +73,19 @@ impl Kasten {
         now: Instant,
         add: impl Fn(&str) -> Result<String>,
     ) -> Result<NoteFile> {
-        let note = self.apply(actor, "append", false, now.millis, |vault| {
+        self.append_committing(actor, path, now, add)
+            .map(|(note, _)| note)
+    }
+
+    /// `append_with`, also giving the commit it made, to undo it with.
+    pub(crate) fn append_committing(
+        &self,
+        actor: &Actor,
+        path: &str,
+        now: Instant,
+        add: impl Fn(&str) -> Result<String>,
+    ) -> Result<(NoteFile, Option<String>)> {
+        let run = |vault: &crate::vault::Vault| {
             let current = vault.read(path)?;
             let body = add(split(&current.text).body)?;
             let note = ops::save_body(vault, path, &body, &current.hash, now)?
@@ -84,8 +96,9 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })?;
-        Ok(self.remembered(note))
+        };
+        let (note, commit) = self.apply_committing(actor, "append", false, now.millis, &[], run)?;
+        Ok((self.remembered(note), commit))
     }
 
     /// Saves a note's body. If the file changed since `base_hash` was read,

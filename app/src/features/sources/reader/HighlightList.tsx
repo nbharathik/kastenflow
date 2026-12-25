@@ -18,13 +18,7 @@ import { wholeOf } from "../../annotations/target";
 import { dragHighlights } from "../../workspace/drag";
 import { colorOf } from "../colors";
 import { rootOf, useSources, useSourceTitle } from "../store";
-
-/** Reading order: by page, then down the page (PDF y grows upwards). */
-export function readingOrder(list: readonly Highlight[]): Highlight[] {
-  const top = (h: Highlight) => Math.max(...h.rects.map((r) => r[3]), 0);
-  const left = (h: Highlight) => (h.rects.length ? Math.min(...h.rects.map((r) => r[0])) : 0);
-  return [...list].sort((a, b) => a.page - b.page || top(b) - top(a) || left(a) - left(b));
-}
+import { readingOrder, type Begins } from "./reading-order";
 
 /** Every highlight once, a passage over several pages with all its words. */
 export function wholes(list: readonly Highlight[]): Highlight[] {
@@ -40,6 +34,8 @@ export function wholes(list: readonly Highlight[]): Highlight[] {
 interface Props {
   source: string;
   highlights: readonly Highlight[];
+  /** Where on its page each begins, where that is known. */
+  begins?: Begins;
   onPick(highlight: Highlight): void;
   /** The one gone to last, or whose popup is open. */
   current?: string | null;
@@ -47,9 +43,9 @@ interface Props {
 
 const NO_COLORS: ReadonlySet<HighlightColor> = new Set();
 
-export function HighlightList({ source, highlights, onPick, current = null }: Props) {
+export function HighlightList({ source, highlights, begins, onPick, current = null }: Props) {
   const [only, setOnly] = useState(NO_COLORS);
-  const all = useMemo(() => readingOrder(wholes(highlights)), [highlights]);
+  const all = useMemo(() => readingOrder(wholes(highlights), begins), [highlights, begins]);
   const colors = useMemo(() => all.map((h) => colorOf(h.color)), [all]);
   const byId = useMemo(() => new Map(all.map((h) => [h.id, h])), [all]);
   const ids = useMemo(() => all.filter((h) => only.size === 0 || only.has(colorOf(h.color))).map((h) => h.id), [all, only]);

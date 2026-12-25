@@ -7,13 +7,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { CATALOG } from "./catalog";
-import { pluginLabel, turnOnSentence, turnPluginOn } from "./off";
-
-/** A file's name as people read it: no folder, no extension, dashes as spaces. */
-const titleOfFile = (path: string): string => {
-  const name = path.slice(path.lastIndexOf("/") + 1).replace(/(\.[a-z0-9]+)+$/i, "");
-  return name.replace(/[-_]/g, " ").trim() || path;
-};
+import { pluginLabel, titleOfFile, turnOnSentence, turnPluginOn } from "./off";
 
 /** The turn-on button, with the reason it did not work under it. */
 export function TurnOn({ plugin, className = "" }: { plugin: string; className?: string }) {

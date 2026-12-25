@@ -501,7 +501,7 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 - **Rename a key** in References shows what the change will touch (the `.bib` file, pages, decks, and pictures clipped from papers that name the key) before it makes it as one change, with **Undo**. Only a managed work can be renamed, and not to a key already used. A citation in a deck's master or layouts is reported and left alone.
 
 **Compare papers.**
-- **Compare papers…** (the palette, the Highlights page, or two or more papers ticked in References) lists your papers that have a PDF, then PDFs without a reference. Tick the papers, choose highlights to start the Evidence column from, name the columns (Question, Method, Evidence, Limitations and Relevance to begin with), and **Create comparison page** makes a table, or **Create outline** makes an outline, as ordinary pages. Every quotation carries its citation and a link back to its PDF page and highlight.
+- **Compare papers…** (the palette, the Highlights page, or two or more papers ticked in References) lists your papers that have a PDF, then PDFs without a reference, then references without a PDF. Tick the papers, choose highlights to start the Evidence column from, name the columns (Question, Method, Evidence, Limitations and Relevance to begin with), and **Create comparison page** makes a table, or **Create outline** makes an outline, as ordinary pages. Every quotation carries its citation and a link back to its PDF page and highlight.
 - In the PDF reader, **Insert in page** on a highlight adds the quotation, its `[@key, p. 3]` and the link back to the page open beside the PDF (if none is open, to a new "Notes on" page beside it).
 - **Get a first draft from AI** is optional and sends nothing until you press **Ask AI for a draft**: **Show what would be sent** lists the exact passages, each with a checkbox. The answer sets quotations apart from the AI's own words ("Written by AI, to check"), marks a quotation it cannot find in the passages and a `[@key]` that is not among the papers sent, and goes into a page only when you ask, under "Draft by AI: check every claim against the source". It is for you to check that a cited passage supports each claim.
 
@@ -835,7 +835,8 @@ a page or on its own (it is off until you turn it on). Its cookies and history
 are kept apart from KastenFlow's, no page in it can reach your notes, and it only
 opens web pages. Type an address or something to search for (Ctrl+L), and drag
 the tab to the side, or open a link from a page there (Settings → Browser, **Open
-web links in**; Shift+click uses the other way).
+web links in**; Shift+click uses the other way). An address the browser does not
+open stays in the box, with the reason under it, to be corrected.
 
 - **Capture page** and **Capture selection** read what you are looking at and
   show what would be kept: a title you can change, the start of the text and
@@ -846,8 +847,14 @@ web links in**; Shift+click uses the other way).
   database with views by site and by day. A page you have already kept is
   said so ("Already saved on 2026-09-01 · Open · Save another snapshot"); a
   snapshot is a second card that points back at the first, which is not touched.
+  The notice after **Save** has **Open** and **Undo**: a new card goes to the
+  trash, a quote is taken out of the page again.
+- **Favourite sites.** The star beside the address keeps the page on the start
+  page of a new browser tab; pressing it again takes it off. Settings → Browser
+  has the list, where you can also add a site by its address.
 - **New tabs and keys.** The **+** beside the address box opens a new browser
-  tab with the cursor in the address box. **Ctrl+T** does the same when a
+  tab with the cursor in the address box, and a link that wants a window of
+  its own opens in a tab beside the page. **Ctrl+T** does the same as **+** when a
   browser tab is the one in front (anywhere else it opens Home, as before).
   **Ctrl+T**, **Ctrl+W** (close the tab) and **Ctrl+L** (the address box) keep
   working while a web page has the keyboard, so you need not click out of the
@@ -889,12 +896,12 @@ Browser. What you send while KastenFlow is closed waits in the browser.
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
 - **Pair it once.** Settings → Browser → **Pair** shows a code of eight
-  letters and digits. Open the extension, press **Pair** and type the code. It works
+  letters and digits. Open the extension, type the code and press **Pair**. It works
   once, for two minutes and five tries. You can revoke a paired extension in the same
   place, and it never works again.
 - **Send.** Press the extension's button, or right-click a page, a selection, a link
   or a picture and choose **Send to KastenFlow**. The popup lets you pick where it goes
-  (Captures, a project or a page), and add tags and a **Note**: why you keep it, or a
+  (Captures, a project or a page; **Another page…** finds any page by words of its title), and add tags and a **Note**: why you keep it, or a
   to-do. Your note is written above the page's text, and "read again tomorrow #work" in
   it becomes a to-do with a day and gives the tag. A page sent to a page becomes a quote
   with a link to its source; nothing in the page is changed. A page you already sent is

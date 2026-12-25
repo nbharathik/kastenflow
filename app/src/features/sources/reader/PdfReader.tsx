@@ -24,7 +24,7 @@ import { placeOf } from "../pdf/links";
 import { readWords } from "../pdf/words";
 import { firstParts, partsOf, rootOf, useSources, useSourceTitle } from "../store";
 import { AskAboutPages } from "./AskAboutPages";
-import { HighlightList, readingOrder } from "./HighlightList";
+import { HighlightList } from "./HighlightList";
 import { HighlightPop } from "./HighlightPop";
 import { MarksOffer } from "./MarksOffer";
 import { PasswordForm } from "./PasswordForm";
@@ -35,6 +35,7 @@ import { SelectionBar } from "./SelectionBar";
 import { ClipTool } from "./clip/ClipTool";
 import { PdfFind, type FindShown } from "./find/PdfFind";
 import { PAPERS, usePaper } from "./paper";
+import { readingOrder, useBegins } from "./reading-order";
 import { keepPlace, lastPlace } from "./reading-place";
 import { rereadHighlights } from "./reread";
 import { useDocument } from "./use-document";
@@ -104,6 +105,7 @@ export default function PdfReader({ path }: { path: string }) {
     for (const h of highlights) by.set(h.page, [...(by.get(h.page) ?? []), h]);
     return by;
   }, [highlights]);
+  const begins = useBegins(doc, byPage);
   const reading = useRef(1);
   reading.current = shown.current;
   // The page being read is drawn first, and those after it before those above it.
@@ -355,7 +357,7 @@ export default function PdfReader({ path }: { path: string }) {
     zoom: (step) => setZoom(step === 0 ? "width" : zoomStep(scale, step)),
     turn: (by) => go({ page: shown.current + by }),
     mark(by) {
-      const order = readingOrder(firstParts(highlights));
+      const order = readingOrder(firstParts(highlights), begins);
       if (order.length === 0) return say("Nothing is highlighted in this PDF");
       const now = order.findIndex((h) => h.id === marked);
       const near = by > 0 ? order.findIndex((h) => h.page >= shown.current) : order.findLastIndex((h) => h.page <= shown.current);
@@ -510,6 +512,7 @@ export default function PdfReader({ path }: { path: string }) {
             <HighlightList
               source={path}
               highlights={highlights}
+              begins={begins}
               current={current}
               onPick={(h) => {
                 leave();

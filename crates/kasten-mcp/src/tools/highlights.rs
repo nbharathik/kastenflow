@@ -5,6 +5,7 @@ use kasten_core::sources::{COLORS, one_line, passages, shortened, spot_link};
 use kasten_core::{Error, Kasten, Result};
 use serde_json::{Value, json};
 
+use super::read::may_see;
 use crate::params_parity::ListHighlightsArgs;
 
 /// The most characters of one quotation or comment in the answer.
@@ -26,8 +27,12 @@ fn brief(text: &str) -> String {
 }
 
 fn in_pdfs(k: &Kasten, out: &mut Vec<Found>, unreadable: &mut Vec<Value>) -> Result<()> {
+    let card = |card: Option<String>| card.filter(|path| may_see(k, path));
     for pdf in k.all_highlights()? {
         let path = &pdf.source.path;
+        if !may_see(k, path) {
+            continue;
+        }
         if let Some(problem) = &pdf.source.problem {
             unreadable.push(json!({ "source": path, "problem": problem }));
         }
@@ -42,7 +47,7 @@ fn in_pdfs(k: &Kasten, out: &mut Vec<Found>, unreadable: &mut Vec<Value>) -> Res
                     "title": pdf.source.title,
                     "page": h.page,
                     "link": spot_link(path, h.page, &h.id),
-                    "card": h.card,
+                    "card": card(h.card),
                 }),
                 words: h.text,
                 color: h.color,
@@ -54,10 +59,11 @@ fn in_pdfs(k: &Kasten, out: &mut Vec<Found>, unreadable: &mut Vec<Value>) -> Res
 }
 
 fn on_pages(k: &Kasten, out: &mut Vec<Found>, unreadable: &mut Vec<Value>) -> Result<()> {
+    let card = |card: Option<String>| card.filter(|path| may_see(k, path));
     for page in k.all_text_highlights()? {
-        // Only a page an agent can look up, as read_note does: one kept from
-        // agents is left out with its highlights.
-        if k.resolve(&page.path).is_err() {
+        // Only a page that read_note opens: one kept from agents is left out
+        // with its highlights.
+        if !may_see(k, &page.path) {
             continue;
         }
         if let Some(problem) = &page.problem {
@@ -75,7 +81,7 @@ fn on_pages(k: &Kasten, out: &mut Vec<Found>, unreadable: &mut Vec<Value>) -> Re
                     "url": page.url,
                     "section": h.anchor.section,
                     "link": link(&h.id),
-                    "card": h.card,
+                    "card": card(h.card),
                 }),
                 words: h.anchor.quote,
                 color: h.color,
