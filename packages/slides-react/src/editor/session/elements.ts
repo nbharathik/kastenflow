@@ -154,6 +154,11 @@ export class ElementCommands {
   align(mode: AlignMode, ids: readonly string[] = this.chosen): void {
     if (ids.length > 0) this.s.glide(() => this.s.run(() => this.s.core.apply("align_elements", { slide: this.slideId, ids: [...ids], mode })));
   }
+  /** The elements that may be moved and turned: not the locked ones. */
+  private free(ids: readonly string[]): Element[] {
+    return this.find(ids).filter((e) => !e.locked);
+  }
+
 
   distribute(axis: Axis, ids: readonly string[] = this.chosen): void {
     if (ids.length > 2) this.s.glide(() => this.s.run(() => this.s.core.apply("distribute_elements", { slide: this.slideId, ids: [...ids], axis })));
@@ -169,13 +174,13 @@ export class ElementCommands {
 
   flip(axis: "horizontal" | "vertical", ids: readonly string[] = this.chosen): void {
     this.transform(
-      this.find(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
+      this.free(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
     );
   }
 
   /** Turns each element by `degrees` clockwise. */
   rotateBy(degrees: number, ids: readonly string[] = this.chosen): void {
-    this.s.glide(() => this.transform(this.find(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
+    this.s.glide(() => this.transform(this.free(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
   }
 
   lock(locked: boolean, ids: readonly string[] = this.chosen): void {
