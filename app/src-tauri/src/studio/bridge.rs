@@ -198,7 +198,9 @@ pub fn handle(
             if !reach.path_ok(&path) {
                 return Err(not_found(id));
             }
-            reads::read(kasten, &path).map_err(|m| classify(m, false))
+            kasten
+                .smart_note(&path)
+                .map_err(|e| classify(e.to_string(), false))
         }
         BridgeCall::Search { q, limit } => {
             let reach = Reach::new(kasten, &manifest)?;

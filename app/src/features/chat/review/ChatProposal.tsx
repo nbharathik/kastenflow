@@ -15,6 +15,7 @@ import { useWorkspace } from "../../workspace/store";
 import { HunkList } from "./HunkList";
 import { hunksOf, textKeeping } from "./hunks";
 import { isTextChange, useStale } from "./stale";
+import { Words } from "../../../ui/Words";
 
 interface Props {
   proposal: Proposal;
@@ -71,7 +72,7 @@ export function ChatProposal({ proposal: p, state, onDecide, onRedo }: Props) {
           Ask the agent to redo
         </button>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => onDecide(p, "reject")}>
-          {state.busy === "reject" ? "Rejecting…" : "Reject"}
+          <Words room="Rejecting…">{state.busy === "reject" ? "Rejecting…" : "Reject"}</Words>
         </button>
         {review}
       </>
@@ -90,7 +91,7 @@ export function ChatProposal({ proposal: p, state, onDecide, onRedo }: Props) {
         )}
         {!all && (
           <button type="button" className={BUTTON} disabled={busy} onClick={() => onDecide(p, "reject")}>
-            {state.busy === "reject" ? "Undoing…" : "Undo all"}
+            <Words room="Undoing…">{state.busy === "reject" ? "Undoing…" : "Undo all"}</Words>
           </button>
         )}
         {review}
@@ -100,10 +101,10 @@ export function ChatProposal({ proposal: p, state, onDecide, onRedo }: Props) {
     footer = (
       <>
         <button type="button" className={PRIMARY} disabled={busy} onClick={() => decide("accept")}>
-          {state.busy === "accept" ? "Accepting…" : "Accept"}
+          <Words room="Accepting…">{state.busy === "accept" ? "Accepting…" : "Accept"}</Words>
         </button>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => decide("reject")}>
-          {state.busy === "reject" ? "Rejecting…" : "Reject"}
+          <Words room="Rejecting…">{state.busy === "reject" ? "Rejecting…" : "Reject"}</Words>
         </button>
         {review}
       </>

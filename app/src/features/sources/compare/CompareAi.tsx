@@ -7,7 +7,9 @@
 import { useMemo, useState } from "react";
 
 import { MANAGED_BIB } from "../../../lib/vault/reference-types";
+import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { openProviders } from "../../chat/actions";
 import { modelFor } from "../../chat/prefs";
 import { excerptsFor } from "../../chat/pdf-excerpts";
@@ -105,7 +107,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
       {passages === null ? (
         <div>
           <Button size="sm" disabled={loading || papers.length === 0} onClick={() => void show()}>
-            {loading ? "Reading the pages…" : "Show what would be sent"}
+            <Words room="Show what would be sent">{loading ? "Reading the pages…" : "Show what would be sent"}</Words>
           </Button>
           <p className="mt-1 text-12 text-muted">Nothing is sent until you have seen the pages and chosen to ask.</p>
         </div>
@@ -130,7 +132,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
                   <span className="text-muted">{p.from === "abstract" ? "abstract" : `page ${p.page}`}</span>
                 </label>
                 <details className="ml-6">
-                  <summary className="cursor-pointer text-12 text-muted">Show the text ({p.text.length} characters)</summary>
+                  <summary className="cursor-pointer text-12 text-muted" onClick={glideDetails}>Show the text ({p.text.length} characters)</summary>
                   <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-well p-2 text-12">{p.text}</pre>
                 </details>
               </li>

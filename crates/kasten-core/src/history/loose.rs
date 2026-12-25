@@ -4,13 +4,14 @@
 //! comes to its end is looked at here first, without unpacking it. What does
 //! not is moved out of git's sight, and kept.
 
-use std::fs;
+use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use git2::Oid;
 
 use crate::error::{Error, Result};
+use crate::lock::WriteLock;
 
 /// Where the damaged parts are kept, in `.git`.
 pub(super) const KEPT: &str = "damaged-objects";
@@ -18,21 +19,29 @@ pub(super) const KEPT: &str = "damaged-objects";
 /// Its time tells when the small files were last looked through.
 const LOOKED: &str = ".kasten/cache/history-looked";
 
+/// Larger ones are not read while a vault opens.
+const LARGE: u64 = 1024 * 1024;
+
 /// The small files under `objects`, with the object each holds.
 pub(super) fn small_files(objects: &Path) -> Vec<(Oid, PathBuf)> {
-    let mut out = Vec::new();
-    for number in 0..=255_u8 {
+    listed(objects).map(|(id, file, _)| (id, file)).collect()
+}
+
+/// The same with what the folder says of each file, which costs little.
+fn listed(objects: &Path) -> impl Iterator<Item = (Oid, PathBuf, Option<Metadata>)> {
+    (0..=255_u8).flat_map(move |number| {
         let first = format!("{number:02x}");
-        let dir = objects.join(&first);
-        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
-            if let Some(rest) = entry.file_name().to_str().filter(|name| name.len() == 38)
-                && let Ok(id) = Oid::from_str(&format!("{first}{rest}"))
-            {
-                out.push((id, dir.join(rest)));
-            }
-        }
-    }
-    out
+        fs::read_dir(objects.join(&first))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(move |entry| {
+                let name = entry.file_name();
+                let rest = name.to_str().filter(|name| name.len() == 38)?;
+                let id = Oid::from_str(&format!("{first}{rest}")).ok()?;
+                Some((id, entry.path(), entry.metadata().ok()))
+            })
+    })
 }
 
 /// The small file `id` is in, if it is in one.
@@ -60,17 +69,46 @@ pub(super) fn may_read(objects: &Path, id: Oid) -> Result<()> {
 /// The small files that are cut short, of those written since the last look
 /// that found no more to do; `all` of them when that may have missed some.
 pub(super) fn all_cut_short(root: &Path, all: bool) -> Vec<Oid> {
-    let time = |file: &Path| fs::metadata(file).and_then(|meta| meta.modified()).ok();
+    look(root, all, u64::MAX).0
+}
+
+/// The same when a vault opens, which must not take long: a file so large
+/// that reading it does waits for the look that comes after. Whatever reads
+/// the history then finds nothing git would wait for.
+pub(super) fn set_aside_at_the_start(root: &Path, lock: &WriteLock) -> Result<()> {
+    let started = SystemTime::now();
+    let (cut, complete) = look(root, false, LARGE);
+    if !cut.is_empty() {
+        lock.hold(|| cut.iter().try_for_each(|id| set_aside(root, *id)))?;
+    }
+    if complete {
+        note_looked(root, started);
+    }
+    Ok(())
+}
+
+/// The files that are cut short, and whether none was too large to look at.
+fn look(root: &Path, all: bool, most: u64) -> (Vec<Oid>, bool) {
+    let last = fs::metadata(root.join(LOOKED)).and_then(|meta| meta.modified());
     // A little earlier, for a clock that was put right and coarse times.
-    let since = time(&root.join(LOOKED))
-        .and_then(|at| at.checked_sub(Duration::from_secs(60 * 60)))
+    let since = last
+        .ok()
+        .and_then(|at| at.checked_sub(Duration::from_secs(10 * 60)))
         .filter(|_| !all);
-    small_files(&root.join(".git/objects"))
-        .into_iter()
-        .filter(|(_, file)| since.is_none_or(|since| time(file).is_none_or(|at| at >= since)))
-        .filter(|(_, file)| cut_short(file))
-        .map(|(id, _)| id)
-        .collect()
+    let mut complete = true;
+    let mut cut = Vec::new();
+    for (id, file, meta) in listed(&root.join(".git/objects")) {
+        let written = meta.as_ref().and_then(|meta| meta.modified().ok());
+        if since.is_some_and(|since| written.is_some_and(|at| at < since)) {
+            continue;
+        }
+        if meta.is_some_and(|meta| meta.len() > most) {
+            complete = false;
+        } else if cut_short(&file) {
+            cut.push(id);
+        }
+    }
+    (cut, complete)
 }
 
 /// Notes that the small files written before `started` are in order.
@@ -148,13 +186,22 @@ struct Bits<'a> {
 }
 
 impl Bits<'_> {
+    /// The next sixteen bits or more, zeros after the end of the data.
+    fn ahead(&self) -> usize {
+        let at = self.at / 8;
+        let byte = |more: usize| self.bytes.get(at + more).copied().unwrap_or(0);
+        u32::from_le_bytes([byte(0), byte(1), byte(2), byte(3)]) as usize >> (self.at % 8)
+    }
+
+    fn pass(&mut self, count: usize) -> Option<()> {
+        self.at += count;
+        (self.at <= self.bytes.len() * 8).then_some(())
+    }
+
+    /// At most sixteen bits.
     fn take(&mut self, count: usize) -> Option<usize> {
-        let mut out = 0;
-        for place in 0..count {
-            let byte = *self.bytes.get(self.at / 8)?;
-            out |= usize::from(byte >> (self.at % 8) & 1) << place;
-            self.at += 1;
-        }
+        let out = self.ahead() & ((1 << count) - 1);
+        self.pass(count)?;
         Some(out)
     }
 }
@@ -181,10 +228,12 @@ impl Codes {
     }
 
     fn next(&self, bits: &mut Bits<'_>) -> Option<usize> {
+        let ahead = bits.ahead();
         let (mut code, mut first, mut index) = (0, 0, 0);
-        for count in &self.count[1..] {
-            code |= bits.take(1)?;
+        for (passed, count) in self.count[1..].iter().enumerate() {
+            code |= ahead >> passed & 1;
             if code < first + count {
+                bits.pass(passed + 1)?;
                 return self.symbols.get(index + code - first).copied();
             }
             index += count;

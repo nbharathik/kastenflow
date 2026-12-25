@@ -17,6 +17,7 @@ import { usePrefs } from "../workspace/prefs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { noteAt, projects } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import { Legend, NodeCard } from "./GraphParts";
@@ -49,10 +50,10 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pageLinksOpen = usePrefs((s) => s.pageLinksOpen);
   const [prefs, patch] = useGraphPrefs();
 
-  const [choice, setChoice] = useState<ScopeChoice>(() => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
-  const [anchor, setAnchor] = useState<string | null>(() => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
-  const [pickedProject, setPickedProject] = useState<string | null>(() => (path && isProjectPage(path) ? projectFolder(path) : null));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [choice, setChoice] = usePlaceState<ScopeChoice>("graph scope", () => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
+  const [anchor, setAnchor] = usePlaceState<string | null>("graph around", () => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
+  const [pickedProject, setPickedProject] = usePlaceState<string | null>("graph project", () => (path && isProjectPage(path) ? projectFolder(path) : null));
+  const [selectedId, setSelectedId] = usePlaceState<string | null>("graph picked", null);
   const [round, setRound] = useState(0);
 
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
@@ -179,6 +180,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         <GraphCanvas
           ref={canvas}
           key={key}
+          scope={key}
           model={model}
           places={layout.places}
           handlers={handlers}

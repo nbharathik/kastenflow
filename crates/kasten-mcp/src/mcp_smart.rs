@@ -6,13 +6,16 @@
 //! and then `request_smart_pages` is the one tool listed in their place. They
 //! only work on files, and the page itself runs in the app.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::CallToolResult;
+use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{tool, tool_router};
 
 use crate::params_smart::*;
-use crate::server::KastenServer;
+use crate::server::{KastenServer, done, failed};
 use crate::tools;
 
 /// The one smart page tool an agent is offered while smart pages are off.
@@ -35,7 +38,7 @@ impl KastenServer {
 #[tool_router(router = smart_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Makes a smart page: a page with its own code that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and the queries it reads by name; a smart.yaml is made for you. One change, one undo; in Review mode it waits as one proposal. Run smart_check afterwards."
+        description = "Makes a smart page: a page with its own code that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and the queries it reads by name; a smart.yaml is made for you. Give settings for what the user may want to change without code, and into to show it in a page they have, in the same change. One change, one undo; in Review mode it waits as one proposal. Run smart_check afterwards."
     )]
     async fn smart_create(
         &self,
@@ -48,7 +51,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Reads a smart page: each file with its hash (and text, up to a size), the manifest, the last errors the page reported in the app, and the data its queries return now. Send a hash back as base_hash when you change a file. Use file to read one whole.",
+        description = "Reads a smart page: each file with its hash (and text, up to a size), the manifest, its settings with the values the user chose, the last errors the page reported in the app, and the data its queries return now. Send a hash back as base_hash when you change a file. Use file to read one whole.",
         annotations(read_only_hint = true)
     )]
     async fn smart_read(&self, Parameters(a): Parameters<SmartReadArgs>) -> CallToolResult {
@@ -103,10 +106,38 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Cannot draw a smart page yet: it answers drawn: false with the reason (not an error), after checking the page and view exist. Use smart_check for file problems and smart_read for the errors the page reported in the app.",
+        description = "Draws a smart page: a picture, its text and the errors it made. It runs in a sealed browser with no network and changes nothing; buttons are not tried. width 380 shows a narrow window. Where it cannot draw it answers drawn: false with the reason and a description, which is not an error.",
         annotations(read_only_hint = true)
     )]
-    async fn smart_render(&self, Parameters(a): Parameters<SmartRenderArgs>) -> CallToolResult {
-        self.run(move |k| tools::smart_render(k, a)).await
+    async fn smart_render(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<SmartRenderArgs>,
+    ) -> CallToolResult {
+        let kasten = Arc::clone(&self.kasten);
+        // The client may withdraw the request while the picture is being taken.
+        let withdrawn = Arc::new(AtomicBool::new(false));
+        let watch = {
+            let (withdrawn, token) = (Arc::clone(&withdrawn), context.ct.clone());
+            tokio::spawn(async move {
+                token.cancelled().await;
+                withdrawn.store(true, Ordering::SeqCst);
+            })
+        };
+        // With the eyes of an AI, as every other tool (`server.rs`, `run`).
+        let work = move || kasten.for_ai(|_| tools::smart_render(&kasten, a, Some(&withdrawn)));
+        let result = tokio::task::spawn_blocking(work).await;
+        watch.abort();
+        match result {
+            Ok(Ok(called)) => {
+                let mut answer = done(&called.value);
+                for (kind, data) in called.pictures() {
+                    answer.content.push(ContentBlock::image(data, kind));
+                }
+                answer
+            }
+            Ok(Err(err)) => failed(err),
+            Err(err) => failed(format!("The operation stopped: {err}")),
+        }
     }
 }

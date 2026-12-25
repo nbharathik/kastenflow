@@ -48,6 +48,7 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
       tabIndex={current ? 0 : -1}
       data-index={index}
       data-library-item=""
+      data-flip={row.path}
       onClick={(event) => onClick(index, event)}
       // Right-click shows the Open menu, middle-click opens a tab.
       {...openMenuHandlers(row.path)}

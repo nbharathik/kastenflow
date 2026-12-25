@@ -1,26 +1,6 @@
 /* Home's cards with a full day in them: Today's groups, the agents' strip and
    list, the folds that open in place and the places that hold a card's size.
-   Only opacity moves, and the fold's height; every length is a motion token. */
-
-/* A part of a card that opens in place: the row height runs 0fr to 1fr. */
-.kasten-fold {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--motion-base) var(--ease-standard);
-}
-.kasten-fold[data-open="true"] {
-  grid-template-rows: 1fr;
-}
-.kasten-fold-inner {
-  min-height: 0;
-  overflow: clip;
-  overflow-clip-margin: 2px;
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-standard);
-}
-.kasten-fold[data-open="true"] > .kasten-fold-inner {
-  opacity: 1;
-}
+   Only opacity moves; every length is a motion token. */
 
 /* Today */
 .kasten-today {

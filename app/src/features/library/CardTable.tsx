@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
@@ -10,6 +11,7 @@ import { GroupHeading } from "./GroupHeading";
 import { shownRows, type Group } from "./groups";
 import { AgentStar, Glyph, Marked, TagChips, fullDate } from "./parts";
 import { KindTile } from "./kind-tile";
+import { useGlide } from "./use-glide";
 
 export interface CardTableProps {
   /** The rows as drawn, in groups (one group with no heading when not grouped). */
@@ -54,6 +56,8 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
   const rows = useMemo(() => shownRows(groups), [groups]);
   const all = rows.length > 0 && rows.every((r) => selected.has(r.path));
   const some = !all && rows.some((r) => selected.has(r.path));
+  const table = useRef<HTMLTableElement>(null);
+  useGlide(table, rows, groups);
   const header = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (header.current) header.current.indeterminate = some;
@@ -61,7 +65,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
 
   return (
     <div className="@container overflow-x-auto rounded-xl border border-line bg-raised shadow-card">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-13" aria-label="Cards">
+      <table ref={table} className="w-full min-w-[640px] table-fixed border-collapse text-13" aria-label="Cards">
         <thead>
           <tr className="border-b border-line bg-panel/70 text-left text-12 text-muted">
             <th className="w-11 py-2 pl-4 pr-2 font-medium">
@@ -96,7 +100,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
           </tr>
         </thead>
         {groups.map((group) => (
-          <tbody key={group.key}>
+          <FoldBox as="tbody" key={group.key} open={!group.folded}>
             {grouped && (
               <tr>
                 <th colSpan={COLUMNS.length + 1} scope="colgroup" className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
@@ -107,7 +111,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
             {group.rows.map((row) => (
               <TableRow key={row.path} row={row} on={selected.has(row.path)} selected={selected} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} onRowClick={onRowClick} onCheck={onCheck} />
             ))}
-          </tbody>
+          </FoldBox>
         ))}
       </table>
     </div>
@@ -129,6 +133,7 @@ interface RowProps {
 function TableRow({ row, on, selected, stats, tagColors, marked, words, onRowClick, onCheck }: RowProps) {
   return (
     <tr
+      data-flip={row.path}
       onClick={(event) => onRowClick(row.path, event)}
       // Right-click shows the Open menu, middle-click opens a tab.
       {...openMenuHandlers(row.path)}

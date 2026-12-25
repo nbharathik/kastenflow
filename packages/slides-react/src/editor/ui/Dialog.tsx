@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
+import { useLeaving } from "../chrome/usePassage.ts";
 import { editorOf, focusedNow, giveFocusBack, lastEditorRoot } from "../focus/home.ts";
 import { isSelectAllKey, isTextField, selectRegionText } from "../select-all/dom.ts";
 import { holdCover } from "./covers.ts";
@@ -25,6 +26,10 @@ export function Dialog({ title, onClose, children, footer, width = 420, side = f
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const before = useRef<ReturnType<typeof focusedNow> | undefined>(undefined);
+  const scrim = useRef<HTMLDivElement>(null);
+
+  // It fades out as it came, while the editor already has the keys.
+  useLeaving(scrim);
 
   useEffect(() => {
     // What had the focus, and the editor the dialog is in: the opener may be gone when the dialog closes (a menu row, a button that
@@ -70,7 +75,7 @@ export function Dialog({ title, onClose, children, footer, width = 420, side = f
   };
 
   return (
-    <div className={`ks-scrim${side ? " is-side" : ""}${clear ? " is-clear" : ""}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div ref={scrim} className={`ks-scrim${side ? " is-side" : ""}${clear ? " is-clear" : ""}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} className="ks-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={{ width }} onKeyDown={onKeyDown}>
         <h2 id={titleId} className="ks-dialog-title">
           {title}

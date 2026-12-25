@@ -74,9 +74,11 @@ pub fn handle(
             tag.as_deref(),
             note_type.as_deref(),
         ),
-        BridgeCall::Read { id } => reads::read(kasten, id),
-        BridgeCall::Search { q, limit } => reads::search(kasten, q, limit.map(|n| n as usize)),
-        BridgeCall::Journal { date } => reads::journal(kasten, date),
+        BridgeCall::Read { id } => kasten.smart_note(id).map_err(|e| e.to_string()),
+        BridgeCall::Search { q, limit } => kasten
+            .smart_search(q, limit.map(|n| n as usize))
+            .map_err(|e| e.to_string()),
+        BridgeCall::Journal { date } => kasten.smart_journal(date).map_err(|e| e.to_string()),
         BridgeCall::Project => reads::project(kasten, &note, now),
         BridgeCall::Tasks { project, tag, done } => {
             reads::tasks(kasten, project.as_deref(), tag.as_deref(), *done)

@@ -47,7 +47,8 @@ export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" |
   const row = usePeek((s) => s.row);
   const el = useRef<HTMLElement>(null);
   const width = usePeekWidth((s) => s.width);
-  const [room, setRoom] = useState(0);
+  // Known before the first drawing, so that it comes as wide as it stays.
+  const [room, setRoom] = useState(() => document.querySelector("[data-peek-room]")?.clientWidth ?? 0);
   const fit = fitPeek(width, room);
   const { away, onScroll } = usePeekTitle(peek.path);
   useOpenRow(state === "open" ? row : null);

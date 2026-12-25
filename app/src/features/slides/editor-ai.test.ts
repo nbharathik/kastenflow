@@ -44,7 +44,7 @@ describe("the editor's assistant", () => {
     send.mockResolvedValue(false);
     const outcome = await editorAi("a.deck").ai?.ask(request);
     expect(outcome?.status).toBe("refused");
-    expect(outcome && "message" in outcome && outcome.message).toMatch(/provider/);
+    expect(outcome && "message" in outcome && outcome.message).toMatch(/an AI is set up in Settings/);
   });
 
   it("says that there is no assistant when no provider is set up", async () => {

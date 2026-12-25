@@ -14,7 +14,7 @@ import { useDeckFocus } from "./deck-focus";
 import { DeckOpening } from "./DeckOpening";
 import { showDeckSaving } from "./deck-saving";
 import { noteStage } from "./deck-stage";
-import { addLiveDeck, deckUi, keepDeckUi } from "./deck-ui";
+import { addLiveDeck, deckUi, keepDeckUi, leftAt } from "./deck-ui";
 import { onDeckFiles } from "./events";
 import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
@@ -22,6 +22,18 @@ import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
 import { inOwnWindow } from "../workspace/own-window";
 import "./slides.css";
+
+/** The slide the deck was left at may be gone since (taken out elsewhere, or by a sync): the one now nearest to its place is shown, and that is said. */
+function goNear(path: string, session: { deck: { slides: readonly { id: string }[] }; goTo(id: string): void }, say: (message: string) => void): void {
+  const left = leftAt(path);
+  if (!left) return;
+  const { slides } = session.deck;
+  if (slides.some(({ id }) => id === left.slide)) return;
+  const near = slides[Math.min(left.at, slides.length - 1)];
+  if (!near) return;
+  session.goTo(near.id);
+  say("The slide you were on is gone; this is the nearest one");
+}
 
 type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
 
@@ -138,7 +150,9 @@ export function DeckView({ path }: { path: string }) {
         // The window as it was left (panel, slide, picks, filmstrip), so a tab whose view was put away opens as it was.
         initialUi={deckUi(path)}
         onUiChange={(snapshot) => {
-          keepDeckUi(path, snapshot);
+          const slides = editing.current?.session.deck.slides;
+          const at = slides?.findIndex((slide) => slide.id === snapshot.slideId) ?? -1;
+          keepDeckUi(path, snapshot, at < 0 ? undefined : at);
           measure();
         }}
         onError={(message) => toast(message, "failed")}
@@ -146,6 +160,7 @@ export function DeckView({ path }: { path: string }) {
           editing.current = session ? { session, of: wanted } : null;
           forgetEditor();
           if (session) {
+            goNear(path, session, toast);
             forget.current.push(
               // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
               registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" }),
@@ -157,7 +172,7 @@ export function DeckView({ path }: { path: string }) {
           if (ui) {
             const follow = () => setFullScreen(ui.state.fullScreen);
             follow();
-            forget.current.push(addLiveDeck(path, pane, ui), ui.subscribe(follow));
+            forget.current.push(addLiveDeck(path, pane, ui, (id) => session?.goTo(id)), ui.subscribe(follow));
           }
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });

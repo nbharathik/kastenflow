@@ -1,6 +1,6 @@
 # KastenFlow user guide
 
-KastenFlow is a desktop app for notes, whiteboards and a journal. Everything it
+KastenFlow is a desktop app for notes, projects and talks. Everything it
 keeps is a plain file in one folder you choose, the *vault*, and every
 change is saved in the vault's history.
 

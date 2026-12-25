@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
+import { useNews } from "../../lib/use-kept";
 import { dayFrom } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
@@ -7,6 +8,7 @@ import { focusMovedOn, placeOf, returnTo } from "../../ui/place";
 import { useEventDrop } from "../calendar/external/use-event-drop";
 import { Popup } from "../pages/page/Popup";
 import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { daysBack, relativeDay, type DayMark } from "./feed";
 import { MiniCalendar } from "./MiniCalendar";
 
@@ -35,7 +37,7 @@ const date = (day: string, options: Intl.DateTimeFormatOptions) => {
  * without keeps to one short line. Planned days come first. */
 export function DayList({ today, current, pages, marks, onPick, onClose }: DayListProps) {
   const notes = useWorkspace((s) => s.notes);
-  const [limit, setLimit] = useState(STEP);
+  const [limit, setLimit] = usePlaceState("days limit", STEP);
   const [calendar, setCalendar] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLDivElement>(null);
@@ -67,7 +69,14 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
   }, [over]);
 
   // The open day stays in sight when it changes from elsewhere.
+  const rows = useRef<HTMLDivElement>(null);
+  const news = useNews();
+  const first = useRef(true);
   useEffect(() => {
+    // Not when Back or its tab shows the list again: it is scrolled to where it was left.
+    const back = first.current && (rows.current?.scrollTop ?? 0) > 0;
+    first.current = false;
+    if (!news(current) || back) return;
     document.querySelector(`.kasten-journal-days [data-day="${current}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [current]);
 
@@ -111,7 +120,7 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
           </Popup>
         )}
       </header>
-      <div className="kasten-journal-days-list" role="list">
+      <div ref={rows} className="kasten-journal-days-list" role="list" data-keep-scroll="days">
         {upcoming.length > 0 && <p className="kasten-journal-month">Planned ahead</p>}
         {upcoming.map((day, i, list) => row(day, i, list))}
         {upcoming.length > 0 && <p className="kasten-journal-month">Today and before</p>}

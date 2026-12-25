@@ -35,6 +35,10 @@ pub(crate) enum Found {
 /// Looks for the vault's history and puts right what can be known for
 /// certain. Never an error: a vault opens without its history too.
 pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
+    if matches!(has_git_folder(root), Ok(true)) {
+        // Before anything reads it. What cannot be moved is met again below.
+        let _ = super::loose::set_aside_at_the_start(root, lock);
+    }
     let first = match open_sound(root) {
         Ok(Some(history)) => return Found::Open(Box::new(history), None),
         Ok(None) => return none(root),

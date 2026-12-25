@@ -679,7 +679,7 @@ fn work_for_an_ai_starts_only_behind_the_door() {
         }
     }
     starts.sort();
-    assert_eq!(starts, ["decks/routes.rs", "server.rs"]);
+    assert_eq!(starts, ["decks/routes.rs", "mcp_smart.rs", "server.rs"]);
     let server = read("server.rs");
     assert!(server.contains("crate::door::responded("));
     // All that a program can ask the server for: whatever is new here answers

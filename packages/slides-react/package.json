@@ -14,6 +14,7 @@
     "./languages": "./src/languages.ts",
     "./render-host": "./src/render-host.ts",
     "./presenter-entry": "./src/presenter-entry.ts",
+    "./frame-address": "./src/present/live-url.ts",
     "./slide-view": "./src/slide-view.ts",
     "./text-prefs": "./src/text/prefs.ts",
     "./voice": "./src/voice/voice.ts",
