@@ -18,7 +18,7 @@ use super::process::{Recv, Transport};
 use super::{Agent, tools};
 use crate::chat::errors::FailKind;
 use crate::chat::event::{Approval, ApprovalState, ChatEvent, EventKind, Events};
-use crate::chat::summary::Described;
+use crate::chat::summary::{Described, only_reads};
 use crate::chat::turn::Ending;
 
 /// How long things may take.
@@ -240,6 +240,11 @@ impl Run<'_> {
                 (summary, Vec::new(), ok)
             }
         };
+        let seen = if own && ok && only_reads(self.d.agent.strip_tool(&name)) {
+            crate::chat::veil::seen(text)
+        } else {
+            Vec::new()
+        };
         self.emit(EventKind::ToolResult, |e| {
             e.result = Some(crate::chat::event::ToolResultInfo {
                 id,
@@ -247,6 +252,7 @@ impl Run<'_> {
                 summary,
                 paths,
                 staged: false,
+                seen,
             });
         });
     }

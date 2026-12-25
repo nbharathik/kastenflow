@@ -4,6 +4,9 @@ import { Menu } from "../../shell/Menu";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { ErrorState } from "../../ui/States";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { useHiddenFromAi } from "../hidden-from-ai/store";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { useWorkspace } from "../workspace/store";
 import { DiagramImage } from "./DiagramImage";
 import { DrawioFrame } from "./DrawioFrame";
@@ -112,6 +115,8 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   const tell = (err: unknown) => useWorkspace.getState().toast(message(err), "failed");
   const shown = current.current || file?.path || path;
   const title = titleOfPath(shown);
+  // Drawn again when it is hidden or shown, for the row in its menu.
+  useHiddenFromAi(shown);
   const installed = info?.installed ?? false;
   const broken = useMemo(() => (file ? notWhole(file.xml) : null), [file]);
   const unopened = problem ?? broken;
@@ -149,6 +154,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
       <div className="flex min-h-11 items-center gap-2 border-b border-line px-3 py-1.5">
         <Icon name="diagram" className="size-4 shrink-0 text-muted" />
         <h1 className="min-w-0 truncate text-14 font-medium">{title}</h1>
+        <HiddenMark path={shown} />
         <span role="status" aria-live="polite" className={`min-w-0 truncate text-12 ${status?.kind === "error" ? "text-danger" : "text-muted"}`}>
           {statusWords(status)}
         </span>
@@ -167,6 +173,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
                 : []),
               "divider",
               { label: "Copy embed for a page", icon: <Icon name="link" className="size-4" />, hint: "![[…]]", onSelect: () => void navigator.clipboard?.writeText(`![[${shown.slice(shown.lastIndexOf("/") + 1)}]]`).then(() => useWorkspace.getState().toast("Copied the embed"), tell) },
+              hiddenItem(shown, title),
             ]}
           >
             <Icon name="more" className="size-[17px]" />

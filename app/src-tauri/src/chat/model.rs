@@ -3,13 +3,16 @@
 //! so the loop is tested without a network.
 
 use std::future::Future;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use kasten_core::Kasten;
 use kasten_mcp::tools::ToolSpec;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::errors::FailKind;
+use super::veil;
 
 /// A tool call as the model made it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -221,6 +224,7 @@ pub fn tool_schema(spec: &ToolSpec) -> Value {
 /// the board brainstorm.
 pub(crate) async fn complete(
     model: &impl Model,
+    kasten: &Arc<Kasten>,
     system: &str,
     user: &str,
 ) -> Result<String, String> {
@@ -230,14 +234,13 @@ pub(crate) async fn complete(
         messages: &messages,
         tools: &[],
     };
-    let reply = model
-        .reply(&call, &|_| {}, &AtomicBool::new(false))
+    let reply = veil::ask(model, kasten, &call, &|_| {}, &AtomicBool::new(false))
         .await
         .map_err(|f| f.message)?;
     match reply.stop {
         Stop::Length => Err("The answer reached its length limit".to_owned()),
         Stop::Full => Err("The request is longer than the model can read".to_owned()),
         Stop::Refusal => Err("The model declined to answer".to_owned()),
-        _ => Ok(reply.text),
+        _ => Ok(veil::shown(&kasten.veil(), &reply.text)),
     }
 }

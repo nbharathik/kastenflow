@@ -39,7 +39,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
     const before = get().threads[id]!;
     update(id, (t) => forkAt(t, place));
     // What went with the question goes with it again.
-    const went = await get().send(id, text, asked.attachments);
+    const went = await get().send(id, text, asked.attachments, asked.from);
     // Not sent after all: the conversation is as it was.
     if (!went) update(id, (t) => (t.messages.length === place ? before : t));
     return went;
@@ -67,7 +67,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
       // An answer that said nothing left no trace in the backend's thread, so
       // the question takes its place instead of standing twice.
       if (failed.parts.length === 0 || empty) update(id, (t) => ({ ...t, messages: t.messages.slice(0, -2) }));
-      return get().send(id, asked.text, asked.attachments);
+      return get().send(id, asked.text, asked.attachments, asked.from);
     },
     regenerate: (id) => ask(id, null, (asked) => asked),
     resend: (id, text) => ask(id, null, () => text),

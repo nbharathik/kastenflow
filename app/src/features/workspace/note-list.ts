@@ -5,7 +5,7 @@
 import type { NoteMeta } from "../../lib/vault/types";
 import { isPagePath } from "../../lib/vault/note-name";
 
-const SIMPLE = ["modified", "title", "kind", "icon", "cover", "parent", "project", "id", "created", "updated", "excerpt", "words", "locked"] as const;
+const SIMPLE = ["modified", "title", "kind", "icon", "cover", "parent", "project", "id", "created", "updated", "excerpt", "words", "locked", "hiddenFromAi"] as const;
 
 /** Whether two pages store the same order for their sub-pages. */
 const sameOrder = (a: NoteMeta, b: NoteMeta) => {

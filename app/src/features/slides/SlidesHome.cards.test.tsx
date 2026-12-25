@@ -203,10 +203,10 @@ describe("the menu on a deck", () => {
     return screen.findByRole("menu", { name: `More for ${title}` });
   };
 
-  it("opens on a right-click with Open, Rename, Duplicate, Publish and Move to Trash", async () => {
+  it("opens on a right-click with Open, Rename, Duplicate, Publish, Hide from AI and Move to Trash", async () => {
     await open();
     const menu = await menuOf("Lecture");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/Ctrl\+click/, ""))).toEqual(["Open", "Open in new tab", "Start deck notes", "Rename", "Duplicate", "Publish to the web…", "Move to Trash"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/Ctrl\+click/, ""))).toEqual(["Open", "Open in new tab", "Start deck notes", "Rename", "Duplicate", "Publish to the web…", "Hide from AI", "Move to Trash"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Open" }));
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
   });

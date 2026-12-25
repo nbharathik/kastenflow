@@ -5,6 +5,9 @@ import type { DeckInfo } from "../../lib/vault/types";
 import { Menu, openRowMenu } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
 import { projectTitle } from "../boards/store";
+import { HIDDEN_LABEL, HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { useHiddenFromAi } from "../hidden-from-ai/store";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { publishItem } from "../publish/request";
 import { dragNotes } from "../workspace/drag";
 import { usePrefs } from "../workspace/prefs";
@@ -44,6 +47,7 @@ export function CardThumb({ info }: { info: DeckInfo }) {
  */
 export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCard }: { info: DeckInfo; view: DeckView; tabbable: boolean; onFocusCard(path: string): void }) {
   const favourite = usePrefs((s) => s.favourites.includes(info.path));
+  const hidden = useHiddenFromAi(info.path);
   const project = useWorkspace((s) => (info.project ? projectTitle(s.notes, info.project) : null));
   const [naming, setNaming] = useState<string | null>(null);
   // The deck's notes (a page for its research and ideas): the icon stays in view on a deck that has some.
@@ -100,6 +104,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
         data-deck-card=""
         tabIndex={tab}
         aria-label={`Open ${info.title}`}
+        aria-description={hidden ? HIDDEN_LABEL : undefined}
         onFocus={() => onFocusCard(info.path)}
         onClick={(e) => openPath(info.path, howFrom(e))}
         onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")}
@@ -110,7 +115,10 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
         </span>
         {naming === null && (
           <span className="sh-text block px-3.5 pb-3 pt-2.5">
-            <span className="block truncate text-14 font-semibold">{info.title}</span>
+            <span className="flex items-center gap-1.5 text-14 font-semibold">
+              <span className="truncate">{info.title}</span>
+              <HiddenMark path={info.path} />
+            </span>
             <span className="mt-0.5 block truncate text-12 text-muted">
               {meta}
               {project ? ` · ${project}` : ""}
@@ -165,6 +173,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
             { label: "Rename", icon: <Icon name="edit" className="size-4" />, onSelect: startNaming },
             { label: "Duplicate", icon: <Icon name="copy" className="size-4" />, onSelect: copy },
             publishItem({ path: info.path, kind: "deck", title: info.title }, <Icon name="globe" className="size-4" />),
+            hiddenItem(info.path, info.title),
             "divider",
             { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
           ]}

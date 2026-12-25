@@ -6,6 +6,7 @@
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
+import { hiddenItem } from "../../hidden-from-ai/switch";
 import { publishItem } from "../../publish/request";
 import { askToExport } from "../export/request";
 import { saveSetupItem, talkItem } from "../home-menu";
@@ -58,6 +59,7 @@ export function cardMenu({ s, pinned, earlier, later, list, onShift, onNextActio
     publishItem(page, icon("globe")),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(s.folder) },
     saveSetupItem(s.folder),
+    hiddenItem(s.path, s.title),
     s.archived
       ? { label: "Unarchive project", icon: icon("restore"), onSelect: () => void archiveProject(s, false) }
       : { label: "Archive project", icon: icon("archive"), onSelect: () => void archiveProject(s, true) },

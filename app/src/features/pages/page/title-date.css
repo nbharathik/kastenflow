@@ -1,6 +1,6 @@
 /* The date chip beside a page's title (title-date.ts). The title row stays a
    plain block until the page has a date, so the title field is never remade. */
-.kasten-page-title-row.has-date {
+.kasten-page-title-row:is(.has-date, :has(> .kasten-page-mark)) {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -10,6 +10,26 @@
     width: auto;
     min-width: 0;
   }
+}
+
+/* The mark stands right after the title's words, where the field can be as wide as they are; the date keeps the end of the row. */
+@supports (field-sizing: content) {
+  .kasten-page-title-row:has(> .kasten-page-mark) {
+    & .kasten-page-title {
+      flex: 0 1 auto;
+    }
+
+    & .kasten-page-date-slot {
+      margin-left: auto;
+    }
+  }
+}
+
+/* A box as tall as the title's first line, so the mark sits in the middle of it. */
+.kasten-page-mark {
+  height: 1.2em;
+  margin-top: 3px;
+  font-size: var(--page-title);
 }
 
 /* A box as tall as the title's first line, so the chip sits in the middle of it. */

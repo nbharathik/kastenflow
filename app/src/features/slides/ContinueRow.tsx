@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import type { DeckInfo } from "../../lib/vault/types";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { deckAiSource } from "./ai-status";
@@ -24,7 +25,10 @@ function ContinueCard({ info, open }: { info: DeckInfo; open: boolean }) {
       className="group block min-w-0 rounded-xl border border-line bg-canvas p-3 text-left shadow-card outline-none transition ease-standard hover:border-line-hover hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none"
     >
       <CardThumb info={info} />
-      <span className="mt-2.5 block truncate text-14 font-semibold">{info.title}</span>
+      <span className="mt-2.5 flex items-center gap-1.5 text-14 font-semibold">
+        <span className="truncate">{info.title}</span>
+        <HiddenMark path={info.path} />
+      </span>
       <span className="mt-0.5 block truncate text-12 text-muted">{meta}</span>
     </button>
   );

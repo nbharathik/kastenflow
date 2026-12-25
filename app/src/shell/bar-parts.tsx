@@ -7,6 +7,8 @@ import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject }
 import { mapKey } from "../features/boards/map-key";
 import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
+import { useHiddenFromAi } from "../features/hidden-from-ai/store";
+import { hiddenItem } from "../features/hidden-from-ai/switch";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
 import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
@@ -88,6 +90,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
+  // The menu's row says how it stands.
+  useHiddenFromAi(path);
   useAskedPageOpens(path, bar, choose);
   const menu = pageMenu.useCode(note !== undefined);
   if (!note) return NONE;
@@ -125,6 +129,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
 /** A whiteboard's: its star and menu, and on a page's map what brings it in step with the page. */
 export function useBoardParts(path: string | null): BarParts {
   const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  const title = useBoards((s) => (path === null ? "" : boardTitle(s.list, path)));
+  useHiddenFromAi(path);
   if (path === null) return NONE;
   const { go, openPath, trash } = useWorkspace.getState();
   return {
@@ -137,6 +143,7 @@ export function useBoardParts(path: string | null): BarParts {
     more: [
       { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
       { label: "All whiteboards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },
+      hiddenItem(path, title),
       "divider",
       { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(path) },
     ],

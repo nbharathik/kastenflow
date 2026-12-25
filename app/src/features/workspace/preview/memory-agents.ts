@@ -11,7 +11,7 @@ import type { AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, De
 import { ended, timeOf } from "../../agents/policy";
 import type { Brainstormed, Idea } from "../../chat/types";
 import { blame } from "./agent-blame";
-import { chatFile, digestIn, sessionEdits, sessionsIn, type Agent } from "./agent-sessions";
+import { chatFile, digestIn, sessionEdits, sessionsIn, trustedAt, type Agent } from "./agent-sessions";
 import { deckHead } from "./memory-decks";
 import { MemoryDiagrams } from "./memory-diagrams";
 import { addFiles, below, boardTitle, group, writeCanvas, type Canvas } from "./memory-extras";
@@ -88,7 +88,13 @@ export class MemoryAgents extends MemoryDiagrams {
   }
 
   async sessions(limit = 50): Promise<SessionInfo[]> {
-    return sessionsIn(this.data.versions ?? {}, limit);
+    return this.withTrust(sessionsIn(this.data.versions ?? {}, limit));
+  }
+
+  /** `sessions`, each trusted one with until when. */
+  protected withTrust(sessions: SessionInfo[]): SessionInfo[] {
+    const trust = trustedAt(this.data.trust, this.now());
+    return sessions.map((s) => (trust[s.id] ? { ...s, trustedUntil: trust[s.id] } : s));
   }
 
   async activityDigest(since: number): Promise<Digest> {
@@ -197,7 +203,20 @@ export class MemoryAgents extends MemoryDiagrams {
     return this.put(this.freePath("chats", stem), text);
   }
 
-  async trustSession(): Promise<void> {}
+  async trustSession(session = "", minutes = 60): Promise<void> {
+    const now = this.now();
+    this.data.trust = { ...trustedAt(this.data.trust, now), [session]: now + minutes * 60_000 };
+    this.persist();
+  }
+
+  async stopTrusting(session: string): Promise<void> {
+    this.data.trust = Object.fromEntries(Object.entries(this.data.trust ?? {}).filter(([id]) => id !== session));
+    this.persist();
+  }
+
+  async trustedSessions(): Promise<Record<string, number>> {
+    return trustedAt(this.data.trust, this.now());
+  }
 
   /** How much agents may do, kept while the page is open: the preview's stand-in agents have no MCP to hold back. */
   private policy: AgentPolicy = { mode: "balanced", until: null, projects: {} };

@@ -1,6 +1,7 @@
 // Agent sessions, newest first. Each opens
 // into its commits, with "Undo session", which reverts them as new commits,
-// and "Trust for an hour", which lifts the soft limits but not the refusals.
+// and "Trust for an hour", which lifts the soft limits but not the refusals,
+// until the hour is over or "Stop trusting".
 
 import { useEffect, useRef, useState } from "react";
 
@@ -9,9 +10,10 @@ import type { Checkpoint, CommitInfo, SessionInfo, Undone } from "../../lib/vaul
 import { Icon } from "../../ui/Icon";
 import { useWorkspace } from "../workspace/store";
 import { CommitRow } from "./CommitRow";
-import { changesLeft, clock, sessionCommits, sessionSpan, undoneIds } from "./group";
+import { changesLeft, sessionCommits, sessionSpan, undoneIds } from "./group";
 import { RestorePoints } from "./RestorePoints";
 import { message, useReview } from "./store";
+import { stopTrusting, TrustedMark, useStillTrusted } from "./trust";
 import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, Pill } from "./ui";
 import { count } from "./words";
 
@@ -78,7 +80,7 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<"undo" | "trust" | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [trustedUntil, setTrustedUntil] = useState<number | null>(null);
+  const trustedUntil = useStillTrusted(session.trustedUntil);
   const own = sessionCommits(commits, session.id);
   const left = changesLeft(session, commits);
 
@@ -104,13 +106,20 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
     setBusy("trust");
     try {
       await client.trustSession(session.id, TRUST_MINUTES);
-      setTrustedUntil(Date.now() + TRUST_MINUTES * 60_000);
       toast(`Trusted this ${session.client} session for an hour: its soft limits are lifted, the refusals still apply`);
     } catch (err) {
       toast(message(err), "failed");
     }
+    await onChanged();
     setBusy(null);
     void useReview.getState().refresh();
+  };
+
+  const stop = async () => {
+    setBusy("trust");
+    await stopTrusting(session);
+    await onChanged();
+    setBusy(null);
   };
 
   return (
@@ -120,7 +129,7 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
         <span className="text-13">{sessionSpan(session.started, session.last)}</span>
         <span className="text-13 text-muted">{count(session.commits, "change")}</span>
         {session.undone && <Pill>Undone</Pill>}
-        {trustedUntil && <Pill tone="ok">Trusted until {clock(trustedUntil)}</Pill>}
+        <TrustedMark until={trustedUntil} />
         <Icon name="chevron" className={`ml-auto size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
 
@@ -153,16 +162,27 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
               />
             </div>
           ) : (
-            !session.undone && (
+            // A session that was undone can still be at work, so its trust can be stopped too.
+            (!session.undone || trustedUntil) && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" className={BUTTON} disabled={busy !== null || left === 0} onClick={() => setAsking(true)}>
-                  <Icon name="undo" className="size-4" />
-                  {busy === "undo" ? "Undoing…" : "Undo session"}
-                </button>
-                <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void trust()}>
-                  <Icon name="review" className="size-4" />
-                  {trustedUntil ? "Trust for another hour" : "Trust for an hour"}
-                </button>
+                {!session.undone && (
+                  <>
+                    <button type="button" className={BUTTON} disabled={busy !== null || left === 0} onClick={() => setAsking(true)}>
+                      <Icon name="undo" className="size-4" />
+                      {busy === "undo" ? "Undoing…" : "Undo session"}
+                    </button>
+                    <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void trust()}>
+                      <Icon name="review" className="size-4" />
+                      {trustedUntil ? "Trust for another hour" : "Trust for an hour"}
+                    </button>
+                  </>
+                )}
+                {trustedUntil && (
+                  <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void stop()}>
+                    <Icon name="close" className="size-4" />
+                    Stop trusting
+                  </button>
+                )}
               </div>
             )
           )}

@@ -15,6 +15,7 @@ import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
+import { tauriHidden } from "./hidden-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
 import { tauriProjects } from "./projects-tauri";
@@ -231,6 +232,8 @@ export function tauriVault(label: string): VaultClient {
       throw new Error("That page is already saved");
     },
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
+    stopTrusting: (session) => invoke<void>("stop_trusting", { session }),
+    trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
@@ -245,6 +248,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriHealth,
     ...tauriRescue,
     ...tauriAgentModes,
+    ...tauriHidden,
     ...tauriBatch,
     ...tauriTagChanges,
     ...tauriJournals,

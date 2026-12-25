@@ -130,6 +130,10 @@ pub struct WriteRequest {
     /// For Explain and Block: how much of the page goes along.
     #[serde(default)]
     pub scope: Scope,
+    /// The page or files the text is from. While something is hidden from
+    /// AI, text that does not say is not sent.
+    #[serde(default)]
+    pub from: Vec<String>,
 }
 
 /// The first `most` characters of `text`.

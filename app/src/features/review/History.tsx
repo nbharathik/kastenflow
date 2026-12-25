@@ -72,6 +72,13 @@ export function History() {
     void load();
   }, [load, notes]);
 
+  // And when the window comes back: a session can be trusted, or not any more, from the command line.
+  useEffect(() => {
+    const look = () => void load();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [load]);
+
   useEffect(() => () => void (reads.current += 1), []);
 
   const runs = sessions?.length || undefined;

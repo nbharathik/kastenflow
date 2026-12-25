@@ -191,7 +191,7 @@ export class DemoVault extends MemoryVault {
       s.undone &&= undone.has(c.id);
       by.set(c.session, s);
     }
-    return [...by.values()].sort((x, y) => y.last - x.last).slice(0, limit);
+    return this.withTrust([...by.values()].sort((x, y) => y.last - x.last).slice(0, limit));
   }
 
   /** Reverts newest first, as the core does, and stops at a clash. */
@@ -243,7 +243,8 @@ export class DemoVault extends MemoryVault {
     return marked;
   }
 
-  override async trustSession(): Promise<void> {
+  override async trustSession(session?: string, minutes?: number): Promise<void> {
     await pause(200);
+    await super.trustSession(session, minutes);
   }
 }

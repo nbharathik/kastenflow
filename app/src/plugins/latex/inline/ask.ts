@@ -48,6 +48,7 @@ export async function ask(request: Ask, onText: (text: string) => void): Promise
       provider: pick.provider,
       model: pick.model,
       title: nameOf,
+      from: [request.path],
       instruction: request.words,
       selection: request.selection,
       before: request.before.slice(-AROUND),

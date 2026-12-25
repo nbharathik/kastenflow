@@ -11,8 +11,8 @@ use std::sync::Arc;
 use kasten_core::{Instant, Kasten};
 
 use super::cli_run::{Job, failed, run_blocking};
-use super::launch::{Guard, queued_event};
-use super::send::{Work, compose};
+use super::launch::{Guard, hidden_event, queued_event};
+use super::send::{Work, compose, left_out, may_go};
 use super::{AdoptReason, Chats, Kept, Settled, day, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::cli::drive::Limits;
@@ -40,10 +40,12 @@ pub struct Setup {
     pub limits: Limits,
 }
 
-/// The words the CLI is sent for a message: the person's, with the context
-/// they attached before them.
-fn words(message: &Message) -> String {
-    message.user_text().unwrap_or_default().to_owned()
+/// The pages and files the chips of a message name.
+fn named(request: &ChatRequest) -> Vec<String> {
+    let passages = request.context.iter().filter_map(|c| c.selection.as_ref());
+    let passages = passages.map(|s| s.source.path.clone());
+    let refs = request.context.iter().flat_map(|c| c.refs.iter().cloned());
+    refs.chain(passages).collect()
 }
 
 /// A coding agent reads text only: the pictures are left out of what it is sent, and each is named in the message as one that was
@@ -87,6 +89,7 @@ pub fn send_cli(
     if !kasten.has_history() {
         return Err("This vault keeps no history, so the chat's changes could not be undone. Turn on history in Settings first.".to_owned());
     }
+    may_go(&kasten, &request)?;
     // Text the person attached goes with the message; pictures are not sent to the CLI, and the message says so.
     let attached = match chats.files() {
         Some(files) => text_only(files.resolve(&request.attachments)),
@@ -125,6 +128,12 @@ pub fn send_cli(
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
+                hidden_event(
+                    events.as_ref(),
+                    &chat,
+                    &waiting.turn,
+                    &left_out(&kasten, &request),
+                );
                 let answer = ChatTurn {
                     chat,
                     session: waiting.session,
@@ -136,6 +145,7 @@ pub fn send_cli(
             Err(queued) => ready = Some(queued.message),
         }
     }
+    let attached_now = named(&request);
     let blocks = request.blocks;
     let begun = chats.begin_on(&chat, Instant::now(), &today, Some(blocks), |day| {
         prompt::system(&kasten, day, blocks)
@@ -162,18 +172,23 @@ pub fn send_cli(
         let mut messages = begun.messages;
         repair(&mut messages);
         let before = messages.len();
-        let message = match ready {
-            Some(message) => message,
+        let (message, hidden) = match ready {
+            Some(message) => (message, Vec::new()),
             None => {
                 let (reader, session) = (Arc::clone(&kasten), begun.session.clone());
-                tokio::task::spawn_blocking(move || compose(&reader, &session, &request, &attached))
-                    .await
-                    .unwrap_or_else(|err| {
-                        Message::User(format!("(The attached context could not be read: {err})"))
-                    })
+                tokio::task::spawn_blocking(move || {
+                    let message = compose(&reader, &session, &request, &attached);
+                    (message, left_out(&reader, &request))
+                })
+                .await
+                .unwrap_or_else(|err| {
+                    let said = format!("(The attached context could not be read: {err})");
+                    (Message::User(said), Vec::new())
+                })
             }
         };
-        let mut text = words(&message);
+        hidden_event(events.as_ref(), &chat, &begun.turn, &hidden);
+        let mut said = vec![message.clone()];
         messages.push(message);
         // Kept before the agent is asked, as a model's turn is.
         guard.before = Some(before);
@@ -210,7 +225,10 @@ pub fn send_cli(
                 turn: begun.turn.clone(),
                 session: begun.session.id.clone(),
                 cancel: Arc::clone(&begun.cancel),
-                text: text.clone(),
+                said: said.clone(),
+                before: messages[..messages.len() - said.len()].to_vec(),
+                screen: chats.screen(&chat),
+                attached: attached_now.clone(),
                 blocks,
             };
             let outcome = tokio::task::spawn_blocking(move || run_blocking(job))
@@ -238,14 +256,13 @@ pub fn send_cli(
             ) {
                 Settled::Over => break outcome.ending,
                 Settled::More(waiting) => {
-                    let mut said = Vec::new();
+                    said.clear();
                     for queued in waiting {
                         queued_event(events.as_ref(), &chat, &begun.turn, &queued.text, true);
-                        said.push(words(&queued.message));
+                        said.push(queued.message.clone());
                         messages.push(queued.message);
                     }
                     chats.checkpoint(&chat, &begun.turn, &messages, &begun.plan);
-                    text = said.join("\n\n");
                 }
             }
         };

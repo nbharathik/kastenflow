@@ -15,6 +15,7 @@ import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Segmented } from "../../../ui/Segmented";
 import { BoardTile, DeckTile, NoteTile } from "../../dashboard/NoteTiles";
 import { useDiagrams } from "../../diagrams/store";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { DateFilterField } from "../../library/DateFilterField";
 import { Dropdown } from "../../library/Dropdown";
 import { useDayQuery, useFullText } from "../../library/data";
@@ -202,6 +203,7 @@ function ItemTable({ items, sort, onSort }: { items: readonly Item[]; sort: { ke
                   <IconOrEmoji icon={item.icon} />
                 </span>
                 <span className="truncate">{item.title}</span>
+                <HiddenMark path={item.path} />
               </button>
             </td>
             <td>{typeLabel(item)}</td>

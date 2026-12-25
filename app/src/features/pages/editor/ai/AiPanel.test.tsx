@@ -36,7 +36,7 @@ function Panel() {
     setOpen(null);
   };
   return createPortal(
-    <AiPanel key={open.opened} view={editor.view} open={open} title="Trip" parse={(markdown) => editor.ctx.get(parserCtx)(markdown)} serialize={(doc) => editor.ctx.get(serializerCtx)(doc)} onClose={done} />,
+    <AiPanel key={open.opened} view={editor.view} open={open} title="Trip" path="library/trip.md" parse={(markdown) => editor.ctx.get(parserCtx)(markdown)} serialize={(doc) => editor.ctx.get(serializerCtx)(doc)} onClose={done} />,
     open.host,
   );
 }
@@ -85,6 +85,7 @@ describe("AI in a page", () => {
         action: "ask",
         instruction: "Make it shorter",
         title: "Trip",
+        from: ["library/trip.md"],
         selection: "Check the poles.",
         before: "Pack the tent. ",
         after: "\n\nThe tent goes last.",
@@ -192,6 +193,7 @@ describe("Explain", () => {
         action: "explain",
         instruction: "",
         title: "Trip",
+        from: ["library/trip.md"],
         selection: "Check the poles.",
         before: "Pack the tent. ",
         after: "\n\nThe tent goes last.",
@@ -298,10 +300,10 @@ describe("AI actions in the panel", () => {
     expect(screen.getByRole("dialog", { name: "Outline" })).toBeTruthy();
     await within(panel).findByRole("button", { name: "Replace selection" });
     const run = chat.runs.at(-1)!;
-    expect(run).toMatchObject({ action: "outline", provider: "Local server", model: "local-model", title: "Trip", selection: "Check the poles." });
+    expect(run).toMatchObject({ action: "outline", provider: "Local server", model: "local-model", title: "Trip", from: ["library/trip.md"], selection: "Check the poles." });
     expect(run.page).toBe("Pack the tent. Check the poles.\n\nThe tent goes last.");
-    // Outline asks for the selection and the page, not the text around it, a project or a day.
-    expect(Object.keys(run).sort()).toEqual(["action", "id", "model", "page", "provider", "selection", "title"]);
+    // Outline asks for the selection and the page, not the text around it, a project or a day; which page it is goes only to the app.
+    expect(Object.keys(run).sort()).toEqual(["action", "from", "id", "model", "page", "provider", "selection", "title"]);
 
     // It writes, so it is taken like Ask AI's answer: one change.
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Insert below" })));

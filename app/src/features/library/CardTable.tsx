@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { dragNotes } from "../workspace/drag";
 import { kindLabel, type Row, type Sort, type SortKey } from "./filters";
 import { GroupHeading } from "./GroupHeading";
@@ -164,6 +165,7 @@ function TableRow({ row, on, selected, stats, tagColors, marked, words, onRowCli
             <Marked text={row.title} words={words} />
           </span>
           {marked && <AgentStar />}
+          <HiddenMark path={row.path} />
         </button>
       </td>
       <td className={`truncate py-2 pr-3 text-muted ${WIDE}`}>{kindLabel(row.note.kind)}</td>

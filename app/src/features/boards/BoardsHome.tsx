@@ -7,6 +7,9 @@ import { Menu } from "../../shell/Menu";
 import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
+import { HIDDEN_LABEL, HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { useHiddenFromAi } from "../hidden-from-ai/store";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { dragNotes } from "../workspace/drag";
 import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
@@ -95,6 +98,7 @@ export function BoardsHome() {
 const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
   const board = usePreview(info);
   const favourite = usePrefs((s) => s.favourites.includes(info.path));
+  const hidden = useHiddenFromAi(info.path);
   const { openPath, trash } = useWorkspace.getState();
   const things = info.nodes === 1 ? "1 thing" : `${info.nodes} things`;
   return (
@@ -103,12 +107,15 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
       onDragStart={(e) => dragNotes(e, [info.path])}
       className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
         <div className="h-[136px] border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
           <BoardThumb board={board} />
         </div>
         <div className="px-3.5 pb-3 pt-2.5">
-          <div className="truncate text-14 font-semibold">{info.title}</div>
+          <div className="flex items-center gap-1.5 text-14 font-semibold">
+            <span className="truncate">{info.title}</span>
+            <HiddenMark path={info.path} />
+          </div>
           <div className="mt-0.5 text-12 text-muted">
             {things} · {relativeTime(info.modified)}
           </div>
@@ -129,6 +136,7 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
           buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
           items={[
             { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, hint: "Ctrl+click", onSelect: () => openPath(info.path, "tab") },
+            hiddenItem(info.path, info.title),
             "divider",
             { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
           ]}

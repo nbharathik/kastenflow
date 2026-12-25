@@ -59,6 +59,7 @@ pub mod store;
 pub mod summary;
 pub mod threads;
 pub mod turn;
+pub(crate) mod veil;
 pub mod write;
 mod write_prompt;
 
@@ -112,6 +113,10 @@ pub struct ChatRequest {
     /// that says nothing gets), `fewer` or `off`.
     #[serde(default)]
     pub blocks: prompt::Blocks,
+    /// The pages and files `text` itself quotes, when the window put a passage
+    /// of them in it: nothing is sent when one is hidden from AI.
+    #[serde(default)]
+    pub from: Vec<String>,
 }
 
 /// How a chat's writes reach the vault.

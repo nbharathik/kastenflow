@@ -6,6 +6,7 @@ import type { KeyboardEvent } from "react";
 
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { openMenuHandlers } from "../../shell/open-menu";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { howFrom, useWorkspace } from "../workspace/store";
 import type { HomeItem, ItemType } from "./recent-items";
 import { ago, agoLong } from "./when";
@@ -38,7 +39,10 @@ export function RecentRow({ item, project, tab, onFocus }: { item: HomeItem; pro
         <span className="kasten-home-row-icon">
           <IconOrEmoji icon={item.icon} />
         </span>
-        <span className="kasten-home-row-title">{item.title}</span>
+        <span className="kasten-home-row-title flex items-center gap-1.5">
+          <span className="truncate">{item.title}</span>
+          <HiddenMark path={item.path} />
+        </span>
         <span className="sr-only">{kind}</span>
         <span className="kasten-home-row-meta">
           <span className="kasten-home-row-project">{project}</span>

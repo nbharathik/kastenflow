@@ -54,6 +54,10 @@ mod streams;
 mod summary;
 mod tool_pictures;
 mod turns;
+mod veil;
+mod veil_agents;
+mod veil_guard;
+mod veil_history;
 mod write;
 
 use std::collections::VecDeque;

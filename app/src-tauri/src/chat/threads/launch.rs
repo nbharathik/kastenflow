@@ -7,7 +7,7 @@ use std::time::Duration;
 use kasten_core::{Instant, Kasten};
 
 use super::queue::Linked;
-use super::send::{Profile, Work, compose};
+use super::send::{Profile, Work, compose, left_out};
 use super::{Begun, Chats, Kept, Settled, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::event::{ChatEvent, EventKind, Events};
@@ -15,7 +15,7 @@ use crate::chat::model::{Message, Model};
 use crate::chat::offer;
 use crate::chat::prompt;
 use crate::chat::turn::{self, Ending, Turn};
-use crate::chat::{ChatRequest, ChatTurn, WriteMode};
+use crate::chat::{ChatRequest, ChatTurn, WriteMode, veil};
 
 pub(super) fn queued_event(
     events: &dyn Events,
@@ -27,6 +27,18 @@ pub(super) fn queued_event(
     let mut event = ChatEvent::new(chat, turn, EventKind::Queued);
     event.text = Some(text.to_owned());
     event.delivered = Some(delivered);
+    events.emit(event);
+}
+
+/// Says which of what was attached is hidden from AI, and so was not sent.
+pub(super) fn hidden_event(events: &dyn Events, chat: &str, turn: &str, left: &[veil::Withheld]) {
+    let Some(text) = veil::told(left) else {
+        return;
+    };
+    let mut event = ChatEvent::new(chat, turn, EventKind::Notice);
+    event.text = Some(text);
+    event.code = Some("hidden".to_owned());
+    event.withheld = Some(left.iter().map(|one| one.at.clone()).collect());
     events.emit(event);
 }
 
@@ -156,21 +168,25 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
                     attached,
                     ready,
                 } = *sending;
+                let mut hidden = Vec::new();
                 let message = match ready {
                     Some(message) => message,
                     None => {
                         let (reader, session) = (Arc::clone(&kasten), begun.session.clone());
-                        tokio::task::spawn_blocking(move || {
-                            compose(&reader, &session, &request, &attached)
+                        let (message, names) = tokio::task::spawn_blocking(move || {
+                            let message = compose(&reader, &session, &request, &attached);
+                            (message, left_out(&reader, &request))
                         })
                         .await
                         .unwrap_or_else(|err| {
-                            Message::User(format!(
-                                "(The attached context could not be read: {err})"
-                            ))
-                        })
+                            let said = format!("(The attached context could not be read: {err})");
+                            (Message::User(said), Vec::new())
+                        });
+                        hidden = names;
+                        message
                     }
                 };
+                hidden_event(events.as_ref(), &chat, &begun.turn, &hidden);
                 messages.push(message);
             }
             Mode::Resume => {
