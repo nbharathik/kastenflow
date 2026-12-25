@@ -6,6 +6,7 @@ import { useUiValue } from "../chrome/useUiValue.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 import { MAX_HEIGHT, MIN_HEIGHT, clampHeight, readHeight, saveHeight } from "./height.ts";
+import { ReadNotes } from "./ReadNotes.tsx";
 import { NotesEditor } from "./NotesEditor.tsx";
 import "./notes.css";
 
@@ -79,6 +80,7 @@ export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorU
         <Icon name="chevron-down" size={14} />
         <span>Speaker notes</span>
       </button>
+      <ReadNotes session={session} />
       <div
         className={`ks-notes-grip${resizing ? " is-active" : ""}`}
         role="separator"

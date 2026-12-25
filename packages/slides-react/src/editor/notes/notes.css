@@ -102,3 +102,19 @@
   flex-direction: column;
   min-height: 0;
 }
+
+/* Read aloud, at the end of the strip over the notes. */
+.ks-notes-aloud.ks-btn {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  z-index: 6;
+  height: 26px;
+}
+/* At the window's edge: its words go to the left of it. */
+.ks-notes-aloud[data-tip]:hover::after,
+.ks-notes-aloud[data-tip]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
