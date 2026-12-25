@@ -132,6 +132,7 @@ mod guard_copy;
 mod guard_files;
 mod guard_sessions;
 mod half_written;
+mod happened;
 mod has_any_deck;
 mod health;
 mod highlight_cards;

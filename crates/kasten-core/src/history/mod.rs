@@ -25,6 +25,7 @@ mod remote;
 mod renew;
 mod restage;
 mod shelter;
+mod span;
 mod start;
 mod trail;
 mod untrash;
@@ -60,6 +61,7 @@ pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{fetch_whole, put_in_place, start_again};
 pub(crate) use shelter::{bring_back, is_gone};
+pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 

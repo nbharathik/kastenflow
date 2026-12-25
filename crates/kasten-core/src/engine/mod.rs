@@ -63,6 +63,7 @@ mod formula_rows;
 mod generator_library;
 mod graph;
 mod guard;
+mod happened;
 mod health;
 mod highlight_cards;
 mod history_rescue;
@@ -206,6 +207,7 @@ pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
+pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;

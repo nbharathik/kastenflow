@@ -19,7 +19,7 @@ import type { MethodName } from "./with-drafts";
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
   "append", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
-  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
+  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
 ] as const satisfies readonly MethodName[];
@@ -57,7 +57,7 @@ type Left = Names<
   | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
-  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
+  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource" | "fetchPicture"

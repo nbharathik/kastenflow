@@ -102,6 +102,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
+  comeBack: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -213,6 +215,7 @@ const DEFAULTS: Stored = {
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  comeBack: true,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -275,6 +278,7 @@ function load(): Stored {
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      comeBack: saved.comeBack !== false,
     };
   } catch {
     return DEFAULTS;

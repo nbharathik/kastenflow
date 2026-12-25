@@ -2,7 +2,7 @@
 //! rejecting them, agent sessions and undoing one.
 
 use kasten_core::agent::Proposal;
-use kasten_core::{ChangedFile, Digest, Instant, SessionInfo, Undone};
+use kasten_core::{ChangedFile, Digest, Happened, Instant, SessionInfo, Undone};
 use serde_json::Value;
 use tauri::State;
 
@@ -61,6 +61,18 @@ pub fn list_sessions(
 #[tauri::command(async)]
 pub fn activity_digest(state: State<'_, OpenVault>, since: u64) -> Result<Digest, String> {
     state.run(|k| k.activity_digest(since))
+}
+
+/// What happened between two days, for the reviews: `since` is `day`, `week`,
+/// `review` or a day. It reads only.
+#[tauri::command(async)]
+pub fn happened(
+    state: State<'_, OpenVault>,
+    since: String,
+    to: Option<String>,
+    project: Option<String>,
+) -> Result<Happened, String> {
+    state.run(|k| k.happened(&since, to.as_deref(), project.as_deref()))
 }
 
 #[tauri::command(async)]

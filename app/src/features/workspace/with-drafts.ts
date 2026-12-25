@@ -143,6 +143,7 @@ const RULES = {
   rejectProposal: "pass",
   sessions: "pass",
   activityDigest: "pass",
+  happened: "pass",
   undoSession: "pass",
   clipUrl: "pass",
   trustSession: "pass",
