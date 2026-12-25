@@ -17,7 +17,6 @@ import { useBackupWatch } from "../features/backup/use-backup-status";
 import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
-import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
 import { inTauri } from "../lib/api";
@@ -59,6 +58,8 @@ import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useClashView } from "../features/clashes/open";
+import { watchClashes } from "../features/clashes/store";
 import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
@@ -111,6 +112,8 @@ const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then
 const CloseQuestion = lazy(() => import("../features/workspace/overlays/CloseQuestion").then((m) => ({ default: m.CloseQuestion })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
+// The choice between two computers' versions of a page.
+const ClashDialog = lazy(() => import("../features/clashes/ClashDialog"));
 // The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 // What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
@@ -179,6 +182,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const settlingClash = useClashView((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const closing = useCloseQuestion((s) => s.asked !== null);
@@ -210,7 +214,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts(), watchAhead()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead(), watchClashes()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -224,8 +228,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         await useWorkspace.getState().connect(connection);
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
-          stopLook = startBackupLook();
           void askAboutMove(connection.client);
+          // It waits a few seconds anyway, so it is no part of the window's start.
+          void import("../features/backup/look").then((m) => {
+            if (!cancelled) stopLook = m.startBackupLook();
+          }, () => {
+            // Its file could not be read: the scheduled backup goes on without the window.
+          });
         }
         if (!cancelled) {
           preloadEditor();
@@ -393,6 +402,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {settingUpBackup && (
         <Suspense fallback={null}>
           <BackupWizard />
+        </Suspense>
+      )}
+      {settlingClash && ready && (
+        <Suspense fallback={null}>
+          <ClashDialog />
         </Suspense>
       )}
       {whatsNew && (

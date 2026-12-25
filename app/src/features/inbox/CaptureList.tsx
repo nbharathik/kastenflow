@@ -11,6 +11,7 @@ import { iconOf, titleOf } from "../workspace/names";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
+import { isFromPhone } from "./from-phone";
 import { PickedBar } from "./PickedBar";
 import { deferredUntil } from "./queue";
 import { EmptyState } from "../../ui/States";
@@ -133,6 +134,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
   const active = open?.path === card.path;
   const title = titleOf(card);
   const long = card.words >= LONG_WORDS;
+  const phone = isFromPhone(card);
   // Put off to a later day: triage leaves it out until then.
   const until = deferredUntil(card);
   const putOff = until !== null && until > dayFrom(0) ? until : null;
@@ -151,8 +153,9 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
       <button type="button" data-capture={card.path} aria-keyshortcuts="X T B M P D" className="min-w-0 flex-1 rounded-sm text-left" onClick={(e) => openPath(card.path, howFrom(e))} {...openMenuHandlers(card.path)}>
         <span className="block text-14 font-medium leading-[22px] [overflow-wrap:anywhere]">{title}</span>
         {card.excerpt && <span className="mt-0.5 line-clamp-2 block text-13 leading-[20px] text-muted">{card.excerpt}</span>}
-        {(long || card.tags.length > 0 || putOff) && (
+        {(phone || long || card.tags.length > 0 || putOff) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-12 text-muted">
+            {phone && <span>From your phone</span>}
             {putOff && (
               <span className="inline-flex items-center gap-1" title="Put off: it comes back to be sorted that day">
                 <Icon name="clock" className="size-3" />

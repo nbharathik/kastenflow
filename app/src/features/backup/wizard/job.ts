@@ -15,8 +15,9 @@ const wizard = () => useBackupWizard.getState();
 type Outcome = "done" | { held: Verdict };
 
 /** Runs a job on the "first backup" step. A name that is taken or a repository
- * held back sends the person back to the repository step, where the answer is. */
-async function run(retry: () => void, work: () => Promise<Outcome>): Promise<void> {
+ * held back sends the person back to the repository step, where the answer is;
+ * so does a sign-in that may not make one (`making`). */
+async function run(retry: () => void, work: () => Promise<Outcome>, making = false): Promise<void> {
   wizard().patch({ job: "running", problem: null, summary: null, verdict: null, taken: null, retry });
   wizard().go("first");
   try {
@@ -32,7 +33,10 @@ async function run(retry: () => void, work: () => Promise<Outcome>): Promise<voi
     }
   } catch (err) {
     const failure = backupError(err);
-    if (failure.kind === "nameTaken" && failure.existing) {
+    if (making && (failure.kind === "noAccess" || failure.kind === "cannotWrite")) {
+      wizard().patch({ job: "idle", cannotCreate: true, problem: "This sign-in may not make a repository. Make a private one on GitHub, then choose it here." });
+      wizard().go("repo");
+    } else if (failure.kind === "nameTaken" && failure.existing) {
       wizard().patch({ job: "idle", taken: failure.existing });
       wizard().go("repo");
     } else {
@@ -58,6 +62,7 @@ export function createBackup(name: string): Promise<void> {
       wizard().patch({ summary });
       return "done";
     },
+    true,
   );
 }
 

@@ -956,14 +956,16 @@ kastenflow undo-session ID     # revert a session as new commits
 
 ## Backup and restore
 
-KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
-new computer. It isn't live sync. Everything below is in Settings →
-Backup and sync (restoring a point in time is in History), and the menu of the vault's name at the foot of the sidebar (or the status
-bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
+Your notes are files on your computer. Sync keeps a copy in a private
+repository of yours and keeps your computers and your phone the same; the
+[sync guide](backup.md) has the whole of it. Everything below is in Settings →
+Backup and sync (restoring a point in time is in History), and the menu of the
+vault's name at the foot of the sidebar (or the status bar, when it is on) says
+how it stands ("Up to date", "3 changes waiting").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
   and KastenFlow creates a private repository and pushes your vault to it.
-  After that it pushes a few minutes after changes and at least hourly,
+  After that it syncs about 30 seconds after you pause and every few minutes,
   never with force. Sign out removes the token from this computer.
 - **Any other git host.** Give a private repository's address (`https://`
   or SSH) with a token for it, or use SSH keys or git's credential helper.
@@ -978,11 +980,10 @@ bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
   you open a vault: sign in with GitHub and pick the repository, give a
   git address, or pick a backup file. The folder you restore into must be
   empty. The vault comes back with every page and its whole history.
-- **Get latest.** Moving between two computers? **Get latest** brings in
-  the changes made on the other one, from the remote or from a backup
-  file. It never overwrites: if both computers changed a page, their
-  version is kept beside yours as a copy, named after the other computer.
-  KastenFlow tells you when the backup is ahead of this computer.
+- **Get latest.** What another computer sent comes in by itself, or from a
+  backup file when you choose one. It never overwrites: if both computers
+  changed the same lines, the other version is kept beside yours until you
+  choose, side by side, what to keep.
 - **Restore a point in time.** History's **Restore everything to this
   point** puts the whole vault back as it was. Files made since then go
   to the trash, and Undo reverses it.

@@ -1,67 +1,32 @@
-// Backing up now, and Get latest: the changes another computer backed up
-// come in beside this one's, from the remote or from a backup file.
-// Kasten is desktop-first, so this happens when you ask, not on its own.
+// Get latest by itself: the changes another computer sent come in beside this
+// one's, from the repository or from a backup file, and nothing is sent. A
+// sync does both; this is for who wants only the one, or has only a file.
 
 import { useState } from "react";
 
 import { FolderPicker } from "../vaults/FolderPicker";
-import { writeEverything } from "../workspace/page/before-exit";
-import { describeBackup, useVaultStatus } from "../workspace/status";
+import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { runGetLatest } from "./latest";
-import { tellDone, tellNotDone } from "./not-done";
 import { BUTTON, type RowComponent } from "./parts";
-import { pausedAsPublic } from "./popover-model";
-import { PublicChoice } from "./PublicChoice";
-import { useBackupStatus } from "./use-backup-status";
 
 export function LatestRow({ Row }: { Row: RowComponent }) {
   const client = useWorkspace((s) => s.client);
   const status = useVaultStatus((s) => s.status);
-  const backup = useBackupStatus((s) => s.status);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   if (!client || !status?.history) return null;
 
-  const remote = status.remote !== null;
-  const confirmed = remote && status.backup.state !== "unconfirmed";
-  const said = describeBackup(status);
-  const paused = pausedAsPublic(backup);
-  const push = async () => {
-    setBusy("push");
-    try {
-      const left = await writeEverything();
-      const after = await client.pushNow();
-      if (after.state === "failing") throw new Error(after.lastError ?? "The backup did not finish. Try again in a moment.");
-      tellDone(left.length > 0 ? "Backed up." : "Backed up", left);
-    } catch (err) {
-      tellNotDone(err, () => void push());
-    } finally {
-      setBusy(null);
-      void useVaultStatus.getState().refresh();
-    }
-  };
+  const confirmed = status.remote !== null && status.backup.state !== "unconfirmed";
   const latest = async (file?: string) => {
     setPicking(false);
-    setBusy("latest");
+    setBusy(true);
     await runGetLatest(file);
-    setBusy(null);
+    setBusy(false);
   };
 
   return (
     <>
-      {remote && paused && (
-        <Row label="Backup paused" stacked>
-          <PublicChoice remote={backup?.repoUrl ?? status.remote} />
-        </Row>
-      )}
-      {remote && !paused && (
-        <Row label={said.label} detail={said.detail}>
-          <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void push()}>
-            {busy === "push" ? "Pushing…" : confirmed ? "Back up now" : "Back up there"}
-          </button>
-        </Row>
-      )}
       {(confirmed || status.backupFolder) && (
         <Row
           label="Get latest"
@@ -73,11 +38,11 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
         >
           <div className="flex items-center gap-1.5">
             {confirmed && (
-              <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void latest()}>
-                {busy === "latest" ? "Getting…" : "Get latest"}
+              <button type="button" className={BUTTON} disabled={busy} onClick={() => void latest()}>
+                {busy ? "Getting…" : "Get latest"}
               </button>
             )}
-            <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => setPicking(true)}>
+            <button type="button" className={BUTTON} disabled={busy} onClick={() => setPicking(true)}>
               From a file…
             </button>
           </div>

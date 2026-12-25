@@ -12,7 +12,7 @@ use std::time::Duration;
 use kasten_core::history::BackupState;
 use kasten_core::watch::{VaultWatcher, watch};
 use kasten_core::{Instant, Kasten};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::crash;
 
@@ -237,6 +237,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                             ..Default::default()
                         };
                         crate::page_window::tell(&backup, "vault-committed", &tick);
+                    }
+                    // Somebody was quicker: the window, which knows what is
+                    // being typed, has their changes brought in first.
+                    Ok(Some(false)) if pushing.backup_status(Instant::now().millis).behind => {
+                        let _ = backup.emit_to(crate::closing::MAIN, "sync-wanted", ());
                     }
                     // A failed push is in the backup status the window reads.
                     Ok(_) => {}
