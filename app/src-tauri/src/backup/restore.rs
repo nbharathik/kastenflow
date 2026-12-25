@@ -16,8 +16,7 @@ use crate::git_host::github;
 use crate::secrets;
 
 fn target(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
-    let folder = crate::commands::vaults::expand(path, app.path().home_dir().ok());
-    std::path::absolute(&folder).map_err(|e| e.to_string())
+    crate::commands::vaults::folder_at(path, app.path().home_dir().ok())
 }
 
 /// Clones the backup at `remote` into the empty folder `into`, and names that
@@ -40,11 +39,15 @@ fn clone_into(
 }
 
 /// Makes the restored vault in `chosen` the one that opens, and confirms
-/// `remote` as its backup on this computer.
+/// `remote` as its backup on this computer. The backup is looked up by the
+/// folder as the core names it, which is another one when a link leads to
+/// `chosen`, and always on Windows.
 fn choose_restored(settings: &mut AppSettings, chosen: &str, remote: Option<&str>) {
     settings.choose(chosen);
     if let Some(url) = remote {
-        settings.confirm_remote(chosen, Some(url));
+        let root = std::fs::canonicalize(chosen)
+            .map_or_else(|_| chosen.to_owned(), |root| root.display().to_string());
+        settings.confirm_remote(&root, Some(url));
     }
 }
 
