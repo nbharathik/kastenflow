@@ -50,6 +50,19 @@ impl Canvas {
             .collect()
     }
 
+    /// Whether a locked card shows the file at `path`.
+    pub(crate) fn locked_card_of(&self, path: &str) -> bool {
+        self.nodes().iter().any(|node| {
+            field(node, "file") == Some(path)
+                && field(node, "id").is_some_and(|id| self.is_locked(id))
+        })
+    }
+
+    /// The file the card `id` shows, if it is one.
+    pub(crate) fn file_on(&self, id: &str) -> Option<&str> {
+        field(self.node(id)?, "file")
+    }
+
     /// Refuses `changes` when an agent sends them and one is on a locked node.
     /// What else may be wrong with them is found when they are made.
     pub(crate) fn refuse_on_locked(

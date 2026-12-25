@@ -129,14 +129,14 @@ function emptyWords(tag: string, filtered: boolean, custom: boolean): string {
 }
 
 /** `custom`: a table that is not one tag's (a project's saved table), so no tag is to blame. */
-export function Empty({ tag, filtered, custom }: { tag: string; filtered: boolean; custom: boolean }) {
+export function Empty({ tag, filtered, searched, custom }: { tag: string; filtered: boolean; searched: boolean; custom: boolean }) {
   return (
     <div role="row" className="kasten-table-empty-row">
       <div role="gridcell" className="kasten-table-empty">
         <span aria-hidden="true" className="kasten-table-empty-icon">
           <Icon name="table" className="size-5" />
         </span>
-        {emptyWords(tag, filtered, custom)}
+        {searched ? "No page holds what you search for." : emptyWords(tag, filtered, custom)}
       </div>
     </div>
   );

@@ -123,11 +123,14 @@ describe("a new project update", () => {
     expect(made.project).toBe("kiln");
     expect((await vault.read(made.path)).text).toContain("Progress");
     expect((await page()).props.last_review).toBe(dayFrom(0));
+    // The review that was due is done, so no card goes on asking for it.
+    expect((await page()).props.review_after).toBeUndefined();
     expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: made.path });
     expect(notices().at(-1)!.text).toBe("Made the update for “Kiln” and marked it reviewed");
 
     await undo();
     expect((await vault.list()).some((n) => n.title === `Update ${dayFrom(0)}`)).toBe(false);
     expect((await page()).props.last_review).toBe("2026-09-01");
+    expect((await page()).props.review_after).toBe("2026-10-01");
   });
 });

@@ -90,7 +90,7 @@ impl Kasten {
         project: Option<&str>,
     ) -> Result<Happened> {
         let project = match project.map(str::trim).filter(|p| !p.is_empty()) {
-            Some(name) => Some(crate::journal_path::project_folder_in(&self.vault, name)?),
+            Some(name) => Some(crate::project_names::project_folder_in(&self.vault, name)?),
             None => None,
         };
         let to = match to {

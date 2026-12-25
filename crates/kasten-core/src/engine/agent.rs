@@ -61,9 +61,11 @@ impl Kasten {
         if crate::note_name::is_note(r) && self.vault.exists(r) {
             return Ok(r.to_owned());
         }
-        if r.contains('/') && !crate::note_name::is_note(r) && self.vault.exists(&format!("{r}.md"))
+        if r.contains('/')
+            && !crate::note_name::is_note(r)
+            && let Some(path) = self.vault.note_at(r)
         {
-            return Ok(format!("{r}.md"));
+            return Ok(path);
         }
         if let Some(path) = self.path_of_id(r)? {
             return Ok(path);
@@ -104,8 +106,13 @@ impl Kasten {
                     Decision::Refuse(err) => Err(err),
                     Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
                     Decision::Commit(how) => {
-                        let result = self.execute_committed(session, op, how, now)?;
-                        Ok(Outcome::Done { result })
+                        let made = self.execute_committed(session, op, how, now);
+                        match (made, self.why_held_back()) {
+                            (Ok(result), _) => Ok(Outcome::Done { result }),
+                            // It is taken back whole, and waits (engine/last_look.rs).
+                            (Err(_), Some(why)) => self.hold_for_review(session, op, why, now),
+                            (Err(err), None) => Err(err),
+                        }
                     }
                 }
             })

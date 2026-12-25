@@ -9,6 +9,7 @@ import { useWorkspace } from "../../workspace/store";
 import { openPaths } from "../../workspace/tabs";
 import type { UndoNotice } from "../../workspace/notices";
 import { undoCommitted } from "../../workspace/undo";
+import { undoKept } from "../undo-kept";
 import { viewKey } from "../active-view";
 import { doneWords } from "./words";
 
@@ -36,10 +37,11 @@ async function follow(from: string, to: string): Promise<void> {
 
 function undoOf(done: TagRename): UndoNotice | undefined {
   const { from, to } = done;
-  const whole = undoCommitted(done.commit, { said: done.merging ? `#${from} and #${to} are two tags again` : `#${to} is #${from} again`, then: () => follow(to, from) });
+  const told = { said: done.merging ? `#${from} and #${to} are two tags again` : `#${to} is #${from} again`, then: () => follow(to, from) };
+  const whole = undoCommitted(done.commit, told);
   if (whole) return whole;
-  // Without history two tags that became one cannot be told apart again.
-  return done.merging ? undefined : { label: "Undo", run: () => renameTag(to, from) };
+  // Two tags that became one cannot be told apart by a new name.
+  return done.merging ? undoKept(done.undo, told) : { label: "Undo", run: () => renameTag(to, from) };
 }
 
 /** Renames it and says so; false when it was refused, which is told. */

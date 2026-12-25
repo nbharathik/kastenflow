@@ -196,6 +196,29 @@ fn a_project_is_made_empty_or_from_a_setup() {
 }
 
 #[test]
+fn a_note_goes_into_a_project_by_its_name_and_never_into_one_that_is_not_there() {
+    let (v, k, s) = open();
+    let note = |project: &str| {
+        let args = json!({ "type": "page", "title": "Tides", "project": project });
+        call(&k, &s, "create_note", args)
+    };
+    let made = note("Note-taking study").unwrap();
+    let path = made["result"]["path"].as_str().unwrap();
+    assert!(
+        path.starts_with("projects/note-taking-study/pages/"),
+        "{path}"
+    );
+
+    // The research setup brings tags, so the project waits for the person.
+    let args = json!({ "title": "Harbour study", "setup": "Research" });
+    let held = call(&k, &s, "create_project", args).unwrap();
+    assert_eq!(held["status"], "pending_review", "{held}");
+    let why = note("harbour-study").unwrap_err();
+    assert!(why.contains("waits for review"), "{why}");
+    assert!(!v.0.join("projects/harbour-study").exists());
+}
+
+#[test]
 fn a_projects_state_is_set_by_name_and_update_props_points_to_it() {
     let (_v, k, s) = open();
     let told = call(

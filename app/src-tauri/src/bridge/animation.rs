@@ -144,18 +144,20 @@ pub fn handle(side: &dyn Side, request: &Request, call: &Call) -> Result<Value, 
     let Call::CheckAnimation { place } = call else {
         return Err("The app does not know how to do that".to_owned());
     };
+    // Whoever does not say who it is is asked nothing for: the app's own window does not come this way.
+    let Some(session) = &request.session else {
+        return Err("The request does not say whose it is, so nothing is run for it".to_owned());
+    };
     let bytes = side.payload(&request.id)?;
     let payload: AnimationPayload = serde_json::from_slice(&bytes)
         .map_err(|_| "The animation that came with the request could not be read".to_owned())?;
     payload.check().map_err(|why| why.to_string())?;
     let file = animation::read(&payload.text).map_err(|why| why.to_string())?;
     let _alone = ONE.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(session) = &request.session {
-        let hash = settings::code_hash(&file.code);
-        if !side.generator_allowed(SCOPE, &hash) {
-            let place = place.as_deref().unwrap_or_default();
-            permission(side, place, &session.client, &file, &hash)?;
-        }
+    let hash = settings::code_hash(&file.code);
+    if !side.generator_allowed(SCOPE, &hash) {
+        let place = place.as_deref().unwrap_or_default();
+        permission(side, place, &session.client, &file, &hash)?;
     }
     let job = json!({
         "text": payload.text,

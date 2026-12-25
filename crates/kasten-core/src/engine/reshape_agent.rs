@@ -172,6 +172,7 @@ impl Kasten {
                         )));
                     }
                     self.no_locked_links(title, path, "merge it")?;
+                    self.no_locked_cards(path, "merge it into another page")?;
                 }
                 Ok(())
             }

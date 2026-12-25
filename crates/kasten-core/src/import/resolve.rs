@@ -41,12 +41,7 @@ pub(crate) struct Resolver {
 }
 
 fn without_md(path: &str) -> &str {
-    let lower = path.to_lowercase();
-    if lower.ends_with(".md") {
-        &path[..path.len() - 3]
-    } else {
-        path
-    }
+    crate::note_name::without_ending(path)
 }
 
 fn name_of(path: &str) -> &str {

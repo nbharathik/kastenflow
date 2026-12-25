@@ -8,7 +8,7 @@ use std::fs;
 use common::{NOW, dev_vault};
 use kasten_core::Kasten;
 use kasten_core::history::Actor;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn open() -> (common::TempVault, Kasten) {
     let t = dev_vault();
@@ -133,6 +133,86 @@ fn keeps_the_views_another_tool_wrote() {
             json!({"type": "table", "note": "unnamed"}),
         ]
     );
+}
+
+const NEWER: &str = "name: Reading\nproperties:\n  - {key: stage, type: text}\nviews:\n  # what I read\n  - {name: All, type: table, density: cosy, calcs: {stage: mode}} # mine\n  # drawn by a newer version\n  - name: Roadmap\n    type:   roadmap # new\n    lanes: [a,  b]\n\n  - {name: Shelf, type: gallery}\n";
+
+#[test]
+fn a_view_of_a_newer_version_keeps_its_lines_and_its_place() {
+    let (t, k) = open();
+    let file = t.vault.root().join("tags/reading.yaml");
+    let read = || fs::read_to_string(&file).unwrap();
+    let set = |views: &[serde_json::Value]| {
+        k.set_tag_views(&Actor::Human, "reading", views, NOW)
+            .unwrap()
+    };
+    fs::write(&file, NEWER).unwrap();
+    let all = json!({"name": "All", "type": "table", "density": "cosy", "calcs": {"stage": "mode"}, "wrap": true});
+    let shelf = json!({"name": "Shelf", "type": "gallery"});
+    let stored = set(&[all.clone(), shelf.clone()]).views;
+    let edited = NEWER.replace("{stage: mode}}", "{stage: mode}, wrap: true}");
+    assert_eq!(read(), edited);
+
+    // Sent back whole, as an undo does, or in another order with one more.
+    set(&stored);
+    assert_eq!(read(), edited);
+    set(&[
+        shelf.clone(),
+        all.clone(),
+        json!({"name": "New", "type": "list"}),
+    ]);
+    let block = "  # drawn by a newer version\n  - name: Roadmap\n    type:   roadmap # new\n    lanes: [a,  b]\n";
+    assert!(read().contains(block), "{}", read());
+    let kinds: Vec<_> = k
+        .set_tag_views(&Actor::Human, "reading", &[shelf], NOW)
+        .unwrap()
+        .views
+        .iter()
+        .map(|v| v["name"].clone())
+        .collect();
+    assert_eq!(kinds, ["Shelf", "Roadmap"]);
+    assert!(read().contains(block) && read().contains("# what I read"));
+
+    // What is new is still held to what this version knows.
+    let bad = json!({"name": "Shelf", "type": "table", "density": "airy"});
+    assert!(
+        k.set_tag_views(&Actor::Human, "reading", &[bad], NOW)
+            .is_err()
+    );
+}
+
+#[test]
+fn a_view_that_names_a_property_that_went_can_still_be_changed() {
+    let (t, k) = open();
+    let old = "name: Reading\nproperties:\n  - {key: stage, type: text}\nviews:\n  - {name: All, type: table, group_by: gone, calcs: {lost: sum}}\n  - {name: Plan, type: timeline, start: gone}\n";
+    fs::write(t.vault.root().join("tags/reading.yaml"), old).unwrap();
+    let views = [
+        json!({"name": "All", "type": "table", "group_by": "gone", "calcs": {"lost": "sum"}, "wrap": true}),
+        json!({"name": "Plan", "type": "timeline", "start": "gone", "scale": "week"}),
+    ];
+    let done = k
+        .set_tag_views(&Actor::Human, "reading", &views, NOW)
+        .unwrap();
+    assert_eq!(done.views, views);
+}
+
+#[test]
+fn a_chart_keeps_its_value_when_only_the_measure_changes() {
+    let (_t, k) = open();
+    let props = [
+        json!({"key": "status", "type": "select", "options": ["Todo"]}),
+        json!({"key": "cost", "type": "number"}),
+    ];
+    k.set_tag_properties(&Actor::Human, "task", &props, NOW)
+        .unwrap();
+    let save = |chart: Value| k.set_tag_views(&Actor::Human, "task", &[chart], NOW);
+    save(json!({"name": "C", "type": "chart", "measure": "sum", "value": "cost"})).unwrap();
+    save(json!({"name": "C", "type": "chart", "measure": "max", "value": "cost"})).unwrap();
+    let why = save(json!({"name": "C", "type": "chart", "measure": "max"})).unwrap_err();
+    assert!(why.to_string().contains("needs a value"), "{why}");
+    let why = save(json!({"name": "C", "type": "chart", "measure": "max", "value": "status"}))
+        .unwrap_err();
+    assert!(why.to_string().contains("must be a number"), "{why}");
 }
 
 #[test]

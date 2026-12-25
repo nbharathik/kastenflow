@@ -4,7 +4,7 @@
 //! and importer names a day's file through here, so the two stay one rule.
 
 use crate::error::{Error, Result};
-use crate::slug::slugify;
+use crate::project_names::{project_folder, project_folder_in};
 use crate::template_vars::day_and_time;
 use crate::vault::Vault;
 
@@ -17,24 +17,6 @@ pub(crate) fn day_file(project: Option<&str>, day: &str) -> String {
         None => format!("journal/{}/{day}.md", &day[..4]),
         Some(folder) => format!("projects/{folder}/journal/{}/{day}.md", &day[..4]),
     }
-}
-
-/// The folder a project's name means: the name as the person or agent writes
-/// it (`Photo Organiser`, `photo-organiser`) as a folder name under
-/// `projects/`. Refuses what is not one name: nothing, a path, a way up
-/// (`../x`, `a/b`), a hidden name, control characters, or no letters.
-fn project_folder(project: &str) -> Result<String> {
-    let name = project.trim();
-    let bad = name.is_empty()
-        || name.starts_with('.')
-        || name.contains(['/', '\\'])
-        || name.contains("..")
-        || name.chars().any(char::is_control)
-        || !name.chars().any(char::is_alphanumeric);
-    if bad {
-        return Err(Error::Invalid(format!("Not a project folder: {project}")));
-    }
-    Ok(slugify(name))
 }
 
 /// The path of the journal day `date` (`YYYY-MM-DD`, or with a `THH:MM` time
@@ -64,20 +46,6 @@ pub fn journal_path_in(vault: &Vault, project: Option<&str>, date: &str) -> Resu
         project_folder_in(vault, name)?;
     }
     Ok(path)
-}
-
-/// The folder of the project `name` means, when the vault has it: a folder
-/// under `projects/` with a `_project.md`.
-pub(crate) fn project_folder_in(vault: &Vault, name: &str) -> Result<String> {
-    let folder = project_folder(name)?;
-    if vault.exists(&format!("projects/{folder}/_project.md")) {
-        Ok(folder)
-    } else {
-        Err(Error::Invalid(format!(
-            "No project called {}; list_projects names them",
-            name.trim()
-        )))
-    }
 }
 
 /// The project and the day of a path that is a project's journal day,

@@ -10,6 +10,7 @@ import type { BoardDoc } from "../model/apply";
 import { invert } from "../model/invert";
 import { asLeft, leftBoth, leftOn, settable, stillMine, type Kept, type Left } from "../model/still-mine";
 import type { Applied, BoardQueue } from "./queue";
+import type { WindowStep } from "./window-step";
 
 /** What goes along with a step beside the board's own changes: the note made for a new card. */
 export interface Beside {
@@ -21,6 +22,8 @@ export interface Beside {
 
 interface Entry {
   beside?: Beside;
+  /** A step of the window's: nothing on the board changed with it. */
+  window?: WindowStep;
   changes: BoardChange[];
   /** What the batch left of the things its undo touches. */
   left: Left;
@@ -106,6 +109,20 @@ export class BoardHistory {
     return applied;
   }
 
+  /** A step that was not made with a batch, like the ideas of a brainstorm: `beside` alone takes it back, and it is not done again. */
+  add(beside: Beside): void {
+    this.stacks.redo = [];
+    this.keep(this.stacks.undo, { changes: [], left: leftOn(this.queue.doc, []), beside, at: this.now(), n: ++this.pushed });
+    this.changed();
+  }
+
+  /** Remembers what was just done to something that is not on the board (window-step.ts). */
+  alongside(step: WindowStep): void {
+    this.stacks.redo = [];
+    this.keep(this.stacks.undo, { changes: [], left: leftOn(this.queue.doc, []), window: step, at: this.now(), n: ++this.pushed });
+    this.changed();
+  }
+
   undo(): Promise<Stepped> {
     const { refused } = this.queue;
     return this.inTurn(() => this.step("undo", "redo", refused));
@@ -166,6 +183,15 @@ export class BoardHistory {
     const entry = this.stacks[from].pop();
     if (!entry) return NOTHING;
     this.changed();
+    if (entry.window) {
+      const came = await entry.window[from]();
+      // Taken back by its notice already: the step before it is meant.
+      if (came === "gone") return this.step(from, to, refused);
+      if (came === "failed") return this.putBack(from, entry), NOTHING;
+      this.keep(this.stacks[to], { ...entry, n: ++this.pushed });
+      this.changed();
+      return NOTHING;
+    }
     let kept: Kept[] = [];
     const settle = (now: BoardDoc) => {
       const mine = stillMine(now, entry.changes, entry.left);
@@ -212,9 +238,13 @@ export class BoardHistory {
       const needed = changes.filter((change) => change.kind !== "place" || change.width !== undefined || !placed.has(change.id));
       stack[stack.length - 1] = { changes: [...needed, ...top.changes], left: leftBoth(top.left, left), beside: top.beside ?? beside, group, at, n: top.n };
     } else {
-      stack.push({ changes, left, beside, group, at, n: ++this.pushed });
-      if (stack.length > MAX) stack.shift();
+      this.keep(stack, { changes, left, beside, group, at, n: ++this.pushed });
     }
     this.changed();
+  }
+
+  private keep(stack: Entry[], entry: Entry): void {
+    stack.push(entry);
+    if (stack.length > MAX) stack.shift();
   }
 }

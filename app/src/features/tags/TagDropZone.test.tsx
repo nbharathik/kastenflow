@@ -87,4 +87,16 @@ describe("a tag's body as a place pages are dropped", () => {
     drag("drop", screen.getByText("The list").parentElement!, { [NOTE_DRAG]: "  \n " });
     expect(onDrop).not.toHaveBeenCalled();
   });
+
+  it("takes its label away when the drag is given up", () => {
+    render(
+      <TagDropZone tag="reading" onDrop={vi.fn()}>
+        <p>The list</p>
+      </TagDropZone>,
+    );
+    drag("dragEnter", screen.getByText("The list"), { [NOTE_DRAG]: "library/a.md" });
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.dragEnd(document.body);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });

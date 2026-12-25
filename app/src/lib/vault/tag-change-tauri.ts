@@ -10,4 +10,5 @@ export const tauriTagChanges: TagChangeOps = {
   changeTagProperties: (tag, change) => invoke<PropertyReport>("change_tag_properties", { tag, change }),
   planTagRename: (from, to) => invoke<TagRename>("plan_tag_rename", { from, to }),
   renameTag: (from, to) => invoke<TagRename>("rename_tag", { from, to }),
+  undoTagChange: (id) => invoke<void>("undo_tag_change", { id }),
 };
