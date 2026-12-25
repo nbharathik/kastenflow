@@ -341,13 +341,22 @@ fn events_are_tagged_by_event() {
         page_id: "p1".into(),
         theme: SmartTheme::Light,
         view: Some("deadlines".into()),
+        settings: Default::default(),
     };
+    // A page that declares settings is told them; one that does not reads as it always did.
+    let mut values = serde_json::Map::new();
+    values.insert("tag".into(), json!("book"));
+    let settings = BridgeEvent::Settings { settings: values };
+    assert_eq!(
+        serde_json::to_value(&settings).unwrap(),
+        json!({"event": "settings", "settings": {"tag": "book"}})
+    );
     let wire = serde_json::to_value(&init).unwrap();
     assert_eq!(
         wire,
         json!({"event": "init", "pageId": "p1", "theme": "light", "view": "deadlines"})
     );
-    for e in [watch, theme, init] {
+    for e in [watch, theme, init, settings] {
         let back: BridgeEvent = serde_json::from_value(serde_json::to_value(&e).unwrap()).unwrap();
         assert_eq!(back, e);
     }

@@ -21,7 +21,7 @@ type Menu = "tag" | "project" | "board";
 /** Past this many, Done asks first, as the Card Library does. */
 const ASK_OVER = 5;
 
-const cards = (n: number) => `${n} ${n === 1 ? "card" : "cards"}`;
+const cards = (n: number) => `${n} ${n === 1 ? "note" : "notes"}`;
 
 export function PickedBar({ picked, onClear }: { picked: readonly string[]; onClear(): void }) {
   const notes = useWorkspace((s) => s.notes);
@@ -54,6 +54,7 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
     setBusy(`${verb}…`);
     const deps: BulkDeps = {
       client: ws.client,
+      noun: "note",
       notes: () => useWorkspace.getState().notes,
       noteChanged: ws.noteChanged,
       refresh: ws.refresh,
@@ -82,7 +83,7 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
   const done = () => run("Marking done", (deps) => trashAll(deps, chosen));
 
   return (
-    <div ref={bar} role="toolbar" aria-label="Picked cards" className="sticky top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
+    <div ref={bar} role="toolbar" aria-label="Picked notes" className="sticky top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
       <Said about="picked" first className="min-w-0 flex-1 truncate px-2 text-13 font-medium">
         {busy ?? `${cards(chosen.length)} picked`}
       </Said>

@@ -100,6 +100,7 @@
   text-decoration: underline;
 }
 .kasten-todo-add {
+  flex-wrap: wrap;
   align-items: center;
   margin: 0 -4px 2px;
 }
@@ -109,6 +110,10 @@
   flex-shrink: 0;
   border: 1.5px dashed var(--color-line-strong);
   border-radius: 3px;
+}
+.kasten-todo-understood {
+  flex-basis: 100%;
+  padding-left: 23px;
 }
 .kasten-todo-add input {
   min-width: 0;

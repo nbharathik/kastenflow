@@ -89,6 +89,16 @@ export function nearDay(day: string, today: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const DUE_YEAR = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+/** When a to-do in a list is due: "Today 14:30", "Tomorrow", else "Sat, Dec 26, 14:30",
+ * with the year when it is not `today`'s. `at` is its time, `HH:MM`, if it has one. */
+export function dueWords(day: string, today: string, at?: string | null): string {
+  if (Math.abs(daysBetween(today, day)) <= 1) return nearDay(day, today) + (at ? ` ${at}` : "");
+  const words = day.slice(0, 4) === today.slice(0, 4) ? shortDay(day) : DUE_YEAR.format(dateOf(day));
+  return words + (at ? `, ${at}` : "");
+}
+
 /** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
 export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
   const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));

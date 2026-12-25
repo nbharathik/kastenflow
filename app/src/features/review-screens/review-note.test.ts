@@ -145,7 +145,7 @@ describe("a review as Markdown", () => {
       "## Open ends",
       "",
       `- Call the mason, due ${shortDay(TUE)}, in [[Plans]]`,
-      "- 2 cards wait in the Inbox",
+      "- 2 notes wait in the Inbox",
       "- [[Half a thought]], begun and left",
       `- [[Kiln]], review was due ${shortDay(addDays(TODAY, -2))}`,
       "",

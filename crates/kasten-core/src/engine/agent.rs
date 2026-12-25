@@ -85,12 +85,22 @@ impl Kasten {
     /// Runs an agent op: refused with an error, done, or kept for review, as
     /// the mode that holds for what it touches says (`decide`).
     pub fn agent_run(&self, session: &Session, op: &AgentOp, now: Instant) -> Result<Outcome> {
-        self.in_agent_turn(|| match self.decide(session, op, now)? {
-            Decision::Refuse(err) => Err(err),
-            Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
-            Decision::Commit(how) => {
-                let result = self.execute_committed(session, op, how, now)?;
-                Ok(Outcome::Done { result })
+        self.in_agent_turn(|| {
+            let decision = self.decide(session, op, now)?;
+            if let Decision::Refuse(err) = decision {
+                return Err(err);
+            }
+            self.unchanged_since_read(session, op)?;
+            self.note_doing(session, op, now);
+            // The same is weighed once more under the write lock.
+            let _named = self.names(op);
+            match decision {
+                Decision::Refuse(err) => Err(err),
+                Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
+                Decision::Commit(how) => {
+                    let result = self.execute_committed(session, op, how, now)?;
+                    Ok(Outcome::Done { result })
+                }
             }
         })
     }
@@ -134,6 +144,17 @@ impl Kasten {
             let mut trust = load_trust(self.vault.root());
             trust.retain(|_, end| *end > crate::time::Instant::now().millis);
             trust.insert(session.to_owned(), until);
+            crate::agent::save_trust(self.vault.root(), &trust)
+        })
+    }
+
+    /// Stops trusting a session: its limits hold again from its next op on.
+    pub fn untrust_session(&self, session: &str) -> Result<()> {
+        self.lock.hold(|| {
+            let mut trust = load_trust(self.vault.root());
+            if trust.remove(session).is_none() {
+                return Ok(());
+            }
             crate::agent::save_trust(self.vault.root(), &trust)
         })
     }

@@ -234,7 +234,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             .then(() => client.read(now.path))
             .then((fresh) => session.current === now && start(fresh, pageView(now)), () => {});
         },
-        onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
+        onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`, "failed"),
         onRecheck: () => {
           const said = !quiet;
           quiet = false;

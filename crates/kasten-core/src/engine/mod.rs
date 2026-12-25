@@ -6,13 +6,16 @@
 
 mod activity;
 mod agent;
+mod agent_access;
 mod agent_assets;
 mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
+mod agent_reads;
 mod agent_refusals;
 mod agent_removed;
 mod agent_review;
+mod agents;
 mod ai_actions;
 mod animations;
 mod annotations;
@@ -63,6 +66,7 @@ mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
+mod guard;
 mod happened;
 mod health;
 mod highlight_cards;
@@ -138,6 +142,7 @@ mod smart_create;
 mod smart_history;
 mod smart_request;
 mod smart_search;
+mod smart_settings;
 mod smart_switch;
 mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
@@ -161,10 +166,12 @@ mod tag_many;
 pub mod tag_props;
 mod tag_rename;
 pub use tag_rename::TagRename;
+mod thoughts;
 mod trash_agent;
 mod trashing;
 mod underway;
 mod undo;
+mod undo_page;
 mod undo_projects;
 mod undo_refusals;
 mod undo_steps;
@@ -196,6 +203,7 @@ use crate::vault::Vault;
 
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
+pub use agents::{AgentNow, AgentState, AgentsNow, Together};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -237,7 +245,9 @@ pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
@@ -544,6 +554,11 @@ impl Kasten {
         run: impl FnOnce(&Vault) -> Result<Change<T>>,
     ) -> Result<(T, Option<String>)> {
         let mut counted = None;
+        // A person's word on an agent holds on every way into the vault, also
+        // for a write no mode weighs (a picture added, a proposal kept).
+        if let Actor::Agent { client, .. } = actor {
+            self.agent_may_write(client)?;
+        }
         // An op of a batch in this thread (engine/batch_apply.rs): the batch
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
@@ -572,6 +587,13 @@ impl Kasten {
                     self.outside_goes_first(history);
                 }
             }
+            // Weighed under the lock, once for a batch: what the agent read is
+            // still what it is about to change (engine/agent_reads.rs).
+            let read = if in_batch {
+                None
+            } else {
+                self.pages_read(actor)?
+            };
             // A mode set for a project that is gone is not one for a new
             // project of its name (engine/left_modes.rs).
             let left = self.modes_left_behind(op);
@@ -588,6 +610,9 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
+            if let Some(read) = read {
+                self.pages_written(&read, &change.paths, now);
+            }
             if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.

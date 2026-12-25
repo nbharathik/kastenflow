@@ -139,7 +139,7 @@
     const body = [h("circle.kit-donut-track", { cx: 21, cy: 21, r: 15.9155 }), segs, h("text.kit-center-label", { x: 21, y: 22.5, "text-anchor": "middle" }, F.compact(total)), o.centerLabel ? h("text.kit-center-sub", { x: 21, y: 27, "text-anchor": "middle" }, o.centerLabel) : null];
     const svg = h("svg.kit-svg", { viewBox: "0 0 42 42", role: "img", "aria-label": o.label || kindName.donut, style: { maxWidth: (o.size || 180) + "px" } }, h("title", {}, o.label || kindName.donut), h("desc", {}, summary("donut", n)), body);
     const legend = o.legend === false ? null : kit.legendView(items.map((d) => ({ label: String(d.label), value: F.percent(d.value / total) })), { label: "Slices" });
-    return h("div.kit-chart", {}, svg, legend);
+    return h("div.kit-chart.kit-chart-round", {}, svg, legend);
   }
 
   function sparklineView(values, opts) {

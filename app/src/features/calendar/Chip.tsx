@@ -143,7 +143,7 @@ export const TaskChip = memo(function TaskChip({ task, large }: ChipProps & { ta
       tabIndex={0}
       draggable={false}
       aria-label={`${atLabel(task.at)}${taskText(task)}`}
-      title={`${atLabel(task.at)}To-do in “${task.title}”: ${task.text}\nOpen the page to change its day; to-dos can’t be dragged.`}
+      title={`${atLabel(task.at)}To-do in “${task.title}”: ${taskText(task)}\nOpen the page to change its day; to-dos can’t be dragged.`}
       className={`kasten-cal-chip is-task${large ? " is-large" : ""}`}
       onClick={(event) => actions.open(task.path, event)}
       onMouseDown={noAutoScroll}

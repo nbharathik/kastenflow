@@ -1,8 +1,10 @@
 // How a quick capture becomes a card, as the core does (capture.rs):
 // its first line is the title and its other lines the body, so nothing
 // appears twice. A first line that would lose something as a title (a
-// to-do's box, a link's address, code, math) stays in the body.
+// to-do's box, a link's address, code, math) stays in the body, and the title
+// names a to-do by its words, without its day and tags.
 
+import { withoutDay } from "../../../lib/repeat";
 import { readable } from "../names";
 
 const TITLE_CHARS = 80;
@@ -14,7 +16,7 @@ export function splitCapture(markdown: string): { title: string; body: string } 
   if (at < 0) return { title: "Quick note", body: "" };
   const first = lines[at]!.trim();
   const whole = bodyOf(lines.slice(at));
-  const shown = readable(first);
+  const shown = todoName(first) ?? readable(first);
   if (!shown || !plain(first)) return { title: label(shown || "Quick note"), body: whole };
   const rest = bodyOf(lines.slice(at + 1));
   if ([...shown].length <= TITLE_CHARS) return { title: headline(shown), body: rest };
@@ -24,6 +26,21 @@ export function splitCapture(markdown: string): { title: string; body: string } 
     return { title: headline(first.slice(0, end).trim()), body: rest ? `${after}\n${rest}` : `${after}\n` };
   }
   return { title: label(shown), body: whole };
+}
+
+const BOX = /^\s*[-*+] \[[ xX]\] /;
+/** A `#tag`, or code, math and links, where a `#` is no tag. */
+const TAGS = /`[^`]*`|\[\[[^\]]*\]\]|\]\([^)]*\)|\$[^$]+\$|(?<!\S)#(?!\d+\/*[.,;:!?)]*(?!\S))[\p{Alphabetic}\p{N}_-][\p{Alphabetic}\p{N}_/-]*[.,;:!?)]*(?!\S)/gu;
+
+/** What a to-do's line says to do: its words without its day, the time after it and its `#tags`. Null for any other
+ * line, and for a to-do of nothing else. */
+function todoName(line: string): string | null {
+  const box = BOX.exec(line);
+  if (!box) return null;
+  const text = withoutDay(line.slice(box[0].length)).replace(TAGS, (found) => (found.startsWith("#") ? "" : found));
+  // What joined the day to the words goes with it.
+  const name = readable(text).replace(/^[,;: ]+/, "");
+  return /[\p{Alphabetic}\p{N}]/u.test(name) ? name : null;
 }
 
 /** A title without one closing full stop; "?", "!" and an ellipsis stay. */

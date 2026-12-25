@@ -193,7 +193,7 @@ impl Kasten {
     ) -> Result<Decision> {
         let mut projects = self.touched_projects(op)?;
         projects.extend(self.floor_of(session));
-        let mode = self.mode_among(&projects, now);
+        let mode = self.mode_for(session, &projects, now);
         Ok(match policy::decide(mode, OpClass::Ordinary) {
             Decision::Propose(_) => Decision::Commit(Commit {
                 autonomous: false,

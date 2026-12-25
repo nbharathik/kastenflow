@@ -39,7 +39,7 @@
         "div.kit-countdown-date",
         {},
         h("span", {}, info.label || "No date"),
-        info.iso ? h("span.kit-badge", { "data-kind": info.announced ? "announced" : "est" }, info.announced ? "Announced" : "Estimated") : null,
+        info.iso && !(info.announced && opts.quiet) ? h("span.kit-badge", { "data-kind": info.announced ? "announced" : "est" }, info.announced ? "Announced" : "Estimated") : null,
         info.aoe ? h("span.kit-badge", {}, "AoE") : null,
         left ? h("span", {}, left) : null,
       ),

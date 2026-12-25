@@ -125,7 +125,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
   if (!card) return <Empty cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
 
   return (
-    <section ref={root} aria-label="Triage" className="mt-8">
+    <section ref={root} aria-label="Sort the Inbox" className="mt-8">
       <div className="flex flex-wrap items-center gap-3">
         <Said as="p" about="triage" className="text-13 font-medium text-muted">
           {index + 1} of {shown.length}
@@ -134,7 +134,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
           <div className="h-full origin-left rounded-full bg-accent transition-transform duration-(--motion-slow)" style={{ transform: `scaleX(${(index + 1) / shown.length})` }} />
         </div>
         <Segmented
-          label="Which captures"
+          label="Which notes"
           value={weekOnly ? "week" : "all"}
           onChange={(value) => {
             setWeekOnly(value === "week");
@@ -191,15 +191,15 @@ function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekO
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
         <Icon name="party" className="size-6" />
       </span>
-      <p className="mt-2 text-16 font-semibold">{quiet ? "Inbox zero" : "Nothing caught this week"}</p>
+      <p className="mt-2 text-16 font-semibold">{quiet ? "Inbox zero" : "Nothing new this week"}</p>
       <p className="mt-1 text-13 text-muted">
-        {quiet ? "Everything has a place." : "No capture from the last seven days is waiting."}
+        {quiet ? "Everything has a place." : "No note from the last seven days is waiting."}
         {first && quiet ? ` ${later.length} put off until later; the first comes back on ${shortDay(first)}.` : ""}
       </p>
       <p className="mt-4 flex justify-center gap-4 text-13">
         {!quiet && (
           <button type="button" className="font-medium text-accent hover:underline" onClick={onAll}>
-            Show every capture
+            Show every note
           </button>
         )}
         <button type="button" className="font-medium text-accent hover:underline" onClick={onExit}>
