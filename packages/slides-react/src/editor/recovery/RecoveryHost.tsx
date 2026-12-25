@@ -36,7 +36,7 @@ function RecoverDialog({ session, offer, onRecover, onDiscard, onLater }: { sess
     >
       <p className="ks-hs-note">
         KastenFlow found changes to this deck from {savedText(offer.entry.time)} that were never saved
-        {changed.length > 0 ? `: ${changed.length} slide${changed.length === 1 ? "" : "s"} differ from the saved deck.` : "."}
+        {changed.length > 0 ? `: ${changed.length} slide${changed.length === 1 ? " differs" : "s differ"} from the saved deck.` : "."}
       </p>
       {offer.fileChanged ? (
         <p className="ks-hs-note" role="alert">

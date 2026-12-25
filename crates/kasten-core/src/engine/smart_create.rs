@@ -3,14 +3,15 @@
 //! before the page exists (`smart::ops::check_new`), the page and files are
 //! written under one hold of the write lock, and a failure on the way puts
 //! them back, so nothing is ever left half made. Review keeps it as one
-//! proposal.
+//! proposal. The page it is shown in, when the agent names one, is part of the
+//! same change (`smart_into.rs`).
 
 use serde_json::{Value, json};
 
 use super::execute::day_of;
 use super::review::Preview;
 use super::{Change, Kasten};
-use crate::agent::AgentOp;
+use crate::agent::{AgentOp, Target};
 use crate::diff::unified;
 use crate::error::{Error, Result};
 use crate::history::Actor;
@@ -32,6 +33,23 @@ fn pairs(op: &AgentOp) -> Vec<(&str, &[u8])> {
     }
 }
 
+/// The project a new smart page goes in: the one named, else (without a parent
+/// page, which decides itself) that of the page it is shown in.
+fn project_for(op: &AgentOp) -> Option<String> {
+    match op {
+        AgentOp::SmartCreate {
+            project: Some(project),
+            ..
+        } => Some(project.clone()),
+        AgentOp::SmartCreate {
+            parent: None,
+            into: Some(into),
+            ..
+        } => super::boards::project_of(into),
+        _ => None,
+    }
+}
+
 impl Kasten {
     /// What no mode lifts for a new smart page: a title, text files only, and
     /// every rule of the write ops for the folder it will hold.
@@ -39,8 +57,9 @@ impl Kasten {
         let AgentOp::SmartCreate {
             title,
             files,
-            project,
             parent,
+            into,
+            after,
             ..
         } = op
         else {
@@ -48,16 +67,30 @@ impl Kasten {
         };
         // Off where the page would be made (its project's key, else the vault's
         // plugin): the agent is told to ask the person.
-        let folder = match (project, parent) {
+        let folder = match (project_for(op), parent) {
             (Some(project), None) => Some(crate::project_names::project_folder_in(
                 &self.vault,
-                project,
+                &project,
             )?),
-            (Some(project), Some(_)) => Some(crate::slug::slugify(project)),
+            (Some(project), Some(_)) => Some(crate::slug::slugify(&project)),
             (None, Some(parent)) => super::boards::project_of(parent),
             (None, None) => None,
         };
         self.smart_gate_project(folder.as_deref())?;
+        match (into, after) {
+            (Some(into), after) => {
+                self.show_refusals(into, after.as_deref())?;
+                // Off where it would be shown: the block would never run there.
+                self.smart_gate_page(into)?;
+            }
+            (None, Some(_)) => {
+                return Err(Error::Invalid(
+                    "after says where in a page the smart page is shown, so it needs into: that page"
+                        .to_owned(),
+                ));
+            }
+            (None, None) => {}
+        }
         if title.trim().is_empty() {
             return Err(Error::Invalid("A smart page needs a title".to_owned()));
         }
@@ -89,7 +122,14 @@ impl Kasten {
     /// What a reviewer sees of a new smart page: how many files, and the page
     /// it shows.
     pub(super) fn smart_create_preview(&self, op: &AgentOp) -> Preview {
-        let AgentOp::SmartCreate { title, files, .. } = op else {
+        let AgentOp::SmartCreate {
+            title,
+            files,
+            into,
+            after,
+            ..
+        } = op
+        else {
             return Preview {
                 target: None,
                 before: None,
@@ -102,8 +142,22 @@ impl Kasten {
             .find(|f| f.path == INDEX_FILE)
             .map(|f| f.content.clone());
         let names: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        let target = into.as_ref().map(|into| Target {
+            path: into.clone(),
+            title: self
+                .vault
+                .read(into)
+                .map_or_else(|_| into.clone(), |note| note.meta.title),
+        });
+        let shown_in = match (&target, after) {
+            (Some(page), Some(after)) => {
+                format!(", shown in “{}” after “{}”", page.title, after.trim())
+            }
+            (Some(page), None) => format!(", shown at the end of “{}”", page.title),
+            _ => String::new(),
+        };
         let words = format!(
-            "Make the smart page “{}” with {} file{}: {}",
+            "Make the smart page “{}”{shown_in} with {} file{}: {}",
             title.trim(),
             files.len(),
             if files.len() == 1 { "" } else { "s" },
@@ -119,7 +173,7 @@ impl Kasten {
             .collect();
         let diff = format!("{words}\n\n{}", shown.join("\n"));
         Preview {
-            target: None,
+            target,
             before: None,
             after: index,
             diff,
@@ -135,8 +189,9 @@ impl Kasten {
     ) -> Result<Value> {
         let AgentOp::SmartCreate {
             title,
-            project,
             parent,
+            into,
+            after,
             ..
         } = op
         else {
@@ -148,7 +203,7 @@ impl Kasten {
             kind: Kind::Page,
             title: title.trim().to_owned(),
             date: day_of(now),
-            project: project.clone(),
+            project: project_for(op),
             parent: parent.clone(),
             template: None,
             icon: None,
@@ -157,6 +212,19 @@ impl Kasten {
             // Anything that goes wrong on the way puts every file back.
             let mut done = Rollback::default();
             self.make_smart_page(vault, &new, None, &files, now, &mut done)
+                .and_then(|mut made| {
+                    if let Some(into) = into {
+                        // The page as it was filed says how a link finds it.
+                        let page = made.paths[0].clone();
+                        let note = vault.read(&page)?;
+                        self.show_in(vault, &note.meta, (into, after.as_deref()), &mut done)?;
+                        if !made.paths.contains(into) {
+                            made.paths.push(into.clone());
+                        }
+                        made.value["into"] = json!(into);
+                    }
+                    Ok(made)
+                })
                 .inspect_err(|_| std::mem::take(&mut done).put_back())
         })
     }
@@ -197,7 +265,7 @@ impl Kasten {
         let note = vault.read(&page)?;
         let mut paths = vec![page.clone()];
         paths.extend(new.parent.clone());
-        paths.extend(self.keep_for_new(vault, &note.meta)?);
+        paths.extend(self.keep_for_new_with(vault, &note.meta, done)?);
         paths.extend(written.iter().map(|w| w.path.clone()));
         let value = json!({
             "status": "created",

@@ -26,7 +26,7 @@ impl Index {
     /// Every note but templates, the latest changed first.
     pub(crate) fn embed_stamps(&self) -> Result<Vec<Stamped>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT num, path, modified, size FROM notes WHERE kind NOT IN ('template', 'ai-action')
+            "SELECT num, path, modified, size FROM notes WHERE kind NOT IN ('template', 'ai-action', 'automation')
              ORDER BY modified DESC, path",
         )?;
         let rows = stmt.query_map([], |r| {
@@ -53,7 +53,7 @@ impl Index {
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT title, icon, excerpt FROM notes WHERE path = ?1 AND kind NOT IN ('template', 'ai-action')",
+                "SELECT title, icon, excerpt FROM notes WHERE path = ?1 AND kind NOT IN ('template', 'ai-action', 'automation')",
             )?
             .query_row([path], |r| {
                 Ok(Shown {

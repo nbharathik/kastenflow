@@ -119,7 +119,7 @@ export function isUnused(image: HostImage, { usage, deck }: Pick<Narrowing, "usa
   return !usage[image.path] || countUses(usage[image.path]!) === 0;
 }
 
-const countUses = (use: ImageUse): number => use.notes.length + use.boards.length + use.decks.length;
+const countUses = (use: ImageUse): number => use.notes.length + use.boards.length + use.decks.length + (use.animations?.length ?? 0);
 
 /** The images the search and the filter leave, in the order the host gave. */
 export function narrow(images: readonly HostImage[], { query, filter, deck, usage, now }: Narrowing): HostImage[] {
@@ -150,6 +150,7 @@ export interface UsedIn {
   decks: ImageUse["decks"];
   notes: ImageUse["notes"];
   boards: ImageUse["boards"];
+  animations: NonNullable<ImageUse["animations"]>;
   /** How many places in all. */
   count: number;
 }
@@ -162,8 +163,9 @@ export function usedIn(image: HostImage, { deck, usage, deckPath }: Pick<Narrowi
   const decks = (saved?.decks ?? []).filter((d) => d.path !== deckPath);
   const notes = saved?.notes ?? [];
   const boards = saved?.boards ?? [];
+  const animations = saved?.animations ?? [];
   const here = slides.length > 0 || theme ? 1 : 0;
-  return { slides, theme, decks, notes, boards, count: here + decks.length + notes.length + boards.length };
+  return { slides, theme, decks, notes, boards, animations, count: here + decks.length + notes.length + boards.length + animations.length };
 }
 
 /** "3 KB", "1.4 MB". */

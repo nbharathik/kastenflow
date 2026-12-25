@@ -6,6 +6,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 
+import { droppedAt } from "../../../lib/drop";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { openItems } from "../../../shell/open-menu";
 import { PointMenu } from "../../../shell/PointMenu";
@@ -121,6 +122,9 @@ export function PageTree({ project, folder }: { project: NoteMeta; folder: strin
     if (!to || !path) return;
     event.preventDefault();
     event.stopPropagation();
+    // It slides to its place from where it was let go.
+    const row = (event.target as HTMLElement).closest("[data-row]")!;
+    droppedAt(path, { y: event.clientY - row.getBoundingClientRect().height / 2 });
     if (to.side === "into") void nestNote(path, to.id).then(() => setTreeOpen([to.id], true));
     else void moveBeside(path, to.id, to.side === "after");
   };

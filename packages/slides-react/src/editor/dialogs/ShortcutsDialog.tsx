@@ -29,13 +29,16 @@ const areaOf = (id: string): string => {
   return AREAS.find(([known]) => known === prefix)?.[1] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
 };
 
+/** Whether a combination is one to press, not the character a Mac makes of a key that is held with Option (`≠` for `=`). */
+const isKey = (combo: string): boolean => /^[ -~]+$/.test(combo);
+
 /** Every command that has keys, in groups by area. */
 export function shortcutGroups(): { area: string; rows: { id: string; label: string; combos: string[] }[] }[] {
   const groups = new Map<string, { id: string; label: string; combos: string[] }[]>();
   for (const command of COMMANDS.values()) {
     if (!command.keys?.length) continue;
     const area = areaOf(command.id);
-    groups.set(area, [...(groups.get(area) ?? []), { id: command.id, label: command.label, combos: command.keys.map((combo) => showCombo(combo)) }]);
+    groups.set(area, [...(groups.get(area) ?? []), { id: command.id, label: command.label, combos: command.keys.filter(isKey).map((combo) => showCombo(combo)) }]);
   }
   const order = AREAS.map(([, name]) => name);
   return [...groups]

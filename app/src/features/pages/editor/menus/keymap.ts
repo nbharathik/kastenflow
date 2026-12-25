@@ -3,8 +3,8 @@
 // Ctrl+Alt+4 makes a to-do here, not a level-4 heading. Keys the page itself
 // handles (Ctrl+K without a selection opens search) fall through.
 
+import { LEAVE_EDITOR } from "../../leave-editor";
 import { useShell } from "../../../../lib/store";
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
@@ -24,9 +24,11 @@ import { openBlockMenu } from "./block-menu";
 import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selectCurrentBlock, stepBlockSelection } from "./block-nav";
 import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
+import { backspaceBetweenLists } from "./join-lists";
 import { backToCaret, lineBelow, passBlock, passBlocks } from "./pass-blocks";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
 import { upToTitle } from "./leave-top";
+import { emptyLinkField, linkPicked } from "./link-keys";
 import { selectMore } from "./select-page";
 import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine, stopAtColumnEdge } from "./structure-keys";
 import { moveLine } from "../tables/move-keys";
@@ -48,6 +50,12 @@ const DIGITS: Record<string, BlockKind> = {
 const underline: Command = (state, dispatch) => {
   const type = state.schema.marks.underline;
   return type ? toggleMark(type)(state, dispatch) : false;
+};
+
+/** Ctrl+E: the picked words as code. The kit's own takes a link and a colour off them. */
+export const inlineCode: Command = (state, dispatch) => {
+  const type = state.schema.marks.inlineCode;
+  return type && !state.selection.empty ? toggleMark(type)(state, dispatch) : false;
 };
 
 /** Ctrl+Shift+H: the last colour picked, on the selection or what is typed next. */
@@ -95,7 +103,8 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-u": underline,
     "Mod-Shift-s": run(toggleStrikethroughCommand.key),
     "Mod-Shift-x": run(toggleStrikethroughCommand.key),
-    "Mod-k": (state) => !state.selection.empty && !(state.selection instanceof NodeSelection) && ctx.get(commandsCtx).call(toggleLinkCommand.key),
+    "Mod-e": inlineCode,
+    "Mod-k": () => linkPicked(ctx),
     "Mod-Shift-h": highlight,
     "Mod-d": duplicateSelected,
     "Mod-Alt-t": groupSelected,
@@ -112,11 +121,12 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Shift-ArrowUp": extendBlockSelection(-1),
     "Shift-ArrowDown": extendBlockSelection(1),
     // In focus mode it is the way out, also with the caret in the text.
-    Escape: (state, dispatch, view) => backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
+    Escape: (state, dispatch, view) =>
+      backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || leaveEditor(dispatch && view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
     Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
-    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
+    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || backspaceBetweenLists(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
     Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view) || stopAtColumnEdge("end")(state, dispatch, view),
   };
   for (const [digit, kind] of Object.entries(DIGITS)) map[`Mod-Alt-${digit}`] = turnSelected(kind);
@@ -126,8 +136,9 @@ function bindings(ctx: Ctx): Record<string, Command> {
 /** Ctrl+/ opens the block menu for the block around the caret, or for the blocks selected. */
 function openMenuHere(view: EditorView): boolean {
   const picked = pickedBlocks(view.state.selection);
-  const block = currentBlock(view.state);
-  if (!block) return false;
+  // Several blocks picked have no one block around them.
+  const at = picked?.from ?? currentBlock(view.state)?.pos;
+  if (at === undefined) return false;
   const caret = (() => {
     try {
       return view.coordsAtPos(view.state.selection.from);
@@ -135,7 +146,7 @@ function openMenuHere(view: EditorView): boolean {
       return view.dom.getBoundingClientRect();
     }
   })();
-  openBlockMenu(view, picked?.from ?? block.pos, () => caret, picked && picked.count > 1 ? picked : undefined);
+  openBlockMenu(view, at, () => caret, picked && picked.count > 1 ? picked : undefined);
   return true;
 }
 
@@ -145,6 +156,9 @@ function leaveFocus(run: boolean): boolean {
   if (focusMode && run) toggleFocus();
   return focusMode;
 }
+
+/** Goes back to what the note is shown in, where that takes the keys (a card on a whiteboard). */
+const leaveEditor = (view: EditorView | undefined): boolean => Boolean(view) && !view!.dom.dispatchEvent(new CustomEvent(LEAVE_EDITOR, { bubbles: true, cancelable: true }));
 
 const keys = $prose((ctx) => {
   let handle: ((view: EditorView, event: KeyboardEvent) => boolean) | null = null;
@@ -169,4 +183,4 @@ const keys = $prose((ctx) => {
 });
 
 /** The keys, with what they remember (pass-blocks.ts). */
-export const notionKeymap = [passBlocks, keys].flat();
+export const notionKeymap = [passBlocks, keys, emptyLinkField].flat();

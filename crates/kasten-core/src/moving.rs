@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split, still_readable};
 use crate::id::ulid_at;
 use crate::in_use::{self, Patience};
-use crate::note::{NoteFile, NoteMeta};
+use crate::note::{AUTOMATION, NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path, free_path_besides};
 use crate::project_names::project_folder_in;
 use crate::rollback::Rollback;
@@ -176,8 +176,10 @@ fn file_into(
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
     // Journal days, projects and saved chats live where their folder says.
-    if matches!(kind, "journal" | "project" | "template" | "chat")
-        || crate::vault::in_templates(rel)
+    if matches!(
+        kind,
+        "journal" | "project" | "template" | "chat" | AUTOMATION
+    ) || crate::vault::in_templates(rel)
     {
         return Err(Error::Invalid(format!("A {kind} note cannot move")));
     }
@@ -187,7 +189,7 @@ fn file_into(
     for item in subtree(notes, &note.meta) {
         if matches!(
             item.kind.as_str(),
-            "journal" | "project" | "template" | "chat"
+            "journal" | "project" | "template" | "chat" | AUTOMATION
         ) {
             continue;
         }
@@ -266,7 +268,9 @@ fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
 pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile> {
     let note = vault.read(rel)?;
     let kind = note.meta.kind.as_str();
-    if matches!(kind, "journal" | "project" | "template") || crate::vault::in_templates(rel) {
+    if matches!(kind, "journal" | "project" | "template" | AUTOMATION)
+        || crate::vault::in_templates(rel)
+    {
         return Err(Error::Invalid(format!(
             "A {kind} note cannot be duplicated"
         )));

@@ -1,8 +1,8 @@
 // One controller per board path, shared by the tab and by every page that
 // shows the board, so the undo history survives a remount (a tab switch, a
-// page embed that scrolls away and back). The last user to let go starts a
-// grace period; when it runs out the controller is released and its history
-// goes. Keyed by path, so two boards are never mixed: a renamed board is a
+// page embed that scrolls away and back) and a while on other boards. The
+// last ones nobody shows any more are kept for as long as the app is open;
+// the one left longest ago makes room. Keyed by path, so two boards are never mixed: a renamed board is a
 // new path (rekeyBoard drops the old key at once). While it is held, what is
 // typed on it is saved with everything else that is open.
 
@@ -10,13 +10,12 @@ import { registerWriter } from "../../../workspace/page/open-page";
 import { saveStates } from "../../../workspace/page/save-state";
 import type { BoardController } from "./controller";
 
-/** How long a board with no users keeps its controller, in milliseconds. */
-export const GRACE_MS = 30_000;
+/** How many boards that nobody shows keep their controller, and with it their undo. */
+export const KEPT = 10;
 
 interface Entry {
   board: Promise<BoardController>;
   users: number;
-  timer: ReturnType<typeof setTimeout> | null;
   owner: object;
   /** Takes it from what is saved with everything open. */
   forget: () => void;
@@ -24,13 +23,21 @@ interface Entry {
   unsaved: () => boolean;
 }
 
+/** The ones in nobody's hands are in the order they were let go of, the oldest first. */
 const entries = new Map<string, Entry>();
 
 /** Lets go of the controller held for `path`: the next one to open the board makes its own. */
 function drop(path: string, entry: Entry): void {
-  if (entry.timer) clearTimeout(entry.timer);
   if (entries.get(path) === entry) entries.delete(path);
   entry.forget();
+}
+
+/** Lets go of the boards left longest ago, down to `KEPT`, and of those of another vault. What is not saved is never dropped. */
+function trim(owner: object): void {
+  const idle = [...entries].filter(([, entry]) => entry.users === 0 && !entry.unsaved());
+  const others = idle.filter(([, entry]) => entry.owner !== owner);
+  const mine = idle.filter(([, entry]) => entry.owner === owner);
+  for (const [path, entry] of [...others, ...mine.slice(0, Math.max(0, mine.length - KEPT))]) drop(path, entry);
 }
 
 export interface Lease {
@@ -49,7 +56,7 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
     entry = undefined;
   }
   if (!entry) {
-    const made: Entry = { board: load(), users: 0, timer: null, owner, forget: () => {}, unsaved: () => false };
+    const made: Entry = { board: load(), users: 0, owner, forget: () => {}, unsaved: () => false };
     made.board.then(
       (board) => {
         if (entries.get(path) !== made) return;
@@ -71,8 +78,6 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
     entry = made;
   }
   const held = entry;
-  if (held.timer) clearTimeout(held.timer);
-  held.timer = null;
   held.users++;
   let done = false;
   return {
@@ -81,13 +86,11 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
       if (done) return;
       done = true;
       held.users--;
-      if (held.users > 0 || held.timer) return;
-      const letGo = () => {
-        if (entries.get(path) !== held || held.users > 0) return;
-        if (held.unsaved()) held.timer = setTimeout(letGo, GRACE_MS);
-        else drop(path, held);
-      };
-      held.timer = setTimeout(letGo, GRACE_MS);
+      if (held.users > 0 || entries.get(path) !== held) return;
+      // The latest to be left goes last.
+      entries.delete(path);
+      entries.set(path, held);
+      trim(owner);
     },
   };
 }

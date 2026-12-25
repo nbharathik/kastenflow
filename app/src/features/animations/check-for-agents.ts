@@ -5,7 +5,7 @@
 
 import type { AnimationFile, CheckResult } from "@kasten-slides/animation";
 
-import { base64Of } from "../diagrams/draw-png";
+import { base64Of } from "../../lib/base64";
 import { answerApp } from "../slides/generator/backend";
 
 /** What the app asks to be checked. */

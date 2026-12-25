@@ -111,6 +111,19 @@ describe("the line that says a page has changed", () => {
   };
   const settled = (): Promise<void> => act(() => new Promise<void>((done) => void setTimeout(done, 900)));
 
+  it("goes by itself when the slides are updated outside the review, and comes back with the undo", async () => {
+    const here = await made();
+    pages.edit(PATH, PAGE.replace("- speed", "- haste"));
+    line(here);
+    await screen.findByRole("button", { name: /Review/ }, { timeout: 4000 });
+    const rows = await reviewSources(here);
+    act(() => void applyReview(here, rows, offered(rows)));
+    await settled();
+    expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
+    act(() => here.undo());
+    await screen.findByRole("button", { name: /Review/ }, { timeout: 4000 });
+  });
+
   it("says how many slides are older, leads to the review, and stays closed until the page changes again", async () => {
     const here = await made();
     const before = JSON.stringify(here.deck);

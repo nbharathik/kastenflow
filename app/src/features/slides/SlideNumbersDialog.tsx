@@ -80,7 +80,7 @@ export function SlideNumbersDialog() {
       {found && affected.length > 0 && (
         <>
           <p className="mt-3 text-13">
-            {affected.length} of your {decks(found.looked)} show slide numbers. They are turned off in all of them at once, and Undo puts them back.
+            {affected.length} of your {decks(found.looked)} {affected.length === 1 ? "shows" : "show"} slide numbers. They are turned off {affected.length === 1 ? "there" : "in all of them at once"}, and Undo puts them back.
           </p>
           <ul aria-label="Decks that show slide numbers" className="mt-3 flex max-h-[min(260px,40vh)] flex-col gap-0.5 overflow-auto rounded-lg border border-line p-1">
             {affected.map((deck) => (

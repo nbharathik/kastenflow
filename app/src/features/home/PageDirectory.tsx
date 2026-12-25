@@ -2,8 +2,9 @@
 // then the pages outside projects, each a click away. Cards stay in the
 // Card Library.
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -13,6 +14,7 @@ import { iconOf, titleOf } from "../workspace/names";
 import { useProjectLists } from "../workspace/project-actions";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { childrenOf, loosePages, rowsUnder } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import "./directory.css";
 
 /** Rows a group shows before "Show all". */
@@ -66,13 +68,13 @@ export function PageDirectory() {
 }
 
 function PageGroup({ group }: { group: Group }) {
-  const [all, setAll] = useState(false);
   const { project, rows } = group;
+  const [all, setAll] = usePlaceState(`pages of ${project?.path ?? ""}`, false);
   const title = project ? titleOf(project) : "Other pages";
   const shown = all ? rows : rows.slice(0, SHOWN);
   const create = () => useWorkspace.getState().newPage(project?.project ? { project: project.project } : {});
   return (
-    <div role="group" aria-label={title} className="kasten-directory-group">
+    <FoldBox open={all} head="box" role="group" aria-label={title} className="kasten-directory-group">
       <div className="kasten-directory-head">
         {project ? (
           <button type="button" data-ahead={project.path} className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
@@ -102,6 +104,6 @@ function PageGroup({ group }: { group: Group }) {
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }

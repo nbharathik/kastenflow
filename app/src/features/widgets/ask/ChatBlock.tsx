@@ -7,6 +7,7 @@ import "./ask.css";
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { copyToClipboard } from "../../chat/copy";
 import { useChat } from "../../chat/store";
 import { viewingEarlier } from "../../chat/thread-versions";
@@ -114,7 +115,7 @@ function Taking({ source }: { source: string }) {
         </>
       )}
       <Button size="sm" tone="quiet" icon={copied ? "check" : "copy"} onClick={() => void copy()}>
-        {copied ? "Copied" : "Copy"}
+        <Words room="Copied">{copied ? "Copied" : "Copy"}</Words>
       </Button>
     </div>
   );

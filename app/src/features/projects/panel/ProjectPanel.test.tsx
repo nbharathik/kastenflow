@@ -53,7 +53,7 @@ afterEach(cleanup);
 describe("the Project tab of the panel", () => {
   it("is there on a page of a project, and stays from page to page", async () => {
     await openWithPanel(vault, PLAN, "project");
-    expect(tabNames()).toEqual(["Details", "History", "Comments", "Project"]);
+    expect(tabNames()).toEqual(["Project", "Details", "History", "Comments"]);
     for (const name of ["Status", "Progress", "Pinned pages", "Page tree", "Quick add"]) expect(await section(name)).toBeTruthy();
     cleanup();
     act(() => state().openPath(ROUTE));

@@ -18,7 +18,7 @@ pub(crate) struct Names {
 }
 
 /// The settings of a view that are the name of one property.
-const NAMING: [&str; 5] = ["group_by", "date", "start", "end", "color_by"];
+const NAMING: [&str; 6] = ["group_by", "date", "start", "end", "color_by", "value"];
 
 /// What every note has beside its properties, as a view may name it.
 const BUILT_IN: [&str; 7] = [

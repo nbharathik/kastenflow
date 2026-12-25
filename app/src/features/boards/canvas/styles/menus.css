@@ -15,13 +15,24 @@
   transform: translateX(-50%);
   /* Grows out of its button: from the bottom edge when it opens upwards. */
   transform-origin: 50% 100%;
-  animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+  animation: kasten-pop-in var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-pop.is-below {
   top: calc(100% + 8px);
   bottom: auto;
   transform-origin: 50% 0;
+}
+
+/* Drawn over the window, where it was measured to fit (FloatingPanel.tsx). */
+.kasten-pop.is-floating {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 60;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  transform: none;
 }
 
 /* Beside a button on the strip, level with its top. */

@@ -8,6 +8,7 @@ import { Icon } from "../../../ui/Icon";
 import { presentingIn } from "../editor/sections/presenting";
 import { endPresenting, presentAgain, stepPresenting } from "../editor/sections/registry";
 import { usePresenting } from "./use-presenting";
+import { Said } from "../../../ui/Said";
 
 /** What a click, or a key, is meant for rather than for the slide: controls,
  * links, and the live blocks (a whiteboard, a deck, a database) that take clicks themselves. */
@@ -134,9 +135,9 @@ export function PagePresenter({ root, scroller, place: at = null }: { root: RefO
       <button type="button" className="ui-icon-btn" aria-label="Previous slide" title="Previous (←)" disabled={info.index === 0} onClick={() => stepPresenting(editor, "previous")}>
         <Icon name="chevron-left" />
       </button>
-      <span className="kasten-present-where" role="status" aria-live="polite">
+      <Said about="slide" className="kasten-present-where">
         {info.index + 1} / {info.count}
-      </span>
+      </Said>
       <button type="button" className="ui-icon-btn" aria-label="Next slide" title="Next (→ or Space)" disabled={info.index >= info.count - 1} onClick={() => stepPresenting(editor, "next")}>
         <Icon name="chevron" />
       </button>

@@ -1,12 +1,13 @@
 //! A new history for a vault whose old one is damaged: from here on, or the
 //! one its backup holds. The damaged one is set aside first, never deleted,
-//! and no file of the vault is touched: what differs from the backup's newest
-//! entry is a change like any other, for the next entry.
+//! and no file of the vault is touched: what differs from the entry this
+//! computer was at when it last sent a backup is a change like any other, for
+//! the next entry. What other computers sent after that comes with Get latest.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use git2::Repository;
+use git2::{Oid, Repository};
 
 use super::auth::GitToken;
 use super::{History, aside, check_remote};
@@ -42,10 +43,49 @@ pub(crate) struct Fetched {
     work: Work,
 }
 
+/// The entries the vault at `root` had on this computer, the newest first.
+pub(crate) fn entries_before(root: &Path) -> Vec<String> {
+    aside::entries(root)
+}
+
+/// Goes back to the newest entry of `known` the backup holds, if there is
+/// one: from there on, the files here are this computer's own changes. From
+/// the backup's newest, what another computer added since would count as
+/// deleted here.
+fn stand_where_we_were(
+    repo: &Repository,
+    header: &super::BundleHeader,
+    known: &[String],
+) -> Result<Oid> {
+    let head = Oid::from_str(&header.head)?;
+    let ours = known
+        .iter()
+        .filter_map(|id| Oid::from_str(id).ok())
+        .find(|id| *id == head || repo.graph_descendant_of(head, *id).unwrap_or(false));
+    let Some(id) = ours.filter(|id| *id != head) else {
+        return Ok(head);
+    };
+    // A copy of the backup that nothing uses yet; the rest stays named.
+    repo.reference(
+        super::fetch::LATEST_REF,
+        head,
+        true,
+        "latest: from the backup",
+    )?;
+    let branch = format!("refs/heads/{}", header.branch);
+    repo.reference(&branch, id, true, "where this computer was")?;
+    Ok(id)
+}
+
 /// Reads the whole history of `source` into the cache of the vault at `root`.
-/// This may take minutes on the network, so it needs no lock and changes
-/// nothing of the vault's.
-pub(crate) fn fetch_whole(root: &Path, source: &HistorySource) -> Result<Fetched> {
+/// `known` are entries this computer had, the newest first. This may take
+/// minutes on the network, so it needs no lock and changes nothing of the
+/// vault's.
+pub(crate) fn fetch_whole(
+    root: &Path,
+    source: &HistorySource,
+    known: &[String],
+) -> Result<Fetched> {
     let name = format!("history-{}", ulid_at(Instant::now().millis));
     let work = Work(root.join(".kasten/cache").join(name));
     crate::local_paths::check(&work.0)?;
@@ -59,7 +99,7 @@ pub(crate) fn fetch_whole(root: &Path, source: &HistorySource) -> Result<Fetched
     };
     // Git's list of files as that entry has them, so that whatever the vault
     // holds instead shows as changed.
-    let newest = repo.find_commit(git2::Oid::from_str(&header.head)?)?;
+    let newest = repo.find_commit(stand_where_we_were(&repo, &header, known)?)?;
     let mut index = repo.index()?;
     index.read_tree(&newest.tree()?)?;
     index.write()?;
@@ -96,4 +136,36 @@ pub(crate) fn put_in_place(
     let history = History::open(root)?
         .ok_or_else(|| Error::Git("the history from the backup is not there".into()))?;
     Ok((history, old))
+}
+
+impl History {
+    /// Goes on with another history in the place of this one, which failed:
+    /// `make` sets the old one aside and brings the new one. This one lets go
+    /// of its files first, since some systems move no folder in use, and is
+    /// opened again when `make` fails.
+    pub(crate) fn replace(
+        &self,
+        make: impl FnOnce() -> Result<(History, Option<String>)>,
+    ) -> Result<Option<String>> {
+        let mut repo = self.repo();
+        *repo = Repository::from_odb(git2::Odb::new()?)?;
+        match make() {
+            Ok((new, aside)) => {
+                *repo = new.repo.into_inner().unwrap_or_else(|p| p.into_inner());
+                drop(repo);
+                *self.damage() = super::damage::Damage::default();
+                self.left_out
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .clone_from(&new.left_out.into_inner().unwrap_or_else(|p| p.into_inner()));
+                Ok(aside)
+            }
+            Err(err) => {
+                if let Ok(old) = super::open_here(&self.root) {
+                    *repo = old;
+                }
+                Err(err)
+            }
+        }
+    }
 }

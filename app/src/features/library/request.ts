@@ -6,20 +6,21 @@ import { useEffect, useRef } from "react";
 
 import { searchEverything } from "../search/request";
 import { useWorkspace } from "../workspace/store";
+import type { Kind } from "./filters";
 
-type Listener = (query: string) => void;
+type Listener = (query: string, kind?: Kind) => void;
 
-let pending: string | null = null;
+let pending: { query: string; kind?: Kind } | null = null;
 const listeners = new Set<Listener>();
 
 /** Searches everything for `query` ("" just focuses the field). */
 export const searchLibrary = (query = ""): void => searchEverything(query);
 
-/** Opens the Card Library on `query`. */
-function openLibrary(query: string): void {
-  pending = query;
+/** Opens All notes on `query`, among one kind of thing when `kind` names it. */
+export function openLibrary(query: string, kind?: Kind): void {
+  pending = { query, kind };
   useWorkspace.getState().go({ view: "library" });
-  for (const listener of listeners) listener(query);
+  for (const listener of listeners) listener(query, kind);
   if (listeners.size) pending = null;
 }
 
@@ -33,12 +34,12 @@ export function useLibraryRequests(onQuery: Listener): void {
     handler.current = onQuery;
   }, [onQuery]);
   useEffect(() => {
-    const listener: Listener = (query) => handler.current(query);
+    const listener: Listener = (query, kind) => handler.current(query, kind);
     if (pending !== null) {
-      const query = pending;
+      const { query, kind } = pending;
       pending = null;
       // After the first paint, so the box exists to take the focus.
-      requestAnimationFrame(() => listener(query));
+      requestAnimationFrame(() => listener(query, kind));
     }
     listeners.add(listener);
     return () => {

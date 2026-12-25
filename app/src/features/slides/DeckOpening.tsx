@@ -1,33 +1,22 @@
 import { SlideView } from "@kasten-slides/react";
-import type { Deck } from "@kasten-slides/wasm";
 import { useMemo } from "react";
 
 import { useElementSize } from "../../lib/use-element-size";
 import { fileUrl } from "../../lib/vault/file-url";
 import { stageOf } from "./deck-stage";
 import { deckUi } from "./deck-ui";
-import { keptPreview } from "./previews";
+import { keptPreview, previewOf } from "./previews";
 
 /** The room the editor leaves round the slide, both sides together. */
 const PADDING = 48;
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
-function read(text: string | undefined): Deck | null {
-  if (text === undefined) return null;
-  try {
-    return JSON.parse(text) as Deck;
-  } catch {
-    // The editor says what is wrong with the file.
-    return null;
-  }
-}
-
 /** A deck on its way: the slide it opens on, where the editor will have it, so that only the editor's bars come in round it. `text` is the
  * file, once it is read. */
 export function DeckOpening({ path, text }: { path: string; text?: string | undefined }) {
   const [box, room] = useElementSize<HTMLDivElement>();
-  const deck = useMemo(() => read(text) ?? keptPreview(path), [path, text]);
+  const deck = useMemo(() => (text === undefined ? null : previewOf(text)) ?? keptPreview(path), [path, text]);
   const left = deckUi(path);
   const slide = left?.view && left.view !== "edit" ? undefined : (deck?.slides.find((one) => one.id === left?.slideId) ?? deck?.slides[0]);
   const stage = stageOf(path);

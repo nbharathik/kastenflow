@@ -107,6 +107,10 @@ impl Kasten {
         };
         let mut edits = FileEdits::default();
         for note in everything.iter().filter(|n| carries(n, &from)) {
+            // An automation runs only as the person last looked at it.
+            if note.kind == crate::note::AUTOMATION {
+                continue;
+            }
             let file = self.vault.path_of(&note.path)?;
             let Some(text) = edits.text(&note.path, &file) else {
                 continue;

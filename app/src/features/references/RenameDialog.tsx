@@ -8,6 +8,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
+import { Words } from "../../ui/Words";
 import type { KeyRenamePlan } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { keyProblem } from "./keys";
@@ -135,7 +136,7 @@ export function RenameDialog({ keyName, onClose, onRenamed }: { keyName: string;
         <footer className="ui-dialog-foot">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" tone="primary" disabled={!plan || busy}>
-            {busy ? "Renaming…" : "Rename"}
+            <Words room="Renaming…">{busy ? "Renaming…" : "Rename"}</Words>
           </Button>
         </footer>
       </form>

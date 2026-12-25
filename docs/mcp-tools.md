@@ -1,13 +1,13 @@
 # MCP tools
 
 These are the tools KastenFlow's MCP server offers to agents such as Claude Code, Codex and
-the in-app chat (see [Connect AI agents](guide.md#connect-ai-agents)). Every tool goes through
+the in-app chat (see [Connect AI agents](agents.md#connect-ai-agents)). Every tool goes through
 the same rules as the app: locked pages are read-only, large removals wait for your
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **113 tools** for notes, tags,
-boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
+The list below was taken from the tools the server registers: **115 tools** for notes, tags,
+boards, diagrams, animations, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
@@ -32,6 +32,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [LaTeX](#latex)
 - [Smart pages](#smart-pages)
 - [Studios](#studios)
+- [Animations](#animations)
 - [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
@@ -61,10 +62,11 @@ kasten tools merge two notes       # the tools for a task, with their arguments
 kasten tool append note="Trip plan" markdown="- [ ] Book the ferry"
 ```
 
-KastenFlow knows an agent by `KASTEN_AGENT` or `--agent NAME`, and knows coding agents such as
-Claude Code, Codex, Cursor, Gemini and OpenCode without it. Your own commands (`capture`, `restore`,
-`accept`…) then follow the agent's rules too, and the ones that decide for you, such as `accept` and
-`trust`, are refused. What one agent does in a terminal is one session until it has been quiet for
+KastenFlow knows coding agents such as Claude Code, Codex, Cursor, Gemini and OpenCode by
+themselves, and any other by `KASTEN_AGENT` or `--agent NAME`. One that is known cannot call itself
+another. Your own commands (`capture`, `restore`, `accept`…) then follow the agent's rules too, and
+the ones that decide for you, such as `accept` and `trust`, are refused. It can make a new vault
+only outside of yours. What one agent does in a terminal is one session until it has been quiet for
 30 minutes. For you nothing changes. An agent that hides who it is, or changes the files itself, is
 not held by this: keep a backup, and set your agent's own permissions with care.
 
@@ -75,11 +77,13 @@ through these tools and never by editing your files on its own. What to expect:
 
 - **One visit is one session.** Everything it changes in a visit is one session in
   History, and one **Undo** takes the whole session back, keeping edits you made since. A
-  coding agent in KastenFlow's chat stays in the chat's own session, message after message and
-  after a restart.
+  coding agent in KastenFlow's chat stays in one session for that chat, message after message and
+  after a restart. Undo in the chat takes back all of the chat, also when another model answered
+  in it before.
 - **It hears what its change did.** After a change to a page it gets back the blocks that are
   new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
-  very long paragraph. A block you changed since it read the page is refused, with what it holds now.
+  very long paragraph. A block you changed since it read the page is refused, with
+  what it holds now, and an edit never lands on another block with the same words.
 - **You decide how much it may do alone.** Review everything holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
@@ -149,7 +153,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. |
+| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. Words on boards and in diagrams are found too, after the notes, each with the id of the `node` that says them; `type` `board` or `diagram` keeps to those. |
 | `read_note` | no | A note: what it is, its properties and its Markdown, by id, title or path; optionally the notes linking to it. A long page comes in parts, cut at the end of a line, and each says how to get the next; `heading` reads one section. |
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
@@ -188,9 +192,9 @@ have selected in the app right now.
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
 | `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
-| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. |
+| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. Comments come along. A link to a heading both pages have goes to the merged page's own section, and a footnote whose number is taken gets the next one; the agent is told of both. |
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
-| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
+| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size, `opens` (where it, the pages inside it and its links open) or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. Agents are told to use it last. |
@@ -210,8 +214,9 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
-| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
-| `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
+| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
+| `project_outline` | no | A whole project in one call: its state, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
+| `organise_project` | yes | Puts a whole project in order by one plan: merge, move, rename, nest, tag, split, link and more. It always waits, and you tick what you want. Without changes it says what simple rules found. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
@@ -221,6 +226,9 @@ have selected in the app right now.
 | `set_view_order` | yes | Puts the rows of one view in the order you give. |
 | `create_template` | yes | Proposes a new template for pages or cards; always waits for review. |
 | `update_template` | yes | Proposes a new body for an existing template; always waits for review. |
+
+In an assistant that shows prompts (such as `/` in Claude Code), pick **Organise a project** and
+name the project: it reads the project and proposes the plan.
 
 ## Comments, saved searches and references
 
@@ -305,13 +313,22 @@ your list of changes to review, in every mode, and nothing turns on until you ac
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `request_smart_pages` | yes | Asks you to turn smart pages on (for the vault or one project), with a reason. Listed only while they are off. |
-| `smart_create` | yes | Makes a smart page and its files together as one change. |
-| `smart_read` | no | A smart page's files with hashes, its settings, the errors it reported and what its queries return now. |
+| `smart_create` | yes | Makes a smart page and its files together as one change, with settings you can change without code. With `into` (and `after`, a heading or a text there) it is shown in a page you already have, in the same change: one Undo takes back both. A locked page is refused. |
+| `smart_read` | no | A smart page's files with hashes, its settings with the values you chose, the errors it reported and what its queries return now. |
 | `smart_edit` | yes | Changes one file with steps (replace a piece of text, or rewrite the file). |
 | `smart_write_file` | yes | Writes one whole text file of a smart page. |
 | `smart_delete_file` | yes | Takes one file out of a smart page, to the trash. |
-| `smart_check` | no | Checks a smart page's files and says what to fix. |
-| `smart_render` | no | Cannot draw a picture of a smart page yet; says so, after checking the page exists. |
+| `smart_check` | no | Checks a smart page's files, queries and settings and says what to fix. It runs nothing. |
+| `smart_render` | no | Draws a smart page as it looks now, with the text that stood on it and the errors it made (see below). Where it cannot, it says why and describes the page. |
+
+**How `smart_render` draws.** The command-line `kasten-mcp` starts the Chrome, Chromium or Edge
+you already have, for that one picture and with an empty profile that is deleted afterwards. The page runs in a
+sealed frame with no network: its policy allows none, and the browser itself is started with every
+address leading nowhere. It is given only what the agent's own tools can read, and it cannot change
+a note. The browser's own sandbox is always on, so nothing is drawn where it cannot start (as root,
+for example). A page that never stops is ended after a few seconds and the agent is told so. This
+runs the page's code without asking for "Allow to run", which is about running it in KastenFlow.
+Nothing is pressed, so buttons are not tried.
 
 ## Studios
 
@@ -325,12 +342,20 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 | --- | --- | --- |
 | `studio` | yes | `help` (the rules, the bridge and the style kit), `create` (a Studio from a starter), `files` (files with hashes, the manifest, what is wrong and the errors the page reported), `read` (one file), `write` (files whole, each against the hash that was read), `manifest` and `lint` (check the work). Nothing is deleted. Waits for review where you want to review changes; refused for a locked project. |
 
+## Animations
+
+A small program in a picture, for a page or a slide ([Animations](animations.md)). One tool, with an `action`:
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `animation` | yes | `help` (how to write one, and finished examples), `make` (writes one and puts it on a page or a slide, as one change), `change` (small exact edits, or new code, inputs or words), `look` (its code, mistakes, steps and pictures, or one moment in full). The app runs the program and draws it once you press Allow to run; without that, or while the app is closed, the file is written with a plain picture and waits for you to press Play. |
+
 ## Skills, styles and memory
 
 Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
 sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
 Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
-them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+them on and off on the [Skills page](agents.md#skills). An agent sees only the ones that are on: one
 that is switched off, or in the trash, is not listed and its text is not given.
 
 An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:

@@ -38,7 +38,8 @@ export function NewField({ head, group, typing, keys }: FieldProps) {
   return (
     <input
       ref={field}
-      autoFocus
+      // Come back to with a title half written, the focus stays where it is.
+      autoFocus={!typing.back}
       className="kasten-newline-field"
       aria-label={group ? `Title of a new page in ${group}` : "Title of a new page"}
       placeholder="Type the next one, then Enter"
@@ -83,10 +84,12 @@ export function WaitingWords({ line, typing }: { line: Waiting; typing: Typing }
 
 interface NewLineProps extends FieldProps {
   onOpen(head: string): void;
+  /** It slides with the rows of its list. Not on a board, which takes everything that slides for a card. */
+  glides?: boolean;
 }
 
 /** The list's own: the lines on their way, then "New". */
-export function NewLine({ onOpen, ...field }: NewLineProps) {
+export function NewLine({ onOpen, glides = false, ...field }: NewLineProps) {
   const { head, group, typing } = field;
   return (
     <>
@@ -100,7 +103,7 @@ export function NewLine({ onOpen, ...field }: NewLineProps) {
             </span>
           </div>
         ))}
-      <div role="row" data-new="" className="kasten-newline">
+      <div role="row" data-new="" data-flip={glides ? `new ${head}` : undefined} className="kasten-newline">
         <span role="gridcell" className="kasten-newline-cell">
           {typing.at === head ? (
             <>

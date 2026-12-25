@@ -56,6 +56,7 @@ pub const TOOLS: &[&str] = &[
     "split_page",
     "find_duplicates",
     "project_outline",
+    "organise_project",
     "find_tools",
     "use_tool",
 ];
@@ -220,6 +221,13 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
             "read the outline of {}",
             input_name(input, "project", "the project")
         ),
+        "organise_project" => match (
+            len(&input["changes"]),
+            input_name(input, "project", "the project"),
+        ) {
+            (0, project) => format!("look for what to tidy in {project}"),
+            (n, project) => format!("organise {project} by a plan of {}", count(n, "change")),
+        },
         "find_tools" => match text(input, "query") {
             "" => "look for a tool".to_owned(),
             query => format!("look for a tool: {query}"),
@@ -511,6 +519,17 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
             format!(
                 "Read the outline of {}",
                 input_name(input, "project", "the project")
+            ),
+            vec![],
+        ),
+        "organise_project" => (
+            format!(
+                "Looked for what to tidy in {}: {}",
+                input_name(input, "project", "the project"),
+                count(
+                    value["found"].as_u64().unwrap_or_default() as usize,
+                    "finding"
+                )
             ),
             vec![],
         ),

@@ -38,7 +38,7 @@ fn fits(filters: &Filters, under: Option<&[String]>, meta: &NoteMeta, removed: u
     let project = meta.project.as_ref().map(|p| p.to_lowercase());
     let kind = match &filters.kind {
         Some(kind) => meta.kind == *kind,
-        None => meta.kind != "template" && meta.kind != crate::note::AI_ACTION,
+        None => !crate::note::is_aside(&meta.kind),
     };
     kind && filters.tags.iter().all(has)
         && (filters.project.is_none() || filters.project == project)
@@ -130,6 +130,8 @@ impl Kasten {
     pub fn set_old_text(&self, on: bool) -> Result<OldTextState> {
         if on != self.old_texts.on() {
             self.old_texts.set(on)?;
+            // What reads history while the app rests may sleep for minutes.
+            self.wake_workers();
         }
         self.old_text_state()
     }

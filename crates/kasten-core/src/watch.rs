@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::event::{AccessKind, AccessMode, ModifyKind};
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -17,6 +17,8 @@ use crate::error::{Error, Result};
 
 /// How long the folder must be quiet before changes are reported.
 const SETTLE: Duration = Duration::from_millis(250);
+/// And how long a report waits at most, for a program that keeps writing.
+const MOST: Duration = Duration::from_secs(2);
 
 /// Stops watching when dropped.
 pub struct VaultWatcher {
@@ -143,13 +145,17 @@ fn rings(root: &Path, event: &notify::Result<notify::Event>) -> bool {
 }
 
 /// Gathers events until the folder is quiet and reports them, until the
-/// sender is gone (the watcher was dropped).
+/// sender is gone (the watcher was dropped). Only what will be reported counts
+/// as noise: the app writes its cache many times a second, and waiting for
+/// that to be quiet would be waiting for ever.
 fn pump(
     rx: &mpsc::Receiver<notify::Result<notify::Event>>,
     root: &Path,
     on_change: &impl Fn(Changes),
 ) {
     let mut pending = Pending::default();
+    // When the first and the last change that wait were seen.
+    let (mut first, mut last) = (Instant::now(), Instant::now());
     loop {
         let received = if pending.is_empty() {
             match rx.recv() {
@@ -158,7 +164,8 @@ fn pump(
                 Err(_) => return,
             }
         } else {
-            match rx.recv_timeout(SETTLE) {
+            let due = (last + SETTLE).min(first + MOST);
+            match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
                 Ok(event) => Some(event),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -167,6 +174,7 @@ fn pump(
                 }
             }
         };
+        let (waited, before) = (!pending.is_empty(), pending.seen());
         match received {
             Some(Ok(event)) => {
                 // An overflow is flagged by the system; an event that names no
@@ -188,11 +196,24 @@ fn pump(
             // Quiet for a moment: report what changed.
             None => on_change(pending.take_changes()),
         }
+        if pending.seen() != before {
+            last = Instant::now();
+            if !waited {
+                first = last;
+            }
+        }
+        // What keeps coming must not put the report off: its time is looked at here too.
+        if !pending.is_empty() && Instant::now() >= (last + SETTLE).min(first + MOST) {
+            on_change(pending.take_changes());
+        }
     }
 }
 
 #[cfg(test)]
 mod rescan_tests;
+
+#[cfg(test)]
+mod busy_tests;
 
 #[cfg(test)]
 mod tests {

@@ -14,6 +14,7 @@ pub mod animation;
 mod aside;
 pub mod assets;
 mod atomic;
+pub mod automation;
 pub mod backup;
 pub mod batch;
 pub mod bib;
@@ -68,6 +69,7 @@ pub mod note_text;
 mod old_text;
 mod ops;
 pub mod pages;
+pub mod plan;
 pub mod policy;
 mod preimage;
 mod project_names;
@@ -112,6 +114,7 @@ pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
+pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
@@ -134,7 +137,8 @@ pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
 };
-pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
+pub use engine::{DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange};
+pub use engine::{DeckEdit, DeckMoved, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};
 pub use engine::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
@@ -150,14 +154,16 @@ pub use engine::{
     ProjectSummary, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
+pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
+pub use engine::{ProposalPart, SettledPart};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
+pub use engine::{SavedAction, Voice, VoiceTake};
 pub use engine::{SourceChapter, SourceNotes};
-pub use engine::{Voice, VoiceTake};
 pub use error::{Error, Result};
 pub use history::{HistorySource, LeftOut, Packed};
 pub use id::ulid_at;
@@ -165,13 +171,14 @@ pub use journal_path::{journal_path, journal_path_in, project_journal_of};
 pub use lock::WriteLock;
 pub use marks::AgentMark;
 pub use moving::{duplicate_note, move_note, nest_note};
-pub use note::{AI_ACTION, NoteFile, NoteMeta, content_hash, wiki_links};
+pub use note::{AI_ACTION, AUTOMATION, NoteFile, NoteMeta, content_hash, wiki_links};
 pub use note_text::Encoding;
 pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note};
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
+    Span, ThingHit,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

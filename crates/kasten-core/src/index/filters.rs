@@ -83,41 +83,52 @@ pub struct Filters {
 
 /// Splits a query into search words (and "quoted phrases") and filters.
 pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
+    let (words, filters) = read_query(query);
+    (words.into_iter().map(|word| word.text).collect(), filters)
+}
+
+/// A word of a query, and whether it stood in quotes: then it is meant as it
+/// is written.
+pub(super) struct Said {
+    pub text: String,
+    pub quoted: bool,
+}
+
+/// The filters whose value may stand in quotes.
+const QUOTABLE: [&str; 4] = ["under:", "tag:", "#", "project:"];
+
+/// `parse_query`, knowing which words were quoted.
+pub(super) fn read_query(query: &str) -> (Vec<Said>, Filters) {
     let mut words = Vec::new();
     let mut filters = Filters::default();
     let mut rest = query.trim();
     while !rest.is_empty() {
         if let Some(after) = rest.strip_prefix('"') {
             let (phrase, tail) = after.split_once('"').unwrap_or((after, ""));
-            words.push(phrase.to_owned());
+            words.push(Said {
+                text: phrase.to_owned(),
+                quoted: true,
+            });
             rest = tail.trim_start();
             continue;
         }
-        // A path with spaces: `under:"library/my page.md"`.
-        if let Some(after) = rest.strip_prefix("under:\"") {
-            let (root, tail) = after.split_once('"').unwrap_or((after, ""));
-            if !root.is_empty() {
-                filters.under = Some(root.to_owned());
+        // A value with spaces stands in quotes: `under:"library/my page.md"`.
+        let in_quotes = QUOTABLE.iter().find_map(|key| {
+            let after = rest.strip_prefix(key)?.strip_prefix('"')?;
+            let (value, tail) = after.split_once('"').unwrap_or((after, ""));
+            Some((*key, value, tail))
+        });
+        let (token, tail) = match in_quotes {
+            Some((_, "", tail)) => {
+                rest = tail.trim_start();
+                continue;
             }
-            rest = tail.trim_start();
-            continue;
-        }
-        // Names with spaces: `project:"Photo Organiser"`, `tag:"big idea"`.
-        if let Some((filter, after)) = ["project", "tag"].iter().find_map(|filter| {
-            let after = rest.strip_prefix(filter)?.strip_prefix(":\"")?;
-            Some((*filter, after))
-        }) {
-            let (name, tail) = after.split_once('"').unwrap_or((after, ""));
-            let name = name.trim_start_matches('#').to_lowercase();
-            match filter {
-                _ if name.is_empty() => {}
-                "tag" => filters.tags.push(name),
-                _ => filters.project = Some(name),
+            Some((key, value, tail)) => (format!("{key}{value}"), tail),
+            None => {
+                let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+                (token.to_owned(), tail)
             }
-            rest = tail.trim_start();
-            continue;
-        }
-        let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+        };
         rest = tail.trim_start();
         let value = |prefix: &str| {
             token
@@ -154,7 +165,10 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
         } else if let Some(tag) = token.strip_prefix('#').filter(|t| !t.is_empty()) {
             filters.tags.push(tag.to_lowercase());
         } else {
-            words.push(token.to_owned());
+            words.push(Said {
+                text: token,
+                quoted: false,
+            });
         }
     }
     (words, filters)
@@ -213,7 +227,7 @@ pub(super) fn filter_sql(filters: &Filters, params: &mut Vec<Box<dyn ToSql>>) ->
             params.push(Box::new(kind.clone()));
             sql.push_str(&format!(" AND n.kind = ?{}", params.len()));
         }
-        None => sql.push_str(" AND n.kind NOT IN ('template', 'ai-action')"),
+        None => sql.push_str(" AND n.kind NOT IN ('template', 'ai-action', 'automation')"),
     }
     if let Some(day) = &filters.before {
         params.push(Box::new(day.clone()));
@@ -371,6 +385,16 @@ mod tests {
         let (words, filters) = parse_query("under:\"library/my page.md\" notes");
         assert_eq!(filters.under.as_deref(), Some("library/my page.md"));
         assert_eq!(words, ["notes"]);
+    }
+
+    #[test]
+    fn a_name_with_spaces_stands_in_quotes() {
+        let (words, filters) =
+            parse_query("tag:\"Field work\" #\"to read\" project:\"Old Kiln\" glaze");
+        assert_eq!(filters.tags, ["field work", "to read"]);
+        assert_eq!(filters.project.as_deref(), Some("old kiln"));
+        assert_eq!(words, ["glaze"]);
+        assert_eq!(parse_query("tag:\"\" glaze").1, Filters::default());
     }
 
     #[test]

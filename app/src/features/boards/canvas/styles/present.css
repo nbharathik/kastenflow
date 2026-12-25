@@ -8,12 +8,6 @@
   z-index: 55;
 }
 
-/* A pane contains its layout for its container queries, which would make
-   it the frame for the fixed board and clip it; not while it presents. */
-.kasten-pane:has(.kasten-board.is-presenting) {
-  container-type: normal;
-}
-
 .kasten-board.is-presenting .react-flow__handle,
 .kasten-board.is-presenting .react-flow__attribution {
   display: none;
