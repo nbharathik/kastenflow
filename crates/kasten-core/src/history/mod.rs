@@ -29,6 +29,7 @@ mod start;
 mod trail;
 mod untrash;
 mod waiting;
+mod walk;
 mod worktree;
 
 use std::cell::RefCell;
