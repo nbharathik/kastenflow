@@ -13,6 +13,7 @@ import type { HighlightColor } from "../../../lib/vault/source-types";
 import { Button, IconButton } from "../../../ui/Button";
 import { byKeyboard } from "../../../ui/last-input";
 import { useStayInside, type Anchor } from "../../../ui/stay-inside";
+import { Words } from "../../../ui/Words";
 import { ColorRow } from "../../annotations/ColorRow";
 import { useComment, useLeaving } from "../../annotations/comment-keeper";
 import { colorOfKey } from "../../annotations/highlight-keys";
@@ -133,7 +134,7 @@ export function HighlightPop({ target, anchor, bounds, onClose }: Props) {
           />
           <div className="kasten-hl-actions">
             <Button size="sm" tone="primary" className="kasten-hl-primary" disabled={busy} onClick={() => void card()}>
-              {mark.card ? "Open card" : busy ? "Making…" : "Make card"}
+              <Words room="Open card">{mark.card ? "Open card" : busy ? "Making…" : "Make card"}</Words>
             </Button>
             <IconButton size="sm" icon="copy" label="Copy text" onClick={() => copyWords(mark.text, "Copied the highlight")} />
             <IconButton size="sm" icon="link" label="Copy link" onClick={() => copyLink(target, mark.id)} />
