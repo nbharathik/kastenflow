@@ -254,6 +254,17 @@ fn join(blocks: &[&Block]) -> String {
         .join("\n")
 }
 
+/// Whether what is under a heading says who said the heading: one short line that is not marked as the quotation itself.
+fn is_source(title: &str, texts: &[&Block]) -> bool {
+    let [Block::Text(line)] = texts else {
+        return false;
+    };
+    let line = line.trim();
+    !line.contains('\n')
+        && !line.starts_with(['>', '"', '\u{201c}', '\u{2018}', '\u{ab}', '\u{201e}'])
+        && line.chars().count() < title.trim().chars().count()
+}
+
 pub(super) fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError> {
     let plain = title;
     let title = escape_inline(title, false);
@@ -341,6 +352,11 @@ pub(super) fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled
         {
             put("quote", escape_inline(&quote.title, false));
             put("caption", escape_inline(&by, false));
+        }
+        // An outline written from a deck has the quotation as the heading and who said it under it.
+        "quote" if texts.is_empty() || is_source(plain, &texts) => {
+            put("quote", title);
+            put("caption", join(&texts));
         }
         "quote" => {
             put(

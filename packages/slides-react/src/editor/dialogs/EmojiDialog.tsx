@@ -33,6 +33,13 @@ export function EmojiDialog({ session, ui, onClose }: DialogProps): JSX.Element 
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Enter in the search takes the first one found.
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement && search.trim() !== "" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      const first = categories[0]?.items[0];
+      if (first) pick(first.glyph);
+      return;
+    }
     if (!["ArrowRight", "ArrowLeft", "ArrowDown"].includes(event.key)) return;
     const field = root.current?.querySelector<HTMLInputElement>(".ks-em-search");
     const cells = [...(root.current?.querySelectorAll<HTMLElement>(".ks-em-cell") ?? [])];

@@ -21,7 +21,7 @@ describe("Keyboard shortcuts", () => {
     expect(rows).toHaveLength(withKeys.length + 1);
     expect(rows.filter((r) => r.textContent?.includes("Go to the bar at what is picked")).map((r) => r.querySelector("kbd")?.textContent)).toEqual(["Alt+F10"]);
     for (const command of withKeys) {
-      const row = rows.find((r) => r.querySelector(".ks-dg-keys-label")?.textContent === command.label && [...r.querySelectorAll("kbd")].map((k) => k.textContent).join("|") === command.keys?.map((k) => showCombo(k)).join("|"));
+      const row = rows.find((r) => r.querySelector(".ks-dg-keys-label")?.textContent === command.label && [...r.querySelectorAll("kbd")].map((k) => k.textContent).join("|") === command.keys?.filter((k) => !k.includes("≠") && !k.includes("–")).map((k) => showCombo(k)).join("|"));
       expect(row, `${command.id} (${command.label})`).toBeTruthy();
     }
   });

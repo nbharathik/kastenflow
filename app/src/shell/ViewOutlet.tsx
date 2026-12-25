@@ -6,7 +6,7 @@ import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { AgentsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SearchView, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { AgentsView, AutomationsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SearchView, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -143,6 +143,9 @@ function View({ place }: { place: Place }) {
       return <ReferencesView waiting={waiting} />;
     case "published":
       return <PublishedView waiting={waiting} />;
+    case "automations":
+      // One of them, when the path names its file.
+      return <AutomationsView waiting={waiting} path={place.path} />;
     case "agents":
       return <AgentsView waiting={waiting} />;
     case "reviews":

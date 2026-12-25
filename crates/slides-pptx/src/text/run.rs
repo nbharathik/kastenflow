@@ -9,7 +9,6 @@ use super::resolve::Style;
 use crate::color::Color;
 use crate::cx::{Cx, Link};
 use crate::fonts::{self, Face};
-use crate::numbers;
 use crate::units::{hundredths, thousandths};
 use crate::xml::Xml;
 
@@ -239,6 +238,17 @@ fn breaks(text: &str) -> Vec<&str> {
     parts
 }
 
+/// The words of a run that is not written as a field.
+pub fn shown(cx: &Cx, run: &Run) -> String {
+    match run.field.as_deref() {
+        Some(crate::numbers::FIELD) if !cx.master => cx.number.to_string(),
+        // The step label is the words of the page being written; without steps it keeps its own.
+        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
+        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
+        _ => run.t.clone(),
+    }
+}
+
 /// Writes one run: `a:r` for its text, `a:br` where it breaks a line, `a:fld`
 /// for a field. Returns the look of its words, for the paragraph mark.
 pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -> Props {
@@ -258,12 +268,9 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     } else {
         mark.clone()
     };
-    if let Some(fixed) = run.field.as_deref().and_then(numbers::fixed_type) {
-        let kind = if !cx.master && cx.shared.plain_numbers {
-            fixed
-        } else {
-            "slidenum"
-        };
+    let numbered = run.field.as_deref() == Some(crate::numbers::FIELD);
+    let plain = numbered && !cx.master && cx.shared.plain_numbers;
+    if numbered && !plain {
         let shown = if cx.master {
             run.t.clone()
         } else {
@@ -271,7 +278,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
         };
         x.open("a:fld")
             .attr("id", &cx.field_id())
-            .attr("type", kind);
+            .attr("type", "slidenum");
         mark.write(x, "a:rPr", None);
         x.text_element("a:t", &shown);
         x.close();
@@ -287,12 +294,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
         x.close();
         return mark;
     }
-    // The step label is the words of the page being written; without steps it keeps its own.
-    let shown = match run.field.as_deref() {
-        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
-        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
-        _ => run.t.clone(),
-    };
+    let shown = shown(cx, run);
     for (n, part) in breaks(&shown).into_iter().enumerate() {
         if n > 0 {
             x.open("a:br");

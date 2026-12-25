@@ -153,3 +153,22 @@ fn a_number_is_a_number_again_and_no_extra_box_where_the_pages_are_counted_other
     let own = merged.slides[2].elements.last();
     assert!(own.is_some_and(|e| slides_core::shows_field(e, "slideNumber")));
 }
+
+#[test]
+fn a_new_version_does_not_write_the_decks_footer_date_and_section_on_the_slides_a_second_time() {
+    for date in [
+        serde_json::json!({ "text": "1 May" }),
+        serde_json::json!({ "format": "yyyy" }),
+    ] {
+        let (mut deck, files) = decks::demo();
+        deck.present.header_footer =
+            serde_json::from_value(serde_json::json!({ "footer": "Review", "date": date }))
+                .unwrap_or_else(|e| panic!("{e}"));
+        deck.sections = vec![slides_core::Section {
+            title: "Part one".to_owned(),
+            starts_at: deck.slides[0].id.clone(),
+            extra: slides_core::Extra::new(),
+        }];
+        assert_ids_survive("with a footer", &deck, files);
+    }
+}

@@ -202,6 +202,25 @@ export function writeCells(data: Required<Pick<DataLike, "setData">>, texts: rea
   data.setData("text/plain", tsvOfRows(rowsOfTexts(texts)));
 }
 
+/** The most rows and columns a pasted table may have to be a table on the slide: past that its words could not be read there. */
+export const MOST_ON_SLIDE = { rows: 20, columns: 10 };
+
+/**
+ * The cells of a table that is all there is on the clipboard (a spreadsheet's, or one copied out of a page), for a new table on the slide.
+ * Null when there are words beside it, which would be lost, when it is a single row or column, or when it is too large for a slide.
+ */
+export function newTableFrom(contents: Pick<ClipContents, "html" | "text">): Text[][] | null {
+  if (!rowsOfHtml(contents.html)) return tableOfText(contents.text);
+  const { body } = new DOMParser().parseFromString(contents.html, "text/html");
+  body.querySelectorAll("style, script, template, noscript").forEach((node) => node.remove());
+  body.querySelector("table")?.remove();
+  if ((body.textContent ?? "").trim() !== "" || body.querySelector("img, table")) return null;
+  const cells = cellsFromContents(contents);
+  const columns = Math.max(0, ...(cells ?? []).map((row) => row.length));
+  if (!cells || cells.length < 2 || columns < 2 || cells.length > MOST_ON_SLIDE.rows || columns > MOST_ON_SLIDE.columns) return null;
+  return cells.map((row) => Array.from({ length: columns }, (_, at) => row[at] ?? textOfWords("")));
+}
+
 /** The cells a paste is made of: those Kasten copied, else a table in HTML, else rows of text. Null when the clipboard holds none of them. */
 export function cellsFromContents(contents: Pick<ClipContents, "html" | "text">): Text[][] | null {
   const own = textsOfHtml(contents.html);
@@ -210,4 +229,19 @@ export function cellsFromContents(contents: Pick<ClipContents, "html" | "text">)
   if (table && table.length > 0) return textsOfRows(table);
   const rows = rowsOfText(contents.text);
   return rows.length > 0 ? textsOfRows(rows) : null;
+}
+
+/**
+ * The cells of a text that is nothing but a table, as a spreadsheet copies it: two or more rows with tabs that all have the same number of
+ * cells, and a word in every column (lines of code set in with tabs have none in the first). Null for any other text.
+ */
+export function tableOfText(text: string): Text[][] | null {
+  const lines = text.replace(/[\r\n]+$/, "");
+  if (!lines.includes("\t")) return null;
+  const rows = parseDelimited(lines, "\t");
+  const width = rows[0]?.length ?? 0;
+  if (rows.length < 2 || width < 2 || width > MOST_ON_SLIDE.columns || rows.length > MOST_ON_SLIDE.rows) return null;
+  if (rows.some((row) => row.length !== width)) return null;
+  for (let col = 0; col < width; col++) if (rows.every((row) => row[col]?.trim() === "")) return null;
+  return textsOfRows(rows);
 }

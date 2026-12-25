@@ -2,62 +2,63 @@
 // title, the project it is in and when it last changed. Every row is the same
 // height, whatever the title, so the list never jumps.
 
-import type { KeyboardEvent } from "react";
+import { memo, useMemo } from "react";
 
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { openMenuHandlers } from "../../shell/open-menu";
-import { howFrom, useWorkspace } from "../workspace/store";
+import { Row } from "../../ui/Row";
+import { useDelayed } from "../../ui/useDelayed";
 import type { HomeItem, ItemType } from "./recent-items";
 import { ago, agoLong } from "./when";
 
 const KIND: Record<ItemType, string> = { page: "Page", card: "Card", board: "Whiteboard", deck: "Deck", diagram: "Diagram", capture: "Capture" };
 
-export function RecentRow({ item, project, tab, onFocus }: { item: HomeItem; project: string | null; tab: boolean; onFocus(): void }) {
+/** `two`: in the grid, what else there is to say stands under the title. */
+export const RecentRow = memo(function RecentRow({ item, project, two = false }: { item: HomeItem; project: string | null; two?: boolean }) {
   const kind = KIND[item.type];
-  const open = (event: KeyboardEvent<HTMLButtonElement>) => {
-    // Ctrl+Enter opens it in the pane to the right; Enter alone is the button's own click.
-    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
-    event.preventDefault();
-    useWorkspace.getState().openPath(item.path, "right");
-  };
-  return (
-    <li className="kasten-home-item" data-flip={item.path}>
-      <button
-        type="button"
-        className="kasten-home-row"
-        data-type={item.type}
-        data-row=""
-        tabIndex={tab ? 0 : -1}
-        // The whole title first: the row cuts a long one with an ellipsis, and the tooltip shows on keyboard focus too.
-        title={`${item.title}\n${kind}${project ? ` · ${project}` : ""} · ${agoLong(item.modified)}`}
-        onClick={(event) => useWorkspace.getState().openPath(item.path, howFrom(event))}
-        onKeyDown={open}
-        onFocus={onFocus}
-        {...openMenuHandlers(item.path)}
-      >
-        <span className="kasten-home-row-icon">
-          <IconOrEmoji icon={item.icon} />
-        </span>
-        <span className="kasten-home-row-title">{item.title}</span>
-        <span className="sr-only">{kind}</span>
-        <span className="kasten-home-row-meta">
-          <span className="kasten-home-row-project">{project}</span>
-          <span className="kasten-home-row-time">{ago(item.modified)}</span>
-        </span>
-      </button>
-    </li>
+  const time = (
+    <time key="time" title={`Changed ${agoLong(item.modified)}`}>
+      {ago(item.modified)}
+    </time>
   );
-}
-
-/** A row that holds its place while the vault is read. */
-export function SkeletonRow() {
-  return (
-    <li className="kasten-home-item" aria-hidden="true">
-      <span className="kasten-home-row is-skeleton">
-        <span className="kasten-home-bone is-icon" />
-        <span className="kasten-home-bone is-title" />
-        <span className="kasten-home-bone is-time" />
+  const mark = useMemo(
+    () => (
+      <span title={kind}>
+        <IconOrEmoji icon={item.icon} />
+        <span className="sr-only">{kind}</span>
       </span>
-    </li>
+    ),
+    [item.icon, kind],
+  );
+  if (two) {
+    return (
+      <Row
+        id={item.path}
+        title={item.title}
+        mark={mark}
+        detail={
+          <>
+            {project && `${project} · `}
+            {time}
+          </>
+        }
+      />
+    );
+  }
+  return <Row id={item.path} title={item.title} mark={mark} facts={[...(project ? [<span key="project">{project}</span>] : []), time]} />;
+});
+
+/** Rows that hold their places while the vault is read. They show only once that takes a moment (recent.css). */
+export function SkeletonRows({ rows }: { rows: number }) {
+  const late = useDelayed(true);
+  return (
+    <div className="kasten-home-waiting" data-late={late} role="status" aria-busy="true" aria-label="Reading the vault">
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="kasten-home-row is-skeleton" aria-hidden="true">
+          <span className="kasten-home-bone is-icon" />
+          <span className="kasten-home-bone is-title" />
+          <span className="kasten-home-bone is-time" />
+        </span>
+      ))}
+    </div>
   );
 }

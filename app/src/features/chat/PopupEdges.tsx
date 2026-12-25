@@ -1,9 +1,10 @@
 // The edges of the pop-up chat that set its size: the two that are free of
 // the window's corner, and the corner between them. Each is a splitter: drag
 // it, or focus it and use the arrow keys (with Shift for bigger steps). A
-// double-click goes back to the usual size.
+// double-click goes back to the usual size, and Escape during a drag to the
+// size before it.
 
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 
 import { BIG_STEP, STEP } from "../../ui/ResizeHandle";
 import { limitsIn, POPUP, resized, type PopupPlace } from "./popup-place";
@@ -23,9 +24,14 @@ function PopupEdge({ edge, popup }: { edge: Edge; popup: Popup }) {
     // The side that is not being moved keeps the size the person gave it.
     return { corner: place.corner, width: edge === "height" ? place.width : next.width, height: edge === "width" ? place.height : next.height };
   };
+  /** What stops listening for Escape. */
+  const quiet = useRef(() => {});
+  // The chat may go away under the pointer.
+  useEffect(() => () => quiet.current(), []);
   const end = () => {
     const done = drag.current;
     drag.current = null;
+    quiet.current();
     document.body.classList.remove("kasten-resizing");
     if (done) popup.keep(done.last);
   };
@@ -54,7 +60,17 @@ function PopupEdge({ edge, popup }: { edge: Edge; popup: Popup }) {
         event.preventDefault();
         event.currentTarget.setPointerCapture?.(event.pointerId);
         document.body.classList.add("kasten-resizing");
-        drag.current = { x: event.clientX, y: event.clientY, from: now, last: place };
+        const start = { x: event.clientX, y: event.clientY, from: now, last: place };
+        drag.current = start;
+        const onKey = (key: globalThis.KeyboardEvent) => {
+          if (key.key !== "Escape") return;
+          key.preventDefault();
+          key.stopPropagation();
+          start.last = place;
+          end();
+        };
+        window.addEventListener("keydown", onKey, true);
+        quiet.current = () => window.removeEventListener("keydown", onKey, true);
       }}
       onPointerMove={(event) => {
         const start = drag.current;

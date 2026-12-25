@@ -48,6 +48,15 @@ describe("Enter", () => {
     expect(press(key("a"), "- one|")).toBeNull();
   });
 
+  it("makes the first line of an empty list its first item", () => {
+    const typed = (value: string, list: "bullet" | "number" | null) => bodyLineEdit(key("Enter"), value, value.length, value.length, list)?.value ?? null;
+    expect(typed("One", "bullet")).toBe("- One\n- ");
+    expect(typed("One", "number")).toBe("1. One\n2. ");
+    // Not where the layout makes no list, not over what is more than words, and not once there are other lines.
+    for (const [value, list] of [["One", null], ["", "bullet"], ["# One", "bullet"], ["$x$", "bullet"], ["One\nTwo", "bullet"]] as const) expect(typed(value, list)).toBeNull();
+    expect(bodyLineEdit(key("Enter"), "One", 1, 1, "bullet")).toBeNull();
+  });
+
   it("leaves a dash with no space after it alone", () => {
     expect(press(key("Enter"), "-word|")).toBeNull();
     expect(press(key("Enter"), "-|")).toBeNull();

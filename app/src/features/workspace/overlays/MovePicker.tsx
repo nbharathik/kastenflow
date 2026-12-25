@@ -33,8 +33,10 @@ export function MovePicker({ path }: { path: string }) {
 
   const pick = (place: Place) => {
     if (place.here) return;
+    const { movingBy } = useShell.getState();
     close();
-    void goTo(path, place.go);
+    if (movingBy) movingBy(place.go);
+    else void goTo(path, place.go);
   };
 
   return (

@@ -77,6 +77,7 @@ impl Canvas {
             C::Remove { ids }
             | C::Color { ids, .. }
             | C::Fit { ids }
+            | C::Stack { ids, .. }
             | C::Lock { ids, locked: false }
             | C::Align { ids, .. }
             | C::Distribute { ids, .. }

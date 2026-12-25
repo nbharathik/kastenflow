@@ -160,9 +160,9 @@ export const arrowRules = [
 /** Typing `]]` after `[[Title` makes the link, as when picked from the menu. */
 export const wikiLinkInputRule = $inputRule(
   () =>
-    new InputRule(/\[\[([^[\]\n\ufffc]+)\]\]$/, (state, match, start, end) => {
+    new InputRule(/(!?)\[\[([^[\]\n\ufffc]+)\]\]$/, (state, match, start, end) => {
       const type = state.schema.nodes.wiki_link;
       if (!type || inCode(state, start)) return null;
-      return state.tr.replaceWith(start, end, type.create({ value: match[1]!, embed: false }));
+      return state.tr.replaceWith(start, end, type.create({ value: match[2]!, embed: match[1] === "!" }));
     }),
 );

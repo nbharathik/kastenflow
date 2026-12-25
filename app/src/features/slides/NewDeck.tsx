@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { Segmented } from "../../ui/Segmented";
+import { Words } from "../../ui/Words";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { hasLook } from "./brand-host";
@@ -158,7 +159,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
             </label>
           )}
           <Button type="submit" tone="primary" size="lg" disabled={busy} className="ml-auto">
-            {busy ? "Creating…" : "Create"}
+            <Words room="Creating…">{busy ? "Creating…" : "Create"}</Words>
           </Button>
         </form>
       )}

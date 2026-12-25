@@ -16,6 +16,22 @@ pub struct Hit {
     pub score: u32,
 }
 
+/// Something on a board or in a diagram whose words match.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThingHit {
+    /// The board or the diagram.
+    pub path: String,
+    pub title: String,
+    /// `board` or `diagram`.
+    pub kind: String,
+    /// The id of the thing on it; none when the file's own title matches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
+    /// The words around the match.
+    pub snippet: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Backlink {

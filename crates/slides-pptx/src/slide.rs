@@ -1,7 +1,7 @@
 //! A slide part: the background, then the elements in stacking order.
 
 use slides_core::resolve::Rect;
-use slides_core::{Background, Slide};
+use slides_core::{Background, Deck, Element, Slide, shows_field};
 
 use crate::backing::Behind;
 use crate::cx::Cx;
@@ -52,6 +52,22 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.open("a:effectLst").close();
     x.close();
     x.close();
+}
+
+/// The theme's slide number, for a slide that has to say its own.
+fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
+    let bare = deck
+        .theme
+        .layout(&slide.layout)
+        .is_some_and(|layout| layout.hide_master);
+    if bare || !deck.present.slide_numbers {
+        return Vec::new();
+    }
+    let numbers = deck.theme.master.iter();
+    numbers
+        .filter(|element| shows_field(element, crate::numbers::FIELD))
+        .cloned()
+        .collect()
 }
 
 /// The title a slide keeps without drawing it, as PowerPoint hides one: a title that is there for
@@ -125,18 +141,18 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     let mut footer = slides_core::section_elements(cx.deck, slide);
     footer.extend(slides_core::footer_elements(cx.deck, slide));
     if cx.shared.plain_numbers {
-        footer.extend(crate::numbers::of_master(cx.deck, slide));
+        footer.extend(number_elements(cx.deck, slide));
     }
     if !footer.is_empty() {
         cx.ids.assign(&footer);
+        cx.theme_drawn = true;
         write_all(&mut x, cx, &footer, &Env::default());
+        cx.theme_drawn = false;
     }
     write_unseen_title(&mut x, cx, slide);
     x.close();
     if let Some(tags) = &cx.tags {
-        x.open("p:custDataLst");
-        x.leaf("p:tags", &[("r:id", tags)]);
-        x.close();
+        crate::markers::write_link(&mut x, tags);
     }
     x.close();
     x.open("p:clrMapOvr");

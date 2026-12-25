@@ -154,15 +154,16 @@ pub fn restore_version(
     })
 }
 
-/// Names a file as it stands ("Before the committee"): a new history entry that
-/// changes nothing in it. Returns the entry's id.
+/// Names a file as it stands ("Before the committee"), or as it was at `rev`: a new
+/// history entry that changes nothing in it. Returns the entry's id.
 #[tauri::command(async)]
 pub fn name_version(
     state: State<'_, OpenVault>,
     path: String,
     label: String,
+    rev: Option<String>,
 ) -> Result<String, String> {
-    state.run(|k| k.name_version(&Actor::Human, &path, &label, Instant::now()))
+    state.run(|k| k.name_version(&Actor::Human, &path, &label, rev.as_deref(), Instant::now()))
 }
 
 /// Every version of the file that was given a name, newest first, however long ago.

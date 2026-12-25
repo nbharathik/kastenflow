@@ -305,18 +305,16 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
             .unwrap_or_else(|| "blank".to_owned());
         slides.push(slides_core::Slide::new(imp.id(SLIDE), layout));
     }
-    let has_number = |e: &slides_core::Element| slides_core::shows_field(e, crate::numbers::NUMBER);
-    if let Some((_, number)) = imp.number.take()
-        && !theme.master.iter().any(has_number)
-    {
-        theme.master.extend(number);
-    }
     if let Some(first) = slides.first_mut()
         && first.backup
     {
         first.backup = false;
         first.hidden = true;
     }
+
+    // The theme's number, where each slide had to say its own, is one thing the theme draws.
+    let numbers = crate::numbers::of_theme(std::mem::take(&mut imp.theme_numbers));
+    theme.master.extend(numbers);
 
     let numbers = presentation::numbers(&pres.slides);
     let mut sections = Vec::new();

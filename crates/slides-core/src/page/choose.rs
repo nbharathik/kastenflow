@@ -6,7 +6,7 @@ use super::beside::fills;
 use super::form::after_lead;
 use super::{Block, Form, Sizes, contents, make, text_paragraphs};
 use crate::arrange::{Before as Earlier, Pick, Piece, few_points, pick_after, repeats};
-use crate::model::{Element, Size, Theme};
+use crate::model::{Element, Layout, Size, Theme};
 use crate::parts::{self, Points};
 use crate::resolve::Rect;
 
@@ -193,28 +193,57 @@ fn suited(
     out
 }
 
-/// The layout and the form of a slide called `title` that shows `blocks`, after the
-/// slides that `earlier` tells of. Nothing to show, or only the title again, is a section.
-pub fn choose(
-    theme: &Theme,
+/// The layout of the theme that does what our own `name` does: that one, or in a theme that came from somewhere else (a
+/// PowerPoint file) the first with a title and the slot `name` is for, else with a title, else the first there is.
+fn standing_in<'t>(theme: &'t Theme, name: &'t str) -> &'t str {
+    if theme.layout(name).is_some() {
+        return name;
+    }
+    let with = |fits: &dyn Fn(&Layout) -> bool| {
+        theme
+            .layouts
+            .iter()
+            .find(|l| l.placeholder("title").is_some() && fits(l))
+    };
+    let meant = if name == "section" {
+        with(&|l| l.name.starts_with("section"))
+    } else {
+        with(&|l| l.placeholder("body").is_some())
+    };
+    meant
+        .or_else(|| with(&|l| l.placeholders.len() == 1))
+        .or_else(|| with(&|_| true))
+        .or_else(|| theme.layouts.first())
+        .map_or(name, |l| l.name.as_str())
+}
+
+/// The layout and the form of a slide called `title` that shows `blocks`, after the slides
+/// that `earlier` tells of. Nothing to show, or only the title again, is a section.
+pub fn choose<'t>(
+    theme: &'t Theme,
     size: &Size,
     title: &str,
     blocks: &[Block],
     earlier: &Earlier,
     sizes: &Sizes,
-) -> (&'static str, Option<Form>) {
+) -> (&'t str, Option<Form>) {
     if blocks.iter().all(|b| matches!(b, Block::Rule)) || only_repeats(title, blocks) {
-        return ("section", None);
+        return (standing_in(theme, "section"), None);
     }
     let blocks = shown(title, blocks);
+    let words = standing_in(theme, "title-body");
     suited(title, blocks, earlier, sizes, theme)
         .into_iter()
+        .map(|(layout, form)| match layout {
+            "title-body" => (words, form),
+            _ => (layout, form),
+        })
         .filter(|(layout, _)| theme.layout(layout).is_some())
         .find(|(layout, form)| {
             let room = Room::of(theme, size, layout, *form);
             make(theme, *form, blocks, room.area, room.places, sizes).is_some()
         })
-        .map_or(("title-body", Some(Form::Text)), |(layout, form)| {
+        .map_or((words, Some(Form::Text)), |(layout, form)| {
             (layout, Some(form))
         })
 }

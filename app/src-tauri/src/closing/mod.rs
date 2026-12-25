@@ -101,7 +101,7 @@ fn carry_out(app: &AppHandle, then: Then) {
     }
     match then {
         Then::Hide => {
-            if let Some(window) = app.get_webview_window(MAIN) {
+            if let Some(window) = app.get_window(MAIN) {
                 let _ = window.hide();
             }
             if !cfg!(target_os = "macos") {

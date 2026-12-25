@@ -67,7 +67,7 @@ export function Resizer({ id, minWidth = 80, minHeight = 40, widthOnly = false }
       maxHeight={widthOnly ? minHeight : undefined}
       handleClassName="kasten-resize-handle"
       lineClassName="kasten-resize-line"
-      onResizeStart={() => board.store.setState({ moving: true, menu: null })}
+      onResizeStart={() => board.resizeStart(id)}
       onResizeEnd={(_, box) => board.resizeEnd(id, box)}
     />
   );

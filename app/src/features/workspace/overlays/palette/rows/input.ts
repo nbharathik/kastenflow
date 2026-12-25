@@ -2,7 +2,7 @@
 // the stores; the functions beside it make the groups and read nothing else
 // but the commands that are there and the person's keys.
 
-import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta, SlidesFound, SourceInfo, TaskRow } from "../../../../../lib/vault/types";
+import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta, SlidesFound, SourceInfo, TaskRow, ThingHit } from "../../../../../lib/vault/types";
 import type { FoundNotes } from "../../../../../lib/vault/search-types";
 import type { MeaningApi, NearNote } from "../../../../meaning/client";
 import type { PaletteGroup } from "../types";
@@ -33,6 +33,8 @@ export interface PaletteInput {
   foundFor: string;
   /** The slides that hold the words; null until they are found. */
   slides?: SlidesFound | null;
+  /** The things on whiteboards and in diagrams whose words match. */
+  things?: readonly ThingHit[];
   /** The words picked in the page as the box opened. */
   picked: string | null;
   /** The path of what is open in front: a page, whiteboard, deck or diagram. */

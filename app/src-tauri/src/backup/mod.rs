@@ -77,7 +77,7 @@ fn changed(app: &AppHandle, latest: &Latest) {
     if !paths.is_empty() {
         crate::page_window::tell(app, "vault-changed", &paths);
     }
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(app, "vault-committed", kasten_core::Tick::default());
 }
 
 /// Sets the folder backup files go to for the open vault, on this
@@ -130,7 +130,7 @@ pub async fn backup_file_now(
             .map_err(|e| e.to_string())
     })
     .await;
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     written
 }
 

@@ -21,15 +21,16 @@ import { slotUnder } from "../gallery/pictures.ts";
 import { insertComposite, shownSlide } from "../insert-composite.ts";
 import { slotToFill } from "../placement.ts";
 import type { EditorSession } from "../session/session.ts";
+import { insertTable } from "../table/new-table.ts";
 import { type ClipContents, picturesOfHtml, wordsOfHtml } from "./format.ts";
 import { codeOf, insertCode } from "./paste-code.ts";
 import { hasHeadings, slidesOf } from "./paste-slides.ts";
-import { insertTable, tableOf } from "./paste-table.ts";
+import { tableOf } from "./paste-table.ts";
 import { offerOwnLook } from "./look-offer.ts";
 import { pasteWords } from "./paste-words.ts";
 import { placeFor } from "./place.ts";
 import { cellsFromContents } from "./table.ts";
-import { MOST_TEXT } from "./too-long.ts";
+import { MOST_TEXT, tooLong } from "./too-long.ts";
 
 export interface PasteOptions {
   /** Keep the place the blocks were copied from (Paste in place), instead of stepping from it. */
@@ -80,15 +81,17 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
     await putBlocks(session, contents.blocks, at);
     return;
   }
-  // A spreadsheet puts a picture of its cells on the clipboard beside them: the cells are what was copied.
-  const table = options.inPlace ? null : tableOf(contents);
-  if (table) {
-    insertTable(session, table, { at: besideSlots(session, at) });
+  // Before the pictures: a spreadsheet puts a picture of the cells on the clipboard too.
+  const cells = options.inPlace ? null : tableOf(contents);
+  if (cells) {
+    if (!tooLong(session, contents.text)) insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at: besideSlots(session, at) });
     return;
   }
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);
   if (pictures.length > 0) {
-    await insertImageFiles(context, pictures, { source: "pasted", ...(at ? { at } : {}) });
+    // An empty place for a picture takes it wherever the pointer happens to be: a paste is not aimed as a drop is.
+    const waits = slotToFill(shownSlide(session), "picture")?.type === "image";
+    await insertImageFiles(context, pictures, { source: "pasted", ...(at && !waits ? { at } : {}) });
     return;
   }
   const words = contents.text.trim() || wordsOfHtml(contents.html);

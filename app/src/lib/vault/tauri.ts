@@ -4,10 +4,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import { tauriAutomations } from "./automations-tauri";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
@@ -42,6 +44,7 @@ import type {
   BoardChange,
   BoardInfo,
   BoardMoved,
+  BoardTemplate,
   BoardView,
   ChangedFile,
   CommitInfo,
@@ -54,6 +57,7 @@ import type {
   Digest,
   Highlight,
   Hit,
+  ThingHit,
   LibraryLayout,
   BrandKitFile,
   BrandKitSaved,
@@ -77,6 +81,7 @@ import type {
   Saved,
   TaskSet,
   SessionInfo,
+  SettledPart,
   SourceHighlights,
   SourceInfo,
   SourceNotes,
@@ -84,6 +89,7 @@ import type {
   FetchedSource,
   TagSchema,
   TaskRow,
+  TasksChanged,
   Trashed,
   Undone,
   VaultClient,
@@ -98,11 +104,11 @@ import type {
 /** The runtime's events (app/src-tauri/src/runtime.rs). */
 function watchVault(events: VaultEvents): () => void {
   const stops: Promise<UnlistenFn>[] = [
-    listen<string[]>("vault-changed", (e) => events.changed(e.payload)),
-    listen("vault-committed", () => events.committed()),
-    listen<string>("vault-error", (e) => events.error(e.payload)),
-    listen<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
-    listen("vault-rescanned", () => events.rescanned?.()),
+    listenHere<string[]>("vault-changed", (e) => events.changed(e.payload)),
+    listenHere("vault-committed", () => events.committed()),
+    listenHere<string>("vault-error", (e) => events.error(e.payload)),
+    listenHere<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
+    listenHere("vault-rescanned", () => events.rescanned?.()),
   ];
   return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
 }
@@ -122,6 +128,7 @@ export function tauriVault(label: string): VaultClient {
     read: (path) => invoke<NoteFile>("read_note", { path }),
     create: ({ tags, props, body, ...note }: NewNote) => invoke<NoteFile>("create_note", { new: note, body: body ?? null, tags: tags ?? [], props: props ?? {} }),
     setTask: (path, line, done, baseHash) => invoke<TaskSet>("set_note_task", { path, line, done, baseHash }),
+    changeTasks: (todos, pages) => invoke<TasksChanged>("change_tasks", { todos, pages }),
     saveBody: (path, body, baseHash) => invoke<Saved>("save_note_body", { path, body, baseHash }),
     setMeta: (path, key, value, baseHash) => invoke<NoteFile>("set_note_meta", { path, key, value, baseHash: baseHash ?? null }),
     rename: (path, title, baseHash) => invoke<Renamed>("rename_note", { path, title, baseHash: baseHash ?? null }),
@@ -136,6 +143,7 @@ export function tauriVault(label: string): VaultClient {
     journal: (date, project) => invoke<NoteFile>("journal_day", project ? { date, project } : { date }),
     applyTemplate: (path, template, date) => invoke<NoteFile>("apply_template", { path, template, date }),
     search: (query, limit) => invoke<Hit[]>("search_notes", { query, limit }),
+    searchThings: (query, limit) => invoke<ThingHit[]>("search_things", { query, limit }),
     backlinks: (path) => invoke<Backlink[]>("note_backlinks", { path }),
     listTrash: () => invoke<Trashed[]>("list_trash"),
     readTrashed: (trashed) => invoke<string>("read_trashed", { trashed }),
@@ -152,7 +160,7 @@ export function tauriVault(label: string): VaultClient {
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
-    nameVersion: (path, label) => invoke<string>("name_version", { path, label }),
+    nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
     namedVersions: (path) => invoke<CommitInfo[]>("named_versions", { path }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
@@ -213,6 +221,9 @@ export function tauriVault(label: string): VaultClient {
     renameBoard: (path, title) => invoke<BoardMoved>("rename_board", { path, title }),
     moveBoard: (path, project) => invoke<BoardMoved>("move_board", { path, project }),
     duplicateBoard: (path) => invoke<string>("duplicate_board", { path }),
+    boardTemplates: () => invoke<BoardTemplate[]>("board_templates"),
+    createBoardFrom: (title, project, template) => invoke<string>("create_board_from", { title, project, template }),
+    saveBoardTemplate: (path, title) => invoke<string>("save_board_template", { path, title }),
     createBoard: (title, project) => invoke<string>("create_board", { title, project }),
     addToBoard: (board, notes, layout, positions) => invoke<BoardAdded>("add_to_board", { board, notes, layout, positions }),
     addSticky: (board, text, at) => invoke<string>("add_sticky", { board, text, at }),
@@ -245,6 +256,7 @@ export function tauriVault(label: string): VaultClient {
     proposals: () => invoke<Proposal[]>("list_proposals"),
     acceptProposal: (id) => invoke<unknown>("accept_proposal", { id }),
     acceptProposalHunks: (id, body) => invoke<unknown>("accept_proposal_hunks", { id, body }),
+    settleProposalPart: (id, part) => invoke<SettledPart>("settle_proposal_part", { id, part }),
     rejectProposal: (id) => invoke<void>("reject_proposal", { id }),
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
@@ -283,6 +295,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...tauriAutomations,
     ...tauriRescue,
     ...tauriSearch,
     ...tauriAgentModes,

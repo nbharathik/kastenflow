@@ -1,6 +1,7 @@
 import type { Slide } from "@kasten-slides/wasm";
 import { type ClipboardEvent, type JSX, type KeyboardEvent, memo, useLayoutEffect, useMemo, useRef } from "react";
 
+import { placeholderOf } from "../../theme/index.ts";
 import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { undoKey } from "../filmstrip/keys.ts";
@@ -102,7 +103,7 @@ export const OutlineRow = memo(function OutlineRow({ session, api, slide, index,
       api.addAfter(id);
       return;
     }
-    const edit = bodyLineEdit(event, field.value, field.selectionStart, field.selectionEnd);
+    const edit = bodyLineEdit(event, field.value, field.selectionStart, field.selectionEnd, body ? placeholderOf(session.state.deck.theme, slide.layout, body)?.list : null);
     if (!edit) return;
     event.preventDefault();
     caret.current = { start: edit.start, end: edit.end };

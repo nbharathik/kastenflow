@@ -12,7 +12,7 @@ use slides_core::{Deck, Element, Section, Slide};
 
 use super::adapt::{Frame, adapt_slide};
 use crate::markers;
-use elements::{Cx, merge_lists, re_anchor};
+use elements::{Cx, is_drawn, merge_lists, re_anchor};
 
 /// A merge, and what it did that a person may want to know.
 #[derive(Clone, Debug, PartialEq)]
@@ -100,8 +100,27 @@ fn match_slides(existing: &Deck, incoming: &[Slide]) -> Vec<Option<usize>> {
     found
 }
 
+/// What the deck itself draws on a slide and a file has as boxes of each slide: the footer, the date and the name of the section.
+fn drawn_by_deck(deck: &Deck, slide: &Slide) -> Vec<Element> {
+    let mut drawn = slides_core::section_elements(deck, slide);
+    drawn.extend(slides_core::footer_elements(deck, slide));
+    drawn
+}
+
 /// A slide of the file that is a slide of the deck: the file's content, the deck's identity.
-fn merge_slide(old: &Slide, expanded: &Slide, mut new: Slide, ids: &mut IdGen) -> Slide {
+fn merge_slide(
+    old: &Slide,
+    expanded: &Slide,
+    mut new: Slide,
+    drawn: &[Element],
+    ids: &mut IdGen,
+) -> Slide {
+    // The deck goes on drawing these, so a box of the slide would show them twice. They come last in a file.
+    for own in drawn {
+        if let Some(at) = new.elements.iter().rposition(|e| is_drawn(own, e)) {
+            new.elements.remove(at);
+        }
+    }
     let mut cx = Cx {
         ids,
         taken: HashSet::new(),
@@ -184,6 +203,7 @@ pub fn merge_with_report(existing: &Deck, incoming: Deck) -> Merged {
                     &existing.slides[*j],
                     &expanded.slides[*j],
                     adapted,
+                    &drawn_by_deck(existing, &existing.slides[*j]),
                     &mut ids,
                 );
                 now_called.insert(was, merged.id.clone());

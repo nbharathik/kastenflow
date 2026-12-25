@@ -10,6 +10,7 @@ mod pick;
 mod words;
 
 pub use few::{Before, few_points, over, spread, statement};
+pub(crate) use held::is_empty_slot;
 pub use looks::{Idea, Look, arrange, ideas, ideas_of};
 pub use pick::{Pick, Piece, as_lead, halves, pick, pick_after};
 pub use words::{

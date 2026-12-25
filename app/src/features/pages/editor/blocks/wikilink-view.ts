@@ -276,7 +276,8 @@ class WikiLinkView implements NodeView {
     const value = String(this.node.attrs.value);
     const embed = Boolean(this.node.attrs.embed);
     const kind = this.kind(value, embed);
-    undrawDay(this.dom);
+    // Only after a day: a mention that shows the same as before is not drawn again, and would be left without its role and name.
+    if (this.dom.classList.contains("is-day")) undrawDay(this.dom);
     // Whatever drew the link before goes away when it now shows another way.
     if (kind !== "board" && this.board) {
       this.board.destroy();
@@ -338,6 +339,7 @@ class WikiLinkView implements NodeView {
     const target = parseWikiTarget(value);
     const day = this.day();
     if (day) {
+      this.shown = null;
       this.dom.dataset.wikiLink = value;
       return drawDay(this.dom, day, target.alias);
     }
@@ -354,15 +356,17 @@ class WikiLinkView implements NodeView {
     const tip = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
     // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
-    const now = JSON.stringify([className, tip, value, glyph, label]);
+    const path = file?.path ?? page?.path ?? "";
+    const role = this.tickable ? "checkbox" : "link";
+    const now = JSON.stringify([className, tip, value, glyph, label, path, role]);
     if (now === this.shown) return;
     this.shown = now;
     this.dom.className = className;
     this.dom.title = tip;
     this.dom.dataset.wikiLink = value;
-      // Where it goes, for the open button that shows on it (shell/open-button).
-      this.dom.dataset.linkPath = file?.path ?? page?.path ?? "";
-      this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
+    // Where it goes, for the open button that shows on it (shell/open-button).
+    this.dom.dataset.linkPath = path;
+    this.dom.setAttribute("role", role);
     this.dom.setAttribute("aria-label", label);
     const icon = withGlyph(el("span", "kasten-mention-icon"), glyph, block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });

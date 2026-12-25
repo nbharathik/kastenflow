@@ -2,7 +2,7 @@
 // occupies, and the slide it came from. The system clipboard is written and read by `clipboard/` (the copy, cut and paste events,
 // and the menus); this is what a copy holds and what a paste does to the slide: one operation, so one step of undo.
 
-import type { Element, Paragraph } from "@kasten-slides/wasm";
+import type { Element, Paragraph, Theme } from "@kasten-slides/wasm";
 
 import { type ElementsClip, legacy, newStamp } from "../clipboard/format.ts";
 import { lookForElements, styledElements } from "../clipboard/own-look.ts";
@@ -24,11 +24,17 @@ const LOOSE: ReadonlySet<string> = new Set(["text", "shape", "line", "connector"
 const WIDEST = 640;
 const MARGIN = 40;
 
-/** A text box's size for these lines of words: wide, and as tall as the lines are likely to run. */
-function sizeFor(lines: readonly string[], room: { w: number; h: number }): { w: number; h: number } {
+/** Slide units to a point. */
+const UNITS = 96 / 72;
+
+/** A text box's size for these lines of words in the theme's type: wide, and as tall as the lines are likely to run. */
+function sizeFor(lines: readonly string[], room: { w: number; h: number }, theme: Theme): { w: number; h: number } {
   const w = Math.min(WIDEST, Math.max(room.w - 2 * MARGIN, 80));
-  const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * 13) / w)), 0);
-  return { w, h: Math.min(Math.max(rows * 36 + 16, 60), Math.max(room.h - 2 * MARGIN, 60)) };
+  const { size = 20, lineSpacing, spaceBefore, spaceAfter } = theme.textStyles.body ?? {};
+  // A letter is a little under half as wide as the type is tall, and a line a quarter taller than it.
+  const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * size * UNITS * 0.48) / w)), 0);
+  const h = rows * size * UNITS * 1.25 * (lineSpacing ?? 1) + lines.length * ((spaceBefore ?? 0) + (spaceAfter ?? 0)) * UNITS + 16;
+  return { w, h: Math.min(Math.max(Math.ceil(h), 60), Math.max(room.h - 2 * MARGIN, 60)) };
 }
 
 export class Clipboard {
@@ -98,7 +104,7 @@ export class Clipboard {
   pasteText(words: string, at?: { x: number; y: number }, paragraphs?: readonly Paragraph[] | null): string[] {
     const lines = words.replace(/\r\n?/g, "\n").split("\n");
     const room = this.s.deck.size;
-    const size = sizeFor(lines, room);
+    const size = sizeFor(lines, room, this.s.deck.theme);
     const box = at ? clickBox(at, size) : freeBox(this.s, size);
     const kept: Box = { ...box, x: Math.min(Math.max(box.x, 0), Math.max(room.w - box.w, 0)), y: Math.min(Math.max(box.y, 0), Math.max(room.h - box.h, 0)) };
     const text = { paragraphs: paragraphs ?? lines.map((line) => ({ runs: [{ t: line }] })), fit: "resize" as const };

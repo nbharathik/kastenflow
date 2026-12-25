@@ -225,36 +225,6 @@ fn transition(root: &Node) -> Option<Transition> {
     })
 }
 
-/// The shapes of a slide without the theme's number, which an export writes on every slide when the pages of the file are
-/// numbered otherwise. The first is kept for the theme.
-fn without_number(imp: &mut Importer, env: &Env, part: &PartCx, tree: &Node) -> Node {
-    let mut kept = tree.clone();
-    let mut found = Vec::new();
-    kept.children.retain(|child| {
-        let DomChild::Node(shape) = child else {
-            return true;
-        };
-        let Some(words) = crate::numbers::around_master_number(shape) else {
-            return true;
-        };
-        let is_first = imp.number.is_none() && found.is_empty();
-        let known = imp.number.as_ref().map(|(w, _)| w);
-        let is_theirs = is_first
-            || known.is_some_and(|w| *w == words)
-            || found.iter().any(|(w, _): &(String, Node)| *w == words);
-        if is_first {
-            found.push((words, shape.clone()));
-        }
-        !is_theirs
-    });
-    if let Some((words, shape)) = found.pop() {
-        let mut elements = convert_shapes(imp, env, part, &[shape]);
-        lock(&mut elements);
-        imp.number = Some((words, elements));
-    }
-    kept
-}
-
 /// Whether `shape` is a title that is there to be read out and not shown.
 pub(super) fn is_unseen_title(shape: &Node) -> bool {
     let title = shape
@@ -349,9 +319,8 @@ pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers
         );
     }
     if let Some(tree) = root.at(&["p:cSld", "p:spTree"]) {
-        let tree = without_number(imp, env, &pcx, tree);
         let mut cx = Cx::new(imp, env, &pcx);
-        slide.access = unseen_title(&tree).map(|title| SlideAccess {
+        slide.access = unseen_title(tree).map(|title| SlideAccess {
             title: Some(title),
             reading_order: Vec::new(),
             extra: slides_core::Extra::new(),

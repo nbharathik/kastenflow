@@ -139,7 +139,7 @@ fn too_large() -> Value {
     json!({ "type": "toolarge" })
 }
 
-pub(crate) fn rect_of(window: &WebviewWindow) -> Option<Rect> {
+pub(crate) fn rect_of(window: &Window) -> Option<Rect> {
     let at = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     Some(Rect {
@@ -177,7 +177,7 @@ fn place(app: &AppHandle, window: &WebviewWindow) {
         })
         .collect();
     let (Some(main), Some(size)) = (
-        app.get_webview_window(MAIN).as_ref().and_then(rect_of),
+        app.get_window(MAIN).as_ref().and_then(rect_of),
         window.outer_size().ok(),
     ) else {
         let _ = window.center();

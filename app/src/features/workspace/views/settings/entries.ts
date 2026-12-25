@@ -123,7 +123,7 @@ export const ENTRIES: SettingEntry[] = [
       "tools strip left edge canvas hide",
     ],
     ["minimap", "Show the minimap", "A small map of the board in a corner, for large boards. M turns it on and off on a board.", "overview map corner large"],
-    ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. The + menu on a board sets it too.", "card sticky note create empty"],
+    ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. More, on a board, sets it too.", "card sticky note create empty"],
   ]),
   ...make("ai", [
     ["providers", "Providers", "What answers your chats: Anthropic, OpenAI, OpenRouter, a server on this computer such as Ollama, or your ChatGPT plan, each with the model new chats start with. Keys are kept in this computer's keychain.", "anthropic claude openai gpt openrouter api key model vllm ollama lm studio local server compatible address base url add ai service test remove", { jump: true }],
@@ -325,6 +325,9 @@ export const ENTRIES: SettingEntry[] = [
     ["keepRunning", "Keep running when the window closes", "KastenFlow stays in the tray, so quick notes and backups carry on. Quit from the tray icon.", "tray background close", { only: "desktop" }],
     ["capture", "Quick note from any app", "A small box over any app: type, Tab to choose where it goes, Enter to save.", "shortcut global key hotkey quick capture thought card", { only: "desktop" }],
     ["notifications", "Notifications", "Only while KastenFlow is in the background: when a backup starts failing, a new version is ready, or a chat finished, paused or failed. Never a note's or an answer's words.", "alerts", { only: "desktop" }],
+    ["reminders", "Remind me of to-dos with an hour", "A quiet notice when a to-do such as “Call Anna @2026-12-28 14:00” is due, also with the window closed to the tray. What came due while the computer slept is said once.", "reminder alarm due time task", { only: "desktop" }],
+    ["remindBefore", "When to remind me", "At the to-do's time, or some minutes before it.", "reminder minutes before early lead", { only: "desktop" }],
+    ["remindNames", "Show the to-do's name", "Off, a reminder only says that a to-do is due. On, its words show in the system's notices, where others may see them.", "reminder privacy text words", { only: "desktop" }],
     ["about", "Quick note and the tray", "Write a note from any app with a shortcut, keep KastenFlow in the tray and hear when a backup fails: these come with the desktop app.", "tray quick capture", { only: "preview" }],
   ]),
   ...make("shortcuts", [
