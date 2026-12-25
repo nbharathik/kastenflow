@@ -4,8 +4,10 @@
 
 import "./page-widget.css";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { later } from "../../../lib/later";
+import { lazyNow } from "../../../lib/lazy-now";
 import { Button, IconButton } from "../../../ui/Button";
 import type { WidgetOpen, WidgetSpec } from "../../pages/editor/links";
 import { Popup } from "../../pages/page/Popup";
@@ -15,8 +17,8 @@ import type { WidgetHost } from "../view/host";
 import { WidgetView } from "../view/WidgetView";
 import { TextOfWidget } from "./TextOfWidget";
 
-const WidgetSettings = lazy(() => import("../settings/WidgetSettings").then((m) => ({ default: m.WidgetSettings })));
-const AskBlock = lazy(() => import("../ask/AskBlock").then((m) => ({ default: m.AskBlock })));
+const settingsCode = later(() => import("../settings/WidgetSettings").then((m) => m.WidgetSettings), { ahead: false });
+const AskBlock = lazyNow(() => import("../ask/AskBlock").then((m) => m.AskBlock));
 
 /** The page around a widget that a model is told of, on each side of it. */
 const AROUND = 2000;
@@ -56,6 +58,7 @@ export function PageWidget({ spec, path, title }: { spec: WidgetSpec; path: stri
     latest.current.leave();
   }, []);
   const asks = liveBlocks();
+  const WidgetSettings = settingsCode.useCode(open === "settings");
 
   if (open === "text") return <TextOfWidget source={spec.source} onDone={(source) => (write(source), leave())} onCancel={leave} />;
   return (
@@ -67,26 +70,22 @@ export function PageWidget({ spec, path, title }: { spec: WidgetSpec; path: stri
           <IconButton ref={settingsButton} size="sm" icon="sliders" label="Widget settings" aria-haspopup="dialog" aria-expanded={open === "settings"} onClick={() => setOpen((was) => (was === "settings" ? null : "settings"))} />
         </div>
       )}
-      {open === "settings" && spec.editable && (
-        // Outside the popup, so that the first field is there when it takes the keys.
-        <Suspense fallback={null}>
-          <Popup label="Widget settings" className="kasten-widget-settings" anchor={settingsButton} onClose={leave}>
-            <WidgetSettings source={spec.source} path={[]} host={host} />
-            <div className="kasten-widget-settings-foot">
-              <Button tone="quiet" onClick={() => setOpen("text")}>
-                Edit as text
-              </Button>
-              <Button tone="quiet" onClick={() => latest.current.remove()}>
-                Delete
-              </Button>
-            </div>
-          </Popup>
-        </Suspense>
+      {/* The popup comes with its fields, so that the first one is there when it takes the keys. */}
+      {WidgetSettings && open === "settings" && spec.editable && (
+        <Popup label="Widget settings" className="kasten-widget-settings" anchor={settingsButton} onClose={leave}>
+          <WidgetSettings source={spec.source} path={[]} host={host} />
+          <div className="kasten-widget-settings-foot">
+            <Button tone="quiet" onClick={() => setOpen("text")}>
+              Edit as text
+            </Button>
+            <Button tone="quiet" onClick={() => latest.current.remove()}>
+              Delete
+            </Button>
+          </div>
+        </Popup>
       )}
       {open === "ask" && spec.editable && (
-        <Suspense fallback={null}>
-          <AskBlock host={host} current={spec.source} page={{ title, before: spec.body().slice(0, AROUND), after: "" }} onTake={(source) => (write(source), close())} onClose={leave} />
-        </Suspense>
+        <AskBlock host={host} current={spec.source} page={{ title, before: spec.body().slice(0, AROUND), after: "" }} onTake={(source) => (write(source), close())} onClose={leave} />
       )}
     </div>
   );

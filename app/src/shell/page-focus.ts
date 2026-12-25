@@ -33,8 +33,10 @@ export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: strin
     // The page before stays until this one is read, and what has the focus in it would lose it then.
     const before = first ? null : pageIn(root.current);
     let frame = 0;
-    const look = () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = (drawn: boolean) => {
       frame = 0;
+      timer = undefined;
       const el = root.current;
       const held = document.activeElement;
       if (!el) return;
@@ -48,18 +50,26 @@ export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: strin
       const page = isPage ? pageIn(el) : null;
       const to = isPage ? (page && page !== before ? scrollerOf(page) : null) : el;
       if (!to) {
-        if (performance.now() < until) frame = requestAnimationFrame(look);
+        if (performance.now() < until) again();
+        return;
+      }
+      // Taking the focus makes the browser lay the page out there and then, and for its new look once more when the frame is
+      // drawn: half a second on a long page. So the frame with the page in it is drawn first, and then only the focus moves.
+      if (!drawn) {
+        timer = setTimeout(() => look(true));
         return;
       }
       if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
       to.dataset.focusRests = "";
       to.focus({ preventScroll: true });
     };
-    frame = requestAnimationFrame(look);
+    const again = () => (frame = requestAnimationFrame(() => look(false)));
+    again();
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(timer);
       // Hidden, or started twice, before it was done: it looks again when it is back.
-      if (frame !== 0) last.current = was;
+      if (frame !== 0 || timer !== undefined) last.current = was;
     };
     // Only where it goes matters, not how it came.
   }, [root, place]);

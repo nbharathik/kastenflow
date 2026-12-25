@@ -332,3 +332,39 @@ fn a_sound_history_is_never_set_aside() {
     let nowhere = HistorySource::File("/nowhere".into());
     assert!(k.history_from_backup(&nowhere, NOW).is_err());
 }
+
+#[test]
+fn a_damaged_entry_hides_only_what_came_before_it() {
+    for keep in [0, 60] {
+        let (t, k) = with_page();
+        let root = t.vault.root();
+        for number in 2..6 {
+            put(&k, "library/e1.md", &format!("{number}\n"));
+        }
+        let ids: Vec<String> = k
+            .log(None, 100)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+        drop(k);
+        cut(root, "HEAD~3", keep);
+        let k = Kasten::open(root).unwrap();
+        let there = |path| -> Vec<String> {
+            let log = k.log(path, 100).unwrap();
+            log.into_iter().map(|e| e.id).collect()
+        };
+        assert_eq!(there(None), ids[..3], "{keep}");
+        assert_eq!(there(Some("library/e1.md")), ids[..3], "{keep}");
+        // The check says so, and new entries go on.
+        let found = k.verify().unwrap().problems;
+        assert!(
+            found
+                .iter()
+                .any(|p| p.kind == "git" && p.detail.contains(&ids[3])),
+            "{found:?}"
+        );
+        put(&k, "library/e2.md", "Two\n");
+        assert_eq!(k.log(None, 100).unwrap().len(), 4);
+    }
+}

@@ -30,7 +30,7 @@ const open = (path: string, peek = false) => (e: MouseEvent) => useWorkspace.get
  * `peek` opens it as views of many do (a plain click peeks). */
 export function NoteTile({ note, detail, peek = false }: { note: NoteMeta; detail?: ReactNode; peek?: boolean }) {
   return (
-    <button type="button" onClick={open(note.path, peek)} {...openMenuHandlers(note.path)} className="kasten-tile">
+    <button type="button" onClick={open(note.path, peek)} {...openMenuHandlers(note.path)} data-flip={note.path} className="kasten-tile">
       <span className="kasten-tile-cover" style={{ background: (note.cover && coverBackground(note.cover)) || tint(note.title) }} aria-hidden="true" />
       <span className="kasten-tile-body">
         <span className="kasten-tile-icon"><IconOrEmoji icon={iconOf(note)} /></span>

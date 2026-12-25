@@ -49,7 +49,7 @@ export function SimilarNotes({ client, path, stamp }: { client: VaultClient; pat
       ) : (
         <ul className="kasten-links">
           {found!.map((n) => (
-            <li key={n.path} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [n.path])}>
+            <li key={n.path} data-flip={`similar ${n.path}`} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [n.path])}>
               <button
                 type="button"
                 className="kasten-link-open"

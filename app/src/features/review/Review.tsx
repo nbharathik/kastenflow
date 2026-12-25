@@ -101,10 +101,10 @@ export function Review() {
       {groups.map((group) => (
         <section key={group.session} aria-label={`Proposals from ${group.client}`} className="mt-8">
           <SessionHeader group={group} live={group.proposals.filter((p) => !gone.has(p.id) && !states[p.id]?.busy)} onAll={decideAll} />
-          <FlipList className="mt-3" order={group.proposals.map((p) => p.id).join(",")}>
+          <FlipList className="mt-3" order={group.proposals.map((p) => `${p.id}${gone.has(p.id) ? "-" : ""}`).join(",")}>
             {group.proposals.map((p) => (
               <div key={p.id} className="kr-leave" data-leaving={gone.has(p.id)} data-flip={p.id}>
-                <div className={`min-h-0 pb-4 ${gone.has(p.id) ? "overflow-hidden" : ""}`}>
+                <div className="pb-4">
                   <ProposalCard
                     ref={(el: HTMLElement | null) => {
                       if (el) cards.current.set(p.id, el);
