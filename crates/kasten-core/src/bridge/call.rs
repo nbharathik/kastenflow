@@ -103,6 +103,17 @@ pub enum Call {
         #[serde(default = "default_run")]
         timeout_ms: u64,
     },
+    /// Run an animation once out of sight in the window's sandbox and say what
+    /// is right and wrong with it: the words of its check, a still, its steps
+    /// and one sheet of small pictures. The file's text and the values of its
+    /// inputs travel beside the request (see
+    /// [`super::animation::AnimationPayload`]). `place` is the page or deck it
+    /// is for (a vault path), which the person is told when they are asked to
+    /// allow a program an agent wrote.
+    CheckAnimation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
+    },
 }
 
 fn default_run() -> u64 {
@@ -145,7 +156,7 @@ fn check_scale(percent: u32) -> Result<()> {
 
 impl Call {
     /// Every kind there is, as written in a request.
-    pub const KINDS: [&'static str; 9] = [
+    pub const KINDS: [&'static str; 10] = [
         "latex_build",
         "latex_export_pdf",
         "diagram_png",
@@ -155,6 +166,7 @@ impl Call {
         "slide_diff",
         "slide_measure",
         "run_generator",
+        "check_animation",
     ];
 
     /// The kind, as written in a request.
@@ -169,6 +181,7 @@ impl Call {
             Call::SlideDiff { .. } => "slide_diff",
             Call::SlideMeasure {} => "slide_measure",
             Call::RunGenerator { .. } => "run_generator",
+            Call::CheckAnimation { .. } => "check_animation",
         }
     }
 
@@ -179,6 +192,7 @@ impl Call {
             Call::LatexBuild { doc, .. } | Call::LatexExportPdf { doc, .. } => doc,
             Call::DiagramPng { diagram, .. } => diagram,
             Call::RunGenerator { deck, .. } => deck.as_deref().unwrap_or(""),
+            Call::CheckAnimation { place } => place.as_deref().unwrap_or(""),
             Call::WatchSelection {}
             | Call::SlidePng { .. }
             | Call::SlideGrid {}
@@ -241,6 +255,10 @@ impl Call {
                 }
                 Ok(())
             }
+            Call::CheckAnimation { place } => match place {
+                Some(place) => inside_the_vault(place),
+                None => Ok(()),
+            },
             Call::DiagramPng { diagram, page } => {
                 inside_the_vault(diagram)?;
                 match page {

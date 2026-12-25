@@ -13,6 +13,7 @@ import { useLiveMeta } from "../note-stats";
 import { howFromPage } from "../open-how";
 import { useWorkspace } from "../store";
 import { childrenOf } from "../tree";
+import { canHoldPages, NewSubPage } from "./NewSubPage";
 import type { BodyStore } from "./use-page-editor";
 
 /** Whether one of the toggles there used to be was left open. */
@@ -24,7 +25,7 @@ const leftOpen = (): boolean => {
   }
 };
 
-/** Below the page: the sub-pages its text does not name, what else happened
+/** Below the page: the sub-pages its text does not name and a row that makes one, what else happened
  * that day (on a journal day, with how much of it at a glance), and one quiet
  * line that unfolds the pages that link to it and the page's details. */
 export function PageFooter({ note, client, body }: { note: NoteMeta; client: VaultClient; body?: BodyStore }) {
@@ -52,11 +53,12 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
   const links = backlinks.length;
   return (
     <footer className="kasten-page-footer" aria-label="About this page">
-      {children.length > 0 && (
-        <section className="kasten-footer-subpages" aria-label="Sub-pages">
+      {(children.length > 0 || canHoldPages(note)) && (
+        <section className="kasten-footer-subpages" aria-label={children.length > 0 ? "Sub-pages" : undefined}>
           {children.map((child) => (
             <FooterLink key={child.path} note={child} from={note.path} />
           ))}
+          {canHoldPages(note) && <NewSubPage under={note} />}
         </section>
       )}
       {note.kind === "journal" && <DayActivity day={note.title} />}

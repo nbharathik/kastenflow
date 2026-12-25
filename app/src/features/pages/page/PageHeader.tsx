@@ -144,18 +144,21 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
         </div>
         {customizing && customize?.(customizeButton, () => setCustomizing(false))}
         <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
-          <TitleField
-            value={meta.title}
-            onChange={(title) => onChange("title", title)}
-            onEnter={onEnterBody}
-            onDone={onTitleDone}
-            onPaste={onTitlePaste}
-            readOnly={titleReadOnly}
-            autoFocus={autoFocusTitle}
-            mayFocus={mayFocusTitle}
-            onDate={onDate}
-            weekStart={weekStart}
-          />
+          {/* A heading for screen readers to jump to, with no look of its own: the field in it has that. */}
+          <h1 className="kasten-page-name" aria-label={meta.title.trim() || "Untitled"}>
+            <TitleField
+              value={meta.title}
+              onChange={(title) => onChange("title", title)}
+              onEnter={onEnterBody}
+              onDone={onTitleDone}
+              onPaste={onTitlePaste}
+              readOnly={titleReadOnly}
+              autoFocus={autoFocusTitle}
+              mayFocus={mayFocusTitle}
+              onDate={onDate}
+              weekStart={weekStart}
+            />
+          </h1>
           {date && (
             <div className="kasten-page-date-slot">
               <span className="kasten-page-date" role="group" aria-label={`Date: ${longDay(date)}`}>

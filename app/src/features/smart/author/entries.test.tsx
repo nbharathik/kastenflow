@@ -20,6 +20,8 @@ import { STARTERS } from "./starter-list";
 
 const flows = vi.hoisted(() => ({ newSmartPage: vi.fn(async () => null), saveSmartTemplate: vi.fn(async () => true), exportSmartHtml: vi.fn(async () => null) }));
 vi.mock("./flows", () => flows);
+const picker = vi.hoisted(() => ({ chooseStarter: vi.fn(() => () => {}) }));
+vi.mock("./starter-picker", () => picker);
 
 // Smart pages are a plugin that is off until a person turns it on: these entries are the ones shown with it on.
 beforeEach(() => {
@@ -36,29 +38,25 @@ const note = (extra: Partial<NoteMeta> = {}) => ({ path: "library/a.md", id: "a"
 const labels = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? [e.label, ...labels(e.submenu)] : "foot" in e ? labels(e.foot) : [e.label]));
 
 describe("the starters", () => {
-  it("are the five the app ships, by the names the app has", () => {
-    expect(STARTERS.map((s) => s.id)).toEqual(["dashboard", "tracker", "gallery", "map", "timeline"]);
+  it("are the ones the app ships, by the names the app has", () => {
+    expect(STARTERS.map((s) => s.id)).toEqual(["dashboard", "tracker", "gallery", "map", "timeline", "habits", "countdown", "reading", "board", "calendar", "progress", "focus", "week"]);
     const rust = readFileSync("src-tauri/src/smart/starters.rs", "utf8");
-    const named = [...rust.matchAll(/starter!\(\s*"(\w+)",\s*"(\w+)"/g)].map((m) => [m[1], m[2]]);
+    const named = [...rust.matchAll(/starter!\(\s*"(\w+)",\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]);
     expect(named).toEqual(STARTERS.map((s) => [s.id, s.name]));
   });
 });
 
 describe("+ New", () => {
-  it("lists New smart page with a starter to choose from beside it", () => {
-    const row = newActions().find((a) => a.id === "smart")!;
-    expect(row.label).toBe("New smart page");
-    expect(row.choices?.map((c) => c.label)).toEqual(["Smart page: Dashboard", "Smart page: Tracker", "Smart page: Gallery", "Smart page: Map", "Smart page: Timeline", "Smart page: more…"]);
-  });
-
-  it("makes a page from a starter in the menu, with the keyboard or the mouse", async () => {
+  it("opens the gallery from New smart page, with the keyboard or the mouse", async () => {
     render(<NewMenu />);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "New" }), { detail: 0 }));
-    const row = screen.getByRole("menuitem", { name: "New smart page" });
-    await act(async () => fireEvent.click(row));
-    const starter = screen.getByRole("menuitem", { name: "Smart page: Tracker" });
-    await act(async () => fireEvent.click(starter));
-    expect(flows.newSmartPage).toHaveBeenCalledWith("tracker");
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "New smart page" })));
+    await vi.waitFor(() => expect(picker.chooseStarter).toHaveBeenCalledWith());
+  });
+
+  it("makes a page from a starter typed in the capture field", async () => {
+    slashActions().find((a) => a.label === "Smart page: Tracker")!.run();
+    await vi.waitFor(() => expect(flows.newSmartPage).toHaveBeenCalledWith("tracker"));
   });
 
   it("is found by typing /smart in the capture field, each starter a row of its own", () => {
@@ -69,7 +67,6 @@ describe("+ New", () => {
 
   it("is in the tab + menu too", () => {
     expect(labels(newTabItems())).toContain("New smart page");
-    expect(labels(newTabItems())).toContain("Smart page: Gallery");
   });
 });
 

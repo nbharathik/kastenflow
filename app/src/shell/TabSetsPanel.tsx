@@ -82,7 +82,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
             placeholder={draft ? `Name these ${draft.tabs.length} tabs…` : "Open some pages first"}
             aria-label="Name for the tabs open here"
             disabled={!draft}
-            className="h-7 min-w-0 flex-1 rounded-[4px] bg-well px-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent/60"
+            className="h-7 min-w-0 flex-1 rounded-[4px] bg-well px-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent"
           />
           <button type="submit" className="ui-btn is-primary is-sm" disabled={!draft || !name.trim()}>
             Save

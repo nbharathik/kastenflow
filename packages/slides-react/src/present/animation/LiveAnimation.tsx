@@ -13,6 +13,7 @@ import { mediaKey } from "../media.ts";
 import type { AnimationChannel, Stand } from "./channel.ts";
 import type { SlideLife } from "./life.ts";
 import { type Goal, arrival, click, holds, showsAt } from "./moments.ts";
+import "../../animation/living.css";
 import "./live-animation.css";
 
 /** How long the presenter's window waits to hear where the show stands, and how long after a touch the place is noted. */

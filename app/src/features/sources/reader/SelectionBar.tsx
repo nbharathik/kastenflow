@@ -12,7 +12,7 @@ import { freeKey, inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { HighlightColor } from "../../../lib/vault/types";
 import { Button, IconButton } from "../../../ui/Button";
 import { openLayer, type Layer } from "../../../ui/layers";
-import { focusIsLost, placeOf, returnTo, type Place } from "../../../ui/place";
+import { focusMovedOn, placeOf, returnTo, type Place } from "../../../ui/place";
 import { useStayInside, type Box } from "../../../ui/stay-inside";
 import { commentKeeper, draftOf, useLeaving, type CommentKeeper } from "../../annotations/comment-keeper";
 import { colorOfKey, isKeyNow, keyNow } from "../../annotations/highlight-keys";
@@ -82,9 +82,10 @@ export function SelectionBar({ anchor, bounds, onPick, onClose }: Props) {
   // The keyboard goes back to where it was before the comment took it.
   const before = useRef<Place>([]);
   useLayoutEffect(() => {
+    const mine = bar.current;
     before.current = placeOf(document.activeElement);
     return () => {
-      if (focusIsLost()) returnTo(before.current);
+      if (!focusMovedOn(mine)) returnTo(before.current);
     };
   }, []);
 

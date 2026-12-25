@@ -23,6 +23,12 @@ describe("PageHeader", () => {
   });
 });
 
+it("names the page in a level-one heading", () => {
+  render(<PageHeader meta={{ title: "Packing", icon: "", cover: "" }} onChange={() => {}} onEnterBody={() => {}} />);
+  const heading = screen.getByRole("heading", { level: 1, name: "Packing" });
+  expect(heading.contains(screen.getByRole("textbox", { name: "Page title" }))).toBe(true);
+});
+
 describe("a new page's title", () => {
   it("takes the focus as the page opens, not each time its tab is shown again", () => {
     const tab = (mode: "visible" | "hidden") => (
