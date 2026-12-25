@@ -6,7 +6,7 @@
 
 import { useShell } from "../../lib/store";
 import { isShown } from "../../shell/visible-dom";
-import { placeOf, returnTo, type Place } from "../../ui/place";
+import { focusIsLost, placeOf, returnTo, type Place } from "../../ui/place";
 import { useWorkspace } from "../workspace/store";
 import { activeTab } from "../workspace/tabs";
 
@@ -119,7 +119,10 @@ export function focusComposer(): void {
       // It takes no focus until it is drawn as open again.
       requestAnimationFrame(() => box.focus());
     }
-    return box.focus();
+    box.focus();
+    // A chat started in the same breath brings a box of its own, and this one goes with the cursor in it.
+    requestAnimationFrame(() => !box.isConnected && focusIsLost() && chatBox()?.focus());
+    return;
   }
   rememberPage();
   // No AI is set up: the way to do so is what there is to press.

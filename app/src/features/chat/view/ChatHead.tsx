@@ -51,8 +51,8 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
         <div className="kasten-chat-name-box">{renaming ? <NameField name={thread.title ?? (isEmptyThread(thread) ? "" : title)} onDone={named} /> : frame ? name : <h1>{name}</h1>}</div>
         {frame && <HeadButton icon="compose" label="New chat" disabled={isEmptyThread(thread)} onClick={newChat} />}
         <ChatOptions thread={thread} moves={frame?.moves} onRename={() => setRenaming(true)} />
-        {frame?.side && <HeadButton icon="panel" label="Open at the side" onClick={frame.side} />}
-        {frame?.popup && <HeadButton icon="glance" label="Open as a pop-up" onClick={frame.popup} />}
+        {/* One button for both ways, so the keyboard stays on it as the chat changes its form. */}
+        {frame?.side ? <HeadButton icon="panel" label="Open at the side" onClick={frame.side} /> : frame?.popup && <HeadButton icon="glance" label="Open as a pop-up" onClick={frame.popup} />}
         {frame && <HeadButton icon="expand" label="Open in the Chat view" onClick={frame.full} />}
         {frame && <HeadButton icon="minus" label="Fold the chat" onClick={frame.fold} />}
       </header>

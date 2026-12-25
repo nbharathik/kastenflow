@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
@@ -10,6 +10,7 @@ import { derive } from "../workspace/store-layout";
 import { activeTab, initialLayout } from "../workspace/tabs";
 import { DOCK_WIDTH, WIDTH_KEY } from "./dock";
 import { activePath } from "./open-pages";
+import { askAboutPage } from "./ask-page";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
 import { useChat } from "./store";
 import { chatButton, resetChat, scriptedChat } from "./test-kit";
@@ -260,13 +261,28 @@ describe("the pop-up", () => {
     const { dock } = await openDock();
     const box = within(dock).getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "half a" } });
-    await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Open at the side" })));
+    const side = within(dock).getByRole("button", { name: "Open at the side" });
+    side.focus();
+    await act(async () => fireEvent.click(side));
     expect(dock.dataset.form).toBe("side");
+    // The keyboard is on the way back.
+    expect(document.activeElement).toBe(within(dock).getByRole("button", { name: "Open as a pop-up" }));
     // The very same box: nothing was drawn anew.
     expect(within(dock).getByRole("textbox", { name: "Message" })).toBe(box);
     await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Open as a pop-up" })));
     expect(dock.dataset.form).toBe("popup");
     expect((box as HTMLTextAreaElement).value).toBe("half a");
+  });
+
+  it("keeps the keyboard when a page is asked about while the chat is open", async () => {
+    await openTwoPages();
+    const { dock } = await openDock();
+    const before = within(dock).getByRole("textbox", { name: "Message" });
+    const note = useWorkspace.getState().notes.find((n) => n.path === "library/plan.md")!;
+    await act(async () => askAboutPage(note));
+    // The new chat has a box of its own.
+    await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+    expect(before.isConnected).toBe(false);
   });
 
   it("is what the chat is in a window too narrow for a column, and the pages stay", async () => {

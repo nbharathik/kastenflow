@@ -23,7 +23,7 @@ import { useShowing } from "../browser/show";
 import { useWorkspace } from "../workspace/store";
 import { followChip } from "./binding/target";
 import { useSwitchMode } from "./binding/use-switch-mode";
-import { clampWidth, DOCK_WIDTH, dockLayout, keepWidth, loadWidth, POPUP_BELOW } from "./dock";
+import { clampWidth, DOCK_WIDTH, dockLayout, keepWidth, loadWidth, POPUP_BELOW, roomForPanels } from "./dock";
 import { foldChat, giveUpBox, leaveChat } from "./focus";
 import { useFrame, type ChatFrameActions } from "./frame";
 import { otherCorners } from "./popup-place";
@@ -128,10 +128,11 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   const panels = usePanels((s) => s.list.length);
   const had = useRef(panels);
   useEffect(() => {
-    const more = panels > had.current;
+    const [more, first] = [panels > had.current, had.current === 0];
     had.current = panels;
-    if (more && (form === "popup" || window.innerWidth < POPUP_BELOW + DOCK_WIDTH.min)) useShell.getState().toggleChat(false);
-  }, [panels, form]);
+    // The first panel is not measured yet, so `space` still counts its room.
+    if (more && (form === "popup" || (first && !roomForPanels(space)))) useShell.getState().toggleChat(false);
+  }, [panels, form, space]);
 
   useFoldWithEscape(dock, active, form === "popup");
   // With no AI set up there is no box for the cursor to go to.
