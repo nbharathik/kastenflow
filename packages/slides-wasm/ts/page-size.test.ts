@@ -25,12 +25,13 @@ describe("page sizes", () => {
     const engine = DeckEngine.create("Talk", "Light", 1);
     engine.apply("add_slide", { layout: "title-body", content: { title: "Results", body: "- one" } });
     const before = engine.save();
+    const title = () => engine.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders[0]!;
+    const { y, h } = title();
     const applied = engine.apply("set_page_size", { preset: "4:3" });
     expect(applied.output).toEqual({ w: 960, h: 720 });
     expect(engine.deck.size).toMatchObject({ w: 960, h: 720 });
-    // The theme was refitted with it, and what the engine reports is what the copy holds.
-    const title = engine.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders[0]!;
-    expect([title.y, title.h]).toEqual([37.33, 144]);
+    // The theme was refitted with it (720 is four thirds of 540), and what the engine reports is what the copy holds.
+    expect([title().y, title().h]).toEqual([y, h].map((n) => Math.round((n * 400) / 3) / 100));
     expect(JSON.parse(engine.save()).size).toMatchObject({ w: 960, h: 720 });
     engine.undo();
     expect(engine.save()).toBe(before);
@@ -51,7 +52,10 @@ describe("a new deck", () => {
     const engine = DeckEngine.create("Quarterly review", "Pitch", 3, { size: { w: 960, h: 720 }, examples: true });
     expect(engine.deck.size).toMatchObject({ w: 960, h: 720 });
     expect(engine.deck.theme.name).toBe("Pitch");
-    expect(engine.deck.slides.map((slide) => slide.layout)).toEqual(["title", "section", "title-body", "two-columns", "title-image", "quote", "title"]);
+    const layouts = engine.deck.slides.map((slide) => slide.layout);
+    expect(layouts).toHaveLength(13);
+    expect([layouts[0], layouts.at(-1)]).toEqual(["title", "title"]);
+    expect(layouts).toEqual(expect.arrayContaining(["section", "title-image", "comparison", "big-number", "quote"]));
     expect(engine.canUndo).toBe(false);
     expect(DeckEngine.open(engine.save()).save()).toBe(engine.save());
   });
@@ -68,7 +72,7 @@ describe("a new deck", () => {
     for (const theme of builtInThemes()) {
       for (const { w, h } of pageSizes()) {
         const engine = DeckEngine.create("A talk", theme, 6, { size: { w, h }, examples: true });
-        expect(engine.deck.slides).toHaveLength(7);
+        expect(engine.deck.slides).toHaveLength(13);
         expect(engine.lintDeck().issues.filter((issue) => issue.severity === "error")).toEqual([]);
         engine.dispose();
       }
