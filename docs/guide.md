@@ -235,7 +235,7 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 
 **Setups.** When you start a project you can choose **Research** (research questions, a literature review with a reading list, a literature map, and `reading` and `experiment` tags), **Writing** (an outline, a draft, a style sheet and a structure board), **Presentation** (talk notes, a starter deck and a storyboard board), or **Blank**. A setup adds its pages, whiteboard and sometimes a deck inside the new project's folder, as one change, and never replaces a file. The preview lists every file it will make. Agents cannot apply a setup.
 
-**A project to the trash, and back.** **Move to Trash** is at the foot of a project card's menu, of its row's menu in the sidebar and of the project page's own menu, and **Move a project to the trash…** is in the palette. A project goes whole: its page takes everything in the project's folder along (pages, whiteboards, decks, diagrams and every other file), and the sub-pages of its pages wherever they are filed. You are told what goes before it does ("ToolBIM, 5 pages, 1 board and 1 deck go to the trash"). **Undo** in the notice brings all of it back; so does **Restore** in the Trash view, where the project is one row with its counts. If another project has taken its folder meanwhile, it comes back beside that one, and its own links and whiteboards follow.
+**A project to the trash, and back.** **Move to Trash** is at the foot of a project card's menu, of its row's menu in the sidebar and of the project page's own menu, and **Move a project to the trash…** is in the palette. A project goes whole: its page takes everything in the project's folder along (pages, whiteboards, decks, diagrams and every other file), and the sub-pages of its pages wherever they are filed. You are told what goes before it does ("ToolBIM, 5 pages, 1 board and 1 deck go to the trash"). **Undo** in the notice brings all of it back; so does **Restore** in the Trash view, where the project is one row with its counts. If another project has taken its folder meanwhile, it comes back beside that one, and links to it follow. Its places in Favourites and among the pins come back with it.
 
 **Export and import a project.**
 - **Export a project…** (the palette, a project card's menu, a project's row in the sidebar, or Settings → History and backup) shows what will be written before it writes anything: the project's pages, boards and decks, the pictures and PDFs they use with their highlights, the tag schemas their notes use, and the works they cite as a `references.bib`. The history, `.kasten/`, the trash, chats and settings are never included. It writes into a new or empty folder outside the vault, with a manifest that records every file's size and checksum, so a damaged or edited bundle is refused on the way in.
@@ -854,7 +854,9 @@ Backup (restoring a point in time is under History), and the foot of the sidebar
   to the trash, and Undo reverses it.
 - **Empty trash** (Trash view) removes trashed files for good from the
   folder, only when you ask, never through AI or agents. What was in them
-  stays in the vault's history, and Undo brings them back.
+  stays in the vault's history, and Undo brings them back. A file history
+  does not hold, such as one your `.gitignore` names, stays in the trash,
+  listed under its page or project.
 
 Pushes go only to a remote you set or confirmed on this computer, so a
 vault someone shares cannot send your notes elsewhere; a vault that names
