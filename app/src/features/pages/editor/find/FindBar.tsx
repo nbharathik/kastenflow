@@ -8,7 +8,7 @@
 
 import "./find.css";
 
-import { undo } from "@milkdown/kit/prose/history";
+import { redo, undo } from "@milkdown/kit/prose/history";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
@@ -32,8 +32,8 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  /** Whether a replace was the last thing done here, with nothing typed since. */
-  const replaced = useRef(false);
+  /** Where a replace was the last thing done here, with nothing typed since. */
+  const replaced = useRef<Scope | null>(null);
   const under = scope === "sub" && subPages !== undefined;
   const results = useSubPageResults(subPages, under, query, options.matchCase, options.wholeWord);
   const sub = useSubPageReplace(subPages, query, options.matchCase, options.wholeWord, results);
@@ -88,14 +88,23 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const replace = (all: boolean, stay: boolean) => {
     if (all) replaceAll(view, replacement);
     else replaceCurrent(view, replacement);
-    replaced.current = true;
+    replaced.current = "page";
     if (!stay) input.current?.focus({ preventScroll: true });
+  };
+  const replaceUnder = () => {
+    replaced.current = "sub";
+    void sub.replaceAll(replacement);
+  };
+  /** Undo and redo in the bar, right after a replace. False when there was none to take back. */
+  const back = (again: boolean): boolean => {
+    if (replaced.current === "sub") return !again && (subPages?.undo?.() ?? false);
+    return (again ? redo : undo)(view.state, view.dispatch);
   };
   const keys = (event: ReactKeyboardEvent, enter: () => void) => {
     // Right after a replace, undo is for the page and not for the words in the field.
-    if (replaced.current && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "z") {
+    if (replaced.current && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z") {
       event.preventDefault();
-      if (!undo(view.state, view.dispatch)) replaced.current = false;
+      if (!back(event.shiftKey) && !event.shiftKey) replaced.current = null;
     } else if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -123,7 +132,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
           placeholder="Find in page"
           value={query}
           onChange={(e) => {
-            replaced.current = false;
+            replaced.current = null;
             setText(e.target.value);
             setQuery(view, e.target.value);
           }}
@@ -168,11 +177,11 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
             placeholder="Replace with"
             value={replacement}
             onChange={(e) => {
-              replaced.current = false;
+              replaced.current = null;
               setReplacement(e.target.value);
               sub.clearNote();
             }}
-            onKeyDown={(e) => keys(e, () => (under ? void sub.replaceAll(replacement) : replace(false, true)))}
+            onKeyDown={(e) => keys(e, () => (under ? replaceUnder() : replace(false, true)))}
           />
           {under ? (
             <button
@@ -180,7 +189,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
               className="ui-btn is-sm"
               disabled={going.length === 0 || results.more || results.searching || sub.busy}
               title="Replaces in every page listed with a count; titles are left alone"
-              onClick={() => void sub.replaceAll(replacement)}
+              onClick={replaceUnder}
             >
               {sub.busy ? "Replacing…" : going.length > 0 ? `Replace all in ${going.length} ${going.length === 1 ? "page" : "pages"}` : "Replace all"}
             </button>
