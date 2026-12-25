@@ -52,14 +52,15 @@ export function pagesLabel(pages: readonly number[]): string {
   return parts.join(", ");
 }
 
-/** The chip for pages and highlights of `source`; `highlights` are ids, or "all". */
-export function pdfChip(source: string, title: string, pages: readonly number[], highlights: readonly string[] | "all" = []): Chip {
+/** The chip for pages and highlights of `source`; `highlights` are ids, or "all". `count` is how many they are to the person: a
+ * passage over two pages has two ids. */
+export function pdfChip(source: string, title: string, pages: readonly number[], highlights: readonly string[] | "all" = [], count = highlights.length): Chip {
   const ref = [source];
   if (pages.length > 0) ref.push(`pages:${pagesLabel(pages).replaceAll(", ", ",")}`);
   const picked = highlights === "all" ? "all" : highlights.join(",");
   if (picked) ref.push(`highlights:${picked}`);
   const where = pages.length > 0 ? `${pages.length === 1 ? "p." : "pp."} ${pagesLabel(pages)}` : "";
-  const marked = highlights === "all" ? "highlights" : highlights.length > 0 ? `${highlights.length} ${highlights.length === 1 ? "highlight" : "highlights"}` : "";
+  const marked = highlights === "all" ? "highlights" : highlights.length > 0 ? `${count} ${count === 1 ? "highlight" : "highlights"}` : "";
   return { kind: "pdf", label: [title, [where, marked].filter(Boolean).join(" + ")].filter(Boolean).join(" · "), ref };
 }
 

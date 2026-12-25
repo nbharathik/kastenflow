@@ -1,6 +1,6 @@
 // A deck inside a page (`![[talk.deck]]`): its current slide, drawn as the
 // Slides home draws a thumbnail but at the width of the page, with arrows and
-// a count to look through it, and two icons: Present and Open. Nothing here edits the deck.
+// a count to look through it, and icons: keep this slide as the one the page shows, Present and Open. Nothing here edits the deck.
 
 import { ScaledSlide, SlideBoundary, SlideView, citesWorks, followReferences } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
 import { IconButton } from "../../ui/Button";
+import type { DeckSlide } from "../pages/editor/links";
 import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
 import { kastenHost } from "./kasten-host";
@@ -70,9 +71,11 @@ function useReferences(path: string, cites: boolean): void {
   }, [client, path, cites]);
 }
 
-export function DeckEmbedView({ path }: { path: string }) {
+export function DeckEmbedView({ path, slide }: { path: string; slide?: DeckSlide }) {
   const loaded = useDeck(path);
-  const [index, setIndex] = useState(0);
+  // Where the person has gone; until then it is the slide the page names, wherever that is in the deck by now.
+  const [gone, setIndex] = useState<number | null>(null);
+  const [chosen, setChosen] = useState(slide?.id ?? null);
   useReferences(path, loaded.status === "ready" && citesWorks(loaded.deck));
   if (loaded.status === "loading") return <p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>;
   if (loaded.status === "failed") return <p className="px-3 py-6 text-center text-13 text-muted">{loaded.message}</p>;
@@ -80,7 +83,15 @@ export function DeckEmbedView({ path }: { path: string }) {
   const count = deck.slides.length;
   if (count === 0) return <p className="px-3 py-6 text-center text-13 text-muted">An empty deck.</p>;
   // The deck may have lost slides since the one shown was chosen.
-  const at = Math.min(index, count - 1);
+  const named = chosen === null ? 0 : deck.slides.findIndex((one) => one.id === chosen);
+  const at = Math.min(gone ?? Math.max(named, 0), count - 1);
+  const kept = chosen !== null && at === named;
+  const keep = () => {
+    const next = kept ? null : (deck.slides[at]?.id ?? null);
+    // It stays on this slide whichever the page names now.
+    setIndex(at);
+    if (slide?.choose(next)) setChosen(next);
+  };
   const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
   const { client, openPath, toast } = useWorkspace.getState();
   const present = () => {
@@ -108,6 +119,7 @@ export function DeckEmbedView({ path }: { path: string }) {
         </Said>
         <IconButton icon="chevron" label="Next slide" size="sm" disabled={at === count - 1} onClick={() => go(at + 1)} />
         <span className="flex-1" />
+        {slide && count > 1 && <IconButton icon="pin" label={kept ? "Begin at the first slide again" : "Always show this slide here"} size="sm" active={kept} onClick={keep} />}
         <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />
         <IconButton icon="arrow-up-right" label="Open the deck" size="sm" onClick={() => openPath(path)} />
       </div>

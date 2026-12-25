@@ -19,17 +19,16 @@ export function useSelectedWords(editor: RefObject<SelectionEditor | null>, read
       setWords((was) => (was?.quote === now?.quote && was?.from === now?.from ? was : now));
     };
     read();
-    // The editor may hear of the same change only after this: the last letter
-    // picked would be missing, so it is read once more when all have heard.
-    let later = 0;
+    // The editor hears the same event, often after this: read at once only, the words would be those of one step before.
+    let soon: ReturnType<typeof setTimeout> | undefined;
     const changed = () => {
       read();
-      window.clearTimeout(later);
-      later = window.setTimeout(read);
+      clearTimeout(soon);
+      soon = setTimeout(read);
     };
     document.addEventListener("selectionchange", changed);
     return () => {
-      window.clearTimeout(later);
+      clearTimeout(soon);
       document.removeEventListener("selectionchange", changed);
     };
   }, [editor, ready, most]);

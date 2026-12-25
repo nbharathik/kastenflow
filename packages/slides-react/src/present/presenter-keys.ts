@@ -210,21 +210,22 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
       const action = actionOf(event);
       // A key that loads the page again would lose the talk's place here for a moment, and is never meant.
       if (action === "reload") return event.preventDefault();
-      if (action === null || (action !== "leave" && typingIn(event.target))) return;
-      if (open && isMove(action)) return;
+      if (action !== "leave" && typingIn(event.target)) return;
+      if (open && (action === null || isMove(action))) return;
       if (onButton(event) && typedNow.current === "") return;
       const place = event.code || event.key;
       if (event.repeat && place === woke) return event.preventDefault();
       woke = "";
-      // Under a black or a white screen the keys that would move the talk bring the slide back first, and do nothing else that time. The
+      // Under a black or a white screen any key that is not this window's own brings the slide back first, and does nothing else that time. The
       // grid and what is typed are this window's own, so a slide can be chosen while the screen is empty.
       const own = action === "overview" || (action === "go" && (open || typedNow.current !== "")) || (action === "leave" && open);
-      if ((paused || white) && showsAgain(action) && !own) {
+      if ((paused || white) && showsAgain(event, action, true) && !own) {
         event.preventDefault();
         woke = place;
         onGo(position, false);
         return;
       }
+      if (action === null) return;
       // A key held down goes on through the slides, and does everything else once.
       if (event.repeat && !isMove(action) && action !== "larger" && action !== "smaller") return action === "go" ? undefined : event.preventDefault();
       if (act(action)) event.preventDefault();

@@ -56,13 +56,13 @@ type Names<Name extends MethodName> = Name;
 /** Reads, new things that touch no file here, and what takes long (the network, a whole vault): left as they are. */
 type Left = Names<
   | "list" | "notesAt" | "read" | "search" | "searchThings" | "backlinks" | "projectContents" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks" | "noteTasks"
-  | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
+  | "history" | "version" | "namedVersions" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "boardTemplates" | "board" | "boardsWith" | "decks" | "deck"
-  | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
-  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
+  | "searchSlides" | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
+  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
-  | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource" | "fetchPicture"
+  | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved"
   | "agentsNow" | "untrustSession" | "testAgentServer"

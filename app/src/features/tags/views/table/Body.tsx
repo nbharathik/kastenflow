@@ -7,6 +7,7 @@ import { useFlip } from "../../../../lib/flip";
 import { useFoldGlide } from "../../../../lib/fold-glide";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { Icon } from "../../../../ui/Icon";
+import { CAPTURES_TAG } from "../../../extension/captures";
 import type { Column } from "./columns";
 import type { TableCtx } from "./context";
 import type { CellAt, Span } from "./grid";
@@ -119,15 +120,23 @@ export function Body(props: BodyProps) {
   );
 }
 
+function emptyWords(tag: string, filtered: boolean, custom: boolean): string {
+  if (filtered) return "No notes match this view’s filters.";
+  if (custom) return "Nothing in this table yet. Add the first page with New below.";
+  // Captures come from the web, not from New.
+  if (tag === CAPTURES_TAG) return "Nothing saved from the web yet. Put a page’s address into a quick note, or save it from a browser tab or the browser extension.";
+  return "No notes carry this tag yet. Add the first with New below.";
+}
+
 /** `custom`: a table that is not one tag's (a project's saved table), so no tag is to blame. */
-export function Empty({ filtered, custom }: { filtered: boolean; custom: boolean }) {
+export function Empty({ tag, filtered, custom }: { tag: string; filtered: boolean; custom: boolean }) {
   return (
     <div role="row" className="kasten-table-empty-row">
       <div role="gridcell" className="kasten-table-empty">
         <span aria-hidden="true" className="kasten-table-empty-icon">
           <Icon name="table" className="size-5" />
         </span>
-        {filtered ? "No notes match this view’s filters." : custom ? "Nothing in this table yet. Add the first page with New below." : "No notes carry this tag yet. Add the first with New below."}
+        {emptyWords(tag, filtered, custom)}
       </div>
     </div>
   );

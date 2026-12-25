@@ -11,7 +11,7 @@ use crate::model::{Element, Slide};
 use crate::ops::Engine;
 use crate::page::{StorySource, draft, made_of, section_markdown};
 
-/// Ten sections, no two of the same kind but the two lists and what follows them.
+/// Ten sections, no two of the same kind but the two lists, which take turns with another look.
 const PAGE: &str = "\
 ## Cycling to work
 
@@ -118,7 +118,9 @@ fn form(slide: &Slide) -> String {
 fn said(elements: &[Element], out: &mut String) {
     for e in elements {
         match e {
-            Element::Text(t) => out.push_str(&t.text.plain_text()),
+            Element::Text(_) | Element::Shape(_) => {
+                out.push_str(&e.text().map(|t| t.plain_text()).unwrap_or_default());
+            }
             Element::Table(t) => {
                 for cell in t.rows.iter().flat_map(|r| &r.cells) {
                     out.push_str(&cell.text.plain_text());
@@ -192,8 +194,8 @@ fn each_section_gets_the_layout_its_content_wants() {
         ("title-only", "wide"),
         ("title-body", "beside"),
         ("title-body", "large"),
-        ("title-body", "large"),
-        ("title-only", "comparison"),
+        ("title-only", "fields"),
+        ("title-only", "lines"),
     ];
     assert_eq!(
         got,
@@ -448,5 +450,101 @@ fn every_theme_shows_every_word() {
                 }
             }
         }
+    }
+}
+
+/// Slides with little on them, as a page has them.
+const SPARSE: &str = "\
+## The answer
+
+Start with one line.
+
+## What we ask
+
+- One lane
+- A count
+
+## What we heard
+
+- Shops fear for their parking
+- Parents want a kerb
+- Drivers want signs
+
+## Who gains
+
+We asked in three streets.
+
+- Riders
+- Shops
+- Schools
+- Everyone who walks
+
+## The driver said it
+
+> I would rather drive ten people home than none.
+
+## One thing
+
+- Count who comes
+
+## Who pays
+
+- The city
+- The state
+- The shops
+- The riders
+- Nobody else
+";
+
+#[test]
+fn little_on_a_slide_fills_it_in_every_design_and_at_every_size() {
+    for theme in crate::themes::all().into_iter().filter(|t| t.is_calm()) {
+        for (size, w, h) in crate::resize::PAGE_SIZES {
+            let name = format!("{} at {size}", theme.name);
+            let mut e = Engine::create_with(&crate::NewDeck {
+                title: "t",
+                theme: &theme.name,
+                size: Some((w, h)),
+                examples: false,
+                seed: 3,
+            })
+            .unwrap();
+            let (slides, _) = make(&mut e, SPARSE);
+            for (slide, section) in slides.iter().zip(draft_sections(SPARSE)) {
+                holds_all(slide, &section);
+            }
+            let forms: Vec<String> = slides.iter().map(form).collect();
+            assert!(forms.windows(2).all(|w| w[0] != w[1]), "{name}: {forms:?}");
+            assert_eq!([&forms[0], &forms[5]], ["lead", "lead"], "{name}");
+            let wrong: Vec<String> = crate::lint::lint_deck(e.deck(), None)
+                .issues
+                .into_iter()
+                .filter(|i| {
+                    ["half-empty", "same-layout", "text-overflow"].contains(&i.rule.as_str())
+                })
+                .map(|i| format!("{:?} {}", i.slide, i.message))
+                .collect();
+            assert!(wrong.is_empty(), "{name}: {forms:?} {wrong:#?}");
+        }
+    }
+}
+
+#[test]
+fn a_few_points_keep_their_look_when_the_page_changes() {
+    let two = "## First\n\n- one\n- two\n- three\n\n## Second\n\n- one\n- two\n- three\n\n## Third\n\n- one\n- two\n- three\n";
+    let mut e = engine();
+    let (slides, _) = make(&mut e, two);
+    let had: Vec<String> = slides.iter().map(form).collect();
+    assert_eq!(had, ["large", "lines", "fields"]);
+    for (slide, title) in slides.iter().zip(["First", "Second", "Third"]) {
+        let now = format!("## {title}\n\n- one\n- two\n- three\n- four");
+        update(&mut e, &slide.id, &now);
+        let after = e.deck().slide(&slide.id).unwrap();
+        assert_eq!(form(after), form(slide));
+        holds_all(after, &now);
+        // Too many for any of the looks: a list again.
+        let long = format!("## {title}\n\n- a\n- b\n- c\n- d\n- e\n- f\n- g");
+        update(&mut e, &slide.id, &long);
+        holds_all(e.deck().slide(&slide.id).unwrap(), &long);
     }
 }

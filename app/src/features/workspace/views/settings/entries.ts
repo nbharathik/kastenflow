@@ -240,7 +240,7 @@ export const ENTRIES: SettingEntry[] = [
     ["reviewDay", "Reminder day", "The day of the week the banner first shows.", "review weekly weekday monday friday", { card: "Reviews" }],
   ]),
   ...make("browser", [
-    ["enabled", "Use the browser", "Adds Browser to the sidebar and the new tab menu, and lets a slide show a web page beside it.", "web internet turn on slides preview"],
+    ["enabled", "Use the browser", "Adds Browser to All views and the new tab menu, and lets a slide show a web page beside it.", "web internet turn on slides preview"],
     ["engine", "Search engine", "What the address box searches with, when what you type is not an address.", "google duckduckgo bing"],
     ["addEngine", "Add a search engine", "A name and an address with %s where the words go.", "custom url", { jump: true }],
     ["favourites", "Favourite sites", "Shown on the start page of a new browser tab.", "bookmarks start page", { jump: true }],

@@ -16,6 +16,7 @@ import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, Generator
 import type { ChartTagsHost } from "./chart-sheet/source-host.ts";
 import type { DecksHost } from "./decks-host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
+import type { KeepHost } from "./keep/keep-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
 import type { ScriptsHost } from "./scripts/types.ts";
@@ -440,6 +441,10 @@ export interface SlidesHost {
   templates?: TemplatesHost;
   /** The other decks the host keeps, so that layouts can be brought in from one of them. A host without them leaves this out, and the editor offers no import of layouts. */
   decks?: DecksHost;
+  /** Lets the person find slides in the host's other decks and puts what they choose after the slide `after`, as one step of undo. A host with one deck leaves it out, and the editor does not offer Insert → Slides from another deck. */
+  insertSlides?(after: string): void;
+  /** Copying slides to another deck, slides kept for use again, and versions kept by name. A host with one deck (the standalone page) leaves it out, and the editor offers none of it. */
+  keep?: KeepHost;
   /**
    * The layouts the host keeps for every deck ("My layouts"): saved from any deck, offered in the layout picker of all of them, and
    * copied into a deck when used, so the deck stays self-contained. A host without a library (the standalone page) leaves this out,
