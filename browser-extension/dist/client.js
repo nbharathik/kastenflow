@@ -104,7 +104,7 @@ export class Kasten {
         catch (error) {
             if (error instanceof Error && error.name === "TimeoutError")
                 throw new KastenError("closed", `KastenFlow took more than ${TIMEOUT_MS / 1000} seconds to answer.`);
-            throw new KastenError("closed", `KastenFlow did not answer at 127.0.0.1:${this.port}. Open KastenFlow, and in Settings → Browser extension turn the extension on and check the port.`);
+            throw new KastenError("closed", `KastenFlow did not answer at 127.0.0.1:${this.port}. Open KastenFlow, and in Settings → Browser turn the extension on and check the port.`);
         }
         let answer = null;
         try {

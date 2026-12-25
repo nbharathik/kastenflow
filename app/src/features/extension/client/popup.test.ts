@@ -59,7 +59,7 @@ describe("a browser that is not paired", () => {
     await started;
     expect(clearBadge).toHaveBeenCalled();
     expect(within_().getByRole("heading", { name: "Send to KastenFlow" })).toBeTruthy();
-    expect(within_().getByText(/Settings → Browser extension/)).toBeTruthy();
+    expect(within_().getByText(/Settings → Browser/)).toBeTruthy();
     expect(within_().getByLabelText("Pairing code")).toBe(document.activeElement);
     expect(text("Port KastenFlow listens on")).toBe("7434");
   });

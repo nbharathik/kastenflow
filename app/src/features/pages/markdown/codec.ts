@@ -32,6 +32,8 @@ export interface MarkdownCodec<N> {
    * of its line): then the two never run into each other, and a long one (a table, a list) need not be read again with every change
    * beside it. Optional. */
   ends?(node: N, next?: N): boolean;
+  /** Whether the node is a long one that ends at the empty line after it, worth writing by itself. Optional. */
+  long?(node: N): boolean;
   /** Whether what the serializer writes for the node is sure to read back as it: a long one is then not read to find out. Optional. */
   sure?(node: N): boolean;
   /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */

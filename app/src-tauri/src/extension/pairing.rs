@@ -50,11 +50,18 @@ impl Refused {
     /// What the extension says to the person.
     pub fn words(&self) -> String {
         match self {
-            Refused::None => "No pairing code is waiting. Press Pair in KastenFlow's Settings, under Browser extension".to_owned(),
-            Refused::Expired => "That code has run out of time. Make a new one in KastenFlow's Settings".to_owned(),
+            Refused::None => {
+                "No pairing code is waiting. Press Pair in KastenFlow's Settings, under Browser"
+                    .to_owned()
+            }
+            Refused::Expired => {
+                "That code has run out of time. Make a new one in KastenFlow's Settings".to_owned()
+            }
             Refused::Wrong { left: 1 } => "That code is not right. One try is left".to_owned(),
             Refused::Wrong { left } => format!("That code is not right. {left} tries are left"),
-            Refused::Spent => "Too many wrong codes. Make a new one in KastenFlow's Settings".to_owned(),
+            Refused::Spent => {
+                "Too many wrong codes. Make a new one in KastenFlow's Settings".to_owned()
+            }
         }
     }
 }

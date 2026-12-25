@@ -9,7 +9,7 @@ import { useOccludes } from "../features/browser/occlusion";
 import { useLeaveGhost } from "../lib/presence";
 import { keepTabInside } from "./focus-trap";
 import { openLayer } from "./layers";
-import { focusMovedOn, openedFrom, placeOf, returnTo } from "./place";
+import { focusIsLost, focusMovedOn, openedFrom, placeOf, returnTo } from "./place";
 
 /** How long the modal takes to fade out (the base step, as ui.css). */
 const EXIT_MS = 140;
@@ -66,15 +66,26 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
       }
       keepTabInside(event, panel.current);
     };
+    // What had the focus went away while the dialog is open: the dialog has the key, not the page behind it, whose keys work
+    // when nothing has the focus.
+    const holdFocus = () => {
+      if (layer.isTop() && focusIsLost()) panel.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("keydown", holdFocus, true);
     document.addEventListener("keydown", onKey);
     return () => {
+      document.removeEventListener("keydown", holdFocus, true);
       document.removeEventListener("keydown", onKey);
       layer.close();
       // Mounted twice in a development build: the dialog is still here, and so is the focus in its field.
       if (mine?.isConnected) return;
       // Focus goes back to where it was, or next to it, only when it fell to nothing as the panel was taken away: a
       // command that moved focus on purpose, as the palette's does, keeps what it chose.
-      if (!focusMovedOn(mine)) returnTo(place);
+      if (focusMovedOn(mine)) return;
+      // Over another dialog it stays in that one, also when what it was in is gone from there.
+      const under = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].at(-1);
+      if (!under) returnTo(place);
+      else if (!returnTo(place.filter((el) => under.contains(el)))) under.focus({ preventScroll: true });
     };
   }, [place]);
 
