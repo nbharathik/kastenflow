@@ -49,19 +49,28 @@ export function followChange(before: EditorState, deck: Deck, changes: Changes, 
   };
 }
 
-/** The deck was replaced by a file's text: what is selected stays selected where it is still on the slide, so a change made outside (an assistant's) does not lose the person's place. */
+/**
+ * The deck was replaced by a file's text: what is selected stays selected where it is still on the slide, so a change made outside (an
+ * assistant's) does not lose the person's place. An open box that says the same as before stays open: the person may be writing in it, and
+ * their next keys would go to the slide instead.
+ */
 export function followLoad(before: EditorState, deck: Deck): Followed {
   const slideId = deck.slides.some((s) => s.id === before.slideId) ? before.slideId : (deck.slides[0]?.id ?? "");
   const loaded = deck.slides.find((s) => s.id === slideId);
   const inside = slideId === before.slideId ? validPath(loaded, before.inside) : [];
   const onSlide = new Set(scopeOf(loaded, inside).map((e) => e.id));
   const kept = slideId === before.slideId ? before.selection.filter((id) => onSlide.has(id)) : [];
+  const cells = slideId === before.slideId ? cellsAfter(before.cells, kept, scopeOf(loaded, inside)) : null;
+  const asItWas = (id: string): boolean => {
+    const [was, now] = [before.deck.slides.find((s) => s.id === slideId), loaded].map((slide) => scopeOf(slide, inside).find((e) => e.id === id));
+    return now !== undefined && JSON.stringify(was) === JSON.stringify(now);
+  };
   return {
     slideId,
     inside,
     selection: same(kept, before.selection) ? before.selection : kept,
     slideSelection: [slideId],
-    editing: null,
-    cells: slideId === before.slideId ? cellsAfter(before.cells, kept, scopeOf(loaded, inside)) : null,
+    editing: slideId === before.slideId && before.editing !== null && asItWas(before.editing) ? before.editing : null,
+    cells,
   };
 }

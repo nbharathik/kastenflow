@@ -268,7 +268,8 @@ class WikiLinkView implements NodeView {
     const value = String(this.node.attrs.value);
     const embed = Boolean(this.node.attrs.embed);
     const kind = this.kind(value, embed);
-    undrawDay(this.dom);
+    // Only after a day: a mention that shows the same as before is not drawn again, and would be left without its role and name.
+    if (this.dom.classList.contains("is-day")) undrawDay(this.dom);
     // Whatever drew the link before goes away when it now shows another way.
     if (kind !== "board" && this.board) {
       this.board.destroy();
@@ -330,6 +331,7 @@ class WikiLinkView implements NodeView {
     const target = parseWikiTarget(value);
     const day = this.day();
     if (day) {
+      this.shown = null;
       this.dom.dataset.wikiLink = value;
       return drawDay(this.dom, day, target.alias);
     }

@@ -229,6 +229,18 @@ export class DeckEngine {
     return applied;
   }
 
+  /**
+   * The deck becomes what its file says now, after somebody else changed it: all of it, as one step of undo, with the steps before it kept.
+   * Throws a `SlidesError` and changes nothing if the text is not a deck.
+   */
+  takeIn(text: string): Changes {
+    const changes = JSON.parse(guard(() => this.raw.takeIn(text))) as Changes;
+    const { id } = JSON.parse(text) as Partial<Deck>;
+    if (id && id !== this.current.id) this.current = { ...this.current, id };
+    this.take(changes);
+    return changes;
+  }
+
   undo(): Changes | null {
     const text = guard(() => this.raw.undo());
     if (text === undefined || text === null) return null;

@@ -4,7 +4,6 @@
 
 import { EDITOR_SHORTCUTS } from "../workspace/overlays/commands";
 import type { Place } from "../workspace/layout";
-import { HELP as TRIAGE_KEYS } from "../inbox/triage-keys";
 import { BOARD_KEYS } from "./board-keys";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "./catalog";
 import { GO_KEYS, goWritten } from "./go-keys";
@@ -30,7 +29,7 @@ export interface SheetSection {
   rows: SheetRow[];
 }
 
-export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat" | "calendar" | "triage";
+export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat" | "calendar";
 
 export interface SheetGroup {
   spot: Spot;
@@ -103,7 +102,6 @@ const NAMES: Record<Spot, string> = {
   deck: "In a deck",
   chat: "In a chat",
   calendar: "In the calendar",
-  triage: "In triage",
 };
 
 /** Where the keys that work in front come from. Null: the view has none of its own. */
@@ -113,7 +111,6 @@ export function spotOf(place: Place, focus: Element | null = null): Spot | null 
   if (focus?.closest(".kasten-peek-side, .kasten-stack")) return "text";
   if (focus?.closest('nav[aria-label="Sidebar"] [role="tree"]')) return "list";
   if (place.view === "calendar") return "calendar";
-  if (place.view === "inbox" && place.path === "triage") return "triage";
   if (place.view === "page" || place.view === "journal") return "text";
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
@@ -161,12 +158,11 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, fo
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
     calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],
-    triage: [{ title: "The card in front", rows: TRIAGE_KEYS.map(([keys, what]) => ({ keys: keys.replaceAll(" ", ", "), does: what.charAt(0).toUpperCase() + what.slice(1) })) }],
   };
   // The Inbox's own keys come first there.
   if (place.view === "inbox") sections.list.reverse();
   const front = here ?? spotOf(place, focus);
-  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar", "triage"];
+  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))
     .map((spot) => ({

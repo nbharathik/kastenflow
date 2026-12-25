@@ -16,11 +16,24 @@
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-line);
+  container-type: inline-size;
+}
+
+/* In a narrow window the buttons show their icons; the words stay as their names. */
+@container (max-width: 860px) {
+  .latex-toolbar .latex-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .latex-toolbar .latex-title {
   min-width: 0;
-  flex: 1 1 128px;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -296,9 +309,6 @@
   color: var(--color-danger);
 }
 
-.latex-statusline .latex-spacer {
-  flex: 1;
-}
 
 .latex-progress {
   position: relative;
@@ -364,42 +374,15 @@
   flex: 1;
 }
 
-/* Beside each other the panels give way before the text gets too narrow to write in. */
-.latex-panel.is-files {
-  min-width: 120px;
-  flex-shrink: 1;
-}
-
-.latex-panel.is-pdf {
-  min-width: 240px;
-  flex-shrink: 1;
-}
-
-.latex-body:not([data-shown]) > .latex-source {
-  min-width: 280px;
-}
-
-/* A narrow pane shows the text or the PDF (narrow.ts). Both keep their size and place while out of sight, so nothing is made
-   anew on the way back, and a PDF built meanwhile fits. */
-.latex-body[data-shown] > :is(.latex-source, .latex-panel.is-pdf) {
+/* No room for both: text and PDF fill the same place in turn. The one behind keeps its size, so its place and zoom hold. */
+.latex-body[data-turn] > .is-preview {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  right: 0;
 }
 
-.latex-body[data-shown="text"] > .latex-panel.is-pdf,
-.latex-body[data-shown="pdf"] > .latex-source {
+.latex-body[data-turn] > .is-preview > .kasten-resize,
+.latex-body[data-turn="text"] > .is-preview,
+.latex-body[data-turn="pdf"] > .latex-source {
   visibility: hidden;
-}
-
-.latex-body[data-shown] .latex-preview {
-  border-left: 0;
-}
-
-.latex-body[data-shown] > .latex-panel.is-files {
-  position: absolute;
-  z-index: 2;
-  inset: 0 auto 0 0;
-  max-width: 85%;
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-pop);
 }

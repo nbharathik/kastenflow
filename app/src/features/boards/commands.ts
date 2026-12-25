@@ -58,6 +58,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Board: connect what is chosen to…",
     words: "whiteboard connection line arrow join link",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/by-keys")).joinByName(board)),
   },
   {

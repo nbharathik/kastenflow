@@ -58,7 +58,13 @@ pub fn create_board_from(
     template: String,
 ) -> Result<String, String> {
     state.run(|k| {
-        k.create_board_from(&HUMAN, &title, project.as_deref(), &template, Instant::now())
+        k.create_board_from(
+            &HUMAN,
+            &title,
+            project.as_deref(),
+            &template,
+            Instant::now(),
+        )
     })
 }
 

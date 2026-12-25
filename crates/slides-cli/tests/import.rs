@@ -52,15 +52,16 @@ fn a_pptx_becomes_a_deck_with_its_pictures_beside_it_and_a_list_of_what_was_kept
     assert!(out.status.success(), "{}", text(&out.stderr));
     let said = text(&out.stdout);
     assert!(
-        said.contains("9 slides, 1 hidden, 2 pictures, 3 kept as they were"),
+        said.contains("9 slides, 1 hidden, 2 pictures, 2 kept as they were"),
         "{said}"
     );
     let warned = text(&out.stderr);
     // Each warning names the slide it is about, counting from 1.
     assert!(
-        warned.contains("slide 3: ") && warned.contains("chart was kept as it was"),
+        warned.contains("slide 3: ") && warned.contains("was read as a chart of the deck"),
         "{warned}"
     );
+    assert!(!warned.contains("chart was kept as it was"), "{warned}");
     assert!(
         warned.contains("SmartArt diagram was kept as it was"),
         "{warned}"
@@ -189,14 +190,17 @@ fn the_kept_objects_get_pictures_when_libreoffice_is_there_to_draw_them() {
     let body: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&deck).unwrap_or_default()).unwrap_or_default();
     let mut previews = Vec::new();
+    let mut charts = 0;
     for slide in body["slides"].as_array().into_iter().flatten() {
         for element in slide["elements"].as_array().into_iter().flatten() {
+            charts += usize::from(element["type"] == "chart");
             if element["type"] == "raw" {
                 previews.push(element["preview"].as_str().unwrap_or_default().to_owned());
             }
         }
     }
-    assert_eq!(previews.len(), 3, "{previews:?}");
+    // The chart is one the deck draws itself, so it needs no picture.
+    assert_eq!((previews.len(), charts), (2, 1), "{previews:?}");
     for path in previews {
         assert!(path.starts_with("assets/preview-"), "{path}");
         assert!(dir.join(&path).exists(), "{path} is beside the deck");

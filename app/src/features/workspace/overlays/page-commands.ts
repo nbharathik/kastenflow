@@ -302,6 +302,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Tidy this project…",
     words: "clean up duplicates broken links empty pages untitled organise order without ai",
     when: () => projectInFront() !== undefined,
+    why: "Open a project or one of its pages first",
     run: () => {
       const project = projectInFront();
       if (project) tidyProject(project);
@@ -312,6 +313,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Organise this project with AI…",
     words: "plan sort tidy merge move rename nest restructure assistant claude",
     when: () => projectInFront() !== undefined,
+    why: "Open a project or one of its pages first",
     run: () => {
       const project = projectInFront();
       if (project) void organiseWithAi(project);

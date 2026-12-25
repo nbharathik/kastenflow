@@ -32,7 +32,7 @@ export function SaveStatus({ session }: { session: EditorSession }): JSX.Element
           <strong>This deck changed on disk.</strong> Saving is paused until you choose.
           {saving.copy ? <span className="ks-conflict-copy"> Your version is kept at {saving.copy}.</span> : null}
         </span>
-        <TextButton onClick={() => session.load(saving.theirs)}>Use their version</TextButton>
+        <TextButton onClick={() => session.takeTheirs(saving.theirs)}>Use their version</TextButton>
         <TextButton primary onClick={() => void session.overwrite()}>
           Keep mine
         </TextButton>

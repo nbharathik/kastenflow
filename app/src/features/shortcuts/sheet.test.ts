@@ -20,7 +20,7 @@ const found = (query: string) => searchSheet(groups("home"), query).flatMap((g) 
 
 describe("the sheet of all keys", () => {
   it("starts with the view in front, and lists every other place after it", () => {
-    expect(groups("page", "library/a.md").map((g) => g.title)).toEqual(["Here: in a text", "Anywhere", "In a list", "On a whiteboard", "In a deck", "In a chat", "In the calendar", "In triage"]);
+    expect(groups("page", "library/a.md").map((g) => g.title)).toEqual(["Here: in a text", "Anywhere", "In a list", "On a whiteboard", "In a deck", "In a chat", "In the calendar"]);
     expect(groups("boards", "boards/a.canvas")[0]!.title).toBe("Here: on a whiteboard");
     expect(groups("slides", "library/a.deck")[0]!.title).toBe("Here: in a deck");
     expect(groups("tasks")[0]!.title).toBe("Here: in a list");
@@ -40,7 +40,6 @@ describe("the sheet of all keys", () => {
     document.body.innerHTML = '<aside class="kasten-chat-dock"><button></button></aside>';
     expect(spotOf({ view: "tasks" }, document.querySelector("button"))).toBe("chat");
     expect(spotOf({ view: "calendar" })).toBe("calendar");
-    expect(spotOf({ view: "inbox", path: "triage" })).toBe("triage");
     expect(found("G then T")).toContain("Go to Tasks");
   });
 
