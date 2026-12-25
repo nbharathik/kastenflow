@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 
+import { useFlip } from "../../lib/flip";
 import type { DeckInfo } from "../../lib/vault/types";
 import { DeckCard } from "./DeckCard";
 import { columnsOf, moveOf, nextIndex } from "./grid-keys";
@@ -12,6 +13,8 @@ import type { DeckView } from "./home-prefs";
 export function DeckGrid({ decks, view, label }: { decks: readonly DeckInfo[]; view: DeckView; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
+  // Sorted, found or put away: the others slide to their place.
+  useFlip(box, decks.map((deck) => deck.path).join("\n"));
   const current = decks.some((deck) => deck.path === active) ? active : (decks[0]?.path ?? null);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
