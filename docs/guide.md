@@ -130,7 +130,7 @@ again on the new computer. More ways to back up are under
 - **Ctrl+N** opens a small box for a quick note over whatever you are doing. Enter keeps it and you are back where you were, Ctrl+Enter keeps it and opens it, Shift+Enter starts a new line. Esc closes the box and asks nothing; what you typed is there next time. Tab goes round the places it can go: the Inbox, the page you are on, its project, today's journal. A pasted picture or file is kept in the vault and linked.
 - **Every field for a note or a to-do reads the same words**: the box, Home, the Inbox, a project's to-dos, Tasks, `+` in Ctrl+K, and the browser extension. `Call Ana tomorrow 14:00 #work` is a to-do for tomorrow at two, tagged *work*. What was understood shows as small chips under the field before you press Enter; the × on a chip leaves that part as plain words.
   - `[]` or `todo` at the start makes a to-do; so does a day at the end.
-  - A day is read at the very end: `tomorrow`, `friday 9:00`, `26 dec`, `every monday`. Put `@` before it to use it anywhere (`@friday`).
+  - A day is read at the very end: `tomorrow`, `friday 9:00`, `26 dec`, `every monday`. Put `@` before it to use it anywhere (`@friday`). Today, tomorrow and the days of the week are also read in German, Dutch, French, Spanish, Portuguese and Italian (`demain`, `am Montag`, `venerdì 15:00`); a word that is something else as often, such as `morgen`, `mañana` or `domingo`, needs a time or the `@`.
   - `#` offers your tags and `>` your projects as you type; `>Kiln` sends it to that project.
   - Anything it is not sure of stays the words you wrote, and it is all saved as plain Markdown: `- [ ] Call Ana @2026-12-26 14:00 #work`.
 
