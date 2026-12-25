@@ -4,7 +4,6 @@
 // handles (Ctrl+K without a selection opens search) fall through.
 
 import { useShell } from "../../../../lib/store";
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
@@ -27,6 +26,7 @@ import type { BlockKind } from "./catalog";
 import { backToCaret, lineBelow, passBlock, passBlocks } from "./pass-blocks";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
 import { upToTitle } from "./leave-top";
+import { emptyLinkField, linkPicked } from "./link-keys";
 import { selectMore } from "./select-page";
 import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine, stopAtColumnEdge } from "./structure-keys";
 import { moveLine } from "../tables/move-keys";
@@ -48,6 +48,12 @@ const DIGITS: Record<string, BlockKind> = {
 const underline: Command = (state, dispatch) => {
   const type = state.schema.marks.underline;
   return type ? toggleMark(type)(state, dispatch) : false;
+};
+
+/** Ctrl+E: the picked words as code. The kit's own takes a link and a colour off them. */
+export const inlineCode: Command = (state, dispatch) => {
+  const type = state.schema.marks.inlineCode;
+  return type && !state.selection.empty ? toggleMark(type)(state, dispatch) : false;
 };
 
 /** Ctrl+Shift+H: the last colour picked, on the selection or what is typed next. */
@@ -95,7 +101,8 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-u": underline,
     "Mod-Shift-s": run(toggleStrikethroughCommand.key),
     "Mod-Shift-x": run(toggleStrikethroughCommand.key),
-    "Mod-k": (state) => !state.selection.empty && !(state.selection instanceof NodeSelection) && ctx.get(commandsCtx).call(toggleLinkCommand.key),
+    "Mod-e": inlineCode,
+    "Mod-k": () => linkPicked(ctx),
     "Mod-Shift-h": highlight,
     "Mod-d": duplicateSelected,
     "Mod-Alt-t": groupSelected,
@@ -169,4 +176,4 @@ const keys = $prose((ctx) => {
 });
 
 /** The keys, with what they remember (pass-blocks.ts). */
-export const notionKeymap = [passBlocks, keys].flat();
+export const notionKeymap = [passBlocks, keys, emptyLinkField].flat();
