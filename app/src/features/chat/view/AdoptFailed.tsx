@@ -8,6 +8,7 @@ import "../history.css";
 import { useState } from "react";
 
 import { useChat } from "../store";
+import { Words } from "../../../ui/Words";
 
 const WHY = {
   missing: "This chat’s file is missing.",
@@ -41,7 +42,7 @@ export function AdoptFailed({ id, onRetry, onNew }: Props) {
       <p>{failure?.message || WHY[failure?.reason ?? "missing"]}</p>
       <div className="kasten-chat-failed-actions">
         <button type="button" className="ui-btn" disabled={busy} onClick={() => void retry()}>
-          {busy ? "Trying…" : "Retry"}
+          <Words room="Trying…">{busy ? "Trying…" : "Retry"}</Words>
         </button>
         <button
           type="button"

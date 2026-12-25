@@ -120,6 +120,9 @@ impl Kasten {
             AgentOp::MergeNotes { into, from } => {
                 self.is_skill_page(into) || from.iter().any(|path| self.is_skill_page(path))
             }
+            AgentOp::SmartCreate {
+                into: Some(into), ..
+            } => self.is_skill_page(into),
             _ => false,
         };
         Ok(if waits {

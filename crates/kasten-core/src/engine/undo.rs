@@ -3,13 +3,14 @@
 //! undo and is reported, never overwritten.
 //! One commit, such as an import, is undone the same way.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
 use super::undo_projects::ProjectMove;
 use super::undo_steps::{Stop, in_order, plan, write_one};
 use super::{Change, Kasten};
+use crate::agent::Session;
 use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
@@ -33,6 +34,9 @@ pub struct SessionInfo {
     pub undone: bool,
     /// Until when a person trusts it, while they do.
     pub trusted_until: Option<u64>,
+    /// The chat's own session, when this one is of a second agent in that chat (`Session::id_beside`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat: Option<String>,
 }
 
 /// A commit an undo could not revert without losing a later edit.
@@ -60,6 +64,14 @@ pub struct ChangedFile {
     pub path: String,
     pub before: Option<String>,
     pub after: Option<String>,
+}
+
+/// The name of the agent a commit is by.
+fn client_of(commit: &CommitInfo) -> &str {
+    commit
+        .author
+        .strip_prefix("agent:")
+        .unwrap_or(&commit.author)
 }
 
 impl Kasten {
@@ -101,10 +113,7 @@ impl Kasten {
             let Some(id) = commit.session.as_deref() else {
                 continue;
             };
-            let client = commit
-                .author
-                .strip_prefix("agent:")
-                .unwrap_or(&commit.author);
+            let client = client_of(commit);
             let entry = by.entry(id).or_insert_with(|| SessionInfo {
                 id: id.to_owned(),
                 client: client.to_owned(),
@@ -113,6 +122,7 @@ impl Kasten {
                 commits: 0,
                 undone: true,
                 trusted_until: trust.get(id).copied().filter(|until| *until > now),
+                chat: None,
             });
             entry.commits += 1;
             entry.started = entry.started.min(commit.time);
@@ -120,6 +130,19 @@ impl Kasten {
             entry.undone &= undone.contains(commit.id.as_str());
         }
         let mut out: Vec<SessionInfo> = by.into_values().collect();
+        // Ids of one chat begin alike, which leaves few to compare.
+        let mut alike: HashMap<String, Vec<String>> = HashMap::new();
+        for info in &out {
+            let began = info.id.chars().take(10).collect();
+            alike.entry(began).or_default().push(info.id.clone());
+        }
+        for info in &mut out {
+            let began: String = info.id.chars().take(10).collect();
+            info.chat = alike[&began]
+                .iter()
+                .find(|chat| Session::id_beside(chat, &info.client) == info.id)
+                .cloned();
+        }
         out.sort_by(|a, b| b.last.cmp(&a.last).then(b.id.cmp(&a.id)));
         out.truncate(limit);
         Ok(out)
@@ -128,6 +151,17 @@ impl Kasten {
     /// Reverts a session's commits newest first, one new commit each.
     pub fn undo_session(&self, session: &str, now: Instant) -> Result<Undone> {
         self.undo_session_with(session, now, &[])
+    }
+
+    /// Reverts all that was done in the chat whose own session is `chat`,
+    /// newest first: also what a second agent did, which has a session of its
+    /// own beside it. For the person only: an agent takes back its own.
+    pub fn undo_chat(&self, chat: &str, now: Instant) -> Result<Undone> {
+        self.undo_commits(now, &[], |c| {
+            c.session.as_deref().is_some_and(|session| {
+                session == chat || session == Session::id_beside(chat, client_of(c))
+            })
+        })
     }
 
     /// `undo_session`, its commits carrying the extra trailers `by`: how an
@@ -139,6 +173,16 @@ impl Kasten {
         now: Instant,
         by: &[(&str, String)],
     ) -> Result<Undone> {
+        self.undo_commits(now, by, |c| c.session.as_deref() == Some(session))
+    }
+
+    /// Reverts the agents' commits `ours` picks, newest first.
+    fn undo_commits(
+        &self,
+        now: Instant,
+        by: &[(&str, String)],
+        ours: impl Fn(&CommitInfo) -> bool,
+    ) -> Result<Undone> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
         let done: HashSet<String> = crate::history::undone(&log)
@@ -149,7 +193,7 @@ impl Kasten {
             .into_iter()
             // Only an agent's commit belongs to a session, as in the digest: a
             // trailer in a person's commit never makes it one to take back.
-            .filter(|c| c.agent && c.session.as_deref() == Some(session) && !done.contains(&c.id))
+            .filter(|c| c.agent && ours(c) && !done.contains(&c.id))
             .collect();
         let mut reverted = Vec::new();
         for commit in commits {
@@ -237,6 +281,7 @@ impl Kasten {
             now.millis,
             &trailers,
             |vault| {
+                let changes = self.as_drawn_since(vault, &changes);
                 let moved = ProjectMove::of(&changes);
                 let from_trash = moved.as_ref().is_some_and(ProjectMove::out_of_trash);
                 let stops = |path: &str, detail: &str| -> Result<Change<Option<UndoConflict>>> {

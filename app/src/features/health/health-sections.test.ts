@@ -136,6 +136,8 @@ describe("the health page's sections", () => {
     expect(backup.level).toBe("warn");
     expect(backup.summary).toContain("History is off: its files are damaged.");
     expect(backup.summary).toContain("Your pages open and save as always");
+    const unsent = section(sectionsOf(input({ health: report({ history: { ...off, on: true, trouble: { what: "a version is damaged", off: false } } }) })), "backup");
+    expect(unsent.summary).toBe("Nothing is backed up: a version is damaged. New versions are kept on this computer only.");
   });
 
   it("names what is in no backup, even when the backup is fine", () => {
@@ -172,6 +174,17 @@ describe("the health page's sections", () => {
     expect(proposals.level).toBe("info");
     expect(proposals.summary).toContain("2 changes");
     expect(proposals.issues[0]!.go).toEqual({ view: "review" });
+  });
+
+  it("names the automations whose last run failed, and has no such part when none did", () => {
+    expect(section(sectionsOf(input()), "automations")).toBeUndefined();
+    expect(section(sectionsOf(input({ health: report({ automations: [] }) })), "automations")).toBeUndefined();
+    const failed = { path: "automations/week.md", title: "Weekly review", problem: "it reached the limit of 20 requests", when: NOW - 3_600_000 };
+    const automations = section(sectionsOf(input({ health: report({ automations: [failed] }) })), "automations");
+    expect(automations.level).toBe("warn");
+    expect(automations.summary).toContain("1 automation could not finish");
+    expect(automations.issues[0]).toMatchObject({ text: "Weekly review", go: { view: "automations" } });
+    expect(automations.issues[0]!.detail).toBe("It reached the limit of 20 requests. Last run 1 hour ago.");
   });
 
   it("says nothing was checked yet, or what the last check found, or lists the problems of a check just run", () => {

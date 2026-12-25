@@ -3,6 +3,7 @@ import "./ai.css";
 
 import { useEffect, useMemo, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { Icon } from "../../../ui/Icon";
 import type { DiffLine } from "../../review/diff";
 import { DiffView } from "../../review/DiffView";
@@ -48,7 +49,7 @@ export function DiagramBeforeAfter({ file, lines, note }: { file: DiagramFileCha
   const [xml, setXml] = useState(false);
   const words = useMemo(() => diagramChangeWords(diagramChange(file.before, file.after)), [file.before, file.after]);
   return (
-    <div className="kasten-diagram-change">
+    <FoldBox open={xml} className="kasten-diagram-change">
       {note && <p className="kasten-diagram-note">{note}</p>}
       <div className="kasten-diagram-pair" role="group" aria-label={`${file.title}: ${file.new ? "the new diagram" : "before and after"}`}>
         {!file.new && <Picture caption="Before" svg={file.beforeSvg} alt={`${file.title}, before the change`} />}
@@ -65,6 +66,6 @@ export function DiagramBeforeAfter({ file, lines, note }: { file: DiagramFileCha
         {xml ? "Hide XML" : "Show XML"}
       </button>
       {xml && lines && <DiffView lines={lines} mode="unified" label={`XML changes to ${file.title}`} />}
-    </div>
+    </FoldBox>
   );
 }

@@ -80,10 +80,10 @@ fn codex_settings_keep_their_comments_and_order() {
     );
     assert_eq!(write(&with, Doing::Remove).unwrap().unwrap(), text);
     assert!(write(text, Doing::Remove).unwrap().is_none());
-    // Windows' line endings stay, and the entry is found again among them.
+    // Windows line ends stay, there and back.
     let windows = text.replace('\n', "\r\n");
     let with = write(&windows, Doing::Write).unwrap().unwrap();
-    assert!(!with.replace("\r\n", "").contains('\n'), "{with:?}");
+    assert_eq!(with.matches('\n').count(), with.matches("\r\n").count());
     assert!(write(&with, Doing::Write).unwrap().is_none());
     assert_eq!(write(&with, Doing::Remove).unwrap().unwrap(), windows);
     // A file that says it in one line keeps doing so.
@@ -91,6 +91,23 @@ fn codex_settings_keep_their_comments_and_order() {
     let with = write(inline, Doing::Write).unwrap().unwrap();
     assert!(with.parse::<DocumentMut>().is_ok(), "{with}");
     assert!(write("model = ", Doing::Write).is_err());
+}
+
+#[test]
+fn an_entry_that_was_reached_over_http_becomes_one_that_starts_the_program() {
+    let old = "{\n  \"mcpServers\": {\n    \"kasten\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:4180/mcp\",\n      \"headers\": {\"Authorization\": \"Bearer x\"},\n      \"timeout\": 60\n    }\n  }\n}\n";
+    let new: Value = serde_json::from_str(&json_change(old, Doing::Write).unwrap()).unwrap();
+    assert_eq!(
+        new[LIST][NAME],
+        json!({"command": "/usr/bin/kasten-app", "args": ["--mcp", "--vault", "/v"], "timeout": 60})
+    );
+    let old = "[mcp_servers.kasten]\nurl = \"http://127.0.0.1:4180/mcp\"\nbearer_token_env_var = \"T\"\ntool_timeout_sec = 90\n";
+    let new = changed(Target::Codex, Doing::Write, old, &server(), "/v")
+        .unwrap()
+        .unwrap();
+    assert!(!new.contains("url") && !new.contains("bearer"), "{new}");
+    assert!(new.contains("tool_timeout_sec = 90") && new.contains("command = "));
+    assert!(new.contains("KASTEN_VAULT"));
 }
 
 #[test]

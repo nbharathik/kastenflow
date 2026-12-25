@@ -54,6 +54,10 @@ pub struct Proposal {
     pub decided: Option<String>,
     #[serde(default)]
     pub decided_by: Option<String>,
+    /// Some of the change was kept already and the rest still waits: once the
+    /// last of it is decided, the proposal counts as accepted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
 }
 
 impl Proposal {
@@ -71,6 +75,13 @@ impl Proposal {
     pub fn summary(&self) -> String {
         if let AgentOp::Batch { ops, .. } = &self.op {
             return format!("batch of {} changes", ops.len());
+        }
+        if let AgentOp::Organise { plan } = &self.op {
+            return format!(
+                "plan of {} changes for {}",
+                plan.changes.len(),
+                plan.project
+            );
         }
         let what = self.op.name().replace('_', " ");
         match &self.target {

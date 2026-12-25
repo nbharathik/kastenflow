@@ -116,6 +116,7 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
+    "set_deck_language",
     // Takes items of a part out too, with what a person placed in them.
     "grow_part",
 ];

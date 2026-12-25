@@ -117,6 +117,9 @@ pub struct Turn<'a> {
     pub budgets: ChatBudgets,
     /// Tokens the model reads at once.
     pub window: usize,
+    /// Nobody watches (an automation's run): every call goes through the short list of
+    /// `kasten_mcp::unattended`, which holds writes in `changes` and refuses all other tools.
+    pub unattended: bool,
     /// The window is the model's real one on the person's own server, which
     /// would cut a longer thread without a word.
     pub window_exact: bool,

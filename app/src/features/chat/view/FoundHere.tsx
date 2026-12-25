@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../../ui/Button";
 import { useDelayed } from "../../../ui/useDelayed";
+import { Words } from "../../../ui/Words";
 import { openChatGptSignIn } from "../actions";
 import { useChat } from "../store";
 import type { FoundHere as Found } from "../types";
@@ -107,7 +108,7 @@ function FoundRow({ one, thread, onUsed, again }: { one: Found; thread: string; 
       </span>
       {!empty && (
         <Button size="sm" disabled={busy} aria-label={`Use ${name}`} onClick={() => void press()}>
-          {busy ? "Setting up…" : "Use this"}
+          <Words room="Setting up…">{busy ? "Setting up…" : "Use this"}</Words>
         </Button>
       )}
       {empty && <NoModelYet one={one} again={again} />}

@@ -11,6 +11,7 @@ import { lineIcon } from "../../../../ui/glyph";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { titleOf } from "../../../workspace/names";
 import { Glyph } from "./icons";
+import { Said } from "../../../../ui/Said";
 
 const FRESH_MS = 1600;
 
@@ -35,6 +36,11 @@ export function useFresh(notes: readonly NoteMeta[], reveal: (row: number) => vo
 }
 
 interface NewRowProps {
+  /** What is typed in the field, kept while the view is away. */
+  title: string;
+  setTitle(title: string | ((now: string) => string)): void;
+  /** The field is open because its title was half written when the view was left. */
+  back: boolean;
   /** The name of what the page joins: "#tag", or what the source is called. */
   into: string;
   /** Whether that is a tag's database. */
@@ -60,12 +66,11 @@ interface NewRowProps {
   group: string | null;
 }
 
-export function NewRow({ into, tagged, open, onOpen, onClose, make, onAdded, count, pos, footRef, under, group }: NewRowProps) {
-  const [title, setTitle] = useState("");
+export function NewRow({ title, setTitle, back, into, tagged, open, onOpen, onClose, make, onAdded, count, pos, footRef, under, group }: NewRowProps) {
   const last = useRef<string | null>(null);
-  const close = (back: boolean) => {
+  const close = (toRows: boolean) => {
     setTitle("");
-    onClose(back, last.current);
+    onClose(toRows, last.current);
     last.current = null;
   };
   const create = async () => {
@@ -97,7 +102,7 @@ export function NewRow({ into, tagged, open, onOpen, onClose, make, onAdded, cou
               <IconOrEmoji icon={lineIcon("page")} />
             </span>
             <input
-              autoFocus
+              autoFocus={!back}
               aria-label={label}
               placeholder={hint}
               value={title}
@@ -117,9 +122,9 @@ export function NewRow({ into, tagged, open, onOpen, onClose, make, onAdded, cou
             New
           </button>
         )}
-        <span className="kasten-table-count sr-only" aria-live="polite">
+        <Said about="results" className="kasten-table-count sr-only">
           {count.toLocaleString()} {count === 1 ? "note" : "notes"}
-        </span>
+        </Said>
       </div>
     </div>
   );

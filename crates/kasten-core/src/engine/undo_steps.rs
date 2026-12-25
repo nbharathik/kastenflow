@@ -96,6 +96,11 @@ pub(super) fn taken_out(before: &[u8], after: &[u8], now: &[u8]) -> Option<Vec<u
         .map(String::into_bytes)
 }
 
+/// Whether `path` is a proposal that is not decided yet.
+fn is_waiting_proposal(path: &str) -> bool {
+    path.starts_with(crate::agent::PROPOSALS) && !path.contains("/archive/")
+}
+
 /// The write that takes `change` out of the file at its path, if one is
 /// needed.
 pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Write>> {
@@ -110,6 +115,10 @@ pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Wri
     // Edited since: take the commit's change out, keep the later edit.
     match (&change.before, &change.after, &current) {
         (_, _, None) => stop("It was moved or trashed after this change"),
+        // A proposal some of which was decided says less than it did, and goes
+        // with the session that made it all the same. What it said stays in
+        // the commits of those decisions.
+        (None, Some(_), Some(_)) if is_waiting_proposal(&change.path) => write(None, current),
         (_, None, Some(_)) => stop("Another file has taken its place after this change"),
         (None, Some(after), Some(now)) if same_words(now, after) => write(None, current),
         (Some(before), Some(after), Some(now)) => match taken_out(before, after, now) {

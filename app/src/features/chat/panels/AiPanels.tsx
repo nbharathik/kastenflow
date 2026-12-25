@@ -15,6 +15,9 @@ import "./ai-panels.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useFoldGlide } from "../../../lib/fold-glide";
+import { useLeaveGhost } from "../../../lib/presence";
+import { useTakesRoom } from "../../../lib/room-glide";
 import { Icon } from "../../../ui/Icon";
 import { focusIsLost, placeOf, returnTo } from "../../../ui/place";
 import { titleOf } from "../../workspace/names";
@@ -140,6 +143,8 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
     return () => cancelAnimationFrame(frame);
   }, [entry.again]);
 
+  // The panels under this one slide.
+  useFoldGlide(section, !folded);
   // While the panel shows the thread, what it finished or stopped for is seen. Esc stops the answer that runs here.
   useViewing(folded ? null : id);
   useStopWithEscape(id ?? "", section);
@@ -223,11 +228,20 @@ export default function AiPanels() {
   if (list.length === 0) return null;
   return (
     <LinksContext.Provider value={LINKS}>
-      <aside className="kasten-ai-panels" aria-label="AI panels">
-        {list.map((entry) => (
-          <AiPanel key={entry.key} entry={entry} />
-        ))}
-      </aside>
+      <Column list={list} />
     </LinksContext.Provider>
+  );
+}
+
+function Column({ list }: { list: PanelEntry[] }) {
+  const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
+  return (
+    <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
+      {list.map((entry) => (
+        <AiPanel key={entry.key} entry={entry} />
+      ))}
+    </aside>
   );
 }

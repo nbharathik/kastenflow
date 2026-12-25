@@ -371,6 +371,52 @@ fn a_history_the_agent_deletes_comes_back() {
 }
 
 #[test]
+fn a_deleted_history_is_noticed_though_nothing_announces_it() {
+    let (_t, k) = open();
+    let held = std::env::temp_dir().join(format!(
+        "kasten-held-{}",
+        kasten_core::ulid_at(Instant::now().millis)
+    ));
+    k.guard_shelter(&held);
+    let now = Instant::now().millis;
+    assert_eq!(k.commit_wait(now), None, "a quiet vault wakes nobody");
+    let s = start(&k, "claude-code");
+    assert!(k.commit_wait(now).is_some_and(|ms| ms <= 5_000));
+    fs::remove_dir_all(k.root().join(".git")).unwrap();
+    // Only the clock's next look: no file of the vault changed.
+    assert!(k.commit_tick(Instant::now().millis).unwrap().history_back);
+    assert!(k.root().join(".git/HEAD").exists());
+    assert!(!k.commit_tick(Instant::now().millis).unwrap().history_back);
+    k.guard_end(&s.id, Instant::now()).unwrap();
+    k.commit_tick(Instant::now().millis + 60_000).unwrap();
+    assert_eq!(k.commit_wait(Instant::now().millis), None);
+}
+
+#[test]
+fn a_deleted_history_comes_back_with_what_was_done_a_moment_before() {
+    let (_t, k) = open();
+    let held = std::env::temp_dir().join(format!(
+        "kasten-held-{}",
+        kasten_core::ulid_at(Instant::now().millis)
+    ));
+    k.guard_shelter(&held);
+    let s = start(&k, "claude-code");
+    let t0 = Instant::now().millis;
+    k.commit_tick(t0).unwrap();
+    fs::write(k.root().join("inbox/first.md"), "First.\n").unwrap();
+    k.commit_external().unwrap();
+    fs::write(k.root().join("inbox/second.md"), "Second.\n").unwrap();
+    k.commit_external().unwrap();
+    let log = k.log(None, 100).unwrap();
+    k.commit_tick(t0 + 5_000).unwrap();
+    fs::remove_dir_all(k.root().join(".git")).unwrap();
+    k.commit_tick(t0 + 10_000).unwrap();
+    let now = k.log(None, 100).unwrap();
+    assert!(log.iter().all(|c| now.iter().any(|n| n.id == c.id)));
+    k.guard_end(&s.id, Instant::now()).unwrap();
+}
+
+#[test]
 fn a_held_history_the_vault_lost_is_never_thrown_away() {
     let (t, k) = open();
     let held = std::env::temp_dir().join(format!(

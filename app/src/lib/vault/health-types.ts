@@ -29,9 +29,11 @@ export interface SecondCopy {
   by: string;
 }
 
-/** What is wrong with the history of a vault that is open without it: the rest of "History is off: …". */
+/** What is wrong with the history: the rest of "History is off: …". */
 export interface HistoryTrouble {
   what: string;
+  /** False when new versions are still kept and only the backup cannot take them. */
+  off?: boolean;
 }
 
 /** What changed while the app was closed, as one entry in the history. */
@@ -57,6 +59,14 @@ export interface MeaningHealth {
   done: number;
   total: number;
   running: boolean;
+}
+
+export interface FailedAutomation {
+  path: string;
+  title: string;
+  problem: string;
+  /** Milliseconds since the Unix epoch. */
+  when: number;
 }
 
 export interface Health {
@@ -107,6 +117,8 @@ export interface Health {
   /** The folder backup files go to on this computer (desktop only). */
   backupFolder?: string | null;
   meaning?: MeaningHealth | null;
+  /** The automations that are on and whose last run failed (desktop only). */
+  automations?: FailedAutomation[];
   appVersion?: string;
   /** Why the vault's settings file is not in force (it does not parse, or a newer version wrote it); the settings from before stay. */
   configProblem?: string | null;
@@ -128,6 +140,10 @@ export interface ActivityFacts {
   historyTrouble?: HistoryTrouble | null;
   /** What changed while the app was closed, to tell once. */
   away?: WhileAway | null;
+  /** Folders that could not be read. */
+  unread?: string[];
+  /** Why the settings file is not in force, for as long as it is not: a sentence without its full stop. */
+  settings?: string | null;
   notices?: string[];
 }
 

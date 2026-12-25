@@ -46,10 +46,12 @@ it("goes on with the speaker notes, with the caret where it was", async () => {
   );
   const view = render(tab("visible"));
   const notes = () => view.container.querySelector<HTMLElement>(".ks-notes-text")!;
-  await waitFor(() => expect(notes()).not.toBeNull(), { timeout: 30_000 });
+  // The notes start folded to a line, which opens them.
+  const line = await waitFor(() => view.getByRole("button", { name: /notes/i, expanded: false }), { timeout: 30_000 });
   // It opens with the keys on the slide.
   await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector(".ks-stage")));
 
+  fireEvent.click(line);
   act(() => {
     notes().focus();
     notes().innerHTML = "<p>Say hello</p>";
@@ -65,4 +67,6 @@ it("goes on with the speaker notes, with the caret where it was", async () => {
   expect(document.activeElement).toBe(notes());
   expect(notes().textContent).toBe("Say hello");
   expect(document.getSelection()!.anchorOffset).toBe(3);
+  // They are the deck's too, not only the box's.
+  await waitFor(async () => expect((await vault.deck(DECK)).text).toContain("Say hello"), { timeout: 5000 });
 }, 60_000);

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import cases from "../../../fixtures/days/repeat.json";
 import { tasksIn } from "../features/workspace/tasks";
-import { nextDay, repeatOf, tickBody, withDay } from "./repeat";
+import { nextDay, repeatOf, tickBody, withDay, withoutDay } from "./repeat";
 import { dueAt } from "./due";
 
 describe("to-dos that repeat", () => {
@@ -17,6 +17,10 @@ describe("to-dos that repeat", () => {
 
   it("sets a day where it stands", () => {
     for (const { text, day, out } of cases.day) expect(withDay(text, day), text).toBe(out);
+  });
+
+  it("takes a day away with its time", () => {
+    for (const { text, out } of cases.undated) expect(withoutDay(text), text).toBe(out);
   });
 
   it("writes the next one and takes it back", () => {

@@ -70,6 +70,10 @@ pub(super) struct KastenStore<'a> {
     pub(super) held: Option<super::store_animation::Held>,
     /// Where the last measure that answered laid the words out.
     measured: &'static str,
+    /// A picture that is not kept yet, by the path it will have: a tool places it, and the change it
+    /// would make is held in `placed` instead of being run, to go into one change with the picture.
+    pub(super) unkept: Option<(String, Vec<u8>)>,
+    pub(super) placed: Option<AgentOp>,
 }
 
 /// A core error as the tools' store reports it.
@@ -114,6 +118,8 @@ impl<'a> KastenStore<'a> {
             cancel: None,
             held: None,
             measured: render::BROWSER,
+            unkept: None,
+            placed: None,
         }
     }
 
@@ -295,6 +301,9 @@ impl Store for KastenStore<'_> {
     }
 
     fn read_asset(&mut self, path: &str) -> StoreResult<Vec<u8>> {
+        if let Some((_, bytes)) = self.unkept.as_ref().filter(|(at, _)| at == path) {
+            return Ok(bytes.clone());
+        }
         if let Some(bytes) = self.held_bytes(path) {
             return Ok(bytes);
         }

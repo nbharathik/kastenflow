@@ -180,6 +180,10 @@ fn connecting_and_disconnecting_leaves_every_other_byte_as_it_was() {
             FileApp::Codex,
             "# mine\nmodel = \"o4\"   # the good one\n\n[mcp_servers.other]\ncommand = \"y\"\n",
         ),
+        (
+            FileApp::Codex,
+            "model = \"o4\"\r\n\r\n[mcp_servers.other]\r\ncommand = \"y\"\r\n",
+        ),
     ] {
         let file = app.file(&homes);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -384,4 +388,12 @@ fn claude_mcp_get_is_read_for_this_program_and_vault() {
         state_from(Some(1), "No MCP server found with name: kasten", &launch()),
         "ready"
     );
+}
+
+#[test]
+fn codex_starts_the_program_and_no_longer_asks_an_address() {
+    let old = "[mcp_servers.kasten]\nurl = \"http://127.0.0.1:1/mcp\"\nbearer_token_env_var = \"T\"\ntool_timeout_sec = 90\n";
+    let new = codex_merge(Some(old), &launch()).unwrap();
+    assert!(!new.contains("url") && !new.contains("bearer"), "{new}");
+    assert!(new.contains("tool_timeout_sec = 90"), "{new}");
 }

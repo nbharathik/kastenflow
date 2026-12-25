@@ -15,11 +15,10 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../../ui/Icon";
 import type { Undone, VaultClient } from "../../../lib/vault/types";
 import { UndoOutcome, type Outcome } from "../../review/UndoOutcome";
-import { ASK_OVER, changesInSession, undoTheUndo } from "../../review/session-undo";
+import { ASK_OVER, changesInChat, undoTheUndo } from "../../review/session-undo";
 import { useReview } from "../../review/store";
 import { ConfirmBar } from "../../review/ui";
 import { useWorkspace } from "../../workspace/store";
-import { isAgentProvider } from "../agents/names";
 import { useChat } from "../store";
 import { touched } from "../store-events";
 import type { Thread } from "../thread";
@@ -34,10 +33,10 @@ const pathsOf = (thread: Thread): string[] => [
 ];
 
 export function SessionBar({ thread }: { thread: Thread }) {
-  // A coding agent changes notes in a session of its own (its MCP connection), which the chat's undo does
-  // not hold: those changes are undone from History, where the agent's sessions are listed.
+  // A coding agent works in the chat's session too (or, when another model wrote there first, in one beside it that the
+  // chat's undo takes along), so this is the same whoever answers.
   // Keyed by thread: the question, the busy flag, the outcome and the handled-ask count are one chat's own.
-  return thread.changed && thread.session && !isAgentProvider(thread.provider) ? <Undo key={thread.id} thread={thread} session={thread.session} /> : null;
+  return thread.changed && thread.session ? <Undo key={thread.id} thread={thread} session={thread.session} /> : null;
 }
 
 function Undo({ thread, session }: { thread: Thread; session: string }) {
@@ -76,7 +75,7 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
 
   const undo = () =>
     run(
-      (client) => client.undoSession(session),
+      (client) => client.undoSession(session, true),
       (undone) => {
         tookBack(thread.id, undone.reverted);
         setOutcome(null);
@@ -90,7 +89,7 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
     if (!client) return;
     let left = Number.POSITIVE_INFINITY;
     try {
-      left = await changesInSession(client, session);
+      left = await changesInChat(client, session);
     } catch {
       // Not knowing how many there are, ask.
     }

@@ -18,7 +18,7 @@ import { howFromView, useWorkspace } from "../../../workspace/store";
 import { inFront } from "../../in-front";
 import { applyView, columnsOf, notesWith, type Column } from "../../model";
 import { withRevealed } from "../../use-membership";
-import { openBeside, useBeside } from "../beside";
+import { useListPeek } from "../../../peek/order";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
 import { shownDefs } from "../shown";
@@ -27,6 +27,7 @@ import type { CardLook } from "./Card";
 import { BoardColumn } from "./Column";
 import { BoardContext, type BoardShared } from "./context";
 import type { Spot } from "./gap";
+import { ghostOf, type Ghost } from "./ghost";
 import { columnMenu } from "./menu";
 import { colorDef, columnKey, fromValue, labelOf, NO_VALUE, stepColumn, steadyColumns, takesCards, withPending, type Pending } from "./model";
 import { canPlace, inOrder, placeBySort, placed } from "./place";
@@ -94,13 +95,13 @@ export function Board(props: ViewProps & { def: PropDef }) {
   const hint = useId();
   const [menuAt, setMenuAt] = useState<RowMenuAt | null>(null);
   const asked = usePageActions({ properties });
-  const peek = useBeside();
   const [main, setMain] = useState(false);
   // The one list its view is about hears its keys before it was clicked. One that stands in a page with others waits for a click.
   useLayoutEffect(() => {
     setMain(!bare && root.current !== null && !root.current.closest(".kasten-page-editor"));
   }, [bare]);
   const rows = useMemo(() => drawn.map((c) => ({ id: `column ${columnKey(c.value)}`, items: c.notes.map((n) => n.path) })), [drawn]);
+  const beside = useListPeek(useMemo(() => rows.flatMap((c) => c.items), [rows]));
   const byPath = useMemo(() => new Map(notes.map((n) => [n.path, n])), [notes]);
   const openField = typing.open;
   const keys = useListKeys({
@@ -109,8 +110,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
     main,
     pickable: true,
     onOpen: (path, event) => useWorkspace.getState().openPath(path, howFromView(event)),
-    onPeek: openBeside,
-    peek,
+    ...beside,
     onNew: (near) => {
       const column = (near && columnOf(drawn, near)) || drawn.find((c) => takesCards(c.value, def));
       if (column) openField(columnKey(column.value));
@@ -179,6 +179,10 @@ export function Board(props: ViewProps & { def: PropDef }) {
 
   // A card moved by the keys is looked after: it stays in view.
   const shown = useRef<string | null>(null);
+  /** Its copy, which glides over to the next column: a column shows nothing beyond its own edge. */
+  const gliding = useRef<Ghost | null>(null);
+  useLayoutEffect(() => () => gliding.current?.drop(), []);
+  const cardAt = (path: string) => root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(path)}"]`) ?? null;
   /** Alt with an arrow moves the current card: to the next column, or one place in its own. */
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const dir = /^Arrow(Left|Right|Up|Down)$/.exec(event.key)?.[1];
@@ -202,14 +206,27 @@ export function Board(props: ViewProps & { def: PropDef }) {
       const note = here.notes[at]!;
       const from = fromValue(note, def.key);
       const { value, label } = columns[to]!;
+      gliding.current?.drop();
+      const card = cardAt(path);
+      gliding.current = card && ghostOf(card, 1);
       move({ path, key: def.key, title: titleOf(note), from, fromLabel: labelOf(from, def) }, { value, label }, true);
     }
     shown.current = path;
   };
   useLayoutEffect(() => {
     if (shown.current === null) return;
-    keys.reveal(shown.current);
+    const path = shown.current;
     shown.current = null;
+    keys.reveal(path);
+    const ghost = gliding.current;
+    if (!ghost) return;
+    const card = cardAt(path);
+    const slot = card?.closest<HTMLElement>("[data-flip]");
+    slot?.setAttribute("data-landing", "");
+    ghost.settle(card, () => {
+      slot?.removeAttribute("data-landing");
+      if (gliding.current === ghost) gliding.current = null;
+    });
   });
 
   const shared = useMemo<BoardShared>(() => ({ keys, press, redrawn, still: () => root.current?.hasAttribute("data-dropping") === true }), [keys, press, redrawn]);

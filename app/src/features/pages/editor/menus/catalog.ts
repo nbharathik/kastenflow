@@ -34,6 +34,8 @@ export type ChoiceAction =
   | { type: "deck" }
   /** Opens the menu of papers in the bibliography and writes `[@key]` for the one picked. */
   | { type: "cite" }
+  /** Shows an animation in the page: one that is there, one asked for in words, or one written by hand. */
+  | { type: "animation"; how: "pick" | "ask" | "write" }
   /** Opens the menu of smart blocks: the starters, the smart pages there are, and the gallery. */
   | { type: "smart-block" }
   /** Starts two sections and draws the page as slide-like cards (`layout: sections`). */
@@ -109,6 +111,9 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "callout", label: "Callout", icon: "icon:bulb", hint: "> [!tip]", description: "Make writing stand out.", keywords: ["note", "tip", "warning", "info", "admonition", "aside"], section: BASIC, action: turn("callout") },
   { key: "link", label: "Link to page", icon: "icon:link", hint: "[[", description: "Link to an existing page.", keywords: ["mention", "reference", "wiki", "[["], section: BASIC, action: { type: "link", mode: "link" } },
   { key: "image", label: "Image", icon: "icon:image", description: "Upload an image or embed one from a link.", keywords: ["picture", "photo", "img", "media"], section: MEDIA, action: insert("image") },
+  { key: "animation", label: "Animation", icon: "icon:zap", description: "Show a picture that moves and can be touched.", keywords: ["animate", "animation", "manim", "moving", "interactive", "simulation", "chart"], section: MEDIA, action: { type: "animation", how: "pick" } },
+  { key: "ask-animation", label: "Ask AI for an animation", icon: "icon:sparkle", description: "Say what should move, and AI makes it.", keywords: ["animate", "animation", "manim", "moving", "interactive", "simulation", "chart"], section: MEDIA, action: { type: "animation", how: "ask" } },
+  { key: "write-animation", label: "Write an animation", icon: "icon:code", description: "Write the program of an animation yourself.", keywords: ["animate", "animation", "manim", "moving", "interactive", "simulation", "chart"], section: MEDIA, action: { type: "animation", how: "write" } },
   { key: "embed", label: "Embed a page", icon: "icon:layers", hint: "![[", description: "Show another page's text here, kept up to date.", keywords: ["embed", "transclude", "include", "show", "page", "![["], section: MEDIA, action: { type: "link", mode: "embed" } },
   { key: "file", label: "File", icon: "icon:attach", description: "Attach a file from your computer.", keywords: ["attachment", "attach", "upload", "pdf", "document", "spreadsheet"], section: MEDIA, action: { type: "files" } },
   { key: "code", label: "Code", icon: "icon:code", hint: "```", description: "Add a code snippet.", keywords: ["codeblock", "snippet", "pre", "```"], section: MEDIA, action: turn("code") },
@@ -123,6 +128,7 @@ export const BLOCK_CHOICES: Choice[] = [
   dbView("list", "List view", "icon:list", "A database of notes as a simple list.", ["list"]),
   dbView("gallery", "Gallery view", "icon:gallery", "A database of notes as cards with their covers.", ["gallery", "cards", "grid", "images"]),
   dbView("calendar", "Calendar view", "icon:calendar", "A database of notes on a calendar, by date.", ["calendar", "dates", "schedule", "month"]),
+  dbView("chart", "Chart view", "icon:chart", "A database of notes counted or added up in a chart.", ["chart", "graph", "bars", "columns", "line", "pie", "ring", "number", "statistics"]),
   { key: "database", label: "Database", icon: "icon:database", description: "Show an existing tag database in the page.", keywords: ["table", "gallery", "database", "kanban", "board", "list", "inline", "tag", "view", "existing"], section: DATABASE, action: { type: "link", mode: "database" } },
   { key: "ask-ai", label: "Ask AI…", icon: "icon:sparkle", description: "Ask AI to write or change something here.", keywords: ["ai", "write", "draft", "assistant", "generate"], section: AI, action: { type: "ai", action: "ask" } },
   { key: "continue-ai", label: "Continue writing", icon: "icon:sparkle", description: "AI carries on from where you are.", keywords: ["ai", "continue", "more", "next", "write"], section: AI, action: { type: "ai", action: "continue" } },

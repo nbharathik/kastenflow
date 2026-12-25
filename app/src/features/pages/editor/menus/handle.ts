@@ -64,6 +64,12 @@ function roomFrom(view: EditorView, block: HTMLElement): number {
   return view.dom.closest(".kasten-page-main, [data-scroll-root]")?.getBoundingClientRect().left ?? 0;
 }
 
+/** Whether the pointer comes to the line between two columns from the left of it. Right of it is the way to the handle. */
+function onColumnLine({ target, clientX }: MouseEvent): boolean {
+  const gutter = target instanceof Element ? target.closest(".kasten-columns-gutter")?.getBoundingClientRect() : undefined;
+  return gutter !== undefined && clientX <= gutter.left + gutter.width / 2 + 2;
+}
+
 /** The handle's plugin; its state dims the block being dragged. */
 const handleKey = new PluginKey<DecorationSet>("kasten-block-handle");
 
@@ -142,6 +148,12 @@ class HandleView {
   private readonly onMove = (event: MouseEvent) => {
     // Still while text is being selected or a block dragged.
     if (this.dragging || event.buttons !== 0) return;
+    // On the line between two columns the press is the line's: the handle of the block beside it would lie over it.
+    if (onColumnLine(event)) {
+      this.pointer = null;
+      this.hide();
+      return;
+    }
     this.pointer = { x: event.clientX, y: event.clientY };
     if (this.typing) {
       this.typing.at ??= this.pointer;

@@ -8,8 +8,9 @@
 // lint and the outline, `diagnostics.ts` holds what the build said, and
 // `PreviewHandle.controller()` gives clicks in the PDF.
 
-import { createElement, lazy } from "react";
+import { createElement } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useWorkspace } from "../../features/workspace/store";
 import type { Command } from "../../features/workspace/overlays/commands";
 import { Icon } from "../../ui/Icon";
@@ -58,7 +59,7 @@ export const latexContributions: PluginContributions = {
       id: LATEX_VIEW,
       title: "LaTeX",
       icon: "sigma",
-      lazy: lazy(() => import("./view")),
+      lazy: lazyNow(() => import("./view").then((m) => m.default)),
       face: (place) => (place.path ? { icon: "sigma", title: titleOf(place.path) } : null),
     },
   ],

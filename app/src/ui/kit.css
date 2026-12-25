@@ -9,6 +9,18 @@
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
+  /* Words.tsx: the longest words of a button take their room out of sight. */
+  .ui-words {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .ui-words::after {
+    height: 0;
+    overflow: hidden;
+    content: attr(data-room);
+    visibility: hidden;
+  }
+
   .ui-chip {
     display: inline-flex;
     height: var(--control-sm);
@@ -50,9 +62,11 @@
     color: var(--color-ink);
   }
 
+  /* As wide as what is typed in it needs; a narrower place has it narrower. */
   .ui-search {
     position: relative;
     display: flex;
+    max-width: 360px;
     height: var(--control);
     align-items: center;
     gap: var(--space-2);
@@ -65,7 +79,11 @@
   .ui-search.is-sm {
     height: var(--control-sm);
   }
+  /* The cursor shows where you are; the ring is for whoever came here with Tab (last-input.ts). */
   .ui-search:focus-within {
+    border-color: color-mix(in srgb, var(--color-faint) 65%, transparent);
+  }
+  [data-tabbed] .ui-search:focus-within {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
@@ -82,6 +100,7 @@
   }
 
   .ui-tabs {
+    position: relative;
     display: flex;
     gap: var(--space-1);
     border-bottom: 1px solid var(--color-line);
@@ -92,16 +111,27 @@
     align-items: center;
     gap: var(--space-2);
     padding: 0 var(--space-2);
-    border-bottom: 2px solid transparent;
     color: var(--color-muted);
     font-size: var(--text-13);
     font-weight: 500;
+  }
+  /* A border, not a fill: High Contrast keeps those. */
+  .ui-tabs-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100px;
+    border-bottom: 2px solid var(--color-ink);
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+  .ui-tabs-line[data-slides] {
+    transition: transform var(--motion-base) var(--ease-standard);
   }
   .ui-tab:is(:hover, :active) {
     color: var(--color-ink);
   }
   .ui-tab[aria-selected="true"] {
-    border-bottom-color: var(--color-ink);
     color: var(--color-ink);
   }
   .ui-tab:focus-visible {

@@ -61,6 +61,19 @@
   color: var(--color-muted);
 }
 
+/* The strip's tools say their names under their icons. */
+.kasten-tool.has-word {
+  gap: 1px;
+  align-content: center;
+  width: 60px;
+  height: 46px;
+}
+
+.kasten-tool-word {
+  font-size: var(--text-12);
+  line-height: 15px;
+}
+
 .kasten-tool:disabled {
   opacity: 0.35;
 }
@@ -69,7 +82,7 @@
   color: var(--color-ink);
 }
 
-/* "+" is the strip's last button, so what it opens grows upwards from it. */
+/* "More" is the strip's last button, so what it opens grows upwards from it. */
 .kasten-pop.kasten-add,
 .kasten-beside:not(.kasten-pop) {
   top: auto;
@@ -301,6 +314,18 @@ button.kasten-crumb.is-current:is(:hover, :focus-visible, [aria-expanded="true"]
 }
 
 /* ---- A short or narrow board (inside a page) --------------------------- */
+
+/* No room for the names: the icons alone, as before. */
+@container board (max-height: 480px) {
+  .kasten-tool.has-word {
+    width: 32px;
+    height: 32px;
+  }
+
+  .kasten-tool-word {
+    display: none;
+  }
+}
 
 @container board (max-height: 360px) {
   .kasten-tools [data-minor] {

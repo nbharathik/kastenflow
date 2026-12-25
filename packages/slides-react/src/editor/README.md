@@ -16,10 +16,11 @@ SlidesEditor (SlidesEditor.tsx)         makes an EditorSession and an EditorUi, 
 ├─ Filmstrip    filmstrip/              thumbnails, reorder, sections
 ├─ Gallery      gallery/                the images drawer: search, filters, drag onto the slide, where each is used
 ├─ SlideCanvas  canvas/                 the slide, selection, handles, guides, the text editor
-├─ NotesPane    notes/                  speaker notes, folded by the strip over them
+├─ NotesPane    notes/                  speaker notes: one line with their first words, which opens into the editor
 ├─ OutlineView  outline/   GridView grid/    the other two views
-├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs:
-│                                       format options, themes and layouts, transitions, steps, the assistant
+├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs, named in registry.tsx:
+│                                       format options, themes and layouts, transitions, steps, comments …
+├─ RightDock    dock/                   the assistant and the deck notes, which take turns with the panel in the same place
 ├─ Dialogs      dialogs/                find and replace, layouts, theme, background, shortcuts …
 └─ ContextMenus menus/                  right-click menus
 ```
@@ -92,7 +93,8 @@ Every region is a component taking `{ session, ui }` and nothing else.
 * `session.core` is the WebAssembly engine, for the commands in `session/` only.
 
 Everything that changes the deck is one engine operation, so it is one step of undo. A view never
-edits the deck itself. The one exception to "one operation, one step" is a text box made just now: the first words typed
+edits the deck itself. The deck's file changed from outside (an assistant, a sync) is one step too, with the steps before it kept (`receive`,
+`DeckEngine.takeIn`); with changes that are not saved the two stand side by side as a conflict. The one exception to "one operation, one step" is a text box made just now: the first words typed
 into it are applied with `applyIntoLast`, which keeps them in the step that made the box, so one undo takes both back.
 
 ### `EditorUi` (`ui-state.ts`) — the window

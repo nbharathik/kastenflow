@@ -18,7 +18,8 @@ const SHOWN = 8;
 const when = (session: GuardSession): string => {
   const span = sessionSpan(session.started, session.ended ?? session.started);
   if (session.ended === null) return `${span}, still running`;
-  return copyWaits(session) ? `${span}, its changes wait in the copy` : span;
+  if (copyWaits(session)) return `${span}, its changes wait in the copy`;
+  return session.cutShort ? `${span}, ended with the app` : span;
 };
 
 export function LatelyRows({ sessions }: { sessions: readonly GuardSession[] }) {

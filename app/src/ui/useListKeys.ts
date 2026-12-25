@@ -9,6 +9,7 @@
 //   Esc                                                           let go: picked, then beside, then the row
 //   C, /                                                          a new one, filter
 //   S D M T Del, Ctrl+K                                           act on what is picked, or on the current row
+//   others                                                        what the view gives in `keys`
 //
 // In a list of to-dos Space ticks (`onTick`) and → is the way to open beside.
 // A held key goes on moving; whatever acts does it once for each press.
@@ -67,6 +68,10 @@ export interface ListOptions {
   onSide?(id: string, right: boolean): string | null;
   /** What the letters, Del and Ctrl+K do. Only the keys of the actions given here are taken. */
   actions?: Partial<Record<ListAction, (ids: string[]) => void>>;
+  /** Keys of the view's own, by what they type in lower case ("p", "1", " ") or their name ("Escape"). They come before the list's own meaning
+   * and act once for each press; letters and digits only while single letters are on. Each gets what is picked, or else the current
+   * row, and may get nothing. */
+  keys?: Partial<Record<string, (ids: string[]) => void>>;
   /** A row's own menu, on right-click and the menu key. */
   onMenu?(id: string, at: { x: number; y: number }): void;
   /** A row's name, for finding it by typing while single letters are off. */
@@ -156,7 +161,11 @@ export class ListKeys {
     this.asked = this.asked.filter((ask) => now - ask.at < ANSWER_MS);
     const ask = this.asked.findIndex((ask) => ask.id === id);
     this.asked = ask < 0 ? [] : this.asked.slice(ask + 1);
-    if (ask < 0 && id !== this.state.peek) this.adopt({ peek: id });
+    if (ask >= 0 || id === this.state.peek) return;
+    // The page beside went on by itself (its next and previous): the keys go with it.
+    const place = id === null || this.state.peek === null ? undefined : this.shape.at.get(id);
+    this.adopt(place === undefined ? { peek: id } : { peek: id, current: id, place, run: null });
+    if (place !== undefined) this.reveal(id);
   }
 
   /** The list is gone: nothing it planned happens. */
@@ -269,6 +278,8 @@ export class ListKeys {
         const act = options.actions?.[command.action];
         const ids = this.subjects();
         if (!act || ids.length === 0) return false;
+        // Ctrl+K is search everywhere; it means "everything for these" only while the bar for picked rows says so.
+        if (command.action === "all" && this.state.picked.size === 0) return false;
         act(ids);
         return true;
       }
@@ -313,12 +324,25 @@ export class ListKeys {
     const { el } = this;
     const target = event.target as Element | null;
     if (!el || event.defaultPrevented || event.isComposing || typingIn(target) || !target?.closest) return false;
+    // Behind a dialog nothing is, even where the focus has not moved to it yet; a list in the dialog is.
+    if (modalOpen() && !el.closest('[aria-modal="true"]')) return false;
     if (el.contains(target)) return target.closest(`[data-list-keys], ${POPUP}`) === el;
     if (!this.options.main || modalOpen() || !inFocusedPane(el)) return false;
     if (target === document.body || target === document.documentElement) return true;
     // Elsewhere in the same view, but not in another list or something with keys of its own.
     const view = el.closest(".kasten-pane");
     return view !== null && view.contains(target) && !target.closest(`[data-list-keys], ${POPUP}`);
+  }
+
+  /** What the view itself does with a key, if anything. */
+  private own(event: KeyboardEvent): ((ids: string[]) => void) | undefined {
+    if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // Shift is part of typing a digit on some keyboards (French), and of nothing else here.
+    if (event.shiftKey && !/^\d$/.test(key)) return undefined;
+    if (/^[\p{L}\d]$/u.test(key) && !usePrefs.getState().singleKeys) return undefined;
+    const { keys } = this.options;
+    return keys && Object.hasOwn(keys, key) ? keys[key] : undefined;
   }
 
   /** The one listener, on the document: after React's own handlers, before the window's shortcuts. */
@@ -328,6 +352,16 @@ export class ListKeys {
     else if (event.key === this.held) return event.preventDefault();
     if (!this.hears(event)) return;
     const target = event.target as Element;
+    const own = this.own(event);
+    if (own) {
+      // Enter and Space on a button are the button's.
+      if ((event.key === " " || event.key === "Enter") && target !== this.el && target.closest(CONTROL)) return;
+      event.preventDefault();
+      // Held since before it was this list's.
+      if (event.repeat) return;
+      this.held = event.key;
+      return own(this.subjects());
+    }
     const command = commandOf(event, usePrefs.getState().singleKeys);
     if (!command) return;
     const inside = this.el!.contains(target);

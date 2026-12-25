@@ -15,7 +15,7 @@ const slide = (id: string, extra: Partial<Slide> = {}): Slide => ({ id, layout: 
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
 
 function session(current = "b", extra: Record<string, unknown> = {}): EditorSession {
-  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, ...extra } as unknown as EditorSession;
+  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, commitOpen: () => {}, ...extra } as unknown as EditorSession;
 }
 
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
@@ -98,6 +98,13 @@ describe("the editor's own way of presenting", () => {
       if (before) Object.defineProperty(HTMLElement.prototype, "inert", before);
       else delete (HTMLElement.prototype as { inert?: boolean }).inert;
     }
+  });
+
+  it("shows the words that were still being typed", async () => {
+    const commitOpen = vi.fn();
+    defaultActions(session("b", { commitOpen }), host()).present?.("current");
+    await until(ready);
+    expect(commitOpen).toHaveBeenCalled();
   });
 
   it("starts at the first slide when asked to begin", async () => {

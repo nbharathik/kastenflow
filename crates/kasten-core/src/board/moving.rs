@@ -274,7 +274,7 @@ impl Canvas {
         changed
     }
 
-    fn set_title(&mut self, title: &str) -> Result<()> {
+    pub(super) fn set_title(&mut self, title: &str) -> Result<()> {
         self.extras_mut()?.insert("title".to_owned(), title.into());
         Ok(())
     }

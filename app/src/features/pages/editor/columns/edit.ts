@@ -202,12 +202,19 @@ export function removeColumn(state: EditorState, pos: number, index: number): Tr
   if (!columns || columns.type.name !== "columns" || !columns.maybeChild(index)) return null;
   const tr = state.tr;
   if (columns.childCount > 1 && !isEmptyColumn(columns.child(index))) {
+    const from = columnPos(columns, pos, index) + 1;
+    const { selection } = state;
     const to = index > 0 ? index - 1 : 1;
     const into = columns.child(to);
     const start = columnPos(columns, pos, to) + 1;
     const at = index > 0 ? start + into.content.size : start;
     if (isEmptyColumn(into)) tr.replaceWith(start, start + into.content.size, columns.child(index).content);
     else tr.insert(at, columns.child(index).content);
+    // The caret goes with its words.
+    if (selection instanceof TextSelection && selection.from >= from && selection.to < from + columns.child(index).content.size) {
+      const by = (isEmptyColumn(into) ? start : at) - from;
+      tr.setSelection(TextSelection.create(tr.doc, selection.anchor + by, selection.head + by));
+    }
   }
   dropColumn(tr, pos, index);
   return tr.scrollIntoView();

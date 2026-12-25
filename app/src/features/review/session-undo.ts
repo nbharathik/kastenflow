@@ -13,11 +13,12 @@ const SESSIONS = 50;
 /** Changes a chat may undo at once. More than this are asked about first, with their count. */
 export const ASK_OVER = 5;
 
-/** How many changes undoing the session would revert; without end when the session is too long ago to count. */
-export async function changesInSession(client: VaultClient, session: string): Promise<number> {
+/** How many changes undoing the chat whose own session this is would revert: a second agent in it has a session beside the chat's.
+ * Without end when they are too long ago to count. */
+export async function changesInChat(client: VaultClient, session: string): Promise<number> {
   const [sessions, commits] = await Promise.all([client.sessions(SESSIONS), client.history(null, LOOK_BACK)]);
-  const found = sessions.find((s) => s.id === session);
-  return found ? changesLeft(found, commits) : Number.POSITIVE_INFINITY;
+  const its = sessions.filter((s) => s.id === session || s.chat === session);
+  return its.length > 0 ? its.reduce((n, s) => n + changesLeft(s, commits), 0) : Number.POSITIVE_INFINITY;
 }
 
 /** Takes single changes back, the newest first, each as a new commit. Stops, and

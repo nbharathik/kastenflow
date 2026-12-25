@@ -10,6 +10,7 @@ import { say } from "../../../../lib/say";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
+import { useUnsent, useUnsentAt } from "../../../workspace/unsent";
 import { applyView } from "../../model";
 import { MadeContext, NOT_KEPT } from "../../use-membership";
 import { useNewPage } from "../new-page";
@@ -28,6 +29,8 @@ export interface Waiting {
 export interface Typing {
   /** The group whose field is open (`ALL` in a list without groups), or null. */
   at: string | null;
+  /** It is open because a title in it was half written when the view was left. */
+  back?: boolean;
   text: string;
   waiting: readonly Waiting[];
   /** The paths made while the field was open, in order. */
@@ -65,8 +68,9 @@ export function useTyping(props: ViewProps, valuesOf: (head: string) => Record<s
   const make = useNewPage(props);
   // A database keeps such a page in sight and says why; elsewhere it is told here.
   const kept = useContext(MadeContext) !== NOT_KEPT;
-  const [at, setAt] = useState<string | null>(null);
-  const [text, setText] = useState("");
+  const name = `page ${props.tag.toLowerCase()} ${props.view.name}`;
+  const [text, setText] = useUnsent(name);
+  const [at, setAt, back] = useUnsentAt<string>(`${name} ${props.view.type}`, text);
   const [waiting, setWaiting] = useState<readonly Waiting[]>([]);
   const [fresh, setFresh] = useState<readonly string[]>(NONE);
   const latest = useRef({ make, valuesOf, props, text, at, kept });
@@ -80,7 +84,7 @@ export function useTyping(props: ViewProps, valuesOf: (head: string) => Record<s
   const write = useCallback((words: string) => {
     latest.current.text = words;
     setText(words);
-  }, []);
+  }, [setText]);
 
   const send = useCallback(
     (titles: readonly string[], head: string) => {
@@ -139,9 +143,9 @@ export function useTyping(props: ViewProps, valuesOf: (head: string) => Record<s
         else setFresh(NONE);
       },
     }),
-    [write, send, forget],
+    [write, send, forget, setAt],
   );
-  return useMemo(() => ({ at, text, waiting, fresh, ...api }), [at, text, waiting, fresh, api]);
+  return useMemo(() => ({ at, back, text, waiting, fresh, ...api }), [at, back, text, waiting, fresh, api]);
 }
 
 /** The notes with the ones just typed at the end, in the order typed. The same list when there are none. */

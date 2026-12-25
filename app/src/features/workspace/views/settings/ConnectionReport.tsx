@@ -8,6 +8,7 @@ import "./report.css";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../../ui/Button";
+import { Words } from "../../../../ui/Words";
 import type { RequestOutcome } from "../../../chat/agent-types";
 import { useChat } from "../../../chat/store";
 import { Block } from "./parts";
@@ -102,7 +103,7 @@ export function ConnectionReport() {
             Refresh
           </Button>
           <Button size="sm" icon="copy" disabled={!rows || rows.length === 0} onClick={() => void copy()}>
-            {copied ? "Copied" : "Copy report"}
+            <Words room="Copy report">{copied ? "Copied" : "Copy report"}</Words>
           </Button>
           <Button size="sm" icon="trash" disabled={!rows || rows.length === 0} onClick={() => void clear()}>
             Clear

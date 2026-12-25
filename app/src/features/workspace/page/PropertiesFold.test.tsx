@@ -10,7 +10,7 @@ import { MemoryVault } from "../preview/memory-vault";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { NotePage } from "./NotePage";
-import { firstValues } from "./PropertiesFold";
+import { firstValues, restWords } from "./PropertiesFold";
 import { FOLD_ABOVE, foldEveryPage, isFolded } from "./properties-fold";
 
 const MANY = "---\ntitle: Many\ntags: [paper, idea]\nprops:\n  a: one\n  b: two\n  c: three\n  d: four\n  e: five\n  f: six\n  g: seven\n---\nBody.\n";
@@ -64,6 +64,18 @@ describe("the first values in the line", () => {
   });
 });
 
+describe("the end of the line", () => {
+  it("counts what the line does not say, and leaves out what the page keeps for its views", () => {
+    const rest = (props: Record<string, unknown>) => restWords({ props }, firstValues(props));
+    expect(rest({ a: "one", b: "two", c: "three" })).toBe("1 more property");
+    expect(rest({ a: "one", b: "", c: null, d: "" })).toBe("3 more properties");
+    expect(rest({ a: "one", home: "notes" })).toBeNull();
+    expect(rest({ a: "", b: [] })).toBe("2 empty properties");
+    expect(rest({ done: true })).toBe("1 property");
+    expect(rest({})).toBe("Properties");
+  });
+});
+
 describe("properties under the title", () => {
   it("fold into one line past three properties, with the tags as links", async () => {
     await open("library/many.md");
@@ -113,6 +125,31 @@ describe("properties under the title", () => {
     expect(await within(props()).findByLabelText("a")).toBeTruthy();
     await act(async () => actionFor(key)!());
     expect(within(props()).getByRole("button", { name: "Unfold properties" })).toBeTruthy();
+  });
+
+  it("keep the keyboard when they fold from inside a row", async () => {
+    await open("library/few.md");
+    const field = await within(props()).findByLabelText("mood");
+    field.focus();
+    await act(async () => runFor("toggle-properties")!());
+    const toggle = within(props()).getByRole("button", { name: "Unfold properties" });
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-description")).toBe("calm");
+  });
+
+  it("fold from Customize layout, which Escape closes back to its button", async () => {
+    await open("library/few.md");
+    const button = screen.getByRole("button", { name: "Customize layout" });
+    button.focus();
+    fireEvent.click(button);
+    const popup = await screen.findByRole("dialog", { name: "Customize layout" }, { timeout: 20_000 });
+    expect(within(popup).getByRole("radiogroup", { name: "Page width" })).toBeTruthy();
+    expect(popup.contains(document.activeElement)).toBe(true);
+    await act(async () => fireEvent.click(within(popup).getByRole("radio", { name: "Folded" })));
+    expect(within(props()).queryByLabelText("mood")).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Customize layout" })).toBeNull();
+    expect(document.activeElement).toBe(button);
   });
 
   it("follow the setting, and Fold on every page resets each page's choice", async () => {

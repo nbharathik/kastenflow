@@ -11,6 +11,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 import { useKept } from "../../../lib/use-kept";
 import { codemirrorTheme } from "../../../ui/codemirror-theme";
+import { leaveInline } from "../inline/panel";
+import { replaceWith } from "./replace";
 import { createState, type EditorHooks, themeSlot } from "./setup";
 
 export interface EditorHandle {
@@ -66,7 +68,10 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor({ fileKey,
   useEffect(() => {
     const v = view.current;
     if (!v || current.current === fileKey) return;
-    if (current.current !== null) states.current.set(current.current, v.state);
+    if (current.current !== null) {
+      leaveInline(v);
+      states.current.set(current.current, v.state);
+    }
     current.current = fileKey;
     const known = states.current.get(fileKey);
     v.setState(known ?? createState(initialRef.current, () => hookRef.current, label));
@@ -79,9 +84,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor({ fileKey,
     () => ({
       replaceText(text) {
         const v = view.current;
-        if (!v || v.state.doc.toString() === text) return;
-        const caret = Math.min(v.state.selection.main.head, text.length);
-        v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, selection: EditorSelection.cursor(caret) });
+        if (v) replaceWith(v, text);
       },
       goToLine(line) {
         const v = view.current;

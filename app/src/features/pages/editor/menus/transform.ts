@@ -9,6 +9,7 @@ import { EditorState, Selection, TextSelection, type Command, type Transaction }
 
 import { isBlankBody, titleIn } from "../blocks/titles";
 import type { BlockKind } from "./catalog";
+import { joinListAround } from "./join-lists";
 import { sourceText } from "./source-text";
 
 /** Runs commands one after another into a single transaction; null if one fails. */
@@ -88,7 +89,7 @@ function retypeListItem(kind: "bullet" | "numbered" | "todo"): Command {
 }
 
 /** Text as a title holds it: on one line. */
-function oneLine(schema: Schema, content: Fragment): Fragment {
+export function oneLine(schema: Schema, content: Fragment): Fragment {
   const kids: Node[] = [];
   content.forEach((node) => {
     if (node.type.name === "hardbreak") kids.push(schema.text(" ", node.marks));
@@ -103,26 +104,30 @@ export function toggleOf(schema: Schema, title: Fragment, body: readonly Node[] 
   return toggle!.create({ open }, [toggle_title!.create(null, oneLine(schema, title)), ...(body.length > 0 ? body : [paragraph!.create()])]);
 }
 
-/** Replaces the text block with a toggle titled with its text, the caret where it was in it. */
-const replaceWithToggle: Command = (state, dispatch) => {
+/** Replaces the text block with a toggle titled with its text, the caret where it was in it. The `under` blocks after it go inside. */
+const replaceWithToggle = (under: number): Command => (state, dispatch) => {
   const { $from } = state.selection;
   const start = $from.before();
-  const tr = state.tr.replaceWith(start, $from.after(), toggleOf(state.schema, $from.parent.content));
+  const body = Array.from({ length: under }, (_, i) => $from.node(-1).child($from.index(-1) + 1 + i));
+  const end = $from.after() + body.reduce((sum, node) => sum + node.nodeSize, 0);
+  const tr = state.tr.replaceWith(start, end, toggleOf(state.schema, $from.parent.content, body, under > 0));
   tr.setSelection(TextSelection.create(tr.doc, start + 2 + $from.parentOffset));
   dispatch?.(tr);
   return true;
 };
 
-/** Turns the text block into code, its links and formatting written out as Markdown: code holds characters only. */
-const toCode: Command = (state, dispatch) => {
-  const { $from } = state.selection;
-  const { code_block } = state.schema.nodes;
-  if ($from.parent.type === code_block) return true;
-  const text = sourceText($from.parent.content);
-  const tr = state.tr.replaceWith($from.before(), $from.after(), code_block!.create(null, text ? state.schema.text(text) : null));
-  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1 + Math.min($from.parentOffset, text.length))));
-  return true;
-};
+/** Turns the text block into code or a formula, its links and formatting written out as Markdown: these hold characters only. */
+const toSource =
+  (name: "code_block" | "math_block"): Command =>
+  (state, dispatch) => {
+    const { $from } = state.selection;
+    const type = state.schema.nodes[name]!;
+    if ($from.parent.type === type) return true;
+    const text = sourceText($from.parent.content, name === "math_block");
+    const tr = state.tr.replaceWith($from.before(), $from.after(), type.create(null, text ? state.schema.text(text) : null));
+    dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1 + Math.min($from.parentOffset, text.length))));
+    return true;
+  };
 
 /** A heading is one line: the breaks of a line becoming one turn into spaces. */
 const breaksToSpaces: Command = (state, dispatch) => {
@@ -132,6 +137,22 @@ const breaksToSpaces: Command = (state, dispatch) => {
     if (node.type.name === "hardbreak") tr.replaceWith($from.start() + offset, $from.start() + offset + 1, state.schema.text(" ", node.marks));
   });
   if (tr.docChanged) dispatch?.(tr);
+  return true;
+};
+
+/** A line that became an item goes on with the lists beside it. */
+const withListsBeside: Command = (state, dispatch) => {
+  dispatch?.(joinListAround(state.tr));
+  return true;
+};
+
+/** Code or a formula as text keeps its lines, each on a line of its own. */
+const toText: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  const { paragraph } = state.schema.nodes;
+  if (!$from.parent.type.spec.code || !$from.parent.textContent.includes("\n")) return optional(setBlockType(paragraph!))(state, dispatch);
+  const tr = state.tr.replaceWith($from.before(), $from.after(), paragraph!.create(null, state.schema.text($from.parent.textContent)));
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $from.pos)));
   return true;
 };
 
@@ -171,10 +192,9 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
   const commands: Command[] = [];
   if (inItem) commands.push(liftOutOfList);
   else if (inQuote) commands.push(lift);
-  const toParagraph = optional(setBlockType(nodes.paragraph!));
   switch (kind) {
     case "text":
-      commands.push(toParagraph);
+      commands.push(toText);
       break;
     case "h1":
     case "h2":
@@ -182,30 +202,32 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
       commands.push(breaksToSpaces, optional(setBlockType(nodes.heading!, { level: Number(kind[1]) })));
       break;
     case "code":
-      commands.push(toCode);
+      commands.push(toSource("code_block"));
       break;
     case "math":
-      commands.push(optional(setBlockType(nodes.math_block!)));
+      commands.push(toSource("math_block"));
       break;
     case "bullet":
-      commands.push(toParagraph, wrapIn(nodes.bullet_list!));
+      commands.push(toText, wrapIn(nodes.bullet_list!));
       break;
     case "numbered":
-      commands.push(toParagraph, wrapIn(nodes.ordered_list!));
+      commands.push(toText, wrapIn(nodes.ordered_list!));
       break;
     case "todo":
-      commands.push(toParagraph, wrapIn(nodes.bullet_list!), setChecked(false));
+      commands.push(toText, wrapIn(nodes.bullet_list!), setChecked(false));
       break;
     case "quote":
-      commands.push(toParagraph, wrapIn(nodes.blockquote!));
+      commands.push(toText, wrapIn(nodes.blockquote!));
       break;
     case "callout":
-      commands.push(toParagraph, wrapIn(nodes.callout!, { kind: "tip", fold: "" }));
+      commands.push(toText, wrapIn(nodes.callout!, { kind: "tip", fold: "" }));
       break;
     case "toggle":
-      commands.push(replaceWithToggle);
+      // What is under an item of the outermost list goes into the toggle with it.
+      commands.push(replaceWithToggle(inItem && $from.depth >= 3 && $from.node(-3).type !== nodes.list_item ? parent.childCount - 1 : 0));
       break;
   }
+  if (isList) commands.push(withListsBeside);
   return commands;
 }
 

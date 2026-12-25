@@ -11,6 +11,7 @@ interface Props {
   value: number;
   min: number;
   max: number;
+  step?: number;
   label: string;
   /** While the saved number is not known yet. */
   disabled?: boolean;
@@ -18,7 +19,7 @@ interface Props {
   onSave(next: number): void;
 }
 
-export function NumberBox({ value, min, max, label, disabled = false, className = `${FIELD} w-[72px]`, onSave }: Props) {
+export function NumberBox({ value, min, max, step, label, disabled = false, className = `${FIELD} w-[72px]`, onSave }: Props) {
   const [draft, setDraft] = useState(String(value));
   // A saved value that was read or changed from elsewhere shows, with no moment of the old one.
   const [seen, setSeen] = useState(value);
@@ -40,6 +41,7 @@ export function NumberBox({ value, min, max, label, disabled = false, className 
       type="number"
       min={min}
       max={max}
+      step={step}
       disabled={disabled}
       aria-label={label}
       value={draft}

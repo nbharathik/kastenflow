@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio</title>
+<link rel="stylesheet" href="smart://kit/1/kit.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header class="bar"><h1 id="title">Notes</h1><span>
+<input id="search" type="search" placeholder="Search" aria-label="Search the notes">
+<select id="sort" aria-label="Order">
+<option value="updated">Newest first</option>
+<option value="title">By title</option>
+</select>
+</span></header>
+<p id="empty" hidden>No notes to show.</p>
+<ul id="notes"></ul>
+<p id="problem" role="alert" hidden></p>
+</main>
+<script src="smart://kit/1/kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

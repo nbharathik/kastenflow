@@ -44,13 +44,25 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
         }
     }
     let limit = args.limit.unwrap_or(10).clamp(1, 100);
-    let hits: Vec<Value> = k
-        .search(&query, limit)?
+    // What is on boards and in diagrams keeps a few of the places, so many
+    // notes with the same words do not hide it.
+    let things = k.search_things(&query, limit)?;
+    let notes = k.search(&query, limit)?;
+    let for_things = things
+        .len()
+        .min((limit / 3).max(limit.saturating_sub(notes.len())));
+    let mut hits: Vec<Value> = notes
         .into_iter()
+        .take(limit - for_things)
         .map(|hit| {
             without_empty(json!({ "path": hit.path, "title": hit.title, "snippet": hit.snippet }))
         })
         .collect();
+    hits.extend(things.into_iter().take(for_things).map(|hit| {
+        without_empty(json!({
+            "path": hit.path, "title": hit.title, "type": hit.kind, "node": hit.node, "snippet": hit.snippet
+        }))
+    }));
     Ok(Value::Array(hits))
 }
 

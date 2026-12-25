@@ -6,6 +6,15 @@
 
 use super::edit::{Found, Launch};
 
+/// What Codex is told of a server it reaches over HTTP.
+const OF_HTTP: [&str; 5] = [
+    "url",
+    "http_headers",
+    "env_http_headers",
+    "bearer_token",
+    "bearer_token_env_var",
+];
+
 /// A TOML basic string: quoted, with the backslash, the quote and control characters escaped (a Windows path is full of backslashes).
 fn toml_string(text: &str) -> String {
     let mut out = String::from("\"");
@@ -232,8 +241,11 @@ fn settings_of(ours: &[&Stmt]) -> Vec<(Vec<String>, String)> {
         .collect()
 }
 
+/// Settings as they stand in the file: the parts of each key, and its value.
+type Settings = Vec<(Vec<String>, String)>;
+
 /// The file without KastenFlow's server, and that server's settings; or why it cannot be told apart safely.
-fn split(text: &str) -> Result<(String, Option<Vec<(Vec<String>, String)>>), String> {
+fn split(text: &str) -> Result<(String, Option<Settings>), String> {
     let all = statements(text);
     let mut mine = vec![false; all.len()];
     let mut inside = false;
@@ -326,6 +338,8 @@ pub fn codex_merge(text: Option<&str>, launch: &Launch) -> Result<String, String
     let kept: Vec<_> = ours
         .unwrap_or_default()
         .into_iter()
+        // What reaches a server over HTTP goes: Codex refuses an entry that also starts a program.
+        .filter(|(key, _)| !key.first().is_some_and(|k| OF_HTTP.contains(&k.as_str())))
         .filter(|(key, _)| {
             !matches!(
                 key.join(".").as_str(),

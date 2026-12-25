@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use kasten_core::Instant;
-use kasten_core::assets::{AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset};
+use kasten_core::assets::{AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset, TableFile};
 use tauri::State;
 use tauri::ipc::{InvokeBody, Request, Response};
 
@@ -102,6 +102,18 @@ pub fn asset_usage(state: State<'_, OpenVault>, path: String) -> Result<AssetUsa
 #[tauri::command(async)]
 pub fn assets_usage(state: State<'_, OpenVault>) -> Result<BTreeMap<String, AssetUsage>, String> {
     state.run(|k| k.assets_usage())
+}
+
+/// The CSV files in `assets/`, the last changed first.
+#[tauri::command(async)]
+pub fn asset_tables(state: State<'_, OpenVault>) -> Result<Vec<TableFile>, String> {
+    state.run(|k| Ok(k.asset_tables()))
+}
+
+/// The text of a CSV file in `assets/`.
+#[tauri::command(async)]
+pub fn asset_table(state: State<'_, OpenVault>, path: String) -> Result<String, String> {
+    state.run(|k| k.asset_table(&path))
 }
 
 /// The bytes of a picture kept in `assets/`, for a slide export to pack.
