@@ -39,7 +39,7 @@ export function CommentsStacks({ model, editor, words }: Props) {
   const onShow = (item: PlacedComment) => model.show(item);
   const aboutPage = words && !several && leftOut !== words.quote ? words : null;
 
-  const addOn = (label: string, anchor: () => CommentAnchor) => ({ label, unsent: `comment ${model.path} ${label}`, onAdd: (body: string) => model.add(body, anchor()) });
+  const addOn = (label: string, on: string, anchor: () => CommentAnchor) => ({ label, unsent: `comment ${model.path}#${on}`, onAdd: (body: string) => model.add(body, anchor()) });
 
   // One added or resolved: the rest of its stack, and the stacks under it, close up.
   const order = (placed ?? []).flatMap(({ comment }) => (showResolved || !comment.resolved ? [comment.id] : [])).join("\n");
@@ -61,7 +61,7 @@ export function CommentsStacks({ model, editor, words }: Props) {
         onResolve={(id, done) => void model.resolve(id, done)}
         onShow={onShow}
         add={{
-          ...addOn(several ? "Comment on the whole page" : "Comment on this page", () => anchorFor(text, aboutPage ? { words: aboutPage } : {})),
+          ...addOn(several ? "Comment on the whole page" : "Comment on this page", "", () => anchorFor(text, aboutPage ? { words: aboutPage } : {})),
           about: aboutPage?.quote ?? null,
           onAbout: aboutPage ? () => setLeftOut(aboutPage.quote) : undefined,
         }}
@@ -79,7 +79,7 @@ export function CommentsStacks({ model, editor, words }: Props) {
               onGo={() => editor.current?.showSection(index)}
               onResolve={(id, done) => void model.resolve(id, done)}
               onShow={onShow}
-              add={{ ...addOn(`Comment on section ${index + 1}, ${section.title}`, () => anchorFor(text, here ? { words: here } : { section: index })), about: here?.quote ?? null }}
+              add={{ ...addOn(`Comment on section ${index + 1}, ${section.title}`, section.title, () => anchorFor(text, here ? { words: here } : { section: index })), about: here?.quote ?? null }}
             />
           );
         })}

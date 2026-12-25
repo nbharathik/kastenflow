@@ -55,6 +55,7 @@ export function toggleFoldOfOpenPage(): void {
   const { place, notes } = useWorkspace.getState();
   const note = place.view === "page" && place.path ? notes.find((n) => n.path === place.path) : undefined;
   if (note) toggleFold(note);
+  else useWorkspace.getState().toast("Open a page first");
 }
 
 /** Folds the properties of every page: forgets each page's own choice and makes folded the default. */

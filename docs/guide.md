@@ -815,7 +815,8 @@ AI is optional, and you bring the model.
   Settings → Quick note and notifications shows the exact command.
 - **Closing the window keeps KastenFlow running** in the tray (or the Dock on
   a Mac), so quick notes, backups and any chat that is working carry on. The tray menu opens KastenFlow,
-  starts a quick note, backs up now, gets the latest or quits. Quitting saves
+  starts a quick note, backs up now, gets the latest or quits. `Ctrl+Q`, or
+  **Quit KastenFlow** in the palette, quits as well. Quitting saves
   what is open first, and asks when something [cannot be saved](#when-something-cannot-be-saved). Turn
   off **Keep running when the window closes** in Settings → Quick note and notifications to
   quit when the window closes.

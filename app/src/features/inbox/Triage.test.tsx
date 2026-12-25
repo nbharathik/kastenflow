@@ -100,6 +100,21 @@ describe("triage's held and busy keys", () => {
     expect(trash).toHaveBeenCalledTimes(1);
   });
 
+  it("U brings back the last note after the queue ran empty, and Escape stops there", async () => {
+    vault = new MemoryVault({ "inbox/test-kiln.md": SEED["inbox/test-kiln.md"] });
+    useWorkspace.setState({ client: vault, ready: true, notes: await vault.list(), ...derive(initialLayout()), stack: [], recent: [], toasts: [] });
+    render(<Inbox triage />);
+    await screen.findByText("1 of 1");
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    await screen.findByText("Inbox zero");
+    await act(async () => fireEvent.keyDown(window, { key: "u" }));
+    await screen.findByText("1 of 1");
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    await screen.findByText("Inbox zero");
+    await act(async () => fireEvent.keyDown(window, { key: "Escape" }));
+    expect(screen.queryByText("Inbox zero")).toBeNull();
+  });
+
   it("does nothing while a dialog is open", async () => {
     await start();
     const trash = vi.fn(() => Promise.resolve<string | null>(null));

@@ -8,6 +8,7 @@
 import { create } from "zustand";
 
 import { useWorkspace } from "../workspace/store";
+import { onVaultWindow } from "../workspace/vault-window";
 import type { ReviewKind } from "./assemble";
 
 export interface ReviewPrefs {
@@ -67,7 +68,9 @@ export const useReviewPrefs = create<ReviewPrefsState>()((set, get) => ({
       // The choices last until the window closes.
     }
   },
-}));
+}));// What a vault had where it was before is under its folder now only once it is open.
+onVaultWindow(() => useReviewPrefs.setState({ saved: load() }));
+
 
 /** This vault's choices, and a way to change them. */
 export function useVaultReview(): [ReviewPrefs, (patch: Partial<ReviewPrefs>) => void] {

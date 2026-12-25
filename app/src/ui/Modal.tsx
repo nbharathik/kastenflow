@@ -9,7 +9,7 @@ import { useOccludes } from "../features/browser/occlusion";
 import { useLeaveGhost } from "../lib/presence";
 import { keepTabInside } from "./focus-trap";
 import { openLayer } from "./layers";
-import { focusIsLost, focusMovedOn, openedFrom, placeOf, returnTo } from "./place";
+import { focusIsLost, focusMovedOn, openedFrom, placeOf, returnFrom, returnTo } from "./place";
 
 /** How long the modal takes to fade out (the base step, as ui.css). */
 const EXIT_MS = 140;
@@ -84,7 +84,7 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
       if (focusMovedOn(mine)) return;
       // Over another dialog it stays in that one, also when what it was in is gone from there.
       const under = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].at(-1);
-      if (!under) returnTo(place);
+      if (!under) returnFrom(place);
       else if (!returnTo(place.filter((el) => under.contains(el)))) under.focus({ preventScroll: true });
     };
   }, [place]);

@@ -89,11 +89,12 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
   const width = clampWidth(wanted, space);
   const fits = useWindowWidth() >= POPUP_BELOW && dockLayout(space, width) === "docked";
   const form = wants === "side" && fits ? "side" : "popup";
-  useLayoutEffect(() => {
-    useFrame.setState({ form });
-  }, [form]);
   const popup = usePopup(dock, { on: form === "popup" && mounted, closing, button });
   useSideDock(dock, form, mounted && !closing);
+  const sheet = form === "popup" && !popup.canMove;
+  useLayoutEffect(() => {
+    useFrame.setState({ form, sheet });
+  }, [form, sheet]);
 
   // There is always a thread to write in.
   useLayoutEffect(() => {
@@ -168,7 +169,7 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
       aria-label="Chat dock"
       data-form={form}
       data-corner={form === "popup" ? popup.place.corner : undefined}
-      data-sheet={(form === "popup" && !popup.canMove) || undefined}
+      data-sheet={sheet || undefined}
       style={(form === "side" ? { "--chat-dock-width": `${width}px` } : popup.style) as CSSProperties}
       inert={closing ? true : undefined}
       // A browser tab's view would swallow the pointer as the drag crosses it.

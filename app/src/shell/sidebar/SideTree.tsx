@@ -228,7 +228,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
             onKeyDown={onKeyDown}
             onClick={onClick}
             onDoubleClick={(event) => {
-              const at = (event.target as HTMLElement).closest("[data-row-title]")?.closest<HTMLElement>("[data-row]")?.dataset.row;
+              const at = (event.target as HTMLElement).closest(".side-title")?.closest<HTMLElement>("[data-row]")?.dataset.row;
               const of = at === undefined ? undefined : tree.row(at);
               if (of && keys.state.picked.size === 0) startRename(of);
             }}

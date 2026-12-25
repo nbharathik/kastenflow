@@ -2,6 +2,7 @@ import "./diagrams.css";
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
+import { holdsFolder } from "../../lib/dropped-folder";
 import type { DiagramInfo } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/menu-types";
 import { EmptyState } from "../../ui/States";
@@ -86,7 +87,7 @@ export function DiagramsHome() {
   };
   const drop = (event: DragEvent) => {
     setOver(false);
-    if (!event.dataTransfer.files.length) return;
+    if (!event.dataTransfer.files.length || holdsFolder(event.dataTransfer)) return;
     event.preventDefault();
     event.stopPropagation();
     void importDiagrams([...event.dataTransfer.files], target);

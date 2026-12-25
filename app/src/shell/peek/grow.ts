@@ -7,6 +7,8 @@ import { carryPage } from "../../features/workspace/page/carry";
 import { openKind } from "../../features/workspace/open-kind";
 import { useWorkspace } from "../../features/workspace/store";
 import { exitMs } from "../../lib/presence";
+import { focusIsLost } from "../../ui/place";
+import { goToPage } from "../parts";
 import { firstVisible } from "../visible-dom";
 
 const GLIDE_MS = 200;
@@ -50,6 +52,8 @@ export async function growPeek(): Promise<void> {
   requestAnimationFrame(() => {
     const main = fullPage();
     if (focused) main?.querySelector<HTMLElement>(".ProseMirror")?.focus({ preventScroll: true });
+    // Its bar had the keys, and is gone.
+    if (focusIsLost()) goToPage(false);
     const to = main?.querySelector(COLUMN)?.getBoundingClientRect().left;
     const ms = exitMs(GLIDE_MS);
     if (!main || from === undefined || to === undefined || ms < GLIDE_MS || typeof main.animate !== "function") return;

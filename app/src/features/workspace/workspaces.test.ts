@@ -111,6 +111,16 @@ describe("restoring a set with its layout", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: "m.canvas" });
   });
 
+  it("brings a page back in every pane it was in, each with the tab that was in front", () => {
+    const twice: TabSet = { name: "Twice", tabs: [{ place: page("a.md"), pinned: false }, { place: page("b.md"), pinned: false }], layout: { panes: [{ tabs: [0, 1], size: 2, front: 1 }, { tabs: [1], size: 1, front: 1 }] } };
+    for (let again = 0; again < 2; again++) {
+      restoreSet(twice);
+      expect(panes().map((_, i) => labels(i).filter((l) => l !== "home"))).toEqual([["a.md", "b.md"], ["b.md"]]);
+      expect(panes().map((p) => p.tabs.find((t) => t.id === p.active)!.place)).toEqual([page("b.md"), page("b.md")]);
+      expect(panes().map((p) => p.size)).toEqual([2, 1]);
+    }
+  });
+
   it("is the same window when restored again", () => {
     restoreSet(set);
     const once = JSON.stringify(panes().map((p) => p.tabs.map((t) => t.place)));

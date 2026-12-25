@@ -1,7 +1,7 @@
 import "./palette/field.css";
 import "./palette/picker.css";
 
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../../lib/store";
 import { takeTyped } from "../../../shell/held-typing";
@@ -19,7 +19,7 @@ export function MovePicker({ path }: { path: string }) {
   const notes = useWorkspace((s) => s.notes);
   const note = noteAt(notes, path);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
   // What was typed while this was still loading comes first.
   useLayoutEffect(() => {
     const early = takeTyped();
@@ -28,7 +28,21 @@ export function MovePicker({ path }: { path: string }) {
   const close = () => useShell.getState().setMoving(null);
   const loose = Boolean(note && !note.project && !note.parent);
   const places = useMemo(() => placesFor(notes, note, query), [notes, note, query]);
-  const current = Math.min(selected, Math.max(0, places.length - 1));
+  // Where it is now cannot be picked, so the next place there is stands ready for Enter; a new project only when it is chosen.
+  const first = places[0]?.here ? Math.max(0, places.findIndex((place) => !place.here && place.go.kind !== "create")) : 0;
+  const current = Math.min(selected ?? first, Math.max(0, places.length - 1));
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  // The arrows can go past what is in view. The pointer cannot, so it moves nothing.
+  const byKeys = useRef(false);
+  useEffect(() => {
+    if (byKeys.current) list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+    byKeys.current = false;
+  }, [current]);
+  const step = (to: number) => {
+    byKeys.current = true;
+    setSelected(Math.max(0, Math.min(to, places.length - 1)));
+  };
   const hint = note?.kind === "page" ? "a project or a page" : "a project";
 
   const pick = (place: Place) => {
@@ -44,17 +58,19 @@ export function MovePicker({ path }: { path: string }) {
         className="kasten-palette-input"
         placeholder={loose ? `Add to ${hint}, or name a new project…` : `Move “${note ? titleOf(note) : path}” to ${hint}…`}
         aria-label="Move to"
+        aria-controls={`${id}-list`}
+        aria-activedescendant={places.length > 0 ? `${id}-${current}` : undefined}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setSelected(0);
+          setSelected(null);
         }}
         onKeyDown={(e) => {
           // Enter that ends a composed word is the keyboard's, not a choice.
           if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") close();
-          else if (e.key === "ArrowDown") setSelected(Math.min(current + 1, places.length - 1));
-          else if (e.key === "ArrowUp") setSelected(Math.max(current - 1, 0));
+          else if (e.key === "ArrowDown") step(current + 1);
+          else if (e.key === "ArrowUp") step(current - 1);
           else if (e.key === "Enter") {
             // Only from a list that is drawn for what the field says now.
             if (places[current] && e.currentTarget.value === query) pick(places[current]!);
@@ -62,11 +78,12 @@ export function MovePicker({ path }: { path: string }) {
           e.preventDefault();
         }}
       />
-      <div className="kasten-palette-list" role="listbox" aria-label="Places">
+      <div ref={list} id={`${id}-list`} className="kasten-palette-list" role="listbox" aria-label="Places">
         {projects(notes).length === 0 && !query.trim() && <p className="kasten-palette-empty">No projects yet. Type a name to make one.</p>}
         {places.map((place, i) => (
           <button
             key={place.key}
+            id={`${id}-${i}`}
             type="button"
             role="option"
             aria-selected={i === current}

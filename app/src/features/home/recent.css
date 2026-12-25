@@ -183,6 +183,10 @@ button.kasten-home-row:focus-visible {
 .kasten-home-rows[data-layout="grid"] .kasten-home-row-project {
   min-width: 0;
 }
+/* In no project: the time starts under the title. */
+.kasten-home-rows[data-layout="grid"] .kasten-home-row-project:empty {
+  display: none;
+}
 .kasten-home-rows[data-layout="grid"] .kasten-home-row-time {
   flex: none;
 }

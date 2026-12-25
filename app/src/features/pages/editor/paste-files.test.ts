@@ -142,6 +142,23 @@ describe("many files at once", () => {
   });
 });
 
+describe("a dropped folder", () => {
+  it("is left for Import, and nothing of it goes in the page", async () => {
+    const files = provider({});
+    const note = await open("Photos:\n", files);
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    const items = [{ kind: "file", webkitGetAsEntry: () => ({ isDirectory: true }) }];
+    Object.defineProperty(drop, "dataTransfer", { value: { files: [new File([], "Trip")], items, types: ["Files"], getData: () => "" } });
+    view().dom.dispatchEvent(drop);
+    // Not taken: the window's own handler, which comes after, opens Import.
+    expect(drop.defaultPrevented).toBe(false);
+    expect(files.saved).toEqual([]);
+    expect(note.save()).toBe("Photos:\n");
+    // The editor's drop line goes a moment after a drop, and needs the editor for it.
+    await new Promise((gone) => setTimeout(gone, 60));
+  });
+});
+
 describe("the File command", () => {
   it("attaches the files picked in the system's picker", async () => {
     const files = provider({ "Trip budget.xlsx": "../assets/trip-budget.xlsx" });

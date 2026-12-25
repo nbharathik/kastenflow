@@ -1,10 +1,11 @@
 import "./stack.css";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useLeaveGhost } from "../../lib/presence";
 import { useTakesRoom } from "../../lib/room-glide";
 import { Icon } from "../../ui/Icon";
+import { placeOf, returnTo } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { useWorkspace } from "../workspace/store";
 import { keyTitle } from "../shortcuts/store";
@@ -40,6 +41,12 @@ export function SideStack() {
   const column = useRef<HTMLElement>(null);
   useTakesRoom(column);
   useLeaveGhost(column, 140, true);
+  // Closed with the keyboard in it, the keys go back to where they were before.
+  const [before] = useState(() => placeOf(document.activeElement));
+  useLayoutEffect(() => {
+    const el = column.current;
+    return () => void (el?.contains(document.activeElement) && returnTo(before));
+  }, [before]);
 
   return (
     <aside ref={column} className="kasten-stack" style={{ width }} aria-label="Side stack">

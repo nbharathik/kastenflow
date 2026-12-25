@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { openVaultWindow } from "../workspace/vault-window";
 import { forget, MAX_PINNED, moved, pin, pinnedIn, reloadPins, unpin, usePins } from "./pins";
 
 const EMPTY: { home: string[]; projects: Record<string, string[]> } = { home: [], projects: {} };
@@ -40,6 +41,7 @@ describe("pinning collections", () => {
 describe("the pins in the window's storage", () => {
   beforeEach(() => {
     localStorage.clear();
+    openVaultWindow("/notes");
     reloadPins();
   });
 
@@ -49,7 +51,20 @@ describe("the pins in the window's storage", () => {
     reloadPins();
     expect(usePins.getState().pins).toEqual({ home: ["views/a.yaml"], projects: { trip: ["views/b.yaml"] } });
     usePins.getState().moved("views/a.yaml", "views/c.yaml");
-    expect(JSON.parse(localStorage.getItem("kasten.collection-pins")!)).toEqual({ home: ["views/c.yaml"], projects: { trip: ["views/b.yaml"] } });
+    expect(JSON.parse(localStorage.getItem("kasten.window:/notes")!).collectionPins).toEqual({ home: ["views/c.yaml"], projects: { trip: ["views/b.yaml"] } });
+  });
+
+  it("are each vault's own, and start with what all vaults shared before", () => {
+    localStorage.setItem("kasten.collection-pins", JSON.stringify({ home: ["views/old.yaml"], projects: {} }));
+    openVaultWindow("/work");
+    usePins.getState().pin({ kind: "home" }, "views/work.yaml");
+    openVaultWindow("/notes");
+    expect(usePins.getState().pins.home).toEqual(["views/old.yaml"]);
+    usePins.getState().unpin({ kind: "home" }, "views/old.yaml");
+    openVaultWindow("/work");
+    expect(usePins.getState().pins.home).toEqual(["views/old.yaml", "views/work.yaml"]);
+    openVaultWindow("/notes");
+    expect(usePins.getState().pins.home).toEqual([]);
   });
 
   it("start empty when what is stored is not pins", () => {

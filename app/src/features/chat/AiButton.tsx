@@ -70,7 +70,8 @@ export function AiButton({ open, warm }: { open: boolean; warm: () => void }) {
 }
 
 function Shown({ open, warm }: { open: boolean; warm: () => void }) {
-  const form = useFrame((s) => s.form);
+  // A chat at the side, or over the whole foot of a very narrow window, has a button of its own to fold it, and this one would stand on its Send.
+  const fills = useFrame((s) => s.form === "side" || s.sheet);
   const focusMode = useShell((s) => s.focusMode);
   const presenting = useShowing((s) => s.count > 0);
   const view = useWorkspace((s) => activePlace(s)?.view);
@@ -78,8 +79,7 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
   const { badge, describe } = useChatBackground();
   const [ready, seen] = useReady(open);
   const holder = useRef<HTMLDivElement>(null);
-  // An open pop-up has the button to fold it; a chat at the side has its own, where the button would stand on its box.
-  const away = focusMode || presenting || view === "chat" || (open ? form === "side" : deck);
+  const away = focusMode || presenting || view === "chat" || (open ? fills : deck);
   const up = useButtonSpot(!away);
   useOccludes(!away, () => (holder.current ? boxOf(holder.current.getBoundingClientRect()) : null));
   if (away) return null;

@@ -85,6 +85,8 @@ impl Kasten {
         for folder in FOLDERS {
             crate::local_paths::check(&root.join(folder))?;
         }
+        // Nothing is added to a vault a newer version made.
+        super::not_newer(&root, &Config::load(&root))?;
         // Before the vault's folders are made: on a drive without hard links
         // nothing is left behind.
         crate::hard_links::require_hard_links(&root)?;

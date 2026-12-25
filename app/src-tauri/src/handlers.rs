@@ -18,6 +18,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
     guard::commands(tauri::generate_handler![
         // --- core / vault
         closing::closing_answer,
+        closing::quit_app,
         closing::ask::pages_saved,
         main_window::app_ready,
         startup::startup_marks,
@@ -375,6 +376,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         // --- slides
         page_window::open_page_window,
         page_window::page_window_close,
+        page_window::page_window_stay,
         page_window::close_page_windows,
         page_window::tell_windows,
         presenter::open_presenter,

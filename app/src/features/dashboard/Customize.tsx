@@ -3,14 +3,14 @@
 // set a click away. `extra` adds actions at the foot, such as hiding a
 // project's home.
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { useFlip } from "../../lib/flip";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { useReorder } from "../../ui/reorder";
 import { Popup } from "../pages/page/Popup";
-import { moved, sameList, shifted, toggled, type SectionDef } from "./sections";
+import { moved, sameList, toggled, type SectionDef } from "./sections";
 
 interface CustomizeProps<Id extends string> {
   /** What is customized, e.g. "Project home". */
@@ -28,11 +28,31 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const zoneOf = (id: Id) => defs.find((d) => d.id === id)?.zone;
+  // Shown sections in their order, the main column's and then the side's.
+  const arranged = [...sections.filter((id) => zoneOf(id) !== "side"), ...sections.filter((id) => zoneOf(id) === "side")];
+  const columnOf = (id: Id) => arranged.filter((other) => zoneOf(other) === zoneOf(id));
+  // Let go among the other column's, it goes to that end of its own: past a section of the other one nothing would be seen to move.
+  const land = (id: Id, to: Id): Id => (zoneOf(to) === zoneOf(id) ? to : zoneOf(id) === "side" ? columnOf(id)[0]! : columnOf(id).at(-1)!);
   // While one is dragged only this list shows the new order.
-  const { order, held, press } = useReorder(list, sections, (id, to) => onChange(moved(sections, id as Id, to as Id)));
+  const { order, held, press } = useReorder(list, arranged, (id, to) => onChange(moved(sections, id as Id, land(id as Id, to as Id))));
   useFlip(list, order.join(" "));
-  // Shown sections first, in their order, then the rest as defs has them.
+  // Then the rest as defs has them.
   const rows = [...order.map((id) => defs.find((d) => d.id === id)!).filter(Boolean), ...defs.filter((d) => !sections.includes(d.id))];
+  // One place in its own column.
+  const beside = (id: Id, step: 1 | -1): Id | undefined => {
+    const column = columnOf(id);
+    return column[column.indexOf(id) + step];
+  };
+  const shift = (event: MouseEvent<HTMLButtonElement>, id: Id, to: Id | undefined) => {
+    if (to === undefined) return;
+    const pair = event.currentTarget.parentElement;
+    onChange(moved(sections, id, to));
+    // At the end of the column the button pressed is off: the keyboard goes on at the other one.
+    requestAnimationFrame(() => {
+      if (pair && !pair.querySelector("button:focus:not(:disabled)")) pair.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    });
+  };
   return (
     <span className="relative inline-flex">
       <IconButton ref={button} icon="sliders" label={`Customize ${label.toLowerCase()}`} size="sm" active={open} onClick={() => setOpen((o) => !o)} />
@@ -42,7 +62,7 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
           <ul ref={list} className="relative">
             {rows.map((def) => {
               const on = sections.includes(def.id);
-              const at = sections.indexOf(def.id);
+              const [above, below] = [beside(def.id, -1), beside(def.id, 1)];
               return (
                 <li
                   key={def.id}
@@ -66,8 +86,8 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                   </label>
                   {on && (
                     <span className="kasten-dash-customize-move">
-                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={() => onChange(shifted(sections, def.id, -1))} />
-                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={() => onChange(shifted(sections, def.id, 1))} />
+                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={above === undefined} onClick={(event) => shift(event, def.id, above)} />
+                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={below === undefined} onClick={(event) => shift(event, def.id, below)} />
                     </span>
                   )}
                 </li>

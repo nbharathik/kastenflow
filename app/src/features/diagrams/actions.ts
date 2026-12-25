@@ -8,6 +8,7 @@ import { pluginOff, turnPluginOn } from "../../plugins/off";
 import { usePrefs } from "../workspace/prefs";
 import { flushOpenPage, reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace, type OpenHow } from "../workspace/store";
+import { treeOf } from "../workspace/tree";
 import type { Say } from "../workspace/undo";
 import { stemOfTitle, titleOfPath, validTitle } from "./names";
 import { diagramChanged, useDiagrams } from "./store";
@@ -71,14 +72,17 @@ export async function renameDiagram(path: string, title: string, say: Say = useW
 const stemOfTitleOfPath = (path: string) => stemOfTitle(titleOfPath(path));
 
 /** Moves a diagram to a project folder, or with null to the library. */
-export async function moveDiagram(path: string, project: string | null, where: string): Promise<string | null> {
+export async function moveDiagram(path: string, project: string | null, where: string, say: Say = useWorkspace.getState().toast): Promise<string | null> {
+  const { list } = useDiagrams.getState();
+  const from = list.find((d) => d.path === path)?.project ?? null;
   await flushOpenPage();
-  const moved = await attempt((c) => c.moveDiagram(path, project), undefined, () => moveDiagram(path, project, where));
+  const moved = await attempt((c) => c.moveDiagram(path, project), say, () => moveDiagram(path, project, where));
   if (!moved) return null;
   follow(moved.moves, moved.relinked);
   diagramChanged(path);
   diagramChanged(moved.path);
-  if (moved.moves.length > 0) useWorkspace.getState().toast(`Moved “${titleOfPath(moved.path)}” to ${where}`);
+  const back = from === null ? "Pages" : (treeOf(useWorkspace.getState().notes).projectNote.get(from)?.title ?? from);
+  if (moved.moves.length > 0) say(`Moved “${titleOfPath(moved.path)}” to ${where}`, { label: "Undo", run: (say) => moveDiagram(moved.path, from, back, say), fits: () => useDiagrams.getState().list.some((d) => d.path === moved.path) });
   return moved.path;
 }
 

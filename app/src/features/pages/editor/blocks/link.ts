@@ -6,9 +6,34 @@ import { linkSchema } from "@milkdown/kit/preset/commonmark";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { $inputRule } from "@milkdown/kit/utils";
 
+import { isKastenLink } from "../../../../lib/kasten-links";
 import type { MdNode } from "./mdast";
 
-export const linkEndsAtItsEnd = linkSchema.extendSchema((prev) => (ctx) => ({ ...prev(ctx), inclusive: false }));
+/** Holds the address of a link the page may not follow, for a copy of it. */
+const WRITTEN = "data-address";
+
+/** The editor draws an address of a kind it does not know (`kasten:`, `zotero:`) as none at all. A link to a place in the vault is
+ * drawn with its own, or a click would go nowhere; of any other kind the address is only written beside it, so that cutting,
+ * dragging or copying the words within a page does not lose it. */
+export const linkEndsAtItsEnd = linkSchema.extendSchema((prev) => (ctx) => {
+  const base = prev(ctx);
+  return {
+    ...base,
+    inclusive: false,
+    parseDOM: [
+      {
+        tag: "a[href]",
+        getAttrs: (dom) => ({ href: dom.getAttribute("href") || (dom.getAttribute(WRITTEN) ?? ""), title: dom.getAttribute("title") }),
+      },
+    ],
+    toDOM: (mark) => {
+      const [tag, attrs] = base.toDOM!(mark, true) as unknown as [string, Record<string, unknown>];
+      const { href } = mark.attrs as { href: string };
+      if (attrs.href || !href) return [tag, attrs];
+      return [tag, isKastenLink(href) ? { ...attrs, href } : { ...attrs, [WRITTEN]: href }];
+    },
+  };
+});
 
 export const linkInputRule = $inputRule(
   () =>

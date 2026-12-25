@@ -1,7 +1,7 @@
 // Customize: a small popover to turn sections on and off, drag them into
 // order (or move them with the arrows), and put the usual set back.
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -91,7 +91,7 @@ describe("Customize", () => {
       render(<Host start={["a", "b", "c"]} onChange={onChange} />);
       const menu = open();
       place(menu);
-      carry(within(menu).getAllByRole("listitem")[2]!, 70, 14);
+      carry(within(menu).getAllByRole("listitem")[1]!, 42, 14);
       expect(order(menu)).toEqual(["Gamma", "Alpha", "Beta", "Delta"]);
       expect(onChange).not.toHaveBeenCalled();
       fireEvent.pointerUp(window);
@@ -105,9 +105,19 @@ describe("Customize", () => {
       place(menu);
       carry(within(menu).getAllByRole("listitem")[0]!, 14, 70);
       fireEvent.keyDown(document.body, { key: "Escape" });
-      expect(order(menu)).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
+      expect(order(menu)).toEqual(["Alpha", "Gamma", "Beta", "Delta"]);
       expect(choice()).toBe("a,b,c");
       expect(screen.getByRole("dialog", { name: "Customize home" })).toBeTruthy();
+    });
+
+    it("keeps a section in its own column, at the end it was let go nearest to", () => {
+      render(<Host start={["a", "b", "c"]} />);
+      const menu = open();
+      place(menu);
+      // Alpha to below Beta, which is at the side.
+      carry(within(menu).getAllByRole("listitem")[0]!, 14, 70);
+      fireEvent.pointerUp(window);
+      expect(order(menu)).toEqual(["Gamma", "Alpha", "Beta", "Delta"]);
     });
 
     it("leaves a section that is off where it is", () => {
@@ -120,15 +130,22 @@ describe("Customize", () => {
     });
   });
 
-  it("moves a section with the arrows too, for the keyboard", () => {
+  it("moves a section with the arrows too, for the keyboard, one place in its own column", async () => {
     render(<Host start={["a", "b", "c"]} />);
     const menu = open();
-    expect((within(menu).getByRole("button", { name: "Move Alpha up" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(menu).getByRole("button", { name: "Move Gamma down" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(menu).getByRole("button", { name: "Move Gamma up" }));
-    expect(choice()).toBe("a,c,b");
-    fireEvent.click(within(menu).getByRole("button", { name: "Move Alpha down" }));
+    const button = (name: string) => within(menu).getByRole("button", { name }) as HTMLButtonElement;
+    expect(order(menu)).toEqual(["Alpha", "Gamma", "Beta", "Delta"]);
+    expect(button("Move Alpha up").disabled).toBe(true);
+    expect(button("Move Gamma down").disabled).toBe(true);
+    // The only one at the side: past the main column's there is nowhere to go.
+    expect([button("Move Beta up").disabled, button("Move Beta down").disabled]).toEqual([true, true]);
+    button("Move Gamma up").focus();
+    fireEvent.click(button("Move Gamma up"));
     expect(choice()).toBe("c,a,b");
+    // It is the first now and cannot go up: the keyboard is at the other arrow.
+    await waitFor(() => expect(document.activeElement).toBe(button("Move Gamma down")));
+    fireEvent.click(button("Move Gamma down"));
+    expect(choice()).toBe("a,c,b");
     expect(within(menu).queryByRole("button", { name: "Move Delta up" })).toBeNull();
   });
 

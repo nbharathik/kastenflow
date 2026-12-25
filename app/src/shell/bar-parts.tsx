@@ -15,6 +15,7 @@ import { keyHint } from "../features/shortcuts/store";
 import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
+import { saveNow } from "../features/workspace/page/save-notice";
 import { movable } from "../features/workspace/tree";
 import { addDays } from "../lib/dates";
 import { later } from "../lib/later";
@@ -67,7 +68,12 @@ function PageSaved({ path }: { path: string }) {
 function Unsaved({ failed }: { failed: boolean }) {
   const late = useAfter(UNSAVED_MS);
   if (!failed && !late) return null;
-  return <span className={`mr-1 rounded-sm px-1.5 py-0.5 text-12 ${failed ? "bg-danger/10 text-danger" : "text-muted"}`}>{failed ? "Not saved" : "Saving…"}</span>;
+  if (!failed) return <span className="mr-1 rounded-sm px-1.5 py-0.5 text-12 text-muted">Saving…</span>;
+  return (
+    <button type="button" title="Try to save it again" aria-label="Not saved: try again" className="mr-1 rounded-sm bg-danger/10 px-1.5 py-0.5 text-12 text-danger hover:bg-danger/20" onClick={() => void saveNow()}>
+      Not saved
+    </button>
+  );
 }
 
 /** A page's own parts, or none without a page. */

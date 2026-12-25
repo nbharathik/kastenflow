@@ -44,6 +44,17 @@ describe("the new tab button", () => {
     expect(paneTabs(1)).toEqual(["home"]);
   });
 
+  it("puts the cursor in Home's field when Home is in front already", () => {
+    const { container } = render(
+      <section data-pane-id={state().layout.focus}>
+        <textarea data-capture-box="" />
+      </section>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New tab" }));
+    expect(paneTabs(0)).toEqual(["home"]);
+    expect(document.activeElement).toBe(container.querySelector("textarea"));
+  });
+
   it("shows its menu on right-click and from the small arrow, with the ways to start", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "New tab" }), { clientX: 30, clientY: 20 });
     const menu = screen.getByRole("menu", { name: "New tab" });

@@ -177,15 +177,26 @@ pub(crate) fn not_an_action(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// The vault's file for the template called `name`: the one of exactly that
+/// name ("My week"; people write templates by hand too), else the one the app
+/// would have named so ("my-week"), whether it is there or not.
+pub(crate) fn template_file(vault: &Vault, name: &str) -> String {
+    let written = format!("templates/{}.md", name.trim());
+    if not_an_action(name).is_ok() && vault.exists(&written) {
+        written
+    } else {
+        format!("templates/{}.md", slugify(name))
+    }
+}
+
 /// The text of the template called `name`: the vault's own file, or, when the
 /// vault has none (made before it shipped, or deleted), the one that ships
 /// with the app.
 pub(crate) fn template_text(vault: &Vault, name: &str) -> Result<String> {
     not_an_action(name)?;
-    let slug = slugify(name);
-    match vault.read(&format!("templates/{slug}.md")) {
+    match vault.read(&template_file(vault, name)) {
         Ok(note) => Ok(note.text),
-        Err(Error::NotFound(path)) => crate::engine::shipped_template(&slug)
+        Err(Error::NotFound(path)) => crate::engine::shipped_template(&slugify(name))
             .map(str::to_owned)
             .ok_or(Error::NotFound(path)),
         Err(other) => Err(other),

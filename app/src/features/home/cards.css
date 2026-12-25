@@ -173,6 +173,7 @@
   .kasten-home .kasten-home-body {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 12px;
   }
   .kasten-home .kasten-home-main,

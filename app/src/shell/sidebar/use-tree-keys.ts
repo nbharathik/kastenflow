@@ -8,6 +8,7 @@ import { usePeek } from "../../features/peek/store";
 import { useWorkspace } from "../../features/workspace/store";
 import { getReady } from "../../features/workspace/page/get-ready";
 import { noteAt } from "../../features/workspace/tree";
+import { wentTo } from "../../features/workspace/went";
 import type { ListGroup } from "../../ui/list-core";
 import { useListKeys, type ListKeys } from "../../ui/useListKeys";
 import { foldRow, foldSection, newNear, openRow, pathOfRow, startRename, stepRow } from "./open-row";
@@ -67,6 +68,10 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
     pickable: true,
     mayPick: (id) => (tree.row(id) ? tree.row(id)!.kind === "note" : true),
     staysPicked: (id) => noteAt(useWorkspace.getState().notes, pathOfRow(id)) !== undefined,
+    wentTo: (id) => {
+      const to = wentTo(pathOfRow(id));
+      return to === null ? null : `${id.slice(0, id.indexOf("|") + 1)}${to}`;
+    },
     textOf: (id) => tree.row(id)?.title ?? "",
     prefetch: (id) => getReady(tree.row(id)?.path),
     peek,

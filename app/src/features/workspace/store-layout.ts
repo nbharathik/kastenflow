@@ -17,6 +17,7 @@ import * as tabs from "./tabs";
 import type { Layout, Place } from "./tabs";
 import { names, type Saved } from "./saved";
 import { keep } from "./vault-window";
+import { rowsWent } from "./went";
 
 /** How to open something: in the current tab (`here`: a plain click, which
  * follows the page's own "Opens in"; `full`: asked for), a new tab, a new pane
@@ -284,6 +285,7 @@ export function layoutSlice(set: Set, get: Get) {
         }
         if (layout !== get().layout) apply(layout);
         followLeft(moves);
+        rowsWent(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         usePeek.getState().follow(moves);

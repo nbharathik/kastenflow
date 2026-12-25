@@ -41,6 +41,12 @@ export function goFromSettings(place: Place): void {
   useWorkspace.getState().go(place);
 }
 
+/** From a row in Settings to a page, in a tab of its own: the window closes also when that page is in front already. */
+export function openFromSettings(path: string): void {
+  closeSettings();
+  useWorkspace.getState().openPath(path, "tab");
+}
+
 /** The target Settings should show first, once. */
 export function takeSettingsJump(): JumpTarget | null {
   const { target } = useSettingsJump.getState();

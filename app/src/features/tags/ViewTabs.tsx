@@ -7,6 +7,7 @@ import "./bar/bar.css";
 
 import { useLayoutEffect, useState, type KeyboardEvent } from "react";
 
+import { scrollAcross } from "../../lib/scroll-column";
 import type { TagSchema, TagView, TagViewKind } from "../../lib/vault/types";
 import { Menu, openRowMenu, type MenuEntry } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
@@ -38,10 +39,11 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name, { text: `Moved the view “${views[from]!.name}”` });
   const { list, onPointerDown } = useReorder<HTMLDivElement>("x", reorder);
 
-  // The chosen tab is in sight, also when there are more than fit.
+  // The chosen tab is in sight, also when there are more than fit. The page a database is shown in stays where it is.
   const chosen = views[active]?.name;
   useLayoutEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const tab = list.current?.querySelector('[aria-selected="true"]');
+    if (tab && list.current) scrollAcross(tab, list.current);
   }, [chosen, list]);
 
   /** Runs `make` with a schema that has a date: a timeline places pages by one, so a database without gets one first. */

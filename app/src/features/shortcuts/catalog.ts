@@ -20,7 +20,7 @@ const KEY_ONLY: Record<string, string> = {
 export const KEY_SECTIONS: { title: string; ids: string[] }[] = [
   {
     title: "Anywhere",
-    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "peek-next", "peek-prev", "undo", "redo", "next-part", "prev-part", "notices", "shortcuts"],
+    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "peek-next", "peek-prev", "undo", "redo", "next-part", "prev-part", "notices", "shortcuts", "quit"],
   },
   { title: "Tabs and panes", ids: ["new-tab", "close-tab", "reopen-tab", "pin-tab", "next-tab", "prev-tab", "tab-left", "tab-right", "tab-across", "close-pane", "tab-sets", "split", "open-right", "stack", "stack-page", "own-window"] },
   { title: "Go to", ids: ["home", "inbox", "captures", "journal-page", "projects", "library", "tasks", "calendar", "tags", "collections", "boards", "slides", "diagrams", "highlights", "references", "triage", "review-daily", "review-weekly", "skills", "graph", "graph-page", "project-overview", "project-panel", "project-side", "project-full", "browser", "browser-address", "chat", "agents", "history", "review", "published", "trash", "settings"] },
@@ -28,6 +28,9 @@ export const KEY_SECTIONS: { title: string; ids: string[] }[] = [
   { title: "Boards", ids: ["board-focus", "board-present", "board-rename", "board-duplicate", "board-outline", "board-minimap", "board-toolbar", "board-double-click"] },
   { title: "Agents", ids: ["agents-review", "agents-balanced", "agents-autonomous", "agents-today", "running-chats", "terminal", "new-terminal", "terminal-beside", "start-claude-code", "start-codex", "terminal-find", "terminal-clear", "terminal-copy"] },
 ];
+
+/** Whether there is such a command now: those of a plugin that is off are not there, and have no name to show. */
+export const isCommand = (id: string): boolean => id in KEY_ONLY || allCommands().some((c) => c.id === id);
 
 /** A command's name as the palette shows it. */
 export function commandLabel(id: string): string {

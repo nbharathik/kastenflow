@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { reflectBrowser } from "../../plugins/browser/link";
 import { Button } from "../../ui/Button";
 import { useDraft } from "../workspace/views/settings/drafts";
 import { Block, Group, Note, resetOf, Row, Segmented, Switch } from "../workspace/views/settings/parts";
+import { webAddress } from "./address";
 import { browserBackend } from "./backend";
-import { enginesOf, useBrowserPrefs, validEngineUrl, type WebLinks } from "./prefs";
+import { ENGINES, enginesOf, useBrowserPrefs, validEngineUrl, type WebLinks } from "./prefs";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -88,89 +89,121 @@ export function BrowserSettings() {
 
 /** Adds a search engine of the person's own: a name and an address with `%s` where the words go. */
 function AddEngine() {
-  const { custom, set } = useBrowserPrefs();
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  useDraft(name.trim() !== "" || url.trim() !== "");
-  const ok = name.trim() !== "" && validEngineUrl(url);
+  const { custom, engine, set } = useBrowserPrefs();
   return (
-    <Block id="browser.addEngine" titled>
-      <div className="kasten-set-form">
-        <div className="flex flex-wrap items-center gap-2">
-          <input className="ui-field w-36" aria-label="Engine name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="ui-field min-w-0 flex-1" aria-label="Engine address" placeholder="https://example.com/search?q=%s" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <Button
-            size="sm"
-            icon="plus"
-            disabled={!ok}
-            onClick={() => {
-              set({ custom: [...custom.filter((c) => c.name !== name.trim()), { name: name.trim(), url: url.trim() }] });
-              setName("");
-              setUrl("");
-            }}
-          >
-            Add
-          </Button>
-        </div>
-        {custom.length > 0 && (
-          <ul className="mt-2 text-13">
-            {custom.map((engine) => (
-              <li key={engine.name} className="flex items-center gap-2 py-0.5">
-                <span className="font-medium">{engine.name}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{engine.url}</span>
-                <Button size="sm" tone="quiet" aria-label={`Remove ${engine.name}`} onClick={() => set({ custom: custom.filter((c) => c.name !== engine.name) })}>
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Block>
+    <OwnList
+      id="browser.addEngine"
+      what="Engine"
+      example="https://example.com/search?q=%s"
+      items={custom}
+      read={(name, typed) => {
+        const url = webAddress(typed);
+        if (!name || !url || !validEngineUrl(url)) return null;
+        return { name, url };
+      }}
+      refuse={(name) => (ENGINES.some((e) => e.name.toLowerCase() === name.toLowerCase()) ? `${name} is in the list already. Give yours another name.` : null)}
+      onAdd={(one) => set({ custom: [...custom.filter((c) => c.name !== one.name), one] })}
+      // The one in use goes back to the first, not to a name that is no longer there.
+      onRemove={(one) => set({ custom: custom.filter((c) => c.name !== one.name), ...(engine === one.name ? { engine: ENGINES[0]!.name } : {}) })}
+    />
   );
 }
 
 /** Favourite sites, shown on a browser tab's start page. */
 function Favourites() {
   const { favourites, set } = useBrowserPrefs();
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
-  useDraft(title.trim() !== "" || url.trim() !== "");
-  const ok = /^https?:\/\/[^\s/]+\S*$/i.test(url.trim());
   return (
-    <Block id="browser.favourites" titled>
-      <div className="kasten-set-form">
+    <OwnList
+      id="browser.favourites"
+      what="Favourite"
+      example="https://example.com"
+      items={favourites.map(({ title, url }) => ({ name: title, url }))}
+      read={(name, typed) => {
+        const url = webAddress(typed);
+        return url ? { name: name || url.replace(/^https?:\/\/(www\.)?/i, ""), url } : null;
+      }}
+      onAdd={(one) => set({ favourites: [...favourites.filter((f) => f.url !== one.url), { title: one.name, url: one.url }] })}
+      onRemove={(one) => set({ favourites: favourites.filter((f) => f.url !== one.url) })}
+    />
+  );
+}
+
+interface Own {
+  name: string;
+  url: string;
+}
+
+interface OwnListProps {
+  id: string;
+  /** What one is called in the names of the fields. */
+  what: string;
+  /** An address, to show how one looks. */
+  example: string;
+  items: readonly Own[];
+  /** What the fields say together; null while something is missing. */
+  read(name: string, url: string): Own | null;
+  /** Why a name cannot be taken. */
+  refuse?(name: string): string | null;
+  onAdd(one: Own): void;
+  onRemove(one: Own): void;
+}
+
+/** A name and an address to add, Enter included, and those added before, each with a way to remove it. */
+function OwnList({ id, what, example, items, read, refuse, onAdd, onRemove }: OwnListProps) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const first = useRef<HTMLInputElement>(null);
+  useDraft(name.trim() !== "" || url.trim() !== "");
+  const problem = refuse?.(name.trim()) ?? null;
+  const one = problem ? null : read(name.trim(), url);
+  return (
+    <Block id={id} titled>
+      <form
+        className="kasten-set-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!one) return;
+          onAdd(one);
+          setName("");
+          setUrl("");
+          first.current?.focus();
+        }}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <input className="ui-field w-36" aria-label="Favourite name" placeholder="Name" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input className="ui-field min-w-0 flex-1" aria-label="Favourite address" placeholder="https://example.com" value={url} onChange={(e) => setUrl(e.target.value)} />
-          <Button
-            size="sm"
-            icon="plus"
-            disabled={!ok}
-            onClick={() => {
-              const address = url.trim();
-              set({ favourites: [...favourites.filter((f) => f.url !== address), { title: title.trim() || address.replace(/^https?:\/\/(www\.)?/i, ""), url: address }] });
-              setTitle("");
-              setUrl("");
-            }}
-          >
+          <input ref={first} className="ui-field w-36" aria-label={`${what} name`} placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="ui-field min-w-0 flex-1" aria-label={`${what} address`} placeholder={example} value={url} spellCheck={false} onChange={(e) => setUrl(e.target.value)} />
+          <Button type="submit" size="sm" icon="plus" disabled={!one}>
             Add
           </Button>
         </div>
-        {favourites.length > 0 && (
+        {problem && (
+          <p role="status" className="mt-1 text-12 text-warning">
+            {problem}
+          </p>
+        )}
+        {items.length > 0 && (
           <ul className="mt-2 text-13">
-            {favourites.map((fav) => (
-              <li key={fav.url} className="flex items-center gap-2 py-0.5">
-                <span className="font-medium">{fav.title}</span>
-                <span className="min-w-0 flex-1 truncate text-muted">{fav.url}</span>
-                <Button size="sm" tone="quiet" aria-label={`Remove ${fav.title}`} onClick={() => set({ favourites: favourites.filter((f) => f.url !== fav.url) })}>
+            {items.map((item) => (
+              <li key={`${item.name} ${item.url}`} className="flex items-center gap-2 py-0.5">
+                <span className="font-medium">{item.name}</span>
+                <span className="min-w-0 flex-1 truncate text-muted">{item.url}</span>
+                <Button
+                  size="sm"
+                  tone="quiet"
+                  aria-label={`Remove ${item.name}`}
+                  onClick={() => {
+                    onRemove(item);
+                    // Its row goes, and with it the focus.
+                    first.current?.focus();
+                  }}
+                >
                   Remove
                 </Button>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </form>
     </Block>
   );
 }

@@ -182,10 +182,11 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
             {error ?? (chatgpt ? "Chats using it pick another provider. You stay signed in with ChatGPT until you sign out." : "Its key is deleted from this computer's keychain too. Chats using it pick another provider.")}
           </div>
         </div>
-        <button type="button" className={BUTTON} onClick={() => onRemove(false)}>
+        {/* It has the focus, as in every question: a key pressed too soon must not cost the stored key. */}
+        <button type="button" autoFocus className={BUTTON} onClick={() => onRemove(false)}>
           Cancel
         </button>
-        <button type="button" autoFocus className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
+        <button type="button" className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
           <Words room="Removing…">{busy ? "Removing…" : "Remove"}</Words>
         </button>
       </div>

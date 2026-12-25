@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
+import { startsInField } from "../../ui/place";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented, type Choice } from "../../ui/Segmented";
@@ -187,7 +188,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <Icon name="search" className="size-4 text-muted" />
             <input
               ref={search}
-              autoFocus
+              autoFocus={startsInField()}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

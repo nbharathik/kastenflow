@@ -33,8 +33,7 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
-import { notSavedWords, whereWords } from "../page/not-saved";
-import { flushOpenPage } from "../page/open-page";
+import { saveNow } from "../page/save-notice";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
@@ -64,6 +63,7 @@ import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { useRunningChats } from "../../../shell/running-chats";
+import { openHome } from "../../../shell/tab-actions";
 import { captureCard } from "../capture-card";
 
 export interface Command {
@@ -161,7 +161,7 @@ export const COMMANDS: Command[] = [
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
   { id: "sidebar", label: "Show or hide the sidebar", run: () => toggleSidebar() },
-  { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: () => shell().togglePanel(workspace().layout.focus) },
+  { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", needs: "panel", run: () => shell().togglePanel(workspace().layout.focus) },
   { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => openHistory() },
   { id: "focus", label: "Focus mode", words: "zen distraction free", run: () => shell().toggleFocus() },
   { id: "markdown", label: "Show the Markdown file", words: "source raw", needs: "page", run: () => shell().toggleSource() },
@@ -176,8 +176,8 @@ export const COMMANDS: Command[] = [
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
   { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
-  { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
-  { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
+  { id: "close-tab", label: "Close tab", needs: "unpinned", run: () => workspace().closeTab() },
+  { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => (workspace().layout.closed.length > 0 ? workspace().reopenTab() : workspace().toast("No closed tab to open again")) },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
   { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },
   { id: "own-window", label: "Open in its own window", words: "second screen separate detach pop out monitor", needs: "place", run: () => onOpenPlace((place) => (hasOwnWindow(place.path) ? void openInOwnWindow(place.path) : workspace().toast("Only a page, a whiteboard or a deck can have a window of its own"))) },
@@ -220,18 +220,17 @@ async function newChat(): Promise<void> {
   else workspace().go({ view: "chat" });
 }
 
-/** Saves everything open; a page that cannot be saved is named. */
-async function saveNow(): Promise<void> {
-  const files = await flushOpenPage();
-  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. ${whereWords(files)}`, { failed: true, again: () => void saveNow() });
-}
-
-const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
+/** One size at a time: a few steps in a row do not fill the corner with sizes that are over. */
+const sayZoom = (level: number) => {
+  const { toasts, dismiss, toast } = workspace();
+  for (const { id, text } of toasts) if (/^Zoom \d+%$/.test(text)) dismiss(id);
+  toast(`Zoom ${Math.round(level * 100)}%`);
+};
 
 /** A new tab like the one in front: another browser tab beside a browser tab (Ctrl+T in a browser), else Home. */
 export function newTab(): void {
   if (onBrowserTab()) openWebTab();
-  else workspace().openTab({ view: "home" });
+  else openHome();
 }
 
 /** Folds or unfolds every section of the page in front, saying how to make some when it has none. */

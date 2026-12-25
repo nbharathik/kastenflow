@@ -38,7 +38,8 @@ and goes on working, so you can read through many pages without leaving it.
 - **Make it wider or narrower:** drag its edge.
 - **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
   in the bar.
-- **Close it:** **Esc**, or a press on empty space beside it.
+- **Close it:** **Esc**, or a press on empty space beside it. With the cursor in the text,
+  the first **Esc** picks the block, as on any page, and the second closes the peek.
 
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams
 have no peek: they open in full.
@@ -53,9 +54,10 @@ beside. It is there for the keyboard too, and Settings can turn it off.
 **Opens in**, in the ••• menu of a page or a project, says how it opens: **Full page**,
 **Side peek**, **Center peek**, **To the right** or **New tab**.
 
-- On a page it counts for that page and every page inside it, at any depth.
-- On a project it counts for all of the project's pages. The project's own page always
-  opens in full.
+- On a page it counts for that page and every page inside it, at any depth. A link in the
+  page opens the same way too, unless the page it goes to makes a choice of its own.
+- On a project it is called **Pages inside open in** and counts for all of the project's
+  pages. The project's own page always opens in full.
 - The nearest choice wins: the page's own, then that of the page it is in, then the
   project's. **Same as above** takes a page's own choice away.
 
@@ -76,6 +78,9 @@ the peek.
 | Open button on pages | The small button under the pointer | On |
 | Open to the right | Whether that adds a tab to the pane there or replaces the one shown | Adds a tab |
 | Pages open in new tabs | What you click gets a tab of its own | Off |
+
+A page picked in the search (**Ctrl+K**) opens in full, whatever is chosen for links, unless
+**Opens in** says otherwise for it.
 
 **Reset**, beside the group's title, shows when something in it differs and puts all of it
 back at once, with **Undo** in the notice.

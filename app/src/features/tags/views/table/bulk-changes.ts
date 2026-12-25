@@ -8,7 +8,7 @@ import type { BatchChange } from "../../../../lib/vault/batch-types";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { propOf } from "../../../panel/properties/values";
 import { nestable } from "../../../workspace/placing";
-import { ancestors, movable } from "../../../workspace/tree";
+import { movable, topmost } from "../../../workspace/tree";
 import { sameValue } from "./format";
 
 /** The changes, and how many rows needed none. */
@@ -57,12 +57,6 @@ export function moveChanges(rows: readonly NoteMeta[], all: readonly NoteMeta[],
   const moving = rows.filter((n) => movable(n) && !here(n));
   const todo = topmost(all, moving);
   return { changes: todo.map((n) => ({ kind: "move", path: n.path, project })), skipped: rows.length - todo.length };
-}
-
-/** Those that are not inside another of them: a sub-page goes with its page, and by then has another path. */
-function topmost(all: readonly NoteMeta[], going: readonly NoteMeta[]): NoteMeta[] {
-  const paths = new Set(going.map((n) => n.path));
-  return going.filter((n) => !ancestors(all, n).some((a) => paths.has(a.path)));
 }
 
 /** Puts each page that can go there inside `into`; a picked sub-page of a picked page stays in its page. `skipped` counts those that cannot go there. */

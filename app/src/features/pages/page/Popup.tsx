@@ -4,7 +4,7 @@ import { originFor, useLeaveGhost } from "../../../lib/presence";
 import { keepTabInside } from "../../../ui/focus-trap";
 import { byKeyboard } from "../../../ui/last-input";
 import { openLayer, type Layer } from "../../../ui/layers";
-import { focusMovedOn, openedFrom, placeOf, returnTo, type Place } from "../../../ui/place";
+import { focusMovedOn, openedFrom, placeOf, returnFrom, type Place } from "../../../ui/place";
 import { useOccludesElement } from "../../browser/occlusion";
 
 /** A popup fades out in this long (the fast step). */
@@ -117,7 +117,7 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
       (first ?? root).focus({ preventScroll: true });
     }
     return () => {
-      if (!root?.isConnected && !focusMovedOn(root)) returnTo(back);
+      if (!root?.isConnected && !focusMovedOn(root)) returnFrom(back);
     };
     // Only as it opens and closes.
   }, []);

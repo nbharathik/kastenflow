@@ -17,6 +17,7 @@ import { Icon } from "../ui/Icon";
 import type { MenuEntry } from "./Menu";
 import { availableNav } from "./nav";
 import { PointMenu } from "./PointMenu";
+import { openHome } from "./tab-actions";
 
 const icon = (name: Parameters<typeof Icon>[0]["name"]) => <Icon name={name} className="size-4" />;
 
@@ -51,7 +52,6 @@ export function newTabItems(): MenuEntry[] {
 export function NewTabButton() {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const ws = useWorkspace.getState();
   return (
     <>
       <button
@@ -62,8 +62,7 @@ export function NewTabButton() {
         onClick={() => {
           // Beside a browser tab, the "+" makes another browser tab, as Ctrl+T does.
           if (onBrowserTab()) openWebTab();
-          else if (usePrefs.getState().plusOpensRight) ws.openRight({ view: "home" });
-          else ws.openTab({ view: "home" });
+          else openHome(usePrefs.getState().plusOpensRight);
         }}
         onContextMenu={(event) => {
           event.preventDefault();

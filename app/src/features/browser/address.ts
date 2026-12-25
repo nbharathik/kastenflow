@@ -31,6 +31,14 @@ export function interpret(input: string, engine: Engine): Interpreted {
   return { url: engine.url.replace("%s", encodeURIComponent(text)) };
 }
 
+/** What was typed as an address, with the scheme it was left without; null when it is none. */
+export function webAddress(input: string): string | null {
+  const text = input.trim();
+  if (/^https?:\/\/[^\s/]+\S*$/i.test(text)) return text;
+  if (LOCAL.test(text)) return `http://${text}`;
+  return HOSTLIKE.test(text) ? `https://${text}` : null;
+}
+
 /** What a tab shows in its place for an address: the site's name. */
 export function siteOf(url: string | undefined): string {
   if (!url) return "";

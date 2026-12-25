@@ -2,7 +2,7 @@
 // token that signs in to that server only. The token is checked against
 // the remote first and kept in the system's keychain, never in the vault.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { VaultConfig } from "../../lib/vault/types";
 import { useVaultStatus } from "../workspace/status";
@@ -19,17 +19,25 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<{ username: string; secret: string } | null>(null);
   const { toast } = useWorkspace.getState();
-  useDraft((config !== null && remote.trim() !== (config.git.remote ?? "")) || Boolean(token?.secret || token?.username));
-
+  // Read again when the vault's address changes elsewhere, such as in the setup; what is being typed stays.
+  const address = useVaultStatus((s) => s.status?.remote ?? null);
+  const drafted = useRef(false);
+  drafted.current = config !== null && remote.trim() !== (config.git.remote ?? "");
+  useDraft(drafted.current || Boolean(token?.secret || token?.username));
   useEffect(() => {
+    let live = true;
     client?.getConfig().then(
       (found) => {
+        if (!live) return;
         setConfig(found);
-        setRemote(found.git.remote ?? "");
+        if (!drafted.current) setRemote(found.git.remote ?? "");
       },
       () => {},
     );
-  }, [client]);
+    return () => {
+      live = false;
+    };
+  }, [client, address]);
 
   if (!client) return null;
   const saved = config?.git.remote ?? null;
@@ -54,7 +62,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
       const next = { ...current, git: { ...current.git, remote: wanted } };
       await client.setConfig(next);
       setConfig(next);
-      toast(wanted ? "Backup remote saved" : "Backup turned off");
+      toast(wanted ? "The address is saved" : "The address is removed. Nothing is sent any more");
     });
   const keep = (url: string, given: { username: string; secret: string }) =>
     run(async () => {

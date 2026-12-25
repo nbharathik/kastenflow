@@ -7,8 +7,9 @@
 //! written, hiding goes ahead (the page stays loaded and tries again), but
 //! quitting and restarting wait for the person, who sees what is not saved.
 //! A page that says nothing at all is passed over once its grace time runs
-//! out, or when the same thing is asked again: a broken page never keeps the
-//! app open.
+//! out, or when the same thing is asked again after a moment: a broken page
+//! never keeps the app open, and a double click on the close button does not
+//! cut short one that is only busy.
 
 use serde::Serialize;
 
@@ -33,8 +34,14 @@ enum Phase {
     #[default]
     Open,
     /// The page was asked to write, and `then` follows. `round` tells this
-    /// wait's grace time from an earlier one's; `heard`: the page is at it.
-    Writing { then: Then, round: u32, heard: bool },
+    /// wait's grace time from an earlier one's; `heard`: the page is at it;
+    /// `late`: it had a moment to say so and did not.
+    Writing {
+        then: Then,
+        round: u32,
+        heard: bool,
+        late: bool,
+    },
     /// Something could not be written: `then` follows if the person says so.
     Asking { then: Then },
     /// The app is ending: nothing is held any more.
@@ -56,6 +63,8 @@ pub enum Event {
     Go,
     /// The person stays.
     Stay,
+    /// The page had a moment to answer in wait `round`.
+    Late(u32),
     /// The grace time of wait `round` is over.
     GraceOver(u32),
 }
@@ -122,8 +131,16 @@ impl Flow {
                 let round = self.wait(then, false);
                 Step::held(Act::AskPage { round, then })
             }
-            (Phase::Writing { then, round, heard }, Event::Asked(asked)) => {
-                if asked == then && !heard {
+            (
+                Phase::Writing {
+                    then,
+                    round,
+                    heard,
+                    late,
+                },
+                Event::Asked(asked),
+            ) => {
+                if asked == then && late && !heard {
                     // Asked again: the page had its chance.
                     self.finish(then)
                 } else {
@@ -131,9 +148,24 @@ impl Flow {
                         then: then.max(asked),
                         round,
                         heard,
+                        late,
                     };
                     Step::held(Act::Nothing)
                 }
+            }
+            (
+                Phase::Writing {
+                    then, round, heard, ..
+                },
+                Event::Late(of),
+            ) if of == round => {
+                self.phase = Phase::Writing {
+                    then,
+                    round,
+                    heard,
+                    late: true,
+                };
+                Step::held(Act::Nothing)
             }
             (Phase::Writing { then, .. }, Event::Heard) => {
                 let round = self.wait(then, true);
@@ -174,7 +206,12 @@ impl Flow {
     fn wait(&mut self, then: Then, heard: bool) -> u32 {
         self.rounds = self.rounds.wrapping_add(1);
         let round = self.rounds;
-        self.phase = Phase::Writing { then, round, heard };
+        self.phase = Phase::Writing {
+            then,
+            round,
+            heard,
+            late: false,
+        };
         round
     }
 
@@ -191,7 +228,7 @@ impl Flow {
 mod tests {
     use super::*;
     use Act::{AskPage, AskPerson, Do, GiveTime, Nothing};
-    use Event::{Asked, Go, GraceOver, Heard, Stay, Unsaved, Written};
+    use Event::{Asked, Go, GraceOver, Heard, Late, Stay, Unsaved, Written};
     use Then::{Hide, Quit, Restart};
 
     /// Runs `events` from a fresh flow and gives each answer.
@@ -313,10 +350,29 @@ mod tests {
     }
 
     #[test]
-    fn asking_the_same_again_does_it_at_once() {
+    fn asking_the_same_again_after_a_moment_does_it_at_once() {
         assert_eq!(
-            run(&[Asked(Quit), Asked(Quit)]),
-            [held(asks(Quit, 1)), held(Do(Quit))]
+            run(&[Asked(Quit), Late(1), Asked(Quit)]),
+            [held(asks(Quit, 1)), held(Nothing), held(Do(Quit))]
+        );
+    }
+
+    /// The page may be busy for the time between two clicks: what was typed last is still in it.
+    #[test]
+    fn a_double_click_on_the_close_button_still_waits_for_the_page() {
+        assert_eq!(
+            run(&[Asked(Quit), Asked(Quit), Heard, Asked(Quit), Written])[1..],
+            [
+                held(Nothing),
+                held(GiveTime { round: 2 }),
+                held(Nothing),
+                held(Do(Quit)),
+            ]
+        );
+        // The moment of an earlier wait says nothing about this one.
+        assert_eq!(
+            run(&[Asked(Hide), Written, Asked(Quit), Late(1), Asked(Quit)])[4],
+            held(Nothing)
         );
     }
 

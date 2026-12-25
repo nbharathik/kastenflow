@@ -14,6 +14,7 @@ import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { tipIfCut, useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
+import { renameFile } from "./file-acts";
 import { NamingField } from "./NamingField";
 import { hasMenu } from "./row-menu";
 import type { SideRow as Row } from "./rows";
@@ -131,12 +132,15 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
 function RenameField({ row }: { row: Row }) {
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const was = row.note ? row.note.title : row.title;
   const finish = (keep: boolean) => {
     if (done.current || !field.current) return;
     done.current = true;
     const title = field.current.value.trim();
     rename(null);
-    if (keep && title && title !== row.note!.title) void useWorkspace.getState().rename(row.path!, title);
+    if (!keep || !title || title === was) return;
+    if (row.note) void useWorkspace.getState().rename(row.path!, title);
+    else renameFile(row, title);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
@@ -151,7 +155,7 @@ function RenameField({ row }: { row: Row }) {
     <input
       ref={field}
       autoFocus
-      defaultValue={row.note!.title}
+      defaultValue={was}
       aria-label={`New title for ${row.title}`}
       spellCheck={false}
       className="side-field"

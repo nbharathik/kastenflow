@@ -7,7 +7,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{append_blocks, join, key_blocks, set_key, split, still_readable};
 use crate::journal_path::journal_path_in;
 use crate::note::NoteFile;
-use crate::ops::{Kind, NewNote, create_note, eol_of};
+use crate::ops::{Kind, NewNote, create_note, eol_of, template_file};
 use crate::slug::slugify;
 use crate::template_vars::{day_and_time, fill};
 use crate::time::Instant;
@@ -46,8 +46,8 @@ pub fn journal_day_from(
         return Err(Error::Invalid(format!("Not a day: {date}")));
     };
     let chosen = chosen
-        .map(slugify)
-        .filter(|name| !name.is_empty() && vault.exists(&format!("templates/{name}.md")));
+        .filter(|name| !name.trim().is_empty() && vault.exists(&template_file(vault, name)))
+        .map(str::to_owned);
     // A project's own template, written for its days, is used as written.
     let own = (project.is_some()
         && vault.exists(&format!("templates/{PROJECT_JOURNAL_TEMPLATE}.md")))
@@ -135,9 +135,7 @@ pub fn apply_template(
             "Templates only start empty pages".to_owned(),
         ));
     }
-    let source = vault
-        .read(&format!("templates/{}.md", slugify(template)))?
-        .text;
+    let source = vault.read(&template_file(vault, template))?.text;
     let meta = &current.meta;
     if day_and_time(date).is_none() {
         return Err(Error::Invalid(format!("Not a day: {date}")));

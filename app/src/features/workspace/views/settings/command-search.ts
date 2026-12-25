@@ -2,7 +2,7 @@
 // in the Keyboard shortcuts group, with a line that opens the key editor at that
 // command's row. The commands are the ones the editor lists (KEY_SECTIONS).
 
-import { KEY_SECTIONS, commandLabel } from "../../../shortcuts/catalog";
+import { KEY_SECTIONS, commandLabel, isCommand } from "../../../shortcuts/catalog";
 import type { Found } from "./index";
 import { hasWords } from "./search";
 
@@ -24,7 +24,7 @@ export function commandHits(words: readonly string[]): string[] {
   const hits: string[] = [];
   for (const section of KEY_SECTIONS) {
     for (const id of section.ids) {
-      if (seen.has(id) || !hasWords(words, commandLabel(id))) continue;
+      if (seen.has(id) || !isCommand(id) || !hasWords(words, commandLabel(id))) continue;
       seen.add(id);
       hits.push(id);
     }

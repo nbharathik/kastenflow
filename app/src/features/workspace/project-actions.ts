@@ -14,7 +14,8 @@ import { usePrefs } from "./prefs";
 import { arrangeProjects, isArchived, partitionArchived, reorder } from "./project-order";
 import { useWorkspace } from "./store";
 import { nestNote } from "./placing";
-import { projects, treeOf } from "./tree";
+import { placeMany } from "./put-beside";
+import { noteAt, projects, topmost, treeOf } from "./tree";
 import { still, type Say } from "./undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -65,13 +66,21 @@ export function droppedOn(notes: readonly NoteMeta[], paths: readonly string[], 
 }
 
 /** Moves the notes dropped on a project, or on Pages with null, there;
- * with `unnest` false, sub-pages already there stay in their page. */
+ * with `unnest` false, sub-pages already there stay in their page. Several
+ * are one change, with one Undo. */
 export async function moveInto(paths: readonly string[], project: string | null, unnest = true): Promise<void> {
   const ws = useWorkspace.getState();
-  for (const dropped of droppedOn(ws.notes, paths, project)) {
-    if (!dropped.unnest) await ws.move(dropped.note.path, project);
-    else if (unnest) await nestNote(dropped.note.path, null);
-  }
+  // A sub-page dragged along with its page stays in it.
+  const dragged = topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path);
+  const going = droppedOn(ws.notes, dragged, project).filter((d) => unnest || !d.unnest);
+  const [first] = going;
+  if (!first) return;
+  if (going.length === 1) return void (first.unnest ? await nestNote(first.note.path, null) : await ws.move(first.note.path, project));
+  const page = project === null ? undefined : treeOf(ws.notes).projectNote.get(project);
+  await placeMany(
+    going.map(({ note, unnest }) => (unnest ? { kind: "set_parent", path: note.path, parent: null } : { kind: "move", path: note.path, project })),
+    `to ${project === null ? "Pages" : page ? titleOf(page) : project}`,
+  );
 }
 
 /**

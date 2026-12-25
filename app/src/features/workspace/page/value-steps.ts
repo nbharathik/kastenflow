@@ -9,6 +9,7 @@ import { readPageMeta, type MetaKey } from "../../pages/page/page-meta";
 import { namedByPath } from "../../panel/links/related";
 import { titleOf } from "../names";
 import { useWorkspace } from "../store";
+import { tagsBack } from "../tags-back";
 import { noteAt } from "../tree";
 import { remember, still, undoValues, type Say } from "../undo";
 import { flushPath, reloadOpenPage, takeIn } from "./open-page";
@@ -42,11 +43,13 @@ export function rememberTags(before: NoteMeta, saved: NoteMeta): void {
   const added = without(saved.tags, before.tags);
   const gone = without(before.tags, saved.tags);
   if (added.length + gone.length === 0) return;
-  const set = (on: string[], off: string[]) => async () => {
+  const set = (on: string[], off: string[], was: readonly string[]) => async () => {
     const { client, noteChanged } = useWorkspace.getState();
     if (!client) return false;
     await flushPath(saved.path);
-    const note = await client.setTags(saved.path, on, off);
+    // A tag that comes back goes where it stood.
+    const [back, moved] = tagsBack(was, noteAt(useWorkspace.getState().notes, saved.path)?.tags ?? [], on);
+    const note = await client.setTags(saved.path, back, [...off, ...moved]);
     noteChanged(note.meta);
     takeIn(note);
     return true;
@@ -57,9 +60,9 @@ export function rememberTags(before: NoteMeta, saved: NoteMeta): void {
   };
   const tags = (list: readonly string[]) => list.map((tag) => `#${tag}`).join(", ");
   remember(added.length > 0 ? `Added ${tags(added)} to “${titleOf(saved)}”` : `Took ${tags(gone)} off “${titleOf(saved)}”`, {
-    run: set(gone, added),
+    run: set(gone, added, before.tags),
     fits: has(added, gone),
-    again: set(added, gone),
+    again: set(added, gone, saved.tags),
     fitsAgain: has(gone, added),
   });
 }

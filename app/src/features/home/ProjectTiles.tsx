@@ -37,7 +37,21 @@ export function ProjectTiles() {
       };
     });
   }, [active, list, pinnedProjects]);
-  if (chips.length === 0) return null;
+  const ready = useWorkspace((s) => s.ready);
+  if (chips.length === 0) {
+    return ready ? (
+      <ChipRow
+        label="Projects"
+        icon="project"
+        chips={[]}
+        end={
+          <button type="button" className="kasten-home-chip is-more" onClick={newProject}>
+            New project
+          </button>
+        }
+      />
+    ) : null;
+  }
   return (
     <ChipRow
       label="Projects"

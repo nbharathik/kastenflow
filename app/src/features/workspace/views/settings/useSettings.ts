@@ -5,11 +5,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { inTauri } from "../../../../lib/api";
-import { scrollToTop } from "../../../../lib/scroll-column";
+import { scrollBack, scrollToTop } from "../../../../lib/scroll-column";
 import { commandOfRow, withCommands } from "./command-search";
 import { focusRow } from "./focus";
 import { entryById, groupOf, PARTS, rowDomId, searchSettings, sectionId, settingsTarget, type Found, type GroupId, type PartId, type SettingsTarget } from "./index";
-import { useSettingsJump } from "./jump";
+import { useSettingsJump, type JumpTarget } from "./jump";
 import { leave, useDrafts } from "./leaving";
 import { wordsOf } from "./search";
 
@@ -74,8 +74,18 @@ export interface SettingsState {
   focusSearch(): void;
 }
 
+const placeOf = (target: JumpTarget | null): SettingsTarget | null => (typeof target === "string" ? settingsTarget(target) : target);
+const groupIn = (to: SettingsTarget) => (to.row ? (entryById(to.row)?.group ?? groupOf(to.group)) : groupOf(to.group));
+
+/** The group the window is being opened at, when somebody asked for one. */
+function groupAsked(): GroupId | null {
+  const to = placeOf(useSettingsJump.getState().target);
+  return to && groupIn(to);
+}
+
 export function useSettings(): SettingsState {
-  const [group, setGroup] = useState<GroupId>(() => kept().group);
+  // The group asked for is there from the first frame, not after the one used last.
+  const [group, setGroup] = useState<GroupId>(() => groupAsked() ?? kept().group);
   // A narrow window starts with the list, unless it was asked for a place.
   const [listed, setListed] = useState(true);
   // What was typed while the settings were still loading is searched for.
@@ -124,7 +134,7 @@ export function useSettings(): SettingsState {
   // A group opens where it was left (the top when it was never scrolled); results scroll as they are.
   const searched = found !== null;
   useLayoutEffect(() => {
-    if (!searched && main.current) main.current.scrollTop = kept().scroll[group] ?? 0;
+    if (!searched && main.current) return scrollBack(main.current, kept().scroll[group] ?? 0);
   }, [group, searched]);
 
   const show = useCallback(
@@ -199,7 +209,7 @@ export function useSettings(): SettingsState {
 
   const apply = useCallback(
     (to: SettingsTarget) => {
-      const group = to.row ? (entryById(to.row)?.group ?? groupOf(to.group)) : groupOf(to.group);
+      const group = groupIn(to);
       leaveFor(group, () => {
         if (to.search !== undefined) setQuery(to.search);
         else if (group) setQuery("");
@@ -225,7 +235,7 @@ export function useSettings(): SettingsState {
     if (!target) return;
     useSettingsJump.setState({ target: null, typed: "" });
     // A name (from a link, a toast or a menu) is understood here, where the settings are loaded.
-    const to = typeof target === "string" ? settingsTarget(target) : target;
+    const to = placeOf(target);
     // What was typed since is newer than the place that was asked for: the group waits behind the results.
     if (typed) search.current?.querySelector("input")?.setSelectionRange(typed.length, typed.length);
     if (typed) apply({ group: groupOf(to?.group) ?? undefined, search: typed });

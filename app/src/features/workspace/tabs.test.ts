@@ -82,6 +82,8 @@ describe("tabs", () => {
     let single = navigate(initialLayout(), page("x.md"));
     single = closeTab(single, single.focus, currentTab(single).id);
     expect(currentTab(single).place).toEqual(HOME);
+    // Home itself, closed again, is not what comes back next.
+    expect(currentTab(reopenTab(closeTab(single, single.focus, currentTab(single).id))).place).not.toEqual(HOME);
   });
 
   it("splits into at most three panes and closes empty ones", () => {

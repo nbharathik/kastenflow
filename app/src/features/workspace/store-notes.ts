@@ -14,11 +14,11 @@ import { useDiagrams } from "../diagrams/store";
 import { usePeek } from "../peek/store";
 import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
 import { titleOf } from "./names";
-import { putBack, spotOf } from "./placing";
+import { putBack, spotOf, takeBackPlaced } from "./placing";
 import { saveRecent } from "./recent";
 import { putMarksBack, setAside } from "./set-aside";
 import { dropStats } from "./note-stats";
-import { flushAllFor, flushOpenPage, reloadOpenPage } from "./page/open-page";
+import { flushAllFor, flushOpenPage, reloadOpenPage, shareSaved } from "./page/open-page";
 import { usePrefs } from "./prefs";
 import type { WorkspaceState } from "./store-types";
 import * as tabs from "./tabs";
@@ -132,7 +132,9 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         notes: s.notes.filter((n) => !gone.has(n.path)),
         recent: s.recent.filter((p) => !gone.has(p)),
       }));
-      apply(tabs.forgetPaths(get().layout, lost));
+      const before = get().layout;
+      apply(tabs.forgetPaths(before, lost));
+      const after = get().layout;
       for (const p of get().stack.filter(lost)) get().closeInStack(p);
       const peek = usePeek.getState();
       if (peek.peek && lost(peek.peek.path)) peek.close();
@@ -145,7 +147,12 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (!quiet)
         say(`Moved “${title}”${along} to the trash${stillOnTheWeb(going)}`, {
           label: "Undo",
-          run: (say) => get().restore(trashed, say),
+          run: async (say) => {
+            const back = await get().restore(trashed, say);
+            // It was open: it is again, in the same tab, unless the person went on elsewhere meanwhile.
+            if (back && get().layout === after && noteAt(get().notes, path)?.id === id) apply(before);
+            return back;
+          },
           fits: () => inTrash(trashed),
           again: (say) => get().trash(path, false, say),
           // The same page is back where it was, or for a board, deck or diagram, which have no id here, the op says when it is not.
@@ -252,7 +259,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const where = project ? (get().notes.find((n) => n.kind === "project" && n.project === project)?.title ?? project) : "Pages";
       say(`Moved “${titleOf(note.meta)}” to ${where}${left ? "." : ""}${left}`, spot ? {
         label: "Undo",
-        run: (say) => putBack(note.meta.path, spot, say),
+        run: (say) => takeBackPlaced(note, spot, say),
         fits: () => still(note.meta, (n) => [n.project, n.parent]),
         again: (say) => get().move(path, project, false, say),
         fitsAgain: () => JSON.stringify(spotOf(get().notes, path)) === JSON.stringify(spot),
@@ -309,6 +316,8 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       set((s) => ({ notes: s.notes.filter((n) => !moved.has(n.path)), recent }));
       get().followMoves(moved);
       upsert(note.meta);
+      // A page open on it shows its new name, whoever gave it; the pane it was typed in has it already.
+      shareSaved(null, note);
       // Pages open on notes whose links the op rewrote show the new text.
       for (const path of relinked) reloadOpenPage(path);
       await get().refresh();

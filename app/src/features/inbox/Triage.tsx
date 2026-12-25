@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { dayFrom, shortDay } from "../../lib/dates";
 import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
@@ -105,7 +105,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
       // Keys for a field, or for another pane, are not triage's.
       if (!freeKey(event) || !inFocusedPane(root.current)) return;
       const act = actOf(event);
-      if (!act || (!card && act !== "stop" && act !== "this-week")) return;
+      if (!act || (!card && act !== "stop" && act !== "this-week" && act !== "undo")) return;
       // Enter on a button presses that button; it does not open the card.
       if (event.key === "Enter" && (event.target as HTMLElement | null)?.closest?.("button, a, [role='button']")) return;
       if (act === "home" && !home?.project) return;
@@ -123,7 +123,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
     return () => window.removeEventListener("keydown", onKey);
   }, [card, home, moving, picking, perform]);
 
-  if (!card) return <Empty cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
+  if (!card) return <Empty root={root} cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
 
   return (
     <section ref={root} aria-label="Sort the Inbox" className="mt-8">
@@ -184,11 +184,12 @@ function useBringBack(queue: readonly NoteMeta[], show: (path: string) => void):
   }, [queue]);
 }
 
-function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekOnly: boolean; onAll(): void; onExit(): void; later: NoteMeta[] }) {
+/** Nothing is left. The keys that need no note (undo, this week, stop) still work, so it says which pane they are for. */
+function Empty({ root, cards, weekOnly, onAll, onExit, later }: { root: RefObject<HTMLElement | null>; cards: number; weekOnly: boolean; onAll(): void; onExit(): void; later: NoteMeta[] }) {
   const quiet = cards === 0 || !weekOnly;
   const first = later[0] ? deferredUntil(later[0]) : null;
   return (
-    <div className="mt-8 rounded-2xl border border-line bg-canvas p-12 text-center shadow-card">
+    <section ref={root} aria-label="Sort the Inbox" className="mt-8 rounded-2xl border border-line bg-canvas p-12 text-center shadow-card">
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
         <Icon name="party" className="size-6" />
       </span>
@@ -207,6 +208,6 @@ function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekO
           Back to the list
         </button>
       </p>
-    </div>
+    </section>
   );
 }

@@ -284,6 +284,20 @@ export function putBackLeft({ key: at, path: _path, ...unsaved }: Left): void {
   }
 }
 
+/** What is kept for the vault in the folder `from` is kept for the one in `to`, and under `from` too when it `stays`. What `to` has
+ * already is not touched. Throws when storage has no room. */
+export function carryUnsaved(from: string, to: string, stays: boolean): void {
+  for (const at of storedKeys()) {
+    if (!at?.startsWith(PREFIX)) continue;
+    const cut = at.indexOf("\u0000");
+    if (cut < 0 || vaultKey(at.slice(PREFIX.length, cut)) !== vaultKey(from)) continue;
+    const there = `${PREFIX}${vaultKey(to)}${at.slice(cut)}`;
+    if (there === at || localStorage.getItem(there) !== null) continue;
+    localStorage.setItem(there, localStorage.getItem(at)!);
+    if (!stays) localStorage.removeItem(at);
+  }
+}
+
 /** The person was shown these: they are kept for a month more. */
 export function shownLeft(left: readonly Left[], now = Date.now()): void {
   for (const one of left) if (one.seen === undefined) putBackLeft({ ...one, seen: now });

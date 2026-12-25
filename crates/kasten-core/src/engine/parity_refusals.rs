@@ -13,7 +13,6 @@ use crate::bib::{NewReference, style};
 use crate::comments::NewComment;
 use crate::error::{Error, Result};
 use crate::frontmatter::split;
-use crate::slug::slugify;
 
 /// The page header keys an agent may set; the title is `rename_note`, the
 /// lock is the person's.
@@ -272,7 +271,7 @@ impl Kasten {
         crate::ops::not_an_action(template)?;
         if !self
             .vault
-            .exists(&format!("templates/{}.md", slugify(template)))
+            .exists(&crate::ops::template_file(&self.vault, template))
         {
             return Err(bad(format!(
                 "No template called “{template}”; list_templates names them"

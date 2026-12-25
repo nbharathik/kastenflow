@@ -8,7 +8,7 @@ import { FoldBox } from "../../lib/FoldBox";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { DashCard } from "../dashboard/DashCard";
+import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { NoteRow } from "../dashboard/NoteRow";
 import { iconOf, titleOf } from "../workspace/names";
 import { useProjectLists } from "../workspace/project-actions";
@@ -49,13 +49,20 @@ function flatten(notes: readonly NoteMeta[], tops: readonly NoteMeta[]): Row[] {
 
 export function PageDirectory() {
   const notes = useWorkspace((s) => s.notes);
+  const ready = useWorkspace((s) => s.ready);
   const { active } = useProjectLists();
   const groups = useMemo<Group[]>(
     () => [...active.map((project) => ({ project, rows: flatten(notes, rowsUnder(notes, project)) })), { project: null, rows: flatten(notes, loosePages(notes)) }],
     [active, notes],
   );
   const total = groups.reduce((sum, g) => sum + g.rows.length, 0);
-  if (total === 0 && active.length === 0) return null;
+  if (total === 0 && active.length === 0) {
+    return ready ? (
+      <DashCard title="Pages" icon="page">
+        <DashEmpty>No pages yet. Every project's pages are listed here, and the ones in no project.</DashEmpty>
+      </DashCard>
+    ) : null;
+  }
   return (
     <DashCard title="Pages" icon="page" count={total}>
       <div className="kasten-directory">

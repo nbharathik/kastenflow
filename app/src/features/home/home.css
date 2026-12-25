@@ -20,6 +20,10 @@
   align-items: flex-start;
   gap: 16px;
 }
+/* What shows under it only when it is due: the review, the backup. */
+.kasten-home-bar ~ :is(.kasten-review-banner, .kasten-backup-card) {
+  margin-top: 16px;
+}
 .kasten-home-hello {
   flex: none;
   padding-top: 2px;
@@ -188,9 +192,15 @@
 .kasten-home-side .kasten-todo-page {
   display: none;
 }
+/* It grows by the row of what was understood. */
 .kasten-home-side .kasten-todo-add {
-  height: 28px;
   padding-block: 0;
+}
+.kasten-home-side .kasten-todo-add input {
+  height: 28px;
+}
+.kasten-home-side .kasten-todo-understood {
+  padding-bottom: 4px;
 }
 
 /* Agents today: one block per agent session. */

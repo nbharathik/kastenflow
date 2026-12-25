@@ -1,4 +1,4 @@
-import { Suspense, type UIEvent } from "react";
+import { Suspense, useRef, type UIEvent } from "react";
 
 import { LazyBoard } from "../../features/boards/canvas/LazyBoard";
 import { BlankDay, journalDayOf } from "../../features/journal/BlankDay";
@@ -8,10 +8,13 @@ import { openKind } from "../../features/workspace/open-kind";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { PdfReader } from "../lazy-views";
+import { useKeysGoAlong } from "./use-peek";
 
 /** What a peek shows: a page with all of its editor, a whiteboard or a PDF. */
 export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: UIEvent<HTMLElement>) => void }) {
   const client = useWorkspace((s) => s.client);
+  const body = useRef<HTMLDivElement>(null);
+  useKeysGoAlong(body, path);
   // A day picked on the calendar that nobody wrote in: made on writing.
   const day = journalDayOf(path);
   const blank = useWorkspace((s) => day !== null && !noteAt(s.notes, path));
@@ -25,7 +28,7 @@ export function PeekBody({ path, onScroll }: { path: string; onScroll: (event: U
   }
   const view = openKind(path);
   return (
-    <div className="kasten-peek-body" data-scroll-root="" onScrollCapture={onScroll}>
+    <div ref={body} className="kasten-peek-body" data-scroll-root="" onScrollCapture={onScroll}>
       {view === "boards" ? (
         <LazyBoard key={path} path={path} />
       ) : view === "highlights" ? (

@@ -40,6 +40,10 @@ export function focusIsLost(): boolean {
   return !now || now === document.body || now === document.documentElement || !now.isConnected;
 }
 
+/** Whether a view that begins in a field may take the focus as it opens. Not from the row of tabs: whoever goes along it with
+ * the arrow keys passes through the view, and would be held in its field. */
+export const startsInField = (): boolean => !document.activeElement?.closest('[role="tablist"]');
+
 /** Gives `el` the focus; false when it cannot take it (gone, hidden, switched off). */
 export function giveFocus(el: HTMLElement | null | undefined): boolean {
   if (!el?.isConnected || el === document.body || el.closest("[inert]")) return false;
@@ -84,6 +88,14 @@ export function openedFrom(over: HTMLElement, place: Place): void {
   openers.set(over, place);
 }
 
+/** The tab in front of the pane in use, when `el` is in another pane. Giving a pane the focus makes it the one in use, so going
+ * back to the pane a menu was opened in would undo what was chosen there: a page opened to the right, a tab sent across. */
+function frontOfOtherPane(el: Element | undefined): HTMLElement | null {
+  const own = el?.closest("[data-pane-id]");
+  const used = own && document.querySelector("[data-pane-id].is-focused");
+  return used && used !== own ? used.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') : null;
+}
+
 /** Gives the focus to the first of `place` that can take it, or to the first thing in it that can. */
 export function returnTo(place: Place): boolean {
   if (giveFocus(place[0])) return true;
@@ -99,6 +111,9 @@ export function returnTo(place: Place): boolean {
   if (found) document.activeElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   return found;
 }
+
+/** `returnTo` for a menu or a dialog that closes: when what was chosen in it brought another pane to the front, the focus goes along. */
+export const returnFrom = (place: Place): boolean => giveFocus(frontOfOtherPane(place[0])) || returnTo(place);
 
 /** Whether the focus is somewhere on purpose: not on the page, and not in `inside`, which is closing. */
 export function focusMovedOn(inside: Element | null | undefined): boolean {
