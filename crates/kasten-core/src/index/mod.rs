@@ -20,6 +20,7 @@ mod related;
 mod search;
 mod snippet;
 mod store;
+mod things;
 mod usable;
 mod words;
 
@@ -41,6 +42,7 @@ pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
 pub(crate) use search::{Asked, Match, hits, marks_in, notes};
+pub(crate) use things::{Thing, ThingsIn};
 pub(crate) use usable::InUse;
 
 pub struct Index {
@@ -201,6 +203,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
         }
         tx.commit()?;
     }
+    things::set_up(conn)?;
     store::settle_days(conn)
 }
 

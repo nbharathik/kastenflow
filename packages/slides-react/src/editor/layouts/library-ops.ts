@@ -6,6 +6,7 @@
 import { DeckEngine, type Deck, type ImportLayouts, type Layout, type Slide } from "@kasten-slides/wasm";
 
 import { readDeck, textStylesFor } from "../dialogs/import-layouts.ts";
+import { applyLayout } from "../panels/format/layout.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { LayoutLibraryHost } from "./library-host.ts";
 import { type LibraryLayout, libraryIdOf, libraryText, marked, newLibraryId, readLibraryText } from "./library.ts";
@@ -32,6 +33,31 @@ export function copyLibraryLayout(session: EditorSession, entry: LibraryLayout):
   if (have) return have.name;
   const done = session.run(() => session.core.apply("import_layouts", importInput(entry)));
   return done?.output.added[0];
+}
+
+/**
+ * Puts the slides picked in the filmstrip (or the one shown) on a library layout. A deck that has no copy of it yet gets one in the same
+ * step, so one undo takes both back.
+ */
+export function applyLibraryLayout(session: EditorSession, entry: LibraryLayout): void {
+  const have = copyOf(session.deck, entry.id);
+  if (have) return applyLayout(session, have.name);
+  const input = importInput(entry);
+  const scratch = DeckEngine.open(session.core.save());
+  let layout: string | undefined;
+  try {
+    layout = scratch.apply("import_layouts", input).output.added[0];
+  } catch (error) {
+    session.host.notify?.(messageOf(error), "failed");
+    return;
+  } finally {
+    scratch.dispose();
+  }
+  if (layout === undefined) return;
+  const name = layout;
+  const { slideSelection, slideId } = session.state;
+  const slides = slideSelection.length > 1 ? slideSelection : [slideId];
+  session.run(() => session.core.applyBatch([["import_layouts", input], ...slides.map((slide): BatchOp => ["set_layout", { slide, layout: name }])]));
 }
 
 /**

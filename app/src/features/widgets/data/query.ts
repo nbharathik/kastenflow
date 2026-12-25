@@ -7,7 +7,7 @@ import { daySpan, dayWordOf, inSpan, type DaySpan } from "../../../lib/day-words
 import type { NoteMeta, TaskRow, ViewFilter } from "../../../lib/vault/types";
 import { byUrgency, type ListedTask } from "../../dashboard/task-rows";
 import { applyView, BUILT_IN, passes, ROW_LABELS, valueOf } from "../../tags/model";
-import { ALL_TASKS, filterTasks, type DueFilter, type StatusFilter } from "../../tasks/filters";
+import { filterRows, type DueFilter, type StatusFilter } from "../../tasks/filters";
 import { titleOf } from "../../workspace/names";
 import { all, num, one, pick } from "../model/table";
 import type { Part } from "../model/types";
@@ -23,7 +23,7 @@ export interface Test {
 
 export interface Question {
   show: "tasks" | "pages";
-  state: StatusFilter;
+  state: StatusFilter | "done";
   /** The words of `when`: "this week", "any". */
   when: string;
   tag: string | null;
@@ -156,7 +156,7 @@ function placed(q: Question, notes: readonly NoteMeta[], today: string, weekStar
 export function tasksFor(q: Question, rows: readonly TaskRow[], notes: readonly NoteMeta[], today: string, weekStart = 1): ListedTask[] {
   const pages = new Map(placed(q, notes, today, weekStart).map((n) => [n.path, n]));
   const due: DueFilter = q.when === "no day" ? "none" : (dayWordOf(q.when) ?? "any");
-  const found = filterTasks(rows.filter((r) => pages.has(r.path)), { ...ALL_TASKS, status: q.state, due }, today, weekStart) as ListedTask[];
+  const found = filterRows(rows.filter((r) => pages.has(r.path)), q.state, due, today, weekStart);
   const sort = lower(q.sort ?? "day");
   if (sort === "day" || sort === "due") {
     found.sort(byUrgency);

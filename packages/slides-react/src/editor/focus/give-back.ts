@@ -58,6 +58,9 @@ export function useFocusToHead(ui: EditorUi, shown: (state: UiState) => string |
     const from = swapped.current;
     if (!from) return;
     swapped.current = null;
-    if (focusIsLost() || document.activeElement === from.focused) from.root?.querySelector<HTMLElement>(head)?.focus({ preventScroll: true });
+    if (!focusIsLost() && document.activeElement !== from.focused) return;
+    // The old one may still be there on its way out, with a head of its own.
+    const heads = from.root?.querySelectorAll<HTMLElement>(head) ?? [];
+    [...heads].find((found) => !found.closest("[inert]"))?.focus({ preventScroll: true });
   });
 }

@@ -54,6 +54,7 @@ import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
+import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
@@ -108,6 +109,8 @@ const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then
 const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
+// "Tidy this project" and the look at an agent's plan, with its two trees.
+const OrganiseDialog = laterPart(() => import("../features/organise/OrganiseDialog").then((m) => m.default), WHEN_ASKED);
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = laterPart(() => import("../features/projects/trash/TrashProject").then((m) => m.default), WHEN_ASKED);
 const RenameBoard = laterPart(() => import("../features/boards/RenameBoard").then((m) => m.default), WHEN_ASKED);
@@ -190,6 +193,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
+  const organising = useOrganise((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
@@ -364,6 +368,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {publishing && (
         <PublishDialog />
+      )}
+      {organising && (
+        <OrganiseDialog />
       )}
       {trashing && (
         <TrashProject />

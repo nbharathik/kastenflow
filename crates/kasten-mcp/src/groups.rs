@@ -76,10 +76,11 @@ pub(crate) const GROUPS: [Group; 11] = [
     },
     Group {
         name: "projects",
-        about: "Projects: outline, status, health, next action, review, setups; Studios (a project page written as html, css and js)",
+        about: "Projects: outline, organise and tidy one by a plan, status, health, next action, review, setups; Studios (a project page written as html, css and js)",
         tools: &[
             "list_projects",
             "project_outline",
+            "organise_project",
             "create_project",
             "set_project_state",
             "list_setups",

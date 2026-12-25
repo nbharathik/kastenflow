@@ -119,3 +119,11 @@ describe("the handle's part for comments and highlights", () => {
     expect(editor.view.dom.querySelector(".kasten-text-hl")).toBeNull();
   });
 });
+
+it("a heading in closed toggles opens them, so that nothing is typed where nobody sees it", () => {
+  editor.open("<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\n## Plan\n\n</details>\n\n</details>\n");
+  const open = () => [...editor.view.dom.querySelectorAll("[aria-expanded]")].map((el) => el.getAttribute("aria-expanded"));
+  expect(open()).toEqual(["false", "false"]);
+  expect(handle().showHeading("Plan")).toBe(true);
+  expect(open()).toEqual(["true", "true"]);
+});

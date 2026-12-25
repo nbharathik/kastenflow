@@ -1,8 +1,16 @@
 // When the Inbox's notes were caught, and the days its list groups them by.
 // Keeping one is `keep-thought.ts`.
 
-import type { NoteMeta } from "../../lib/vault/types";
+import type { NoteFile, NoteMeta } from "../../lib/vault/types";
 import { dateOf, dayOf, isoDay, momentOf } from "../../lib/dates";
+import { useWorkspace } from "./store";
+import type { UndoNotice } from "./notices";
+import { untouched, type Say } from "./undo";
+
+/** Undo for a note that was just caught: it goes to the trash, while nothing was written in it since. */
+export function undoCapture(card: NoteFile): UndoNotice {
+  return { label: "Undo", run: (say: Say) => useWorkspace.getState().trash(card.meta.path, false, say), fits: () => untouched(card) };
+}
 
 /** When a card was caught: its `created` stamp, else its file's time. */
 export function caughtAt(note: Pick<NoteMeta, "created" | "modified">): number {

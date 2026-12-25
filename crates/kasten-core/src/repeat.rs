@@ -357,7 +357,7 @@ pub struct Ticked {
 
 /// A line without its end, and how wide its indent is (a tab goes to the
 /// next fourth column).
-fn bare(line: &str) -> &str {
+pub(crate) fn bare(line: &str) -> &str {
     line.trim_end_matches(['\n', '\r'])
 }
 
@@ -401,7 +401,7 @@ fn end_of(lines: &[&str], at: usize) -> usize {
 }
 
 /// The text of a to-do's line behind its check box, and where it begins.
-fn text_at(line: &str) -> Option<usize> {
+pub(crate) fn text_at(line: &str) -> Option<usize> {
     let open = line.find('[')?;
     matches!(line.get(open..open + 3)?, "[ ]" | "[x]" | "[X]").then_some(open + 3)
 }

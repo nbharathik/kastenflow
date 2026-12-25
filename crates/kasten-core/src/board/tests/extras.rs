@@ -226,6 +226,7 @@ fn restores_what_was_removed_with_its_ids() {
             &[BoardChange::Restore {
                 nodes: nodes.clone(),
                 edges: edges.clone(),
+                order: vec![],
             }],
             NOW,
         )
@@ -243,6 +244,7 @@ fn restores_what_was_removed_with_its_ids() {
         &[BoardChange::Restore {
             nodes: nodes.clone(),
             edges: vec![],
+            order: vec![],
         }],
         NOW,
     );
@@ -251,6 +253,7 @@ fn restores_what_was_removed_with_its_ids() {
         &[BoardChange::Restore {
             nodes: vec![json!({"id": "z"})],
             edges: vec![],
+            order: vec![],
         }],
         NOW,
     );
@@ -260,6 +263,7 @@ fn restores_what_was_removed_with_its_ids() {
         &[BoardChange::Restore {
             nodes: vec![],
             edges: vec![dangling],
+            order: vec![],
         }],
         NOW,
     );
@@ -308,6 +312,7 @@ fn restoring_sections_keeps_their_order() {
             &[BoardChange::Restore {
                 nodes,
                 edges: vec![],
+                order: vec![],
             }],
             NOW,
         )

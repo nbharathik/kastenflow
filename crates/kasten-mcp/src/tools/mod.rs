@@ -25,6 +25,7 @@ mod latex_more;
 mod lookup;
 mod notes_more;
 mod offer;
+mod organise;
 mod outline;
 mod pages;
 mod part;
@@ -85,6 +86,7 @@ pub use lookup::Writes;
 pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
 pub use offer::{active_skills, offered, only_reads, told_arguments};
+pub(crate) use organise::{organise_project, project_named};
 pub(crate) use outline::project_outline;
 pub(crate) use pages::{edit_page, read_page_blocks};
 pub(crate) use part::Wanted;
@@ -433,6 +435,7 @@ pub fn call_full(
         }
         "find_duplicates" => find_duplicates(k, parse(args)?),
         "project_outline" => project_outline(k, parse(args)?),
+        "organise_project" => organise_project(k, s, parse(args)?),
         "find_tools" => find_tools(k, parse(args)?),
         "undo_session" => {
             let a = parse(args)?;

@@ -21,7 +21,7 @@ import type { MethodName } from "./with-drafts";
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
   "append", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
-  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard",
+  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard", "createBoardFrom", "saveBoardTemplate",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
 ] as const satisfies readonly MethodName[];
@@ -29,9 +29,9 @@ const PAGE = [
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
 const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard", "moveDeck"] as const satisfies readonly MethodName[];
 
-/** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
+/** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
-  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
   "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes",
 ] as const satisfies readonly MethodName[];
 
@@ -55,9 +55,9 @@ type Names<Name extends MethodName> = Name;
 
 /** Reads, new things that touch no file here, and what takes long (the network, a whole vault): left as they are. */
 type Left = Names<
-  | "list" | "notesAt" | "read" | "search" | "backlinks" | "projectContents" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks" | "noteTasks"
+  | "list" | "notesAt" | "read" | "search" | "searchThings" | "backlinks" | "projectContents" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks" | "noteTasks"
   | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
-  | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
+  | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "boardTemplates" | "board" | "boardsWith" | "decks" | "deck"
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
   | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
@@ -102,6 +102,9 @@ const OWN_SAVE = new Set<string>(["saveBody", "setMeta", "saveDeck"] satisfies M
 
 const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
 const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
+
+/** The pages a call answers with, as it left them: one, or those of a change to many. */
+const notesOf = (answer: unknown): NoteFile[] => (isNote(answer) ? [answer] : has(answer, "notes") && Array.isArray(answer.notes) ? answer.notes.filter(isNote) : []);
 
 /** Where the files a call was about are after it: the one it named, and what moved with it. */
 function movesOf(from: string, answer: unknown): Map<string, string> {
@@ -166,7 +169,7 @@ export function withSaves(client: VaultClient): VaultClient {
       written();
       try {
         const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
-        if (first && isNote(answer)) takeIn(answer);
+        if (first) notesOf(answer).forEach(takeIn);
         tellOtherWindows(pathsOf(args, answer));
         return answer;
       } finally {

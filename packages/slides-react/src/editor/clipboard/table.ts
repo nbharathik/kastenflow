@@ -210,7 +210,7 @@ const MOST_ON_SLIDE = { rows: 20, columns: 10 };
  * Null when there are words beside it, which would be lost, when it is a single row or column, or when it is too large for a slide.
  */
 export function newTableFrom(contents: Pick<ClipContents, "html" | "text">): Text[][] | null {
-  if (!rowsOfHtml(contents.html)) return null;
+  if (!rowsOfHtml(contents.html)) return tableOfText(contents.text);
   const { body } = new DOMParser().parseFromString(contents.html, "text/html");
   body.querySelectorAll("style, script, template, noscript").forEach((node) => node.remove());
   body.querySelector("table")?.remove();
@@ -229,4 +229,19 @@ export function cellsFromContents(contents: Pick<ClipContents, "html" | "text">)
   if (table && table.length > 0) return textsOfRows(table);
   const rows = rowsOfText(contents.text);
   return rows.length > 0 ? textsOfRows(rows) : null;
+}
+
+/**
+ * The cells of a text that is nothing but a table, as a spreadsheet copies it: two or more rows with tabs that all have the same number of
+ * cells, and a word in every column (lines of code set in with tabs have none in the first). Null for any other text.
+ */
+export function tableOfText(text: string): Text[][] | null {
+  const lines = text.replace(/[\r\n]+$/, "");
+  if (!lines.includes("\t")) return null;
+  const rows = parseDelimited(lines, "\t");
+  const width = rows[0]?.length ?? 0;
+  if (rows.length < 2 || width < 2 || width > MOST_ON_SLIDE.columns || rows.length > MOST_ON_SLIDE.rows) return null;
+  if (rows.some((row) => row.length !== width)) return null;
+  for (let col = 0; col < width; col++) if (rows.every((row) => row[col]?.trim() === "")) return null;
+  return textsOfRows(rows);
 }

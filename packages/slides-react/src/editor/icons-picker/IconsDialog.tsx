@@ -1,4 +1,4 @@
-import { type JSX, useMemo, useState } from "react";
+import { type JSX, type KeyboardEvent, useMemo, useRef, useState } from "react";
 
 import type { DialogProps } from "../dialogs/types.ts";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
@@ -21,6 +21,7 @@ export function IconsDialog({ session, onClose }: DialogProps): JSX.Element {
   const [color, setColor] = useState(colors[1]?.hex ?? colors[0]?.hex ?? "#000000");
   const [size, setSize] = useState<IconSizeId>("medium");
   const [busy, setBusy] = useState(false);
+  const grid = useRef<HTMLDivElement>(null);
   const icons = findIcons(search);
 
   const pick = async (index: number) => {
@@ -38,10 +39,19 @@ export function IconsDialog({ session, onClose }: DialogProps): JSX.Element {
     }
   };
 
+  // From the search, Enter takes the first icon found and Down goes to the grid.
+  const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter" && search.trim() !== "") void pick(0);
+    else if (event.key === "ArrowDown") grid.current?.querySelector<HTMLElement>("[role=option]")?.focus();
+    else return;
+    event.preventDefault();
+  };
+
   return (
     <Dialog title="Icons" width={440} onClose={onClose} footer={<TextButton onClick={onClose}>Cancel</TextButton>}>
       <div className="ks-ic">
-        <input className="ks-input ks-ic-search" type="search" data-autofocus="" aria-label="Search icons" placeholder="Search by name, such as chart" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input className="ks-input ks-ic-search" type="search" data-autofocus="" aria-label="Search icons" placeholder="Search by name, such as chart" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={onSearchKey} />
         <div className="ks-ic-options">
           <div className="ks-ic-swatches" role="radiogroup" aria-label="Colour">
             {colors.map((choice) => (
@@ -60,7 +70,7 @@ export function IconsDialog({ session, onClose }: DialogProps): JSX.Element {
         {icons.length === 0 ? (
           <p className="ks-ic-none">No icon has that name.</p>
         ) : (
-          <div className="ks-ic-grid" role="listbox" aria-label="Icons" onKeyDown={(event) => walkOptions(event, COLUMNS)}>
+          <div ref={grid} className="ks-ic-grid" role="listbox" aria-label="Icons" onKeyDown={(event) => walkOptions(event, COLUMNS)}>
             {icons.map((icon, i) => (
               <button key={icon.name} type="button" role="option" aria-selected={false} aria-label={icon.label} title={icon.label} tabIndex={stopAt(i, 0)} className="ks-ic-cell" style={{ color }} disabled={busy} onClick={() => void pick(i)}>
                 <Icon name={icon.name} size={22} />
