@@ -55,7 +55,11 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     base = { text, shown };
     blocks = null;
     // A block that goes into a column, or comes out of one, is written with the bytes it has now.
-    for (const { nodes, src } of made.snapshot.units) if (nodes.length === 1) (nodes[0]!.type.name === "columns" ? rememberColumns(ctx, nodes[0]!) : rememberText(nodes[0]!, src));
+    for (const { nodes, src } of made.snapshot.units) {
+      if (nodes.length !== 1) continue;
+      if (nodes[0]!.type.name === "columns") rememberColumns(ctx, nodes[0]!);
+      else rememberText(nodes[0]!, src);
+    }
   };
   const fill = (content: Fragment) => {
     const { state } = view;

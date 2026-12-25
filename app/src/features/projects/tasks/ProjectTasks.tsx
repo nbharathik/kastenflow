@@ -100,9 +100,11 @@ const TaskRow = memo(function TaskRow({ item, today, showPage, dot, onMark }: Ta
             {item.from}
           </button>
         ),
-        <time key="date" dateTime={item.due ?? undefined} className={late ? "kasten-ptasks-late" : undefined}>
-          {item.due ? `${late ? "Late, " : ""}${nearDay(item.due, today)}${item.at ? ` ${item.at}` : ""}` : ""}
-        </time>,
+        item.due && (
+          <time key="date" dateTime={item.due} className={late ? "kasten-ptasks-late" : undefined}>
+            {`${late ? "Late, " : ""}${nearDay(item.due, today)}${item.at ? ` ${item.at}` : ""}`}
+          </time>
+        ),
       ]}
     />
   );
