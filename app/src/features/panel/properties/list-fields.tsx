@@ -61,7 +61,7 @@ function FreeList({ items, label, onSave }: { items: string[]; label: string; on
   return (
     <div className="kasten-chips" role="group" aria-label={label}>
       {items.map((item) => (
-        <span key={item} className="kasten-chip" style={chipStyle(optionSwatch(item, []))}>
+        <span key={item} data-item="" className="kasten-chip" style={chipStyle(optionSwatch(item, []))}>
           <span className="kasten-chip-text">{item}</span>
           <button type="button" className="kasten-chip-x" aria-label={`Remove ${item}`} onClick={() => onSave(listOrNull(items.filter((i) => i !== item)))}>
             ×
@@ -107,7 +107,7 @@ export function RelationField({ value, label, onSave, self }: ListFieldProps & {
         const name = note ? titleOf(note) : item;
         const where = note && whereIfShared(note, notes);
         return (
-          <span key={item} className={`kasten-chip is-note${note ? "" : " is-missing"}`}>
+          <span key={item} data-item="" className={`kasten-chip is-note${note ? "" : " is-missing"}`}>
             <button
               type="button"
               className="kasten-chip-open"
@@ -118,7 +118,7 @@ export function RelationField({ value, label, onSave, self }: ListFieldProps & {
               {note && <IconOrEmoji icon={iconOf(note)} />}
               <span className="kasten-chip-text">{name}</span>
             </button>
-            <button type="button" className="kasten-chip-x" aria-label={`Remove ${name}`} onClick={() => onSave(listOrNull(items.filter((i) => i !== item)))}>
+            <button type="button" data-next="" className="kasten-chip-x" aria-label={`Remove ${name}`} onClick={() => onSave(listOrNull(items.filter((i) => i !== item)))}>
               ×
             </button>
           </span>
