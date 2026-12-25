@@ -51,7 +51,8 @@ One bar holds the views as tabs and, at its right, **Filter**, **Search in this 
   small, medium or large.
 - **Board:** drag a card to another column, or press **Alt+←/→**; **Alt+↑/↓** moves it
   within the column when the view has no sort. Picked cards move together, and Escape
-  while you drag puts them back. A column's menu has *Hide empty columns*, *Group by* and
+  while you drag puts them back. **New column**, after the last one, adds an option to the
+  property and stays open for the next name. A column's menu has *Hide empty columns*, *Group by* and
   *Colour by*. When the tag has nothing to make columns from, **Add a Status** makes a
   property with Todo, Doing and Done.
 
