@@ -32,8 +32,24 @@ const HEIGHT: f64 = 780.0;
 /// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, and what a living animation does.
 /// `toolarge` is this file's own word that a message was too large.
 const KINDS: [&str; 19] = [
-    "hello", "deck", "state", "rehearse", "beat", "end", "screen", "bye", "edit", "media",
-    "pointer", "ink", "cursor", "click", "zoom", "look", "note", "toolarge",
+    "hello",
+    "deck",
+    "state",
+    "rehearse",
+    "beat",
+    "end",
+    "screen",
+    "bye",
+    "edit",
+    "media",
+    "pointer",
+    "ink",
+    "cursor",
+    "click",
+    "zoom",
+    "look",
+    "note",
+    "toolarge",
     "animation",
 ];
 
