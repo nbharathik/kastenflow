@@ -22,6 +22,7 @@ import { useDecks } from "../slides/store";
 import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { useProjectLists } from "../workspace/project-actions";
+import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { recentFilters } from "./recent-filters";
 import { countTypes, FILTERS, isFilter, NO_PROJECT, pick, type FilterId, type ItemType } from "./recent-items";
@@ -49,7 +50,7 @@ export function RecentList() {
   const savedProject = usePrefs((s) => s.homeProject);
   const layout = usePrefs((s) => s.homeLayout);
   const { active, archived } = useProjectLists();
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = usePlaceState("recent words", "");
   const text = useDeferredValue(typed);
   /** The field was asked for; with words in it, it stays by itself. */
   const [asked, setAsked] = useState(0);

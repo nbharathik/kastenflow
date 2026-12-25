@@ -2,8 +2,9 @@
 // the slide for a person with one screen. They are fetched after the first slide is up.
 
 import type { Deck } from "@kasten-slides/wasm";
-import { type JSX, useSyncExternalStore } from "react";
+import { type JSX, type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
+import { leaveCopy } from "../editor/motion.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { type Plan, type Position, type Spot } from "./plan.ts";
 import { QuestionLine } from "./QuestionLine.tsx";
@@ -25,6 +26,22 @@ export interface ShowOverProps {
   onClosed(): void;
 }
 
+/** What is open over the slide; put away, it fades while the show has the keys already. */
+function Over({ children }: { children: ReactNode }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const drawn = box.current?.firstElementChild;
+    return () => {
+      if (drawn instanceof HTMLElement) leaveCopy(drawn, drawn.closest(".ks-show"));
+    };
+  }, []);
+  return (
+    <div ref={box} style={{ display: "contents" }}>
+      {children}
+    </div>
+  );
+}
+
 export function ShowOver({ over, deck, plan, spot, imageUrl, onGo, onQuestion, onClosed }: ShowOverProps): JSX.Element {
   const { open, notes } = useSyncExternalStore(over.subscribe, over.getSnapshot);
   const { size } = useNotesSize();
@@ -35,12 +52,22 @@ export function ShowOver({ over, deck, plan, spot, imageUrl, onGo, onQuestion, o
   return (
     <>
       {notes ? (
-        <aside className="ks-pv-dark ks-pv-sheet" aria-label="Speaker notes">
-          <SpokenNotes notes={spot?.slide.notes} slide={spot?.slide.id ?? null} step={spot?.step ?? 0} size={size} scrolling={false} />
-        </aside>
+        <Over>
+          <aside className="ks-pv-dark ks-pv-sheet" aria-label="Speaker notes">
+            <SpokenNotes notes={spot?.slide.notes} slide={spot?.slide.id ?? null} step={spot?.step ?? 0} size={size} scrolling={false} />
+          </aside>
+        </Over>
       ) : null}
-      {open === "slides" ? <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={spot?.slide.id ?? null} onGo={onGo} onClose={close} /> : null}
-      {open === "question" ? <QuestionLine onKeep={onQuestion} onClose={close} /> : null}
+      {open === "slides" ? (
+        <Over key="slides">
+          <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={spot?.slide.id ?? null} onGo={onGo} onClose={close} />
+        </Over>
+      ) : null}
+      {open === "question" ? (
+        <Over key="question">
+          <QuestionLine onKeep={onQuestion} onClose={close} />
+        </Over>
+      ) : null}
     </>
   );
 }

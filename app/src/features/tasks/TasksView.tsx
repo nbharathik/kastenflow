@@ -66,7 +66,7 @@ const EMPTY: Record<TaskTab, string> = {
 };
 
 export function Tasks() {
-  const [saved, setSaved] = useState(load);
+  const [saved, setSaved] = usePlaceState("tasks", load);
   const { tab, by: chosen, board } = saved;
   const [text, setText] = usePlaceState("words", "");
   const [finding, setFinding] = usePlaceState("finding", false);

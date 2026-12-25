@@ -1,5 +1,6 @@
 // Arranging the sidebar: which views and which sections it shows, and in
-// which order. Every change shows in the sidebar at once. The same lists are
+// which order. Every change shows in the sidebar at once (a dragged one as it
+// is let go). The same lists are
 // in "Customize sidebar" and in Settings.
 
 import "./sidebar.css";
@@ -10,16 +11,15 @@ import { useBrowserOn } from "../../features/browser/prefs";
 import { Popup } from "../../features/pages/page/Popup";
 import { useReview } from "../../features/review/store";
 import { usePrefs } from "../../features/workspace/prefs";
-import { moved } from "../../features/workspace/project-order";
 import { inTauri } from "../../lib/api";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
+import { putAt, useReorder } from "../../ui/reorder";
 import { availableNav, pin, pinnedIds, unpin } from "../nav";
 import { arrangedSections, isOff, moveSection, switchSection, type SectionId } from "./sections";
-import { startReorder } from "./reorder";
 import { showPart } from "./show-part";
 
 interface Entry {
@@ -38,21 +38,16 @@ interface ListProps {
   onSwitch(id: string, on: boolean): void;
   /** Puts `id` where `to` stands now. */
   onMove(id: string, to: string): void;
-  /** A drag begins: what brings the order back if it is let go of with Escape. */
-  onHold(): () => void;
 }
 
 /** A list of switches, one stop in the Tab order: ↑ ↓ go between them, Space turns one on or off, Alt+↑ ↓ or the pointer moves it. */
-function OrderList({ label, entries, onSwitch, onMove, onHold }: ListProps) {
+function OrderList({ label, entries: saved, onSwitch, onMove }: ListProps) {
   const list = useRef<HTMLUListElement>(null);
-  const back = useRef<(() => void) | null>(null);
   const [at, setAt] = useState<string | null>(null);
-  const [held, setHeld] = useState<string | null>(null);
-  useFlip(list, entries.map((e) => e.id).join(" "));
+  const { order, held, press } = useReorder(list, saved.map((e) => e.id), onMove);
+  const entries = order.flatMap((id) => saved.find((e) => e.id === id) ?? []);
+  useFlip(list, order.join(" "));
   const stop = entries.some((e) => e.id === at) ? at : entries[0]?.id;
-  // Read while a drag goes on, after the list was drawn again.
-  const latest = useRef(entries);
-  latest.current = entries;
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -82,20 +77,7 @@ function OrderList({ label, entries, onSwitch, onMove, onHold }: ListProps) {
             className="side-order-row"
             onFocus={() => setAt(entry.id)}
             onClick={() => onSwitch(entry.id, !entry.on)}
-            onPointerDown={(event) => {
-              if (!entry.moves || !list.current) return;
-              startReorder(event, list.current, entry.id, {
-                held: (id) => {
-                  if (id) back.current = onHold();
-                  setHeld(id);
-                },
-                to: (id, place) => {
-                  const there = latest.current.filter((e) => e.moves)[place];
-                  if (there) onMove(id, there.id);
-                },
-                done: (keep) => !keep && back.current?.(),
-              });
-            }}
+            onPointerDown={(event) => entry.moves && press(event, entry.id)}
           >
             <span className="side-order-grip" aria-hidden="true">
               {entry.moves && <Icon name="grip" className="size-3.5" />}
@@ -112,9 +94,6 @@ function OrderList({ label, entries, onSwitch, onMove, onHold }: ListProps) {
     </ul>
   );
 }
-
-/** `list` with `id` put where `to` stands. */
-const putAt = (list: readonly string[], id: string, to: string): string[] => moved(list, list.indexOf(id), list.indexOf(to));
 
 function Views() {
   // The Browser joins once it is turned on, Review while proposals wait, and what plugins add while they are on.
@@ -141,7 +120,6 @@ function Views() {
         set({ navPinned: putAt(pinned, id, to) });
         showPart(id);
       }}
-      onHold={() => () => set({ navPinned: saved })}
     />
   );
 }
@@ -165,7 +143,6 @@ function Sections() {
         set({ sidebarSections: moveSection(saved, ids.indexOf(id as SectionId), ids.indexOf(to as SectionId)) });
         showPart(id);
       }}
-      onHold={() => () => set({ sidebarSections: saved })}
     />
   );
 }

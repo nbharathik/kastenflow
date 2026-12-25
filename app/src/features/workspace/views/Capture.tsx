@@ -10,8 +10,10 @@ import { ThoughtRow } from "../../../capture/ThoughtRow";
 import { useThought } from "../../../capture/use-thought";
 import { keepRead } from "../keep-thought";
 import { useReading } from "../reading";
+import { useUnsent } from "../unsent";
 import { editorKeys } from "../../shortcuts/editor-keys";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 
 /** The most lines the box grows to before it scrolls. */
 const MAX_ROWS = 10;
@@ -37,7 +39,7 @@ interface CaptureProps {
  * body. A web address is clipped: the page's article becomes the note. A day,
  * a tag, a to-do and a project are read from the words, and shown under them. */
 export function Capture({ autoFocus = false, project = null, label = "Quick note", className = "mt-6", quiet = false, onLeave }: CaptureProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useUnsent(`capture ${project ?? ""}`);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const desktop = useWorkspace((s) => s.client?.kind === "vault");
@@ -115,7 +117,7 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
         />
         {clip && (
           <button type="submit" disabled={busy} className="mt-0.5 shrink-0 rounded-lg bg-accent px-2.5 py-1 text-13 font-semibold text-on-accent disabled:opacity-60">
-            {busy ? "Clipping…" : "Clip the page"}
+            <Words room="Clip the page">{busy ? "Clipping…" : "Clip the page"}</Words>
           </button>
         )}
       </div>

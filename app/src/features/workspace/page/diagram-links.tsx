@@ -4,9 +4,9 @@
 // opening one. The picture is an ordinary image: nothing here needs the
 // editor to be installed to show a diagram.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { projectTitle } from "../../boards/store";
@@ -19,7 +19,7 @@ import { useWorkspace } from "../store";
 type DiagramLinks = Required<Pick<LinkProvider, "diagrams" | "createDiagram" | "mountDiagram" | "openDiagram">>;
 
 /** The picture's view loads when the first diagram is shown. */
-const LazyDiagramEmbed = lazy(() => import("../../diagrams/DiagramEmbedView").then((m) => ({ default: m.DiagramEmbedView })));
+const LazyDiagramEmbed = lazyNow(() => import("../../diagrams/DiagramEmbedView").then((m) => m.DiagramEmbedView));
 
 export function diagramLinks(_client: VaultClient, page: () => NoteMeta | undefined): DiagramLinks {
   return {
@@ -40,9 +40,7 @@ export function diagramLinks(_client: VaultClient, page: () => NoteMeta | undefi
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <Suspense fallback={<p className="px-3 py-6 text-center text-13 text-muted">Opening the diagram…</p>}>
-            <LazyDiagramEmbed path={path} />
-          </Suspense>
+          <LazyDiagramEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the diagram…</p>} path={path} />
           <UpdatedBadge kind="diagram" path={path} />
         </ViewBoundary>,
       );

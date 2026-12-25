@@ -1,13 +1,14 @@
 // The last line of a group: type the next one, then Enter. A day at the end
 // of the words shows as a chip before it is saved.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { soonDay } from "../../lib/dates";
 import { readTodoLine } from "../../lib/todo-line";
 import { Icon } from "../../ui/Icon";
 import { Said } from "../../ui/Said";
 import { usePrefs } from "../workspace/prefs";
+import { useUnsent } from "../workspace/unsent";
 import { addTask, type AddTo } from "./add";
 
 interface Props {
@@ -24,7 +25,7 @@ interface Props {
 }
 
 export function AddTask({ name, to, today, wanted, onHere, onLeave }: Props) {
-  const [text, setText] = useState("");
+  const [text, setText] = useUnsent(`task ${to.path ?? to.project ?? to.day ?? to.status ?? ""} ${name}`);
   const input = useRef<HTMLInputElement>(null);
   const weekStart = usePrefs((s) => s.weekStart);
   const line = readTodoLine(text, { weekStart });

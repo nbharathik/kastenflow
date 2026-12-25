@@ -265,9 +265,9 @@ describe("Present and the assistant", () => {
 });
 
 describe("Export", () => {
-  it("opens the dialog that shows what the file will hold", async () => {
+  it("opens the export window, which shows what each kind of file will hold", async () => {
     const { ui } = await setup();
-    ui.actions = { exportAs: () => {}, print: () => {} };
+    ui.actions = { exportAs: vi.fn(), print: () => {} };
     await act(async () => {});
     click(button("Export"));
     expect(ui.state.dialog).toBe("export");
