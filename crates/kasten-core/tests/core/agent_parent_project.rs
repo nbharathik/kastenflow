@@ -93,6 +93,8 @@ fn a_smart_page_under_a_review_parent_waits_whatever_project_it_names() {
             content: "<p>Hi</p>".into(),
         }],
         reason: None,
+        into: None,
+        after: None,
     };
     let decision = k.decide(&s, &op, NOW).unwrap();
     assert!(matches!(decision, Decision::Propose(_)), "{decision:?}");

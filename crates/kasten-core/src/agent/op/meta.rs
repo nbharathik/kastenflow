@@ -116,6 +116,8 @@ impl AgentOp {
             AgentOp::DeckScript { deck, .. } => Some(deck),
             // The smart page whose folder changes; the file is inside it.
             AgentOp::SmartWrite { page, .. } | AgentOp::SmartDelete { page, .. } => Some(page),
+            // The page a new smart page is shown in, if any.
+            AgentOp::SmartCreate { into, .. } => into.as_deref(),
             // The Studio's project page, whose folder changes; the file is inside it.
             AgentOp::StudioWrite { page, .. } => Some(page),
             // A new file has no file yet.
@@ -198,8 +200,14 @@ impl AgentOp {
                 let len = |text: &Option<String>| text.as_ref().map_or(0, String::len);
                 page.len() + len(section) + len(doc) + len(title) + template.len() + len(project)
             }
-            AgentOp::SmartCreate { title, files, .. } => {
+            AgentOp::SmartCreate {
+                title,
+                files,
+                after,
+                ..
+            } => {
                 title.len()
+                    + after.as_ref().map_or(0, String::len)
                     + files
                         .iter()
                         .map(|f| f.path.len() + f.content.len())

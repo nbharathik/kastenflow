@@ -35,6 +35,7 @@ mod smart;
 mod smart_check;
 mod smart_data;
 mod smart_errors;
+mod smart_render;
 mod staged;
 mod status;
 mod structure;
@@ -91,10 +92,12 @@ pub(crate) use read::*;
 pub(crate) use reshape::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
-    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
-    smart_write_file,
+    request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_write_file,
 };
 pub(crate) use smart_check::smart_check;
+#[cfg(feature = "render")]
+pub(crate) use smart_data::rows as query_rows;
+pub(crate) use smart_render::smart_render;
 pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;
@@ -210,7 +213,7 @@ impl Called {
             .collect()
     }
 
-    fn plain(value: Value) -> Called {
+    pub(crate) fn plain(value: Value) -> Called {
         Called {
             value,
             images: Vec::new(),
@@ -526,7 +529,9 @@ pub fn call_full(
         "smart_write_file" => smart_write_file(k, s, writes, parse(args)?),
         "smart_delete_file" => smart_delete_file(k, s, writes, parse(args)?),
         "smart_check" => smart_check(k, parse(args)?),
-        "smart_render" => smart_render(k, parse(args)?),
+        "smart_render" => {
+            return smart_render(k, parse(args)?, cancel).map_err(|e| e.to_string());
+        }
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
         "studio" => studio(k, s, writes, parse(args)?),

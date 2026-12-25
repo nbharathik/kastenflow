@@ -312,13 +312,22 @@ your list of changes to review, in every mode, and nothing turns on until you ac
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `request_smart_pages` | yes | Asks you to turn smart pages on (for the vault or one project), with a reason. Listed only while they are off. |
-| `smart_create` | yes | Makes a smart page and its files together as one change. |
-| `smart_read` | no | A smart page's files with hashes, its settings, the errors it reported and what its queries return now. |
+| `smart_create` | yes | Makes a smart page and its files together as one change, with settings you can change without code. With `into` (and `after`, a heading or a text there) it is shown in a page you already have, in the same change: one Undo takes back both. A locked page is refused. |
+| `smart_read` | no | A smart page's files with hashes, its settings with the values you chose, the errors it reported and what its queries return now. |
 | `smart_edit` | yes | Changes one file with steps (replace a piece of text, or rewrite the file). |
 | `smart_write_file` | yes | Writes one whole text file of a smart page. |
 | `smart_delete_file` | yes | Takes one file out of a smart page, to the trash. |
-| `smart_check` | no | Checks a smart page's files and says what to fix. |
-| `smart_render` | no | Cannot draw a picture of a smart page yet; says so, after checking the page exists. |
+| `smart_check` | no | Checks a smart page's files, queries and settings and says what to fix. It runs nothing. |
+| `smart_render` | no | Draws a smart page as it looks now, with the text that stood on it and the errors it made (see below). Where it cannot, it says why and describes the page. |
+
+**How `smart_render` draws.** The command-line `kasten-mcp` starts the Chrome, Chromium or Edge
+you already have, for that one picture and with an empty profile that is deleted afterwards. The page runs in a
+sealed frame with no network: its policy allows none, and the browser itself is started with every
+address leading nowhere. It is given only what the agent's own tools can read, and it cannot change
+a note. The browser's own sandbox is always on, so nothing is drawn where it cannot start (as root,
+for example). A page that never stops is ended after a few seconds and the agent is told so. This
+runs the page's code without asking for "Allow to run", which is about running it in KastenFlow.
+Nothing is pressed, so buttons are not tried.
 
 ## Studios
 
