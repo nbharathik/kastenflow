@@ -174,6 +174,13 @@ describe("the decks", () => {
     await waitFor(() => expect(order()).toHaveLength(4));
   });
 
+  it("leave the kept slides to a section of their own, under the decks", async () => {
+    await open();
+    act(() => useDecks.setState(({ list }) => ({ list: [...list, { ...list[0]!, path: "library/kept-slides.deck", title: "Kept slides", kept: true }] })));
+    expect(order()).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Kept slides" })).toBeTruthy();
+  });
+
   it("stand still while the pointer is among them, and take the new order when it leaves", async () => {
     await open();
     const before = order();

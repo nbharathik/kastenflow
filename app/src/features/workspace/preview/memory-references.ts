@@ -83,7 +83,8 @@ function swapInSlides(text: string, from: string, to: string): string {
 
 export class MemoryReferences extends MemoryAnnotations implements ReferenceOps, BundleOps {
   protected override revisionSigns(): Signs {
-    return { ...super.revisionSigns(), references: sign(this.bibFiles) };
+    const signs = super.revisionSigns();
+    return { ...signs, references: `${signs.references}|${sign(this.bibFiles)}` };
   }
 
   /** The `.bib` files, the managed one first, then the rest by path. */
