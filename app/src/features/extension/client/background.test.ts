@@ -27,7 +27,7 @@ describe("the menu", () => {
     await makeMenus(env);
     await makeMenus(env);
     expect(cleared).toEqual([0, 4]);
-    expect(menus.map((m) => m.id).sort()).toEqual(["kasten-image", "kasten-link", "kasten-page", "kasten-selection"]);
+    expect(menus.map((m) => m.id).sort()).toEqual(["kasten-area", "kasten-image", "kasten-link", "kasten-page", "kasten-selection"]);
   });
 });
 
