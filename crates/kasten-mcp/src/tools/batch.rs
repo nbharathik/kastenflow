@@ -16,6 +16,7 @@ use crate::params_pages::EditPageArgs;
 use crate::params_structure::{
     ReorderChildrenArgs, SetParentArgs, SetTagViewsArgs, SetViewOrderArgs,
 };
+use crate::params_widget::WidgetArgs;
 
 /// How a tool of the batch builds its op from its arguments.
 type Build = fn(&dyn Lookup, Value) -> Result<AgentOp>;
@@ -57,6 +58,7 @@ pub(crate) const BATCHABLE: &[(&str, Build)] = &[
     tool!("connect", ConnectArgs, connect),
     tool!("group_on_board", GroupArgs, group_on_board),
     tool!("edit_page", EditPageArgs, edit_page),
+    tool!("widget", WidgetArgs, widget_op),
     tool!("set_parent", SetParentArgs, set_parent),
     tool!("reorder_children", ReorderChildrenArgs, reorder_children),
     tool!("set_tag_views", SetTagViewsArgs, set_tag_views),
@@ -107,7 +109,12 @@ pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs) -> Result<AgentOp> {
         let op = build(k, item.args).map_err(|err| {
             Error::Invalid(format!("{place}: {err}. Nothing in the batch was changed."))
         })?;
-        ops.push(op);
+        // Two changes to one widget name it as it is now, so they are made as one.
+        let own = match item.tool.as_str() {
+            "widget" => super::widget::joined(ops.last_mut(), op),
+            _ => Some(op),
+        };
+        ops.extend(own);
     }
     Ok(AgentOp::Batch {
         ops,

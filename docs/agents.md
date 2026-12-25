@@ -148,6 +148,9 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 - **Pages:** read a page as blocks and change it by block (insert, move, replace,
   put blocks in columns, tick a task, edit table cells) without touching the rest.
   Blocks you did not name keep every byte.
+- **Widgets:** add a small live block to a page, such as a counter, a countdown, a chart
+  or a calculator, change one value in it, or take it out ([Widgets](widgets.md)). It is a
+  page edit like any other: locked pages stay as they are and one undo takes it back.
 - **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.
