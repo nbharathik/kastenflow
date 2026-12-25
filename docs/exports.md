@@ -37,6 +37,7 @@ To export a page, open its menu and choose **Export…**. To export a deck, choo
 | Decks | Picture | Picture | Picture | Picture | Left out | In words | In words |
 | Diagrams | Picture | Picture | Picture | Picture | Picture | In words | In words |
 | Smart pages and blocks | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Left out | In words | In words |
+| Living animations | Picture | Picture | Picture | Picture | Picture | Picture | Picture |
 | Widgets | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name |
 | PDFs, sound, video and other files | In words | In words | In words | In words | Left out | In words | In words |
 | HTML the app does not draw | Simpler: its words | Simpler: its words | Simpler: its words | Simpler: its words | Left out | Simpler: as written | Yes |
