@@ -100,7 +100,7 @@ try {
     const editor = await context.newPage();
     for (let tries = 0; tries < 20; tries++) if (await editor.goto(`http://127.0.0.1:${port}/`).then(() => true, () => editor.waitForTimeout(300).then(() => false))) break;
     await editor.getByText("What keeps a pendulum").first().click();
-    await editor.getByText("Speaker notes").waitFor();
+    await editor.locator(".ks-fs-frame").nth(2).waitFor();
     await editor.locator(".ks-fs-frame").nth(2).click();
     await editor.waitForTimeout(2500);
     console.log(await writeWebp(page, await editor.screenshot(), join(img, `slides${theme === "dark" ? "-dark" : ""}.webp`), { width: 1600 }));
