@@ -20,6 +20,7 @@ const KINDS: readonly Kind[] = [
   { type: "gallery", name: "Gallery", icon: "gallery", of: "pages" },
   { type: "list", name: "List", icon: "list", of: "pages" },
   { type: "calendar", name: "Calendar", icon: "calendar", of: "tasks" },
+  { type: "chart", name: "Chart", icon: "chart", of: "tasks" },
 ];
 
 /** Tables of one kind of thing, as they were offered from the start. */
@@ -37,7 +38,7 @@ export function addViewItems(project: NoteMeta): MenuEntry[] {
     ...KINDS.map((kind) => ({
       label: kind.name,
       icon: <Icon name={kind.icon} className="size-4" />,
-      onSelect: () => add(project, kind.name, kind.type === "table" ? { type: "table" } : { type: kind.type, of: kind.of, columns: undefined, sort: undefined, ...(kind.type === "timeline" ? { scale: "month" } : {}) }),
+      onSelect: () => add(project, kind.name, kind.type === "table" ? { type: "table" } : { type: kind.type, of: kind.of, columns: undefined, sort: undefined, ...(kind.type === "timeline" ? { scale: "month" } : kind.type === "chart" ? { group_by: "status" } : {}) }),
     })),
     "divider",
     ...TABLES.map((table) => ({ label: table.label, icon: <Icon name={table.icon} className="size-4" />, onSelect: () => add(project, table.name, { type: "table", filter: table.filter }) })),

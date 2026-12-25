@@ -12,9 +12,12 @@ use super::build::{
 use super::geom::{pad, sane};
 use super::measure::{Face, MONO_EM, columns, fit_pt, line_count};
 use super::media::{RADIUS, READABLE, addressed, host_of, middle, still, web_address};
-use crate::model::{Align, Element, EmbedEl, PageSource, Text, TextFit, VAlign};
+use crate::model::{
+    Align, Element, EmbedEl, PageSource, Paragraph, Run, Text, TextFit, Theme, VAlign,
+};
 use crate::page;
 use crate::resolve::Rect;
+use crate::text_fit::fits_smallest;
 use crate::units::points_to_units;
 
 const TITLE_CAP: f64 = 24.0;
@@ -56,8 +59,76 @@ pub fn link_of(element: &EmbedEl) -> Option<String> {
     }
 }
 
+/// The first `count` characters of a paragraph, back to the end of a word, and an ellipsis.
+fn first_words(paragraph: &Paragraph, count: usize) -> Paragraph {
+    let mut short = paragraph.clone();
+    let mut left = count;
+    short.runs.retain_mut(|run| {
+        let whole = run.t.chars().count();
+        if whole > left {
+            run.t = run.t.chars().take(left).collect();
+            let end = run.t.rfind(char::is_whitespace).unwrap_or(0);
+            run.t.truncate(end);
+        }
+        left = left.saturating_sub(whole);
+        !run.t.is_empty()
+    });
+    match short.runs.last_mut() {
+        Some(last) => {
+            last.t.truncate(last.t.trim_end().len());
+            last.t.push('\u{2026}');
+        }
+        None => short.runs.push(Run::plain("\u{2026}")),
+    }
+    short
+}
+
+/// As much of the words as a card has room for at the smallest size they may have: a page is often longer than its card, and
+/// what is more would run over the rest of the slide. The words that are left out end in an ellipsis.
+fn what_fits(
+    theme: &Theme,
+    make: impl Fn(Vec<Paragraph>) -> Text,
+    words: Vec<Paragraph>,
+    room: Rect,
+) -> Text {
+    let fits =
+        |some: &[Paragraph]| fits_smallest(theme, "body", &make(some.to_vec()), room.w, room.h);
+    if fits(&words) {
+        return make(words);
+    }
+    let whole = (0..words.len())
+        .rev()
+        .find(|&n| fits(&words[..n]))
+        .unwrap_or(0);
+    let next = &words[whole];
+    let cut = |count: usize| {
+        let mut some = words[..whole].to_vec();
+        some.push(first_words(next, count));
+        some
+    };
+    let long: usize = next.runs.iter().map(|run| run.t.chars().count()).sum();
+    let (mut least, mut most) = (0, long);
+    while least < most {
+        let middle = (least + most).div_ceil(2);
+        if fits(&cut(middle)) {
+            least = middle;
+        } else {
+            most = middle - 1;
+        }
+    }
+    if least > 0 || whole == 0 {
+        return make(cut(least));
+    }
+    // No room for a word of the next: the ellipsis goes on the last that is there.
+    let mut some = words[..whole].to_vec();
+    if let Some(run) = some.last_mut().and_then(|last| last.runs.last_mut()) {
+        run.t.push('\u{2026}');
+    }
+    make(some)
+}
+
 /// An embedded page of the host as it is drawn where it cannot be shown live: a card with the page's name over a line, and
-/// the words of the page under it, set to fit. What the page held when it was read is what is drawn.
+/// the words of the page under it, set to fit, as many as there is room for. What the page held when it was read is what is drawn.
 fn page_card(cx: &Ctx, rect: Rect, source: &PageSource) -> Vec<Element> {
     let mut parts = Parts::new(cx.id, rect);
     parts.shape(
@@ -129,12 +200,17 @@ fn page_card(cx: &Ctx, rect: Rect, source: &PageSource) -> Vec<Element> {
     } else {
         parts.text(
             room,
-            Text {
-                valign: Some(VAlign::Top),
-                insets: Some(flat),
-                fit: Some(TextFit::Shrink),
-                ..Text::from_paragraphs(words)
-            },
+            what_fits(
+                cx.theme,
+                |words| Text {
+                    valign: Some(VAlign::Top),
+                    insets: Some(flat.clone()),
+                    fit: Some(TextFit::Shrink),
+                    ..Text::from_paragraphs(words)
+                },
+                words,
+                room,
+            ),
         );
     }
     parts.finish()

@@ -1,6 +1,10 @@
 // The rows in view, between spacers as tall as the rows not drawn, and what
 // stands there when there are none.
 
+import { useMemo, useRef } from "react";
+
+import { useFlip } from "../../../../lib/flip";
+import { useFoldGlide } from "../../../../lib/fold-glide";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { Icon } from "../../../../ui/Icon";
 import { CAPTURES_TAG } from "../../../extension/captures";
@@ -52,6 +56,13 @@ export function Body(props: BodyProps) {
   const { notes, meta, items, grouped, openMenu, count, rowHeight, span, columns, at, box, ranged, fillTo, editing, fresh, ctx, idBase, picked, stateOf, pickGroup, canAdd, addTo } = props;
   const start = Math.min(span.start, count);
   const end = Math.min(span.end, count);
+  // A group or a row with sub-items folds: the rows under it slide, and what stands under the table.
+  const body = useRef<HTMLDivElement>(null);
+  const folds = useMemo(() => (items ? items.flatMap((item) => (typeof item === "number" ? [] : `${item.id}${item.collapsed ? "-" : "+"}`)) : (meta ?? []).flatMap((m) => (m.fold === "open" ? m.note.path : []))).join("\n"), [items, meta]);
+  // So does a row that gets another place, by hand or by the sort.
+  const places = useMemo(() => ({ folds, notes }), [folds, notes]);
+  useFlip(body, places);
+  useFoldGlide(body, true, { stage: folds, head: "box", flips: true });
   const rows = [];
   for (let pos = start; pos < end; pos++) {
     const item = items ? items[pos]! : pos;
@@ -103,7 +114,7 @@ export function Body(props: BodyProps) {
     );
   }
   return (
-    <div role="rowgroup" className="kasten-table-body" style={{ paddingTop: start * rowHeight, paddingBottom: (count - end) * rowHeight }}>
+    <div ref={body} role="rowgroup" className="kasten-table-body" style={{ paddingTop: start * rowHeight, paddingBottom: (count - end) * rowHeight }}>
       {rows}
     </div>
   );

@@ -84,6 +84,7 @@ mod tests {
                 &[BoardChange::Restore {
                     nodes: taken.nodes,
                     edges: taken.edges,
+                    order: vec![],
                 }],
                 now,
             )

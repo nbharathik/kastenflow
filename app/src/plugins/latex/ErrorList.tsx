@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Button, IconButton } from "../../ui/Button";
 import { fixAction } from "./fixable";
 import { arrowFocus } from "./list-keys";
-import { plainly } from "./plain";
+import { plainWords } from "./plain-words";
 import type { DocFile, Diagnostic, Severity } from "./types";
 
 interface Props {
@@ -106,14 +106,12 @@ export function ErrorList({ diagnostics, folder, main, files, onJump, onFix, onF
 const placeOf = (d: Diagnostic, file: string): string => (d.line === null ? file : `${file}:${d.line}`);
 
 function Row({ d, file }: { d: Diagnostic; file: string }) {
-  const plain = plainly(d);
   return (
     <>
       <span className="latex-problem-kind">{WORD[d.severity]}</span>
       <span className="latex-problem-place">{d.line === null ? file : `${file}:${d.line}`}</span>
-      <span className="latex-problem-text">
-        {plain && <span className="latex-problem-plain">{plain}</span>}
-        <span className={plain ? "latex-problem-tex" : undefined}>{d.message}</span>
+      <span className="latex-problem-text" title={d.message}>
+        {plainWords(d)}
       </span>
     </>
   );

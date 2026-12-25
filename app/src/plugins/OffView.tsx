@@ -48,7 +48,7 @@ export function PluginOffView({ view, path }: { view: string; path?: string }) {
         </div>
         <TurnOn plugin={plugin} />
       </div>
-      <p className="text-13 text-muted">The file stays in your vault, and its picture still shows in pages, slides and whiteboards.</p>
+      {path && <p className="text-13 text-muted">{plugin === "diagrams" ? "The file stays in your vault, and its picture still shows in pages, slides and whiteboards." : "The file stays in your vault."}</p>}
     </div>
   );
 }

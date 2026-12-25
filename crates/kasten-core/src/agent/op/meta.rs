@@ -15,7 +15,7 @@ impl AgentOp {
             AgentOp::UpdateProps { .. } => "update_props",
             AgentOp::Tags { .. } => "tags",
             AgentOp::Rename { .. } => "rename_note",
-            AgentOp::Move { .. } => "move_note",
+            AgentOp::Move { .. } | AgentOp::ToInbox { .. } => "move_note",
             AgentOp::JournalAppend { .. } => "journal_append",
             AgentOp::Trash { .. } => "trash_note",
             AgentOp::Edit { .. } => "propose_edit",
@@ -78,6 +78,7 @@ impl AgentOp {
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
             AgentOp::MergeNotes { .. } => "merge_notes",
             AgentOp::SplitPage { .. } => "split_page",
+            AgentOp::Organise { .. } => "organise_project",
         }
     }
 
@@ -90,6 +91,7 @@ impl AgentOp {
             | AgentOp::Tags { path, .. }
             | AgentOp::Rename { path, .. }
             | AgentOp::Move { path, .. }
+            | AgentOp::ToInbox { path }
             | AgentOp::Trash { path, .. }
             | AgentOp::Edit { path, .. }
             | AgentOp::UpdateDiagram { path, .. }
@@ -242,7 +244,10 @@ impl AgentOp {
             AgentOp::EditDiagram { steps, .. } => {
                 serde_json::to_string(steps).map_or(0, |s| s.len())
             }
-            AgentOp::Move { .. } | AgentOp::Trash { .. } | AgentOp::SetParent { .. } => 0,
+            AgentOp::Move { .. }
+            | AgentOp::ToInbox { .. }
+            | AgentOp::Trash { .. }
+            | AgentOp::SetParent { .. } => 0,
             AgentOp::Batch { ops, .. } => ops.iter().map(AgentOp::bytes).sum(),
             AgentOp::ReorderChildren { ids, .. } => sum(ids),
             AgentOp::CreateProject { title, setup } => {
@@ -286,6 +291,7 @@ impl AgentOp {
             AgentOp::RenameBoard { title, .. } => title.len(),
             AgentOp::MergeNotes { from, .. } => sum(from),
             AgentOp::SplitPage { headings, .. } => sum(headings),
+            AgentOp::Organise { plan } => plan.bytes(),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

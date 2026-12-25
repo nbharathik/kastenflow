@@ -27,7 +27,7 @@ pub(super) enum Planned {
 fn not_previewed(op: &AgentOp) -> String {
     let what = match op {
         AgentOp::Rename { .. } => "Renaming a note",
-        AgentOp::Move { .. } => "Moving a note",
+        AgentOp::Move { .. } | AgentOp::ToInbox { .. } => "Moving a note",
         AgentOp::Trash { .. } => "Moving something to the trash",
         AgentOp::Edit { .. } => "A full rewrite",
         AgentOp::TagSchema { .. } => "A change to a tag's schema",
@@ -47,6 +47,7 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::CiteReference { .. } => "A citation in a LaTeX file",
         AgentOp::ExportLatexPdf { .. } => "Keeping a LaTeX document's PDF",
         AgentOp::SendPageToLatex { .. } => "Sending a page to LaTeX",
+        AgentOp::Organise { .. } => "A plan for a project",
         AgentOp::SaveProjectSetup { .. } => "Saving a project as a setup",
         AgentOp::RequestSmartPages { .. } => "A request to turn on smart pages",
         AgentOp::StudioCreate { .. } => "A new Studio",
@@ -141,6 +142,33 @@ impl Kasten {
             *set = work;
         }
         Ok(planned)
+    }
+
+    /// Plans `op` into `set` with nothing kept anywhere, neither the set nor
+    /// a proposal: why it would wait for review instead, if it would.
+    pub(super) fn plan_only(
+        &self,
+        set: &mut ChangeSet,
+        op: &AgentOp,
+        now: Instant,
+    ) -> Result<Option<String>> {
+        self.staged_refusals(set, op)?;
+        let mut work = set.clone();
+        match self.plan_op(&mut work, op, now)? {
+            Planned::Review(reason) => Ok(Some(reason)),
+            Planned::Staged { paths, summary, .. } => {
+                if !paths.is_empty() {
+                    work.steps.push(Step {
+                        op: Some(op.clone()),
+                        name: op.name().to_owned(),
+                        summary,
+                        paths,
+                    });
+                    *set = work;
+                }
+                Ok(None)
+            }
+        }
     }
 
     /// Plans `op` into `set` again, for `rebase_changes`: whether it was

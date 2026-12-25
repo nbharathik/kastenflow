@@ -11,6 +11,7 @@ use super::{adjust, pic, raw, style};
 use crate::import::cx::Cx;
 use crate::import::dom::Node;
 use crate::import::master::ph_element;
+use crate::numbers;
 
 /// A preset name that is really a line.
 pub fn line_route(prst: &str) -> Option<Route> {
@@ -147,7 +148,11 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
         .as_ref()
         .filter(|_| role.is_some())
         .map_or_else(|| PLAIN.to_owned(), PhMatch::style);
-    let text = tx_body.map(|body| text_of(cx, sp, body, slot.as_ref(), default_valign, &drawn));
+    let mut text = tx_body.map(|body| text_of(cx, sp, body, slot.as_ref(), default_valign, &drawn));
+    let numbered = sp
+        .at(&["p:nvSpPr", "p:nvPr"])
+        .and_then(|props| numbers::read(&cx.tags_of(props)?.root))
+        .filter(|n| text.as_mut().is_some_and(|t| n.restore(t)));
 
     // An empty slot on a slide is a prompt for an editor only.
     if slot.is_some()
@@ -166,21 +171,27 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
         base.w = None;
         base.h = None;
     }
-    if as_text {
-        out.push(Element::Text(TextEl {
+    let made = if as_text {
+        Element::Text(TextEl {
             base,
             text: text.unwrap_or_else(|| Text::plain("")),
             columns: None,
             column_gap: None,
             extra: slides_core::Extra::new(),
-        }));
+        })
     } else {
-        out.push(Element::Shape(ShapeEl {
+        Element::Shape(ShapeEl {
             base,
             shape: prst,
             adjust: geometry.map(adjust::read).unwrap_or_default(),
             text: text.filter(|t| !is_blank(t)),
             extra: slides_core::Extra::new(),
-        }));
+        })
+    };
+    if numbered.is_some_and(|n| n.theme) && !cx.part.in_master && cx.groups.is_empty() {
+        let slide = cx.part.name.clone();
+        cx.imp.theme_numbers.push((slide, made));
+    } else {
+        out.push(made);
     }
 }

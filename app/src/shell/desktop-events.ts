@@ -1,6 +1,6 @@
 // What the desktop app's other parts tell the main window: the quick
-// capture window saved something, or the tray asked for Get latest or backed
-// up.
+// capture window saved something, the tray asked for Get latest or backed up,
+// or a to-do is due.
 
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { runGetLatest } from "../features/backup/latest";
 import { showBackup } from "../features/backup/popover-state";
 import { useBackupStatus } from "../features/backup/use-backup-status";
+import { takeReminders } from "../features/reminders/store";
 import { useVaultStatus } from "../features/workspace/status";
 import { useWorkspace } from "../features/workspace/store";
 import type { Captured } from "../capture/save";
@@ -47,13 +48,18 @@ export async function captured(item: Captured): Promise<void> {
 export function useDesktopEvents(): void {
   useEffect(() => {
     if (!inTauri()) return;
+    // Nothing is lost when this fails: the next news brings it.
+    const reminders = () => void takeReminders().catch(() => {});
     const stops = [
       listen<Captured>("kasten://captured", (e) => void captured(e.payload)),
       listen("kasten://get-latest", () => void runGetLatest()),
       listen<BackedUp>("kasten://backed-up", (e) => backedUp(e.payload)),
       // A paper the browser extension found: the form to check it opens (it loads only now).
       listen("kasten://paper-draft", (e) => void import("../features/references/from-extension").then((m) => m.paperFromExtension(e.payload))),
+      listen("kasten://reminders", reminders),
     ];
+    // What came due before the window listened.
+    reminders();
     return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
   }, []);
 }

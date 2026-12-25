@@ -4,8 +4,8 @@
 // again only when that is pressed.
 
 import type { AlreadySaved, Captured } from "../../../capture/save";
-import type { VaultClient } from "../../../lib/vault/types";
-import type { NoteFile } from "../../../lib/vault/types";
+import type { NoteFile, VaultClient } from "../../../lib/vault/types";
+import { undoCapture } from "../capture";
 import type { UndoNotice } from "../notices";
 import { useWorkspace } from "../store";
 import { untouched } from "../undo";
@@ -72,8 +72,9 @@ export function sayAlready({ url, day }: AlreadySaved, path: string, title: stri
   toast(`Already saved${day ? ` on ${day}` : ""}: “${title}”`, { action: { label: "Save another snapshot", run: () => keepSnapshot(url, title) }, open: () => openPath(path) });
 }
 
-/** Says that only the link was kept, and why the page was not. */
-export const sayLinkOnly = (why: string): void => useWorkspace.getState().toast(`Kept the link: the page could not be clipped (${why})`);
+/** Says that only the link was kept, and why the page was not; with the card it is in, that can be undone. */
+export const sayLinkOnly = (why: string, kept?: NoteFile): void =>
+  useWorkspace.getState().toast(`Kept the link: the page could not be clipped (${why})`, kept ? undoCapture(kept) : undefined);
 
 /** Keeps the page or PDF at `address`, or its link when it will not come. A page saved before is not saved again: the answer is its card. */
 export async function clipOrKeep(address: string): Promise<Captured | null> {
@@ -100,7 +101,7 @@ export async function clipOrKeep(address: string): Promise<Captured | null> {
   } catch (err) {
     const kept = await create({ kind: "card", title: url }, false);
     if (!kept) return null;
-    sayLinkOnly(message(err));
+    sayLinkOnly(message(err), kept);
     return { path: kept.meta.path, title: kept.meta.title, place };
   }
 }

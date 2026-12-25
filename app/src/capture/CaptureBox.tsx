@@ -198,7 +198,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
   };
 
   return (
-    <div className="kasten-capture">
+    <div className="kasten-capture-box">
       <div className="kasten-capture-main">
         <textarea
           ref={box}

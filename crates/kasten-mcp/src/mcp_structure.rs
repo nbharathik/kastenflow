@@ -80,7 +80,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, or timeline with its start and optional end date, group_by and scale week, month or quarter); its colour and properties stay. Views can sort and filter by a formula property. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
+        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline with its start and optional end date, group_by and scale week, month or quarter, or chart with chart column, bar, line, area, pie, ring or number, group_by, interval for dates, measure count, sum, average, min or max of the number property value, and color_by); its colour and properties stay. Views can sort and filter by a formula property. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
     )]
     async fn set_tag_views(
         &self,

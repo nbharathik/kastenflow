@@ -1,5 +1,5 @@
-//! What agents may not write at all: templates and hidden folders, locked
-//! notes, links a locked note would lose, oversized writes. No trust or
+//! What agents may not write at all: templates, automations and hidden
+//! folders, locked notes, links a locked note would lose, oversized writes. No trust or
 //! approval lifts these.
 
 use super::Kasten;
@@ -29,9 +29,15 @@ pub(super) fn locked_for_agents(note: &NoteFile) -> bool {
 }
 
 impl Kasten {
-    /// A path agents may write by its form alone: not a template or a
-    /// private file.
+    /// A path agents may write by its form alone: not a template, an
+    /// automation or a private file. The whole folder of automations is
+    /// closed, so that no note in it can be turned into one.
     pub(super) fn writable_form(path: &str) -> Result<()> {
+        if crate::vault::in_automations(path) {
+            return Err(Error::Invalid(format!(
+                "{path} is read-only for agents: only a person makes, changes or removes automations"
+            )));
+        }
         // Where capitals do not count, `agents.md` is the same file.
         let same = cfg!(any(windows, target_os = "macos"));
         if crate::guard::files::is_guide(path)
@@ -203,7 +209,7 @@ impl Kasten {
                 self.board_lock_refusals(board, changes)?;
             }
             // Sub-pages go along, and links to what moves may be rewritten.
-            AgentOp::Move { path, .. } => {
+            AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
                 let notes = self.index().notes()?;
                 if let Some(root) = notes.iter().find(|n| n.path == *path) {
                     for moved in crate::moving::subtree(&notes, root) {
@@ -283,6 +289,7 @@ impl Kasten {
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,
+            AgentOp::Organise { plan } => self.organise_refusals(plan)?,
             AgentOp::CreateDiagram { .. }
             | AgentOp::UpdateDiagram { .. }
             | AgentOp::EditDiagram { .. } => {

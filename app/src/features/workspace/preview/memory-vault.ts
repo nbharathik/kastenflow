@@ -5,6 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
+import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
 import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
@@ -32,6 +33,7 @@ import type {
   Placed,
   NoteStats,
   PageBlocks,
+  PageChange,
   PropDef,
   RelatedNote,
   ReplaceRequest,
@@ -40,6 +42,8 @@ import type {
   TagSchema,
   TagView,
   TaskRow,
+  TasksChanged,
+  TodoChange,
   Undone,
   VaultClient,
   VaultConfig,
@@ -56,7 +60,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemorySearch } from "./memory-search";
+import { MemoryAutomations } from "./memory-automations";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -65,9 +69,10 @@ import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
+import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
 import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
-import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
+import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
 
@@ -89,7 +94,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemorySearch implements VaultClient {
+export class MemoryVault extends MemoryAutomations implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -111,6 +116,7 @@ export class MemoryVault extends MemorySearch implements VaultClient {
         op: v.client ? v.summary.slice(0, v.summary.indexOf(":")) || null : null,
         approvedBy: null,
         undoes: v.undoes ?? null,
+        label: v.label ?? null,
       }));
   }
 
@@ -129,8 +135,16 @@ export class MemoryVault extends MemorySearch implements VaultClient {
     }
   }
 
-  async nameVersion(): Promise<string> {
-    throw new Error("Naming a version needs the desktop app: the browser preview keeps no named versions.");
+  /** The name is kept with the version it is for, the newest without `rev`; in the core it is an entry of its own. */
+  async nameVersion(path: string, label: string, rev?: string): Promise<string> {
+    const name = label.split(/\s+/).filter(Boolean).join(" ").slice(0, 120).trim();
+    if (!name) throw new Error("A version needs a name");
+    const list = this.data.versions?.[path] ?? [];
+    const version = rev === undefined ? list.at(-1) : list.find((v) => v.id === rev);
+    if (!version) throw new Error("That version is not in the preview's history");
+    version.label = name;
+    this.persist();
+    return version.id;
   }
 
   async commitEdits(): Promise<string | null> {
@@ -163,8 +177,64 @@ export class MemoryVault extends MemorySearch implements VaultClient {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
   }
 
-  async undoCommit(_commit: string): Promise<Undone> {
-    throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+  /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
+  private lastPlan: { commit: string; before: string; after: string } | null = null;
+
+  async checkPlan(_proposal: string): Promise<CheckedPlan> {
+    const { busiestProject, planFor } = await import("./memory-plans");
+    return planFor(this, await busiestProject(this), true);
+  }
+
+  async tidyProject(project: string): Promise<CheckedPlan> {
+    return (await import("./memory-plans")).planFor(this, project, false);
+  }
+
+  async applyPlan(source: PlanSource, ticked: string[]): Promise<PlanApplied> {
+    const { applyTo } = await import("./memory-plans");
+    const { plan } = "plan" in source ? source : await this.checkPlan(source.proposal);
+    const before = JSON.stringify(this.data);
+    try {
+      const done = await applyTo(this, plan, ticked);
+      if (done.made.length === 0) return { ...done, commit: null };
+      const commit = newId(this.now());
+      this.lastPlan = { commit, before, after: JSON.stringify(this.data.files) };
+      return { ...done, commit };
+    } catch (err) {
+      // All of it or none.
+      this.data = JSON.parse(before);
+      this.persist();
+      throw err;
+    }
+  }
+
+  /** Besides a plan, only a version put back can be taken back here, to exactly what the page said before it: other changes can touch more than one file. */
+  async undoCommit(commit: string): Promise<Undone> {
+    if (this.lastPlan?.commit === commit) {
+      if (JSON.stringify(this.data.files) !== this.lastPlan.after) throw new Error("A page changed since, so the plan was not taken back");
+      this.data = JSON.parse(this.lastPlan.before);
+      this.lastPlan = null;
+      this.persist();
+      return { reverted: [commit], conflict: null };
+    }
+    if (this.undoDecision(commit)) return { reverted: [commit], conflict: null };
+    const [path, list] = Object.entries(this.data.versions ?? {}).find(([, versions]) => versions.some((v) => v.id === commit)) ?? ["", []];
+    const at = list.findIndex((v) => v.id === commit);
+    const [before, version] = [list[at - 1]?.text, list[at]];
+    if (!(version?.summary.startsWith("restore:") || version?.session) || typeof before !== "string") throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+    if (this.data.files[path]?.text !== version.text) return { reverted: [], conflict: { commit, summary: version.summary, path, detail: "It was edited after this change" } };
+    this.verb = "undo";
+    try {
+      this.put(path, before);
+    } finally {
+      this.verb = null;
+    }
+    Object.assign(this.data.versions![path]!.at(-1)!, { summary: `undo: ${version.summary}`, undoes: commit });
+    this.persist();
+    return { reverted: [commit], conflict: null };
+  }
+
+  async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
+    return changeTasksIn(this, todos, pages, isoDay(new Date(this.now())));
   }
 
   // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.

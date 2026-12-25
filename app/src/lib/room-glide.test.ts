@@ -40,6 +40,36 @@ describe("glideRoom", () => {
     expect(moved).toEqual({ name: "240px 0", column: "120px 0" });
   });
 
+  it("does not send across the others what stands in another line now", () => {
+    const row = document.getElementById("row")!;
+    row.style.cssText = "display: flex; flex-wrap: wrap";
+    stand({ row: [240, 1000], name: [250, 50], end: [1190, 50] });
+    const before = places(main());
+    stand({ row: [240, 600], name: [250, 50], end: [250, 50] });
+    const end = document.getElementById("end")!;
+    end.getBoundingClientRect = () => ({ left: 250, right: 300, width: 50, top: 40, bottom: 60, height: 20 }) as DOMRect;
+    glideRoom(main(), before);
+    // It fades in where it stands now, and no `translate` is given to it.
+    expect(moved).toEqual({ end: "undefined" });
+  });
+
+  it("holds what cuts off its content as wide as it was, and lets go of it after", () => {
+    vi.useFakeTimers();
+    const page = document.getElementById("page")!;
+    page.style.overflowX = "auto";
+    stand({ page: [240, 1000], column: [440, 600] });
+    const seen = (width: number) => (page.getBoundingClientRect = () => ({ left: 240, right: 240 + width, width, top: 10, bottom: 710, height: 700 }) as DOMRect);
+    seen(1000);
+    Object.defineProperty(page, "clientWidth", { configurable: true, get: () => 600 + (parseFloat(page.style.paddingRight) || 0) });
+    const before = places(main());
+    seen(600);
+    glideRoom(main(), before);
+    expect([page.style.marginRight, page.style.paddingRight]).toEqual(["-400px", "400px"]);
+    vi.advanceTimersByTime(300);
+    expect([page.style.marginRight, page.style.paddingRight]).toEqual(["", ""]);
+    vi.useRealTimers();
+  });
+
   it("leaves everything in its place when nothing should move", () => {
     stand({ row: [240, 1000], name: [250, 50], end: [1190, 50], page: [240, 1000], column: [440, 600], text: [440, 600] });
     const before = places(main());

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { openUrl } from "../../lib/api";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { useVaultStatus } from "../workspace/status";
 import { githubPage } from "./back-up-now";
 import { LostHistoryChoice } from "./LostHistoryChoice";
@@ -111,7 +112,7 @@ function SetUp({ remote, sync }: { remote: string; sync: SyncState }) {
         )}
         {confirmed && !choosing && (
           <Button size="sm" tone={action && action.id !== "sync" ? "secondary" : "primary"} disabled={busy !== null || running} onClick={() => void run("sync", runSync)}>
-            {running ? "Syncing…" : "Sync now"}
+            <Words room="Syncing…">{running ? "Syncing…" : "Sync now"}</Words>
           </Button>
         )}
         {signedOut && action?.id !== "signIn" && (
@@ -121,7 +122,7 @@ function SetUp({ remote, sync }: { remote: string; sync: SyncState }) {
         )}
         {confirmed && (
           <Button size="sm" disabled={busy !== null} onClick={() => void run("test", async () => setTested(await testConnection(remote)))}>
-            {busy === "test" ? "Testing…" : "Test connection"}
+            <Words room="Test connection">{busy === "test" ? "Testing…" : "Test connection"}</Words>
           </Button>
         )}
         <Button size="sm" tone="quiet" onClick={() => void openWizard("github")}>

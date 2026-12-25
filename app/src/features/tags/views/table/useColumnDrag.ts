@@ -4,8 +4,10 @@
 // go; then the view is saved once. Escape puts everything back. From the
 // keyboard Alt+← and Alt+→ on a header move it one place.
 
-import { useMemo, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
+import { cornerOf, settleCopy } from "../../../../lib/drop";
 import { nudge, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import type { Column } from "./columns";
 import { useLatest } from "./context";
@@ -31,6 +33,8 @@ const sum = (widths: readonly number[], to: number) => widths.slice(0, to).reduc
 /** `move` puts the column at `index` before the one at `place` (the number of columns: at the end). */
 export function useColumnDrag(scroller: RefObject<HTMLElement | null>, columns: readonly Column[], widths: readonly number[], move: (index: number, place: number) => void): ColumnDrag {
   const latest = useLatest({ columns, widths, move });
+  /** Ends the glide of the header let go last. */
+  const arrive = useRef(() => {});
 
   return useMemo<ColumnDrag>(
     () => ({
@@ -38,6 +42,7 @@ export function useColumnDrag(scroller: RefObject<HTMLElement | null>, columns: 
         const el = scroller.current;
         const head = event.currentTarget.closest<HTMLElement>(".kasten-table-th");
         if (!el || !head || index === 0 || event.button !== 0 || event.pointerType === "touch") return;
+        arrive.current();
         const from = event.clientX;
         const box = head.getBoundingClientRect();
         let x = from;
@@ -86,30 +91,36 @@ export function useColumnDrag(scroller: RefObject<HTMLElement | null>, columns: 
           cancelAnimationFrame(frame);
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", up);
-          window.removeEventListener("pointercancel", end);
+          window.removeEventListener("pointercancel", cancel);
           window.removeEventListener("keydown", key, true);
-          ghost?.remove();
           line?.remove();
-          head.classList.remove("is-lifted");
           document.body.classList.remove("kasten-table-column-dragging");
         };
+        /** The copy glides to where its header now stands, which shows again as it arrives. */
+        const settle = () => {
+          if (ghost) arrive.current = settleCopy(ghost, cornerOf(ghost), head.isConnected ? cornerOf(head) : null, () => head.classList.remove("is-lifted"));
+        };
         const up = () => {
-          const dragged = ghost !== null;
           end();
-          if (!dragged) return;
+          if (!ghost) return;
           swallowClick();
-          if (place !== index && place !== index + 1) latest.current.move(index, place);
+          if (place !== index && place !== index + 1) flushSync(() => latest.current.move(index, place));
+          settle();
+        };
+        const cancel = () => {
+          end();
+          settle();
         };
         const key = (e: KeyboardEvent) => {
           if (e.key !== "Escape" || !ghost) return;
           e.preventDefault();
           e.stopPropagation();
-          end();
+          cancel();
           window.addEventListener("pointerup", swallowClick, { once: true });
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", up);
-        window.addEventListener("pointercancel", end);
+        window.addEventListener("pointercancel", cancel);
         window.addEventListener("keydown", key, true);
       },
       key(event, index) {

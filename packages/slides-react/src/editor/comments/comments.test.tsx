@@ -192,10 +192,13 @@ describe("the markers on the slide", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByTestId("pinning").textContent).toBe("-");
     expect(session.review.all()).toHaveLength(0);
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Comment" });
+    expect(field.value, "the words are kept when it is given up").toBe("Pinned");
 
     fireEvent.click(screen.getByRole("button", { name: "Pin to a spot…" }));
     fireEvent.click(screen.getByRole("button", { name: "Press the spot on the slide for the comment" }), { clientX: 120, clientY: 60 });
     expect(session.review.all()[0]?.comment.pin).toEqual({ x: 60, y: 30 });
     expect(screen.getByTestId("pinning").textContent).toBe("-");
+    expect(field.value, "and gone once the comment is made").toBe("");
   });
 });
