@@ -96,34 +96,47 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
   // A table reads the project's own columns (type, tags, times), and what its pages have besides.
   const tag = of === "tasks" ? (task?.name ?? TASK_TAG) : folder;
   const table = view.type === "table";
+  // "Clear" says what it did, with an Undo.
+  const change = (next: TagView, notice?: string) => {
+    onChange(next);
+    if (notice) useWorkspace.getState().toast(notice, { label: "Undo", run: () => (onChange(saved), true) });
+  };
+  const lead = (
+    <>
+      {before}
+      {view.scope === "vault" ? (
+        <span className="text-12 text-muted">Every page in the vault</span>
+      ) : (
+        <Segmented
+          label="Show"
+          value={of}
+          choices={[
+            { value: "tasks", label: "Tasks" },
+            { value: "pages", label: "Pages" },
+          ]}
+          onChange={(next) => onChange(showing(saved, next))}
+        />
+      )}
+    </>
+  );
 
   return (
     <NoteHomeContext.Provider value={home}>
       <div className={`kasten-tagdb kasten-project-view${inPage ? " is-in-page" : ""}`} data-view={view.type}>
         {!inPage && (
           <div className="kasten-project-view-bar">
-            {before}
-            {view.scope === "vault" ? (
-              <span className="text-12 text-muted">Every page in the vault</span>
+            {missing.length > 0 ? (
+              lead
             ) : (
-              <Segmented
-                label="Show"
-                value={of}
-                choices={[
-                  { value: "tasks", label: "Tasks" },
-                  { value: "pages", label: "Pages" },
-                ]}
-                onChange={(next) => onChange(showing(saved, next))}
-              />
+              <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={change} find={{ query, onQuery: setQuery }} tabs={lead} />
             )}
-            {missing.length === 0 && <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} find={{ query, onQuery: setQuery }} />}
             {after}
           </div>
         )}
         {/* The list of pages has no tab of its own to be sorted and filtered in, so it brings its bar along. */}
         {inPage && saved.tab === "pages" && (
           <div className="kasten-project-view-bar">
-            <ViewBar view={view} schema={schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} />
+            <ViewBar view={view} schema={table ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={change} inPage />
           </div>
         )}
         {loading ? null : missing.length > 0 ? (
@@ -144,7 +157,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 notes={listed}
                 onChange={onChange}
                 project={folder}
-                bare
+                bare={inPage}
                 add={add}
                 foot={foot}
                 label={`${view.name} in ${titleOf(project)}`}
@@ -163,7 +176,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
 /** The project's pages by their days: those a property of the project's pages holds, and the usual ones (due, date, start and end). */
 function PagesCalendar({ folder, view, schema, notes, add }: { folder: string; view: TagView; schema: TagSchema; notes: readonly NoteMeta[]; add(title: string, props?: Record<string, unknown>): Promise<NoteMeta | null> }) {
   const dates = useMemo(() => schema.properties.filter((p) => p.type === "date").map((p) => p.key), [schema]);
-  return <CalendarView scope={{ tag: folder, noun: "page", date: view.date, dates, notes, fill: fillOf(view, schema), add }} />;
+  return <CalendarView scope={{ tag: folder, date: view.date, dates, notes, fill: fillOf(view, schema), add }} />;
 }
 
 /** What a view lacks, and the one button that adds it. */

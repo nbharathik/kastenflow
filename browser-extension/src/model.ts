@@ -1,11 +1,11 @@
 // What the extension and Kasten say to each other, and what the extension keeps.
-// The routes are Kasten's: POST /v1/pair, GET /v1/targets, POST /v1/capture on
-// 127.0.0.1. They add and list; nothing here reads a note.
+// The routes are Kasten's: POST /v1/pair, GET /v1/targets, POST /v1/capture,
+// POST /v1/picture and POST /v1/pdf on 127.0.0.1. They add and list; nothing here reads a note.
 
 /** The port Kasten listens on unless its Settings say otherwise. */
 export const DEFAULT_PORT = 7434;
 
-/** Where a capture goes: a card in the Captures table (the Inbox), a card in a
+/** Where a capture goes: a note in the Captures table (the Inbox), a note in a
  * project, or a quote added to the end of a page (or of its section under a heading). */
 export type Target = { kind: "inbox" } | { kind: "project"; project: string } | { kind: "page"; path: string; heading?: string };
 
@@ -27,10 +27,19 @@ export interface CaptureRequest {
   text?: string;
   target?: Target;
   tags?: string[];
+  /** The person's own words, from the popup. Only when there are any: a KastenFlow from before notes refuses a field it does not know. */
+  note?: string;
+  /** When they were written, on this computer's clock (`2026-12-25T10:00`): a clip can wait for days, and its "tomorrow" is the day after it was made. */
+  noted?: string;
   /** Keep the page even though it is saved already: a snapshot that points back at the first card. Sent only after Kasten said the page is saved. */
   again?: boolean;
   /** "Save as paper": the page's own tags. Nothing is kept for it; KastenFlow shows a form to check and add the paper from. */
   paper?: PaperTags;
+  /** A picture of an area of the page, as a PNG in base64, and the day it was taken: it goes to /v1/picture. */
+  png?: string;
+  day?: string;
+  /** The address is a PDF's, which Kasten fetches by itself into its sources: it goes to /v1/pdf. */
+  pdf?: boolean;
 }
 
 /** A card already kept from the page, as Kasten names it. */
@@ -56,6 +65,8 @@ export interface Saved {
   title: string;
   /** Where it went, in words. */
   place: string;
+  /** The same PDF was there before. */
+  already?: boolean;
 }
 
 /** What Kasten gives back for a right pairing code. */

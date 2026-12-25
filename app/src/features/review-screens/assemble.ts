@@ -1,35 +1,34 @@
-// What a daily or weekly review shows, worked out from what the window
+// What a review shows beside what happened, worked out from what the window
 // already has: the note list, the to-dos the index found, the projects'
 // summaries. Pure and read-only: assembling a review writes nothing and makes
 // nothing; the screen asks for a note only when told to.
 
 import { addDays, dateOf, dayOf, isDay, isoDay, longDay, shortDay } from "../../lib/dates";
+import { todoName } from "../../lib/repeat";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
-import { whenRange } from "../collections/run";
 import { queueOf } from "../inbox/queue";
 import { titleOf } from "../workspace/names";
 
 export type ReviewKind = "daily" | "weekly";
 
 export interface ReviewPeriod {
-  kind: ReviewKind;
+  kind: ReviewKind | "project";
   /** The first and last day, both included. */
   from: string;
   to: string;
   today: string;
 }
 
-/** The days a review looks back over: today, or the last seven days as the collections count them. */
+/** The days a review looks back over: today, or seven days with today as the last. */
 export function periodOf(kind: ReviewKind, today: string): ReviewPeriod {
   if (kind === "daily") return { kind, from: today, to: today, today };
-  const { from, to } = whenRange("last-7-days", today);
-  return { kind, from, to, today };
+  return { kind, from: addDays(today, -6), to: today, today };
 }
 
-/** The period in words: "Sunday, 11 October 2026" or "4 Oct to 11 Oct". */
+/** The period in words: "Sunday, 11 October 2026" or "5 Oct to 11 Oct". */
 export function periodWords(period: ReviewPeriod): string {
-  return period.kind === "daily" ? longDay(period.to) : `${shortDay(period.from)} to ${shortDay(period.to)}`;
+  return period.from === period.to ? longDay(period.to) : `${shortDay(period.from)} to ${shortDay(period.to)}`;
 }
 
 /** A to-do line or a `task` note that is due. */
@@ -40,14 +39,16 @@ export interface DueItem {
   /** The page it is in, or the task's project. */
   where: string;
   due: string;
+  /** The time of a to-do that has one, `HH:MM`. */
+  at?: string | null;
   path: string;
 }
 
 export interface Review {
-  /** Cards waiting for triage: the Inbox and unfiled captures, less those put off or filed. */
-  captures: { count: number; items: NoteMeta[] };
+  /** How many cards wait for triage: the Inbox and unfiled captures, less those put off or filed. */
+  captures: number;
   overdue: DueItem[];
-  /** Due today (daily), or from today through the next seven days (weekly). */
+  /** Due today (daily), or from today through the next seven days. */
   due: DueItem[];
   /** Projects whose review day has come. */
   projects: ProjectSummary[];
@@ -57,8 +58,6 @@ export interface Review {
   completed: NoteMeta[];
   /** A few highlights not touched for a while, the same ones all day. */
   highlights: NoteMeta[];
-  /** Nothing at all to show. */
-  empty: boolean;
 }
 
 export interface ReviewInput {
@@ -68,10 +67,10 @@ export interface ReviewInput {
   tasks: readonly TaskRow[] | null;
   /** The projects' summaries; null while they are being read. */
   projects: readonly ProjectSummary[] | null;
+  /** The folder of the one project looked at: what is outside it, and what waits in the Inbox, is left out. */
+  project?: string;
 }
 
-/** Captures listed before "and N more". */
-export const CAPTURES_SHOWN = 5;
 /** Highlights offered, and how long one must have been left alone to be offered. */
 export const HIGHLIGHTS_SHOWN = 3;
 export const REVISIT_AFTER_DAYS = 14;
@@ -91,20 +90,11 @@ function taskNotes(notes: readonly NoteMeta[]): NoteMeta[] {
   return notes.filter((n) => n.kind !== "template" && hasTag(n, "task"));
 }
 
-/** A to-do's words without the day it names (`@2026-10-02`, `@2026-10-02 09:00`, `📅 2026-10-02`): the review shows the day beside it. */
-export function todoText(text: string): string {
-  return text
-    .replace(/\s*@\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2})?/g, "")
-    .replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function dueItems(notes: readonly NoteMeta[], tasks: readonly TaskRow[] | null): DueItem[] {
   const items: DueItem[] = [];
   for (const row of tasks ?? []) {
     if (row.done || !row.due || row.path.startsWith("templates/")) continue;
-    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: todoText(row.text) || row.text, where: row.title, due: row.due, path: row.path });
+    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: todoName(row.text), where: row.title, due: row.due, at: row.at, path: row.path });
   }
   for (const note of taskNotes(notes)) {
     const due = typeof note.props.due === "string" && isDay(note.props.due.trim()) ? note.props.due.trim() : null;
@@ -123,33 +113,25 @@ function highlightsToRevisit(notes: readonly NoteMeta[], today: string): NoteMet
   return Array.from({ length: HIGHLIGHTS_SHOWN }, (_, i) => old[(seed + i) % old.length]!);
 }
 
-export function assembleReview({ period, notes, tasks, projects }: ReviewInput): Review {
+export function assembleReview({ period, notes: all, tasks: lines, projects, project }: ReviewInput): Review {
   const { today } = period;
-  const queue = queueOf(notes, today);
+  const notes = project ? all.filter((n) => n.project === project) : all;
+  const tasks = project && lines ? lines.filter((row) => row.path.startsWith(`projects/${project}/`)) : lines;
   const items = dueItems(notes, tasks);
   const ahead = period.kind === "daily" ? today : addDays(today, 7);
-  const overdue = items.filter((i) => i.due < today);
-  const due = items.filter((i) => i.due >= today && i.due <= ahead);
-  const toReview = projects?.filter((p) => p.reviewDue && !p.archived) ?? [];
-  const decisions = notes
-    .filter((n) => n.kind !== "template" && hasTag(n, "decision") && within(touched(n), period))
-    .sort((a, b) => touched(b).localeCompare(touched(a)) || a.path.localeCompare(b.path));
-  const completed = taskNotes(notes)
-    .filter((n) => isDone(n) && within(dayOfTime(n.modified), period))
-    .sort((a, b) => b.modified - a.modified);
-  const highlights = highlightsToRevisit(notes, today);
-  const review: Review = {
-    captures: { count: queue.length, items: queue.slice(0, CAPTURES_SHOWN) },
-    overdue,
-    due,
-    projects: toReview,
-    decisions,
-    completed,
-    highlights,
-    empty: false,
+  return {
+    captures: project ? 0 : queueOf(notes, today).length,
+    overdue: items.filter((i) => i.due < today),
+    due: items.filter((i) => i.due >= today && i.due <= ahead),
+    projects: project ? [] : (projects?.filter((p) => p.reviewDue && !p.archived) ?? []),
+    decisions: notes
+      .filter((n) => n.kind !== "template" && hasTag(n, "decision") && within(touched(n), period))
+      .sort((a, b) => touched(b).localeCompare(touched(a)) || a.path.localeCompare(b.path)),
+    completed: taskNotes(notes)
+      .filter((n) => isDone(n) && within(dayOfTime(n.modified), period))
+      .sort((a, b) => b.modified - a.modified),
+    highlights: project ? [] : highlightsToRevisit(notes, today),
   };
-  review.empty = queue.length + overdue.length + due.length + toReview.length + decisions.length + completed.length + highlights.length === 0;
-  return review;
 }
 
 /** A day as the review words it: "today", "yesterday", or the date. */

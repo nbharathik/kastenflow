@@ -39,8 +39,23 @@ fn places(prepared: &Prepared) -> Places {
     Places::new(folder, prepared.files.iter()).with_names(names)
 }
 
-/// The text of a file with what the import settled written in it.
+/// The text of a file with what the import settled written in it. A skill arrives switched off: what another person
+/// wrote instructs an assistant only once this one has switched it on.
 fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
+    let out = settled(prepared, file, bytes);
+    if !crate::note_name::is_note(&file.to) {
+        return out;
+    }
+    match crate::note_text::decode(out.clone()) {
+        Some((text, _)) => {
+            let off = crate::skills::switched_off(text.clone());
+            if off == text { out } else { off.into_bytes() }
+        }
+        None => out,
+    }
+}
+
+fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
     if file.how == How::Plain {
         return bytes;
     }

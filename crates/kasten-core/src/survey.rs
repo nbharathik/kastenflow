@@ -1,6 +1,6 @@
 //! What a folder holds, read before anyone opens it (the app's vault
 //! chooser): a Kasten vault, with its name and format; another app's vault
-//! (Obsidian keeps `.obsidian/`); or Markdown notes in folders. It reads
+//! (Obsidian keeps `.obsidian/`, Logseq `logseq/config.edn`); or Markdown notes in folders. It reads
 //! names and the config only, and writes nothing.
 
 use std::fs;
@@ -20,6 +20,8 @@ pub struct Survey {
     pub kasten: Option<SurveyedVault>,
     /// An Obsidian vault.
     pub obsidian: bool,
+    /// A Logseq graph.
+    pub logseq: bool,
     /// Markdown files, up to `MAX_NOTES`, hidden folders aside.
     pub notes: usize,
     pub more: bool,
@@ -52,6 +54,7 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
     let mut found = Survey {
         kasten,
         obsidian: root.join(".obsidian").is_dir(),
+        logseq: is_logseq(root),
         notes: 0,
         more: false,
         folders: Vec::new(),
@@ -70,11 +73,16 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
             if found.notes > before {
                 found.folders.push(name);
             }
-        } else if is_note(&path) {
+        } else if is_note(&path) && !crate::guard::files::is_guide(&name) {
             add(&mut found);
         }
     }
     Ok(found)
+}
+
+/// Whether `dir` is a Logseq graph: it keeps its settings in `logseq/`.
+pub fn is_logseq(dir: &Path) -> bool {
+    dir.join("logseq/config.edn").is_file()
 }
 
 fn is_note(path: &Path) -> bool {

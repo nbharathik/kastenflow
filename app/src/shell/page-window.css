@@ -1,0 +1,9 @@
+/* A page in a window of its own: Back floats over the corner once a link was followed. */
+.kasten-page-window-back {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  border-radius: var(--radius-xl);
+  background: var(--color-canvas);
+}

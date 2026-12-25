@@ -21,7 +21,9 @@ pub mod board;
 pub mod bridge;
 pub mod bundle;
 pub(crate) mod capture;
+mod captures;
 pub mod cite;
+pub mod clashes;
 pub mod clip;
 pub mod collections;
 pub mod comments;
@@ -42,6 +44,7 @@ pub mod frontmatter;
 #[doc(hidden)]
 pub mod generate;
 pub mod graph;
+pub mod guard;
 mod hard_links;
 pub mod history;
 mod id;
@@ -56,6 +59,7 @@ mod lock;
 mod loose;
 mod marks;
 pub mod merge;
+mod merge_note;
 mod moving;
 mod natural;
 mod note;
@@ -92,6 +96,7 @@ pub mod tags;
 mod template_vars;
 mod templated;
 pub mod text_highlights;
+pub mod thought;
 mod time;
 mod trash;
 mod underway;
@@ -101,12 +106,18 @@ pub mod watch;
 pub mod widget;
 
 pub use aside::keep_aside;
+pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
+pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::SkillChoice;
+pub use engine::SourceRenamed;
+pub use engine::TakenIn;
+pub use engine::UndonePage;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
@@ -116,6 +127,7 @@ pub use engine::{
     Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
     computer_name, kits,
 };
+pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
@@ -125,6 +137,7 @@ pub use engine::{Digest, DigestSession};
 pub use engine::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
 };
+pub use engine::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,
@@ -137,8 +150,11 @@ pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
+pub use engine::{PaperFile, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
+pub use engine::{SourceChapter, SourceNotes};
+pub use engine::{Voice, VoiceTake};
 pub use error::{Error, Result};
 pub use history::{HistorySource, LeftOut, Packed};
 pub use id::ulid_at;
@@ -154,7 +170,7 @@ pub use replace::{FindSpec, MatchSample};
 pub use search::{Backlink, DayMention, Hit};
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
-pub use survey::{Survey, SurveyedVault, survey};
+pub use survey::{Survey, SurveyedVault, is_logseq, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
 pub use time::{Instant, start_of_day, today, use_zone};

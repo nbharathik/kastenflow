@@ -88,7 +88,7 @@ export function AddMenu({ day, scopeTag, className = "kasten-cal-add", wide = fa
   const face = children ?? <Icon name="plus" className="size-3.5" />;
   if (scopeTag) {
     return (
-      <button type="button" className={className} aria-label={`Add on ${fullDay(day)}`} title={`Add a ${scopeTag}${scopeTag.startsWith("#") ? " note" : ""} on this day`} onClick={() => actions.addOn(day, "task")}>
+      <button type="button" className={className} aria-label={`Add on ${fullDay(day)}`} title="Add a page on this day" onClick={() => actions.addOn(day, "task")}>
         {face}
       </button>
     );
@@ -110,10 +110,10 @@ export function AddMenu({ day, scopeTag, className = "kasten-cal-add", wide = fa
   );
 }
 
-/** "New to-do…" and the like (in a tag database's calendar, "New #tag…"):
+/** "New to-do…" and the like (in a tag database's calendar, "New page…"):
  * Enter adds it and stays for the next one, Esc closes. */
 export function QuickAdd({ day, kind, scopeTag }: { day: string; kind: AddKind; scopeTag: string | null }) {
-  const label = scopeTag ? `New ${scopeTag}` : addLabel(kind);
+  const label = scopeTag ? "New page" : addLabel(kind);
   const actions = useCalendarActions();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

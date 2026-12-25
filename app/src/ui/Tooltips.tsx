@@ -21,7 +21,7 @@ const GAP = 6;
 const EDGE = 8;
 
 /** Brackets at the end of a title that hold keys rather than words. */
-const KEYS = /^(?:\S{1,3}|G [A-Z]|.*(?:Ctrl|Shift|Alt|Cmd|Option|⌘|⌥|⇧|Esc|Enter|Tab|Space|scroll|\+).*)$/;
+const KEYS = /^(?:\S{1,3}|.*(?:Ctrl|Shift|Alt|Cmd|Option|⌘|⌥|⇧|Esc|Enter|Tab|Space|scroll|\+).*|[A-Z] then [A-Z])$/;
 
 /** A title's words, and the shortcut in brackets it ends with, if any. */
 export function splitTip(title: string): { text: string; keys?: string } {

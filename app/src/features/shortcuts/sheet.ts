@@ -7,7 +7,7 @@ import type { Place } from "../workspace/layout";
 import { HELP as TRIAGE_KEYS } from "../inbox/triage-keys";
 import { BOARD_KEYS } from "./board-keys";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "./catalog";
-import { GO_KEYS, GO_NAMES } from "./go-keys";
+import { GO_KEYS, goWritten } from "./go-keys";
 import { formatBinding, isMac, type Keymap } from "./keymap";
 
 /** Keys as they are written, and what they do. */
@@ -105,7 +105,7 @@ export function spotOf(place: Place, focus: Element | null = null): Spot | null 
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -122,16 +122,18 @@ interface SheetParts {
   deck: SheetSection[];
   /** What had the focus when it was asked for. */
   focus?: Element | null;
+  /** What is in front, when it is not what the tab shows: a board inside a page. */
+  here?: Spot | null;
 }
 
-export function sheetGroups(place: Place, { keymap, overrides, letters, deck, focus }: SheetParts): SheetGroup[] {
+export function sheetGroups(place: Place, { keymap, overrides, letters, deck, focus, here }: SheetParts): SheetGroup[] {
   const mac = isMac();
   const commands = KEY_SECTIONS.map(({ title, ids }): SheetSection => ({
     title: title === "Anywhere" ? "The app" : title,
     rows: ids.filter((id) => keymap[id]?.length).map((id) => ({ keys: keymap[id]!.map((k) => formatBinding(k, mac)).join(" or "), does: commandLabel(id), changed: id in overrides })),
   }));
   commands[1]!.rows.push(...lines(CLICKS));
-  if (letters) commands.splice(3, 0, { title: "G, then a letter", rows: GO_KEYS.map(([letter, id]) => ({ keys: `G ${letter}`, does: GO_NAMES[id]! })) });
+  if (letters) commands[2]!.rows.push(...Object.entries(GO_KEYS).map(([letter, id]) => ({ keys: goWritten(letter), does: commandLabel(id) })));
   if (letters) commands[0]!.rows.push({ keys: "?", does: "This list, when not in a text" });
   const chat = EDITOR_SHORTCUTS.filter((s) => s.title === "Chat");
   const sections: Record<Spot, SheetSection[]> = {
@@ -144,7 +146,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, fo
     calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],
     triage: [{ title: "The card in front", rows: TRIAGE_KEYS.map(([keys, what]) => ({ keys: keys.replaceAll(" ", ", "), does: what.charAt(0).toUpperCase() + what.slice(1) })) }],
   };
-  const front = spotOf(place, focus);
+  const front = here ?? spotOf(place, focus);
   const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar", "triage"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))

@@ -18,7 +18,7 @@
   transition: box-shadow var(--motion-fast) var(--ease-standard);
 
   &:focus-within {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--notion-accent) 70%, transparent);
+    box-shadow: 0 0 0 1px var(--notion-accent);
   }
 
   & textarea {

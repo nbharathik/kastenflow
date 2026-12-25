@@ -22,12 +22,14 @@ import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
 import { pickPdfs } from "../../sources/import";
+import { openMathsDialog } from "../../maths/commands";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
+import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
 import { notSavedWords, whereWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
@@ -42,11 +44,13 @@ import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
+import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
+import { openClash } from "../../clashes/open";
 import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
@@ -82,7 +86,7 @@ export const COMMANDS: Command[] = [
   { id: "last-typed", label: "Go to where you last typed", words: "back last edit cursor caret write previous place again before", run: goToLastTyped },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
   { id: "kits", label: "Add a starter kit…", words: "kit daily planner second brain para zettelkasten gtd getting things done", run: () => shell().openGallery({ kits: true }) },
-  { id: "new-card", label: "Quick note in the Inbox", words: "capture card create", run: () => captureCard() },
+  { id: "new-card", label: "Quick note", words: "capture card thought inbox create", run: () => captureCard() },
   { id: "journal", label: "Journal", words: "daily day today diary", run: () => workspace().go({ view: "journal" }) },
   { id: "prev-day", label: "Journal: previous day", words: "yesterday back earlier day before", run: () => stepDay(-1) },
   { id: "next-day", label: "Journal: next day", words: "tomorrow forward later day after", run: () => stepDay(1) },
@@ -108,14 +112,18 @@ export const COMMANDS: Command[] = [
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
   { id: "add-paper", label: "Add a paper…", words: "reference bibtex doi arxiv citation cite paste bibliography new", run: () => openAddPaper() },
   { id: "insert-citation", label: "Insert citation…", words: "insert cite reference bibliography pandoc [@ paper source", run: () => void insertCitation() },
+  { id: "maths-commands", label: "Your maths commands…", words: "latex macros newcommand formulas katex equation shortcuts define", run: () => openMathsDialog() },
   { id: "compare-papers", label: "Compare papers…", words: "comparison table synthesis literature review sources outline evidence", run: () => openCompare() },
   { id: "graph", label: "Open graph", words: "go to links network map connections backlinks orphans ghosts missing pages", run: () => workspace().go({ view: "graph" }) },
   { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => workspace().openRight({ view: "graph", path: workspace().place.path }) },
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
+  { id: "skills", label: "Go to Skills", words: "skill style memory assistant ai agent instructions how i write preferences", run: () => workspace().go({ view: "skills" }) },
+  { id: "new-skill", label: "New skill…", words: "style memory assistant ai agent instructions teach create", run: () => newSkill() },
+  { id: "ready-skills", label: "Add a ready skill…", words: "style assistant ai agent instructions gallery meeting proofread slides", run: () => newSkill("ready") },
   { id: "setup-skills", label: "Set up Skills", words: "skill style memory assistant ai agent instructions how i write preferences notion project", run: () => void setUpSkills() },
-  { id: "triage", label: "Triage captures", words: "inbox captures clip sort process keys later archive defer reading one at a time", run: () => workspace().go({ view: "inbox", path: "triage" }) },
+  { id: "triage", label: "Sort the Inbox", words: "triage inbox notes captures clip sort process keys later archive defer reading one at a time", run: () => workspace().go({ view: "inbox", path: "triage" }) },
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
   { id: "review-weekly", label: "Weekly review", words: "week routine decisions completed projects reminder look back", run: () => workspace().go({ view: "reviews", path: "weekly" }) },
   { id: "calendar-subscribe", label: "Subscribe to a calendar…", words: "calendar ics ical google outlook icloud webcal feed url add events", run: () => openSettingsAt({ group: "calendar", row: "calendar.subscribe" }) },
@@ -127,6 +135,7 @@ export const COMMANDS: Command[] = [
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
+  { id: "agents", label: "Go to Agents", words: "who is working now claude code codex terminal mcp connect pause turn off trust undo automations", run: () => workspace().go({ view: "agents" }) },
   { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
   { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
   { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
@@ -143,6 +152,7 @@ export const COMMANDS: Command[] = [
   { id: "backup-now", label: "Back up now", words: "backup push save copy github sync send", run: () => void import("../../backup/back-up-now").then((m) => m.runBackUpNow()) },
   { id: "backup-latest", label: "Get latest", words: "backup pull fetch sync another computer bring in changes", run: () => void import("../../backup/latest").then((m) => m.runGetLatest()) },
   { id: "backup-github", label: "Open backup on GitHub", words: "backup repository web page browser", run: () => void import("../../backup/back-up-now").then((m) => m.openBackupOnGitHub(useVaultStatus.getState().status?.remote ?? null)) },
+  { id: "clashes", label: "Settle pages changed on two computers", words: "conflict clash copy versions sync merge choose mine theirs both", run: () => openClash() },
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
   { id: "sidebar", label: "Show or hide the sidebar", run: switchSidebar },
@@ -165,6 +175,17 @@ export const COMMANDS: Command[] = [
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: reopenTab },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
   { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", run: () => workspace().openRight(workspace().place) },
+  {
+    id: "own-window",
+    label: "Open in its own window",
+    words: "second screen separate detach pop out monitor",
+    needs: "place",
+    run: () => {
+      const { path } = workspace().place;
+      if (path && hasOwnWindow(path)) void openInOwnWindow(path);
+      else workspace().toast("Only a page, a whiteboard or a deck can have a window of its own");
+    },
+  },
   { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage(pinPage) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: switchSidebarCards },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: toggleStack },
@@ -257,6 +278,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Ctrl+Shift+S", "Strikethrough"],
       ["Ctrl+E", "Inline code"],
       ["Ctrl+K (text selected)", "Link"],
+      ["Alt+F10 (text selected)", "Go to the text's buttons"],
       ["Ctrl+Shift+H", "Highlight with the last colour"],
       ["[[ or @", "Link a page or a day"],
       ["/", "Insert any block"],

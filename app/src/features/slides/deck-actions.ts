@@ -1,7 +1,8 @@
 import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { inTauri } from "../../lib/api";
+import { inWindow } from "../../lib/api";
+import { useShell } from "../../lib/store";
 import type { VaultClient } from "../../lib/vault/types";
 import { goSteps } from "../workspace/step";
 import { useWorkspace } from "../workspace/store";
@@ -12,7 +13,7 @@ import { useSlideNumbers } from "./slide-numbers-state";
 
 /** The desktop window goes full screen with the editor, and back with it. A refusal changes nothing: the editor still covers the app's window. */
 export async function setWindowFullScreen(on: boolean): Promise<void> {
-  if (!inTauri()) return;
+  if (!inWindow()) return;
   try {
     const win = getCurrentWindow();
     // Already as asked (the person put the window there themselves): leave it as it is when the editor goes.
@@ -63,13 +64,14 @@ function back(): void {
 
 /**
  * What the editor calls on the app: Back goes where the person came from. Home goes to the Slides home, which opens in a tab of its own so this deck stays open (its tab
- * brings it back). Slide numbers opens the app's dialog for the numbers of every deck, which the editor's Master dialog links to (a
+ * brings it back). Shortcuts opens the app's sheet of all keys. Slide numbers opens the app's dialog for the numbers of every deck, which the editor's Master dialog links to (a
  * deck holds no setting for them). Full screen takes the desktop window full screen too. One object, so the editor is not given the
  * actions again on every draw.
  */
 export const DECK_ACTIONS = {
   close: () => back(),
   home: () => goToSlides(),
+  shortcuts: () => useShell.getState().setShortcuts(true),
   slideNumbers: () => useSlideNumbers.getState().show(),
   fullScreen: (on: boolean) => setWindowFullScreen(on),
 };

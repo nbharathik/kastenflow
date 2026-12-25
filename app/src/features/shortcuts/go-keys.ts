@@ -1,54 +1,37 @@
-// G, then a letter: to a view. A small table read by the window's keys, the
-// hint, the sheet of all keys, menus and tooltips. Each letter runs the
-// command that goes there, so a view has one way in however it is asked for.
-// G itself is no list's key (ui/list-core.ts); a view that uses it (a
-// whiteboard's sections) keeps it.
+// "G, then a letter" goes to a view: two keys, one after the other, which
+// work while single letters may do things (Settings) and nothing is written.
+// Each letter names the command it runs; the words come from the command.
 
-/** The letter after G, and the command it runs, in the order the hint shows them. */
-export const GO_KEYS: readonly (readonly [letter: string, command: string])[] = [
-  ["H", "home"],
-  ["I", "inbox"],
-  ["J", "journal"],
-  ["T", "tasks"],
-  ["C", "calendar"],
-  ["P", "projects"],
-  ["L", "library"],
-  ["D", "tags"],
-  ["W", "boards"],
-  ["S", "slides"],
-  ["G", "graph"],
-  ["R", "references"],
-  ["K", "collections"],
-  ["M", "highlights"],
-  ["A", "chat"],
-  ["Y", "history"],
-];
+import { usePrefs } from "../workspace/prefs";
 
-/** What the hint and the sheet call each place: the view's own name, without "Go to". */
-export const GO_NAMES: Readonly<Record<string, string>> = {
-  home: "Home",
-  inbox: "Inbox",
-  journal: "Journal",
-  tasks: "Tasks",
-  calendar: "Calendar",
-  projects: "Projects",
-  library: "Card Library",
-  tags: "Tag Database",
-  boards: "Whiteboards",
-  slides: "Slides",
-  graph: "Graph",
-  references: "References",
-  collections: "Collections",
-  highlights: "Highlights",
-  chat: "Chat",
-  history: "History",
+export const GO_KEYS: Readonly<Record<string, string>> = {
+  H: "home",
+  I: "inbox",
+  J: "journal",
+  T: "tasks",
+  C: "calendar",
+  P: "projects",
+  W: "boards",
+  S: "slides",
+  L: "library",
+  D: "tags",
+  G: "graph",
+  R: "references",
+  K: "collections",
+  M: "highlights",
+  A: "chat",
+  Y: "history",
 };
 
-/** The command a letter runs after G. */
-export const goCommand = (letter: string): string | undefined => GO_KEYS.find(([key]) => key === letter.toUpperCase())?.[1];
+/** The two keys as they are written. */
+export const goWritten = (letter: string): string => `G then ${letter}`;
 
-/** "G T" for a command G and a letter run, or "". */
-export function goLabel(command: string): string {
-  const found = GO_KEYS.find(([, id]) => id === command);
-  return found ? `G ${found[0]}` : "";
+/** The two keys that run a command, or "" when it has none or single letters are off. */
+export function goLabel(id: string): string {
+  if (!usePrefs.getState().singleKeys) return "";
+  const letter = Object.keys(GO_KEYS).find((key) => GO_KEYS[key] === id);
+  return letter ? goWritten(letter) : "";
 }
+
+/** A command's name without what every one of these says. */
+export const viewName = (label: string): string => label.replace(/^Go to /, "");

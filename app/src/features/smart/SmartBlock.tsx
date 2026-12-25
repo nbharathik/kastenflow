@@ -4,17 +4,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { inTauri } from "../../lib/api";
 import { Button } from "../../ui/Button";
-import { ErrorLine } from "../../ui/States";
-import { Wait } from "../../ui/Wait";
+import { useWorkspace } from "../workspace/store";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
 import { AllowRun } from "./AllowRun";
+import { BlockTools } from "./BlockTools";
+import { heightKey, heightOf, keepHeight } from "./frame-heights";
 import { claim, FULL_LINE, release, type Runner } from "./live-frames";
 import { useSmartRunning } from "./run-switch";
-import { SmartFrame } from "./SmartFrame";
+import { DEFAULT_HEIGHT_PX, SmartFrame } from "./SmartFrame";
+import { SmartLoading, SmartState } from "./SmartState";
 import { SmartOffLine } from "./SmartTabs";
 import { entryOfView, usePageInfo } from "./use-page-info";
+import { useSettings } from "./use-settings";
+import { setSmartSide, type SmartSide } from "./use-smart-side";
 import { useTrust } from "./use-trust";
-import { NO_VIEW_LINE } from "./words";
+import { useVaultQuiet } from "./vault-changes";
+import { NEEDS_APP_LINE, NO_VIEW_LINE, UNFINISHED_LINE } from "./words";
 
 export interface SmartBlockProps {
   /** The smart page's path and id. */
@@ -36,18 +41,26 @@ type Place = "waiting-to-be-seen" | "live" | "waiting";
  * scrolled into view, at most four run at once in a page (the rest wait behind
  * "Click to run"), and it waits for a person's "Allow to run" when an agent
  * made it. The Markdown holds only the link, never HTML or scripts.
+ *
+ * At rest it is the page's own content and nothing around it. While it loads
+ * it keeps the height it had when it was last seen.
  */
 export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend }: SmartBlockProps) {
   const asked = backend ?? tauriSmartBackend;
   const desktop = backend !== undefined || inTauri();
-  const run = useSmartRunning(asked, desktop, pagePath);
-  const trust = useTrust(pagePath, asked, desktop);
-  const [round, setRound] = useState(0);
-  const { info, failed } = usePageInfo(pagePath, asked, desktop, round);
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [place, setPlace] = useState<Place>("waiting-to-be-seen");
   const [full, setFull] = useState(false);
+  const [reload, setReload] = useState(0);
+  const run = useSmartRunning(asked, desktop, pagePath);
+  // Its code, its settings and whether it may run are looked at again when the vault has changed.
+  const round = useVaultQuiet(desktop && seen);
+  const trust = useTrust(pagePath, asked, desktop, round);
+  const { info, failed } = usePageInfo(pagePath, asked, desktop, round + reload);
+  const settings = useSettings(pagePath, info?.settings, asked);
+  const key = heightKey(pageId || pagePath, view);
+  const onHeight = useCallback((px: number) => keepHeight(key, px), [key]);
 
   // One runner for the block's life, so a place is its own.
   const runner = useRef<Runner>({ onScreen: false, evict: () => {} });
@@ -71,7 +84,7 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
     return () => watch.disconnect();
   }, []);
 
-  const ready = desktop && run.known && run.on && trust.trust !== null && !trust.trust.needsAllow && info !== null && info.ready;
+  const ready = desktop && run.known && run.on && trust.trust !== null && !trust.trust.needsAllow && !trust.trust.unfinished && info !== null && info.ready;
 
   // A place is taken when the block is first in view and may run; it is given back when it may not, or goes away.
   useEffect(() => {
@@ -83,7 +96,11 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
   }, [ready, seen, place, scope]);
   useEffect(() => {
     const mine = runner.current;
-    return () => release(scope, mine);
+    return () => {
+      release(scope, mine);
+      // A tab kept ready out of sight cleans up its effects but keeps its state: shown again, the block asks for a place again.
+      setPlace((was) => (was === "live" ? "waiting-to-be-seen" : was));
+    };
   }, [scope]);
 
   const clickToRun = useCallback(() => {
@@ -95,18 +112,30 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
     }
   }, [scope]);
 
+  const open = (side: SmartSide) => {
+    setSmartSide(pageId || pagePath, side);
+    useWorkspace.getState().openPath(pagePath);
+  };
+  const fix = () => void import("./chat").then((m) => m.fixErrors(pagePath, title));
+  const improve = () => void import("./chat").then((m) => m.improveLayout(pagePath, title));
+  const code = { label: "Edit code", run: () => open("code") };
+
   const body = () => {
-    if (!desktop) return <p className="kasten-smart-note">Smart pages open in the KastenFlow app.</p>;
+    if (!desktop) return <SmartState compact line={NEEDS_APP_LINE} />;
     if (run.known && !run.on) return <SmartOffLine backend={asked} page={pagePath} />;
-    if (failed) return <ErrorLine className="kasten-smart-note" message={`“${title}” could not be opened as a smart page.`} onRetry={() => setRound((n) => n + 1)} />;
-    if (!run.known || trust.trust === null || info === null) {
-      return <Wait className="kasten-smart-wait" label="Loading this page" />;
-    }
+    if (failed && info === null) return <SmartState compact alert line={`“${title}” could not be opened as a smart page.`} actions={[{ label: "Try again", main: true, run: () => setReload((n) => n + 1) }, { label: "Show its notes", run: () => open("notes") }]} />;
+    const kept = heightOf(key);
+    // Nothing is known of its height yet, or whether it will show at all: no room is taken for it.
+    if (!run.known || trust.trust === null || info === null) return <SmartLoading height={kept} />;
     if (trust.trust.needsAllow) {
-      const { madeBy, unknownMaker, vaultBlocked } = trust.trust;
-      return <AllowRun compact madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} vaultBlocked={vaultBlocked} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+      const { madeBy, unknownMaker, vaultBlocked, changed } = trust.trust;
+      return <AllowRun compact madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={() => open("code")} onChanges={() => open("history")} busy={trust.busy} problem={trust.problem} />;
     }
-    if (!info.ready) return <p className="kasten-smart-note">{NO_VIEW_LINE}</p>;
+    if (trust.trust.unfinished) {
+      return <SmartState compact label="This page is held back" line={`${UNFINISHED_LINE}.`} actions={[{ label: "Try again", main: true, disabled: trust.busy, run: () => void trust.runAgain() }, code]} problem={trust.problem} />;
+    }
+    if (!info.ready) return <SmartState compact line={NO_VIEW_LINE} actions={[{ label: "Open", run: () => open("smart") }]} />;
+    const height = kept ?? info.height ?? DEFAULT_HEIGHT_PX;
     if (place === "live") {
       const named = view ? entryOfView(info, view) : null;
       return (
@@ -117,15 +146,19 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
           backend={asked}
           {...(named?.name ? { view: named.name } : {})}
           {...(named?.entry ? { entry: named.entry } : {})}
-          {...(info.height ? { height: info.height } : {})}
+          height={height}
           {...(info.maxHeight ? { maxHeight: info.maxHeight } : {})}
-          reloadKey={info.webImages ? "web" : "no-web"}
+          {...(settings.values ? { settings: settings.values } : {})}
+          reloadKey={`${info.webImages ? "web" : "no-web"}:${trust.trust.code ?? ""}:${reload}`}
+          onHeight={onHeight}
+          onEditCode={code.run}
+          onFix={fix}
         />
       );
     }
     if (place === "waiting") {
       return (
-        <div className="kasten-smart-note kasten-smart-paused">
+        <div className="kasten-smart-state kasten-smart-paused" data-compact="true">
           <Button size="sm" onClick={clickToRun}>
             Click to run
           </Button>
@@ -138,11 +171,12 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
         </div>
       );
     }
-    return <Wait className="kasten-smart-wait" label="Loading this page" />;
+    return <SmartLoading height={height} />;
   };
 
   return (
     <div ref={box} className="kasten-smart-block" data-place={place}>
+      {desktop && <BlockTools title={title} settings={settings} running={place === "live"} onReload={() => setReload((n) => n + 1)} onOpen={open} onImprove={improve} onFix={fix} />}
       {body()}
     </div>
   );

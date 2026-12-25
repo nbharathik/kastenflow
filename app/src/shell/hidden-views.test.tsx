@@ -53,6 +53,8 @@ const PATHS: Record<Exclude<CoreViewId, "web">, (string | undefined)[]> = {
   references: [undefined],
   reviews: [undefined, "weekly"],
   published: [undefined],
+  agents: [undefined],
+  skills: [undefined],
 };
 const PLACES: Place[] = [...Object.entries(PATHS).flatMap(([view, paths]) => paths.map((path): Place => ({ view: view as CoreViewId, path }))), { view: "plugin:diagrams" }];
 

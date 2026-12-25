@@ -52,8 +52,8 @@ describe("with no plugin on", () => {
   it("contributes nothing, and the window's lists are the app's own", () => {
     expect([views(), commands(), slashItems(), newItems(), sidebarRows(), pageMenuItems(), settingsSections()]).toEqual([[], [], [], [], [], [], []]);
     // Besides the commands that turn the catalogue's plugins on and off.
-    // The table and timeline commands are the open database's own, added by its view bar.
-    expect(allCommands().filter((c) => !/^(plugin|table-|timeline-)/.test(c.id))).toEqual(COMMANDS);
+    // The table, timeline and view commands are the open database's own, added by its view bar.
+    expect(allCommands().filter((c) => !/^(plugin|table-|timeline-|view-)/.test(c.id))).toEqual(COMMANDS);
     expect(slashChoices()).toEqual(SLASH_CHOICES);
     expect(fileHandlerFor("a.dummy")).toBeUndefined();
     expect(availableNav().some((n) => n.id.startsWith("plugin:"))).toBe(false);
@@ -112,7 +112,10 @@ describe("a plugin turned on", () => {
     expect(newActions().map((a) => a.id)).not.toContain("dummy-new");
     expect(availableNav().map((n) => n.id)).not.toContain("plugin:dummy");
     expect(findNav("plugin:dummy")).toBeUndefined();
-    expect(runFor("dummy-hello")).toBeNull();
+    // Its key says so instead of doing nothing.
+    runFor("dummy-hello")?.();
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toMatch(/plugin may be off/);
   });
 
   it("opens the files it handles, longest extension first", async () => {

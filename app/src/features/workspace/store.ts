@@ -4,15 +4,18 @@
 
 import { create } from "zustand";
 
+import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { mark } from "../../lib/trace";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
+import { isReviewPath } from "../review-screens/place";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
@@ -150,7 +153,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams())]).then(([boards, decks, diagrams]) => {
           if (get().client !== client) return;
           // A tag's database (`#tag`) stays open too.
-          // So does a journal day, written in or not.
+          // So does a journal day, written in or not, and a review, which is a place and not a file.
           // Only what was open when the window began is judged: a page made meanwhile is not in these lists yet.
           const current = new Set(get().notes.map((n) => n.path));
           const kept = (path: string) =>
@@ -158,6 +161,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             known.has(path) ||
             current.has(path) ||
             path.startsWith("#") ||
+            isReviewPath(path, get().notes) ||
             JOURNAL_DAY.test(path) ||
             (path.endsWith(".canvas") && (!boards || boards.some((b) => b.path === path))) ||
             (path.endsWith(".deck") && (!decks || decks.some((d) => d.path === path))) ||
@@ -170,9 +174,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ ready: true });
       // The very first time, open the guide when the vault has one, unless
       // the person went somewhere while the window was opening.
+      // The example opens on Home, which shows it best.
       // Vaults made before the KastenFlow name have the guide by its old title.
       const welcome = findByTitle(get().notes, "Welcome to KastenFlow") ?? findByTitle(get().notes, "Welcome to Kasten");
-      if (welcome && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
+      if (welcome && !exampleOpen() && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
     },
 
     async refresh() {
@@ -213,6 +218,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     go(place, how = "here") {
       if (!get().navigated) set({ navigated: true });
       const { newTabs, peekMode } = usePrefs.getState();
+      // A page's own window shows one place: a link is followed in it.
+      if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const way = wayToOpen(how, place, { current: get().place, layout: get().layout, newTabs, peekMode, peekOpen: usePeek.getState().peek?.mode ?? null });
       if ("peek" in way) return usePeek.getState().open(place.path!, way.peek ?? undefined);
       if (way.how === "tab") return get().openTab(place);

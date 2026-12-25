@@ -1,6 +1,6 @@
 // What can be done to a project from a card, the overview, the project page and
 // the review screens: pin the task it does next, mark it reviewed (and say when
-// to review it again), and write a dated update. Each goes through the core's
+// to review it again), and write a dated update or a review. Each goes through the core's
 // project op (`setProjectState`, one commit) or the page gallery's own create,
 // and says what it did in a notice whose Undo puts back exactly what it
 // replaced.
@@ -90,6 +90,26 @@ export async function newProjectUpdate(project: ProjectRef): Promise<boolean> {
     run: async (say) => {
       if (!(await useWorkspace.getState().trash(page.meta.path, true, say))) return false;
       if (reviewed) await change(project, { reviewed: project.lastReview });
+      return true;
+    },
+    fits: () => untouched(page),
+  });
+  return true;
+}
+
+/** Writes a review of the project as a page in it, opens it and marks the project reviewed today, with the day it is next due when one was chosen. One Undo takes both back. */
+export async function saveProjectReview(project: ProjectRef, title: string, body: string, next: Later | null = null): Promise<boolean> {
+  const workspace = useWorkspace.getState();
+  const day = dayFrom(0);
+  const page = await workspace.create({ kind: "page", title, project: project.folder, tags: ["review"], props: { review: "project", date: day }, body }, true);
+  if (!page) return false;
+  // The page stays when the project would not be marked: the notice says so.
+  const reviewed = await change(project, { reviewed: day, reviewAfter: next ? laterDay(next, day) : null });
+  workspace.toast(reviewed ? `Saved the review of “${project.title}” and marked it reviewed` : `Saved the review of “${project.title}”`, {
+    label: "Undo",
+    run: async (say) => {
+      if (!(await useWorkspace.getState().trash(page.meta.path, true, say))) return false;
+      if (reviewed) await change(project, { reviewed: project.lastReview, reviewAfter: project.reviewAfter });
       return true;
     },
     fits: () => untouched(page),

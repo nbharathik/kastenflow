@@ -5,7 +5,7 @@
 
 import { useEffect } from "react";
 
-import { inTauri } from "../lib/api";
+import { inWindow } from "../lib/api";
 
 /** Inputs that hold no text to cut or paste. */
 const NOT_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
@@ -25,7 +25,7 @@ export function wantsSystemMenu(event: MouseEvent): boolean {
 
 export function useSystemMenu(): void {
   useEffect(() => {
-    if (!inTauri()) return;
+    if (!inWindow()) return;
     const onMenu = (event: MouseEvent) => {
       if (!event.defaultPrevented && !wantsSystemMenu(event)) event.preventDefault();
     };

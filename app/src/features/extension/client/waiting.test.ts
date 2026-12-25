@@ -40,6 +40,25 @@ describe("clips made while Kasten is closed", () => {
     expect(said(storage)).toEqual(["Sent to Captures: Page 1", "Sent to Captures: Page 2", "Sent to Captures: Page 3"]);
   });
 
+  it("go in the order they were made, also within one millisecond and after the clock was set back", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(5000);
+    try {
+      let closed = true;
+      const { env, fake } = setup(() => (closed ? "closed" : undefined));
+      const made = ["One", "Two", "Three", "Four", "Five"];
+      for (const [n, text] of made.entries()) {
+        if (n === 3) clock.mockReturnValue(1000);
+        await onMenuClick(env, words(text), tab(n));
+      }
+      closed = false;
+      fake.calls.length = 0;
+      await sendNow(env);
+      expect(fake.calls.map((call) => (call.body as { text: string }).text)).toEqual(made);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("go when the browser starts", async () => {
     let closed = true;
     const { env, storage, badges } = setup(() => (closed ? "closed" : undefined));
@@ -102,7 +121,16 @@ describe("a clip that was on its way", () => {
     const { env, storage, fake } = setup((call) => ((call.body as { target?: { kind: string } }).target?.kind === "project" ? { status: 422, body: { error: "No project called trip" } } : undefined), { lastTarget: { kind: "project", project: "trip" } });
     await onMenuClick(env, words("One"), tab(1));
     expect(fake.calls).toHaveLength(2);
-    expect(said(storage)).toEqual(["Sent to Captures: Page 1. No project called trip, so it went to your inbox."]);
+    expect(said(storage)).toEqual(["Sent to Captures: Page 1. No project called trip, so it went to your Inbox."]);
+  });
+
+  it("stays when its page is saved already but its note is not", async () => {
+    const page = (id: string, note?: string) => ({ id, at: 1, note: "", part: false, request: { url: TAB.url!, title: id, text: "Body", ...(note ? { note, noted: "2026-12-25T10:00" } : {}) } }) satisfies Clip;
+    const saved = { status: 409, body: { error: "Already saved", existing: [{ path: "inbox/a.md", title: "A", captured: null }] } };
+    // One without a note is as an earlier version kept it.
+    const { env, storage } = setup(() => saved, { "clip:a": page("a"), "clip:b": page("b", "Why I keep it") });
+    await sendNow(env);
+    expect(clips(storage)).toMatchObject([{ id: "b", held: "saved", request: { note: "Why I keep it" } }]);
   });
 
   it("waits when the answer is not Kasten's, whatever it looks like", async () => {

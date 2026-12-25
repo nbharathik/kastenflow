@@ -1,60 +1,72 @@
-// Where each PDF was left, kept in this browser so a PDF opens again where
-// the reader stopped, and where it stands in its pane. A place is a page and
-// how far down it, never pixels: a page is as tall as its pane is wide, so
-// pixels would mean another line after every change of width. It is kept as one
-// number (2.25 is a quarter down page 2; a whole number, as earlier versions
-// kept it, is the page's top). The newest 200 are kept.
+// Where each PDF was left: its page and the point at the top of the view,
+// how many pages it has and when it was last read, kept in this browser so a
+// PDF opens again where the reader stopped. The newest 200 are kept. A plain
+// number is a page as older versions kept it.
 
 const KEY = "kasten.readerPages";
 const MOST = 200;
 
-function all(): Record<string, number> {
+export interface ReadingPlace {
+  /** From 1. */
+  page: number;
+  /** How many pages the PDF has; 0 when that was not kept. */
+  pages: number;
+  /** How far down the page the view starts, as a part of the page's height; below 0 when the end of the page before is still in view. */
+  down: number;
+  /** When it was read, in milliseconds; 0 when that was not kept. */
+  at: number;
+}
+
+const whole = (value: unknown, least: number) => (typeof value === "number" && Number.isFinite(value) && value >= least ? value : null);
+
+function placeFrom(value: unknown): ReadingPlace | null {
+  if (typeof value === "number") return value >= 1 ? { page: Math.floor(value), pages: 0, down: 0, at: 0 } : null;
+  if (!value || typeof value !== "object") return null;
+  const kept = value as Record<string, unknown>;
+  const page = whole(kept.page, 1);
+  if (page === null) return null;
+  return { page: Math.floor(page), pages: whole(kept.pages, 0) ?? 0, down: Math.min(whole(kept.down, -1) ?? 0, 1), at: whole(kept.at, 0) ?? 0 };
+}
+
+function all(): Record<string, unknown> {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
-    return kept && typeof kept === "object" ? (kept as Record<string, number>) : {};
+    return kept && typeof kept === "object" ? (kept as Record<string, unknown>) : {};
   } catch {
     return {};
   }
 }
 
-/** Where the PDF at `path` was left, if anywhere. */
-export function lastPlace(path: string): number | null {
-  const place = all()[path];
-  return typeof place === "number" && place >= 1 ? place : null;
-}
-
-/** Remembers where the PDF at `path` stands. */
-export function keepPlace(path: string, place: number): void {
-  const rest = Object.entries(all()).filter(([p]) => p !== path);
-  const kept = Object.fromEntries([...rest.slice(-(MOST - 1)), [path, Math.round(place * 10_000) / 10_000]]);
+function save(places: Record<string, unknown>): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(kept));
+    localStorage.setItem(KEY, JSON.stringify(places));
   } catch {
     // Storage full or blocked: the PDF opens at the top next time.
   }
 }
 
-/** A page as laid out: its top in the scrolled sheet, and its height. */
-export interface Laid {
-  top: number;
-  height: number;
+/** Where the PDF at `path` was left, if it was read before. */
+export const lastPlace = (path: string): ReadingPlace | null => placeFrom(all()[path]);
+
+/** Remembers where the PDF at `path` is read. */
+export function keepPlace(path: string, place: Omit<ReadingPlace, "at">, now = Date.now()): void {
+  const rest = Object.entries(all()).filter(([p]) => p !== path);
+  save(Object.fromEntries([...rest.slice(-(MOST - 1)), [path, { page: place.page, pages: place.pages, down: Math.round(place.down * 1000) / 1000, at: now }]]));
 }
 
-/** Just under the end of a page, so that a place in the gap after it stays on it. */
-const END = 0.9999;
-
-/** The place `y` pixels down the scrolled sheet is at. */
-export function placeAt(pages: readonly Laid[], y: number): number {
-  let n = 0;
-  while (n + 1 < pages.length && pages[n + 1]!.top <= y) n++;
-  const page = pages[n];
-  if (!page || page.height <= 0) return n + 1;
-  return n + 1 + Math.min(Math.max((y - page.top) / page.height, 0), END);
+/** A renamed PDF keeps its place. */
+export function movePlace(from: string, to: string): void {
+  const places = all();
+  if (!(from in places)) return;
+  save(Object.fromEntries(Object.entries(places).map(([path, place]) => [path === from ? to : path, place])));
 }
 
-/** How far down the scrolled sheet a place is, in pixels; null when it has no such page. */
-export function pixelsOf(pages: readonly Laid[], place: number): number | null {
-  const n = Math.floor(place);
-  const page = pages[n - 1];
-  return page ? page.top + (place - n) * page.height : null;
+/** The PDFs read, the last one first. */
+export function recentPlaces(): { path: string; page: number; pages: number; at: number }[] {
+  return Object.entries(all())
+    .flatMap(([path, value]) => {
+      const place = placeFrom(value);
+      return place && place.at > 0 ? [{ path, page: place.page, pages: place.pages, at: place.at }] : [];
+    })
+    .sort((a, b) => b.at - a.at);
 }

@@ -53,7 +53,7 @@ function noteOf(built: Built, whole: boolean): string {
 }
 
 /** `whole` says that the page itself was asked for, not only its link. */
-export const makeClip = (built: Built, whole = false): Clip => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" });
+export const makeClip = (built: Built, whole = false): Clip => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" || built.kept === "picture" });
 
 export const titleOf = (clip: Clip): string => clip.request.title?.trim() || clip.request.url;
 
@@ -86,8 +86,10 @@ export async function waitingClips(storage: StorageArea): Promise<Clip[]> {
 export async function keepClip(storage: StorageArea, clip: Clip): Promise<boolean> {
   const waiting = await waitingClips(storage);
   if (waiting.length >= MOST_CLIPS || waiting.reduce((sum, one) => sum + bytes(one), bytes(clip)) > MOST_BYTES) return false;
+  // Two of the same millisecond, or one after the clock was set back, still go in the order they were made.
+  const last = waiting.at(-1)?.at ?? -Infinity;
   try {
-    await storage.set({ [CLIP + clip.id]: clip });
+    await storage.set({ [CLIP + clip.id]: { ...clip, at: Math.max(clip.at, last + 1) } });
     return true;
   } catch {
     return false;

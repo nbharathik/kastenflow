@@ -3,7 +3,6 @@
 
 import { create } from "zustand";
 
-import { usePrefs } from "../workspace/prefs";
 import { goLabel } from "./go-keys";
 import { assign, formatBinding, isMac, lookupFor, resolveKeymap, type Keymap } from "./keymap";
 
@@ -64,6 +63,9 @@ export function keyLabel(keymap: Keymap, id: string): string {
   return first ? formatBinding(first, isMac()) : "";
 }
 
+/** What runs a command from the keyboard: its first key, else G and a letter, else "". */
+export const writtenKey = (id: string): string => keyLabel(useKeys.getState().keymap, id) || goLabel(id);
+
 /** A command's first key, kept current as the person changes keys. */
 export const useKeyLabel = (id: string) => useKeys((s) => keyLabel(s.keymap, id));
 
@@ -71,10 +73,7 @@ export const useKeyLabel = (id: string) => useKeys((s) => keyLabel(s.keymap, id)
 export const withKey = (label: string, key: string) => (key ? `${label} (${key})` : label);
 
 /** A button's tooltip with the command's key, read as the button renders. */
-export const keyTitle = (label: string, id: string) => withKey(label, keyLabel(useKeys.getState().keymap, id));
+export const keyTitle = (label: string, id: string) => withKey(label, writtenKey(id));
 
 /** A menu item's hint: the command's key, read as the menu opens. */
-export const keyHint = (id: string) => keyLabel(useKeys.getState().keymap, id) || goHint(id) || undefined;
-
-/** "G T", the way to a view by letters, while single letters are on. */
-export const goHint = (id: string) => (usePrefs.getState().singleKeys ? goLabel(id) : "");
+export const keyHint = (id: string) => writtenKey(id) || undefined;

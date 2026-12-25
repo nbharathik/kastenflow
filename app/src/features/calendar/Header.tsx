@@ -1,7 +1,10 @@
 // The Calendar's header: the period shown and how many notes have a date,
 // then Show, Today, previous and next, and Month, Week or Agenda.
 
+import type { NoteMeta } from "../../lib/vault/types";
+import { Menu } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
+import { titleOf } from "../workspace/names";
 import { useCalendarActions } from "./actions";
 import type { Mode } from "./layout";
 import { ShowMenu } from "./ShowMenu";
@@ -10,6 +13,8 @@ interface HeaderProps {
   title: string;
   /** Notes placed by a date: the vault's, or a tag database's. */
   count: number;
+  /** A tag database's pages that stand on no day. */
+  undated?: readonly NoteMeta[];
   mode: Mode;
   /** A tag database's calendar: no Show menu and no agenda. */
   scoped?: boolean;
@@ -27,7 +32,7 @@ const MODES: { id: Mode; label: string; key: string }[] = [
   { id: "agenda", label: "Agenda", key: "A" },
 ];
 
-export function Header({ title, count, mode, scoped = false, hours = false, onHours, onMode, onStep, onToday }: HeaderProps) {
+export function Header({ title, count, undated = [], mode, scoped = false, hours = false, onHours, onMode, onStep, onToday }: HeaderProps) {
   const unit = mode === "week" ? "week" : "month";
   return (
     <header className="kasten-cal-head">
@@ -35,7 +40,8 @@ export function Header({ title, count, mode, scoped = false, hours = false, onHo
         <h1 className="kasten-cal-title" aria-live="polite">
           {title}
         </h1>
-        {count > 0 && (
+        {undated.length > 0 && <Undated notes={undated} />}
+        {count > 0 && !scoped && (
           <span className="kasten-cal-count" title="Notes with a date property, such as a task's due day">
             {count.toLocaleString()} dated {count === 1 ? "note" : "notes"}
           </span>
@@ -68,6 +74,32 @@ export function Header({ title, count, mode, scoped = false, hours = false, onHo
   );
 }
 
+/** At most as many as a menu is good for. */
+const LISTED = 50;
+
+/** How many pages stand on no day: a press lists them, and one of them opens beside. */
+function Undated({ notes }: { notes: readonly NoteMeta[] }) {
+  const actions = useCalendarActions();
+  const items = notes.slice(0, LISTED).map((note) => ({ id: note.path, label: titleOf(note), onSelect: () => actions.open(note.path, "peek-side") }));
+  const more = notes.length - items.length;
+  return (
+    <Menu label="Pages without a date" align="left" buttonClass="kasten-cal-link" items={more > 0 ? [...items, { heading: `and ${more.toLocaleString()} more` }] : items}>
+      {notes.length.toLocaleString()} without a date
+    </Menu>
+  );
+}
+
+/** Where the pages are while the period shown has none. */
+export function AwayLine({ label, onGo }: { label: string; onGo(): void }) {
+  return (
+    <p className="kasten-cal-quiet">
+      <button type="button" className="kasten-cal-link" onClick={onGo}>
+        {label}
+      </button>
+    </p>
+  );
+}
+
 /** ‹ or ›: a click turns the page, and so does a chip held over it. */
 function StepButton({ step, label, onStep }: { step: 1 | -1; label: string; onStep(step: 1 | -1): void }) {
   const actions = useCalendarActions();
@@ -91,29 +123,8 @@ function StepButton({ step, label, onStep }: { step: 1 | -1; label: string; onSt
   );
 }
 
-/** Shown while no note has a date: what the Calendar is for, and a start.
- * `scope` names the tag and date property a tag database's calendar shows. */
-export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: string; date?: string; noun?: string } }) {
-  if (scope) {
-    const noun = scope.noun ?? `#${scope.tag}`;
-    return (
-      <section className="kasten-cal-empty" aria-label="Nothing dated yet">
-        <span className="kasten-cal-empty-icon" aria-hidden="true">
-          <Icon name="calendar" className="size-6" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-14 font-semibold">
-            No {scope.noun ? `${noun}s` : `${noun} notes`} with {scope.date ? `a ${scope.date}` : "a date"} yet
-          </h2>
-          <p className="mt-0.5 text-13 leading-relaxed text-muted">Add one here, or double-click a day. Drag a note to another day to change its date.</p>
-        </div>
-        <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>
-          <Icon name="plus" className="size-4" />
-          New {noun} today
-        </button>
-      </section>
-    );
-  }
+/** Shown while no note has a date: what the Calendar is for, and a start. */
+export function EmptyState({ onAdd }: { onAdd(): void }) {
   return (
     <section className="kasten-cal-empty" aria-label="Nothing dated yet">
       <span className="kasten-cal-empty-icon" aria-hidden="true">
@@ -122,8 +133,7 @@ export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: str
       <div className="min-w-0 flex-1">
         <h2 className="text-14 font-semibold">Nothing on the calendar yet</h2>
         <p className="mt-0.5 text-13 leading-relaxed text-muted">
-          Everything with a day shows up here: journal pages, notes with a date property (a task’s due date, a trip from its start to its end), to-dos that name a day, such as “call
-          Ana @2026-10-02”, and pages that link a day. Click a day to open its journal; its + adds a to-do, a task, a note or a page. Drag a note to another day to reschedule it.
+          Journal pages, dated notes and to-dos with a day show here. Click a day to open its journal.
         </p>
       </div>
       <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>

@@ -29,6 +29,8 @@ export interface ContextMenuState {
 }
 
 export type DialogName =
+  // What the assistant changed of the design, before and after.
+  | "design-review"
   | "find"
   | "layouts"
   | "theme"
@@ -63,6 +65,7 @@ export type DialogName =
   | "import-layouts"
   | "preflight"
   | "rehearsals"
+  | "voice"
   // The slides made from pages, looked at again after the pages changed.
   | "review-sources"
   // The keys of a show, as a card; the master of the deck (background, logo, graphics, numbers) in one place; slides made from Markdown.
@@ -93,7 +96,13 @@ export type DialogName =
   | "import-markdown"
   // Insert → Icon…: the bundled icons, found by name, put on the slide as small pictures; Tools → Brand kit…: the logo, colours and fonts decks start from.
   | "icons"
-  | "brand";
+  | "brand"
+  // Insert → Slide from another deck…: slides of every deck, found by their words; Tools → Make the deck match…: what steps out of the deck's look.
+  | "reuse-slides"
+  | "match-look"
+  // What was taken from a page, old beside new, before it is brought up to date; and the same for the numbers of a chart.
+  | "page-changes"
+  | "chart-changes";
 
 /** A transition to play once on the canvas, as a preview. `id` counts them, so the same transition asked for again plays again. */
 export interface TransitionPreview {
@@ -221,7 +230,7 @@ export interface EditorActions {
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
    * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
@@ -239,6 +248,8 @@ export interface EditorActions {
    * vault). The Master dialog links to it, only when the host gives this: a deck holds no slide-number setting of its own.
    */
   slideNumbers?(): void;
+  /** Opens the host's own list of keys, with the editor's on it. Without it the editor shows its own. */
+  shortcuts?(): void;
   /**
    * The editor went into full screen (`on`) or came out: it covers the whole window of the app, with or without this. A host that
    * has more to do (a desktop shell taking its own window full screen) does it here. The browser's Fullscreen API is not used. A host

@@ -8,6 +8,8 @@ import "../dashboard/dashboard.css";
 import "./home.css";
 import "./cards.css";
 
+import { lazy, Suspense } from "react";
+
 import { Button } from "../../ui/Button";
 import { BackupCard } from "../backup/told-up-front";
 import { useBoards } from "../boards/store";
@@ -16,11 +18,15 @@ import { useDiagrams } from "../diagrams/store";
 import { useDecks } from "../slides/store";
 import { ReviewBanner } from "../review-screens/ReviewBanner";
 import { usePrefs } from "../workspace/prefs";
+import { StartHere } from "../start-here/StartHere";
+import { useStarting } from "../start-here/model";
 import { useWorkspace } from "../workspace/store";
 import { AgentStrip } from "./AgentStrip";
 import { HomeBar } from "./HomeBar";
 import { HomeSectionView } from "./HomeSections";
 import { homeSections, inZone, type HomeSection } from "./sections";
+
+const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);
@@ -30,6 +36,7 @@ export function Home() {
   const blank = useWorkspace((s) => s.notes.every((n) => n.kind === "template"));
   const others = useBoards((s) => s.list.length) + useDecks((s) => s.list.length) + useDiagrams((s) => s.list.length);
   const welcome = ready && blank && others === 0;
+  const starting = useStarting();
   const main = inZone(sections, "main");
   const side = inZone(sections, "side");
   const withToday = sections.includes("schedule");
@@ -48,9 +55,19 @@ export function Home() {
         <ReviewBanner />
         {/* While backup is off; put away, it returns after 7 days. */}
         <BackupCard />
+        {/* A new vault's first steps, until they are closed. */}
+        <StartHere />
         <div className="kasten-home-body">
           <div className="kasten-home-main">
-            {welcome ? <Welcome /> : main.map(cell)}
+            {welcome && !starting ? <Welcome /> : main.map(cell)}
+            {/* PDFs and kept pages being read; nothing shows without one. */}
+            {!welcome && (
+              <div className="kasten-home-cell" data-section="reading">
+                <Suspense fallback={null}>
+                  <ContinueReading />
+                </Suspense>
+              </div>
+            )}
             {/* Collections pinned here; nothing shows until one is. */}
             {!welcome && (
               <div className="kasten-home-cell" data-section="collections">

@@ -24,15 +24,17 @@ beforeEach(async () => {
 
 describe("a command with nothing to work on", () => {
   it("has a reason of its own, whatever it is", () => {
+    const silent: string[] = [];
     for (const view of ["home", "tasks"] as const) {
       ws().go({ view });
       for (const command of allCommands()) {
         if (fitsHere(command)) continue;
         // Turning on what is on is never offered, and no key can be set for it.
         if (/^plugin-(on|off)-/.test(command.id) || command.id.startsWith("latex-")) continue;
-        expect(missing(command), command.id).not.toMatch(/nothing here for this command/);
+        if (/nothing here for this command/.test(missing(command) ?? "")) silent.push(command.id);
       }
     }
+    expect(silent).toEqual([]);
   });
 
   it("says so when its key is pressed", () => {

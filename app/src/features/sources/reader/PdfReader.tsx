@@ -1,120 +1,123 @@
-// The reader for a PDF in sources/: its pages in
-// one scroll, fitted to the pane's width or zoomed. Text selected on a page
-// becomes a highlight in one of five colours, with a comment if wanted; a
-// highlight clicked shows its colour, comment and card. The source's
-// highlights list beside the pages. A card's link back (showSpot) scrolls
-// to the page and flashes the highlight. A PDF opens where it was left;
-// the bar goes to a page or a chapter of its outline, and Mod+F finds text.
+// The reader for a PDF in sources/: its pages in one scroll, fitted to the
+// pane or zoomed, with the point being read kept in place. Text selected on
+// the pages becomes a highlight in one of five colours, with a comment if
+// wanted; a highlight clicked opens its popup. Beside the pages are the
+// highlights and, when asked for, the contents. A link back (showSpot) goes
+// to the highlight and flashes it. A PDF opens where it was left. What it does
+// by keys is in use-reader-keys.ts.
 
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
-import { useKept } from "../../../lib/use-kept";
-import type { Highlight, HighlightColor, PdfRect } from "../../../lib/vault/types";
+import { inFocusedPane } from "../../../lib/keys";
+import { say } from "../../../lib/say";
+import type { Highlight, PdfRect } from "../../../lib/vault/types";
+import type { MenuEntry } from "../../../shell/menu-types";
+import { Icon } from "../../../ui/Icon";
+import type { PaneAction } from "../../../ui/PaneBar";
+import { useDelayed } from "../../../ui/useDelayed";
+import { ViewFrame } from "../../../ui/ViewFrame";
 import { useWorkspace } from "../../workspace/store";
 import { useSpotRequests, type Spot } from "../highlight-request";
-import { hits, lineBoxes, pdfRects, viewBox, type Transform } from "../pdf/geometry";
-import { openPdf } from "../pdf/load";
-import { useSources, useSourceTitle } from "../store";
+import { pdfMenuItems } from "../highlights/PdfMenu";
+import { hits, viewBox } from "../pdf/geometry";
+import { placeOf } from "../pdf/links";
+import { firstParts, partsOf, rootOf, useSources, useSourceTitle } from "../store";
 import { AskAboutPages } from "./AskAboutPages";
-import { HighlightList } from "./HighlightList";
+import { HighlightList, readingOrder } from "./HighlightList";
 import { HighlightPop } from "./HighlightPop";
-import { PdfFind } from "./PdfFind";
-import { ClipTool } from "./clip/ClipTool";
-import { readOutline, type OutlineItem } from "./pdf-text";
-import { lastPlace } from "./reading-place";
-import { PdfPage, type PageSize } from "./PdfPage";
+import { MarksOffer } from "./MarksOffer";
+import { PasswordForm } from "./PasswordForm";
+import { PdfPage } from "./PdfPage";
 import { ReaderBar } from "./ReaderBar";
+import { ReaderContents } from "./ReaderContents";
 import { SelectionBar } from "./SelectionBar";
-import { pageEls, useReadingPlace } from "./use-reading-place";
+import { ClipTool } from "./clip/ClipTool";
+import { PdfFind, type FindShown } from "./find/PdfFind";
+import { PAPERS, usePaper } from "./paper";
+import { keepPlace, lastPlace } from "./reading-place";
+import { rereadHighlights } from "./reread";
+import { useDocument } from "./use-document";
+import { useJumps } from "./use-jumps";
+import { usePages } from "./use-pages";
+import { usePassage } from "./use-passage";
+import { useReaderKeys } from "./use-reader-keys";
+import { zoomStep } from "./zoom";
 
 import "../colors.css";
 import "./reader.css";
 
 const NONE: Highlight[] = [];
-/** Pixels beside the pages when they fit the width. */
-const GUTTER = 28;
 const FLASH_MS = 1800;
+/** A pane that gets narrower than this puts the list beside the pages away, and brings it back when it is wide again. */
+const NARROW = 720;
 
-interface Draft {
-  page: number;
-  rects: PdfRect[];
-  text: string;
-  at: { left: number; top: number };
+interface Opened {
+  id: string;
+  anchor: { left: number; top: number; width: number; height: number };
 }
-
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
 
 export default function PdfReader({ path }: { path: string }) {
   const client = useWorkspace((s) => s.client);
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [first, setFirst] = useState<PageSize | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [zoom, setZoom] = useState<number | null>(null);
-  const [width, setWidth] = useState(0);
-  const [near, setNear] = useState<ReadonlySet<number>>(() => new Set([1, 2]));
-  const [current, setCurrent] = useState(1);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [opened, setOpened] = useState<{ id: string; at: { left: number; top: number } } | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [listOpen, setListOpen] = useState(true);
-  const [outline, setOutline] = useState<readonly OutlineItem[]>([]);
-  const [finding, setFinding] = useState(false);
-  const [query, setQuery] = useState("");
-  // The clip tool (clip/): a box drawn over a figure is kept in the gallery.
-  const [clipping, setClipping] = useState(false);
-  // Whether the page it was left on has been gone back to, so the page in
-  // view is kept only after that.
-  const restored = useRef(false);
+  const { doc, first, outline, problem, asking } = useDocument(client, path);
+  const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const transforms = useRef(new Map<number, Transform>());
-  const pending = useRef<Spot | null>(null);
+  const pages = usePages({ doc, first, scroller, sheet });
+  const { zoom, scale, layout, shown, setZoom, go, place, goBackTo, onPage, transformOf } = pages;
+  const jumps = useJumps(path, place, goBackTo);
+  const words = usePassage({ doc, path, sheet, scroller, transformOf });
+  const { drop } = words;
+
   const highlights = useSources((s) => s.highlights[path]) ?? NONE;
   const loaded = useSources((s) => s.highlights[path] !== undefined);
+  const unread = useSources((s) => s.problems[path]);
+  const info = useSources((s) => s.list?.find((x) => x.path === path));
   const title = useSourceTitle(path);
+  const paper = usePaper((s) => s.paper);
+
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  /** The highlight the keys are on. */
+  const [marked, setMarked] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(true);
+  const roomy = useRef(true);
+  const [contents, setContents] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [found, setFound] = useState<FindShown | null>(null);
+  // The clip tool (clip/): a box drawn over a figure is kept in the gallery.
+  const [clipping, setClipping] = useState(false);
+  const findAgain = useRef<(() => void) | null>(null);
   const latest = useRef(highlights);
   latest.current = highlights;
   const byPage = useMemo(() => {
-    const pages = new Map<number, Highlight[]>();
-    for (const h of highlights) pages.set(h.page, [...(pages.get(h.page) ?? []), h]);
-    return pages;
+    const by = new Map<number, Highlight[]>();
+    for (const h of highlights) by.set(h.page, [...(by.get(h.page) ?? []), h]);
+    return by;
   }, [highlights]);
+  const reading = useRef(1);
+  reading.current = shown.current;
+  // The page being read is drawn first, and those after it before those above it.
+  const far = useCallback((page: number) => (page >= reading.current ? page - reading.current : 2 * (reading.current - page)), []);
+  const count = useMemo(() => firstParts(highlights).length, [highlights]);
+  const opening = useDelayed(!doc && !problem && !asking);
 
-  // The document stays open while the tab is hidden: nothing more can be drawn from one that was closed, and coming back is not reading the
-  // file again.
-  useKept<(() => void) | null>(
-    () => {
-      if (!client) return null;
-      let live = true;
-      let opening: PDFDocumentProxy | null = null;
-      setDoc(null);
-      setProblem(null);
-      setOutline([]);
-      restored.current = false;
-      transforms.current.clear();
-      client
-        .readSource(path)
-        .then(openPdf)
-        .then(async (pdf) => {
-          if (!live) return void pdf.loadingTask.destroy();
-          opening = pdf;
-          const size = (await pdf.getPage(1)).getViewport({ scale: 1 });
-          if (!live) return;
-          setFirst({ width: size.width, height: size.height });
-          setDoc(pdf);
-          void readOutline(pdf).then((items) => live && setOutline(items));
-        })
-        .catch((err: unknown) => live && setProblem(message(err)));
-      return () => {
-        live = false;
-        void opening?.loadingTask.destroy();
-      };
-    },
-    (close) => close?.(),
-    [client, path],
-  );
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const sized = () => {
+      const now = el.clientWidth;
+      // A tab being hidden has no width.
+      if (now === 0) return;
+      const was = roomy.current;
+      roomy.current = now >= NARROW;
+      if (was && !roomy.current) setListOpen(false);
+      else if (!was && roomy.current) setListOpen(true);
+    };
+    sized();
+    const watch = new ResizeObserver(sized);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
 
   // The highlights are read each time the reader is shown: some may have been made elsewhere.
   useEffect(() => {
@@ -124,230 +127,356 @@ export default function PdfReader({ path }: { path: string }) {
     if (!sources.list) void sources.loadList();
   }, [client, path]);
 
+  // Words an older version saved wrongly are read again from where they stand.
+  const reread = useRef<unknown>(null);
+  useEffect(() => {
+    if (!doc || !loaded || unread || reread.current === doc) return;
+    reread.current = doc;
+    // Another time: the words shown are those saved.
+    rereadHighlights(doc, path).catch(() => {});
+  }, [doc, loaded, unread, path]);
+
+  // The pages have the focus as the PDF opens, so Space and the arrows read on.
   useEffect(() => {
     const root = scroller.current;
-    if (!root) return;
-    setWidth(root.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setWidth(root.clientWidth));
-    observer.observe(root);
-    return () => observer.disconnect();
+    // Nothing else has it: only the page's body, or the pane round the reader.
+    if (doc && root && document.activeElement !== root && document.activeElement?.contains(root) && inFocusedPane(root)) root.focus({ preventScroll: true });
   }, [doc]);
 
-  const fit = first && width ? Math.round(Math.min(Math.max((width - 2 * GUTTER) / first.width, 0.4), 3) * 1000) / 1000 : 1;
-  const scale = zoom ?? fit;
+  // Where it was left, unless a link asked for a spot; the place is kept only after that.
+  const pending = useRef<Spot | null>(null);
+  const restored = useRef<unknown>(null);
+  const flashing = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Pages within a screen and a half of the view are drawn.
-  useEffect(() => {
-    const root = scroller.current;
-    const pages = sheet.current;
-    if (!doc || !root || !pages || typeof IntersectionObserver === "undefined") return;
-    const seen = new Set<number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const n = Number((entry.target as HTMLElement).dataset.page);
-          if (entry.isIntersecting) seen.add(n);
-          else seen.delete(n);
-        }
-        setNear(new Set(seen));
-      },
-      { root, rootMargin: "150% 0px" },
-    );
-    for (const page of pageEls(pages)) observer.observe(page);
-    return () => observer.disconnect();
-  }, [doc]);
-
-  const onTransform = useCallback((n: number, t: Transform) => void transforms.current.set(n, t), []);
-  const transformOf = (n: number): Transform => transforms.current.get(n) ?? [scale, 0, 0, -scale, 0, (first?.height ?? 0) * scale];
-  const pageEl = (n: number) => sheet.current?.querySelector<HTMLElement>(`.kasten-pdf-page[data-page="${n}"]`) ?? null;
-
+  const goToMark = useCallback(
+    (h: Highlight) => {
+      const top = h.rects[0]?.[3];
+      go({ page: h.page, ...(top === undefined ? {} : { y: top }) }, top === undefined ? undefined : (scroller.current?.clientHeight ?? 0) * 0.3);
+    },
+    [go],
+  );
   const show = useCallback(() => {
     const spot = pending.current;
-    const root = scroller.current;
-    if (!spot || !doc || !root || !loaded) return;
-    const h = spot.highlight ? latest.current.find((x) => x.id === spot.highlight) : undefined;
-    const target = pageEl(h?.page ?? spot.page ?? 1);
-    if (!target) return;
+    if (!spot || !doc || !layout || (spot.highlight && !loaded)) return;
     pending.current = null;
-    const box = h?.rects[0] ? viewBox(transformOf(h.page), h.rects[0]) : null;
-    const offset = target.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-    root.scrollTo({ top: Math.max(0, offset + (box ? box.top - root.clientHeight * 0.3 : -12)) });
-    if (h) {
-      setFlash(h.id);
-      window.setTimeout(() => setFlash((now) => (now === h.id ? null : now)), FLASH_MS);
-    }
-    // transformOf reads the latest transforms and scale.
-  }, [doc, loaded, scale]);
+    const h = spot.highlight ? latest.current.find((x) => x.id === spot.highlight) : undefined;
+    if (!h) return go({ page: spot.page ?? 1 });
+    goToMark(h);
+    const root = rootOf(h);
+    setMarked(root);
+    setFlash(root);
+    clearTimeout(flashing.current);
+    flashing.current = setTimeout(() => setFlash(null), FLASH_MS);
+  }, [doc, layout, loaded, go, goToMark]);
 
+  const placeRead = useRef<ReturnType<typeof place> | null>(null);
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const keep = useCallback(() => {
+    clearTimeout(saving.current);
+    saving.current = undefined;
+    if (doc && placeRead.current) keepPlace(path, { ...placeRead.current, pages: doc.numPages });
+  }, [doc, path]);
   useSpotRequests(path, (spot) => {
-    restored.current = true;
+    // From one place in this PDF to another: there is a way back.
+    if (restored.current === doc && doc) jumps.leave();
     pending.current = spot;
     show();
   });
-  useEffect(show, [show, highlights]);
-
-  const go = useCallback(
-    (page: number) => {
-      pending.current = { source: path, page };
-      show();
+  useEffect(() => {
+    if (doc && layout && restored.current !== doc) {
+      restored.current = doc;
+      const last = lastPlace(path);
+      if (last && last.page <= doc.numPages) goBackTo(last);
+      placeRead.current = place();
+      keep();
+    }
+    show();
+  }, [doc, layout, path, show, goBackTo, place, keep]);
+  useEffect(
+    () => () => {
+      if (saving.current !== undefined) keep();
     },
-    [path, show],
+    [keep],
+  );
+  const onScroll = () => {
+    pages.onScroll();
+    if (restored.current !== doc || !doc) return;
+    placeRead.current = place();
+    clearTimeout(saving.current);
+    saving.current = setTimeout(keep, 400);
+  };
+
+  const { leave } = jumps;
+  const jump = useCallback(
+    (page: number) => {
+      leave();
+      go({ page });
+    },
+    [leave, go],
+  );
+  const onDest = useCallback(
+    (dest: unknown) => {
+      if (!doc) return;
+      void placeOf(doc, dest).then((to) => {
+        if (!to) return useWorkspace.getState().toast("That place is not in this PDF");
+        leave();
+        go(to);
+      });
+    },
+    [doc, leave, go],
   );
 
-  const place = useReadingPlace({ path, scroller, sheet, doc, scale, restored });
-
-  // Back where it was left, unless a card's link asked for a spot.
-  useEffect(() => {
-    if (!doc || !loaded || restored.current) return;
-    restored.current = true;
-    const last = lastPlace(path);
-    if (pending.current || !last || Math.floor(last) > doc.numPages) return;
-    if (Number.isInteger(last)) return go(last);
-    place.goTo(last);
-  }, [doc, loaded, path, go, place]);
-
-  const onScroll = () => {
-    const root = scroller.current;
-    const pages = sheet.current;
-    if (!root || !pages) return;
-    place.scrolled();
-    const mark = root.scrollTop + root.clientHeight * 0.3 - pages.offsetTop;
-    let n = 1;
-    for (const page of pageEls(pages)) {
-      if (page.offsetTop > mark) break;
-      n = Number(page.dataset.page);
-    }
-    setCurrent(n);
+  const pageEl = (n: number) => sheet.current?.querySelector<HTMLElement>(`:scope > .kasten-pdf-page[data-page="${n}"]`) ?? null;
+  const markAt = (x: number, y: number, target: Element | null) => {
+    const el = target?.closest<HTMLElement>(".kasten-pdf-page");
+    const list = el && byPage.get(Number(el.dataset.page));
+    if (!el || !list) return null;
+    const box = el.getBoundingClientRect();
+    const t = transformOf(Number(el.dataset.page));
+    const [px, py] = [x - box.left, y - box.top];
+    const h = list.findLast((one) => hits(t, one.rects, px, py));
+    const rect = h?.rects.find((one) => hits(t, [one], px, py));
+    return h && rect ? { h, rect } : null;
+  };
+  const openMark = (h: Highlight, rect: PdfRect | undefined) => {
+    const page = pageEl(h.page)?.getBoundingClientRect();
+    if (!page || !rect) return;
+    const box = viewBox(transformOf(h.page), rect);
+    setMarked(rootOf(h));
+    setOpened({ id: rootOf(h), anchor: { left: page.left + box.left, top: page.top + box.top, width: box.width, height: box.height } });
   };
 
   /** After a pointer goes up: the selection as a draft highlight, or the highlight clicked. */
   const afterPointer = (x: number, y: number, target: Element | null) => {
-    const selection = window.getSelection();
-    if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
-      const range = selection.getRangeAt(0);
-      const page = elementOf(range.startContainer)?.closest<HTMLElement>(".kasten-pdf-page");
-      if (!page || !sheet.current?.contains(page)) return;
-      const n = Number(page.dataset.page);
-      // A selection running onto later pages keeps to its first.
-      const onPage = range.cloneRange();
-      const words = page.querySelector(".textLayer");
-      if (!page.contains(range.endContainer) && words?.lastChild) onPage.setEndAfter(words.lastChild);
-      const boxes = lineBoxes([...onPage.getClientRects()], page.getBoundingClientRect());
-      const text = onPage.toString().trim();
-      const last = boxes[boxes.length - 1];
+    if (words.read()) return setOpened(null);
+    if (target?.closest(".kasten-pdf-link")) return;
+    const hit = markAt(x, y, target);
+    if (hit) openMark(hit.h, hit.rect);
+    else {
       setOpened(null);
-      if (!last || !text) return setDraft(null);
-      setDraft({ page: n, rects: pdfRects(transformOf(n), boxes), text, at: { left: page.offsetLeft + last.left + last.width / 2, top: page.offsetTop + last.top + last.height + 10 } });
-      return;
+      setMarked(null);
     }
-    setDraft(null);
-    const page = target?.closest<HTMLElement>(".kasten-pdf-page");
-    if (!page) return setOpened(null);
-    const n = Number(page.dataset.page);
-    const box = page.getBoundingClientRect();
-    const [px, py] = [x - box.left, y - box.top];
-    const hit = [...latest.current].reverse().find((h) => h.page === n && hits(transformOf(n), h.rects, px, py));
-    setOpened(hit ? { id: hit.id, at: { left: page.offsetLeft + px, top: page.offsetTop + py + 14 } } : null);
+  };
+  const after = useRef(afterPointer);
+  after.current = afterPointer;
+  /** A selection may end outside the pages. */
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || clipping) return;
+    const up = (end: globalThis.PointerEvent) => {
+      if (!(end.target instanceof Node && scroller.current?.contains(end.target))) window.setTimeout(() => after.current(end.clientX, end.clientY, null), 0);
+    };
+    window.addEventListener("pointerup", up, { once: true });
+  };
+  // Over a highlight the pointer says that it can be clicked.
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") sheet.current?.classList.toggle("is-over-mark", event.buttons === 0 && markAt(event.clientX, event.clientY, event.target as Element) !== null);
   };
 
-  const highlight = async (color: HighlightColor, comment: string | null) => {
-    if (!draft) return;
-    setDraft(null);
-    window.getSelection()?.removeAllRanges();
-    await useSources.getState().add(path, { page: draft.page, rects: draft.rects, text: draft.text, color, comment });
+  // Ctrl and the wheel, or two fingers on a touchpad, zoom at the pointer.
+  const zoomed = useRef({ scale, setZoom });
+  zoomed.current = { scale, setZoom };
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const by = Math.exp(-Math.max(-60, Math.min(60, event.deltaMode === 1 ? event.deltaY * 20 : event.deltaY)) * 0.004);
+      const next = zoomed.current.scale * by;
+      zoomed.current.setZoom(next, { x: event.clientX, y: event.clientY });
+      // More wheel events may come before the next draw.
+      zoomed.current.scale = next;
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const toggleClip = () => {
+    drop();
+    setOpened(null);
+    setClipping((on) => !on);
   };
+  const openFind = () => {
+    if (!doc) return;
+    if (finding) findAgain.current?.();
+    else setFinding(true);
+  };
+  const closeFind = () => {
+    setFinding(false);
+    setFound(null);
+    if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
+  };
+
+  useReaderKeys(frame, scroller, {
+    find: openFind,
+    zoom: (step) => setZoom(step === 0 ? "width" : zoomStep(scale, step)),
+    turn: (by) => go({ page: shown.current + by }),
+    mark(by) {
+      const order = readingOrder(firstParts(highlights));
+      if (order.length === 0) return say("Nothing is highlighted in this PDF");
+      const now = order.findIndex((h) => h.id === marked);
+      const near = by > 0 ? order.findIndex((h) => h.page >= shown.current) : order.findLastIndex((h) => h.page <= shown.current);
+      const next = order[now >= 0 ? (now + by + order.length) % order.length : near >= 0 ? near : by > 0 ? 0 : order.length - 1]!;
+      setOpened(null);
+      setMarked(next.id);
+      goToMark(next);
+      say(`${next.text}, page ${next.page}`, { about: "pdf-highlight" });
+    },
+    open() {
+      const h = highlights.find((one) => one.id === marked);
+      if (h) openMark(h, h.rects[0]);
+      return Boolean(h);
+    },
+    select() {
+      setOpened(null);
+      const h = highlights.find((one) => one.id === marked);
+      const page = h && pageEl(h.page)?.getBoundingClientRect();
+      const box = h?.rects[0] && viewBox(transformOf(h.page), h.rects[0]);
+      words.startByKeys(page && box ? { top: page.top + box.top, left: page.left + box.left } : undefined);
+    },
+    arrow: words.arrow,
+    back: jumps.back,
+    escape() {
+      // The clip tool lets go of its box, and then of itself.
+      if (clipping) return false;
+      if (words.passage || words.byKeys) drop();
+      else if (opened) setOpened(null);
+      else if (finding) closeFind();
+      else if (marked) setMarked(null);
+      else return jumps.hide();
+      return true;
+    },
+    toggleList: () => setListOpen((on) => !on),
+    toggleContents: () => setContents((on) => !on),
+  });
+
+  // Pages near the view, those a selection starts and ends on, and while clipping all that were seen, since the box sits in its page.
+  const clipped = useRef(new Set<number>());
+  const drawn = useMemo(() => {
+    if (!layout) return [];
+    if (!clipping) clipped.current.clear();
+    const all = new Set([...words.pins, ...clipped.current]);
+    for (let n = shown.from; n <= Math.min(shown.to, layout.tops.length); n++) all.add(n);
+    if (clipping) all.forEach((n) => clipped.current.add(n));
+    return [...all].filter((n) => n <= layout.tops.length).sort((a, b) => a - b);
+  }, [layout, shown, words.pins, clipping]);
+
+  const total = doc?.numPages ?? 0;
+  const middle = useMemo(
+    () => (total > 0 ? <ReaderBar page={shown.current} pages={total} scale={scale} zoom={zoom} onZoom={setZoom} onGo={jump} /> : undefined),
+    [total, shown.current, scale, zoom, setZoom, jump],
+  );
+  const aside = useMemo(
+    () => (total > 0 ? <AskAboutPages source={path} title={title} current={shown.current} pages={total} highlights={highlights} /> : undefined),
+    [path, title, shown.current, total, highlights],
+  );
+  const more = useMemo<MenuEntry[]>(() => {
+    const papers = PAPERS.map(({ value, label }) => ({ label, checked: paper === value, onSelect: () => usePaper.getState().setPaper(value) }));
+    return info ? pdfMenuItems(info, { open: true, before: papers }) : papers;
+  }, [info, paper]);
+  const off = total === 0;
+  const actions: PaneAction[] = [
+    { id: "find", label: "Find in this PDF", icon: "search", keys: "Ctrl+F", disabled: off, active: finding, onSelect: () => (finding ? closeFind() : openFind()) },
+    { id: "highlights", label: "Highlights", icon: "highlight", keys: "H", active: listOpen, onSelect: () => setListOpen((on) => !on) },
+    { id: "contents", label: "Contents", icon: "list", keys: "O", disabled: off, active: contents, quiet: true, onSelect: () => setContents((on) => !on) },
+    { id: "clip", label: "Clip a figure to the gallery", icon: "frame", disabled: off, active: clipping, quiet: true, onSelect: toggleClip },
+  ];
 
   const clicked = opened && highlights.find((h) => h.id === opened.id);
+  const current = opened?.id ?? marked;
   return (
-    <div
-      className="kasten-reader"
-      onKeyDown={(e) => {
-        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "f" && doc) {
-          e.preventDefault();
-          setFinding(true);
-        }
-      }}
-    >
-      <ReaderBar
-        title={title}
-        page={current}
-        pages={doc?.numPages ?? 0}
-        scale={scale}
-        fitted={zoom === null}
-        onZoom={setZoom}
-        count={highlights.length}
-        listOpen={listOpen}
-        onList={() => setListOpen((o) => !o)}
-        onGo={go}
-        outline={outline}
-        onFind={() => setFinding(true)}
-        ask={doc ? <AskAboutPages source={path} title={title} current={current} pages={doc.numPages} highlights={highlights} /> : null}
-        clipping={clipping}
-        onClip={() => {
-          setClipping((on) => !on);
-          setDraft(null);
-          setOpened(null);
-          window.getSelection()?.removeAllRanges();
-        }}
-      />
-      <div className="kasten-reader-body">
-        {finding && doc && <PdfFind doc={doc} onQuery={setQuery} onGo={go} onClose={() => setFinding(false)} />}
-        <div
-          ref={scroller}
-          className="kasten-reader-pages"
-          onScroll={onScroll}
-          onPointerUp={(e) => {
-            if (e.button !== 0) return;
-            const { clientX, clientY } = e;
-            const target = e.target as Element;
-            window.setTimeout(() => afterPointer(clientX, clientY, target), 0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            setDraft(null);
-            setOpened(null);
-          }}
-        >
-          {problem ? (
-            <p className="kasten-reader-note" role="alert">
-              This PDF could not be opened: {problem}
-            </p>
-          ) : !doc || !first ? (
-            <p className="kasten-reader-note">Opening…</p>
-          ) : (
-            <div ref={sheet} className="kasten-reader-sheet">
-              {Array.from({ length: doc.numPages }, (_, i) => (
-                <PdfPage
-                  key={i + 1}
-                  doc={doc}
-                  number={i + 1}
-                  scale={scale}
-                  fallback={first}
-                  near={near.has(i + 1)}
-                  highlights={byPage.get(i + 1) ?? NONE}
-                  flashing={flash}
-                  onTransform={onTransform}
-                  find={query || null}
-                />
-              ))}
-              {clipping && <ClipTool doc={doc} path={path} scale={scale} transformOf={transformOf} onStop={() => setClipping(false)} />}
-              {draft && <SelectionBar at={draft.at} onPick={(color, comment) => void highlight(color, comment)} onClose={() => setDraft(null)} />}
-              {clicked && <HighlightPop key={clicked.id} source={path} highlight={clicked} at={opened.at} onClose={() => setOpened(null)} />}
+    <ViewFrame title={title} width="full" className="kasten-reader-frame" count={count || undefined} middle={middle} aside={aside} actions={actions} more={more}>
+      <div ref={frame} className="kasten-reader" data-paper={paper}>
+        {unread && (
+          <p className="kasten-reader-problem" role="status">
+            The highlights of this PDF cannot be read, and nothing was changed in their file: {unread}
+          </p>
+        )}
+        {doc && <MarksOffer doc={doc} source={path} ready={loaded && !unread} />}
+        <div className="kasten-reader-body">
+          {contents && doc && first && layout && <ReaderContents doc={doc} first={first} layout={layout} current={shown.current} outline={outline} highlights={highlights} onGo={jump} />}
+          <div className="kasten-reader-middle">
+            {finding && doc && (
+              <PdfFind doc={doc} current={shown.current} onMatches={setFound} onGo={(page, rect) => go({ page, y: rect[3] }, (scroller.current?.clientHeight ?? 0) * 0.3)} onClose={closeFind} focusRef={findAgain} />
+            )}
+            <div
+              ref={scroller}
+              className="kasten-reader-pages"
+              tabIndex={0}
+              role="group"
+              aria-label="The pages"
+              onScroll={onScroll}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={(event) => {
+                if (event.button !== 0 || clipping) return;
+                const { clientX, clientY } = event;
+                const target = event.target as Element;
+                window.setTimeout(() => after.current(clientX, clientY, target), 0);
+              }}
+            >
+              {problem ? (
+                <p className="kasten-reader-note" role="alert">
+                  This PDF could not be opened: {problem}
+                </p>
+              ) : asking ? (
+                <PasswordForm key={String(asking.wrong)} ask={asking} />
+              ) : !doc || !first || !layout ? (
+                opening && <p className="kasten-reader-note">Opening…</p>
+              ) : (
+                <div ref={sheet} className="kasten-reader-sheet" style={{ width: layout.width, height: layout.height }} onCopy={words.onCopy}>
+                  {drawn.map((n) => (
+                    <PdfPage
+                      key={n}
+                      doc={doc}
+                      number={n}
+                      scale={scale}
+                      size={layout.sizes[n - 1]!}
+                      top={layout.tops[n - 1]!}
+                      highlights={byPage.get(n) ?? NONE}
+                      flashing={flash}
+                      current={current}
+                      found={found?.boxes(n) ?? null}
+                      at={found?.at?.page === n ? found.at.index : null}
+                      far={far}
+                      onPage={onPage}
+                      onDest={onDest}
+                    />
+                  ))}
+                  {clipping && <ClipTool doc={doc} path={path} scale={scale} transformOf={transformOf} onStop={() => setClipping(false)} />}
+                </div>
+              )}
             </div>
+            {words.byKeys && (
+              <p className="kasten-reader-hint">
+                Arrows move, with Shift they select more, 1 to 5 highlight, Esc stops
+              </p>
+            )}
+            {jumps.offer !== null && !words.byKeys && (
+              <button type="button" className="kasten-reader-back" title="Back to where you were (Alt+←)" onClick={jumps.back}>
+                <Icon name="back" className="size-4" />
+                Back to page {jumps.offer}
+              </button>
+            )}
+            {words.passage && scroller.current && <SelectionBar anchor={words.passage.anchor} bounds={scroller.current} onPick={words.highlight} onClose={drop} />}
+            {clicked && scroller.current && (
+              <HighlightPop key={clicked.id} target={{ kind: "pdf", source: path, highlight: clicked }} anchor={opened.anchor} bounds={scroller.current} onClose={() => setOpened((now) => (now === opened ? null : now))} />
+            )}
+          </div>
+          {listOpen && (
+            <HighlightList
+              source={path}
+              highlights={highlights}
+              current={current}
+              onPick={(h) => {
+                leave();
+                pending.current = { source: path, highlight: partsOf(highlights, h.id)[0]?.id ?? h.id };
+                show();
+              }}
+            />
           )}
         </div>
-        {listOpen && (
-          <HighlightList
-            source={path}
-            highlights={highlights}
-            onPick={(h) => {
-              pending.current = { source: path, highlight: h.id };
-              show();
-            }}
-          />
-        )}
       </div>
-    </div>
+    </ViewFrame>
   );
 }

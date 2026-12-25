@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 /// Why nothing goes to a backup that only the vault's settings name.
-pub(crate) const NOT_CONFIRMED: &str = "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup.";
+pub(crate) const NOT_CONFIRMED: &str = "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup and sync.";
 
 /// The answer to "Back up now": done, nothing to do, or the reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -50,7 +50,8 @@ describe("a project's calendar of pages", () => {
 describe("the list of pages inside a page", () => {
   it("keeps its sort with the project", async () => {
     render(<ViewInPage find={project} name="Pages" />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Sort .* ascending$/ }, { timeout: 20_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort by Updated, descending" }, { timeout: 20_000 }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Ascending" }));
     await act(async () => {});
     await waitFor(() => expect(viewNamed(readOverview(project().props), "Pages")!.sort).toEqual([{ key: "updated", dir: "asc" }]));
   });

@@ -26,6 +26,7 @@ import { engineAdvice } from "./fixable";
 import { insertCitation } from "./insert-citation";
 import { type Side, useNarrow, useSide } from "./narrow";
 import { Outline } from "./Outline";
+import { PackDialog } from "./pack/PackDialog";
 import { USUAL_PREVIEW, USUAL_TREE, useLatexPrefs } from "./prefs";
 import { PreviewPane, type PreviewHandle } from "./PreviewPane";
 import { Session } from "./session";
@@ -140,6 +141,8 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
     }
   };
 
+  const [handingIn, setHandingIn] = useState(false);
+
   const syncToPdf = async () => {
     const at = session.snapshot().open;
     if (at && editor.current) await assist.toPdf(at, editor.current.caretLine());
@@ -183,6 +186,7 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
       build: () => void session.buildNow(),
       stop: () => session.cancel(),
       exportPdf: () => void latest.current.exportPdf(),
+      handIn: () => setHandingIn(true),
       syncToPdf: () => void latest.current.syncToPdf(),
       toggleAuto: () => latest.current.toggleAuto(),
       toggleFiles: () => latest.current.toggleFiles(),
@@ -227,12 +231,26 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
         onBuild={() => void session.buildNow()}
         onStop={() => session.cancel()}
         onExport={() => void exportPdf()}
+        onPack={() => setHandingIn(true)}
         onSync={() => void syncToPdf()}
         onCite={cite}
         onAsk={askAi}
         side={narrow ? shown : null}
         onSide={bring}
       />
+      {handingIn && (
+        <PackDialog
+          doc={doc}
+          backend={backend}
+          saved={() => session.saveAll()}
+          onGo={(at, line) => void assist.goTo(`${doc.folder}/${at}`, line)}
+          onDone={(path) => {
+            setHandingIn(false);
+            say(`Saved ${path}`);
+          }}
+          onClose={() => setHandingIn(false)}
+        />
+      )}
       <Banners snap={snap} onKeepMine={() => void session.keepMine()} onUseDisk={() => session.useDisk()} onRetry={() => void session.saveAll()} />
       <div className="latex-body" data-shown={narrow ? shown : undefined}>
         {filesShown && (

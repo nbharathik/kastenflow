@@ -213,6 +213,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const diagram = /\.drawio(\.svg)?$/.test(item.original);
   const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
+  const pdf = /\.pdf$/i.test(item.original);
   const read = async () => {
     if (text !== null) return setText(null);
     const client = useWorkspace.getState().client;
@@ -248,6 +249,11 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {animation && (
               <span aria-label="Animation" className="mr-1.5">
                 <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
+            {pdf && (
+              <span aria-label="PDF" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("highlight")} />
               </span>
             )}
             {collection && (

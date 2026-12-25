@@ -121,7 +121,7 @@ function LinkForm({ onDone }: { onDone: (url: string | null) => void }) {
         onKeyDown={(e) => e.key === "Escape" && onDone(null)}
         placeholder="https://"
         aria-label="Web address"
-        className="h-8 w-64 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent/60"
+        className="h-8 w-64 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
       />
       <button type="submit" className="h-8 rounded-md bg-accent px-3 text-13 font-medium text-on-accent disabled:opacity-40" disabled={!url.trim()}>
         Add

@@ -8,8 +8,10 @@ mod aside;
 mod auth;
 mod bundle;
 mod changes;
+mod copying;
 mod fetch;
 mod folder;
+mod guarding;
 mod held;
 mod locks;
 mod log;
@@ -22,8 +24,11 @@ mod push;
 mod remote;
 mod renew;
 mod restage;
+mod shelter;
+mod span;
 mod start;
 mod trail;
+mod twice;
 mod untrash;
 mod waiting;
 mod worktree;
@@ -41,6 +46,7 @@ pub use adding::LeftOut;
 pub use auth::{GitToken, SignIn, choose, https_origin, redact, redacted};
 pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_bundle};
 pub use changes::FileChange;
+pub(crate) use copying::is_copy;
 pub use fetch::clone_backup;
 pub(crate) use folder::local_only;
 use folder::{exclude_local, has_git_folder, stays_inside};
@@ -50,11 +56,14 @@ pub use log::CommitInfo;
 pub(crate) use mend::{Found, find};
 pub use named::{LABEL_MAX, clean_label};
 pub use packing::Packed;
+pub(crate) use plain::unreachable;
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{fetch_whole, put_in_place, start_again};
+pub(crate) use shelter::{bring_back, is_gone};
+pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 
@@ -187,6 +196,7 @@ impl History {
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
         self.clear_stale_locks();
+        self.guard_mend()?;
         let _writing = Writing::start(&self.root);
         let asked = paths;
         // Files too big for GitHub stay out; the list of them goes in.
@@ -234,6 +244,7 @@ impl History {
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
         self.clear_stale_locks();
+        self.guard_mend()?;
         let _writing = Writing::start(&self.root);
         self.write_commit(message, actor, op, trailers, true)
     }
@@ -274,6 +285,7 @@ impl History {
             &tree,
             &parents,
         )?;
+        Self::guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
         Ok(Some(id.to_string()))
     }
 
@@ -336,8 +348,8 @@ fn signature(repo: &Repository, actor: &Actor) -> Result<Signature<'static>> {
     })
 }
 
-/// The commit message: agent commits carry their session and op as
-/// trailers, accepted proposals who approved them, and undo commits what
+/// The commit message: agent commits carry the agent's name, their session
+/// and op as trailers, accepted proposals who approved them, and undo commits what
 /// they undo.
 fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]) -> String {
     // One line, whatever a title or path in it holds, so nothing in it can
@@ -349,13 +361,19 @@ fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]
         .collect();
     let mut trailers: Vec<(&str, String)> = match actor {
         Actor::Human => vec![],
-        Actor::Agent { session, .. } => {
+        Actor::Agent { client, session } => {
             vec![
+                ("Kasten-Agent", client.clone()),
                 ("Kasten-Session", session.clone()),
                 ("Kasten-Op", op.to_owned()),
             ]
         }
-        Actor::Approved { session, by, .. } => vec![
+        Actor::Approved {
+            client,
+            session,
+            by,
+        } => vec![
+            ("Kasten-Agent", client.clone()),
             ("Kasten-Session", session.clone()),
             ("Kasten-Op", op.to_owned()),
             ("Approved-by", by.clone()),

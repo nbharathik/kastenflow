@@ -293,6 +293,14 @@ pub enum BridgeEvent {
         theme: SmartTheme,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         view: Option<String>,
+        /// The page's settings by key, each with the value that holds; left
+        /// out for a page that declares none.
+        #[serde(default, skip_serializing_if = "Map::is_empty")]
+        settings: Map<String, Value>,
+    },
+    /// A person changed a setting: all of them, as they are now.
+    Settings {
+        settings: Map<String, Value>,
     },
     /// A watched query ran again.
     Watch {

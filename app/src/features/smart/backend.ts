@@ -5,9 +5,10 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import { BRIDGE_ERROR_CODES, bridgeError, type BridgeError, type ErrorLog, type ErrorReport } from "../../lib/vault/smart-types";
+import { BRIDGE_ERROR_CODES, bridgeError, type BridgeError, type ErrorLog, type ErrorReport, type PageSetting, type SettingValue } from "../../lib/vault/smart-types";
 import type { CommitInfo } from "../../lib/vault/types";
 import type { VaultCall } from "./schema";
+import { sharedReads } from "./shared-reads";
 
 /** What a project says about smart pages: follow the vault, or its own on or off. */
 export type ProjectSmart = "vault" | "on" | "off";
@@ -26,6 +27,8 @@ export interface PageInfo {
   webImages: boolean;
   /** The named views the manifest offers (`![[Page#name]]`), and the file each is drawn from when it is not the main page. */
   views: { name: string; title: string | null; entry: string | null }[];
+  /** What a person may change without the code, with the values that hold. */
+  settings?: PageSetting[];
 }
 
 /** Who made a smart page, and whether it waits for a person's "Allow to run". */
@@ -40,6 +43,14 @@ export interface Trust {
   vaultBlocked?: boolean;
   needsAllow: boolean;
   allowed: boolean;
+  /** It was allowed, and its code is not what was allowed any more. */
+  changed?: boolean;
+  /** This code began to start in an earlier run of the app and never finished, so it is held back until a person says so. */
+  unfinished?: boolean;
+  /** A stamp of the page's code as it is now: a page that is open loads again when it differs. Empty when the folder could not be read. */
+  code?: string;
+  /** The same with the page's settings in it: what "Allow to run" is given for. */
+  stamp?: string;
 }
 
 /** What putting the code back as an earlier version changed (paths in the vault). */
@@ -55,6 +66,14 @@ export interface SmartBackend {
   openFrame(page: string): Promise<string>;
   /** Ends a frame: nothing is served for its secret any more and its calls are refused. */
   closeFrame(frame: string): Promise<void>;
+  /** The frame's document has loaded, so its code returned: nothing of this start is left unfinished. */
+  frameLoaded?(page: string, frame: string): Promise<void>;
+  /** A person's "Try again" for a page that is held back because it did not finish starting. */
+  runAgain?(page: string): Promise<void>;
+  /** Keeps a person's value for one of the page's settings; null puts it back to its default. */
+  setSetting?(page: string, key: string, value: SettingValue | null): Promise<unknown>;
+  /** The address of a frame, where it is not the app's own (`frameUrl`): the design page has no app behind it. */
+  address?(frame: string, pageId: string, entry: string): string;
   /** One call that reads or changes the vault, for the page at `page`, made by the frame with the secret `frame`. Resolves the answer; rejects with a `BridgeError`. */
   call(page: string, call: VaultCall, frame: string): Promise<unknown>;
   /** Keeps an error the kit caught; gives the log as it is now. */
@@ -66,8 +85,8 @@ export interface SmartBackend {
   setWebImages(page: string, allow: boolean): Promise<void>;
   /** Who made the page and whether a person has to allow it to run. */
   trust(page: string): Promise<Trust>;
-  /** A person's "Allow to run" for the page. */
-  allowRun(page: string): Promise<void>;
+  /** A person's "Allow to run" for the page. `stamp` is the one `trust` gave with the question: code that changed since is not allowed by it. */
+  allowRun(page: string, stamp?: string): Promise<void>;
   /** Whether smart pages run for the page at `page` (its project's choice, else the vault's plugin); with no page, the vault's plugin. Off until a person turns the plugin on. */
   runEnabled(page?: string): Promise<boolean>;
   /** Turns the Smart pages plugin on or off for the vault; off ends the frames it is off for. */
@@ -95,14 +114,18 @@ export function asBridgeError(err: unknown, fallback: BridgeError["code"] = "ref
 export const tauriSmartBackend: SmartBackend = {
   openFrame: (page) => invoke<string>("smart_frame_open", { page }),
   closeFrame: (frame) => invoke<void>("smart_frame_close", { frame }),
-  call: (page, call, frame) => invoke("smart_call", { page, frame, call }),
+  frameLoaded: (page, frame) => invoke<void>("smart_frame_loaded", { page, frame }),
+  runAgain: (page) => invoke<void>("smart_run_again", { page }),
+  setSetting: (page, key, value) => invoke("smart_set_setting", { page, key, value }),
+  // Blocks that ask the same question of the same vault share one answer.
+  call: (page, call, frame) => sharedReads.ask(call, () => invoke("smart_call", { page, frame, call })),
   report: (page, report, frame) => invoke<ErrorLog>("smart_report", { page, frame, report }),
   errors: (page) => invoke<ErrorLog>("smart_errors", { page }),
   clearErrors: (page) => invoke<void>("smart_clear_errors", { page }),
   info: (path) => invoke<PageInfo>("smart_page_info", { path }),
   setWebImages: (page, allow) => invoke<void>("smart_set_web_images", { page, allow }),
   trust: (page) => invoke<Trust>("smart_trust", { page }),
-  allowRun: (page) => invoke<void>("smart_allow_run", { page }),
+  allowRun: (page, stamp) => invoke<void>("smart_allow_run", { page, stamp: stamp ?? null }),
   runEnabled: (page) => invoke<boolean>("smart_run_enabled", { page: page ?? null }),
   setRunEnabled: (on) => invoke<void>("smart_set_run_enabled", { on }),
   projectSettings: () => invoke<Record<string, "on" | "off">>("smart_project_settings"),

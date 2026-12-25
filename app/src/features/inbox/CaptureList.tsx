@@ -11,8 +11,10 @@ import { iconOf, titleOf } from "../workspace/names";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
+import { isFromPhone } from "./from-phone";
 import { PickedBar } from "./PickedBar";
 import { deferredUntil } from "./queue";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 
@@ -87,14 +89,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   };
 
   if (cards.length === 0) {
-    return (
-      <div className="mt-8 rounded-xl border border-line bg-canvas px-4 py-12 text-center shadow-card">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-          <Icon name="sparkle" className="size-6" />
-        </span>
-        <p className="mt-2 text-14 text-muted">Nothing waiting. Enjoy the quiet.</p>
-      </div>
-    );
+    return <EmptyState icon="inbox" title="Nothing waiting. Enjoy the quiet." />;
   }
   const shown = cards.slice(0, limit);
   return (
@@ -139,6 +134,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
   const active = open?.path === card.path;
   const title = titleOf(card);
   const long = card.words >= LONG_WORDS;
+  const phone = isFromPhone(card);
   // Put off to a later day: triage leaves it out until then.
   const until = deferredUntil(card);
   const putOff = until !== null && until > dayFrom(0) ? until : null;
@@ -157,10 +153,11 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
       <button type="button" data-capture={card.path} aria-keyshortcuts="X T B M P D" className="min-w-0 flex-1 rounded-sm text-left" onClick={(e) => openPath(card.path, howFrom(e))} {...openMenuHandlers(card.path)}>
         <span className="block text-14 font-medium leading-[22px] [overflow-wrap:anywhere]">{title}</span>
         {card.excerpt && <span className="mt-0.5 line-clamp-2 block text-13 leading-[20px] text-muted">{card.excerpt}</span>}
-        {(long || card.tags.length > 0 || putOff) && (
+        {(phone || long || card.tags.length > 0 || putOff) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-12 text-muted">
+            {phone && <span>From your phone</span>}
             {putOff && (
-              <span className="inline-flex items-center gap-1" title="Put off: triage brings it back that day">
+              <span className="inline-flex items-center gap-1" title="Put off: it comes back to be sorted that day">
                 <Icon name="clock" className="size-3" />
                 Back on {shortDay(putOff)}
               </span>
@@ -172,7 +169,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
               </span>
             )}
             {card.tags.map((tag) => (
-              <span key={tag} className="rounded bg-soft px-1.5 text-accent">
+              <span key={tag} className="rounded bg-soft px-1.5 text-ink">
                 #{tag}
               </span>
             ))}

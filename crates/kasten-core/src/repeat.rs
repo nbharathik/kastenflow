@@ -251,6 +251,37 @@ pub fn with_day(text: &str, day: &str) -> Option<String> {
     Some(format!("{}{new}{}", &text[..from], &text[to..]))
 }
 
+/// The to-do `text` without the day it names, and without the time after it.
+pub fn without_day(text: &str) -> String {
+    let Some(old) = due_date(text) else {
+        return text.to_owned();
+    };
+    let link = wiki_refs(text)
+        .into_iter()
+        .find(|r| r.target == old)
+        .and_then(|link| Some((text[..link.end].rfind("[[")?, link.end)));
+    let mark = |sign: &str| {
+        let at = text.find(&format!("{sign}{old}"))?;
+        Some((at, at + sign.len() + old.len()))
+    };
+    let Some((from, to)) = link
+        .or_else(|| mark("@"))
+        .or_else(|| mark("📅 "))
+        .or_else(|| mark("📅"))
+    else {
+        return text.to_owned();
+    };
+    let mut rest = &text[to..];
+    if !text[from..].starts_with('📅') && crate::dates::time_after(rest).is_some() {
+        rest = rest
+            .trim_start_matches([' ', '\t'])
+            .trim_start_matches(|c: char| c.is_ascii_digit() || c == ':');
+    }
+    format!("{}{rest}", text[..from].trim_end())
+        .trim()
+        .to_owned()
+}
+
 /// The to-do `text`, "every month" or "every year" on its own day, with the
 /// day of the month it is on written out: "every month on the 31st".
 fn on_the(text: &str, day: i64) -> Option<String> {

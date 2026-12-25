@@ -6,9 +6,9 @@ import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "
 
 import { useBrowserOn } from "../../features/browser/prefs";
 import { howFrom, useWorkspace } from "../../features/workspace/store";
+import { keyTitle } from "../../features/shortcuts/store";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
-import { keyHint, withKey } from "../../features/shortcuts/store";
 import { Icon } from "../../ui/Icon";
 import { sidebarNav, type NavItem } from "../nav";
 import { useNavPins } from "../nav-pins";
@@ -39,7 +39,7 @@ function ViewRow({ item, count = 0, pinned, stop, onMenu }: RowProps) {
       tabIndex={stop ? 0 : -1}
       aria-current={active ? "page" : undefined}
       aria-description={count > 0 ? countWords(item.id, count) : undefined}
-      title={withKey(item.label, keyHint(item.id) ?? "")}
+      title={keyTitle(item.label, item.id)}
       data-nav-main=""
       data-view={item.id}
       data-pinned={pinned ? "" : undefined}

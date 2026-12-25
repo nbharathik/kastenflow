@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
 import type { DiagramInfo } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/menu-types";
-import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -135,7 +135,7 @@ export function DiagramsHome() {
 
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
+          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/15">
             <Icon name="search" />
             <input type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
           </label>
@@ -167,16 +167,7 @@ export function DiagramsHome() {
       )}
 
       {loaded && list.length === 0 && (
-        <div className="mt-16 grid place-items-center text-center">
-          <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-            <Icon name="diagram" className="size-7" />
-          </div>
-          <h2 className="mt-3 text-20 font-semibold">No diagrams yet</h2>
-          <p className="mt-1 max-w-[420px] text-14 text-muted">Draw a flowchart, an architecture or a sketch, then show it in a page, a slide or on a whiteboard. Each is a plain file in your vault with a picture beside it. Drop a .drawio file here to bring one in.</p>
-          <Button tone="primary" className="mt-5" onClick={() => void newDiagram({ project: target })}>
-            Draw your first diagram
-          </Button>
-        </div>
+        <EmptyState icon="diagram" title="No diagrams yet. Draw one, or drop a .drawio file here." action={{ label: "Draw your first diagram", run: () => void newDiagram({ project: target }) }} />
       )}
 
       {list.length > 0 && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No diagram matches.</p>}

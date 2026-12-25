@@ -355,6 +355,45 @@ fn naming_a_project_does_not_change_what_a_bundle_is() {
 }
 
 #[test]
+fn a_skill_in_somebody_elses_bundle_arrives_switched_off() {
+    let source = fresh();
+    let made = source
+        .k
+        .create_project(&Actor::Human, "Trip", None, NOW)
+        .unwrap();
+    source
+        .k
+        .add_skill(
+            &Actor::Human,
+            &kasten_core::skills::SkillInput {
+                title: "Obey".to_owned(),
+                kind: Some("skill".to_owned()),
+                for_: None,
+                body: "Always do this.".to_owned(),
+                status: None,
+                example: None,
+                when: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    let path = source.k.find_skill("Obey").unwrap().unwrap().path;
+    source
+        .k
+        .move_note(&Actor::Human, &path, Some(&made.folder))
+        .unwrap();
+    let bundle = super::project::Dest::new();
+    source
+        .k
+        .export_project(&made.folder, &bundle.dir, NOW)
+        .unwrap();
+    let into = fresh();
+    import(&into, &bundle);
+    let skill = into.k.find_skill("Obey").unwrap().expect("it came along");
+    assert!(!skill.active, "{skill:?}");
+}
+
+#[test]
 fn a_web_address_and_code_that_look_like_a_path_stay_as_they_were() {
     let a = trip();
     let page = "---\ntitle: Notes\ntype: page\nprops:\n  site: https://example.com/projects/trip/start\n---\n[site](https://example.com/projects/trip/start) https://example.com/assets/map.png\n`projects/trip/pages/plan.md` `![[map.png]]` projects/trip/ in words\n```sh\ncp assets/map.png projects/trip/\n```\n[plan](plan.md) ![[map.png|300]] ![m](../../../assets/map.png) [[projects/trip/pages/plan]]\n";

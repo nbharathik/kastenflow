@@ -41,7 +41,7 @@ describe("the sheet of all keys", () => {
     expect(spotOf({ view: "tasks" }, document.querySelector("button"))).toBe("chat");
     expect(spotOf({ view: "calendar" })).toBe("calendar");
     expect(spotOf({ view: "inbox", path: "triage" })).toBe("triage");
-    expect(found("G T")).toContain("Tasks");
+    expect(found("G then T")).toContain("Go to Tasks");
   });
 
   it("is searched by key, by words and by place", () => {
@@ -62,5 +62,11 @@ describe("the sheet of all keys", () => {
     expect(textUseOf("Mod+U")).toBe("Bold, italic, underline");
     expect(textUseOf("Mod+Alt+2")).toBe("Headings");
     expect(textUseOf("Mod+J")).toBeNull();
+  });
+
+  it("puts the board's keys first for a board shown inside a page", () => {
+    const groups = sheetGroups({ view: "page", path: "a.md" }, { keymap: {}, overrides: {}, letters: true, deck: [], here: "board" });
+    expect(groups[0]).toMatchObject({ spot: "board", here: true });
+    expect(groups.filter((group) => group.here)).toHaveLength(1);
   });
 });

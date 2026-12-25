@@ -1,0 +1,14 @@
+version: 1
+title: Countdown
+kit: "1"
+queries:
+  days:
+    tag: countdown
+size:
+  height: 260
+settings:
+  - { key: title, label: Title, type: text, default: Countdown }
+  - { key: tag, label: Notes tagged, type: tag, default: countdown }
+  - { key: date, label: "Count to this day (needs no note)", type: date }
+  - { key: past, label: Show days gone by, type: toggle, default: false }
+  - { key: color, label: Colour, type: color, default: accent }

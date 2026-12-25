@@ -22,7 +22,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { ActionsContext, type Adding, type CalendarActions, type Dragged } from "./actions";
 import { addOnDay } from "./add";
 import { AgendaList } from "./AgendaList";
-import { addDays, byDay, dateItems, dateRanges, itemsBy, type DateItem } from "./dates";
+import { addDays, byDay, dateItems, dateRanges, daysIn, itemsBy, type DateItem } from "./dates";
 import { canSubscribe } from "./external/api";
 import { EventPopoverProvider } from "./external/EventPopoverProvider";
 import { partsByDay } from "./external/external";
@@ -30,10 +30,10 @@ import { HourWeek } from "./external/HourWeek";
 import { useHoursPref } from "./external/hours-pref";
 import { makeEventNote } from "./external/meeting-note";
 import { STALE_MINUTES, useExternalEvents, useFeeds } from "./external/store";
-import { EmptyState, Header } from "./Header";
+import { AwayLine, EmptyState, Header } from "./Header";
 import { calendarKey, clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
 import { MonthGrid } from "./MonthGrid";
-import { nearestDay } from "./nearest";
+import { daysOf, elsewhere, elsewhereLabel, openingDay } from "./opening";
 import { rangeId, rangesBetween, type DateRange } from "./ranges";
 import { useDatedTasks, useDayMentions, useJournalPages, useMadeByDay, useSchemas, useTagColors } from "./use-data";
 import { useDrag, type Carried } from "./use-drag";
@@ -44,6 +44,7 @@ const MODE_KEY = "kasten.calendar";
 const NO_TASKS: TaskRow[] = [];
 const NO_ITEMS: DateItem[] = [];
 const NO_RANGES: DateRange[] = [];
+const NO_NOTES: NoteMeta[] = [];
 const NO_JOURNALS = new Map<string, never>();
 const SCOPED_SHOW = { ...CALENDAR_SHOW, journal: false, tasks: false, mentions: false, made: false };
 
@@ -52,15 +53,16 @@ const SCOPED_SHOW = { ...CALENDAR_SHOW, journal: false, tasks: false, mentions: 
 export interface CalendarScope {
   tag: string;
   date?: string;
+  /** Its pages are not one tag's: only `date` says which of their properties is a day. */
+  own?: boolean;
+  /** Makes the page a day's "+" adds, with these property values. */
+  add?(title: string, props: Record<string, unknown>): Promise<NoteMeta | null>;
   /** The notes its view shows, its filters applied; else every note
    * carrying the tag. */
   notes?: readonly NoteMeta[];
   /** What its view's filters ask of a new note. */
   fill?: Record<string, unknown>;
-  /** Notes that share no tag, such as a project's pages: `tag` only names the place. What one is called ("page"), and how one is made. */
-  noun?: string;
-  add?(title: string, props: Record<string, unknown>): Promise<NoteMeta | null>;
-  /** The properties that are dates here though no tag says so. */
+  /** The properties that are days here though no tag says so, beside the usual ones. */
   dates?: readonly string[];
 }
 
@@ -117,6 +119,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   // A tag database's calendar has no agenda of its own.
   const mode: Mode = scope && chosenMode === "agenda" ? "month" : chosenMode;
   const [anchor, setAnchor] = usePlaceState(`calendar day ${scope?.tag ?? ""}`, today);
+  // A tag database's calendar begins where its pages are; from then on the period is the person's.
+  const [opened, setOpened] = usePlaceState(`calendar opened ${scope?.tag ?? ""}`, false);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -129,14 +133,17 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     const found = schemas ? dateItems(notes, schemas) : NO_ITEMS;
     return scopeDates?.length ? itemsBy(notes, scopeDates, found, allRanges) : found;
   }, [notes, schemas, scopeDates, allRanges]);
+  const own = scope?.own === true;
   const items = useMemo(() => {
+    if (own && scopeDate) return daysIn(notes, scopeDate);
     const found = show.dated ? allItems : NO_ITEMS;
     return scopeDate ? found.filter((item) => item.key === scopeDate) : found;
-  }, [allItems, scopeDate, show.dated]);
+  }, [allItems, scopeDate, show.dated, own, notes]);
   const ranges = useMemo(() => {
+    if (own && scopeDate) return NO_RANGES;
     const found = show.dated ? allRanges : NO_RANGES;
     return scopeDate ? found.filter((range) => range.startKey === scopeDate || range.endKey === scopeDate) : found;
-  }, [allRanges, scopeDate, show.dated]);
+  }, [allRanges, scopeDate, show.dated, own]);
   const shown = useMemo(() => withMoves(items, moves.pending), [items, moves.pending]);
   const shownRanges = useMemo(() => withRangeMoves(ranges, moves.pending), [ranges, moves.pending]);
   const itemsByDay = useMemo(() => byDay(shown), [shown]);
@@ -152,16 +159,23 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const externalEvents = useExternalEvents(first, last, !scopeTag);
   const events = useMemo(() => partsByDay(externalEvents, first, last), [externalEvents, first, last]);
   const [hours, toggleHours] = useHoursPref();
-  const count = useMemo(() => {
-    const paths = new Set<string>();
-    for (const item of items) paths.add(item.path);
-    for (const range of ranges) paths.add(range.path);
-    return paths.size;
-  }, [items, ranges]);
+  const dated = useMemo(() => new Set([...items, ...ranges].map(({ path }) => path)), [items, ranges]);
+  const count = dated.size;
+  const undated = useMemo(() => (scopeTag && schemas ? notes.filter((n) => !dated.has(n.path)) : NO_NOTES), [scopeTag, schemas, notes, dated]);
   const loading = schemas === null || tasks === null;
   // Nothing on any day, whatever Show hides: the empty state explains.
   const anyDated = allItems.length > 0 || allRanges.length > 0;
   const empty = !loading && (scopeTag ? items.length === 0 && ranges.length === 0 : !anyDated && (allTasks?.length ?? 0) === 0 && allJournals.size === 0 && externalEvents.length === 0);
+
+  // Before the first paint with its pages: no other month shows first.
+  const spots = useMemo(() => (scopeTag ? daysOf(items, ranges) : []), [scopeTag, items, ranges]);
+  useLayoutEffect(() => {
+    if (!scopeTag || schemas === null || opened) return;
+    setOpened(true);
+    setAnchor(openingDay(spots, today));
+  }, [scopeTag, schemas, opened, spots, today, setOpened, setAnchor]);
+  const month = anchor.slice(0, 7);
+  const away = useMemo(() => (mode === "month" ? elsewhere(spots, `${month}-01`, `${month}-31`) : elsewhere(spots, first, last)), [spots, mode, month, first, last]);
 
   // Opening the Calendar looks at the subscribed calendars not asked for lately.
   useEffect(() => {
@@ -174,21 +188,9 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
 
-  // A tag database's calendar opens where its notes are: on the nearest month with a date, not on an empty one.
-  const settled = useRef(!scopeTag || anchor !== today);
-  useLayoutEffect(() => {
-    if (settled.current || loading) return;
-    const day = nearestDay(items, ranges, today);
-    if (!day) return;
-    settled.current = true;
-    const inSight = mode === "month" ? day.slice(0, 7) === today.slice(0, 7) : days.some((week) => week.includes(day));
-    if (!inSight) setAnchor(day);
-  }, [loading, items, ranges, today, mode, days, setAnchor]);
-
   // Going to another period or view; a field or popover left open belongs to the old one.
   const nav = useMemo(() => {
     const show = (next: string | ((current: string) => string)) => {
-      settled.current = true;
       setAnchor(next);
       setAdding(null);
       setExpanded(null);
@@ -324,17 +326,16 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     expanded,
     dragging: drag.dragging,
     pinned,
-    // What its notes are called: "#book", or "page".
-    scopeTag: scope ? (scope.noun ?? `#${scope.tag}`) : null,
+    scopeTag: scopeTag ?? null,
   };
   return (
     <ActionsContext.Provider value={actions}>
       <EventPopoverProvider>
         <div ref={root} className={`kasten-cal${scope ? " is-embedded" : ""}`} aria-busy={loading} data-dragging={drag.dragging ? "" : undefined}>
-          <Header title={periodTitle(anchor, mode, weekStart)} count={count} mode={mode} scoped={Boolean(scope)} hours={hours} onHours={toggleHours} onMode={nav.setMode} onStep={nav.turn} onToday={() => nav.show(dayFrom(0))} />
-          {empty && (
+          <Header title={periodTitle(anchor, mode, weekStart)} count={count} undated={undated} mode={mode} scoped={Boolean(scope)} hours={hours} onHours={toggleHours} onMode={nav.setMode} onStep={nav.turn} onToday={() => nav.show(dayFrom(0))} />
+          {scope && !loading && (empty ? <p className="kasten-cal-quiet">No page has a {scopeDate ? `“${scopeDate}”` : "date"} yet. Double-click a day to add one.</p> : away && <AwayLine label={elsewhereLabel(away)} onGo={() => nav.show(away.day)} />)}
+          {empty && !scope && (
             <EmptyState
-              scope={scope}
               onAdd={() => {
                 setAnchor(today);
                 setAdding({ day: today, kind: "task" });

@@ -1,7 +1,7 @@
-// A column's menu (sort, move, hide) and the "+" menu that shows hidden
-// properties again. Every choice is saved with the view in the tag's YAML.
+// A column's menu (sort, move, hide) and the "+" menu that adds a property or
+// shows a hidden one again. Every choice is saved with the view.
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import type { TagSchema, TagView } from "../../../../lib/vault/types";
 import { hiddenColumns, hideColumn, moveColumn, showColumn, sortColumn, sortOf, type Column } from "./columns";
@@ -10,9 +10,10 @@ import { own } from "./format";
 import { calcOf, defaultCalc, kindOf, withCalc } from "./calc";
 import { groupChoices, withGroup } from "./group";
 import { Glyph, TitleMark } from "./icons";
-import { NewProperty } from "./NewProperty";
+import { NewProperty, TYPES } from "./NewProperty";
 import { hasOptions } from "./option-edit";
 import { OptionsEditor } from "./OptionsEditor";
+import { SchemaToolsContext } from "./schema-tools";
 
 const TYPE_NAMES: Record<string, string> = {
   title: "Title",
@@ -52,15 +53,22 @@ export function useMenuKeys(onClose: () => void) {
 interface ItemProps {
   icon: string;
   label: string;
+  /** The key that does the same. */
+  hint?: string;
   disabled?: boolean;
   onSelect(): void;
 }
 
-export function Item({ icon, label, disabled, onSelect }: ItemProps) {
+export function Item({ icon, label, hint, disabled, onSelect }: ItemProps) {
   return (
     <button type="button" role="menuitem" className="kasten-table-menu-item" disabled={disabled} onClick={onSelect}>
       <Glyph name={icon} />
       <span>{label}</span>
+      {hint && (
+        <span aria-hidden="true" className="kasten-table-menu-type">
+          {hint}
+        </span>
+      )}
     </button>
   );
 }
@@ -105,8 +113,8 @@ export function ColumnMenu({ anchor, column, index, count, view, schema, change,
         {column.kind !== "title" && (
           <>
             <hr className="kasten-table-menu-line" />
-            <Item icon="left" label="Move left" disabled={index <= 1} onSelect={() => act(moveColumn(view, schema, column.key, -1))} />
-            <Item icon="right" label="Move right" disabled={index >= count - 1} onSelect={() => act(moveColumn(view, schema, column.key, 1))} />
+            <Item icon="left" label="Move left" hint="Alt+←" disabled={index <= 1} onSelect={() => act(moveColumn(view, schema, column.key, -1))} />
+            <Item icon="right" label="Move right" hint="Alt+→" disabled={index >= count - 1} onSelect={() => act(moveColumn(view, schema, column.key, 1))} />
             <Item icon="hide" label="Hide in this view" onSelect={() => act(hideColumn(view, schema, column.key))} />
           </>
         )}
@@ -121,7 +129,7 @@ interface AddColumnProps {
   change(next: TagView): void;
 }
 
-/** "+" at the end of the header: the properties this view hides, to show again. */
+/** "+" at the end of the header: a new property by its type, and below that the ones this view hides. */
 export function AddColumn({ view, schema, change }: AddColumnProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -135,8 +143,8 @@ export function AddColumn({ view, schema, change }: AddColumnProps) {
         ref={button}
         type="button"
         className="kasten-table-add-col"
-        aria-label="Show a property"
-        title="Show a property"
+        aria-label="Add a property"
+        title="Add a property"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -150,36 +158,45 @@ export function AddColumn({ view, schema, change }: AddColumnProps) {
 
 function AddColumnMenu({ anchor, view, schema, change, onClose }: AddColumnProps & { anchor: RefObject<HTMLElement | null>; onClose(refocus: boolean): void }) {
   const { menu, onKeyDown } = useMenuKeys(() => onClose(true));
+  const { save } = useContext(SchemaToolsContext);
   const hidden = hiddenColumns(view, schema);
-  const props = hidden.filter((c) => c.kind === "prop");
-  const fields = hidden.filter((c) => c.kind === "builtin");
-  const [making, setMaking] = useState(false);
-  const show = (column: Column) => {
-    onClose(true);
-    change(showColumn(view, schema, column.key));
-  };
-  if (making && schema) return <NewProperty anchor={anchor} view={view} schema={schema} change={change} onClose={onClose} />;
-  return (
-    <Floating anchor={anchor} role="menu" label="Show a property" onClose={() => onClose(false)} minWidth={230}>
-      <div ref={menu} className="kasten-table-menu" onKeyDown={onKeyDown}>
-        {schema && (
-          <>
-            <Item icon="plus" label="New property…" onSelect={() => setMaking(true)} />
-            <hr className="kasten-table-menu-line" />
-          </>
-        )}
-        <div className="kasten-table-menu-label">{props.length > 0 ? "Hidden properties" : schema?.properties.length ? "Every property is shown" : "No hidden properties"}</div>
-        {props.map((column) => (
-          <Item key={column.key} icon={column.type} label={column.label} onSelect={() => show(column)} />
+  const [making, setMaking] = useState<string | null>(null);
+  if (making && save) return <NewProperty anchor={anchor} view={view} schema={schema} type={making} save={save} change={change} onClose={onClose} />;
+  const group = (label: string, columns: Column[]) =>
+    columns.length > 0 && (
+      <>
+        <div className="kasten-table-menu-label">{label}</div>
+        {columns.map((column) => (
+          <Item
+            key={column.key}
+            icon={column.type}
+            label={column.label}
+            onSelect={() => {
+              onClose(true);
+              change(showColumn(view, schema, column.key));
+            }}
+          />
         ))}
-        {fields.length > 0 && (
+      </>
+    );
+  return (
+    <Floating anchor={anchor} role="menu" label="Add a property" onClose={() => onClose(false)} minWidth={230}>
+      <div ref={menu} className="kasten-table-menu" onKeyDown={onKeyDown}>
+        {save && (
           <>
-            <hr className="kasten-table-menu-line" />
-            <div className="kasten-table-menu-label">Note fields</div>
-            {fields.map((column) => (
-              <Item key={column.key} icon={column.type} label={column.label} onSelect={() => show(column)} />
+            <div className="kasten-table-menu-label">New property</div>
+            {TYPES.map(([type, label]) => (
+              <Item key={type} icon={type} label={label} onSelect={() => setMaking(type)} />
             ))}
           </>
+        )}
+        {group(
+          "Hidden in this view",
+          hidden.filter((c) => c.kind === "prop"),
+        )}
+        {group(
+          "Every page has",
+          hidden.filter((c) => c.kind === "builtin"),
         )}
       </div>
     </Floating>

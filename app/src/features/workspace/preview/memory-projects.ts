@@ -30,8 +30,8 @@ export class MemoryProjects extends MemoryAnimations {
 
   /** A fingerprint of each kind of file the preview holds; a class that keeps another kind adds its own. */
   protected revisionSigns(): Signs {
-    const { files, boards, decks, diagrams, drawings, tags, sidecars } = this.data;
-    return { notes: sign(files), boards: sign(boards), decks: sign({ ...decks, ...diagrams, ...drawings }), tags: sign(tags), annotations: sign(sidecars) };
+    const { files, boards, decks, diagrams, drawings, tags, sidecars, maths } = this.data;
+    return { notes: sign(files), boards: sign(boards), decks: sign({ ...decks, ...diagrams, ...drawings }), tags: sign(tags), annotations: sign(sidecars), references: sign(maths ? { maths } : {}) };
   }
 
   private revisions(known = true): Revisions {

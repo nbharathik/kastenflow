@@ -265,15 +265,12 @@ describe("Present and the assistant", () => {
 });
 
 describe("Export", () => {
-  it("lists the files a deck can be saved as, and the printer", async () => {
+  it("opens the dialog that shows what the file will hold", async () => {
     const { ui } = await setup();
-    const exportAs = vi.fn();
-    ui.actions = { exportAs, print: () => {} };
+    ui.actions = { exportAs: () => {}, print: () => {} };
     await act(async () => {});
     click(button("Export"));
-    expect(screen.getByRole("menuitem", { name: /^Print/ })).toBeTruthy();
-    click(screen.getByRole("menuitem", { name: /Markdown/ }));
-    expect(exportAs.mock.lastCall?.[0]).toBe("markdown");
+    expect(ui.state.dialog).toBe("export");
   });
 });
 

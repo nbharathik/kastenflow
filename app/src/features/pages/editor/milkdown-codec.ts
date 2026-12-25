@@ -13,6 +13,7 @@ import { isList } from "./clipboard/fit";
 import { columnsEnabled, findColumns } from "./columns/remark";
 import { hasItems, hasLinesOnly, sameBlocks, spacedOut, withoutBlankLines } from "./content";
 import { knownText, withKnownTexts } from "./columns/known-text";
+import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
 
@@ -26,6 +27,8 @@ export function topLevel(doc: Node): Node[] {
 const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
 /** Blocks that an empty line ends. Quotes with a list in them, code and HTML can go on after it, and a list with another list. */
 const ENDED = new Set(["paragraph", "heading", "table"]);
+/** In the measure of the document, about a character each. */
+const LONG_NODE = 4_000;
 
 /** A block's place in the text, and which of the tree's children it is. */
 interface Span extends BlockRange {
@@ -33,7 +36,7 @@ interface Span extends BlockRange {
   to: number;
 }
 
-function rangesOf(children: MdNode[]): Span[] {
+function rangesOf(children: MdNode[], markdown: string): Span[] {
   const offsets = (child: MdNode) => {
     const start = child.position?.start.offset;
     const end = child.position?.end.offset;
@@ -44,10 +47,12 @@ function rangesOf(children: MdNode[]): Span[] {
   const toggles = new Map(findToggles(children, htmlBlockValue).map((t) => [t.start, t.end]));
   // So is a columns block, markers and all (unless a column's own blocks are being read).
   const columns = new Map((columnsEnabled() ? findColumns(children, htmlBlockValue) : []).map((c) => [c.start, c.end]));
+  // And a view of pages: its comments with the list between them.
+  const views = new Map(findPagesViews(children, markdown).map((v) => [v.start, v.end]));
   const ranges: Span[] = [];
   for (let i = 0; i < children.length; i++) {
     const child = children[i]!;
-    const last = columns.get(i) ?? toggles.get(i) ?? i;
+    const last = columns.get(i) ?? toggles.get(i) ?? views.get(i) ?? i;
     const context = child.type === "definition" || child.type === "footnoteDefinition";
     ranges.push({ start: offsets(child).start, end: offsets(children[last]!).end, context, from: i, to: last + 1 });
     i = last;
@@ -67,10 +72,10 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
   const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
 
   return {
-    blockRanges: (markdown) => rangesOf(treeOf(markdown)),
+    blockRanges: (markdown) => rangesOf(treeOf(markdown), markdown),
     read(markdown) {
       const children = treeOf(markdown);
-      const ranges = rangesOf(children);
+      const ranges = rangesOf(children, markdown);
       const context = ranges.filter((r) => r.context).flatMap((r) => children.slice(r.from, r.to));
       /** What the page shows for `blocks`: the editor's own steps and schema, over text taken apart already. */
       const shown = (blocks: MdNode[]): Node[] => {
@@ -103,6 +108,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     typeOf: (n) => n.type.name,
     isBlank: blank,
     ends: (n, next) => ENDED.has(n.type.name) || (isList(n) && next !== undefined && ENDED.has(next.type.name)),
+    long: (n) => n.nodeSize > LONG_NODE && ENDED.has(n.type.name),
     sure: (n) => n.type.name === "table" || (isList(n) && hasLinesOnly(n)),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // What stands in an item is written close together: should two blocks of it run together, all get an empty line between them.

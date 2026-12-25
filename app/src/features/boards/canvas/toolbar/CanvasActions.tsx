@@ -8,6 +8,7 @@ import { Icon } from "../../../../ui/Icon";
 import { openSettingsAt } from "../../../workspace/views/settings/jump";
 import { BrainstormForm } from "../../brainstorm/BrainstormForm";
 import { useBrainstorms } from "../../brainstorm/run";
+import { askBoardTitle } from "../../rename-request";
 import { useBoard } from "../context";
 import { copyOutline } from "../state/export";
 import { layout } from "../state/gestures";
@@ -68,6 +69,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
             <hr className="kasten-board-menu-divider" />
             <Item icon="search" label="Find on this board" hint="Ctrl+F" onClick={run(onFind)} />
             <Item icon="eye-off" label="Focus mode" hint="\" onClick={run(onFocus)} />
+            <Item icon="edit" label="Rename…" onClick={run(() => askBoardTitle(board.path, board.title))} />
             <Item icon="copy" label="Export as an outline" hint="as Markdown" onClick={run(() => copyOutline(board))} />
             <hr className="kasten-board-menu-divider" />
             <Item icon="keyboard" label="Board keys" hint="?" onClick={run(onHelp)} />

@@ -10,6 +10,8 @@ your text. Everything stays plain files: a LaTeX document is a folder of `.tex`,
 - [Errors](#errors)
 - [Jump between the text and the PDF](#jump-between-the-text-and-the-pdf)
 - [Citations and the bibliography](#citations-and-the-bibliography)
+- [Your own maths commands](#your-own-maths-commands)
+- [Hand in a paper](#hand-in-a-paper)
 - [Send a page to LaTeX](#send-a-page-to-latex)
 - [Which TeX builds the PDF](#which-tex-builds-the-pdf)
 - [Settings for one document](#settings-for-one-document)
@@ -155,6 +157,44 @@ be cited in a LaTeX document.
 - **Which bibliography:** a document uses the `.bib` file in its own folder by
   default. In `kasten-latex.yaml`, `bibliography: vault` copies your vault's own
   reference file into the build instead.
+
+## Your own maths commands
+
+Write a command such as `\newcommand{\R}{\mathbb{R}}` once and use it in every
+page, slide, export and LaTeX document of the vault. **Your maths commands…** in
+the command palette opens the list, and so does **My commands…** under an equation
+you are editing in a page. Beside the text you see how each command will look.
+
+- **What it reads:** `\newcommand`, `\renewcommand`, `\providecommand`, `\def`
+  with plain arguments and `\DeclareMathOperator`, with `%` comments. A line it
+  cannot use is named with its number and the reason; every other line still
+  works, and no page breaks.
+- **In LaTeX documents:** new documents take the commands by themselves. In one you
+  already have, add this line before `\begin{document}`:
+  `\InputIfFileExists{kasten-macros}{}{}`. A `kasten-macros.tex` of the document's
+  own is used instead of the vault's.
+- **A formula that defines a command itself** keeps its own.
+- The commands are one plain file, `templates/macros.tex`. If it was changed
+  somewhere else while you had it open, you are asked before anything is
+  written. Assistants cannot change it.
+
+## Hand in a paper
+
+**Hand in…** in the toolbar looks through the paper, then packs it into one zip in
+your Downloads folder.
+
+- **What it looks for:** citations that are not in the references, references to a
+  label nothing has, files and pictures that are not there, notes to yourself
+  (`TODO`, `\todo`), and fonts that come from this computer. Click one to go to its
+  line. You can save the zip all the same.
+- **What goes in:** the files the paper uses, only the works you cite, and your
+  maths commands when the paper takes them. A list shows what goes in and what is
+  left out. A file whose name stands anywhere in the text goes in, so there may be
+  one too many, never one too few that is named.
+- **Comments:** lines with comments are left out of the zip unless you say
+  otherwise. Your own files stay as they are.
+
+It reads the text and does not run TeX: build the paper first to be sure it builds.
 
 ## Send a page to LaTeX
 

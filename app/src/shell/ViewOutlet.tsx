@@ -1,11 +1,12 @@
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LazyBoard } from "../features/boards/canvas/LazyBoard";
+import { WithClashLine } from "../features/clashes/ClashLine";
 import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { AgentsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -97,9 +98,9 @@ function View({ place }: { place: Place }) {
     case "journal":
       return <JournalView path={place.path} />;
     case "boards":
-      return place.path ? <LazyBoard key={place.path} path={place.path} /> : <BoardsHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyBoard path={place.path} /></WithClashLine> : <BoardsHome />;
     case "slides":
-      return place.path ? <LazyDeck key={place.path} path={place.path} /> : <SlidesHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyDeck path={place.path} /></WithClashLine> : <SlidesHome />;
     case "library":
       // Ctrl+click opens a card in a tab, Shift+click on the side stack.
       return <LibraryView onOpen={(path, event) => useWorkspace.getState().openPath(path, howFromView(event))} />;
@@ -138,9 +139,13 @@ function View({ place }: { place: Place }) {
       return <ReferencesView />;
     case "published":
       return <PublishedView />;
+    case "agents":
+      return <AgentsView />;
     case "reviews":
-      // The path is the kind of review: "daily" (the default) or "weekly".
+      // The path is the kind of review: "daily" (the default), "weekly" or `project:<folder>`.
       return <ReviewScreens path={place.path} />;
+    case "skills":
+      return <SkillsView />;
     default:
       return <Home />;
   }
