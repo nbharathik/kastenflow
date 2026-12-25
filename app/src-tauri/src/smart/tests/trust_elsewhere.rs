@@ -50,7 +50,10 @@ fn agent_writes(k: &Kasten, page: &str, rel: &str, text: &str) {
     let done = k
         .agent_run(&Session::start("claude-code", now), &op, now)
         .unwrap();
-    assert!(matches!(done, kasten_core::Outcome::Done { .. }), "{done:?}");
+    assert!(
+        matches!(done, kasten_core::Outcome::Done { .. }),
+        "{done:?}"
+    );
 }
 
 /// The same vault on somebody else's computer.
