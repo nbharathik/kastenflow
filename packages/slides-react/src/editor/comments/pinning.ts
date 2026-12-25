@@ -10,6 +10,8 @@ interface Store {
   focused: string | null;
   /** The words of a comment waiting for a spot on the slide; null when no press is awaited. */
   pinning: string | null;
+  /** What to do once they have their spot. */
+  pinned: (() => void) | null;
   listeners: Set<() => void>;
 }
 
@@ -18,7 +20,7 @@ const stores = new WeakMap<EditorSession, Store>();
 function storeOf(session: EditorSession): Store {
   let store = stores.get(session);
   if (!store) {
-    store = { focused: null, pinning: null, listeners: new Set() };
+    store = { focused: null, pinning: null, pinned: null, listeners: new Set() };
     stores.set(session, store);
   }
   return store;
@@ -50,10 +52,25 @@ export function usePinning(session: EditorSession): string | null {
   return useSyncExternalStore(subscribeTo(session), () => storeOf(session).pinning);
 }
 
-export function startPinning(session: EditorSession, words: string): void {
-  change(session, (store) => void (store.pinning = words));
+/** Waits for a spot for these words; `pinned` is told when they have it, and not when it is given up. */
+export function startPinning(session: EditorSession, words: string, pinned?: () => void): void {
+  change(session, (store) => {
+    store.pinning = words;
+    store.pinned = pinned ?? null;
+  });
 }
 
+/** The words have their spot. */
+export function endPinning(session: EditorSession): void {
+  const { pinned } = storeOf(session);
+  stopPinning(session);
+  pinned?.();
+}
+
+/** Gives up waiting. */
 export function stopPinning(session: EditorSession): void {
-  change(session, (store) => void (store.pinning = null));
+  change(session, (store) => {
+    store.pinning = null;
+    store.pinned = null;
+  });
 }

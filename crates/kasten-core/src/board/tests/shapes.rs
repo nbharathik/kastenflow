@@ -236,6 +236,7 @@ fn undo_puts_shapes_drawings_and_line_styles_back_as_they_were() {
             with(raw_drawn, json!({"draw": {"points": "0,0 5,5", "size": 2}})),
         ],
         edges: vec![with(raw_edge, json!({"line": "elbow", "dash": true}))],
+        order: vec![],
     };
     canvas.apply(&[restore], NOW).unwrap();
     assert_eq!(extras(&canvas)["shape"][&a], "cylinder");

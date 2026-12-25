@@ -5,11 +5,12 @@
 import type { AgentModeOps } from "./agent-mode-types";
 import type { AgentsNowOps } from "./agents-now-types";
 import type { BatchOps } from "./batch-types";
+import type { TaskOps } from "./task-types";
 import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
-import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
+import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardTemplate, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
 import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
@@ -26,6 +27,7 @@ import type {
   Backlink,
   DayMention,
   Hit,
+  ThingHit,
   MetaField,
   NewNote,
   NoteFile,
@@ -38,6 +40,7 @@ import type {
   TaskRow,
   Trashed,
 } from "./note-types";
+import type { PlanOps } from "./plan-types";
 import type { ProjectOps } from "./project-types";
 import type { ReferenceOps } from "./reference-types";
 import type { ReplaceOps } from "./replace-types";
@@ -47,7 +50,7 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
@@ -79,6 +82,8 @@ export type { PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagR
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
+// Many to-dos changed as one: see task-types.ts.
+export type { PageChange, TaskOps, TasksChanged, TodoChange } from "./task-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
@@ -95,7 +100,7 @@ export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, TableFile, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
-export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
+export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardTemplate, BoardView, LineStyle, MadeNote, RawItems, ShapeKind, SourceBranch } from "./board-types";
 
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,
@@ -152,6 +157,8 @@ export interface VaultClient
     AgentModeOps,
     AgentsNowOps,
     BatchOps,
+    TaskOps,
+    PlanOps,
     TagChangeOps,
     JournalOps,
     RevisionOps,
@@ -210,6 +217,8 @@ export interface VaultClient
   journal(date: string, project?: string | null): Promise<NoteFile>;
   applyTemplate(path: string, template: string, date: string): Promise<NoteFile>;
   search(query: string, limit?: number): Promise<Hit[]>;
+  /** The things on boards and in diagrams whose words match, best first. */
+  searchThings(query: string, limit?: number): Promise<ThingHit[]>;
   /** Notes whose links go to the note at `path`. */
   backlinks(path: string): Promise<Backlink[]>;
   listTrash(): Promise<Trashed[]>;
@@ -285,6 +294,12 @@ export interface VaultClient
   moveBoard(path: string, project: string | null): Promise<BoardMoved>;
   /** Copies a board beside itself; resolves to the copy's path. */
   duplicateBoard(path: string): Promise<string>;
+  /** The templates a new board can start from: the app's, then the person's own. */
+  boardTemplates(): Promise<BoardTemplate[]>;
+  /** `createBoard`, starting from a template's id. */
+  createBoardFrom(title: string, project: string | null, template: string): Promise<string>;
+  /** Keeps a board as a template in `templates/boards/`; resolves to its path. */
+  saveBoardTemplate(path: string, title: string): Promise<string>;
   /** `layout`: grid or cluster_by_tag; `positions` places each note instead. */
   addToBoard(board: string, notes: string[], layout?: "grid" | "cluster_by_tag", positions?: [number, number][]): Promise<BoardAdded>;
   addSticky(board: string, text: string, at?: [number, number]): Promise<string>;

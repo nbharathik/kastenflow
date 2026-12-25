@@ -27,6 +27,11 @@ export interface DeckHistoryHost {
   /** The text of the deck's file at a version; undefined when the host no longer has it. */
   read(id: string): Promise<string | undefined>;
   /**
+   * Makes a version of the deck as it is saved now, for a host that gathers several saves into one: what is about to be replaced is then
+   * in the list too. Left out by a host whose every save is a version.
+   */
+  keep?(): Promise<void>;
+  /**
    * Names the deck as it stands now ("Sent to Anna"): a new entry in its history that changes nothing in it. History only grows, so
    * naming again makes another entry. A host that cannot leaves this out, and the dialog does not offer it.
    */

@@ -123,8 +123,18 @@ export type BoardChange =
   /** Locks nodes against an assistant's changes, or unlocks them. */
   | { kind: "lock"; ids: string[]; locked: boolean }
   /** Puts back nodes and edges as they were, ids and all (undo). JSON Canvas
-   * objects: `{id, type, x, y, width, height, ...}` and `{id, fromNode, toNode, ...}`. */
-  | { kind: "restore"; nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] }
+   * objects: `{id, type, x, y, width, height, ...}` and `{id, fromNode, toNode, ...}`.
+   * `order`: the ids of the board's nodes, lowest first, when these were taken off, so each lies where it lay. */
+  | { kind: "restore"; nodes: Record<string, unknown>[]; edges: Record<string, unknown>[]; order?: string[] }
+  /** To the front or the back of the others (sections stay behind cards), or in the order named, in the places they have. */
+  | { kind: "stack"; ids: string[]; to: "front" | "back" | "order" }
+  /** Stickies and shapes with words become notes, or notes that hold a to-do, each where it stood. */
+  | { kind: "note"; ids: string[]; todo?: boolean }
+  /** Cards of notes become stickies with their words; the notes stay in the vault. */
+  | { kind: "unnote"; ids: string[] }
+  /** Puts each of these in the place of the node with its id. Of the notes `made`, those nobody wrote in go to the trash: undo.
+   * `todo` says what they were made as, for a redo. */
+  | { kind: "swap"; nodes: Record<string, unknown>[]; made?: MadeNote[]; todo?: boolean }
   /** A new shape with its label. */
   | { kind: "shape"; shape: ShapeKind; text: string; x: number; y: number; width: number; height: number }
   /** Another outline for a text node; "" makes it a sticky again. */
@@ -142,11 +152,28 @@ export interface RawItems {
   edges: Record<string, unknown>[];
 }
 
+/** A note a board made, as it was written. */
+export interface MadeNote {
+  path: string;
+  hash: string;
+}
+
+/** A template a new board can start from, with its board for the small picture. */
+export interface BoardTemplate {
+  /** The name of one of the app's, or the path of the person's own. */
+  id: string;
+  title: string;
+  own: boolean;
+  board: BoardView;
+}
+
 export interface BoardApplied {
   /** The id of what each change that makes something made, in order. */
   made: string[];
   /** What the batch took off the board, when it took something off. */
   taken?: RawItems;
+  /** What became something else, as it was before, and the notes made of it. */
+  turned?: { nodes: Record<string, unknown>[]; notes: MadeNote[] };
   board: BoardView;
 }
 
