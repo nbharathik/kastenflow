@@ -8,35 +8,38 @@
 //!   connections where they were;
 //! - journal days join the journal, added to days already here.
 //!
-//! Cards and whiteboards in Heptabase's trash stay out.
+//! Cards and whiteboards in Heptabase's trash stay out, and are named.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
+use super::again::{Standing, standing};
 use super::days::parse_day;
-use super::files::project_page;
 use super::front::{Keys, with_keys};
+use super::heptabase_board;
 use super::markdown::without_title;
-use super::plan::{Context, Day, Names, Plan, Warnings, Written, clean_title, unique_titles};
+use super::plan::{Context, Day, Names, Plan, Written, clean_title, unique_titles};
 use super::prosemirror::{content_markdown, first_line};
-use crate::board::{Canvas, EXTRAS};
+use super::warnings::{Warn, Warnings};
+use super::watch::ImportStage;
 use crate::error::{Error, Result};
 use crate::id::ulid_at;
 use crate::journal_path::day_file;
+use crate::note::content_hash;
 use crate::sources::shortened;
 
-#[derive(Default)]
-struct Backup {
-    cards: Vec<Value>,
-    boards: Vec<Value>,
-    instances: Vec<Value>,
-    connections: Vec<Value>,
-    sections: Vec<Value>,
-    texts: Vec<Value>,
-    journals: Vec<Value>,
+#[derive(Debug, Default)]
+pub(crate) struct Backup {
+    pub(super) cards: Vec<Value>,
+    pub(super) boards: Vec<Value>,
+    pub(super) instances: Vec<Value>,
+    pub(super) connections: Vec<Value>,
+    pub(super) sections: Vec<Value>,
+    pub(super) texts: Vec<Value>,
+    pub(super) journals: Vec<Value>,
 }
 
 fn list(value: &Value, keys: &[&str]) -> Vec<Value> {
@@ -47,7 +50,7 @@ fn list(value: &Value, keys: &[&str]) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-fn read(root: &Path) -> Result<Backup> {
+pub(crate) fn read(root: &Path) -> Result<Backup> {
     let all = root.join("All-Data.json");
     if all.is_file() {
         let value: Value = serde_json::from_str(&fs::read_to_string(&all)?)
@@ -80,16 +83,12 @@ fn read(root: &Path) -> Result<Backup> {
     })
 }
 
-fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
 
 fn trashed(v: &Value) -> bool {
     v.get("isTrashed").and_then(Value::as_bool).unwrap_or(false)
-}
-
-fn number(v: &Value, key: &str) -> Option<i64> {
-    v.get(key).and_then(Value::as_f64).map(|n| n.round() as i64)
 }
 
 /// `2026-09-02T09:00:00.000Z` as frontmatter writes times: `2026-09-02T09:00:00Z`.
@@ -99,94 +98,123 @@ fn time(v: &Value, key: &str) -> Option<String> {
     (head.as_bytes()[10] == b'T').then(|| format!("{head}Z"))
 }
 
-/// Heptabase's colour names as JSON Canvas's colour presets.
-fn color(v: &Value) -> Option<&'static str> {
-    match text(v, "color")? {
-        "red" => Some("1"),
-        "orange" | "brown" => Some("2"),
-        "yellow" => Some("3"),
-        "green" => Some("4"),
-        "blue" | "cyan" => Some("5"),
-        "purple" | "pink" => Some("6"),
-        _ => None,
-    }
+/// What tells one state of a card or day from another.
+fn state(item: &Value) -> String {
+    let content = item.get("content").map(Value::to_string);
+    content_hash(&format!(
+        "{}\n{}",
+        text(item, "title").unwrap_or(""),
+        content.unwrap_or_default()
+    ))
 }
 
-/// A node at a whiteboard item's place, with a size when it has none.
-fn placed(item: &Value, id: &str, kind: &str, size: (i64, i64)) -> Map<String, Value> {
-    let mut node = Map::new();
-    node.insert("id".to_owned(), json!(id));
-    node.insert("type".to_owned(), json!(kind));
-    node.insert("x".to_owned(), json!(number(item, "x").unwrap_or(0)));
-    node.insert("y".to_owned(), json!(number(item, "y").unwrap_or(0)));
-    node.insert(
-        "width".to_owned(),
-        json!(number(item, "width").unwrap_or(size.0)),
-    );
-    node.insert(
-        "height".to_owned(),
-        json!(number(item, "height").unwrap_or(size.1)),
-    );
-    if let Some(color) = color(item) {
-        node.insert("color".to_owned(), json!(color));
-    }
-    node
+fn day_key(date: &str) -> String {
+    format!("journal {date}")
 }
 
-pub(crate) fn plan(ctx: &Context) -> Result<Plan> {
-    let backup = read(ctx.root)?;
-    let mut warnings = Warnings::default();
-    let mut names = Names::default();
-    let project = ctx.folder();
-    let cards: Vec<&Value> = backup
-        .cards
-        .iter()
-        .filter(|c| !trashed(c) && text(c, "id").is_some())
-        .collect();
-    let docs: Vec<Value> = cards
-        .iter()
-        .map(|c| match c.get("content") {
-            Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
-            Some(other) => other.clone(),
-            None => Value::Null,
+impl Backup {
+    fn live_cards(&self) -> impl Iterator<Item = (&str, &Value)> {
+        let live = self.cards.iter().filter(|c| !trashed(c));
+        live.filter_map(|c| Some((text(c, "id")?, c)))
+    }
+
+    fn live_boards(&self) -> impl Iterator<Item = (&str, &Value)> {
+        let live = self.boards.iter().filter(|b| !trashed(b));
+        live.filter_map(|b| Some((text(b, "id")?, b)))
+    }
+
+    fn board_state(&self, id: &str, board: &Value) -> String {
+        let name = text(board, "name").unwrap_or("");
+        content_hash(&format!("{name}\n{}", heptabase_board::held(self, id)))
+    }
+
+    fn days(&self) -> impl Iterator<Item = (String, &Value)> {
+        self.journals.iter().filter_map(|j| {
+            let date = text(j, "date").and_then(|d| parse_day("YYYY-MM-DD", d))?;
+            Some((date, j))
         })
+    }
+
+    /// What is in the backup, each with a hash of what it holds.
+    pub fn seen(&self) -> Vec<(String, String)> {
+        let cards = self.live_cards().map(|(id, c)| (id.to_owned(), state(c)));
+        let boards = self
+            .live_boards()
+            .map(|(id, b)| (id.to_owned(), self.board_state(id, b)));
+        let days = self.days().map(|(date, j)| (day_key(&date), state(j)));
+        cards.chain(boards).chain(days).collect()
+    }
+}
+
+/// A card's title: its own, or its first line.
+fn title_of(card: &Value) -> String {
+    let content = match card.get("content") {
+        Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
+        Some(other) => other.clone(),
+        None => Value::Null,
+    };
+    let title = text(card, "title")
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_owned)
+        .or_else(|| first_line(&content))
+        .unwrap_or_else(|| "Untitled".to_owned());
+    clean_title(&shortened(&title, 80, 70))
+}
+
+pub(crate) fn plan(ctx: &Context, backup: &Backup, warnings: Warnings) -> Result<Plan> {
+    let mut plan = Plan {
+        warnings,
+        ..Plan::default()
+    };
+    for card in backup.cards.iter().filter(|c| trashed(c)) {
+        plan.warnings.add(Warn::Trashed, title_of(card));
+    }
+    for board in backup.boards.iter().filter(|b| trashed(b)) {
+        let name = text(board, "name").unwrap_or("Untitled");
+        plan.warnings.add(Warn::Trashed, name);
+    }
+    let mut names = Names::default();
+    let cards: Vec<(&str, &Value)> = backup.live_cards().collect();
+    let standings: Vec<Standing> = cards
+        .iter()
+        .map(|(id, _)| standing(ctx.before.as_ref(), id))
         .collect();
     let wanted: Vec<(String, String)> = cards
         .iter()
-        .zip(&docs)
-        .map(|(card, doc)| {
-            let title = text(card, "title")
-                .map(str::trim)
-                .filter(|t| !t.is_empty())
-                .map(str::to_owned)
-                .or_else(|| first_line(doc))
-                .unwrap_or_else(|| "Untitled".to_owned());
-            (clean_title(&shortened(&title, 80, 70)), String::new())
+        .zip(&standings)
+        .map(|((_, card), standing)| match standing {
+            Standing::Same(e) | Standing::Changed(e) | Standing::Edited(e) => e.title.clone(),
+            _ => title_of(card),
         })
+        .map(|title| (title, String::new()))
         .collect();
     let titles = unique_titles(&wanted);
-    let index: HashMap<&str, usize> = cards
-        .iter()
-        .enumerate()
-        .filter_map(|(i, c)| text(c, "id").map(|id| (id, i)))
-        .collect();
-    let title_of = |id: &str| index.get(id).map(|&i| titles[i].clone());
+    let index: HashMap<&str, usize> = cards.iter().enumerate().map(|(i, c)| (c.0, i)).collect();
     let paths: Vec<String> = titles
         .iter()
-        .map(|t| names.free(ctx.vault, &format!("{project}/cards"), t, ".md"))
+        .zip(&standings)
+        .map(|(title, standing)| match standing.entry() {
+            Some(entry) => entry.path.clone(),
+            None => names.free(ctx.vault, &format!("{}/cards", ctx.folder), title, ".md"),
+        })
         .collect();
+    let named = |id: &str| index.get(id).map(|&i| titles[i].clone());
+    let path_of = |id: &str| index.get(id).map(|&i| paths[i].clone());
 
     let now = ctx.now.stamp();
-    let mut written = vec![Written {
-        path: String::new(),
-        text: String::new(),
-    }];
-    for (i, card) in cards.iter().enumerate() {
-        let body = content_markdown(card.get("content").unwrap_or(&Value::Null), &title_of);
-        let body = without_title(&body, &wanted[i].0);
+    for (i, (key, card)) in cards.iter().enumerate() {
+        ctx.watch.step(ImportStage::Preparing, i, cards.len())?;
+        let Some(over) = coming(&standings[i], &titles[i], &mut plan.warnings) else {
+            continue;
+        };
+        let body = content_markdown(card.get("content").unwrap_or(&Value::Null), &named);
+        let body = without_title(&body, &title_of(card));
         let created = time(card, "createdTime").unwrap_or_else(|| now.clone());
         let updated = time(card, "lastEditedTime").unwrap_or_else(|| created.clone());
-        let id = ulid_at(ctx.now.millis);
+        let id = standings[i]
+            .entry()
+            .map_or_else(|| ulid_at(ctx.now.millis), |entry| entry.id.clone());
         let keys = Keys {
             id: &id,
             title: &titles[i],
@@ -197,104 +225,57 @@ pub(crate) fn plan(ctx: &Context) -> Result<Plan> {
             parent: None,
             props: None,
         };
-        let text = with_keys("", &body, &keys, &titles[i], &mut warnings);
-        written.push(Written {
+        let text = with_keys("", &body, &keys, &titles[i], &mut plan.warnings);
+        plan.notes.push(Written {
             path: paths[i].clone(),
             text,
+            key: (*key).to_owned(),
+            hash: state(card),
+            id,
+            title: titles[i].clone(),
+            over,
         });
     }
 
-    let mut boards = Vec::new();
-    for board in backup.boards.iter().filter(|b| !trashed(b)) {
-        let Some(id) = text(board, "id") else {
-            continue;
-        };
+    for (id, board) in backup.live_boards() {
         let name = text(board, "name")
             .map(str::trim)
             .filter(|n| !n.is_empty())
             .unwrap_or("Whiteboard");
-        let path = names.free(ctx.vault, &format!("{project}/boards"), name, ".canvas");
-        let on = |v: &&Value| text(v, "whiteboardId") == Some(id);
-        let mut nodes: Vec<Value> = Vec::new();
-        for section in backup.sections.iter().filter(on) {
-            let Some(sid) = text(section, "id") else {
-                continue;
-            };
-            let mut node = placed(section, sid, "group", (600, 400));
-            if let Some(label) = text(section, "title").filter(|t| !t.trim().is_empty()) {
-                node.insert("label".to_owned(), json!(label));
-            }
-            nodes.push(Value::Object(node));
-        }
-        // Connections name a card's place on the board, or the card itself.
-        let mut here: HashSet<String> = HashSet::new();
-        let mut place_of: HashMap<&str, &str> = HashMap::new();
-        for instance in backup.instances.iter().filter(on) {
-            let (Some(iid), Some(card)) = (text(instance, "id"), text(instance, "cardId")) else {
-                continue;
-            };
-            let Some(&i) = index.get(card) else { continue };
-            let mut node = placed(instance, iid, "file", (360, 240));
-            node.insert("file".to_owned(), json!(paths[i]));
-            nodes.push(Value::Object(node));
-            here.insert(iid.to_owned());
-            place_of.insert(card, iid);
-        }
-        for item in backup.texts.iter().filter(on) {
-            let Some(tid) = text(item, "id") else {
-                continue;
-            };
-            let words = content_markdown(item.get("content").unwrap_or(&Value::Null), &title_of);
-            let mut node = placed(item, tid, "text", (240, 80));
-            node.insert("text".to_owned(), json!(words.trim_end()));
-            nodes.push(Value::Object(node));
-            here.insert(tid.to_owned());
-        }
-        let end = |key: &str, c: &Value| {
-            let id = text(c, key)?;
-            if here.contains(id) {
-                Some(id.to_owned())
-            } else {
-                place_of.get(id).map(|p| (*p).to_owned())
-            }
+        let standing = standing(ctx.before.as_ref(), id);
+        let Some(over) = coming(&standing, name, &mut plan.warnings) else {
+            continue;
         };
-        let edges: Vec<Value> = backup
-            .connections
-            .iter()
-            .filter(on)
-            .filter_map(|c| {
-                let (from, to) = (end("beginId", c)?, end("endId", c)?);
-                let mut edge = Map::new();
-                edge.insert("id".to_owned(), json!(text(c, "id").unwrap_or("edge")));
-                edge.insert("fromNode".to_owned(), json!(from));
-                edge.insert("toNode".to_owned(), json!(to));
-                if text(c, "type") == Some("line") {
-                    edge.insert("toEnd".to_owned(), json!("none"));
-                }
-                if let Some(color) = color(c) {
-                    edge.insert("color".to_owned(), json!(color));
-                }
-                Some(Value::Object(edge))
-            })
-            .collect();
-        let doc = json!({"nodes": nodes, "edges": edges, EXTRAS: {"title": name}});
-        boards.push(Written {
-            path,
-            text: Canvas::from_value(doc)?.to_text(),
+        plan.boards.push(Written {
+            path: match standing.entry() {
+                Some(entry) => entry.path.clone(),
+                None => names.free(
+                    ctx.vault,
+                    &format!("{}/boards", ctx.folder),
+                    name,
+                    ".canvas",
+                ),
+            },
+            text: heptabase_board::canvas(backup, id, name, &path_of, &named)?,
+            key: id.to_owned(),
+            hash: backup.board_state(id, board),
+            title: name.to_owned(),
+            over,
+            ..Written::default()
         });
     }
 
-    let mut days: Vec<Day> = Vec::new();
-    for journal in &backup.journals {
-        let Some(date) = text(journal, "date").and_then(|d| parse_day("YYYY-MM-DD", d)) else {
-            continue;
-        };
-        let body = content_markdown(journal.get("content").unwrap_or(&Value::Null), &title_of);
-        if body.trim().is_empty() || days.iter().any(|d| d.date == date) {
+    for (date, journal) in backup.days() {
+        let body = content_markdown(journal.get("content").unwrap_or(&Value::Null), &named);
+        if body.trim().is_empty() || plan.days.iter().any(|d| d.date == date) {
             continue;
         }
-        let path = day_file(None, &date);
-        let exists = ctx.vault.exists(&path);
+        let key = day_key(&date);
+        let standing = standing(ctx.before.as_ref(), &key);
+        let Some(over) = coming(&standing, &date, &mut plan.warnings) else {
+            continue;
+        };
+        let exists = over.is_none() && ctx.vault.exists(&day_file(None, &date));
         let text = if exists {
             body
         } else {
@@ -309,28 +290,35 @@ pub(crate) fn plan(ctx: &Context) -> Result<Plan> {
                 parent: None,
                 props: None,
             };
-            with_keys("", &body, &keys, &date, &mut warnings)
+            with_keys("", &body, &keys, &date, &mut plan.warnings)
         };
-        days.push(Day {
+        plan.days.push(Day {
             date,
             text,
             tags: Vec::new(),
             exists,
+            sources: vec![(key, state(journal))],
+            over,
         });
     }
-
-    let mut plan = Plan {
-        kind: ctx.kind,
-        project: ctx.project.clone(),
-        folder: project,
-        notes: written,
-        days,
-        boards,
-        tags: Vec::new(),
-        copies: Vec::new(),
-        pdfs: Vec::new(),
-        warnings,
-    };
-    plan.notes[0] = project_page(ctx, &plan.counts());
     Ok(plan)
+}
+
+/// Whether something is written, and over what; it tells of what is not
+/// because it was changed or removed here.
+#[allow(clippy::option_option)]
+fn coming(standing: &Standing, name: &str, warnings: &mut Warnings) -> Option<Option<String>> {
+    match standing {
+        Standing::New => Some(None),
+        Standing::Changed(entry) => Some(Some(entry.written.clone())),
+        Standing::Same(_) => None,
+        Standing::Edited(_) => {
+            warnings.add(Warn::Edited, name);
+            None
+        }
+        Standing::Gone(_) => {
+            warnings.add(Warn::LeftAlone, name);
+            None
+        }
+    }
 }

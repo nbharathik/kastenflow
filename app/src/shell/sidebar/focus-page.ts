@@ -1,0 +1,25 @@
+import { firstVisible } from "../visible-dom";
+
+/** Looked for this long: a page's first opening also loads its editor, which takes a slow computer its time. */
+const EVERY_MS = 60;
+const WAIT_MS = 20_000;
+
+/** Puts the caret in the page called `title` that is about to open in the pane in use, once it is there. A person who presses or clicks anything meanwhile stays where they are. */
+export function focusPageSoon(title: string): void {
+  const until = performance.now() + WAIT_MS;
+  const went = new AbortController();
+  for (const kind of ["keydown", "pointerdown"]) window.addEventListener(kind, () => went.abort(), { capture: true, signal: went.signal });
+  const look = () => {
+    if (went.signal.aborted) return;
+    if (performance.now() > until) return went.abort();
+    // Only a split window marks the pane in use.
+    const pane = firstVisible(".kasten-pane.is-focused") ?? firstVisible(".kasten-pane");
+    const shown = pane?.querySelector<HTMLTextAreaElement>(".kasten-page-title")?.value === title;
+    const text = shown ? pane?.querySelector<HTMLElement>(".ProseMirror[contenteditable='true']") : null;
+    if (text) {
+      text.focus({ preventScroll: true });
+      went.abort();
+    } else setTimeout(look, EVERY_MS);
+  };
+  setTimeout(look, EVERY_MS);
+}

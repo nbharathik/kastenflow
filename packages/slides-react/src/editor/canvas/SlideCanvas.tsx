@@ -47,11 +47,12 @@ import { SelectionBar } from "./SelectionBar.tsx";
 import { type Keys, keysOf, useStagePointer } from "./stage-pointer.ts";
 import { useStageZoom } from "./stage-zoom.ts";
 import { TextLayer } from "./TextLayer.tsx";
-import { targetOf } from "./press-target.ts";
+import { isOnIt, targetOf } from "./press-target.ts";
 import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
+import { useNews } from "../../use-kept.ts";
 
 export { withOverrides };
 
@@ -108,8 +109,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // The step the Steps panel or the step keys show, never past the last one the slide has.
   const previewed = view.previewStep === null ? undefined : Math.min(view.previewStep, slide.steps ?? 0);
   // A step shown belongs to the slide it was picked on.
+  const newSlide = useNews();
   useEffect(() => {
-    ui.setPreviewStep(null);
+    if (newSlide(state.slideId)) ui.setPreviewStep(null);
   }, [ui, state.slideId]);
   const shown = useMemo(() => (wide.size === 0 ? slide : withOverrides(slide, wide, state.deck.theme)), [slide, wide, state.deck.theme]);
   // A table is written in a cell at a time: the cell open is the focus of the cells picked, and the slide leaves out the words of that cell alone.
@@ -173,6 +175,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stagePointer = useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnIt(event)) return;
     // A press while the slide is still gliding to its new size is a press on where it will be: let it arrive first.
     glide.settle();
     // The middle button, or Space held, pans: the stage does it.
@@ -351,8 +354,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             track.left();
             setHover(null);
           }}
-          onDoubleClick={(event) => !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
+          onDoubleClick={(event) => isOnIt(event) && !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
           onContextMenu={(event) => {
+            if (!isOnIt(event)) return;
             event.preventDefault();
             if (controller.busy || (event.target instanceof HTMLElement && event.target.closest("[data-selbar]"))) return;
             const at = toInfo(event as never);

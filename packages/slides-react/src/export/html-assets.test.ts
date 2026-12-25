@@ -53,7 +53,7 @@ describe("the pictures of a deck", () => {
     };
     const { found, missing } = await readPictures(host, deck());
     expect([...found.keys()].sort()).toEqual(["assets/a.png", "assets/poster.jpg"]);
-    expect(found.get("assets/a.png")).toMatch(/^data:image\/png;base64,/);
+    expect(JSON.parse((await found.get("assets/a.png")?.text()) ?? "")).toMatch(/^data:image\/png;base64,/);
     expect(asked).not.toContain("assets/clip.webm");
     // One the host does not have, and one that is no picture, are both missing.
     expect(missing.sort()).toEqual(["assets/b.png", "assets/text.txt"]);

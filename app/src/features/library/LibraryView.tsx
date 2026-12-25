@@ -2,6 +2,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { Icon } from "../../ui/Icon";
+import { Segmented, type Choice } from "../../ui/Segmented";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { savedSearch } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
 import { useAgentMarked } from "../review/agent-marked";
@@ -12,6 +14,7 @@ import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { BulkBar } from "./BulkBar";
 import { searchedWords, usePageJump } from "../workspace/page/jump";
+import { usePlaceState } from "../workspace/place-state";
 import { CardGrid, type OpenEvent } from "./CardGrid";
 import { CardTable } from "./CardTable";
 import { useLibraryRequests } from "./request";
@@ -42,8 +45,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [prefs, setPrefs] = useLibraryPrefs();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [query, setQuery] = usePlaceState("query", "");
+  const [selected, setSelected] = usePlaceState<ReadonlySet<string>>("selected", () => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   // "Save as collection" asks for a name over the Library.
   const [saving, setSaving] = useState(false);
@@ -53,7 +56,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // "This week" and the week groups start on the day Settings → Calendar says.
   const weekStart = usePrefs((s) => s.weekStart);
   // Groups folded away, by key; they keep their heading and count.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = usePlaceState<ReadonlySet<string>>("folded", () => new Set());
 
   // Typing stays instant; the list catches up a moment later if it must.
   const typed = useDeferredValue(query);
@@ -79,7 +82,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
   // Back to the first page whenever what is shown changes.
   const view = `${JSON.stringify(filters)}|${sort.key}|${sort.dir}|${group}|${typed}`;
-  const [paging, setPaging] = useState({ view, limit: PAGE });
+  const [paging, setPaging] = usePlaceState("paging", { view, limit: PAGE });
   const limit = paging.view === view ? paging.limit : PAGE;
   const drawn = useMemo(() => limitGroups(groups, limit), [groups, limit]);
   const visible = useMemo(() => shownRows(drawn), [drawn]);
@@ -167,32 +170,17 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // Until the full-text search answers, an empty list may not be the last word.
   const searching = typed.trim() !== "" && hits === null;
 
-  return (
-    <div className="flex min-h-full flex-col bg-panel">
-      {/* In a narrow pane the controls go to a line of their own. */}
-      <header className="ui-frame is-wide flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-28 font-bold tracking-tight">
-          <Icon name="library" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Card Library
-        </h1>
-        <span className="rounded bg-well px-2 py-0.5 text-13 font-medium tabular-nums text-muted" title={cards(rows.length)} aria-label={cards(rows.length)}>
-          {rows.length.toLocaleString()}
-        </span>
-        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-          <SortControl sort={sort} onSort={(s) => setPrefs({ sort: s })} />
-          <GroupControl group={group} onGroup={(next) => setPrefs({ group: next })} />
-          <div role="group" aria-label="Show as" className="ui-seg is-lg">
-            <ModeButton mode="grid" current={mode} onPick={(m) => setPrefs({ mode: m })} />
-            <ModeButton mode="table" current={mode} onPick={(m) => setPrefs({ mode: m })} />
-          </div>
-        </div>
-      </header>
+  const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
+  return (
+    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
       <div ref={edge} aria-hidden="true" className="h-px" />
-      <div className={`sticky top-0 z-20 border-b bg-panel transition-[border-color,box-shadow] ${stuck ? "border-line shadow-hover" : "border-transparent"}`}>
-        <div className="ui-frame is-wide space-y-3 pb-4 pt-5">
-          <label className="flex h-12 items-center gap-3 rounded-xl border border-line bg-raised px-4 shadow-card transition has-[:focus-visible]:[outline-offset:var(--focus-offset)] has-[:focus-visible]:[outline:var(--focus-ring)]">
-            <Icon name="search" className="size-5 text-muted" />
+      <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
+        <div className="space-y-3">
+          {/* In a narrow pane the controls go to a line of their own. */}
+          <div className="flex flex-wrap items-center gap-2">
+          <label className="flex h-9 min-w-[220px] flex-1 items-center gap-2.5 rounded-lg border border-line bg-canvas px-3 transition has-[:focus-visible]:[outline-offset:var(--focus-offset)] has-[:focus-visible]:[outline:var(--focus-ring)]">
+            <Icon name="search" className="size-4 text-muted" />
             <input
               ref={search}
               autoFocus
@@ -212,7 +200,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
               placeholder="Find a card…"
               aria-label="Find a card"
               aria-keyshortcuts="Control+F"
-              className="h-full min-w-0 flex-1 bg-transparent text-16 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+              className="h-full min-w-0 flex-1 bg-transparent text-14 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
               <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-line/50 hover:text-ink">
@@ -222,11 +210,14 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
               <kbd className="rounded-md border border-line px-1.5 py-0.5 font-sans text-11 text-muted">{isMac() ? "⌘F" : "Ctrl F"}</kbd>
             )}
           </label>
+          <SortControl sort={sort} onSort={(s) => setPrefs({ sort: s })} />
+          <GroupControl group={group} onGroup={(next) => setPrefs({ group: next })} />
+          </div>
           <FilterBar filters={filters} onFilters={(patch) => setPrefs({ filters: { ...filters, ...patch } })} projects={places} tags={tags} counted={stats !== null} />
         </div>
       </div>
 
-      <section ref={content} aria-label="Results" className="ui-frame is-wide flex-1 pb-12 pt-1">
+      <section ref={content} aria-label="Results" className="flex-1 pb-12 pt-1">
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
@@ -301,20 +292,14 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
       {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
-    </div>
+    </ViewFrame>
   );
 }
 
-const MODES: Record<Mode, { label: string; glyph: "grid" | "table" }> = { grid: { label: "Grid", glyph: "grid" }, table: { label: "Table", glyph: "table" } };
-
-function ModeButton({ mode, current, onPick }: { mode: Mode; current: Mode; onPick(mode: Mode): void }) {
-  return (
-    <button type="button" aria-pressed={mode === current} onClick={() => onPick(mode)}>
-      <Glyph name={MODES[mode].glyph} className="size-3.5" />
-      {MODES[mode].label}
-    </button>
-  );
-}
+const MODES: Choice<Mode>[] = [
+  { value: "grid", label: "Grid", icon: "gallery" },
+  { value: "table", label: "Table", icon: "list" },
+];
 
 function EmptyVault() {
   const captureKey = useKeyLabel("new-card");

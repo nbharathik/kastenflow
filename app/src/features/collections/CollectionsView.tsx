@@ -11,9 +11,10 @@ import type { Collection } from "../../lib/vault/collection-types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { CollectionPane } from "./CollectionPane";
-import { EXAMPLES, missingExamples, type CollectionExample } from "./examples";
+import { missingExamples, type CollectionExample } from "./examples";
 import { collectionIcon } from "./icon";
 import { openCollection, useCollectionRequests } from "./requests";
 import { SaveCollectionDialog } from "./SaveDialog";
@@ -40,14 +41,9 @@ export function CollectionsView({ path }: { path?: string }) {
 
   const examples = list ? missingExamples(list) : [];
   return (
-    <div className="flex h-full min-h-0">
-      <nav aria-label="Collections" className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-3">
-        <div className="flex items-center gap-2">
-          <h1 className="flex-1 px-1 text-16 font-semibold">Collections</h1>
-          <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
-            New
-          </Button>
-        </div>
+    <ViewFrame title="Collections" width="full" count={list?.length} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
+      <div className="flex min-h-0 flex-1">
+      <nav aria-label="Collections" className="kasten-collections-list flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line p-3" data-keep-scroll="collections">
         {list === null && <p className="px-1 text-13 text-muted">Loading…</p>}
         {error && (
           <p role="alert" className="px-1 text-13 text-danger">
@@ -91,9 +87,10 @@ export function CollectionsView({ path }: { path?: string }) {
             </Button>
           </div>
         ) : list ? (
-          <Empty onNew={() => setCreating(true)} onStart={(example) => void start(example)} />
+          <Empty onNew={() => setCreating(true)} />
         ) : null}
       </main>
+      </div>
 
       {(creating || pending) && (
         <SaveCollectionDialog
@@ -105,7 +102,7 @@ export function CollectionsView({ path }: { path?: string }) {
           onSaved={(made) => openCollection(made.path)}
         />
       )}
-    </div>
+    </ViewFrame>
   );
 }
 
@@ -116,7 +113,7 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
       aria-current={current ? "page" : undefined}
       title={collection.problem ?? collection.query}
       onClick={() => openCollection(collection.path)}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-hover font-medium" : ""}`}
+      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-14 hover:bg-hover ${current ? "bg-selected font-medium" : ""}`}
     >
       <IconOrEmoji icon={collectionIcon(collection.icon)} />
       <span className="min-w-0 flex-1 truncate">{collection.name}</span>
@@ -130,23 +127,18 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
   );
 }
 
-function Empty({ onNew, onStart }: { onNew(): void; onStart(example: CollectionExample): void }) {
+function Empty({ onNew }: { onNew(): void }) {
   return (
     <div className="m-auto max-w-md px-6 text-center">
       <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
         <Icon name="search" className="size-7" />
       </div>
       <h2 className="mt-3 text-16 font-semibold">Keep a search</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in the Card Library, then choose “Save as collection”, or start here.</p>
+      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in the Card Library, then choose “Save as collection”, or start from an example at the left.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button tone="primary" onClick={onNew}>
           New collection
         </Button>
-        {EXAMPLES.map((example) => (
-          <Button key={example.id} onClick={() => onStart(example)} title={example.about}>
-            {example.name}
-          </Button>
-        ))}
       </div>
     </div>
   );

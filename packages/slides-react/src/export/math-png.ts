@@ -7,6 +7,7 @@ import { type Deck, type Element, type Theme, expandComposite } from "@kasten-sl
 
 import { hasFormula, mathSize, renderMath } from "../render/math.ts";
 import { colorOf } from "../theme/index.ts";
+import type { ExportJob } from "./job.ts";
 import { katexStyles } from "./katex-css.ts";
 import { rasterize } from "./raster.ts";
 
@@ -45,6 +46,8 @@ export interface MathPictureTools {
   raster?: typeof rasterize;
   styles?: typeof katexStyles;
   scale?: number;
+  /** Hears how far it is, and can stop it. */
+  job?: ExportJob;
 }
 
 /** The formulas of the slide's elements, and of the groups in them. */
@@ -62,25 +65,27 @@ function formulasIn(elements: readonly Element[]): Extract<Element, { type: "mat
  * text in its place.
  */
 export async function mathPictures(deck: Deck, tools: MathPictureTools = {}): Promise<Map<string, Uint8Array>> {
-  const { expand = expandComposite, raster = rasterize, styles = katexStyles, scale = MATH_SCALE } = tools;
+  const { expand = expandComposite, raster = rasterize, styles = katexStyles, scale = MATH_SCALE, job = {} } = tools;
   const made = new Map<string, Uint8Array>();
-  for (const slide of deck.slides) {
-    for (const element of formulasIn(slide.elements)) {
-      let wanted: ReturnType<typeof mathPicturesIn>;
-      try {
-        wanted = mathPicturesIn(expand(deck.theme, slide.layout, element));
-      } catch {
-        continue;
-      }
-      for (const { name, w, h } of wanted) {
-        if (made.has(name)) continue;
-        const page = mathPage(element, deck.theme, w, h);
-        if (!page) continue;
-        const css = await styles(page);
-        if (!css) continue;
-        const bytes = await raster(page, `${css}\n${MATH_PAGE_CSS}`, w, h, scale);
-        if (bytes) made.set(name, bytes);
-      }
+  const formulas = deck.slides.flatMap((slide) => formulasIn(slide.elements).map((element) => ({ layout: slide.layout, element })));
+  let done = 0;
+  for (const { layout, element } of formulas) {
+    job.signal?.throwIfAborted();
+    job.progress?.({ doing: "Drawing the formulas", done: done++, total: formulas.length });
+    let wanted: ReturnType<typeof mathPicturesIn>;
+    try {
+      wanted = mathPicturesIn(expand(deck.theme, layout, element));
+    } catch {
+      continue;
+    }
+    for (const { name, w, h } of wanted) {
+      if (made.has(name)) continue;
+      const page = mathPage(element, deck.theme, w, h);
+      if (!page) continue;
+      const css = await styles(page);
+      if (!css) continue;
+      const bytes = await raster(page, `${css}\n${MATH_PAGE_CSS}`, w, h, scale);
+      if (bytes) made.set(name, bytes);
     }
   }
   return made;

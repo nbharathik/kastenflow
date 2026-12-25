@@ -4,15 +4,19 @@
 use std::collections::HashSet;
 
 use super::Engine;
-use super::layout::placeholder_element;
+use super::layout::{CHART_ROLE, TABLE_ROLE, placeholder_element};
+use super::util::assign_ids;
 use crate::canonical::FORMAT_VERSION;
 use crate::error::{Error, Result};
 use crate::ids::{DECK, ELEMENT, IdGen, SLIDE};
 use crate::model::{
-    Align, Base, Deck, Element, Extra, FORMAT_NAME, Fill, Paragraph, Present, Size, Slide, Style,
-    Text, Theme, VAlign,
+    Base, ChartAxis, ChartEl, ChartEncoding, ChartKind, ChartSeries, ChartSpec, DECK_FIELD, Deck,
+    Element, Extra, FORMAT_NAME, Layout, PlaceholderDef, Present, Size, Slide, TableCell, TableEl,
+    TableRow, TableStyle, Text, Theme, empty_cell, shows_field,
 };
+use crate::parts::{self, PartItem};
 use crate::resize::checked;
+use crate::table_fit;
 use crate::themes::{self, samples};
 
 /// What a new deck is made of.
@@ -23,8 +27,8 @@ pub struct NewDeck<'a> {
     pub theme: &'a str,
     /// Width and height in slide units; 960 by 540 when absent.
     pub size: Option<(f64, f64)>,
-    /// Start with the theme's example slides (a title, a section, a list, two columns, a picture
-    /// beside words, a quote and a closing slide) instead of a title slide alone.
+    /// Start with the example slides, a short talk that uses the theme's layouts, instead of a title
+    /// slide alone.
     pub examples: bool,
     /// Starts the ids of everything new.
     pub seed: u64,
@@ -44,60 +48,139 @@ fn unknown_theme(name: &str) -> Error {
     )
 }
 
-/// A slide of the layout `example` names, its slots holding the example's words. `picture` leaves
-/// out the empty picture slot and puts a plain panel in its place, which says where a picture goes.
-fn slide_of(theme: &Theme, example: &samples::Example, title: &str, ids: &mut IdGen) -> Slide {
-    let mut slide = Slide::new(ids.fresh(SLIDE, |_| false), example.layout);
+/// A slide with the example's words in the slots of its layout, or of the layout it falls back to in
+/// a theme without that one. Slots nothing is written for stay empty, a picture's among them.
+fn slide_of(
+    theme: &Theme,
+    size: &Size,
+    example: &samples::Example,
+    title: &str,
+    ids: &mut IdGen,
+) -> Slide {
+    let layout = theme
+        .layout(example.layout)
+        .or_else(|| theme.layout(example.or));
+    let name = layout.map_or(example.or, |l| l.name.as_str());
+    let mut slide = Slide::new(ids.fresh(SLIDE, |_| false), name);
     slide.notes = example.notes.to_owned();
-    let Some(layout) = theme.layout(example.layout) else {
+    let Some(layout) = layout else {
         return slide;
     };
     let mut used = HashSet::new();
     for def in &layout.placeholders {
         let id = ids.fresh(ELEMENT, |c| used.contains(c));
         used.insert(id.clone());
-        if example.picture && def.role == "image" {
-            slide
-                .elements
-                .push(stand_in(def.x, def.y, def.w, def.h, id));
-            continue;
-        }
         let words = example
             .content
             .iter()
             .find(|(role, _)| *role == def.role)
             .map(|(_, words)| words.replace(samples::TITLE, title));
-        slide
-            .elements
-            .push(placeholder_element(def, id, words.as_deref()));
+        let element = match &example.thing {
+            samples::Thing::Table(rows) if def.role == TABLE_ROLE => {
+                in_slot(table_of(theme, size, rows), def, id)
+            }
+            samples::Thing::Chart(points, format) if def.role == CHART_ROLE => {
+                in_slot(chart_of(theme, points, format), def, id)
+            }
+            _ => placeholder_element(def, id, words.as_deref()),
+        };
+        slide.elements.push(element);
+    }
+    if let Some(mut free) = free_thing(theme, size, layout, &example.thing) {
+        assign_ids(std::slice::from_mut(&mut free), &mut used, ids, false);
+        slide.elements.push(free);
     }
     slide
 }
 
-/// A rounded panel in the second background colour that says where a picture goes. Its name is not one PowerPoint gives
-/// its own pictures ("Picture 3"), which an import takes to be no name at all, so it comes back from a file as it went.
-fn stand_in(x: f64, y: f64, w: f64, h: f64, id: String) -> Element {
-    let mut base = Base::new(id).place(x, y, w, h);
-    base.name = Some("Picture slot".to_owned());
-    base.style = Some(Style {
-        fill: Some(Fill {
-            color: "bg2".to_owned(),
-            alpha: None,
-            extra: Extra::new(),
+fn in_slot(mut element: Element, def: &PlaceholderDef, id: String) -> Element {
+    let base = element.base_mut();
+    base.id = id;
+    base.placeholder = Some(def.role.clone());
+    element
+}
+
+/// A thing whose layout has no slot for it, placed in the room under the title.
+fn free_thing(
+    theme: &Theme,
+    size: &Size,
+    layout: &Layout,
+    thing: &samples::Thing,
+) -> Option<Element> {
+    let room = parts::room(theme, (size.w, size.h));
+    let mut element = match thing {
+        samples::Thing::Table(rows) if layout.placeholder(TABLE_ROLE).is_none() => {
+            table_of(theme, size, rows)
+        }
+        samples::Thing::Chart(points, format) if layout.placeholder(CHART_ROLE).is_none() => {
+            chart_of(theme, points, format)
+        }
+        samples::Thing::Part(kind, entries) => {
+            let items: Vec<PartItem> = entries
+                .iter()
+                .map(|(title, text)| PartItem::new(title, Some(text)))
+                .collect();
+            return Some(parts::part(theme, *kind, &items, room));
+        }
+        _ => return None,
+    };
+    let base = element.base_mut();
+    (base.x, base.y, base.w, base.h) = (Some(room.x), Some(room.y), Some(room.w), Some(room.h));
+    Some(element)
+}
+
+fn table_of(theme: &Theme, size: &Size, rows: &[&[&str]]) -> Element {
+    let cells = |row: &&[&str]| TableRow {
+        cells: row
+            .iter()
+            .map(|words| TableCell {
+                text: Text::plain(*words),
+                ..empty_cell()
+            })
+            .collect(),
+        ..TableRow::default()
+    };
+    let mut table = TableEl {
+        base: Base::new(""),
+        columns: vec![1.0; rows.first().map_or(1, |r| r.len())],
+        rows: rows.iter().map(cells).collect(),
+        header_row: true,
+        table_style: Some(TableStyle::new("lines")),
+        extra: Extra::new(),
+    };
+    table.columns = table_fit::columns_for(theme, &table, parts::room(theme, (size.w, size.h)).w);
+    Element::Table(table)
+}
+
+fn chart_of(theme: &Theme, points: &[(&str, f64)], format: &str) -> Element {
+    let axis = ChartAxis {
+        format: Some(format.to_owned()),
+        ..ChartAxis::default()
+    };
+    Element::Chart(ChartEl {
+        base: Base::new(""),
+        kind: ChartKind::Bar,
+        title: None,
+        categories: points.iter().map(|(name, _)| (*name).to_owned()).collect(),
+        series: vec![ChartSeries {
+            name: String::new(),
+            values: points.iter().map(|(_, value)| *value).collect(),
+            ..ChartSeries::default()
+        }],
+        // An earlier design has a scale of its own at the side, and small numbers at the columns.
+        labels: theme.is_calm(),
+        legend: None,
+        spec: Some(ChartSpec {
+            encoding: Some(ChartEncoding {
+                y: Some(axis),
+                ..ChartEncoding::default()
+            }),
+            // The last column is the point of the chart.
+            highlight: points.len().checked_sub(1),
+            ..ChartSpec::default()
         }),
-        radius: Some(12.0),
-        ..Style::default()
-    });
-    let words = Paragraph {
-        align: Some(Align::Center),
-        style: Some("caption".to_owned()),
-        ..Paragraph::plain(samples::PICTURE_WORDS)
-    };
-    let text = Text {
-        valign: Some(VAlign::Middle),
-        ..Text::from_paragraphs(vec![words])
-    };
-    Element::shape(base, "roundRect", Some(text))
+        extra: Extra::new(),
+    })
 }
 
 impl Engine {
@@ -130,17 +213,19 @@ impl Engine {
         let slides = if new.examples {
             samples::EXAMPLES
                 .iter()
-                .map(|example| slide_of(&theme, example, new.title, &mut ids))
+                .map(|example| slide_of(&theme, &size, example, new.title, &mut ids))
                 .collect()
         } else {
             let title = samples::Example {
                 layout: "title",
+                or: "title",
                 content: &[("title", samples::TITLE)],
+                thing: samples::Thing::None,
                 notes: "",
-                picture: false,
             };
-            vec![slide_of(&theme, &title, new.title, &mut ids)]
+            vec![slide_of(&theme, &size, &title, new.title, &mut ids)]
         };
+        let numbered = theme.master.iter().any(|e| shows_field(e, DECK_FIELD));
         let deck = Deck {
             format: FORMAT_NAME.to_owned(),
             format_version: FORMAT_VERSION,
@@ -151,9 +236,10 @@ impl Engine {
             slides,
             sections: Vec::new(),
             archive: Vec::new(),
-            // A new deck shows no slide numbers; a deck read from a file keeps what the file says.
+            // A new deck shows no slide numbers, except in a design whose foot names the talk: the page belongs to
+            // it. A deck read from a file keeps what the file says.
             present: Present {
-                slide_numbers: false,
+                slide_numbers: numbered,
                 ..Present::default()
             },
             extra: Extra::new(),

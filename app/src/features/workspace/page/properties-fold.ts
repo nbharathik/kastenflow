@@ -6,8 +6,8 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { usePrefs, type PropsFold } from "../prefs";
 import { useWorkspace } from "../store";
 
-/** More properties than this fold by default, with "Folded when there are more than 5". */
-export const FOLD_ABOVE = 5;
+/** More properties than this fold by default, with "Folded when more than 3": the top of a page stays a line or a few. */
+export const FOLD_ABOVE = 3;
 
 /** The key a page's choice is kept under: its id, which renames do not change. */
 export const foldKey = (note: Pick<NoteMeta, "id" | "path">): string => note.id || note.path;

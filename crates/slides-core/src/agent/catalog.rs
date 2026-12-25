@@ -79,12 +79,12 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "create_deck",
             false,
-            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; under it, blocks separated by blank lines get a layout chosen for what is there (one block: title and body; two: two columns; a picture `![alt](assets/x.png)`: title and image; a fenced block: code; a `>` quote: quote; nothing: a section slide). `<!-- layout: name -->` after a title picks a layout; `Notes:` starts speaker notes. A deck is not replaced if it exists.",
+            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; under it, blocks separated by blank lines get a layout chosen for what is there (one block: title and body; two lists: two columns; a numbered list of three to five short points: steps; a list of dates: a timeline; a title that is a figure, such as `73%`: the figure large; a picture `![alt](assets/x.png)`: title and image; a fenced block: code; a `>` quote: quote; nothing: a section slide). `<!-- layout: name -->` after a title picks a layout; `Notes:` starts speaker notes. A deck is not replaced if it exists.",
             object(
                 json!({
                     "outline": { "type": "string", "description": "The deck as Markdown." },
                     "title": { "type": "string", "description": "The deck's title, if not the `#` line's." },
-                    "theme": { "type": "string", "description": "Light (default), Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio or Warm Paper." },
+                    "theme": { "type": "string", "description": "Light (default), Dark, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold or Report; from Classic to Bold there is a dark form too, such as Classic Dark." },
                     "subtitle": { "type": "string", "description": "For the cover slide." }
                 }),
                 &["outline"],
@@ -93,7 +93,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "update_elements",
             false,
-            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_elements, patch_elements, transform_elements, set_text, add_diagram, delete_elements, group_elements, align_elements, set_transition ...) and the input its own tool takes, without `deck`. A later operation may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot. Use it to build a slide in one call.",
+            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_part, rearrange_slide, add_elements, patch_elements, transform_elements, set_text, add_diagram, delete_elements, align_elements, set_transition ...) and the input its own tool takes, without `deck`. A later operation may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot. Use it to build a slide in one call.",
             object(
                 json!({
                     "deck": deck_property(),
@@ -260,7 +260,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
             object(
                 json!({
                     "title": { "type": "string" },
-                    "theme": { "type": "string", "description": "Light (default), Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio or Warm Paper." },
+                    "theme": { "type": "string", "description": "Light (default), Dark, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold or Report; from Classic to Bold there is a dark form too, such as Classic Dark." },
                     "slides": { "type": "array", "items": {
                         "type": "object",
                         "properties": {

@@ -63,7 +63,7 @@ fn a_file_that_cannot_be_used_is_listed_read_only_with_the_reason() {
             "sounds_like",
         ),
         (
-            "name: A\nfilter: [{key: a, op: before, value: yesterday}]\n",
+            "name: A\nfilter: [{key: a, op: before, value: someday}]\n",
             "needs a day",
         ),
         ("name: A\nfilter: [{op: is, value: b}]\n", "needs a key"),
@@ -77,6 +77,19 @@ fn a_file_that_cannot_be_used_is_listed_read_only_with_the_reason() {
         assert!(problem.contains(why), "{text:?} -> {problem:?}");
         assert!(c.read_only, "{text:?}");
         assert_eq!(c.path, "views/bad.yaml");
+    }
+}
+
+#[test]
+fn a_filter_takes_a_day_or_a_word_for_one() {
+    for day in ["2026-10-01", "today", "yesterday", "last-week"] {
+        let text = format!("name: A\nfilter: [{{key: a, op: before, value: {day}}}]\n");
+        let c = read("views/days.yaml", &text, 0);
+        assert_eq!((c.problem, c.read_only), (None, false), "{day}");
+        assert_eq!(
+            c.filter,
+            [json!({"key": "a", "op": "before", "value": day})]
+        );
     }
 }
 

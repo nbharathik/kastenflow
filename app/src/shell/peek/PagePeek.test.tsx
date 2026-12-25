@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePeek } from "../../features/peek/store";
@@ -113,7 +113,8 @@ describe("page peeks", () => {
   it("opens a page in the side peek from the page menu", async () => {
     await shell();
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Page options" })));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /^Open in side peek/ })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Open in" })));
+    await act(async () => fireEvent.click(within(screen.getByRole("menu", { name: "Open in" })).getByRole("menuitem", { name: "Side peek" })));
     expect(usePeek.getState().peek).toEqual({ path: "library/notes.md", mode: "side" });
   });
 });

@@ -2,12 +2,14 @@
 //! PowerPoint draws it from data and opens "Edit data". It is handed to the writer as a `raw` element that keeps those
 //! two parts, the way an imported chart is, so the writer's rules for kept parts (what may be written back) apply to it.
 
+mod calm;
 mod data;
 mod write;
 mod xlsx;
 
 use serde_json::Map;
-use slides_core::{ChartEl, Deck, Element, Extra, RawEl};
+use slides_core::composites::chart_look;
+use slides_core::{ChartEl, ChartShape, Deck, Element, Extra, RawEl, Theme};
 
 use crate::rawpart::{Kept, Link, Part, Target};
 use data::{Table, esc};
@@ -25,9 +27,14 @@ fn frame_xml(name: &str, alt: &str) -> String {
     )
 }
 
-/// A chart as the `raw` element that holds its parts. None for a chart with nothing to draw.
-pub fn as_raw(chart: &ChartEl) -> Option<Element> {
+/// A chart as the `raw` element that holds its parts. None for a chart with nothing to draw, and for a scatter
+/// chart, whose points have two numbers each: it goes out as the shapes it is drawn from.
+pub fn as_raw(theme: &Theme, layout: &str, chart: &ChartEl) -> Option<Element> {
+    if chart.shape() == ChartShape::Scatter {
+        return None;
+    }
     let table = Table::of(chart)?;
+    let look = chart_look(theme, layout, chart);
     let record = Kept {
         links: vec![Link {
             id: "rId1".to_owned(),
@@ -38,7 +45,7 @@ pub fn as_raw(chart: &ChartEl) -> Option<Element> {
             Part {
                 name: "ppt/charts/chart1.xml".to_owned(),
                 content_type: CT_CHART.to_owned(),
-                data: write::chart_xml(chart, &table, "rId1").into_bytes(),
+                data: write::chart_xml(chart, &table, "rId1", look.as_ref()).into_bytes(),
                 links: vec![Link {
                     id: "rId1".to_owned(),
                     kind: format!("{REL}/package"),
@@ -56,11 +63,7 @@ pub fn as_raw(chart: &ChartEl) -> Option<Element> {
     let mut extra: Extra = Map::new();
     record.store(&mut extra);
     let alt = chart.base.alt.clone().unwrap_or_else(|| {
-        let kind = match chart.kind {
-            slides_core::ChartKind::Bar => "Bar chart",
-            slides_core::ChartKind::Line => "Line chart",
-            slides_core::ChartKind::Pie => "Pie chart",
-        };
+        let kind = chart.shape().label();
         match chart
             .title
             .as_deref()
@@ -83,14 +86,14 @@ pub fn as_raw(chart: &ChartEl) -> Option<Element> {
     }))
 }
 
-fn swap(elements: &mut [Element]) {
+fn swap(theme: &Theme, layout: &str, elements: &mut [Element]) {
     for el in elements {
         if let Element::Chart(chart) = el
-            && let Some(raw) = as_raw(chart)
+            && let Some(raw) = as_raw(theme, layout, chart)
         {
             *el = raw;
         } else if let Some(children) = el.children_mut() {
-            swap(children);
+            swap(theme, layout, children);
         }
     }
 }
@@ -99,7 +102,7 @@ fn swap(elements: &mut [Element]) {
 pub fn native(deck: &Deck) -> Deck {
     let mut out = deck.clone();
     for slide in &mut out.slides {
-        swap(&mut slide.elements);
+        swap(&deck.theme, &slide.layout, &mut slide.elements);
     }
     out
 }

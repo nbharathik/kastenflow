@@ -9,12 +9,13 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { useShell } from "../../lib/store";
 import { startInterval } from "../../lib/use-interval";
-import type { AutoPull, LookDue } from "../../lib/vault/backup-types";
+import type { AutoPull, BackupStatus, LookDue } from "../../lib/vault/backup-types";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp } from "./api";
 import { runGetLatest } from "./latest";
-import { useBackupPopover } from "./popover-state";
+import { pausedAsPublic } from "./popover-model";
+import { showBackup } from "./popover-state";
 import { useBackupStatus } from "./use-backup-status";
 
 /** Wait after opening, so the first look never slows the first screen. */
@@ -74,7 +75,18 @@ export function tellFailing(failing: boolean, told: { failing: boolean }): void 
   }
   if (told.failing) return;
   told.failing = true;
-  useWorkspace.getState().toast("Backing up has been failing for a while", { label: "Details", run: () => useBackupPopover.setState({ open: true }) });
+  useWorkspace.getState().toast("Backing up has been failing for a while", { failed: true, action: { label: "Details", run: showBackup } });
+}
+
+/** Tells once, per run, that the backup is paused because its repository is public: the person decides whether it goes on. */
+export function tellPublic(backup: BackupStatus | null, told: { paused: boolean }): void {
+  if (!pausedAsPublic(backup)) {
+    told.paused = false;
+    return;
+  }
+  if (told.paused) return;
+  told.paused = true;
+  useWorkspace.getState().toast("The backup is paused, because its repository is public and anyone can read it", { failed: true, action: { label: "Choose", run: showBackup } });
 }
 
 /** Starts looking: a first look soon after opening, then a tick each minute. Returns how to stop. */
@@ -82,9 +94,13 @@ export function startBackupLook(): () => void {
   if (!canBackUp()) return () => {};
   const told = { available: false };
   const failed = { failing: false };
+  const paused = { paused: false };
   const tick = () => {
     void lookOnce(told);
-    tellFailing(useVaultStatus.getState().status?.backup.state === "failing", failed);
+    const state = useVaultStatus.getState().status?.backup.state;
+    tellFailing(state === "failing", failed);
+    // A paused backup is one that waits for the person, and only its richer status says what for.
+    if (state === "unconfirmed") void useBackupStatus.getState().refresh().then(() => tellPublic(useBackupStatus.getState().status, paused));
   };
   const first = setTimeout(() => !document.hidden && tick(), FIRST_MS);
   const stopEvery = startInterval(tick, TICK_MS);

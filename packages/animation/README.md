@@ -8,6 +8,7 @@ in plain words, and stills, step pictures and films from any of them. React is o
 - `src/file/`: reads and writes `*.animation.svg` (also by itself as `@kasten-slides/animation/file`).
 - `src/`: the box, the player, the checks, pictures and films, and the React component.
 - `gallery/`: ready examples, real files.
+- `short-help.md`: the help in a few lines, for the description of an agent's tool.
 
 How a program is written is in `docs/animations.md` and `skills/kasten-animations/SKILL.md`; the file in `docs/vault-format.md`.
 
@@ -61,7 +62,19 @@ it in words for an agent.
 
 ## The frame
 
-`setFrameSource` says where the frame's page comes from. By default it is written into the frame (`srcdoc`). The desktop app's policy lets no
+`setFrameSource` (from `@kasten-slides/animation/frame-source`, a small module of its own, so a window can call it when it starts) says
+where the frame's page comes from. The library and the parser of JavaScript are loaded with the first program that runs. By default it is written into the frame (`srcdoc`). The desktop app's policy lets no
 script run that way, so there it is served by the app's closed `smart` scheme (`app/src/features/animations/setup.ts`,
 `app/src-tauri/src/smart/animation.rs`). The page is two frames: the outer one holds the policy that lets the inner one load nothing
 and go nowhere, and hands messages on. The files of `runner/` are put into both by `src/runner-source.ts` and by the app in the same way.
+
+A script runs there only with the nonce of that one page, which both sides make anew for every frame. The frame gives it to the
+program's own script, hides it and then forbids every further script, because a page a program wrote into a frame of its own would have
+all the ways out again (Chromium lets a peer connection past the policy). `scripts/animation-walls.mjs` tries that in a browser.
+
+`runner/seal.js` keeps elements that ask for an address (`<link>`, a frame inside, `<object>`) from ever coming into being: a browser looks a
+host up for them before it asks the policy. A new way to write HTML into a page has to be closed there. Code pictures use the same
+seal and the same two frames.
+
+`guardedProgram` (`src/guard.ts`) writes a look at the clock into every loop and function before the program is sent; `guardCode` does the
+same for any other code and tells the line it could not read. Such code is never run.

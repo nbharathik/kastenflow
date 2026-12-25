@@ -43,7 +43,6 @@ export function displayOf(monitor: MonitorLike): Display {
  * unknown width (a browser tab, which has its own zoom) stays at 100%. */
 export function autoLevel(width: number): number {
   if (!(width > 0)) return 1;
-  if (width < 1400) return 0.9;
   if (width <= 2200) return 1;
   return width <= 3000 ? 1.1 : 1.25;
 }

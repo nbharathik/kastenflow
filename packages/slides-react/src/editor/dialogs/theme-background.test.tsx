@@ -34,20 +34,29 @@ describe("Theme", () => {
     expect(cards.map((c) => c.querySelector(".ks-dg-theme-line")?.textContent)).toEqual([
       "Light",
       "Dark",
-      "Serif",
-      "Lecture",
-      "Minimal",
-      "Bold",
-      "Modern",
+      "Classic",
+      "Classic Dark",
+      "Warm Paper",
+      "Warm Paper Dark",
       "Academic",
+      "Academic Dark",
+      "Lecture",
+      "Lecture Dark",
+      "Modern",
+      "Modern Dark",
+      "Minimal",
+      "Minimal Dark",
+      "Bold",
+      "Bold Dark",
+      "Report",
+      "Serif",
       "Pitch",
       "Dark Studio",
-      "Warm Paper",
     ]);
     expect(cards[0]?.getAttribute("aria-selected")).toBe("true");
     expect(cards.every((c) => c.querySelectorAll(".ks-sp-strip > span").length === 6)).toBe(true);
     expect(cards.every((c) => c.querySelector(".ks-dg-theme-thumb .ks-slide") !== null)).toBe(true);
-    fireEvent.click(cards[2] as HTMLElement);
+    fireEvent.click(cards[17] as HTMLElement);
     expect(kit.session.deck.theme.name).toBe("Serif");
     expect(kit.session.deck.theme.fonts.heading.family).toBe("Cambria");
   });
@@ -73,12 +82,13 @@ describe("Theme", () => {
     fireEvent.click(screen.getByLabelText("accent2"));
     expect(kit.session.deck.theme.colors.accent3).toBe(kit.session.deck.theme.colors.accent2);
     // A value typed in.
+    const usual = kit.session.deck.theme.colors.text1;
     fireEvent.click(button("Text 1"));
     fireEvent.change(screen.getByLabelText("Colour as hex"), { target: { value: "0a0b0c" } });
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
     expect(kit.session.deck.theme.colors.text1).toBe("#0a0b0c");
     edit(() => kit.session.undo());
-    expect(kit.session.deck.theme.colors.text1).toBe("#202124");
+    expect(kit.session.deck.theme.colors.text1).toBe(usual);
     expect(kit.errors).toEqual([]);
   });
 
@@ -174,7 +184,7 @@ describe("Background", () => {
     expect(preview?.style.backgroundColor).toBe("rgb(255, 255, 255)");
     fireEvent.click(button("Background colour"));
     fireEvent.click(screen.getByLabelText("accent1"));
-    expect(document.querySelector<HTMLElement>(".ks-dg-bg-preview")?.style.backgroundColor).toBe("rgb(26, 115, 232)");
+    expect(document.querySelector<HTMLElement>(".ks-dg-bg-preview")?.style.backgroundColor).toBe("rgb(31, 95, 191)");
   });
 
   it("shows the picture in the preview", async () => {

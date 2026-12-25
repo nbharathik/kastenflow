@@ -13,6 +13,7 @@ mod locks;
 mod log;
 pub(crate) mod merging;
 mod named;
+mod plain;
 mod push;
 mod remote;
 mod restage;

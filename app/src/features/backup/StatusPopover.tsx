@@ -2,7 +2,7 @@
 // what waits, what was left out, and the few things to do about it.
 
 import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 
 import type { CarryOn } from "../../lib/vault/backup-types";
 import { Button } from "../../ui/Button";
@@ -15,32 +15,15 @@ import { githubPage, openBackupOnGitHub, runBackUpNow } from "./back-up-now";
 import { runGetLatest } from "./latest";
 import { message } from "./parts";
 import { popoverView, type PopoverView } from "./popover-model";
+import { PublicChoice } from "./PublicChoice";
 import { openWizard } from "./open-wizard";
 import { useBackupStatus } from "./use-backup-status";
 
-const RED = "text-danger";
-
-/** `owner/name` of a GitHub backup, for the commands that act on the repository. */
-const repoOf = (remote: string | null) => githubPage(remote)?.replace("https://github.com/", "") ?? null;
-
 function Problems({ view, busy, run }: { view: PopoverView; busy: boolean; run: (job: () => Promise<void>) => void }) {
   const { toast } = useWorkspace.getState();
-  const repo = repoOf(view.remote);
   return (
     <>
-      {view.publicRepo && repo && (
-        <div role="alert" className={`text-13 ${RED}`}>
-          <p>This backup is public, so anyone can read your notes. Nothing is backed up until you choose.</p>
-          <div className="mt-1.5 flex gap-1.5">
-            <Button size="sm" disabled={busy} onClick={() => run(async () => void (await invoke("github_make_private", { repo }), toast("The backup is private now")))}>
-              Make it private
-            </Button>
-            <Button size="sm" tone="quiet" disabled={busy} onClick={() => run(async () => void (await invoke("github_allow_public", { repo }), toast("Backing up to the public repository")))}>
-              I want a public backup
-            </Button>
-          </div>
-        </div>
-      )}
+      {view.publicRepo && <PublicChoice remote={view.remote} disabled={busy} />}
       {view.lostHistory && (
         <div role="alert" className="text-13 text-warning">
           <p>The backup on GitHub is missing some of your history. This computer still has all of it.</p>
@@ -69,7 +52,7 @@ function Problems({ view, busy, run }: { view: PopoverView; busy: boolean; run: 
         </div>
       )}
       {view.failing && (
-        <p role="alert" className={`text-13 ${RED}`}>
+        <p role="alert" className="text-13 text-danger">
           Backing up is not working: {view.failing}
         </p>
       )}
@@ -88,7 +71,8 @@ function Problems({ view, busy, run }: { view: PopoverView; busy: boolean; run: 
   );
 }
 
-export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor: React.RefObject<HTMLElement | null> }) {
+/** `side`: the edge it keeps to, the status bar's button being at the right and the sidebar's foot at the left. */
+export function StatusPopover({ anchor, side = "right", onClose }: { anchor?: RefObject<HTMLElement | null>; side?: "left" | "right"; onClose: () => void }) {
   const vault = useVaultStatus((s) => s.status);
   const backup = useBackupStatus((s) => s.status);
   const [busy, setBusy] = useState<string | null>(null);
@@ -110,7 +94,7 @@ export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor
   const act = (job: () => Promise<void>) => void guard("fix", job);
 
   return (
-    <Popup label="Backup status" anchor={anchor} onClose={onClose} className="absolute bottom-full right-0 mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink">
+    <Popup label="Backup status" anchor={anchor} onClose={onClose} className={`absolute bottom-full ${side === "left" ? "left-0" : "right-0"} mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink`}>
       <p className="font-medium" role="status">
         {view.headline}
       </p>
@@ -128,7 +112,7 @@ export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor
           {view.behind && <p className="text-warning">Another computer backed up changes this one does not have.</p>}
           <Problems view={view} busy={busy !== null} run={act} />
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <Button size="sm" tone="primary" disabled={busy !== null} onClick={() => void guard("now", runBackUpNow)}>
+            <Button size="sm" tone={view.publicRepo ? "secondary" : "primary"} disabled={busy !== null} onClick={() => void guard("now", runBackUpNow)}>
               {busy === "now" ? "Backing up…" : "Back up now"}
             </Button>
             <Button size="sm" disabled={busy !== null} onClick={() => void guard("latest", () => runGetLatest())}>

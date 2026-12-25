@@ -16,3 +16,19 @@
   z-index: var(--z-submenu);
   min-width: 192px;
 }
+
+/* What stands beside a part of a pane's path (SiblingsMenu.tsx): the field stays in sight while the list scrolls. */
+.kasten-popup.kasten-siblings {
+  display: flex;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  outline: none;
+}
+.kasten-siblings > .ui-list {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}

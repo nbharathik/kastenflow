@@ -1,7 +1,8 @@
 # Pages: columns, width, folded properties and order
 
 A few ways to shape a page and its place in the sidebar. The basics of writing are in
-[A tour of the app](guide.md#a-tour-of-the-app).
+[A tour of the app](guide.md#a-tour-of-the-app), and what each key does in
+[Keys while you write](writing-keys.md).
 
 - [Columns](#columns)
 - [Page width](#page-width)
@@ -21,8 +22,8 @@ Put blocks side by side.
 To move things around:
 
 - **Move a block to another column:** drag its block handle into the other column,
-  or put the cursor in it and press **Alt+Left** or **Alt+Right** (Cmd+Option on a
-  Mac).
+  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**
+  (on a Mac press Escape first, then Option+Shift with the arrow).
 - **Change the widths:** drag the thin divider between two columns. It takes one
   undo step, and Escape cancels the drag. From the keyboard, Tab to a divider and
   press Left or Right (5 % each), or Home for equal widths.
@@ -71,13 +72,14 @@ header as `width: wide` (or `full` or `normal`).
 
 A page with a lot of tags and properties can fold them into one line.
 
-- Click the arrow above the properties (open it reads "Properties"; folded it is one
-  quiet line such as "7 properties · #paper #idea"), or press **Ctrl+Alt+P**, to fold
-  or unfold.
-- By default a page with more than five properties starts folded; fewer start open.
-  Your choice for a page is remembered for that page on this computer.
+- Click the line above the properties (open it reads "Properties"; folded it is one
+  quiet line with the first values and how many more there are, then the tags), or press
+  **Ctrl+Alt+P**, to fold or unfold.
+- In a new installation every page starts folded. Your choice for a page is remembered for
+  that page on this computer. A project page whose home you folded away has **Project
+  home** in the same line.
 - Settings → Pages → *Properties on pages* sets the default for every page: **Shown**,
-  **Folded** or **Folded when more than 5**.
+  **Folded** or **Folded when more than 3**.
 - In the palette: *Fold properties*, *Unfold properties*, and *Fold properties on
   every page* (which clears every page's own choice). The page's ••• menu has the same
   under View.

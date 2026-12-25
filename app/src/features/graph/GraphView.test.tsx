@@ -20,7 +20,7 @@ const SEED = {
 
 let vault: MemoryVault;
 const state = () => useWorkspace.getState();
-const status = () => screen.getByText(/things? ·/).textContent ?? "";
+const status = () => screen.getByText(/things?, /).textContent ?? "";
 /** Waits for the graph to arrive: the count starts at none. */
 const loaded = () => waitFor(() => expect(status()).toMatch(/^[1-9]\d* things?/));
 
@@ -38,7 +38,7 @@ describe("the Graph view", () => {
     render(<GraphView />);
     await loaded();
     // Alpha, Beta, Lonely, Trip, Plan, the board, and one ghost.
-    expect(status()).toMatch(/^6 things · 5 links · 1 missing/);
+    expect(status()).toMatch(/^6 things, 5 links, 1 missing/);
     expect(screen.getByRole("application", { name: /Graph of your pages/ })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Kinds" }).textContent).toContain("Missing pages");
   });
@@ -120,7 +120,7 @@ describe("the Graph view", () => {
   it("opens around the page it is asked about, with how far in the choice kept", async () => {
     render(<GraphView path="library/alpha.md" />);
     // One link from Alpha: Alpha, Beta and Plan, and the page Alpha names that is not made.
-    await waitFor(() => expect(status()).toMatch(/^3 things · 4 links · 1 missing/));
+    await waitFor(() => expect(status()).toMatch(/^3 things, 4 links, 1 missing/));
     fireEvent.click(screen.getByRole("button", { name: "3 links" }));
     expect(JSON.parse(localStorage.getItem("kasten.graph")!).depth).toBe(3);
   });

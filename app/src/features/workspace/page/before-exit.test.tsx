@@ -8,8 +8,9 @@ import { useChat } from "../../chat/store";
 import { CLAUDE, resetChat, scriptedChat } from "../../chat/test-kit";
 import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
-import { writeEverything } from "./before-exit";
+import { writeEverything, writeEverythingOrStop } from "./before-exit";
 import { NotePage } from "./NotePage";
+import { registerWriter } from "./open-page";
 
 const SEED = {
   "library/welcome.md": "---\nid: W\ntitle: Welcome\n---\nGetting around\n",
@@ -60,6 +61,18 @@ describe("writing everything before the app restarts", () => {
 
   it("goes ahead with no vault open", async () => {
     await useWorkspace.getState().connect({ client: null });
-    await expect(writeEverything()).resolves.toBeUndefined();
+    await expect(writeEverything()).resolves.toEqual([]);
+    await expect(writeEverythingOrStop()).resolves.toBeUndefined();
+  });
+
+  it("names what could not be saved, and stops another vault or a new version there", async () => {
+    await useWorkspace.getState().connect({ client: vault });
+    const commit = vi.spyOn(vault, "commitEdits");
+    const forget = registerWriter({ file: () => ({ path: "slides/talk.md", title: "Talk" }), flush: () => Promise.reject(new Error("disk full")), unsaved: () => true });
+    expect(await writeEverything()).toEqual([{ path: "slides/talk.md", title: "Talk" }]);
+    commit.mockClear();
+    await expect(writeEverythingOrStop()).rejects.toThrow("“Talk” could not be saved, so nothing else was done.");
+    expect(commit).not.toHaveBeenCalled();
+    forget();
   });
 });

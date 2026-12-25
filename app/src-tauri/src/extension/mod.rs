@@ -11,6 +11,7 @@ mod api;
 mod folder;
 mod limit;
 mod pairing;
+mod repeats;
 mod server;
 mod shared;
 mod store;

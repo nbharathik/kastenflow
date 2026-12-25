@@ -24,7 +24,8 @@ import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
-import { forgetSteps, offered } from "./undo";
+import { forgetSteps, offered, type Say } from "./undo";
+import { keepYesterday } from "./earlier";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
 import { withSaves } from "./with-saves";
@@ -43,14 +44,15 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 let nextToast = 1;
 
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
-  /** Runs a vault call, showing its error instead of throwing. */
-  async function attempt<T>(run: (client: VaultClient) => Promise<T>): Promise<T | null> {
+  /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
+   * offered beside it. */
+  async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = get().toast, again?: () => unknown): Promise<T | null> {
     const { client } = get();
     if (!client) return null;
     try {
       return await run(client);
     } catch (err) {
-      get().toast(message(err), "failed");
+      say(message(err), { failed: true, again });
       return null;
     }
   }
@@ -83,7 +85,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     set({ notes });
   }
 
-  const { apply, actions } = layoutSlice(set as never, get);
+  const { apply, opened, actions } = layoutSlice(set as never, get);
   const noteOps = noteActions(set, get, {
     attempt,
     upsert,
@@ -128,6 +130,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       performance.mark?.("kasten:connected");
       if (client) await get().refresh();
       performance.mark?.("kasten:listed");
+      if (kept) keepYesterday(get().layout, get().notes, true);
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
       if (client) reportStartup();
@@ -212,8 +215,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);
       if (way.how === "stack" && place.path) return get().openInStack(place.path);
-      apply(tabs.navigate(get().layout, place));
-      get().recentVisit(place);
+      opened(tabs.navigate(get().layout, place), place);
     },
 
     recentVisit(place) {
@@ -249,7 +251,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       const notice = noticeOf(nextToast++, text, how, Date.now());
       const asked = notice.action;
       // Its Undo is also what Ctrl+Z takes back (undo.ts).
-      if (asked?.label === "Undo" && notice.step === undefined) Object.assign(notice, offered(text, asked));
+      if (asked) Object.assign(notice, offered(text, asked));
       keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
       const { shown, pushedOut } = withNotice(get().toasts, notice);

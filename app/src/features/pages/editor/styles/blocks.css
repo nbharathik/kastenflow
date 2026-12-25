@@ -82,6 +82,14 @@
   }
 }
 
+/* `==words==`. */
+.kasten-page-editor mark {
+  padding: 1px 0;
+  border-radius: var(--radius-xs);
+  background: var(--color-highlight-yellow);
+  color: inherit;
+}
+
 /* The triangle that folds a toggle or a callout. */
 .kasten-page-editor :is(.kasten-toggle-arrow, .kasten-callout-arrow) {
   flex: none;

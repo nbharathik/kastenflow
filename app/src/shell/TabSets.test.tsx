@@ -6,6 +6,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { focusedPane, initialLayout } from "../features/workspace/tabs";
+import { redoLast, undoLast } from "../features/workspace/undo";
 import { openVaultWindow } from "../features/workspace/vault-window";
 import { TabSets } from "./TabSets";
 
@@ -45,6 +46,8 @@ describe("tab sets", () => {
     // Close them all, then bring the set back.
     act(() => useWorkspace.setState({ ...derive(initialLayout()) }));
     rerender(<TabSets pane={pane()} />);
+    // The menu belongs to a pane, and this is a new one.
+    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
     await act(async () => fireEvent.click(within(screen.getByRole("dialog", { name: "Tab sets" })).getByRole("button", { name: /^Reading/ })));
     expect(openPaths()).toEqual(["library/b.md", "home", "library/a.md"]);
     expect(pane().tabs[0]!.pinned).toBe(true);
@@ -94,9 +97,8 @@ describe("tab sets", () => {
     expect(usePrefs.getState().tabSets[0]).toMatchObject({ name: "Presentation prep", layout: { panes: [{ tabs: [0] }] } });
   });
 
-  it("says when a set takes the place of one with the same name, or is forgotten, and can undo both", () => {
+  it("says when a set takes the place of one with the same name, or is forgotten, and can undo both", async () => {
     const names = () => usePrefs.getState().tabSets.map((s) => [s.name, ...s.tabs.map((t) => t.place.path)]);
-    const undo = () => act(() => useWorkspace.getState().toasts.at(-1)!.action!.run());
     act(() => useWorkspace.getState().openTabs([page("library/a.md")], []));
     const { rerender } = render(<TabSets pane={pane()} />);
     fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
@@ -114,19 +116,25 @@ describe("tab sets", () => {
     save("reading");
     expect(names()).toEqual([["reading", "library/a.md", "library/b.md"], ["Trip", "library/a.md"]]);
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Replaced the tab set “Reading”");
-    const early = useWorkspace.getState().toasts.at(-1)!.action!;
-    undo();
+    await act(undoLast);
     expect(names()).toEqual([["Reading", "library/a.md"], ["Trip", "library/a.md"]]);
+    // What was saved last is not lost with it: it can be done again.
+    await act(redoLast);
+    expect(names()[0]).toEqual(["reading", "library/a.md", "library/b.md"]);
+    await act(undoLast);
 
     fireEvent.click(menu.getByRole("button", { name: "Forget the set Reading" }));
     expect(names()).toEqual([["Trip", "library/a.md"]]);
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Forgot the tab set “Reading”");
-    undo();
+    await act(undoLast);
     expect(names()).toEqual([["Reading", "library/a.md"], ["Trip", "library/a.md"]]);
-    // An Undo that is too late says so, and changes nothing.
-    act(() => early.run());
-    expect(names()).toHaveLength(2);
-    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("The set was changed again since, so nothing was undone");
+
+    // An Undo that comes after another change to the set says so, and leaves it.
+    fireEvent.click(menu.getByRole("button", { name: "Forget the set Reading" }));
+    save("Reading");
+    await act(undoLast);
+    expect(names()).toEqual([["Trip", "library/a.md"], ["Reading", "library/a.md", "library/b.md"]]);
+    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Not undone, because it changed since: Forgot the tab set “Reading”");
   });
 
   it("links a set to a project, and says so in the list", async () => {

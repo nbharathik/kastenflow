@@ -2,10 +2,14 @@
 // layout kept for each vault (`vault-window.ts`), so that it reopens as it
 // was left.
 
+import type { NoteMeta } from "../../lib/vault/types";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
+import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
+import { followLeft, startAnew } from "./page/left-at";
+import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
 import { moveTabTo, splitOff } from "./tab-moves";
 import * as tabs from "./tabs";
@@ -114,16 +118,28 @@ export function derive(layout: Layout): Pick<LayoutState, "layout" | "place" | "
 }
 
 type Set = (partial: Partial<LayoutState> | ((s: LayoutState) => Partial<LayoutState>)) => void;
-type Get = () => LayoutState & { recentVisit(place: Place): void };
+type Get = () => LayoutState & { notes: readonly NoteMeta[]; recentVisit(place: Place): void };
 
 /** The layout actions, for the workspace store. */
 export function layoutSlice(set: Set, get: Get) {
   const apply = (next: Layout) => {
     // Going to another place, tab or pane: what a save just counted reaches the lists now, not up to 2 s after.
     settleStats();
+    keepYesterday(get().layout, get().notes);
     set(derive(next));
     const { stack, stackOpen } = get();
     keep({ layout: next, stack, stackOpen });
+  };
+  /** Shows a layout in which `place` was opened: a tab that went on to it starts it afresh (a page at its top), also when it showed it before. A tab that shows it already is shown as it was left. */
+  const opened = (next: Layout, place: Place) => {
+    const { id } = tabs.currentTab(next);
+    const was = get().layout.panes.flatMap((p) => p.tabs).find((t) => t.id === id);
+    if (was && !tabs.samePlace(was.place, place)) {
+      forgetPlaceState(placeIn(id, place));
+      if (place.path) startAnew(id, place.path);
+    }
+    apply(next);
+    get().recentVisit(place);
   };
   const stackChange = (stack: string[], stackOpen: boolean) => {
     set({ stack, stackOpen });
@@ -137,6 +153,7 @@ export function layoutSlice(set: Set, get: Get) {
   };
   return {
     apply,
+    opened,
     actions: {
       goBack(steps?: number) {
         step(tabs.goBack, steps);
@@ -145,8 +162,7 @@ export function layoutSlice(set: Set, get: Get) {
         step(tabs.goForward, steps);
       },
       openTab(place: Place) {
-        apply(tabs.openTab(get().layout, place));
-        get().recentVisit(place);
+        opened(tabs.openTab(get().layout, place), place);
       },
       openTabs(places: readonly Place[], pinned: readonly Place[] = []) {
         apply(tabs.openTabs(get().layout, places, pinned));
@@ -173,15 +189,15 @@ export function layoutSlice(set: Set, get: Get) {
       },
       splitRight(place?: Place) {
         const target = place ?? get().place;
-        apply(tabs.split(get().layout, target));
-        get().recentVisit(target);
+        opened(tabs.split(get().layout, target), target);
       },
       openRight(place: Place) {
-        apply(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces));
-        get().recentVisit(place);
+        opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
-        apply(tabs.closePane(get().layout, paneId));
+        const { layout, notes } = get();
+        keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
+        apply(tabs.closePane(layout, paneId));
       },
       cycleTab(step: 1 | -1) {
         apply(tabs.cycleTab(get().layout, step));
@@ -237,6 +253,7 @@ export function layoutSlice(set: Set, get: Get) {
           rekeyBoard(from);
         }
         if (layout !== get().layout) apply(layout);
+        followLeft(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         const peek = usePeek.getState().peek;

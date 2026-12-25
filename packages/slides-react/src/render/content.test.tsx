@@ -163,32 +163,37 @@ describe("a table", () => {
     ({
       type: "table",
       id: "e",
-      ...box(60, 380, 400, 90),
+      ...box(60, 380, 400, 120),
       columns: [100, 300],
       headerRow: true,
-      rows: [{ cells: [cell("Name"), cell("Value")] }, { cells: [cell("alpha"), cell("1", { fill: { color: "accent1", alpha: 0.2 } })] }],
+      rows: [{ cells: [cell("Key"), cell("Value")] }, { cells: [cell("alpha"), cell("1", { fill: { color: "accent1", alpha: 0.2 } })] }],
       ...extra,
     }) as Element;
 
   it("is an HTML table with the column widths, fixed", async () => {
     const { el } = await drawn(table());
     const html = el?.querySelector("table.ks-table");
-    expect(styleOf(html)).toEqual({ width: "400px", height: "90px" });
+    expect(styleOf(html)).toEqual({ width: "400px", height: "120px" });
     expect([...(html?.querySelectorAll("col") ?? [])].map((col) => styleOf(col).width)).toEqual(["100px", "300px"]);
-    expect([...(html?.querySelectorAll("tr") ?? [])].map((tr) => styleOf(tr).height)).toEqual(["45px", "45px"]);
+    expect([...(html?.querySelectorAll("tr") ?? [])].map((tr) => styleOf(tr).height)).toEqual(["60px", "60px"]);
   });
 
   it("has a text block for each cell, sized to the cell, and the header row in bold", async () => {
     const { page } = await drawn(table());
     const found = blocks(page);
-    expect(found.map((b) => b.words)).toEqual(["Name", "Value", "alpha", "1"]);
+    expect(found.map((b) => b.words)).toEqual(["Key", "Value", "alpha", "1"]);
     expect(found.map((b) => [b.width, b.height, b.valign, b.baseStyle])).toEqual([
-      [100, 45, "top", "body"],
-      [300, 45, "top", "body"],
-      [100, 45, "top", "body"],
-      [300, 45, "top", "body"],
+      [100, 60, "top", "body"],
+      [300, 60, "top", "body"],
+      [100, 60, "top", "body"],
+      [300, 60, "top", "body"],
     ]);
     expect(found.map((b) => b.text.paragraphs[0]?.runs[0]?.b === true)).toEqual([true, true, false, false]);
+  });
+
+  it("grows its rows past the box rather than cut a word", async () => {
+    const { el } = await drawn(table({ ...box(60, 380, 400, 40) } as Partial<Element>));
+    expect(parseFloat(styleOf(el?.querySelector("table.ks-table")).height ?? "")).toBeGreaterThan(80);
   });
 
   it("does not make the first row bold without a header row", async () => {
@@ -213,7 +218,7 @@ describe("a table", () => {
     const { el, page } = await drawn(spanned);
     const cells = [...(el?.querySelectorAll("td") ?? [])];
     expect(cells.map((td) => [td.getAttribute("colspan"), td.getAttribute("rowspan")])).toEqual([["2", "1"], ["1", "2"], ["1", "1"], ["1", "1"]]);
-    expect(blocks(page).map((b) => [b.words, b.width, b.height])).toEqual([["wide", 200, 45], ["tall", 100, 90], ["a", 100, 45], ["b", 100, 45]]);
+    expect(blocks(page).map((b) => [b.words, b.width, b.height])).toEqual([["wide", 200, 60], ["tall", 100, 120], ["a", 100, 60], ["b", 100, 60]]);
   });
 
   it("is never mirrored, even when its box is flipped", async () => {

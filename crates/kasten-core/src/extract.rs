@@ -106,7 +106,10 @@ pub fn extract_titled(body: &str, title: Option<&str>) -> Extract {
         {
             out.headings.push(heading);
         }
-        if maybe_task && let Some(task) = task(&code_free, i) {
+        if maybe_task
+            && says_something(line)
+            && let Some(task) = task(&code_free, i)
+        {
             out.tasks.push(task);
         }
         let trimmed = line.trim();
@@ -276,6 +279,13 @@ fn heading(line: &str, i: usize) -> Option<Heading> {
         text,
         line: i,
     })
+}
+
+/// Whether there are words after a line's box: a to-do that is still empty is
+/// nothing to do yet. Editors write an empty line as `<br />`.
+fn says_something(line: &str) -> bool {
+    let words = line.split_once(']').map_or("", |(_, rest)| rest.trim());
+    !matches!(words, "" | "<br />" | "<br/>" | "<br>")
 }
 
 fn task(line: &str, i: usize) -> Option<Task> {

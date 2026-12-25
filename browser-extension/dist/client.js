@@ -51,6 +51,19 @@ function savedCards(answer) {
     }
     return cards;
 }
+const text = (value) => typeof value === "string" && value !== "";
+const listOf = (value) => (Array.isArray(value) ? value.filter((item) => Boolean(item) && typeof item === "object") : []);
+/** The places in an answer; what cannot be read is left out, so an odd one costs its own line and not the popup. */
+function placesIn(answer) {
+    const inbox = answer["inbox"];
+    return {
+        vault: text(answer["vault"]) ? answer["vault"] : "",
+        inbox: { name: text(inbox?.name) ? inbox.name : "Captures" },
+        projects: listOf(answer["projects"]).flatMap(({ id, name }) => (text(id) ? [{ id, name: text(name) ? name : id }] : [])),
+        pages: listOf(answer["pages"]).flatMap(({ path, title }) => (text(path) ? [{ path, title: text(title) ? title : path }] : [])),
+    };
+}
+const notKasten = (status) => new KastenError("other", "That did not look like an answer from KastenFlow. Another program may be using its port.", status);
 export class Kasten {
     port;
     token;
@@ -60,8 +73,10 @@ export class Kasten {
         this.token = token;
         this.send = send;
     }
-    async call(method, path, body) {
+    async call(method, path, body, clip) {
         const headers = {};
+        if (clip)
+            headers["X-Kasten-Clip"] = clip;
         if (body !== undefined)
             headers["Content-Type"] = "application/json";
         if (this.token)
@@ -78,7 +93,9 @@ export class Kasten {
                 signal: AbortSignal.timeout(TIMEOUT_MS),
             });
         }
-        catch {
+        catch (error) {
+            if (error instanceof Error && error.name === "TimeoutError")
+                throw new KastenError("closed", `KastenFlow took more than ${TIMEOUT_MS / 1000} seconds to answer.`);
             throw new KastenError("closed", `KastenFlow did not answer at 127.0.0.1:${this.port}. Open KastenFlow, and in Settings → Browser extension turn the extension on and check the port.`);
         }
         let answer = null;
@@ -92,23 +109,30 @@ export class Kasten {
             const said = answer && typeof answer === "object" && "error" in answer && typeof answer.error === "string" ? answer.error : "";
             // A 409 that names cards says the page is saved; any other 409 is a refusal like the rest.
             const saved = response.status === 409 ? savedCards(answer) : [];
-            const trouble = saved.length > 0 ? "saved" : troubleOf(response.status);
+            // Kasten always says why. A refusal without a reason is another program's, and says nothing of the capture.
+            const trouble = saved.length > 0 ? "saved" : said ? troubleOf(response.status) : "other";
             throw new KastenError(trouble, said || `KastenFlow refused that (${response.status}).`, response.status, saved);
         }
         if (!answer || typeof answer !== "object")
-            throw new KastenError("other", "That did not look like an answer from KastenFlow.", response.status);
+            throw notKasten(response.status);
         return answer;
     }
     /** Trades a pairing code for a token. `label` names this browser in Kasten's list. */
-    pair(code, label) {
-        return this.call("POST", "/v1/pair", { code: code.trim(), label });
+    async pair(code, label) {
+        const { token, id, vault } = await this.call("POST", "/v1/pair", { code: code.trim(), label });
+        if (!text(token))
+            throw notKasten(200);
+        return { token, id: text(id) ? id : "", vault: text(vault) ? vault : "" };
     }
     /** The places a capture can go. */
-    targets() {
-        return this.call("GET", "/v1/targets");
+    async targets() {
+        return placesIn(await this.call("GET", "/v1/targets"));
     }
-    /** Keeps a capture. */
-    capture(request) {
-        return this.call("POST", "/v1/capture", request);
+    /** Keeps a capture. `clip` names it, so that Kasten knows it when it is sent once more. */
+    async capture(request, clip) {
+        const { ok, path, title, place } = await this.call("POST", "/v1/capture", request, clip);
+        if (ok !== true || typeof title !== "string" || typeof place !== "string")
+            throw notKasten(200);
+        return { ok, path: typeof path === "string" ? path : "", title, place };
     }
 }

@@ -6,7 +6,7 @@ use slides_core::{Element, LineEl, Route, ShapeEl, Text, TextEl, VAlign};
 use super::base::{base_of, nv_of};
 use super::frame::{self, Frame};
 use super::ph::{self, PhMatch};
-use super::text::text_of;
+use super::text::{PLAIN, text_of};
 use super::{pic, raw, style};
 use crate::import::cx::Cx;
 use crate::import::dom::Node;
@@ -142,7 +142,12 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
     } else {
         VAlign::Middle
     };
-    let text = tx_body.map(|body| text_of(cx, sp, body, slot.as_ref(), default_valign, None));
+    let role = slot.as_ref().and_then(PhMatch::role).filter(|_| as_text);
+    let drawn = slot
+        .as_ref()
+        .filter(|_| role.is_some())
+        .map_or_else(|| PLAIN.to_owned(), PhMatch::style);
+    let text = tx_body.map(|body| text_of(cx, sp, body, slot.as_ref(), default_valign, &drawn));
 
     // An empty slot on a slide is a prompt for an editor only.
     if slot.is_some()
@@ -152,7 +157,6 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
     {
         return;
     }
-    let role = slot.as_ref().and_then(PhMatch::role).filter(|_| as_text);
     let follows_layout = role.is_some() && sp.at(&["p:spPr", "a:xfrm"]).is_none();
     let mut base = base_of(cx, &nv, Some(&frame), role, looks);
     if follows_layout {
@@ -174,6 +178,7 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
         out.push(Element::Shape(ShapeEl {
             base,
             shape: prst,
+            adjust: Vec::new(),
             text: text.filter(|t| !is_blank(t)),
             extra: slides_core::Extra::new(),
         }));

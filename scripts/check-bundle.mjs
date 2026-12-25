@@ -20,10 +20,11 @@ export const BUDGET_KB = 300;
  * 107.6) so growth fails now. Lower them as code goes lazy. The presenter budget went from 156 to 158
  * on purpose in 1.2.5: the presenter toolbar's message plumbing added 1.0 kB (its chunk is lazy).
  * It went from 158 to 160 later in 1.2.5: the shared slide view styles (speaker notes as a page,
- * zoomed pictures) added 2.1 kB. Loading those styles lazily in the presenter would win it back.
+ * zoomed pictures) added 2.1 kB. It went down to 152 in 1.2.6: the fonts stay files of their own and
+ * are no longer written into those styles (148.2 measured).
  * The index budget went from 330 to 336 on purpose in 1.2.5: the AI panels' button, command and lazy
  * import took the last headroom (329.9), and new features should not have to fight for bytes. */
-export const BUDGETS = { "index.html": 336, "presenter.html": 160, "capture.html": 113 };
+export const BUDGETS = { "index.html": 336, "presenter.html": 152, "capture.html": 113 };
 
 /** The files an entry loads at once: itself, its static imports (any depth) and their styles. */
 export function firstPageFiles(manifest, key) {

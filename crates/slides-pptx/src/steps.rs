@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use slides_core::ops::MOST_STEPS;
 use slides_core::{Deck, Element, Run, Slide, Text};
 
-use crate::{Options, notes};
+use crate::Options;
 
 /// What a slide with steps becomes in the file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -94,13 +94,19 @@ fn add_suffix(text: &mut Text, suffix: &str) {
     paragraph.runs.push(more);
 }
 
+/// Which page of its slide this is, from 1, and how many there are; None for a slide that is one page.
+pub fn page_of(slide: &Slide, page: &Page, mode: StepsMode) -> Option<(u32, u32)> {
+    let step = page.step.filter(|_| is_expanded(slide, mode))?;
+    Some((step + 1, clicks_of(slide) + 1))
+}
+
 /// The slide as one of its pages draws it. On a page of a slide that is written as several,
 /// the title says which: `Title (2/5)`. That is in the file only; the deck keeps its title.
 pub fn page_slide<'a>(slide: &'a Slide, page: &Page, mode: StepsMode) -> Cow<'a, Slide> {
-    let Some(step) = page.step.filter(|_| is_expanded(slide, mode)) else {
+    let Some((k, n)) = page_of(slide, page, mode) else {
         return Cow::Borrowed(slide);
     };
-    let suffix = format!(" ({}/{})", step + 1, clicks_of(slide) + 1);
+    let suffix = format!(" ({k}/{n})");
     let mut shown = slide.clone();
     let title = shown.elements.iter_mut().find_map(|element| match element {
         Element::Text(text) if text.base.placeholder.as_deref() == Some("title") => {
@@ -112,29 +118,6 @@ pub fn page_slide<'a>(slide: &'a Slide, page: &Page, mode: StepsMode) -> Cow<'a,
         add_suffix(title, &suffix);
     }
     Cow::Owned(shown)
-}
-
-/// The speaker notes of a page: the slide's own, and on a page of a slide written as several
-/// a last line that names the slide and the page, `[kasten s-1a2b step 2/5]`, so a program
-/// that reads the file can put the pages back together.
-pub fn page_notes(slide: &Slide, page: &Page, mode: StepsMode) -> Vec<String> {
-    let mut lines = notes::plain(&slide.notes);
-    let Some(step) = page.step.filter(|_| is_expanded(slide, mode)) else {
-        return lines;
-    };
-    while lines.last().is_some_and(String::is_empty) {
-        lines.pop();
-    }
-    if !lines.is_empty() {
-        lines.push(String::new());
-    }
-    lines.push(format!(
-        "[kasten {} step {}/{}]",
-        slide.id,
-        step + 1,
-        clicks_of(slide) + 1
-    ));
-    lines
 }
 
 #[cfg(test)]

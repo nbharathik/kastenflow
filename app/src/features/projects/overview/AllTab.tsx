@@ -5,7 +5,7 @@
 
 import "../../dashboard/dashboard.css";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo } from "react";
 
 import { relativeTime, stampDay } from "../../../lib/dates";
 import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
@@ -18,6 +18,7 @@ import { DateFilterField } from "../../library/DateFilterField";
 import { Dropdown } from "../../library/Dropdown";
 import { useDayQuery, useFullText } from "../../library/data";
 import { parseQuery } from "../../library/filters";
+import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { howFromView, useWorkspace } from "../../workspace/store";
 import { NO_FILTERS, filterItems, firstDir, hasFilters, itemsOf, sortItems, tagCounts, typeLabel, type Item, type ItemFilters, type SortKey } from "./items";
@@ -38,9 +39,9 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
   const weekStart = usePrefs((s) => s.weekStart);
   const [prefs, patch] = useOverviewPrefs(folder);
   const { filters, sort, mode } = prefs;
-  const [text, setText] = useState("");
+  const [text, setText] = usePlaceState("all text", "");
   const typed = useDeferredValue(text);
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = usePlaceState("all limit", PAGE);
 
   const items = useMemo(() => itemsOf(notes, boards, decks, folder), [notes, boards, decks, folder]);
   const asked = useDayQuery(typed);

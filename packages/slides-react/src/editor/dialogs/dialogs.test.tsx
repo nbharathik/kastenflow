@@ -66,7 +66,7 @@ describe("Layouts", () => {
 
   it("applies the layout that is clicked and closes", async () => {
     const kit = await mountDialogs({ dialog: "layouts" });
-    fireEvent.click(screen.getByRole("option", { name: /Title \+ body/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^Text/ }));
     expect(kit.session.slide.layout).toBe("title-body");
     expect(kit.ui.state.dialog).toBeNull();
     expect(kit.errors).toEqual([]);

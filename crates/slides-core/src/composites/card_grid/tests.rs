@@ -20,7 +20,7 @@ fn grid(cards: Vec<Card>, columns: Option<u32>, w: f64, h: f64) -> CardGridEl {
 }
 
 fn parts_of(el: CardGridEl) -> Vec<Element> {
-    let theme = crate::themes::light();
+    let theme = crate::themes::before_calm();
     expand_element(&theme, "blank", &Element::CardGrid(el)).unwrap_or_default()
 }
 

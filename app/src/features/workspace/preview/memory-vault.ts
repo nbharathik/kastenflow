@@ -21,6 +21,7 @@ import type {
   FormulaIssue,
   GraphScope,
   ImportOptions,
+  ImportProgress,
   ImportSummary,
   Imported,
   NewNote,
@@ -144,6 +145,12 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
 
   async importNotes(_source: string, _options: ImportOptions): Promise<Imported> {
     throw new Error(PREVIEW_IMPORT);
+  }
+
+  async cancelImport(): Promise<void> {}
+
+  onImportProgress(_heard: (progress: ImportProgress) => void): () => void {
+    return () => {};
   }
 
   async clipUrl(_url: string): Promise<NoteFile> {

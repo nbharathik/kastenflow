@@ -103,6 +103,8 @@ pub struct Cx<'a, 'm> {
     pub step: Option<u32>,
     /// Whether the clicks of the slide are written as animations (`StepsMode::Animate`).
     pub animate: bool,
+    /// The relationship to the part that holds the page's tags, if it has any.
+    pub tags: Option<String>,
     /// How much of its colour the element being written keeps after the steps around it
     /// dim it: 1 for one that is not dimmed, the theme's dimmed opacity for one that is (and
     /// what a dimmed group holds is dimmed twice over if it is dimmed itself). A file has no
@@ -116,6 +118,8 @@ pub struct Cx<'a, 'm> {
     /// What lies behind the words of the element being written: what words that are not
     /// there yet take the colour of.
     pub backdrop: Behind,
+    /// How far the texts of the slide that are set at one size shrink, by element id.
+    pub shared_scales: HashMap<String, f64>,
     fields: u32,
 }
 
@@ -133,10 +137,12 @@ impl<'a, 'm> Cx<'a, 'm> {
             number: 1,
             step: None,
             animate: false,
+            tags: None,
             dim: 1.0,
             backing: Backings::default(),
             under: Behind::Page,
             backdrop: Behind::Page,
+            shared_scales: HashMap::new(),
             fields: 0,
         }
     }

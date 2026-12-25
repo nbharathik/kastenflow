@@ -8,20 +8,23 @@ import { writeProps } from "../calendar/write";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { homeProp, type ProjectHomeSettings } from "./home";
-import { still } from "../workspace/undo";
+import { still, type Say } from "../workspace/undo";
+import { asItIs, rememberValues } from "../workspace/page/value-steps";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Writes the project page's `home` property; hiding offers Undo. */
-export async function saveHome(project: NoteMeta, settings: ProjectHomeSettings, undo = true): Promise<void> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
-  if (!client) return;
+/** Writes the project page's `home` property; hiding offers Undo. False when it could not. */
+export async function saveHome(project: NoteMeta, settings: ProjectHomeSettings, undo = true, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { client, noteChanged } = useWorkspace.getState();
+  if (!client) return false;
   try {
     const saved = await writeProps(client, project.path, { home: homeProp(settings) });
     noteChanged(saved.meta);
-    if (!settings.shown && undo) toast(`Hid the home of “${titleOf(saved.meta)}”. The page menu brings it back.`, { label: "Undo", run: () => saveHome(saved.meta, { ...settings, shown: true }, false), fits: () => still(saved.meta, (n) => n.props.home) });
+    if (!settings.shown && undo) say(`Hid the home of “${titleOf(saved.meta)}”. The page menu brings it back.`, { label: "Undo", run: (say) => saveHome(saved.meta, { ...settings, shown: true }, false, say), fits: () => still(saved.meta, (n) => n.props.home) });
+    return true;
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
+    return false;
   }
 }
 
@@ -31,8 +34,10 @@ export async function saveSummary(project: NoteMeta, text: string): Promise<void
   if (!client) return;
   const summary = text.replace(/\s+/g, " ").trim();
   try {
+    const before = asItIs(project);
     const saved = await writeProps(client, project.path, { summary: summary || null });
     noteChanged(saved.meta);
+    rememberValues(before, saved.meta, ["summary"]);
   } catch (err) {
     toast(message(err), "failed");
   }

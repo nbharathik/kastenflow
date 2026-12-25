@@ -8,6 +8,7 @@ import { textRect } from "../../render/index.ts";
 import { DEFAULT_INSETS } from "../../text/metrics.ts";
 import { type FormatState, TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf, placeholderOf } from "../../theme/index.ts";
+import { tooLong } from "../clipboard/too-long.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -112,7 +113,17 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   };
 
   return (
-    <div className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`} style={frameStyle({ ...box, h: height }, element, 1)} data-editing={id}>
+    <div
+      className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`}
+      style={frameStyle({ ...box, h: height }, element, 1)}
+      data-editing={id}
+      // Before the box takes it.
+      onPasteCapture={(event) => {
+        if (!tooLong(session, event.clipboardData.getData("text/plain"))) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <div style={{ position: "absolute", left: area.x, top: area.y, width: area.w, height: area.h }}>
         <Upright flipH={element.flipH} flipV={element.flipV}>
           <TextEditor

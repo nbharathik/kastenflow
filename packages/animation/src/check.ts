@@ -3,7 +3,6 @@
 // the start, the middle and the end of every step, so whoever wrote the program can see what they made.
 
 import type { AnimationFile } from "./file";
-import { firstBroken } from "./guard";
 import { bestMoment, faultOf, paint, type Picture, pictureAt, type PictureOptions, stepEnd, stepsFor, toBlob, withPlayer } from "./pictures";
 import type { Fault, Moment, Player, PlayerState, WordsReport } from "./player";
 import { LIGHT } from "./theme";
@@ -23,6 +22,8 @@ export interface CheckResult {
   /** The whole length in seconds; null when it goes on by itself. */
   seconds: number | null;
   controls: { name: string; kind: string }[];
+  /** What the program says the picture shows (`description("...")`): it belongs into the file's settings, as `stillOf` gives it. */
+  description: string;
   logs: string[];
   /** Three small pictures of every step, on one sheet. */
   sheet: Blob | null;
@@ -53,6 +54,7 @@ export function remarksOn(words: WordsReport[], size: { width: number; height: n
     const over = Math.max(-l, -t, r - size.width, b - size.height);
     if (over > 2) out.push({ message: `${quote(word.text)} goes ${Math.ceil(over)} units outside the picture ${where}.`, line: word.line });
     if (word.size < LEAST_SIZE) out.push({ message: `${quote(word.text)} is small (${Math.round(word.size)}). Use 18 or more; ${LEAST_SIZE} is the least that can be read in a room.`, line: word.line });
+    if (word.under) out.push({ message: `${quote(word.text)} is ${word.under.struck ? "crossed by" : "hidden behind"} ${word.under.by} ${where}. Move one of them, or put the words in front with toFront().`, line: word.under.line ?? word.line });
     const large = word.size >= 24 || (word.size >= 18 && word.weight >= 600);
     if (word.solid > 0.9 && word.contrast < (large ? 3 : 4.4)) out.push({ message: `${quote(word.text)} is hard to read: its colour is too close to what is behind it (contrast ${word.contrast.toFixed(1)}, at least ${large ? 3 : 4.5} is needed).`, line: word.line });
   }
@@ -75,7 +77,7 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
   };
   const pictures: { at: Moment; label: string; svg: string }[] = [];
   let before: string | null = null;
-  const costs: number[] = [];
+  const costs: { at: Moment; ms: number }[] = [];
   const last = state.steps.length - 1;
   for (const [i, step] of state.steps.entries()) {
     const name = `${i + 1} ${step.name}`;
@@ -86,7 +88,7 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
       const { mark = "", report } = await player.ask(["mark", "report"], at);
       marks.push(mark);
       if (report) {
-        costs.push(report.cost);
+        costs.push({ at, ms: report.cost });
         if (part === 1) for (const remark of remarksOn(report.words, file, `at the end of step ${i + 1} (${step.name})`)) add(remark);
         if (part === 1) for (const { name: what, line } of report.out) add({ message: `${what} goes outside the picture at the end of step ${i + 1} (${step.name}).`, line });
       }
@@ -111,8 +113,14 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
       break;
     }
   }
-  costs.sort((a, b) => a - b);
-  const usual = costs[Math.floor(costs.length / 2)] ?? 0;
+  costs.sort((a, b) => a.ms - b.ms);
+  const middle = costs[Math.floor(costs.length / 2)];
+  let usual = middle?.ms ?? 0;
+  // The computer may only have been busy: what is slow is still slow when it is drawn a few times more.
+  for (let i = 0; i < 5 && middle && usual > SLOW; i++) {
+    await new Promise((done) => setTimeout(done, 40));
+    usual = Math.min(usual, (await player.ask(["report"], middle.at)).report?.cost ?? usual);
+  }
   if (usual > SLOW) add({ message: `A moment takes ${Math.round(usual)} ms to draw, so it will not run smoothly. Draw fewer things, or draw them on a canvas with draw(...).`, line: null });
   return { remarks, pictures };
 }
@@ -142,7 +150,7 @@ async function sheetOf(pictures: { label: string; svg: string }[], file: Animati
 
 /** Runs an animation out of sight and tells what is right and wrong with it. Never throws for a fault of the program. */
 export async function checkAnimation(file: AnimationFile, options: PictureOptions = {}): Promise<CheckResult> {
-  const none: CheckResult = { ok: false, error: null, warnings: [], steps: [], seconds: null, controls: [], logs: [], sheet: null, still: null };
+  const none: CheckResult = { ok: false, error: null, warnings: [], steps: [], seconds: null, controls: [], description: "", logs: [], sheet: null, still: null };
   try {
     return await withPlayer(file, options, async (player, state) => {
       const { remarks, pictures } = await look(player, file, state);
@@ -157,6 +165,7 @@ export async function checkAnimation(file: AnimationFile, options: PictureOption
         steps: stepsFor(state).map(({ name, seconds, notes }) => ({ name, seconds, ...(notes && { notes }) })),
         seconds: state.endless ? null : Math.round(state.steps.reduce((sum, s) => sum + s.seconds, 0) * 100) / 100,
         controls: state.controls,
+        description: state.about,
         logs: state.logs,
         sheet: await sheetOf(pictures, file),
         still,
@@ -165,21 +174,23 @@ export async function checkAnimation(file: AnimationFile, options: PictureOption
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     const fault = faultOf(error) ?? { kind: "program" as const, line: null, message: error instanceof Error ? error.message : String(error) };
-    const broken = /^SyntaxError/.test(fault.message) ? firstBroken(file.code) : null;
+    const broken = /^SyntaxError/.test(fault.message) ? (await import("./guard")).firstBroken(file.code) : null;
     const line = broken ?? fault.line;
-    return { ...none, error: { ...fault, line, ...codeAt(file.code, line) } };
+    const warnings = (fault.warnings ?? []).map((w) => ({ ...w, ...codeAt(file.code, w.line) }));
+    return { ...none, error: { ...fault, line, ...codeAt(file.code, line) }, warnings, logs: fault.logs ?? [] };
   }
 }
 
 /** The result in plain words, short enough for an AI assistant to read whole. */
 export function sayCheck(result: CheckResult): string {
   const at = ({ line, code }: { line: number | null; code?: string }) => (line === null ? "" : `\n  line ${line}${code ? `: ${code}` : ""}`);
-  if (result.error) return `It does not run. ${result.error.message}${at(result.error)}`;
+  const said = result.logs.length ? [`console.log: ${result.logs.slice(0, 10).join(" | ")}`] : [];
+  const remarks = result.warnings.map((w) => `- ${w.message}${at(w)}`).join("\n");
+  if (result.error) return [`It does not run. ${result.error.message}${at(result.error)}`, ...(remarks ? [`Noticed before that, and perhaps the cause:\n${remarks}`] : []), ...said].join("\n\n");
   const steps = result.steps.map((s, i) => `${i + 1}. ${s.name} (${s.seconds.toFixed(1)} s)`).join("\n");
   const long = result.seconds === null ? "It goes on by itself." : `It lasts ${result.seconds.toFixed(1)} seconds.`;
   const parts = [`It runs. ${long}\n${steps}`];
   if (result.controls.length) parts.push(`People can use: ${result.controls.map((c) => `${c.name} (${c.kind})`).join(", ")}.`);
-  parts.push(result.warnings.length ? `To put right:\n${result.warnings.map((w) => `- ${w.message}${at(w)}`).join("\n")}` : "Nothing to put right.");
-  if (result.logs.length) parts.push(`console.log: ${result.logs.slice(0, 10).join(" | ")}`);
-  return parts.join("\n\n");
+  parts.push(result.warnings.length ? `To put right:\n${remarks}` : "Nothing to put right.");
+  return [...parts, ...said].join("\n\n");
 }

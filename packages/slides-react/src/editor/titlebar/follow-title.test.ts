@@ -1,5 +1,5 @@
 import { DeckEngine } from "@kasten-slides/wasm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
 import { plainText } from "../factory.ts";
@@ -55,6 +55,32 @@ describe("the name of a deck", () => {
     later.session.slides.setTitle("Lecture 4");
     later.write("Search");
     expect(later.name()).toBe("Lecture 4");
+    // Nor when the title says the same for a while.
+    later.write("Lecture 4");
+    later.write("Lecture 4, trees");
+    expect(later.name()).toBe("Lecture 4");
+  });
+
+  it("is given by hand in one step of undo, after which it follows again", async () => {
+    const { session, write, name } = await open();
+    write("Draft");
+    session.slides.setTitle("Lecture 4");
+    session.undo();
+    expect(name()).toBe("Draft");
+    write("Search");
+    expect(name()).toBe("Search");
+  });
+
+  it("follows words that came another way, and leaves a move of the title a step as small as any", async () => {
+    const { session, write, name } = await open();
+    write("Search");
+    const slide = session.slide;
+    const title = slide.elements.find((e) => e.placeholder === "title")!;
+    const batch = vi.spyOn(session.core, "applyBatch");
+    session.run(() => session.core.apply("transform_elements", { slide: slide.id, items: [{ id: title.id, x: 80, y: 80 }] }));
+    expect(batch).not.toHaveBeenCalled();
+    session.run(() => session.core.apply("patch_elements", { slide: slide.id, patches: [{ id: title.id, patch: { text: plainText("Finding") as never } }] }));
+    expect(name()).toBe("Finding");
   });
 
   it("does not follow another slide, or a title that is emptied", async () => {

@@ -14,10 +14,10 @@ interface Part {
   first: string;
 }
 
-const SIDEBAR: Part = { root: 'nav[aria-label="Sidebar"]', first: '[aria-current="page"], [data-nav-main], a[href], button:not([disabled])' };
+const SIDEBAR: Part = { root: 'nav[aria-label="Sidebar"]', first: '[data-nav-main][aria-current="page"], [role="tree"], [data-nav-main]' };
 /** In each pane. */
 const TABS: Part = { root: ".kasten-tabs", first: '[role="tab"][aria-selected="true"], [role="tab"]' };
-const PAGE: Part = { root: "[data-scroll-root]", first: ".ks-stage, .kasten-board" };
+const PAGE: Part = { root: "[data-scroll-root]", first: ".ks-stage, .kasten-board, [data-list-keys][tabindex='0']" };
 const PANEL: Part = { root: "aside.kasten-side-panel", first: '[role="tab"][aria-selected="true"], button:not([disabled])' };
 const BESIDE: Part[] = [
   { root: "aside.kasten-stack", first: "button:not([disabled])" },
@@ -27,6 +27,9 @@ const BESIDE: Part[] = [
   { root: ".kasten-toasts:not(:empty)", first: "button" },
 ];
 const ANY = [SIDEBAR, TABS, PAGE, PANEL, ...BESIDE].map((p) => p.root).join(", ");
+
+/** A deck editor's own parts, in its order. F6 goes in at the first and Shift+F6 at the last, so that all of them are on the way. */
+const DECK = [".ks-toolbar button:not([disabled]):not([tabindex='-1'])", ".ks-fs-list", ".ks-stage", ".ks-notes-text", ".ks-side-panel [role='tab'][aria-selected='true']"];
 
 /** What the deck editor sends when F6 goes past its last part, or Shift+F6 past its first. */
 export const LEAVES = "ks-leave-parts";
@@ -50,12 +53,30 @@ function shownParts(): Shown[] {
 /** Where the keyboard last was in each part. */
 const last = new WeakMap<Element, Place>();
 
-/** Gives the focus to a part: where it was, else its usual place, else the part itself, so that the arrows scroll it. */
-function goTo({ el, part }: Shown): boolean {
+/** Gives the focus to a part, and shows what has it: a row may have been scrolled away since. */
+function goTo(shown: Shown, step?: 1 | -1): boolean {
+  if (!land(shown, step)) return false;
+  // A tree has the keys itself and points at its row.
+  const row = document.activeElement?.getAttribute("aria-activedescendant");
+  const now = (row && document.getElementById(row)) || document.activeElement;
+  // Not the part itself, nor text, a board or a slide that fills it: those would jump to their start.
+  const part = shown.el.getBoundingClientRect().height;
+  if (now instanceof HTMLElement && now !== shown.el && !now.isContentEditable && now.getBoundingClientRect().height <= part) now.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  return true;
+}
+
+/** Where the keyboard was in the part, else its usual place, else the part itself, so that the arrows scroll it. */
+function land({ el, part }: Shown, step?: 1 | -1): boolean {
+  if (step && el.querySelector(".ks-editor")) {
+    for (const own of step > 0 ? DECK : [...DECK].reverse()) if (returnTo([...el.querySelectorAll<HTMLElement>(own)].filter(isShown).slice(0, 1))) return true;
+  }
   const was = (last.get(el) ?? []).filter((one) => one !== el && el.contains(one));
   if (returnTo(was)) return true;
   for (const first of part.first.split(", ")) if (returnTo([...el.querySelectorAll<HTMLElement>(first)].filter(isShown).slice(0, 1))) return true;
   if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+  // Only a part that was gone to has a ring round all of it, not one that has the focus because it was opened.
+  el.dataset.gone = "";
+  el.addEventListener("blur", () => delete el.dataset.gone, { once: true });
   el.focus({ preventScroll: true });
   return document.activeElement === el;
 }
@@ -69,7 +90,7 @@ export function goToPart(step: 1 | -1): void {
   let at = parts.findIndex((p) => p.el === now);
   if (at < 0) at = step > 0 ? -1 : 0;
   for (let i = 1; i <= parts.length; i++) {
-    if (goTo(parts[(((at + step * i) % parts.length) + parts.length) % parts.length]!)) return;
+    if (goTo(parts[(((at + step * i) % parts.length) + parts.length) % parts.length]!, step)) return;
   }
 }
 

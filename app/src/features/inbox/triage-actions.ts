@@ -14,7 +14,7 @@ import { useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { joinTags } from "./join";
 import { FILED, REVIEW_AFTER, isCapture, type Reading } from "./queue";
-import { still, undoValues, untouched, type UndoAction } from "../workspace/undo";
+import { still, undoValues, untouched, type Say, type UndoAction } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -24,15 +24,15 @@ function offerUndo(text: string, action: UndoAction): void {
 }
 
 /** Sets properties on a note (null removes one) and takes the page into the list; null when the core refused, which the window has said. */
-export async function setProps(path: string, props: Record<string, unknown>): Promise<NoteMeta | null> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
+export async function setProps(path: string, props: Record<string, unknown>, say: Say = useWorkspace.getState().toast): Promise<NoteMeta | null> {
+  const { client, noteChanged } = useWorkspace.getState();
   if (!client) return null;
   try {
     const saved = await client.updateProps(path, props);
     noteChanged(saved.meta);
     return saved.meta;
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     return null;
   }
 }
@@ -42,7 +42,7 @@ export async function deferCard(card: NoteMeta, until: string): Promise<boolean>
   const was = card.props[REVIEW_AFTER] ?? null;
   const saved = await setProps(card.path, { [REVIEW_AFTER]: until });
   if (!saved) return false;
-  offerUndo(`Put off “${titleOf(card)}” until ${shortDay(until)}`, undoValues(saved, { [REVIEW_AFTER]: was }, (values) => setProps(card.path, values)));
+  offerUndo(`Put off “${titleOf(card)}” until ${shortDay(until)}`, undoValues(saved, { [REVIEW_AFTER]: was }, (values, say) => setProps(card.path, values, say)));
   return true;
 }
 
@@ -52,7 +52,7 @@ export async function setReading(card: NoteMeta, state: Reading | null): Promise
   const saved = await setProps(card.path, { reading: state });
   if (!saved) return false;
   const text = state ? `“${titleOf(card)}” is marked ${state}` : `Cleared the reading state of “${titleOf(card)}”`;
-  offerUndo(text, undoValues(saved, { reading: was }, (values) => setProps(card.path, values)));
+  offerUndo(text, undoValues(saved, { reading: was }, (values, say) => setProps(card.path, values, say)));
   return true;
 }
 
@@ -74,11 +74,8 @@ export async function archiveCard(card: NoteMeta): Promise<boolean> {
   }
   const left = noteAt(useWorkspace.getState().notes, path) ?? card;
   offerUndo(`Archived “${titleOf(card)}”`, {
-    run: async () => {
-      // The status first, while the card is still where it was put.
-      if (capture) await setProps(path, { status });
-      if (spot?.inbox) await putBack(path, spot);
-    },
+    // The status first, while the card is still where it was put.
+    run: async (say) => (!capture || (await setProps(path, { status }, say)) !== null) && (!spot?.inbox || putBack(path, spot, say)),
     fits: () => still(left, (n) => [n.props.status, n.project, n.parent]),
     again: () => archiveCard(card),
     fitsAgain: () => still(card, (n) => [n.props.status, n.project, n.parent]),
@@ -105,7 +102,7 @@ export async function makeTask(card: NoteMeta): Promise<boolean> {
   const task = await workspace.create({ kind: "page", title: `Follow up: ${titleOf(card)}`, project: card.project ?? null, tags: ["task"], props: taskProps(schema), body: `${linkFor(card, workspace.notes)}\n` }, false);
   if (!task) return false;
   // Undo moves the new task to the trash, where it stays until emptied.
-  offerUndo(`Made the task “${titleOf(task.meta)}” from “${titleOf(card)}”`, { run: () => useWorkspace.getState().trash(task.meta.path, true), fits: () => untouched(task) });
+  offerUndo(`Made the task “${titleOf(task.meta)}” from “${titleOf(card)}”`, { run: (say) => useWorkspace.getState().trash(task.meta.path, true, say), fits: () => untouched(task) });
   return true;
 }
 
@@ -129,7 +126,10 @@ export async function joinCollection(card: NoteMeta, collection: Pick<Collection
   }
   const given = missing.map((t) => `#${t}`).join(" ");
   offerUndo(`Added “${titleOf(card)}” to “${collection.name}” (tagged ${given})`, {
-    run: async () => noteChanged((await client.setTags(card.path, [], missing)).meta),
+    run: async () => {
+      noteChanged((await client.setTags(card.path, [], missing)).meta);
+      return true;
+    },
     fits: () => still(saved, (n) => n.tags),
     again: () => joinCollection(card, collection),
   });

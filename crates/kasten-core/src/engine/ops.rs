@@ -59,7 +59,7 @@ impl Kasten {
         heading: Option<&str>,
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "append", false, now.millis, |vault| {
+        let note = self.apply(actor, "append", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let body = crate::sections::append_under(split(&current.text).body, markdown, heading)?;
             let note = ops::save_body(vault, path, &body, &current.hash, now)?
@@ -70,7 +70,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Saves a note's body. If the file changed since `base_hash` was read,
@@ -84,7 +85,9 @@ impl Kasten {
         base_hash: &str,
         now: Instant,
     ) -> Result<Saved> {
-        let base = self.base(base_hash);
+        let base = self
+            .base(base_hash)
+            .or_else(|| self.base_in_history(path, base_hash));
         let saved = self.apply(actor, "edit", true, now.millis, |vault| {
             let current = vault.read(path)?;
             let merged = match (&base, current.hash != base_hash) {
@@ -155,8 +158,7 @@ impl Kasten {
                 value: note,
             })
         })?;
-        self.remember(&note.hash, &note.text);
-        Ok(note)
+        Ok(self.remembered(note))
     }
 
     pub fn duplicate(&self, actor: &Actor, path: &str, now: Instant) -> Result<NoteFile> {
@@ -269,13 +271,14 @@ impl Kasten {
         date: &str,
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "template", false, now.millis, |vault| {
+        let note = self.apply(actor, "template", false, now.millis, |vault| {
             let note = crate::templated::apply_template(vault, path, template, date, now)?;
             Ok(Change {
                 message: format!("template: {} from {template}", note.meta.title),
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 }

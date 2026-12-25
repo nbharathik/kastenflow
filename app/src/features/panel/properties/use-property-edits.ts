@@ -4,6 +4,7 @@
 import { useReducer, useRef } from "react";
 
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
+import { asItIs, rememberTags, rememberValues } from "../../workspace/page/value-steps";
 import { useWorkspace } from "../../workspace/store";
 import { namedByPath } from "../links/related";
 import { editFrontmatter, type PanelPage } from "../page-edit";
@@ -46,8 +47,8 @@ function adjustTags(tags: string[], add: string[], remove: string[]): string[] {
 export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview"]);
 
 /** A note's tags and properties with edits on their way applied, and how
- * to change them: each edit sends just its key and shows at once, and
- * rolls back when the core refuses it. */
+ * to change them: each edit sends just its key and shows at once, rolls
+ * back when the core refuses it, and is a step that Ctrl+Z takes back. */
 export function usePropertyEdits(note: NoteMeta, page: PanelPage) {
   const schemas = useSchemas(page.client, note.path);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -67,7 +68,12 @@ export function usePropertyEdits(note: NoteMeta, page: PanelPage) {
     const token = {};
     pendingProps.current.set(key, { value, token });
     rerender();
-    const saved = await editFrontmatter(page, () => page.client.updateProps(note.path, { [key]: value }));
+    let before = note;
+    const saved = await editFrontmatter(page, () => {
+      before = asItIs(note);
+      return page.client.updateProps(note.path, { [key]: value });
+    });
+    if (saved) rememberValues(before, saved.meta, [key]);
     const named = saved ? namedByPath(value) : [];
     if (named.length > 0) await useWorkspace.getState().filesChanged(named);
     if (pendingProps.current.get(key)?.token === token) pendingProps.current.delete(key);
@@ -80,7 +86,12 @@ export function usePropertyEdits(note: NoteMeta, page: PanelPage) {
     const token = {};
     pendingTags.current = { value: next, token };
     rerender();
-    await editFrontmatter(page, () => page.client.setTags(note.path, add, remove));
+    let before = note;
+    const saved = await editFrontmatter(page, () => {
+      before = asItIs(note);
+      return page.client.setTags(note.path, add, remove);
+    });
+    if (saved) rememberTags(before, saved.meta);
     if (pendingTags.current?.token === token) pendingTags.current = null;
     rerender();
   };

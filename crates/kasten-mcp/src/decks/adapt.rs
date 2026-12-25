@@ -61,6 +61,18 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "apply_template",
         "apply_deck_template reads the deck to take the look from; the operation takes a theme as data",
     ),
+    (
+        "add_part",
+        "a step of update_elements, beside the add_slide it goes with",
+    ),
+    (
+        "rearrange_slide",
+        "a step of update_elements, beside the add_slide it goes with",
+    ),
+    (
+        "split_slide",
+        "a step of update_elements, beside the add_slide it goes with",
+    ),
     // The editor's own bookkeeping, with no meaning for an agent.
     (
         "add_slides",

@@ -19,8 +19,8 @@ pub(crate) use address::note_url_key;
 pub use address::{front_url, site_of, url_key};
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
-use html::{Element, parse};
-use writer::Writer;
+pub(crate) use html::{Element, Node, decode, parse};
+pub(crate) use writer::Writer;
 
 use crate::agent::is_invisible;
 use crate::engine::{Change, Kasten};

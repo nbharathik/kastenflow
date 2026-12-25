@@ -4,14 +4,14 @@
 //! cannot be used to talk to Kasten, and a paired extension is revoked by
 //! taking its line out.
 
-use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::own_files;
 
 pub(super) const FILE: &str = "extension.json";
 /// The most extensions paired at once.
@@ -82,32 +82,27 @@ pub(super) fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// Writes `bytes` to `path` in one step, flushed first: a power cut leaves
-/// the old file or the new one, never half of one.
-fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let name = format!(
-        "{}.tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or(FILE)
-    );
-    let temp = path.with_file_name(name);
-    let mut file = fs::File::create(&temp)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&temp, path)
-}
-
 impl Store {
     /// The paired extensions kept in `dir`; a file that is missing or cannot
     /// be read means none are paired.
     pub fn load(dir: Option<PathBuf>) -> Store {
         let list = dir
             .as_deref()
-            .and_then(|dir| fs::read_to_string(dir.join(FILE)).ok())
-            .and_then(|text| serde_json::from_str::<File>(&text).ok())
-            .map(|file| file.paired)
+            .map(|dir| own_files::load::<File>(&dir.join(FILE)).paired)
             .unwrap_or_default();
         Store { dir, list }
+    }
+
+    /// The list as the file has it now, to change and write back. One that
+    /// could not be read when the app started is not written over with an empty
+    /// one.
+    fn read_again(&mut self) -> Result<(), String> {
+        if let Some(dir) = &self.dir {
+            self.list = own_files::to_change::<File>(&dir.join(FILE))
+                .map_err(|e| format!("The pairing could not be kept: {e}"))?
+                .paired;
+        }
+        Ok(())
     }
 
     pub fn infos(&self) -> Vec<PairedInfo> {
@@ -149,6 +144,7 @@ impl Store {
     /// Pairs an extension, in place of one already paired from the same
     /// origin (a reinstall gets a fresh token and the old one stops working).
     pub fn add(&mut self, paired: Paired) -> Result<(), String> {
+        self.read_again()?;
         if !self.has_room_for(&paired.origin) {
             return Err(format!(
                 "{MOST} extensions are paired already. Revoke one in Settings first"
@@ -162,6 +158,7 @@ impl Store {
 
     /// Takes a paired extension's line out: its token never works again.
     pub fn revoke(&mut self, id: &str) -> Result<bool, String> {
+        self.read_again()?;
         let before = self.list.clone();
         self.list.retain(|p| p.id != id);
         if self.list.len() == before.len() {
@@ -175,12 +172,10 @@ impl Store {
         let Some(dir) = &self.dir else {
             return Err("KastenFlow has no settings folder to keep that in".to_owned());
         };
-        let text = serde_json::to_string_pretty(&File {
+        let file = File {
             paired: self.list.clone(),
-        })
-        .map_err(|e| e.to_string())?;
-        fs::create_dir_all(dir).map_err(|e| format!("The pairing could not be kept: {e}"))?;
-        write_whole(&dir.join(FILE), text.as_bytes())
+        };
+        own_files::save(&dir.join(FILE), &file)
             .map_err(|e| format!("The pairing could not be kept: {e}"))
     }
 }

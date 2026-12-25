@@ -2,9 +2,10 @@
 // it reads the health report without changing anything, and a click goes to
 // what needs a look.
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { announceIn } from "../../lib/say";
 import { useShell } from "../../lib/store";
 import type { Health } from "../../lib/vault/health-types";
 import { previewHealth } from "../workspace/preview/memory-health";
@@ -13,6 +14,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { useSettingsJump } from "../workspace/views/settings/jump";
 import { ActivityStatus } from "./ActivityStatus";
+import { useActivityWatch } from "./activity-now";
 import { useHealth } from "./health-store";
 
 const REVISION = { epoch: 1, all: 0, notes: 0, boards: 0, decks: 0, tags: 0, references: 0, collections: 0, annotations: 0 };
@@ -43,12 +45,18 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
+/** The indicator, with the look the window keeps on it. */
+function Bar() {
+  useActivityWatch();
+  return <ActivityStatus />;
+}
+
 const indicator = () => document.querySelector<HTMLElement>("[data-activity]")!;
 
 describe("the activity indicator in the status area", () => {
   it("says Saved when all is well", async () => {
     answer(report());
-    render(<ActivityStatus />);
+    render(<Bar />);
     expect(indicator().dataset.activity).toBe("saved");
     expect(indicator().textContent).toContain("Saved");
     await waitFor(() => expect(vault.vaultActivity).toHaveBeenCalled());
@@ -57,29 +65,36 @@ describe("the activity indicator in the status area", () => {
   it("takes only the light look: the full report is not read for the bar", async () => {
     answer(report());
     const whole = vi.spyOn(vault, "vaultHealth");
-    render(<ActivityStatus />);
+    render(<Bar />);
     await waitFor(() => expect(vault.vaultActivity).toHaveBeenCalled());
     expect(whole).not.toHaveBeenCalled();
   });
 
   it("follows each page's save state: Saving while it is edited, Failed when it could not be saved", async () => {
     answer(report());
-    render(<ActivityStatus />);
+    // What a screen reader hears: nothing of the way there, only that it failed and that it works again.
+    const region = document.createElement("div");
+    announceIn("polite", region);
+    announceIn("now", region);
+    render(<Bar />);
     act(() => useShell.getState().setSaveState("library/a.md", "edited"));
     expect(indicator().dataset.activity).toBe("saving");
     expect(indicator().textContent).toContain("Saving…");
-    expect(screen.getByRole("status").textContent).toBe("Saving…");
+    expect(region.textContent).toBe("");
     act(() => useShell.getState().setSaveState("library/a.md", "failed"));
     expect(indicator().dataset.activity).toBe("failed");
     expect(indicator().getAttribute("title")).toContain("library/a.md could not be saved");
+    expect(region.textContent).toContain("library/a.md could not be saved");
     act(() => useShell.getState().setSaveState("library/a.md", "saved"));
     expect(indicator().dataset.activity).toBe("saved");
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(region.textContent).toBe("Working again: your changes are being saved.");
+    announceIn("polite", null);
+    announceIn("now", null);
   });
 
   it("reads the health report: Indexing for files the index has not taken, with the others counted behind it", async () => {
     answer(report({ index: { notes: 1, unindexed: 2, schema: 1 }, backup: { state: "stale", lastPush: 1, failures: 0, lastError: null } }));
-    render(<ActivityStatus />);
+    render(<Bar />);
     await waitFor(() => expect(indicator().dataset.activity).toBe("indexing"));
     expect(indicator().textContent).toContain("Indexing…");
     // One more thing is going on: the stale backup.
@@ -98,7 +113,7 @@ describe("the activity indicator in the status area", () => {
 
   it("says Proposed with how many, and a click goes to Review", async () => {
     answer(report({ proposals: 3 }));
-    render(<ActivityStatus />);
+    render(<Bar />);
     await waitFor(() => expect(indicator().dataset.activity).toBe("proposed"));
     expect(indicator().textContent).toContain("Proposed");
     expect(indicator().textContent).toContain("· 3");
@@ -108,7 +123,7 @@ describe("the activity indicator in the status area", () => {
 
   it("says External changes, and a click goes to the health page in Settings", async () => {
     answer(report({ conflicts: ["a (conflict 2026-10-11 09-30).md"] }));
-    render(<ActivityStatus />);
+    render(<Bar />);
     await waitFor(() => expect(indicator().dataset.activity).toBe("external"));
     expect(indicator().textContent).toContain("External changes");
     fireEvent.click(indicator());
@@ -120,7 +135,7 @@ describe("the activity indicator in the status area", () => {
     answer(report({ conflicts: ["a (conflict 2026-10-11 09-30).md"] }));
     const before = (await vault.list()).map((n) => `${n.path}:${n.title}`);
     const writes = [vi.spyOn(vault, "saveBody"), vi.spyOn(vault, "create"), vi.spyOn(vault, "rename"), vi.spyOn(vault, "trash")];
-    render(<ActivityStatus />);
+    render(<Bar />);
     await waitFor(() => expect(indicator().dataset.activity).toBe("external"));
     fireEvent.click(indicator());
     for (const spy of writes) expect(spy).not.toHaveBeenCalled();
@@ -129,7 +144,7 @@ describe("the activity indicator in the status area", () => {
 
   it("draws nothing before a vault is open", () => {
     useWorkspace.setState({ client: null });
-    render(<ActivityStatus />);
+    render(<Bar />);
     expect(document.querySelector("[data-activity]")).toBeNull();
   });
 });

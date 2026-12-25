@@ -8,6 +8,7 @@ import { useWorkspace } from "../workspace/store";
 import { initialLayout } from "../workspace/tabs";
 import { Inbox } from "./Inbox";
 import { Triage } from "./Triage";
+import { TriageCard } from "./TriageCard";
 
 let vault: MemoryVault;
 
@@ -33,6 +34,26 @@ beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
   useWorkspace.setState({ trash: realTrash });
+});
+
+describe("the card in triage", () => {
+  it("stays drawn when its tab is shown again", async () => {
+    vault = new MemoryVault({ "inbox/test-kiln.md": "---\ntitle: Test the new kiln\ntype: card\n---\nFire a **stoneware** glaze test.\n" });
+    useWorkspace.setState({ client: vault, ready: true, notes: await vault.list() });
+    const [card] = await vault.list();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <TriageCard card={card!} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const drawn = await screen.findByText("stoneware", { selector: "strong" });
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(screen.getByText("stoneware", { selector: "strong" })).toBe(drawn);
+    await act(async () => {});
+    expect(screen.getByText("stoneware", { selector: "strong" })).toBe(drawn);
+  });
 });
 
 describe("triage's suggested home", () => {

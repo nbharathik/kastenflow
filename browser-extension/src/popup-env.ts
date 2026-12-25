@@ -2,6 +2,7 @@
 // above a view, and how a failed request is told.
 
 import { KastenError } from "./client.js";
+import type { Outcome } from "./deliver.js";
 import { h } from "./dom.js";
 import type { Fetch, ReadTab, StorageArea, Tab } from "./env.js";
 import { forgetPairing } from "./settings.js";
@@ -13,6 +14,8 @@ export interface PopupEnv {
   activeTab(): Promise<Tab | undefined>;
   read: ReadTab;
   send: Fetch;
+  /** Has the background send what waits in this browser, and says what became of each clip by its id. It goes on when the popup is closed. */
+  sendWaiting(): Promise<Record<string, Outcome>>;
   /** Takes the tick or mark off the toolbar button. */
   clearBadge(): void;
   /** Closes the popup. */

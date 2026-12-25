@@ -74,10 +74,10 @@ export async function refreshDiagram(session: EditorSession, slideId: string, id
     const picture = await host.drawDiagram(source);
     if (!picture) return false;
     const done = how === "keep" ? await replaceDiagramKeeping(session, slideId, id, picture) : await replaceDiagram(session, slideId, id, picture);
-    if (!done) host.notify?.("The slide changed while the picture was drawn, so it was not replaced here.");
+    if (!done) host.notify?.("The slide changed while the picture was drawn, so it was not replaced here.", "failed");
     return done;
   } catch (err) {
-    host.notify?.(message(err));
+    host.notify?.(message(err), "failed");
     return false;
   }
 }

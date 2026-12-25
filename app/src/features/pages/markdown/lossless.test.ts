@@ -255,6 +255,26 @@ describe("lossless properties (seeded random notes and edits)", () => {
   });
 });
 
+describe("a block that an empty line ends", () => {
+  let read = 0;
+  const codec: MarkdownCodec<string> = { ...toy, ends: () => true, parse: (md) => ((read += md.length), toy.parse(md)) };
+
+  it("is not read again when something changes beside it", () => {
+    const long = "word ".repeat(5000).trim();
+    const { snapshot } = loadMarkdown(codec, `before\n\n${long}\n\nafter\n`);
+    read = 0;
+    expect(saveMarkdown(codec, snapshot, ["P:before!", `P:${long}`, "P:after!", "P:more"])).toBe(`before!\n\n${long}\n\nafter!\n\nmore\n`);
+    expect(read).toBeLessThan(200);
+  });
+
+  it("is parted from the next one when the block between them goes, and had no empty line after it", () => {
+    for (const left of [[], ["P:"]]) {
+      const { snapshot } = loadMarkdown(codec, "one\n\n# Heading\ntwo\n");
+      expect(toy.parse(saveMarkdown(codec, snapshot, ["P:one", ...left, "P:two"]))).toEqual(["P:one", "P:two"]);
+    }
+  });
+});
+
 describe("lossless saves that would fuse neighbouring blocks", () => {
   // Like CommonMark: lists with the same marker fuse across blank lines. The
   // serializer alternates markers between adjacent lists, as remark does.
@@ -301,6 +321,12 @@ describe("lossless saves that would fuse neighbouring blocks", () => {
     eq: (a, b) => a === b,
     typeOf: (n) => n.slice(0, 1),
   };
+
+  it("keeps two lists apart when an empty line is all that is left between them", () => {
+    const { snapshot } = loadMarkdown(listToy, "- a\n\ntext\n\n- b\n");
+    const out = saveMarkdown(listToy, snapshot, ["L:a", "P:", "L:b"]);
+    expect(listToy.parse(out)).toEqual(["L:a", "L:b"]);
+  });
 
   it("re-writes only the neighbour that fuses, never the one on the other side", () => {
     // Serializing the paragraph would collapse its double space.

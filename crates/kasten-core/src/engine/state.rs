@@ -35,6 +35,8 @@ pub(super) struct State {
     /// The remote the person confirmed on this computer, the only one
     /// scheduled pushes go to.
     pub(super) confirmed_remote: Option<String>,
+    /// Nothing goes to that remote yet: the app looks first at who can see it.
+    pub(super) remote_on_hold: bool,
     /// The token for the remote's server, from the app's keychain; held
     /// in memory only.
     pub(super) git_token: Option<crate::history::GitToken>,
@@ -51,6 +53,8 @@ pub(super) struct State {
     pub(super) batch: Option<super::batch_apply::Running>,
     /// Fail the next batch after this many changes (tests).
     pub(super) fail_batch_after: Option<usize>,
+    /// What to say of an import that was cut short and taken back.
+    pub(super) import_taken_back: Option<String>,
     /// Paths an op wrote that the index could not take yet.
     pub(super) unindexed: BTreeSet<String>,
     /// Stop the next Get latest before its branch moves (tests).
@@ -78,13 +82,34 @@ impl Kasten {
 
     pub(super) fn remember(&self, hash: &str, text: &str) {
         let mut state = self.state();
-        if state.bases.iter().any(|(h, _)| h == hash) {
+        // Seen again: it counts as recent once more.
+        if let Some(at) = state.bases.iter().position(|(h, _)| h == hash) {
+            let again = state.bases.remove(at);
+            state.bases.extend(again);
             return;
         }
         if state.bases.len() >= BASES {
             state.bases.pop_front();
         }
         state.bases.push_back((hash.to_owned(), text.to_owned()));
+    }
+
+    /// `note` as an op just left it, remembered: an editor that shows the page
+    /// takes what the op answers, and its next save is based on that.
+    pub(super) fn remembered(&self, note: crate::note::NoteFile) -> crate::note::NoteFile {
+        self.remember(&note.hash, &note.text);
+        note
+    }
+
+    /// The version of the page at `path` that has `hash`, for a save based on
+    /// one that is not remembered any more (many pages read since, or the app
+    /// started again): looked for among the ones history keeps. None while the
+    /// page still is that version, and needs no merge.
+    pub(super) fn base_in_history(&self, path: &str, hash: &str) -> Option<String> {
+        if self.vault.read(path).ok()?.hash == hash {
+            return None;
+        }
+        self.history.get()?.version_with(path, hash).ok().flatten()
     }
 
     pub(super) fn base(&self, hash: &str) -> Option<String> {

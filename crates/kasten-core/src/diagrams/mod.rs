@@ -54,3 +54,10 @@ pub use pairs::{
 };
 pub(crate) use pairs::{move_diagram_with, rename_diagram_with};
 pub(crate) use relink::relink_pages;
+
+/// The elements of an SVG or XML text and where each stands, once it is known
+/// to be well formed and to declare nothing.
+pub(crate) fn markup(text: &str) -> std::result::Result<model::scan::Tree, String> {
+    xml::scan(text, "")?;
+    model::scan::parse(text)
+}

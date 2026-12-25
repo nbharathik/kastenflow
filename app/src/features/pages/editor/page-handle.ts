@@ -5,15 +5,18 @@
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
-import { Selection, TextSelection } from "@milkdown/kit/prose/state";
+import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import type { Clip } from "../page/title-paste";
 import { findMatches } from "./find/find";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
+import { pasteAtStart } from "./paste-start";
+import { historyOf, type PageHistory } from "./page-history";
 import { moveSection } from "./sections/reorder";
 
 export interface PageEditorHandle {
@@ -26,10 +29,15 @@ export interface PageEditorHandle {
   /** Puts the caret where a click at these screen coordinates points: the
    * margins count as the page's column, and below the last block is the end. */
   focusAt(x: number, y: number): void;
-  /** Where the caret is, when the editor has focus. */
+  /** Pastes `clip` above what the page has, and puts the caret after it. */
+  pasteAtStart(clip: Clip): void;
+  /** Where the caret is, or was last; null when nobody has put it in the page yet. */
   caret(): number | null;
-  /** Puts the caret back near `pos` after a reload, without scrolling. */
-  placeCaret(pos: number): void;
+  /** Whether the text has the focus now. */
+  focused(): boolean;
+  /** Puts the caret back near `pos` when the page comes back, without
+   * scrolling; with `focus`, the text has the focus again too. */
+  placeCaret(pos: number, focus: boolean): void;
   /** Scrolls to the heading with this text (the `nth` such heading, from 1;
    * the first by default) and puts the caret in it, unfolding the section it
    * is in; false when the page has none. */
@@ -51,6 +59,8 @@ export interface PageEditorHandle {
   showSection(index: number): boolean;
   /** Moves section `from` so that it is section `to`, as one step of the page's history. */
   moveSection(from: number, to: number): boolean;
+  /** The page's own undo, for Ctrl+Z while the text does not have the focus. */
+  history: PageHistory;
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
@@ -99,6 +109,20 @@ export function headingNumber(doc: ProseNode, pos: number): number {
 
 export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: string) => void): PageEditorHandle {
   const view = () => crepe.editor.ctx.get(editorViewCtx);
+  /** The caret was put in the page: by a click or a key in the text, or put back. */
+  let put = false;
+  view().dom.addEventListener("focus", () => (put = true));
+  /** Selects, and once more in the next frame: a list item the kit has just drawn puts back then the selection it was drawn with,
+   * which is the end of the page while the page opens. */
+  const select = (wanted: (state: EditorState) => Selection) => {
+    const now = view();
+    const set = () => now.dispatch(now.state.tr.setSelection(wanted(now.state)));
+    set();
+    const { doc } = now.state;
+    requestAnimationFrame(() => {
+      if (!now.isDestroyed && now.state.doc === doc && !now.state.selection.eq(wanted(now.state))) set();
+    });
+  };
   return {
     focusStart: () => {
       view().dispatch(view().state.tr.setSelection(Selection.atStart(view().state.doc)).scrollIntoView());
@@ -106,21 +130,23 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     },
     focusEnd: () => focusEnd(view()),
     focusAt: (x, y) => focusAt(view(), x, y),
-    caret: () => (view().hasFocus() ? view().state.selection.head : null),
-    placeCaret: (pos) => {
+    pasteAtStart: (clip) => pasteAtStart(view(), clip),
+    caret: () => (put ? view().state.selection.head : null),
+    focused: () => view().hasFocus(),
+    placeCaret: (pos, focus) => {
       const { state } = view();
       const at = Math.max(0, Math.min(pos, state.doc.content.size));
       revealPos(view(), at);
-      view().dispatch(view().state.tr.setSelection(TextSelection.near(view().state.doc.resolve(at))));
-      // Focus without scrolling: the reader's place is put back by the page, not moved to the caret.
-      view().dom.focus({ preventScroll: true });
+      select((now) => TextSelection.near(now.doc.resolve(at)));
+      put = true;
+      // The editor's own focus does not scroll: the reader's place is put back by the page, not moved to the caret.
+      if (focus) view().focus();
     },
     showHeading: (text, nth) => {
       const at = headingAt(view().state.doc, text, nth);
       if (at === null) return false;
       revealPos(view(), at);
-      const { state } = view();
-      view().dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(at + 1))));
+      select((now) => TextSelection.near(now.doc.resolve(at + 1)));
       (view().nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
       view().focus();
       return true;
@@ -136,6 +162,7 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     foldAll: (folded) => foldAll(view(), folded),
     showSection: (index) => jumpToSection(view(), index),
     moveSection: (from, to) => moveSection(view(), from, to),
+    history: historyOf(view()),
     flush,
     annotationText: () => editorText(view().state.doc),
     selectedWords: (most) => {

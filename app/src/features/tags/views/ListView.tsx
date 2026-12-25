@@ -1,7 +1,6 @@
 // A tag's notes as a list: icon, title, first line and the values of its
 // first few properties. Click opens (Ctrl for a tab, Shift for the side stack).
 
-import { useState } from "react";
 import { useShallow } from "zustand/shallow";
 
 import { readableDate } from "../../../lib/dates";
@@ -13,6 +12,7 @@ import { relatedNote } from "../../panel/links/related";
 import { asList } from "../../panel/properties/values";
 import { chipStyle, optionSwatch } from "../../panel/properties/schemas";
 import { iconOf, titleOf } from "../../workspace/names";
+import { usePlaceState } from "../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../workspace/store";
 import { valueOf } from "../model";
 import { ParentChip } from "../sub-items";
@@ -78,7 +78,7 @@ export const rowDefs = (schema: TagSchema | null): PropDef[] => (schema?.propert
 export function ListView({ schema, notes }: ViewProps) {
   const defs = rowDefs(schema);
   const open = useWorkspace.getState().openPath;
-  const [limit, setLimit] = useState(LIST_PAGE);
+  const [limit, setLimit] = usePlaceState("list limit", LIST_PAGE);
   if (notes.length === 0) return <p className="kasten-tag-empty">No notes here yet.</p>;
   const more = notes.length - limit;
   return (

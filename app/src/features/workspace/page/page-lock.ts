@@ -4,10 +4,11 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { useWorkspace } from "../store";
-import { still } from "../undo";
+import { still, type Say } from "../undo";
 import { pageFor } from "./open-page";
 
-export async function setLocked(note: NoteMeta, locked: boolean): Promise<void> {
+/** Locks a page or unlocks it, with an Undo; false when it could not. */
+export async function setLocked(note: NoteMeta, locked: boolean, say: Say = useWorkspace.getState().toast): Promise<boolean> {
   const ws = useWorkspace.getState();
   const value = locked ? "true" : null;
   const session = pageFor(note.path);
@@ -17,17 +18,19 @@ export async function setLocked(note: NoteMeta, locked: boolean): Promise<void> 
       session.editHeader("locked", value);
       await session.flush();
       // A save that failed has said so (and tries again by itself): this is not the place to say it worked.
-      if (session.holds("locked")) return;
+      if (session.holds("locked")) return false;
     } else if (ws.client) {
       ws.noteChanged((await ws.client.setMeta(note.path, "locked", value)).meta);
-    } else return;
+    } else return false;
   } catch (err) {
-    return ws.toast(err instanceof Error ? err.message : String(err), "failed");
+    say(err instanceof Error ? err.message : String(err), "failed");
+    return false;
   }
   const now = useWorkspace.getState().notes.find((n) => n.path === note.path) ?? note;
-  ws.toast(locked ? "Locked: agents can read this page but not change it" : "Unlocked: agents can change this page again", {
+  say(locked ? "Locked: agents can read this page but not change it" : "Unlocked: agents can change this page again", {
     label: "Undo",
-    run: () => setLocked(now, !locked),
+    run: (say) => setLocked(now, !locked, say),
     fits: () => still(now, (n) => n.locked),
   });
+  return true;
 }

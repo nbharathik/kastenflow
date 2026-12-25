@@ -20,7 +20,7 @@ export function ShapeView({ element, box, cx, hideText }: ViewProps<"shape">): J
   const muted = colorOf(theme, "text2", 0.7);
   return (
     <>
-      <ShapeGraphic theme={theme} style={element.style} name={element.shape} w={box.w} h={box.h} adjust={radius} />
+      <ShapeGraphic theme={theme} style={element.style} name={element.shape} w={box.w} h={box.h} adjust={element.adjust?.length ? { values: element.adjust.map((value) => value / 100_000) } : radius} />
       {!known && (
         <div className="ks-unknown" style={{ borderColor: muted, color: muted, fontFamily: fontStack(theme, "body") }}>
           <span>{element.shape}</span>

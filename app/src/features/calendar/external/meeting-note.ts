@@ -55,6 +55,6 @@ export async function makeEventNote(event: ExternalEvent, day: string): Promise<
   if (!hasTemplate) draft.body = `**When:** [[${day}]]${event.allDay ? "" : ` ${event.start.slice(11, 16)}`}\n`;
   const note = await workspace.create(draft, false);
   if (!note) return null;
-  useWorkspace.getState().toast(`Made “${titleOf(note.meta)}” for ${shortDay(day)}`, { label: "Undo", run: () => useWorkspace.getState().trash(note.meta.path, true), fits: () => untouched(note) });
+  useWorkspace.getState().toast(`Made “${titleOf(note.meta)}” for ${shortDay(day)}`, { label: "Undo", run: (say) => useWorkspace.getState().trash(note.meta.path, true, say), fits: () => untouched(note) });
   return note;
 }

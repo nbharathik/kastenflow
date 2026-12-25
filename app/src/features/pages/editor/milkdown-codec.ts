@@ -4,19 +4,53 @@
 import { parserCtx, remarkCtx, schemaCtx, serializerCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
+import { ParserState } from "@milkdown/kit/transformer";
 
-import type { MarkdownCodec } from "../markdown/lossless";
+import type { BlockRange, MarkdownCodec } from "../markdown/lossless";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
+import { withoutBlankLines } from "./content";
+import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
-import { refineTable } from "./tables/refine";
 
 /** Top-level nodes of a document, in order. */
 export function topLevel(doc: Node): Node[] {
   const nodes: Node[] = [];
   doc.forEach((n) => void nodes.push(n));
   return nodes;
+}
+
+const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
+/** Blocks that an empty line ends. Lists, quotes with one in them, code and HTML can go on after it. */
+const ENDED = new Set(["paragraph", "heading", "table"]);
+
+/** A block's place in the text, and which of the tree's children it is. */
+interface Span extends BlockRange {
+  from: number;
+  to: number;
+}
+
+function rangesOf(children: MdNode[]): Span[] {
+  const offsets = (child: MdNode) => {
+    const start = child.position?.start.offset;
+    const end = child.position?.end.offset;
+    if (start === undefined || end === undefined) throw new Error(`no position on ${child.type}`);
+    return { start, end };
+  };
+  // A toggle is several top-level siblings in Markdown but one block to edit.
+  const toggles = new Map(findToggles(children, htmlBlockValue).map((t) => [t.start, t.end]));
+  // So is a columns block, markers and all (unless a column's own blocks are being read).
+  const columns = new Map((columnsEnabled() ? findColumns(children, htmlBlockValue) : []).map((c) => [c.start, c.end]));
+  const ranges: Span[] = [];
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
+    const last = columns.get(i) ?? toggles.get(i) ?? i;
+    const context = child.type === "definition" || child.type === "footnoteDefinition";
+    ranges.push({ start: offsets(child).start, end: offsets(children[last]!).end, context, from: i, to: last + 1 });
+    i = last;
+  }
+  return ranges;
 }
 
 /** `serializer` is the editor's own unless given: the serializer keeps one state, so a
@@ -26,40 +60,48 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
   const remark = ctx.get(remarkCtx);
   const schema = ctx.get(schemaCtx);
 
+  const write = (nodes: Node[]) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace).map(withoutBlankLines)));
+
+  const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
+
   return {
-    blockRanges(markdown) {
-      const { children } = remark.parse(markdown) as unknown as { children: MdNode[] };
-      const offsets = (child: MdNode) => {
-        const start = child.position?.start.offset;
-        const end = child.position?.end.offset;
-        if (start === undefined || end === undefined) throw new Error(`no position on ${child.type}`);
-        return { start, end };
+    blockRanges: (markdown) => rangesOf(treeOf(markdown)),
+    read(markdown) {
+      const children = treeOf(markdown);
+      const ranges = rangesOf(children);
+      const context = ranges.filter((r) => r.context).flatMap((r) => children.slice(r.from, r.to));
+      /** What the page shows for `blocks`: the editor's own steps and schema, over text taken apart already. */
+      const shown = (blocks: MdNode[]): Node[] => {
+        const root = { type: "root", children: blocks.map((block) => structuredClone(block)) };
+        const steps = { parse: () => root, runSync: (tree: unknown) => remark.runSync(tree as never, markdown) } as unknown as Parameters<typeof ParserState.create>[1];
+        return topLevel(ParserState.create(schema, steps)(markdown)).map(withoutTaskSpace);
       };
-      // A toggle is several top-level siblings in Markdown but one block to edit.
-      const toggles = new Map(findToggles(children, htmlBlockValue).map((t) => [t.start, t.end]));
-      // So is a columns block, markers and all (unless a column's own blocks are being read).
-      const columns = new Map((columnsEnabled() ? findColumns(children, htmlBlockValue) : []).map((c) => [c.start, c.end]));
-      const ranges = [];
-      for (let i = 0; i < children.length; i++) {
-        const child = children[i]!;
-        const last = columns.get(i) ?? toggles.get(i) ?? i;
-        ranges.push({
-          start: offsets(child).start,
-          end: offsets(children[last]!).end,
-          context: child.type === "definition" || child.type === "footnoteDefinition",
-        });
-        i = last;
-      }
-      return ranges;
+      const count = (nodes: Node[]) => nodes.filter((n) => !blank(n)).length;
+      let contextCount: number | null = null;
+      return ranges.map((range) => {
+        const blocks = children.slice(range.from, range.to);
+        // What cannot be drawn is kept as it is and shown as nothing, rather than being lost.
+        try {
+          // A reference reads its definition, which may stand anywhere on the page.
+          if (range.context || context.length === 0 || !markdown.slice(range.start, range.end).includes("[")) return { ...range, nodes: shown(blocks) };
+          contextCount ??= count(shown(context));
+          const all = shown([...blocks, ...context]).filter((n) => !blank(n));
+          return { ...range, nodes: all.slice(0, all.length - contextCount) };
+        } catch {
+          return { ...range, nodes: [] };
+        }
+      });
     },
     // A to-do's text never starts with a space on the page, as on the file (see task-space.ts), so what is
     // shown is what a save and a reopen give back.
     parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
-    serialize: (nodes) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace))),
+    serialize: write,
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
-    isBlank: (n) => n.type.name === "paragraph" && n.childCount === 0,
-    // A table the editor changed keeps the bytes of what did not change in it.
-    refine: (source, node, written) => refineTable((md) => topLevel(parser(md)), source, node, written),
+    isBlank: blank,
+    ends: (n) => ENDED.has(n.type.name),
+    contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
+    // A block the editor changed keeps the bytes of what did not change in it.
+    refine: (change) => refine(change, write),
   };
 }

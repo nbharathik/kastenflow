@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 mod import;
 mod lint;
+mod look;
 mod pages;
 mod references;
 
@@ -85,12 +86,13 @@ struct NewDeckOptions {
     examples: bool,
 }
 
-/// The pictures of a deck, by the paths it names them with.
-struct Pictures(HashMap<String, Vec<u8>>);
+/// The pictures of a deck, by the paths it names them with. Each is a piece of what the caller
+/// gave, not a copy: the pictures of a large deck are in memory often enough without it.
+struct Pictures<'a>(HashMap<String, &'a [u8]>);
 
-impl slides_pptx::Media for Pictures {
+impl slides_pptx::Media for Pictures<'_> {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        self.0.get(path).cloned()
+        self.0.get(path).map(|picture| picture.to_vec())
     }
 }
 
@@ -120,10 +122,10 @@ pub struct PptxFile {
 
 #[wasm_bindgen]
 impl PptxFile {
-    /// The `.pptx` file.
+    /// The `.pptx` file. It is handed over, not copied: asked for again, it is empty.
     #[wasm_bindgen(getter)]
-    pub fn bytes(&self) -> Vec<u8> {
-        self.bytes.clone()
+    pub fn bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.bytes)
     }
 
     /// `[{"slide": ..., "element": ..., "message": ...}]` as JSON text.
@@ -269,6 +271,12 @@ impl SlidesEngine {
         json(self.inner.deck())
     }
 
+    /// The other looks the slide could have, best first, as JSON:
+    /// `[{"look": "steps", "label": "Steps", "hint": "...", "slide": {...}}]`, each with the slide as it would be.
+    pub fn ideas(&self, slide: &str) -> Result<String, JsValue> {
+        json(&slides_core::arrange::ideas(self.inner.deck(), slide))
+    }
+
     /// The deck as a Markdown outline: a heading for each slide, its text, and its notes.
     pub fn outline(&self) -> String {
         slides_core::outline::outline_of(self.inner.deck())
@@ -342,7 +350,7 @@ impl SlidesEngine {
                     "the pictures are shorter than their lengths say",
                 ))
             })?;
-            pictures.insert(name, part.to_vec());
+            pictures.insert(name, part);
             at = end;
         }
         let defaults = slides_pptx::Options::default();
@@ -419,7 +427,7 @@ mod tests {
     #[test]
     fn exports_a_deck_as_a_zip_of_parts() {
         let engine = SlidesEngine::create("Deck", "Light", 3.0).unwrap();
-        let file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
+        let mut file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
         let bytes = file.bytes();
         assert_eq!(&bytes[..2], b"PK");
         let text = String::from_utf8_lossy(&bytes);
@@ -440,7 +448,7 @@ mod tests {
             )
             .unwrap();
         let count = |options: &str| {
-            let file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
+            let mut file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
             let bytes = file.bytes();
             let text = String::from_utf8_lossy(&bytes);
             (1..=4)
@@ -487,7 +495,7 @@ mod tests {
         let deck: serde_json::Value = serde_json::from_str(&engine.deck().unwrap()).unwrap();
         assert_eq!(deck["size"]["h"], 720.0);
         assert_eq!(deck["theme"]["name"], "Pitch");
-        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(7));
+        assert_eq!(deck["slides"].as_array().map(Vec::len), Some(13));
         assert!(!engine.can_undo(), "a new deck has nothing to undo");
         // A deck made without the options is the one `create` makes.
         let plain = SlidesEngine::create_with(r#"{"title":"Talk","theme":"Light"}"#, 4.0).unwrap();
@@ -520,7 +528,7 @@ mod tests {
         );
 
         let names: Vec<String> = serde_json::from_str(&built_in_layouts().unwrap()).unwrap();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 19);
         assert!(names.contains(&"title-body".to_owned()));
     }
 

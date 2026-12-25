@@ -1,16 +1,33 @@
-/* Tabs above each pane: calm, rounded, the active one joined to the page. */
+/* Tabs above each pane: calm, one height, the one shown light and a little lifted. */
 
 .kasten-tabs {
-  background: var(--color-panel);
+  position: relative;
+  display: flex;
+  height: var(--bar-tabs);
+  flex-shrink: 0;
+  align-items: center;
   border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
 }
 
 .kasten-tab-list {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
   scrollbar-width: none;
-}
 
-.kasten-tab-list::-webkit-scrollbar {
-  display: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Only where there are more than fit, so a tab that glides in or out is never cut off. */
+  &.is-clipped {
+    overflow: auto hidden;
+    overscroll-behavior: contain;
+  }
 }
 
 /* A soft edge where more tabs are out of view. */
@@ -27,47 +44,53 @@
 .kasten-tab {
   position: relative;
   display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
   height: 28px;
   max-width: 220px;
-  min-width: 0;
-  padding: 0 6px 0 10px;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
   color: var(--color-muted);
   font-size: var(--text-13);
   cursor: default;
   user-select: none;
+}
+
+/* What is chosen or pressed looks so at once; only what is left fades. */
+.kasten-tab:not(:hover, .is-active) {
   transition:
-    background var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
 }
 
 .kasten-tab:hover {
-  background: color-mix(in srgb, var(--color-line) 55%, transparent);
+  background: var(--color-hover);
   color: var(--color-ink);
 }
 
 .kasten-tab.is-active {
   background: var(--color-canvas);
-  border-color: var(--color-line);
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 1px 2px rgb(0 0 0 / 0.04);
   color: var(--color-ink);
-  margin-bottom: -1px;
-  height: 29px;
 }
 
-.kasten-tab.is-pinned {
+/* The tab itself: its icon and name, with the room its × takes. */
+.kasten-tab-face {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding: 0 28px 0 10px;
+  border-radius: inherit;
+  cursor: default;
+}
+
+.kasten-tab.is-pinned .kasten-tab-face {
   padding: 0 9px;
 }
 
-.kasten-tab.is-over {
-  box-shadow: inset 2px 0 0 var(--color-accent);
-}
-
-.kasten-tab:focus-visible {
+.kasten-tab-face:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-inset);
 }
@@ -78,73 +101,130 @@
   line-height: 1;
 }
 
+/* As wide as the strong name, whether it is strong now or not: choosing a tab moves none of them. */
 .kasten-tab-title {
+  display: grid;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+  &::after {
+    height: 0;
+    overflow: hidden;
+    content: attr(data-title);
+    font-weight: 550;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  & > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* With several panes, the one the keys act on has the strong name. */
+.kasten-tab.is-active.is-in-use .kasten-tab-title > span {
+  font-weight: 550;
 }
 
 .kasten-tab-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
   display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-md);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
   color: var(--color-muted);
   opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  place-items: center;
 }
 
-.kasten-tab:hover .kasten-tab-close,
-.kasten-tab.is-active .kasten-tab-close,
-.kasten-tab-close:focus-visible {
+.kasten-tab:is(:hover, .is-active) .kasten-tab-close {
   opacity: 1;
 }
 
 .kasten-tab-close:hover {
-  background: color-mix(in srgb, var(--color-line) 80%, transparent);
+  background: var(--color-hover);
   color: var(--color-ink);
 }
 
-.kasten-tab-new {
-  display: grid;
+@media (hover: none) {
+  .kasten-tab-close {
+    opacity: 1;
+  }
+}
+
+/* While one is dragged the others make room for it. Its own place stays empty: a copy follows the pointer. */
+.kasten-tab-dragging {
+  cursor: grabbing;
+  user-select: none;
+
+  & .kasten-tab-list > .kasten-tab {
+    transition: translate var(--motion-base) var(--ease-standard);
+  }
+}
+
+.kasten-tab[data-lifted] {
+  opacity: 0;
+}
+
+.kasten-tab.is-carried {
+  position: fixed;
+  z-index: var(--z-popover);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  pointer-events: none;
+}
+
+.kasten-tab-more {
+  display: flex;
   flex-shrink: 0;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  margin-left: 2px;
-  border-radius: var(--radius-lg);
-  color: var(--color-muted);
+  align-items: center;
+  padding-left: 4px;
 }
 
-.kasten-tab-new:hover,
-.kasten-tab-new-more:hover,
-.kasten-tab-new-more[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--color-line) 60%, transparent);
-  color: var(--color-ink);
-}
-
-/* The small arrow beside "+", for the other ways to start a tab. */
+.kasten-tab-new,
 .kasten-tab-new-more {
   display: grid;
   flex-shrink: 0;
-  place-items: center;
-  width: 16px;
-  height: 26px;
-  margin-left: -2px;
-  border-radius: var(--radius-lg);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
   color: var(--color-muted);
+  place-items: center;
 }
 
-/* With several panes, the one keys act on is marked. */
-.kasten-pane.is-focused > .kasten-tabs {
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-accent) 55%, transparent);
+.kasten-tab-new-more {
+  width: 24px;
+  margin-left: -2px;
+}
+
+.kasten-tab-new:hover,
+.kasten-tab-new-more:is(:hover, [aria-expanded="true"]) {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+/* What is seldom used waits until the pointer or the keyboard is in the row. Its room is kept. */
+.kasten-tabs [data-quiet]:not([aria-expanded="true"], [aria-pressed="true"]) {
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+.kasten-tabs:is(:hover, :has(:focus-visible)) [data-quiet] {
+  opacity: 1;
+  transition-duration: 0s;
+}
+@media (hover: none) {
+  .kasten-tabs [data-quiet] {
+    opacity: 1;
+  }
 }
 
 /* Panes size their pages to their own width: narrow splits get a smaller
-   gutter and title, as a phone-width Notion page does. */
+   gutter and title. */
 .kasten-pane {
   container-type: inline-size;
   container-name: pane;
@@ -153,18 +233,12 @@
 @container pane (max-width: 760px) {
   .kasten-pane .kasten-page {
     --page-gutter: 32px;
-  }
-
-  .kasten-pane .kasten-page .kasten-page-title {
-    font-size: var(--text-28);
-  }
-
-  .kasten-pane .kasten-page .kasten-page-heading {
-    padding-top: 40px;
+    /* 26px at 15px text. */
+    --page-title: 1.7333em;
   }
 }
 
-/* A narrow pane keeps its top bar's icons and lets their words go (still
+/* A narrow pane keeps its row's icons and lets their words go (still
    read out, and in the icons' tooltips). */
 @container pane (max-width: 640px) {
   .kasten-topbar-word {
@@ -180,9 +254,58 @@
 @container pane (max-width: 480px) {
   .kasten-pane .kasten-page {
     --page-gutter: 18px;
+    --page-title: 1.5em;
   }
+}
 
-  .kasten-pane .kasten-page .kasten-page-title {
-    font-size: var(--text-24);
+/* What stands at the end of the tabs, in the pane's row while the tabs are left out. */
+.kasten-tabs-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+/* Focus mode: the page alone. While it keeps its place its panel's room is kept too. */
+.kasten-pane.is-bare .kasten-side-panel {
+  display: none;
+}
+.kasten-pane.is-bare[data-held] .kasten-side-panel {
+  display: flex;
+  visibility: hidden;
+}
+
+.kasten-pane.is-bare[data-held] :is(.kasten-page:not(.is-full-width) > .kasten-page-main, [data-scroll-root]:has(> .kasten-journal)) {
+  padding-inline: var(--held-left) var(--held-right);
+}
+.kasten-pane.is-bare[data-held] .kasten-page:not(.is-full-width) .kasten-page-cover {
+  margin-inline: calc(-1 * var(--held-left)) calc(-1 * var(--held-right));
+}
+
+/* The way out of focus mode, at the top of the window for a moment. */
+.kasten-leave-focus {
+  position: fixed;
+  z-index: var(--z-popover);
+  top: 10px;
+  right: 14px;
+  height: var(--control);
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  transition: opacity var(--motion-slow) var(--ease-standard);
+}
+.kasten-leave-focus:hover {
+  color: var(--color-ink);
+}
+.kasten-leave-focus:not([data-shown], :hover, :focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .kasten-leave-focus {
+    opacity: 1 !important;
+    pointer-events: auto !important;
   }
 }

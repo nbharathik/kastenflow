@@ -54,6 +54,7 @@ form {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-bottom: 10px;
 }
 
 label {
@@ -151,6 +152,33 @@ button:disabled {
 
 .notice.is-bad {
   color: var(--danger);
+}
+
+.waiting {
+  margin-bottom: 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.waiting p {
+  margin-bottom: 4px;
+}
+
+/* Many clips scroll in their own box, so the form below stays in sight. */
+.waiting ul {
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.waiting li {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
 }
 
 .steps {

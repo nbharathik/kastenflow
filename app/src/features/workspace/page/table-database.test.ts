@@ -63,6 +63,7 @@ async function open(kind: "vault" | "preview" = "vault") {
     saveBody: vi.fn(async (...args: Parameters<MemoryVault["saveBody"]>) => (calls.push("save"), vault.saveBody(...args))),
   };
   client = Object.assign(Object.create(vault) as MemoryVault, stub) as unknown as VaultClient;
+  useWorkspace.setState({ client });
   const note = await vault.read(PATH);
   const none = vi.fn();
   session = new PageSession(client, PATH, note, { onState: none, onNote: none, onRenamed: none, onConflict: none, onMerged: none, onError: none }, 10_000);

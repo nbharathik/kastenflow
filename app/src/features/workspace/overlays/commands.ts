@@ -6,7 +6,7 @@ import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
 import { dayOfPath } from "../../journal/feed";
-import { pickDay } from "../../journal/JournalBar";
+import { pickDay } from "../../journal/pick-day";
 import { commands as pluginCommands } from "../../../plugins/contributions";
 import { pluginManageCommands } from "../../../plugins/manage-commands";
 import { AGENT_MODE_COMMANDS } from "../../agents/commands";
@@ -27,13 +27,16 @@ import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
+import { showKeptWords } from "../page/kept-words";
+import { notSavedWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
+import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
 import { showNotices } from "../notices";
-import { redoLast, undoLast, useUndo } from "../undo";
+import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
@@ -47,6 +50,7 @@ import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import type { Need } from "./needs";
+import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
@@ -109,7 +113,7 @@ export const COMMANDS: Command[] = [
   { id: "calendar-subscribe", label: "Subscribe to a calendar…", words: "calendar ics ical google outlook icloud webcal feed url add events", run: () => openSettingsAt({ group: "calendar", row: "calendar.subscribe" }) },
   { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openCurrentOverview() },
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
-  { id: "import-notes", label: "Import notes…", words: "obsidian notion heptabase markdown vault export migrate move bring", run: () => workspace().go({ view: "import" }) },
+  { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
   { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
   { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel claude message box focus", run: () => chatShortcut() },
@@ -142,7 +146,7 @@ export const COMMANDS: Command[] = [
   { id: "full-width", label: "Full width pages", words: "wide", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "full" ? "normal" : "full" }) },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "wide" ? "normal" : "wide" }) },
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
-  { id: "save", label: "Save now", run: () => void flushOpenPage() },
+  { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
   { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
@@ -152,12 +156,14 @@ export const COMMANDS: Command[] = [
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
   // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
   { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
+  ...WINDOW_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,
   { id: "zoom-in", label: "Zoom in", words: "bigger larger scale magnify", run: () => void zoomBy(1).then(sayZoom) },
@@ -167,17 +173,21 @@ export const COMMANDS: Command[] = [
 
 /** Undo and redo by name, while there is something to take back or do again. */
 function undoCommands(): Command[] {
-  const { done, undone } = useUndo.getState();
-  const last = done.at(-1);
-  const next = undone.at(-1);
+  const { undo, redo } = nextSteps();
   return [
-    ...(last ? [{ id: "undo", label: `Undo: ${last.text}`, words: "take back revert last", run: () => void undoLast() }] : []),
-    ...(next ? [{ id: "redo", label: `Redo: ${next.text}`, words: "do again repeat undone", run: () => void redoLast() }] : []),
+    ...(undo ? [{ id: "undo", label: `Undo: ${undo.text}`, words: "take back revert last", run: () => void undoStep(undo.id) }] : []),
+    ...(redo ? [{ id: "redo", label: `Redo: ${redo.text}`, words: "do again repeat undone", run: () => void redoStep(redo.id) }] : []),
   ];
 }
 
 /** The app's own commands, then those of the plugins that are on. */
 export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
+
+/** Saves everything open; a page that cannot be saved is named. */
+async function saveNow(): Promise<void> {
+  const files = await flushOpenPage();
+  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. What you typed is still in ${files.length > 1 ? "their tabs" : "its tab"}`, { failed: true, again: () => void saveNow() });
+}
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
 
@@ -245,6 +255,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
+      ["Ctrl+Shift+V", "Paste the words alone"],
+      ["Esc, then Tab", "Leave the text"],
     ],
   },
   {
@@ -271,12 +283,13 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ["# ## ### + space", "Headings"],
       ["- or 1. + space", "Lists"],
-      ["[] + space", "To-do"],
+      ["[] or [x] + space", "To-do, open or done"],
       ["> + space", "Toggle"],
       ['" + space', "Quote"],
       ["---", "Divider"],
       ["```", "Code block"],
-      ["-> <- =>", "→ ← ⇒"],
+      ["==words==", "Highlight"],
+      ["-> <- <-> =>", "→ ← ↔ ⇒"],
     ],
   },
   {

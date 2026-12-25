@@ -3,6 +3,7 @@
 // page changing but its frontmatter line, and presenting it.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
@@ -89,6 +90,7 @@ describe("a page in the smart layout", () => {
     const editor = await open(PLAIN);
     const scroller = editor.closest(".kasten-page-main") as HTMLElement;
     scroller.scrollTop = 25;
+    fireEvent.scroll(scroller);
     act(() => presentThisPage(note()));
     await waitFor(() => expect(page().classList.contains("is-presenting")).toBe(true));
     const bar = screen.getByRole("toolbar", { name: "Presentation" });
@@ -98,7 +100,10 @@ describe("a page in the smart layout", () => {
     expect(editor.querySelector(".ProseMirror")!.getAttribute("contenteditable")).toBe("false");
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     await waitFor(() => expect(bar.textContent).toContain("2 / 3"));
-    expect([...editor.querySelectorAll(".kasten-slide-now")].map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim())).toEqual(["Plan", "flights guesthouse"]);
+    const shown = [...editor.querySelectorAll(".kasten-slide-now")];
+    expect(shown.map((n) => n.tagName)).toEqual(["H2", "UL"]);
+    expect(shown[0]!.textContent).toBe("Plan");
+    expect([...shown[1]!.querySelectorAll("li")].map((n) => n.textContent?.trim())).toEqual(["flights", "guesthouse"]);
     fireEvent.keyDown(document.body, { key: "End" });
     await waitFor(() => expect(bar.textContent).toContain("3 / 3"));
     fireEvent.keyDown(document.body, { key: "Escape" });
@@ -107,6 +112,36 @@ describe("a page in the smart layout", () => {
     expect(editor.querySelector(".kasten-slide-now")).toBeNull();
     expect(editor.querySelector(".ProseMirror")!.getAttribute("contenteditable")).toBe("true");
     await waitFor(() => expect(scroller.scrollTop).toBe(25));
+    expect(await saved()).toBe(PLAIN);
+  }, 60_000);
+
+  it("ends a talk when its tab is hidden, and comes back where the reader was before it", async () => {
+    vault = new MemoryVault({ [PATH]: PLAIN });
+    await useWorkspace.getState().connect({ client: vault });
+    useWorkspace.getState().openPath(PATH);
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <NotePage client={vault} path={PATH} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const text = () => screen.queryByTestId("page-editor")?.textContent;
+    await expect.poll(text, { timeout: 30_000 }).toContain("Opening words.");
+    const scroller = () => view.container.querySelector<HTMLElement>(".kasten-page-main")!;
+    scroller().scrollTop = 25;
+    fireEvent.scroll(scroller());
+    act(() => presentThisPage(note()));
+    await waitFor(() => expect(page().classList.contains("is-presenting")).toBe(true));
+    // A slide longer than the screen is read on.
+    scroller().scrollTop = 7;
+    fireEvent.scroll(scroller());
+
+    view.rerender(tab("hidden"));
+    scroller().scrollTop = 0;
+    view.rerender(tab("visible"));
+    await expect.poll(text, { timeout: 30_000 }).toContain("Opening words.");
+    expect(page().classList.contains("is-presenting")).toBe(false);
+    await waitFor(() => expect(scroller().scrollTop).toBe(25));
     expect(await saved()).toBe(PLAIN);
   }, 60_000);
 

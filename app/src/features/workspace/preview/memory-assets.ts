@@ -194,12 +194,29 @@ export class MemoryAssets {
       described: true,
     };
     this.items.set(path, { bytes, info });
+    this.show(path, bytes);
+    return { path, created: true, asset: { ...info } };
+  }
+
+  /** The same picture with other bytes, as an op that changes the file leaves it. */
+  replace(path: string, bytes: Uint8Array): void {
+    const held = this.items.get(path);
+    if (!held) throw new Error(`There is no picture at ${path}`);
+    const size = pictureSize(bytes);
+    this.items.set(path, { bytes, info: { ...held.info, bytes: bytes.length, sha256: sha256Hex(bytes), width: size?.w ?? null, height: size?.h ?? null } });
+    this.show(path, bytes);
+  }
+
+  remove(path: string): void {
+    this.items.delete(path);
+  }
+
+  private show(path: string, bytes: Uint8Array): void {
     try {
       keepFileUrl(path, URL.createObjectURL(new Blob([bytes as BlobPart], { type: typeOf(path) })));
     } catch {
       // Kept, but shown as a missing picture.
     }
-    return { path, created: true, asset: { ...info } };
   }
 
   /** The pictures, newest first. */

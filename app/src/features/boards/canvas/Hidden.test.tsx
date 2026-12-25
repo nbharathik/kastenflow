@@ -13,7 +13,7 @@ import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
 import { GRACE_MS, heldBoards } from "./state/registry";
 import { mockReactFlow } from "./test/flow-mocks";
-import { forgetTrails } from "./trail";
+import { forgetTrails, viewOf } from "./trail";
 
 const MAIN = "library/main.canvas";
 const sticky = (id: string, x: number) => ({ id, type: "text", text: `Sticky ${id}`, x, y: 0, width: 260, height: 120 });
@@ -34,7 +34,7 @@ afterEach(() => {
   cleanup();
 });
 
-async function open() {
+async function open(ids = ["s1", "s2"]) {
   const tab = (shown: boolean) => (
     <Activity mode={shown ? "visible" : "hidden"}>
       <BoardCanvas path={MAIN} />
@@ -43,7 +43,7 @@ async function open() {
   const view = render(tab(true));
   const board = await view.findByLabelText(/^Whiteboard:/);
   const nodes = () => [...view.container.querySelectorAll<HTMLElement>(".react-flow__node")].map((n) => n.dataset.id);
-  await waitFor(() => expect(nodes()).toEqual(["s1", "s2"]));
+  await waitFor(() => expect(nodes()).toEqual(ids));
   const transform = () => view.container.querySelector<HTMLElement>(".react-flow__viewport")!.style.transform;
   return { view, board, nodes, transform, show: () => act(async () => view.rerender(tab(true))), hide: () => act(async () => view.rerender(tab(false))) };
 }
@@ -82,6 +82,21 @@ describe("a whiteboard whose tab was hidden", () => {
       await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(2));
       expect(transform()).toBe(left);
     }
+  });
+
+  it("ends a talk as it is hidden, and is back at the view from before it", async () => {
+    vault = new MemoryVault({ [MAIN]: JSON.stringify({ nodes: [{ id: "g", type: "group", label: "Why", x: 900, y: 500, width: 600, height: 400 }, sticky("s1", 0)], edges: [], "x-kasten": { title: "Main" } }) });
+    useWorkspace.setState({ client: vault, notes: await vault.list() });
+    const { view, board, transform, show, hide } = await open(["g", "s1"]);
+    const before = transform();
+    fireEvent.keyDown(board, { key: "p" });
+    await waitFor(() => expect(transform()).not.toBe(before));
+    await hide();
+    await show();
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(2));
+    expect(board.className).not.toContain("is-presenting");
+    expect(transform()).toBe(before);
+    expect(viewOf(MAIN)).toEqual(expect.objectContaining({ zoom: Number(/scale\((.+)\)/.exec(before)![1]) }));
   });
 
   it("lets go of the board when the tab is closed, also a hidden one", async () => {

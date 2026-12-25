@@ -1,7 +1,7 @@
 import type { UiSnapshot } from "@kasten-slides/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { deckUi, forgetDeckUi, keepDeckUi, resetDeckUi, setLiveDeck, wantAssistant } from "./deck-ui";
+import { addLiveDeck, deckUi, forgetDeckUi, keepDeckUi, resetDeckUi, wantAssistant } from "./deck-ui";
 
 const snap = (over: Partial<UiSnapshot> = {}): UiSnapshot => ({ panel: null, view: "edit", slideId: "s1", slideSelection: ["s1"], selection: [], filmstripOpen: true, filmstripWidth: null, filmstripScroll: 0, ...over });
 
@@ -29,14 +29,27 @@ describe("how each deck's window was left", () => {
 
   it("opens the assistant of a deck whose tab is shown now, or the next time it is", () => {
     const openDock = vi.fn();
-    setLiveDeck("a.deck", { openDock });
+    const forget = addLiveDeck("a.deck", "left", { openDock });
     wantAssistant("a.deck");
     expect(openDock).toHaveBeenCalledWith("ai");
-    setLiveDeck("a.deck", null);
+    forget();
     keepDeckUi("a.deck", snap({ slideId: "s2" }));
     wantAssistant("a.deck");
     expect(deckUi("a.deck")).toMatchObject({ dock: "ai", slideId: "s2" });
     wantAssistant("new.deck");
     expect(deckUi("new.deck")?.dock).toBe("ai");
+  });
+
+  it("opens it in the pane the person is taken to, and in the one left when the other is closed", () => {
+    const left = vi.fn();
+    const right = vi.fn();
+    const forgetLeft = addLiveDeck("a.deck", "left", { openDock: left });
+    const forgetRight = addLiveDeck("a.deck", "right", { openDock: right });
+    wantAssistant("a.deck", "left");
+    expect([left.mock.calls.length, right.mock.calls.length]).toEqual([1, 0]);
+    forgetRight();
+    wantAssistant("a.deck");
+    expect([left.mock.calls.length, right.mock.calls.length]).toEqual([2, 0]);
+    forgetLeft();
   });
 });

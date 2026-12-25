@@ -16,7 +16,7 @@ mod together;
 pub use contents::ProjectContents;
 pub(crate) use merge::{Taken, merge_into};
 pub(crate) use moving_in::{
-    free_stamp, trash_all, trash_collection, trash_smart_file, trash_with_folders,
+    free_stamp, trash_all, trash_animation, trash_collection, trash_smart_file, trash_with_folders,
 };
 pub(crate) use restore::{bring_back, remove_empty, tidy};
 pub(crate) use source::trash_source_file;
@@ -34,20 +34,21 @@ use crate::studio::folder_of_page;
 use crate::vault::Vault;
 
 pub use restore::{
-    restore_board, restore_collection, restore_deck, restore_diagram, restore_note,
-    restore_note_with_sub_pages, restore_smart_file,
+    restore_animation, restore_board, restore_collection, restore_deck, restore_diagram,
+    restore_note, restore_note_with_sub_pages, restore_smart_file,
 };
 
 /// What the trash holds: notes, boards, decks and diagrams (the source, and
 /// the picture that goes with it). Saved collections (`views/*.yaml`) go to
 /// it too, by their own path check, not by the ending alone: no other
 /// `.yaml` file can be trashed.
-const KINDS: [&str; 5] = [
+const KINDS: [&str; 6] = [
     ".md",
     ".canvas",
     ".deck",
     crate::diagrams::EXT,
     crate::diagrams::SIDECAR_EXT,
+    crate::animation::EXT,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -115,6 +116,11 @@ fn title_of(stamp_dir: &Path, original: &str, meta: Option<&NoteMeta>) -> String
     let text = fs::read_to_string(stamp_dir.join(original)).unwrap_or_default();
     if crate::collections::is_path(original) {
         return crate::collections::name_of(original, &text);
+    }
+    if crate::animation::is_path(original)
+        && let Ok(file) = crate::animation::read(&text)
+    {
+        return file.title().to_owned();
     }
     let name = original.rsplit('/').next().unwrap_or(original);
     if original.ends_with(".deck") {

@@ -85,7 +85,7 @@ describe("Agent limits", () => {
       throw new Error("Steps must be from 1 to 1000");
     };
     typeInto(steps, "5");
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("Steps must be from 1 to 1000"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Steps must be from 1 to 1000", "failed"));
     expect(chat.budgetValues.rounds).toBe(80);
   });
 });

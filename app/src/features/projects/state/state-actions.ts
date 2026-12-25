@@ -8,7 +8,7 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { healthOfProps, statusOfProps } from "./status";
-import { still } from "../../workspace/undo";
+import { still, type Say } from "../../workspace/undo";
 
 /** What a change here may touch: the status and the health. */
 export type StateChange = Pick<ProjectStateChange, "status" | "health">;
@@ -48,22 +48,22 @@ function said(title: string, change: StateChange): string {
  * it did, with an Undo (none when the old value cannot be written back), or the core's reason for refusing. False when it did not
  * change.
  */
-export async function changeProjectState(note: Pick<NoteMeta, "path" | "title" | "props" | "kind">, change: StateChange): Promise<boolean> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
+export async function changeProjectState(note: Pick<NoteMeta, "path" | "title" | "props" | "kind">, change: StateChange, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { client, noteChanged } = useWorkspace.getState();
   if (!client) return false;
   const back = previousState(note.props, change);
   let saved;
   try {
     saved = await client.setProjectState(note.path, change);
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     return false;
   }
   noteChanged(saved.meta);
   const title = titleOf(note);
-  toast(said(title, change), back ? {
+  say(said(title, change), back ? {
     label: "Undo",
-    run: () => changeProjectState(saved.meta, back),
+    run: (say) => changeProjectState(saved.meta, back, say),
     fits: () => still(saved.meta, (n) => [n.props.status, n.props.health]),
   } : undefined);
   return true;

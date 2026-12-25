@@ -18,7 +18,7 @@ import { IconButton } from "../ui/Button";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import type { MenuItem } from "./menu-types";
 import { PointMenu } from "./PointMenu";
-import { tabFace } from "./TabStrip";
+import { tabFace } from "./tab-face";
 
 /** A press this long is a hold: it lists the pages instead of stepping. */
 const HOLD_MS = 450;
@@ -34,8 +34,8 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** The press became a hold, or closed the list: its click is not a step. */
-  const spent = useRef(false);
+  /** What the press did before its click, which is then not a step: it opened the list, by being held, or it closes the open one. */
+  const press = useRef<"opened" | "closes" | null>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const list = () => {
@@ -62,11 +62,11 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
         disabled={!goes && !closes}
         data-steps=""
         onPointerDown={(event) => {
-          spent.current = at !== null;
+          press.current = at ? "closes" : null;
           clearTimeout(timer.current);
           if (event.button !== 0 || at) return;
           timer.current = setTimeout(() => {
-            spent.current = true;
+            press.current = "opened";
             list();
           }, HOLD_MS);
         }}
@@ -74,10 +74,12 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
         onPointerLeave={() => clearTimeout(timer.current)}
         onClick={(event) => {
           // A click from the keyboard has no press before it.
-          const taken = spent.current && event.detail > 0;
-          spent.current = false;
+          const did = event.detail > 0 ? press.current : null;
+          press.current = null;
+          // Let go after a hold: the list stays, to choose from.
+          if (did === "opened") return;
           setAt(null);
-          if (!taken) step();
+          if (!did) step();
         }}
         onContextMenu={(event) => {
           event.preventDefault();

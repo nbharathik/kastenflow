@@ -1,28 +1,15 @@
 //! The slide master: the theme's own elements (a header bar, a logo, the slide
 //! number), the title and body styles, and the list of layouts.
 
-use slides_core::{Element, ListKind};
+use slides_core::{Element, ListKind, SECTION_FIELD, shows_field};
 
 use crate::cx::Cx;
 use crate::elements::{Env, Ph, write_all};
 use crate::layouts::{Slot, open_root, write_slot, write_tree_header};
 use crate::rels;
-use crate::text::{resolve, write_level};
+use crate::text::write_level;
 use crate::units::SLIDE_MASTER_ID;
 use crate::xml::Xml;
-
-/// Whether an element shows the number of its slide.
-fn shows_slide_number(el: &Element) -> bool {
-    match el {
-        Element::Group(g) => g.children.iter().any(shows_slide_number),
-        Element::Text(t) => t.text.paragraphs.iter().any(|p| {
-            p.runs
-                .iter()
-                .any(|r| r.field.as_deref() == Some("slideNumber"))
-        }),
-        _ => false,
-    }
-}
 
 /// The colour mapping every master has: text is dark 1, the background light 1.
 fn write_color_map(x: &mut Xml) {
@@ -93,17 +80,9 @@ fn master_slots(cx: &Cx) -> [Slot<'static>; 2] {
 }
 
 fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
-    let theme = cx.deck.theme.clone();
     x.open("p:txStyles");
     x.open("p:titleStyle");
-    write_level(
-        x,
-        cx,
-        "a:lvl1pPr",
-        &resolve::style(&theme, "title"),
-        None,
-        0,
-    );
+    write_level(x, cx, "a:lvl1pPr", "title", None, 0);
     x.close();
     x.open("p:bodyStyle");
     for level in 0..9 {
@@ -111,7 +90,7 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
             x,
             cx,
             &format!("a:lvl{}pPr", level + 1),
-            &resolve::style(&theme, "body"),
+            "body",
             Some(ListKind::Bullet),
             level,
         );
@@ -126,7 +105,7 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
             x,
             cx,
             &format!("a:lvl{}pPr", level + 1),
-            &resolve::style(&theme, "body"),
+            "body",
             None,
             level,
         );
@@ -167,7 +146,9 @@ pub fn write(cx: &mut Cx, layouts: usize) -> Vec<u8> {
         .theme
         .master
         .iter()
-        .filter(|e| cx.deck.present.slide_numbers || !shows_slide_number(e))
+        .filter(|e| cx.deck.present.slide_numbers || !shows_field(e, "slideNumber"))
+        // The section is written on the slides themselves: it is another on each.
+        .filter(|e| !shows_field(e, SECTION_FIELD))
         .cloned()
         .collect();
     cx.ids.assign(&elements);

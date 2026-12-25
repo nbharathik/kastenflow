@@ -135,7 +135,7 @@ fn with_no_window_to_show_it_in_a_paper_is_refused_and_nothing_is_kept() {
         Limits::usual(),
     ));
     let body = json!({ "url": "https://a.example/", "paper": tags() }).to_string();
-    let reply = super::super::api::capture(&shared, body.as_bytes());
+    let reply = super::super::api::capture(&shared, None, body.as_bytes());
     assert_eq!(reply.status.as_u16(), 503);
     assert!(reply.body["error"].as_str().unwrap().contains("no window"));
 }

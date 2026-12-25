@@ -68,7 +68,8 @@ await page.addInitScript(() => {
 });
 
 await page.goto(`${base}/?board=${nodes}`);
-await page.getByRole("navigation", { name: "Sidebar" }).getByRole("button", { name: "Whiteboards" }).click({ timeout: 120000 });
+await page.getByRole("button", { name: "All views" }).click({ timeout: 120000 });
+await page.getByRole("dialog", { name: "All views" }).getByText("Whiteboards", { exact: true }).click();
 const opened = Date.now();
 await page.getByRole("button", { name: /Perf board/ }).first().click({ timeout: 60000 });
 await page.waitForFunction((n) => document.querySelectorAll(".react-flow__node").length >= n, nodes, { timeout: 60000 });

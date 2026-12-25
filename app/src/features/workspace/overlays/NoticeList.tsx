@@ -4,7 +4,7 @@
 
 import "./overlays.css";
 
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 
 import { Popup } from "../../pages/page/Popup";
 import { Icon } from "../../../ui/Icon";
@@ -33,12 +33,17 @@ export function NoticesButton() {
         <Icon name="info" className="size-3.5" />
         {missed && <span aria-hidden="true" className="absolute right-0 top-0 size-1.5 rounded-full bg-danger" />}
       </button>
-      {open && (
-        <Popup label="Notices" anchor={button} firstFocused={false} onClose={() => showNotices(false)} className="kasten-notices">
-          <NoticeRows />
-        </Popup>
-      )}
+      {open && <NoticesList anchor={button} />}
     </span>
+  );
+}
+
+/** The list, above the button that opened it or, without one, where it is put. */
+export function NoticesList({ anchor }: { anchor?: RefObject<HTMLElement | null> }) {
+  return (
+    <Popup label="Notices" anchor={anchor} firstFocused={false} onClose={() => showNotices(false)} className="kasten-notices">
+      <NoticeRows />
+    </Popup>
   );
 }
 

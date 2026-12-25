@@ -23,11 +23,11 @@ export async function importFontFile(session: EditorSession): Promise<DeckFont |
   const [file] = await pickFiles(FONT_EXTENSIONS.join(","));
   if (!file) return null;
   if (fontFormat(file.name) === null) {
-    session.host.notify?.(`“${file.name}” is not a font file: use .ttf, .otf, .woff or .woff2.`);
+    session.host.notify?.(`“${file.name}” is not a font file: use .ttf, .otf, .woff or .woff2.`, "failed");
     return null;
   }
   if (file.size > MOST_FONT_BYTES) {
-    session.host.notify?.(`“${file.name}” is bigger than 8 MB, which is more than a deck should carry.`);
+    session.host.notify?.(`“${file.name}” is bigger than 8 MB, which is more than a deck should carry.`, "failed");
     return null;
   }
   try {
@@ -35,7 +35,7 @@ export async function importFontFile(session: EditorSession): Promise<DeckFont |
     const path = await session.host.addImage(file.name, bytes, { source: "file" });
     return fontEntry(file.name, path);
   } catch (error) {
-    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`);
+    session.host.notify?.(error instanceof Error && error.message ? error.message : `“${file.name}” could not be kept with the deck.`, "failed");
     return null;
   }
 }

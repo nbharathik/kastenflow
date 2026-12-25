@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HistoryOnlyHere } from "../backup/told-up-front";
 import { TODAY_BY_AGENTS } from "./today-by-agents";
 import type { Checkpoint, CommitInfo, SessionInfo } from "../../lib/vault/types";
+import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { ChangesTab } from "./ChangesTab";
 import { useSessionRequests } from "./session-request";
 import { SessionsTab, type SessionFocus } from "./SessionsTab";
 import { message } from "./store";
 import { Callout } from "./ui";
-import { Icon } from "../../ui/Icon";
+import { Tabs } from "../../ui/Tabs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
@@ -21,18 +22,13 @@ const SESSION_LIMIT = 50;
 
 type Tab = "changes" | "sessions";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "changes", label: "Changes" },
-  { id: "sessions", label: "Agent sessions" },
-];
-
 /** The vault's history: every change, and
  * agent sessions to look through or undo. */
 export function History() {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
-  const [tab, setTab] = useState<Tab>("changes");
-  const [limit, setLimit] = useState(HISTORY_BATCH);
+  const [tab, setTab] = usePlaceState<Tab>("tab", "changes");
+  const [limit, setLimit] = usePlaceState("history limit", HISTORY_BATCH);
   const [commits, setCommits] = useState<CommitInfo[] | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
@@ -78,33 +74,26 @@ export function History() {
 
   useEffect(() => () => void (reads.current += 1), []);
 
+  const runs = sessions?.length || undefined;
+  const tabs = useMemo(
+    () => (
+      <Tabs
+        label="History"
+        ids="history"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "changes", label: "Changes" },
+          { value: "sessions", label: "Agent sessions", count: runs },
+        ]}
+      />
+    ),
+    [tab, setTab, runs],
+  );
+
   return (
-    <ViewFrame width="page" className="pb-24">
-      <h1 className="text-28 font-bold tracking-tight">
-        <Icon name="history" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-        History
-      </h1>
-      <p className="mt-1 text-14 text-muted">Every change to your notes, newest first. Agent work comes in sessions, and each session can be undone in one step.</p>
-
+    <ViewFrame title="History" className="pb-24" middle={tabs}>
       <HistoryOnlyHere />
-
-      <div role="tablist" aria-label="History" className="mt-6 flex gap-5 border-b border-line">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`history-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`history-panel-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 pb-2 text-13 transition-colors ${tab === t.id ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
-          >
-            {t.label}
-            {t.id === "sessions" && sessions && sessions.length > 0 && <span className="ml-1.5 text-12 text-muted">{sessions.length}</span>}
-          </button>
-        ))}
-      </div>
 
       {error && (
         <div className="mt-4">

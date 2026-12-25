@@ -27,10 +27,10 @@ function tagEnd(text: string, at: number): number {
 export class XmlFault extends Error {}
 
 /**
- * The first element called `name`, and that the whole text is well nested. Throws in words when it is not: a file that is broken is
+ * The first element called `name` (of those `fits` says yes to; `depth` is 0 for the outermost), and that the whole text is well nested. Throws in words when it is not: a file that is broken is
  * never written to.
  */
-export function findElement(text: string, name: string): Span | null {
+export function findElement(text: string, name: string, fits: (span: Span, depth: number) => boolean = () => true): Span | null {
   const stack: { name: string; start: number; innerFrom: number }[] = [];
   let found: Span | null = null;
   let roots = 0;
@@ -53,10 +53,12 @@ export function findElement(text: string, name: string): Span | null {
       if (m[0].startsWith("</")) {
         const open = stack.pop();
         if (!open || open.name !== m[1]) throw new XmlFault(`</${m[1]}> closes nothing that is open`);
-        if (!found && open.name === name) found = { start: open.start, innerFrom: open.innerFrom, innerTo: at, end };
+        const span = { start: open.start, innerFrom: open.innerFrom, innerTo: at, end };
+        if (!found && open.name === name && fits(span, stack.length)) found = span;
       } else if (text[end - 2] === "/") {
         if (stack.length === 0 && roots++ > 0) throw new XmlFault("There is more than one outer element");
-        if (!found && m[1] === name) found = { start: at, innerFrom: end, innerTo: end, end };
+        const span = { start: at, innerFrom: end, innerTo: end, end };
+        if (!found && m[1] === name && fits(span, stack.length)) found = span;
       } else {
         if (stack.length === 0 && roots++ > 0) throw new XmlFault("There is more than one outer element");
         if (stack.length > 1000) throw new XmlFault("The elements are nested too deeply");
@@ -67,6 +69,18 @@ export function findElement(text: string, name: string): Span | null {
   if (stack.length) throw new XmlFault(`<${stack.at(-1)!.name}> is never closed`);
   if (roots === 0) throw new XmlFault("There is no element");
   return found;
+}
+
+/** Where the value of an attribute of a tag stands, between its quotes; without one, where the attributes end. */
+export function findAttribute(text: string, { start, innerFrom }: Span, name: string): { from: number; to: number; known: boolean } {
+  const each = /([^\s=>/]+)\s*=\s*("[^"]*"|'[^']*')/g;
+  each.lastIndex = start;
+  let end = start + /^<[^\s/>]+/.exec(text.slice(start, innerFrom))![0].length;
+  for (let m = each.exec(text); m && m.index < innerFrom; m = each.exec(text)) {
+    end = m.index + m[0].length;
+    if (m[1] === name) return { from: end - m[2]!.length + 1, to: end - 1, known: true };
+  }
+  return { from: end, to: end, known: false };
 }
 
 const NAMED: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };

@@ -1,6 +1,7 @@
 // A deck nobody has named takes its name from the title of its first slide, and goes on following it until it is named by hand. The words
-// and the name are one step of undo. The title carries a mark (`x-names-deck`, a field every build keeps, as it keeps any it does not
-// know), so the name still follows after the deck was closed; a deck whose name was typed has none and is left alone.
+// and the name are one step of undo. The title keeps the name it gave (`x-names-deck`, a field every build keeps, as it keeps any it does
+// not know), so the name still follows after the deck was closed. A deck that is called anything else was named by somebody, in the editor
+// or in a list of decks, and is left alone, also when its title says the same as its name for a while.
 
 import { type Element, type Slide, UNTITLED } from "@kasten-slides/wasm";
 
@@ -22,7 +23,8 @@ const wordsOf = (title: TextElement | undefined): string =>
     .trim()
     .slice(0, LONGEST);
 
-const isMarked = (title: TextElement | undefined): boolean => (title as unknown as Record<string, unknown> | undefined)?.[MARK] === true;
+/** The name a title gave the deck, when it gave one. */
+const nameFrom = (title: TextElement | undefined): unknown => (title as unknown as Record<string, unknown> | undefined)?.[MARK];
 
 /** Keeps the name of the session's deck in step with its first title, while nobody has given it one. Answers a function that stops it. */
 export function followTitle(session: EditorSession): () => void {
@@ -33,7 +35,7 @@ export function followTitle(session: EditorSession): () => void {
   /** Whether the name is not a person's: there is none, or it is the title as it was. */
   const follows = (was: string): boolean => {
     const { title, slides } = session.state.deck;
-    return title.trim() === "" || title === UNTITLED || (title === was && isMarked(titleOf(slides[0])));
+    return title.trim() === "" || title === UNTITLED || (title === was && nameFrom(titleOf(slides[0])) === title);
   };
   /** What is done to the first slide while the name follows it makes steps the name can join. */
   const open = (): void => {
@@ -53,8 +55,13 @@ export function followTitle(session: EditorSession): () => void {
     if (mine && slide && title && words !== was && words !== "" && words !== session.state.deck.title && follows(was)) {
       const named = words;
       session.run(() => {
-        if (!isMarked(title)) core.applyIntoLast("patch_elements", { slide: slide.id, patches: [{ id: title.id, patch: { [MARK]: true } }] });
-        core.applyIntoLast("set_title", { title: named });
+        core.applyIntoLast("patch_elements", { slide: slide.id, patches: [{ id: title.id, patch: { [MARK]: named } }] });
+        try {
+          core.applyIntoLast("set_title", { title: named });
+        } catch {
+          // Words that came some other way than by writing (a slide put in place, say) made a step the name cannot join: it is one of its own.
+          core.apply("set_title", { title: named });
+        }
       });
     }
     open();

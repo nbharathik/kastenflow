@@ -103,6 +103,7 @@ My notes/
     config.yaml                  as above
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
+    imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -167,9 +168,11 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
-| `> [!tip] Title` | A callout, as GitHub and Obsidian write them |
+| `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `==words==` | Highlighted words, as Obsidian writes them |
+| `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
 | `$x^2$`, `$$ … $$` | Maths, read as Pandoc reads it |
 | `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
@@ -432,7 +435,7 @@ play(ball.to({ r: 120 }));
 - **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
 - **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
 - **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
-- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
+- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
 - The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
 - An animation has a companion file in `assets/.meta/` like every picture, goes to the trash and comes back with it. The check of the vault names a file that cannot be read and an input whose file is missing.
 - Which programs may start without a click is kept on each computer, outside the vault.
@@ -584,6 +587,19 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 
 To bring such notes into KastenFlow's own layout instead, use Import in a KastenFlow vault. The notes become a project, and the original folder is not changed.
+
+## Imports
+
+Notes from another app come in as a project, in one change:
+
+- pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
+- pictures and files in `assets/<name>/`, PDFs in `sources/`;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
+
+`.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
+
+While an import writes, `.kasten/cache/import.json` lists the files it is about to write. If the app or the computer stops before it is done, the next start takes back those that are still as the import wrote them.
 
 ## Versions
 

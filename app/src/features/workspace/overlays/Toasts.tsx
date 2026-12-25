@@ -12,7 +12,9 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { boxOf } from "../../browser/bounds";
 import { useOccludes, useOcclusion } from "../../browser/occlusion";
 import { useShowing } from "../../browser/show";
+import { useNoticeLog } from "../notices";
 import { useWorkspace, type Toast } from "../store";
+import { useNoticeSpot } from "./use-notice-spot";
 import { say } from "../../../lib/say";
 import { placeOf, returnTo, type Place } from "../../../ui/place";
 import { Icon } from "../../../ui/Icon";
@@ -48,10 +50,12 @@ export function Toasts() {
   const browsing = useOcclusion((s) => Object.keys(s.areas).length > 0);
   // While a slide show fills the window nothing of the app's own shows over it: what arrives waits and is shown once the show ends.
   const presenting = useShowing((s) => s.count > 0);
+  // The list in the status bar has all of them, in the same corner.
+  const reading = useNoticeLog((s) => s.open);
   const stack = useRef<HTMLDivElement>(null);
   const hidden = useHidden();
   const [held, setHeld] = useState(false);
-  useOccludes(toasts.length > 0 && !presenting, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
+  useOccludes(toasts.length > 0 && !presenting && !reading, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
 
   // Each is said once, as it is shown.
   const heard = useRef(0);
@@ -62,10 +66,25 @@ export function Toasts() {
   }, [toasts, presenting]);
 
   // Nothing is held by a pointer or a focus that went with the last one.
-  const empty = toasts.length === 0 || presenting;
+  const empty = toasts.length === 0 || presenting || reading;
   useEffect(() => {
     if (empty) setHeld(false);
   }, [empty]);
+
+  const spot = useNoticeSpot(stack, !empty, browsing);
+
+  // Several that went wrong would fill the corner for good: the latest shows, and a line says how many wait behind it.
+  const [all, setAll] = useState(false);
+  const wrong = toasts.filter((t) => t.failed);
+  const behind = all ? [] : wrong.slice(0, -1);
+  useEffect(() => {
+    if (wrong.length < 2) setAll(false);
+  }, [wrong.length]);
+  const showAll = () => {
+    setAll(true);
+    // The button goes, and the keyboard with it: on to the first of them.
+    requestAnimationFrame(() => stack.current?.querySelector("button")?.focus());
+  };
 
   // Where the keyboard was before it came here, to go back to as a notice with the focus closes.
   const before = useRef<Place>([]);
@@ -81,12 +100,25 @@ export function Toasts() {
       role="region"
       aria-label="Notices"
       className={`kasten-toasts${browsing ? " is-left" : ""}`}
+      style={spot}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={(e) => setHeld(e.currentTarget.contains(document.activeElement))}
       onFocus={onFocus}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {presenting ? null : toasts.map((toast) => <ToastCard key={toast.id} toast={toast} held={held || hidden} giveBack={giveBack} />)}
+      {empty ? null : (
+        <>
+          {behind.length > 0 && (
+            <div className="kasten-toast is-failed">
+              <div className="kasten-toast-text">{behind.length === 1 ? "1 more thing went wrong" : `${behind.length} more things went wrong`}</div>
+              <button type="button" className="kasten-toast-action" onClick={showAll}>
+                Show
+              </button>
+            </div>
+          )}
+          {toasts.map((toast) => (behind.includes(toast) ? null : <ToastCard key={toast.id} toast={toast} held={held || hidden} giveBack={giveBack} />))}
+        </>
+      )}
     </div>
   );
 }

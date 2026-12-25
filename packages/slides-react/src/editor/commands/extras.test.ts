@@ -60,7 +60,7 @@ describe("icons and blocks", () => {
     const smart = insertItems(c, "smart").map((item) => item.command);
     for (const block of BLOCKS) {
       expect(smart, block.kind).toContain(`insert.block.${block.kind}`);
-      expect(paletteItems(c).filter((item) => item.label === `${block.label} block`), block.kind).toHaveLength(1);
+      expect(paletteItems(c).filter((item) => item.label === (block.kind === "steps" ? "Numbered steps" : block.label)), block.kind).toHaveLength(1);
     }
     await runCommand("insert.block.timeline", c);
     expect(c.session.slide.elements).toHaveLength(1);

@@ -12,7 +12,7 @@ import { $prose } from "@milkdown/kit/utils";
 import { isImageFile } from "../../../lib/vault/assets";
 import { filesOf, type FileProvider } from "./files";
 
-type Action = { add: { id: object; pos: number } } | { remove: { id: object } };
+type Action = { add: { id: object; pos: number; files: number } } | { remove: { id: object } };
 
 const key = new PluginKey<DecorationSet>("KASTEN_PASTE_FILES");
 
@@ -70,26 +70,32 @@ export function nodesFor(schema: Schema, $pos: ResolvedPos, saved: { file: File;
 
 const placeholderAt = (state: EditorState, id: object) => key.getState(state)?.find(undefined, undefined, (spec) => spec.id === id)[0]?.from ?? -1;
 
+/** The link to a kept file as a line of Markdown. */
+function lineFor({ file, link }: { file: File; link: string }): string {
+  const name = file.name.replace(/[[\]\\]/g, "\\$&");
+  return isImageFile(file) ? `![](<${link}>)` : `[${name}](<${link}>)`;
+}
+
 /** Keeps `files` and puts them into the page at `pos` once kept. Files that
  * cannot be kept are left out; the provider has said why. */
-export function insertFiles(view: EditorView, provider: FileProvider, files: File[], pos: number): Promise<void> {
+export async function insertFiles(view: EditorView, provider: FileProvider, files: File[], pos: number): Promise<void> {
   const at = files.every(isImageFile) ? pictureSpot(view.state, pos) : pos;
   const id = {};
-  view.dispatch(view.state.tr.setMeta(key, { add: { id, pos: at } } satisfies Action));
-  const kept = files.map((file) =>
-    provider.save(file).then(
-      (link) => ({ file, link }),
-      () => null,
-    ),
-  );
-  return Promise.all(kept).then((results) => {
-    if (view.isDestroyed) return;
-    const found = placeholderAt(view.state, id);
-    const tr = view.state.tr.setMeta(key, { remove: { id } } satisfies Action);
-    const saved = results.filter((r) => r !== null);
-    if (found >= 0 && saved.length) tr.insert(found, nodesFor(view.state.schema, view.state.doc.resolve(found), saved));
-    view.dispatch(tr);
-  });
+  view.dispatch(view.state.tr.setMeta(key, { add: { id, pos: at, files: files.length } } satisfies Action));
+  const saved: { file: File; link: string }[] = [];
+  // One after the other: a hundred photos at once would all be in memory.
+  for (const file of files) {
+    const link = await provider.save(file).catch(() => null);
+    if (link !== null) saved.push({ file, link });
+  }
+  if (view.isDestroyed) {
+    if (saved.length) provider.late?.(saved.map(lineFor));
+    return;
+  }
+  const found = placeholderAt(view.state, id);
+  const tr = view.state.tr.setMeta(key, { remove: { id } } satisfies Action);
+  if (found >= 0 && saved.length) tr.insert(found, nodesFor(view.state.schema, view.state.doc.resolve(found), saved));
+  view.dispatch(tr);
 }
 
 /** Opens the system's file picker; `chosen` gets the files picked, if any. */
@@ -104,10 +110,10 @@ export function pickFiles(chosen: (files: File[]) => void): void {
   input.click();
 }
 
-function savingWidget(): HTMLElement {
+function savingWidget(files: number): HTMLElement {
   const note = document.createElement("span");
   note.className = "kasten-saving";
-  note.textContent = "Saving the file…";
+  note.textContent = files === 1 ? "Saving the file…" : `Saving ${files} files…`;
   return note;
 }
 
@@ -120,7 +126,7 @@ export const pasteFiles = $prose(
         apply(tr, set) {
           const next = set.map(tr.mapping, tr.doc);
           const action = tr.getMeta(key) as Action | undefined;
-          if (action && "add" in action) return next.add(tr.doc, [Decoration.widget(action.add.pos, savingWidget, { id: action.add.id })]);
+          if (action && "add" in action) return next.add(tr.doc, [Decoration.widget(action.add.pos, () => savingWidget(action.add.files), { id: action.add.id })]);
           if (action && "remove" in action) return next.remove(next.find(undefined, undefined, (spec) => spec.id === action.remove.id));
           return next;
         },

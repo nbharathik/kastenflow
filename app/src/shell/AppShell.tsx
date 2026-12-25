@@ -8,14 +8,17 @@ import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
-import { useKeyLabel, withKey } from "../features/shortcuts/store";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
+import { useActivityWatch } from "../features/health/activity-now";
+import { useBackupWatch } from "../features/backup/use-backup-status";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
+import { inTauri } from "../lib/api";
+import { Button } from "../ui/Button";
 import { useWorkspace } from "../features/workspace/store";
 import { connectVault, type Connection } from "../features/workspace/vault";
 import { useShell } from "../lib/store";
@@ -24,6 +27,8 @@ import { useWebLinks } from "./web-links";
 import { useMouseNavigation } from "./mouse-nav";
 import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
+import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
+import { useLeaving } from "../features/workspace/page/leaving";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
@@ -46,11 +51,13 @@ import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
 import { useUpdatesAtStart } from "../features/updates/start";
-import { Sidebar } from "./Sidebar";
+import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
 import { Announcer } from "./Announcer";
+import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
 // The chat's code loads when it is first opened, and What's new when a
@@ -71,6 +78,9 @@ const ExportProject = lazy(() => import("../features/projects/export/ExportProje
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
+// The question before the app closes with something not saved, and the list of words an earlier run could not save.
+const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
+const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
@@ -130,7 +140,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const trashing = useTrashRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const lookingAtKept = useKeptWords((s) => s.open);
+  const leaving = useLeaving((s) => s.asked !== null);
+  const noStatusBar = useNoStatusBar();
   useGlobalShortcuts();
+  useActivityWatch();
+  useBackupWatch();
   useWindowTitle();
   useWeeklyCheck();
   useFileDropGuard();
@@ -138,6 +153,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useMouseNavigation();
   useSystemMenu();
   useWritesOnClose();
+  useKeptWordsAtStart();
   // What an agent asks of the window through the app: a diagram drawn as a PNG, and the selection it reads.
   useDrawForAgents();
   // Slides drawn as pictures, and the size of a deck's words, for the same agents.
@@ -151,8 +167,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDesktopEvents();
   useFirstPage();
   useKeepSafeStep();
-  useEffect(() => keepPlaceInLists(), []);
-  useEffect(() => watchParts(), []);
+  useEffect(() => {
+    const stops = [keepPlaceInLists(), watchParts()];
+    return () => stops.forEach((stop) => stop());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,9 +214,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </button>
       )}
       <div className="flex min-h-0 flex-1">
-        {sidebarOpen && !focusMode && !choosing && <Sidebar />}
+        {!choosing && <SidebarDock open={sidebarOpen && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
-          {focusMode && <FocusBar />}
+          {focusMode && ready && !choosing && !problem && <LeaveFocus />}
           {!ready ? (
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
           ) : choosing ? (
@@ -235,7 +253,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           )}
         </main>
       </div>
-      {!focusMode && <StatusBar />}
+      {!noStatusBar && <StatusBar />}
+      <StatusLists />
       {paletteOpen && (
         <Suspense fallback={null}>
           <Palette />
@@ -307,24 +326,19 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <WhatsNew />
         </Suspense>
       )}
+      {lookingAtKept && (
+        <Suspense fallback={null}>
+          <KeptWords />
+        </Suspense>
+      )}
+      {leaving && (
+        <Suspense fallback={null}>
+          <LeaveQuestion />
+        </Suspense>
+      )}
       <Toasts />
       <Announcer />
       <Tooltips />
-    </div>
-  );
-}
-
-function FocusBar() {
-  const key = useKeyLabel("focus");
-  return (
-    <div className="group flex h-8 shrink-0 items-center justify-end px-3">
-      <button
-        type="button"
-        onClick={useShell.getState().toggleFocus}
-        className="rounded px-2 py-0.5 text-12 text-muted opacity-0 transition-opacity hover:bg-line/50 group-hover:opacity-100 focus:opacity-100"
-      >
-        {withKey("Exit focus mode", key)}
-      </button>
     </div>
   );
 }
@@ -334,6 +348,17 @@ function Problem({ text }: { text: string }) {
     <section className="mx-auto mt-24 max-w-md px-6 text-center">
       <h1 className="text-20 font-semibold">No vault open</h1>
       <p className="mt-2 text-14 text-muted">{text}</p>
+      <div className="mt-5 flex justify-center gap-2">
+        {/* Everything is read again from the start: a drive that is back, a file put right. */}
+        <Button tone="primary" onClick={() => location.reload()}>
+          Try again
+        </Button>
+        {inTauri() && (
+          <Button icon="folder" onClick={() => useWorkspace.setState({ choosing: true })}>
+            Choose a vault
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

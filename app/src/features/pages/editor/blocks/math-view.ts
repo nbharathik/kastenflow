@@ -11,6 +11,7 @@ import { $prose, $view } from "@milkdown/kit/utils";
 
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
+import { EDIT_FORMULA } from "./inline-picked";
 import { drawTex } from "./katex-draw";
 import { mathBlockSchema, mathInlineSchema } from "./math";
 
@@ -42,6 +43,7 @@ class MathInlineView implements NodeView {
       event.preventDefault();
       this.open();
     });
+    this.dom.addEventListener(EDIT_FORMULA, () => this.open());
     // Just made from the slash menu: straight into typing it.
     if (!String(node.attrs.value)) queueMicrotask(() => this.open());
   }

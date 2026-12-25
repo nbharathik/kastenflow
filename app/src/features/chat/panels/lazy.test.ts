@@ -13,8 +13,6 @@ describe("what loads at the start", () => {
   it("is the list of open panels, which imports no chat store, view or style", () => {
     const state = importsOf(source("state.ts"));
     expect(state.sort()).toEqual(["../../workspace/store", "zustand"]);
-    const button = importsOf(source("AskAiButton.tsx"));
-    expect(button.sort()).toEqual(["../../../lib/vault/types", "../../../ui/Icon", "./state"]);
   });
 
   it("is named by the shell only through a lazy import of the panels' view", () => {
@@ -29,10 +27,10 @@ describe("what loads at the start", () => {
     for (const file of [
       ["..", "..", "workspace", "page", "use-page-links.ts"],
       ["..", "..", "workspace", "overlays", "page-commands.ts"],
-      ["..", "..", "..", "shell", "TopBar.tsx"],
+      ["..", "..", "..", "shell", "bar-parts.tsx"],
     ]) {
       const eager = importsOf(source(...file)).filter((path) => path.includes("chat/panels"));
-      expect(eager.every((path) => /panels\/(state|AskAiButton)$/.test(path)), file.join("/")).toBe(true);
+      expect(eager.every((path) => /panels\/state$/.test(path)), file.join("/")).toBe(true);
     }
   });
 

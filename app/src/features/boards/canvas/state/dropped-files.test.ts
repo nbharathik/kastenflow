@@ -43,7 +43,7 @@ describe("files dropped on a board", () => {
     const { vault, board, toast } = await setup();
     const ids = await addFiles(board, [file("setup.exe", "application/octet-stream")], { x: 0, y: 0 }, async () => null);
     expect(ids).toEqual([]);
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/not files that run/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/not files that run/), "failed");
     expect((await vault.board(BOARD)).nodes).toEqual([]);
   });
 

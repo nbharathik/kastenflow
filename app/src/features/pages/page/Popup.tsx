@@ -2,12 +2,27 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode,
 
 import { originFor, useLeaveGhost } from "../../../lib/presence";
 import { keepTabInside } from "../../../ui/focus-trap";
+import { byKeyboard } from "../../../ui/last-input";
 import { openLayer, type Layer } from "../../../ui/layers";
 import { focusMovedOn, openedFrom, placeOf, returnTo, type Place } from "../../../ui/place";
 import { useOccludesElement } from "../../browser/occlusion";
 
 /** A popup fades out in this long (the fast step). */
 const EXIT_MS = 90;
+
+/** Room kept to the window's edge. */
+const EDGE = 8;
+
+/** Keeps a popup that is placed by its own styles inside a low window: it gets shorter and scrolls. */
+function fitHeight(box: HTMLElement): void {
+  const { top, bottom } = box.getBoundingClientRect();
+  // What it still grows by as it comes into view.
+  const more = box.offsetHeight - (bottom - top);
+  const over = Math.max(0, bottom + more - (window.innerHeight - EDGE), EDGE - (top - more));
+  if (over === 0) return;
+  box.style.maxHeight = `${Math.max(120, box.offsetHeight - Math.ceil(over))}px`;
+  box.style.overflowY = "auto";
+}
 
 interface PopupProps {
   label: string;
@@ -38,16 +53,19 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
   useLeaveGhost(ref, EXIT_MS, true);
   // It grows out of its button, on the side the button is on. Placed again a
   // frame later, for menus that are put in place after their first layout.
+  const fitted = style !== undefined;
   useLayoutEffect(() => {
     const grow = () => {
       const box = ref.current;
       const at = anchor?.current;
       if (box && at) box.style.transformOrigin = originFor(at.getBoundingClientRect(), box.getBoundingClientRect());
+      // A menu's place and height are worked out by the menu (shell/FloatingMenu.tsx).
+      if (box && !fitted) fitHeight(box);
     };
     grow();
     const frame = requestAnimationFrame(grow);
     return () => cancelAnimationFrame(frame);
-  }, [anchor]);
+  }, [anchor, fitted]);
   useEffect(() => {
     close.current = onClose;
   }, [onClose]);
@@ -86,7 +104,12 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
   useEffect(() => {
     const root = ref.current;
     // Looked for once: mounted a second time (a development build does), the focus is in the popup itself.
-    place.current ??= [...placeOf(anchor?.current), ...placeOf(document.activeElement).filter((el) => !root?.contains(el))];
+    if (!place.current) {
+      const button = placeOf(anchor?.current);
+      const was = placeOf(document.activeElement).filter((el) => !root?.contains(el));
+      // Opened by a key from somewhere else (a command, a shortcut), back is there and not on the button.
+      place.current = byKeyboard() ? [...was, ...button] : [...button, ...was];
+    }
     const back = place.current;
     if (root) openedFrom(root, back);
     if (root && !root.contains(document.activeElement)) {

@@ -11,6 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 
 use super::Agent;
+use crate::own_files;
 
 const FILE: &str = "agent-sessions.json";
 
@@ -31,15 +32,17 @@ impl Sessions {
         self.map.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Reads the numbers kept in `dir`, and keeps them there from now on.
+    /// Reads the numbers kept in `dir`, and keeps them there from now on. A
+    /// file that cannot be read now is left as it is: this run's numbers then
+    /// stay in memory.
     pub fn open(&self, dir: &Path) {
         let file = dir.join(FILE);
-        let read = std::fs::read(&file)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<BTreeMap<String, Entry>>(&bytes).ok())
-            .unwrap_or_default();
+        let (read, file) = match own_files::to_change(&file) {
+            Ok(read) => (read, Some(file)),
+            Err(_) => (BTreeMap::new(), None),
+        };
         *self.map() = read;
-        *self.file.lock().unwrap_or_else(|e| e.into_inner()) = Some(file);
+        *self.file.lock().unwrap_or_else(|e| e.into_inner()) = file;
     }
 
     /// The CLI's number for the thread, when it was made by `agent`.
@@ -87,7 +90,7 @@ impl Sessions {
             }
             let temp = file.with_extension("json.tmp");
             if std::fs::write(&temp, json).is_ok() {
-                let _ = std::fs::rename(&temp, &file);
+                let _ = kasten_core::in_use::rename(&temp, &file);
             }
         }
     }

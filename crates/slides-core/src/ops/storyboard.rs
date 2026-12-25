@@ -19,6 +19,7 @@ use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
 use crate::model::{Deck, Element, PageSource, Paragraph, Run, Slide, SourceKind, Text, TextFit};
 use crate::page::{self, Sizes, StoryEntry};
+use crate::table_fit::suit_columns;
 
 /// The most slides one storyboard makes.
 const MOST_ENTRIES: usize = 200;
@@ -195,7 +196,8 @@ impl Op for AddStoryboardSlides {
                 });
             }
             let area = room_for(&cx.deck.size, &cx.deck.theme, &slide);
-            let parts = page::contents(&blocks, area, &self.sizes);
+            let mut parts = page::contents(&blocks, area, &self.sizes);
+            suit_columns(&cx.deck.theme, &mut parts);
             if !parts.is_empty() {
                 let source = source_of(entry);
                 let name = source

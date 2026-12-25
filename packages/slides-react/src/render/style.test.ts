@@ -3,13 +3,13 @@
 import type { Theme } from "@kasten-slides/wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { newDeck } from "../test/engine.ts";
+import { earlierDeck } from "../test/engine.ts";
 import { dashArray, paintOf, paintsBox, shadowFilter, strokeWidthOf } from "./style.ts";
 
 let theme: Theme;
 
 beforeAll(async () => {
-  theme = (await newDeck()).deck.theme;
+  theme = (await earlierDeck()).deck.theme;
 });
 
 describe("dashArray", () => {

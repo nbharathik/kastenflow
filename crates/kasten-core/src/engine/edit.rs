@@ -112,7 +112,7 @@ impl Kasten {
         markdown: &str,
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "replace_section", false, now.millis, |vault| {
+        let note = self.apply(actor, "replace_section", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let body =
                 crate::sections::replace_section(split(&current.text).body, heading, markdown)?;
@@ -128,7 +128,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Every tag schema in `tags/`.
@@ -168,7 +169,7 @@ impl Kasten {
             }
             Ok(path)
         };
-        self.apply(actor, "update_props", false, now.millis, |vault| {
+        let note = self.apply(actor, "update_props", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let mut checked = check_props(&schemas, &current.meta.tags, props)?;
             let mut paths = vec![path.to_owned()];
@@ -230,7 +231,8 @@ impl Kasten {
                 done.put_back();
             }
             finished
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Adds and removes tags.
@@ -242,7 +244,7 @@ impl Kasten {
         remove: &[String],
         now: Instant,
     ) -> Result<NoteFile> {
-        self.apply(actor, "tags", false, now.millis, |vault| {
+        let note = self.apply(actor, "tags", false, now.millis, |vault| {
             let current = vault.read(path)?;
             let Some(text) = tags_text(&current.text, add, remove, now)? else {
                 return Ok(Change {
@@ -258,7 +260,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Adds Markdown to a journal day of the vault or of `project` (made

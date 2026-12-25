@@ -109,8 +109,8 @@ export function InlineInput({ value, label, onCommit, type = "text", placeholder
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
+          // The focus stays: Tab goes on from here.
           commit();
-          e.currentTarget.blur();
         } else if (e.key === "Escape") {
           cancelled.current = true;
           setDraft(value);

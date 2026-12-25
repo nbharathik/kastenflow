@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LazyBoard } from "../features/boards/canvas/LazyBoard";
 import { LazyDeck } from "../features/slides/LazyDeck";
@@ -10,16 +10,41 @@ import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
 import { ViewBoundary } from "../ui/ViewBoundary";
+import { LEAST_MS } from "../ui/useDelayed";
 import { Skeleton, useAfter, WAIT_MS, type SkeletonShape } from "../ui/Wait";
 
 /** Renders a tab's place; views load their code when first opened. */
 export function ViewOutlet({ place }: { place: Place }) {
+  const [cover, setCover] = useState<{ shape: SkeletonShape; ms: number } | null>(null);
   return (
     <ViewBoundary place={`${place.view}:${place.path ?? ""}`}>
-      <Suspense fallback={<Pending place={place} />}>
-        <View place={place} />
-      </Suspense>
+      <Hold.Provider value={setCover}>
+        <Suspense fallback={<Pending place={place} />}>
+          <View place={place} />
+        </Suspense>
+      </Hold.Provider>
+      {cover && <Cover {...cover} onDone={() => setCover(null)} />}
     </ViewBoundary>
+  );
+}
+
+/** Told when a skeleton goes that has only just come. */
+const Hold = createContext<(cover: { shape: SkeletonShape; ms: number }) => void>(() => {});
+
+/** The skeleton for the rest of its time, over the view that is there by now, so that it never flashes. */
+function Cover({ shape, ms, onDone }: { shape: SkeletonShape; ms: number; onDone(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const done = useRef(onDone);
+  useLayoutEffect(() => {
+    // Below the pane's tabs and its row.
+    if (ref.current) ref.current.style.top = `${ref.current.closest<HTMLElement>("[data-scroll-root]")?.offsetTop ?? 0}px`;
+    const timer = setTimeout(() => done.current(), ms);
+    return () => clearTimeout(timer);
+  }, [ms]);
+  return (
+    <div ref={ref} className="pointer-events-none absolute inset-x-0 bottom-0 z-20 overflow-hidden bg-canvas" aria-hidden="true">
+      <Skeleton shape={shape} />
+    </div>
   );
 }
 
@@ -33,7 +58,17 @@ export function shapeOf(place: Place): SkeletonShape {
 
 function Pending({ place }: { place: Place }) {
   const late = useAfter(WAIT_MS);
-  return late ? <Skeleton shape={shapeOf(place)} label="Opening" /> : null;
+  const hold = useContext(Hold);
+  const shape = shapeOf(place);
+  useEffect(() => {
+    if (!late) return;
+    const since = performance.now();
+    return () => {
+      const left = LEAST_MS - (performance.now() - since);
+      if (left > 16) hold({ shape, ms: left });
+    };
+  }, [late, hold, shape]);
+  return late ? <Skeleton shape={shape} label="Opening" /> : null;
 }
 
 function View({ place }: { place: Place }) {
