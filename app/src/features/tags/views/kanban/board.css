@@ -126,6 +126,7 @@
    even those `content-visibility` would skip, which made a column of 250
    cards take four times as long to draw. */
 .kasten-kanban-cards {
+  position: relative;
   display: block;
   flex: 0 1 auto;
   min-height: 0;
@@ -156,6 +157,30 @@
   &:last-child {
     margin-bottom: -4px;
   }
+}
+
+/* While a card is carried the others make room where it would land (room.ts).
+   A long column does so at once. */
+:root[data-motion="on"] .kasten-kanban[data-dragging] .kasten-kanban-cards:not(.is-long) > * {
+  transition: translate var(--motion-base) var(--ease-standard);
+}
+
+.kasten-kanban-room {
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-accent) 55%, var(--color-panel));
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  pointer-events: none;
+}
+
+.kasten-kanban-cards > .kasten-kanban-room {
+  margin: 0;
+}
+
+.kasten-kanban-cards:has(> .kasten-kanban-room) > .kasten-kanban-empty {
+  visibility: hidden;
 }
 
 .kasten-kanban-empty {

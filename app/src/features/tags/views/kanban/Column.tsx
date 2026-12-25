@@ -14,6 +14,7 @@ import type { ColumnFoot } from "../types";
 import { columnKey, takesCards } from "./model";
 import { Card } from "./Card";
 import { QuickAdd } from "./QuickAdd";
+import { isSettling } from "./room";
 
 /** Past this many cards, a column lays out only the ones in view (board.css). */
 const LONG = 40;
@@ -35,7 +36,7 @@ export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorB
   const cards = useRef<HTMLUListElement>(null);
   // Cards slide to their place when one is added, moved or dropped; a very
   // long column is left alone (the long-column layout is cheap on purpose).
-  useFlip(cards, column.notes.length > LONG ? "" : column.notes.map((n) => n.path).join("\n"));
+  useFlip(cards, column.notes.length > LONG ? "" : column.notes.map((n) => n.path).join("\n"), isSettling());
   const takes = takesCards(column.value, def);
   const tone = column.value === null ? null : optionSwatch(column.value, def.options);
   const count = column.notes.length + (foot?.count ?? 0);

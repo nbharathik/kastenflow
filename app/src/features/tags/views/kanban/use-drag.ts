@@ -1,16 +1,19 @@
 // Dragging cards between columns with pointer events, no library and no
 // HTML5 drag and drop, so it feels the same in every webview: a press that
 // travels a few pixels lifts a copy of the card that follows the pointer,
-// the column under it lights up, the board and the column scroll near their
-// edges, and letting go over another column that takes cards moves it.
-// Escape or leaving the window puts it back. What the drag shows lives in
-// data attributes (`data-dragging`, `data-over`), so carrying a card redraws
-// nothing in React until it is dropped.
+// the column under it lights up and makes room where the card would land
+// (room.ts), the board and the column scroll near their edges, and letting go
+// over another column that takes cards moves it. Escape or leaving the window
+// puts it back. Either way the copy glides the last bit to its place. What the
+// drag shows lives on the elements, so carrying a card redraws nothing in
+// React until it is dropped.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
+import { cornerOf, settleCopy } from "../../../../lib/drop";
 import { nudge, SLOP, swallowClick } from "../../../../ui/pointer-drag";
+import { closeUp, openRoom, whileSettling } from "./room";
 
 /** Attributes the lifted copy must not carry: it is only a picture. */
 const PICTURE_ONLY = ["id", "role", "tabindex", "aria-label", "aria-describedby", "data-card", "data-landed"];
@@ -32,6 +35,11 @@ interface Session {
   target: EventTarget | null;
   ghost: HTMLElement | null;
   over: HTMLElement | null;
+  /** Takes back the room made for it, and its old place closed. */
+  room: (() => void) | null;
+  /** The card's height, and where it would land in the columns it was over. */
+  height: number;
+  places: Map<string, string | null>;
   frame: number;
   finish(land: boolean): void;
 }
@@ -53,19 +61,28 @@ function picture(card: HTMLElement, width: number): HTMLElement {
   return ghost;
 }
 
-export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: string, column: string) => void): CardDrag {
-  const drop = useRef(onDrop);
+export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: string, column: string) => void, placeIn: (path: string, column: string) => string | null): CardDrag {
+  const latest = useRef({ onDrop, placeIn });
   useLayoutEffect(() => {
-    drop.current = onDrop;
+    latest.current = { onDrop, placeIn };
   });
+  /** Ends the last bit of the drag before, which a new press does not wait for. */
+  const landing = useRef<(() => void) | null>(null);
   const active = useRef<Session | null>(null);
   // Leaving the view mid-drag puts the card back.
-  useEffect(() => () => active.current?.finish(false), []);
+  useEffect(
+    () => () => {
+      active.current?.finish(false);
+      landing.current?.();
+    },
+    [],
+  );
 
   const press = useCallback(
     (event: ReactPointerEvent<HTMLElement>, path: string) => {
       // Modifier clicks open the card elsewhere; they never drag.
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || active.current) return;
+      landing.current?.();
       const card = event.currentTarget;
       const from = card.closest<HTMLElement>("[data-column]")?.dataset.column;
       if (from === undefined) return;
@@ -79,6 +96,14 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: 
         s.over?.removeAttribute("data-over");
         s.over = over;
         over?.setAttribute("data-over", over.dataset.column === s.from ? "home" : over.hasAttribute("data-refuses") ? "refused" : "");
+        s.room?.();
+        s.room = null;
+        const list = over?.getAttribute("data-over") === "" ? over.querySelector<HTMLElement>("[data-cards]") : null;
+        if (!over || !list) return;
+        const to = over.dataset.column!;
+        if (!s.places.has(to)) s.places.set(to, latest.current.placeIn(path, to));
+        const back = [closeUp(card), openRoom(list, s.places.get(to)!, s.height)];
+        s.room = () => back.forEach((undo) => undo());
       };
       const place = () => {
         if (s.ghost) s.ghost.style.transform = `translate3d(${s.x - s.grabX}px, ${s.y - s.grabY}px, 0)`;
@@ -87,6 +112,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: 
         const box = card.getBoundingClientRect();
         s.grabX = s.x0 - box.left;
         s.grabY = s.y0 - box.top;
+        s.height = box.height;
         s.ghost = picture(card, box.width);
         document.body.append(s.ghost);
         card.setAttribute("data-dragging", "");
@@ -153,6 +179,9 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: 
         target: event.target,
         ghost: null,
         over: null,
+        room: null,
+        height: 0,
+        places: new Map(),
         frame: 0,
         finish: (land) => {
           if (active.current !== s) return;
@@ -165,15 +194,31 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, onDrop: (path: 
           window.removeEventListener("blur", onCancel);
           const { ghost, over } = s;
           over?.removeAttribute("data-over");
-          card.removeAttribute("data-dragging");
-          root.current?.removeAttribute("data-dragging");
           if (!ghost) return; // A click, not a drag: the click opens the card.
-          ghost.remove();
           swallowClick();
           const to = over?.dataset.column;
-          // At once, so the copy goes and the card shows in its new column in
+          const moves = land && over && to !== undefined && to !== s.from && !over.hasAttribute("data-refuses");
+          const board = root.current;
+          // Put back, the others slide to where they were, as they do while it is carried.
+          if (moves) board?.removeAttribute("data-dragging");
+          else s.room?.();
+          // At once, so the room goes and the card shows in its new column in
           // the same frame (this listener is not React's, whose updates wait).
-          if (land && over && to !== undefined && to !== s.from && !over.hasAttribute("data-refuses")) flushSync(() => drop.current(path, to));
+          if (moves)
+            whileSettling(() =>
+              flushSync(() => {
+                s.room?.();
+                latest.current.onDrop(path, to);
+              }),
+            );
+          card.removeAttribute("data-dragging");
+          const now = root.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(path)}"]`);
+          now?.setAttribute("data-dragging", "");
+          landing.current = settleCopy(ghost, cornerOf(ghost), now ? cornerOf(now) : null, () => {
+            now?.removeAttribute("data-dragging");
+            board?.removeAttribute("data-dragging");
+            landing.current = null;
+          });
         },
       };
       active.current = s;
