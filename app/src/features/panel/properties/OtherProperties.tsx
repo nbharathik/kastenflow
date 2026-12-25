@@ -1,5 +1,5 @@
 // Properties no tag schema names, edited as text, or as a day where one stands,
-// and "Add property".
+// and the form that adds one.
 
 import { useState, type FormEvent } from "react";
 
@@ -8,47 +8,14 @@ import { useWorkspace } from "../../workspace/store";
 import { InlineInput } from "./fields";
 import { asText, editableAsText, fromText, isDate, validKey } from "./values";
 
-interface OtherPropertiesProps {
+interface OtherRowsProps {
   keys: string[];
   props: Record<string, unknown>;
   onSave(key: string, value: unknown): void;
 }
 
-export function OtherProperties({ keys, props, onSave }: OtherPropertiesProps) {
-  const [adding, setAdding] = useState(false);
-  // Cancelled, the form gives the keyboard back to the button it took the place of.
-  const [back, setBack] = useState(false);
-  return (
-    <section className="kasten-panel-section" aria-label="Other properties">
-      <h3 className="kasten-panel-label">Other properties</h3>
-      {keys.length > 0 && (
-        <dl className="kasten-props">
-          <OtherRows keys={keys} props={props} onSave={onSave} />
-        </dl>
-      )}
-      {adding ? (
-        <NewProperty
-          taken={Object.keys(props)}
-          onCancel={() => {
-            setBack(true);
-            setAdding(false);
-          }}
-          onAdd={(key, value) => {
-            setAdding(false);
-            onSave(key, value);
-          }}
-        />
-      ) : (
-        <button type="button" className="kasten-panel-add" autoFocus={back} onClick={() => setAdding(true)}>
-          + Add property
-        </button>
-      )}
-    </section>
-  );
-}
-
 /** One row per property, in a `<dl className="kasten-props">`. */
-export function OtherRows({ keys, props, onSave }: OtherPropertiesProps) {
+export function OtherRows({ keys, props, onSave }: OtherRowsProps) {
   return keys.map((key) => (
     <div key={key} data-item="" className="kasten-prop">
       <dt title={key}>{key}</dt>

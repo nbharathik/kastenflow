@@ -10,12 +10,14 @@ import { boxOf } from "../browser/bounds";
 import { useOccludes } from "../browser/occlusion";
 import { commandLabel } from "../shortcuts/catalog";
 import { GO_KEYS, viewName } from "../shortcuts/go-keys";
+import { writtenKey } from "../shortcuts/store";
 
 export function GoCard() {
   const box = useRef<HTMLDivElement>(null);
   useOccludes(true, () => (box.current ? boxOf(box.current.getBoundingClientRect()) : null));
   const rows = Object.entries(GO_KEYS).map(([letter, id]) => ({ letter, name: viewName(commandLabel(id)) }));
   const words = rows.map(({ letter, name }) => `${letter}, ${name}`).join("; ");
+  const letters = writtenKey("letters");
   useEffect(() => {
     say(`Go to: ${words}`, { about: "go" });
   }, [words]);
@@ -32,6 +34,11 @@ export function GoCard() {
           </div>
         ))}
       </dl>
+      {letters && (
+        <p>
+          <kbd className="ui-kbd">{letters}</kbd> puts letters on everything else
+        </p>
+      )}
     </div>
   );
 }

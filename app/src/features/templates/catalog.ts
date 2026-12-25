@@ -123,3 +123,10 @@ export function filterCatalog(list: TemplateInfo[], query: string): TemplateInfo
   if (!q) return list;
   return list.filter((t) => `${t.label} ${t.description} ${t.category} ${t.name}`.toLowerCase().includes(q));
 }
+
+/** The one Enter takes: a template called what was typed goes before one that only mentions it. */
+export function bestMatch(shown: readonly TemplateInfo[], query: string): TemplateInfo | undefined {
+  const q = query.trim().toLowerCase();
+  const named = (test: (label: string) => boolean) => (q ? shown.find((t) => test(t.label.toLowerCase())) : undefined);
+  return named((l) => l === q) ?? named((l) => l.startsWith(q)) ?? named((l) => l.includes(q)) ?? shown[0];
+}

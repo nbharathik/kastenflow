@@ -1,0 +1,96 @@
+/* The entries of a history, wherever they are listed. Rows are RowList's; this
+   is what an entry adds: the dot of who made it, its name, the saves in it. */
+@layer theme, base, crepe, components, utilities;
+
+:root {
+  --history-dot-l: 42%;
+}
+
+:root[data-theme="dark"] {
+  --history-dot-l: 68%;
+}
+
+@layer components {
+  .history-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    /* A person's: a ring, so that an agent's stands out by more than its colour. */
+    border: 1.5px solid var(--color-muted);
+  }
+  .history-dot.is-agent {
+    --dot: hsl(var(--history-hue) 62% var(--history-dot-l));
+    border-color: var(--dot);
+    background: var(--dot);
+  }
+  @media (forced-colors: active) {
+    .history-dot.is-agent {
+      border-color: CanvasText;
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+
+  .history-named {
+    display: inline-block;
+    margin-right: 5px;
+    color: var(--color-accent);
+    vertical-align: -2px;
+  }
+
+  .ui-list .ui-row.history-row {
+    --row-h: 48px;
+  }
+  .history-row.is-inner {
+    margin-left: 18px;
+  }
+  .history-row .ui-row-main {
+    gap: 0;
+  }
+  .history-row .ui-row-mark {
+    align-self: flex-start;
+    height: 24px;
+    margin-top: 3px;
+  }
+  .history-row .ui-row-detail {
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+  /* On the quiet second line, so that the times above stay in one column. */
+  .history-row .ui-row-actions {
+    position: absolute;
+    right: var(--space-1);
+    bottom: 1px;
+  }
+  .history-unfold svg {
+    transition: rotate var(--motion-base) var(--ease-standard);
+  }
+  .history-unfold[aria-expanded="true"] svg {
+    rotate: 90deg;
+  }
+
+  /* The panel's History tab. */
+  .history-tab {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-1) 0 var(--space-6);
+  }
+  .history-filter {
+    align-self: flex-start;
+  }
+  .history-tab .history-list {
+    /* The rows' wash reaches past the text, which stays in line with the panel's. */
+    margin: 0 calc(-1 * var(--space-2));
+  }
+  .history-older {
+    align-self: flex-start;
+  }
+  .history-none {
+    padding: var(--space-6) 0;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+}

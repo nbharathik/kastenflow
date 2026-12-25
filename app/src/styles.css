@@ -167,6 +167,8 @@
   --z-toast: 90;
   --z-show: 95;
   --z-tooltip: 100;
+  /* Over everything there is, the menus of the slide editor too. */
+  --z-letters: 2147483647;
 
   /* The focus ring, as the app draws it. */
   --focus-ring: 2px solid var(--color-accent);

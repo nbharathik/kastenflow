@@ -167,8 +167,13 @@
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.5fr repeat(5, 1fr);
-  gap: 32px;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-between;
+  gap: 40px 28px;
+}
+
+.footer-brand {
+  grid-column: 1 / -1;
 }
 
 .footer-brand p {
@@ -224,10 +229,6 @@
 
   .footer-grid {
     grid-template-columns: repeat(3, 1fr);
-  }
-
-  .footer-brand {
-    grid-column: 1 / -1;
   }
 }
 

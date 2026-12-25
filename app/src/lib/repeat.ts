@@ -160,6 +160,21 @@ export function withDay(text: string, day: string): string | null {
   return text.slice(0, at) + day + text.slice(at + old.length);
 }
 
+/** The to-do `text` on `day` at `at` (`HH:MM`), or with null at no hour: only the words of its day and hour change. A 📅
+ * day can have no hour, so with one it becomes an `@` day. Null for a day or an hour that is none. */
+export function withDayAndTime(text: string, day: string, at: string | null): string | null {
+  if (at !== null && timeAfter(` ${at}`) !== at) return null;
+  const moved = withDay(text, day);
+  if (moved === null) return null;
+  const mark = new RegExp(`(?<!\\\\)\\[\\[\\s*${day}\\s*(?:[#|][^\\[\\]]*)?\\]\\]`).exec(moved) ?? new RegExp(`@${day}`).exec(moved);
+  if (mark) {
+    const end = mark.index + mark[0].length;
+    const rest = moved.slice(end);
+    return `${moved.slice(0, end)}${at === null ? "" : ` ${at}`}${timeAfter(rest) === null ? rest : rest.replace(/^[ \t]+\d{1,2}:\d{2}/, "")}`;
+  }
+  return at === null ? moved : moved.replace(new RegExp(`📅 ?${day}`, "u"), `@${day} ${at}`);
+}
+
 /** The to-do `text` without the day it names, and without the time after it. */
 export function withoutDay(text: string): string {
   const old = dueAt(text)?.day;
@@ -178,6 +193,17 @@ export function withoutDay(text: string): string {
 /** What a list calls the to-do `text`: its words without its day, which the
  * list says beside them. One that is only a day keeps it. */
 export const todoName = (text: string): string => withoutDay(text) || text;
+
+/** What a list calls the to-do in its row. The lists have its words without the marks of links, so a day written as a link
+ * (`[[2026-10-07]] 09:00`) is a bare day there, and goes as well. */
+export function rowName({ text, due }: { text: string; due: string | null }): string {
+  if (due === null || dueAt(text)) return todoName(text);
+  const bare = new RegExp(`(?<![\\p{L}\\p{N}-])${due}(?![\\p{L}\\p{N}-])`, "u").exec(text);
+  if (!bare) return text;
+  const rest = text.slice(bare.index + due.length);
+  const left = `${text.slice(0, bare.index).trimEnd()}${timeAfter(rest) !== null ? rest.replace(/^[ \t]+\d{1,2}:\d{2}/, "") : rest}`.trim();
+  return left || text;
+}
 
 const TH = ["th", "st", "nd", "rd"];
 

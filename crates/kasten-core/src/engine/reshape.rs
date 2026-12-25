@@ -114,6 +114,10 @@ pub(super) fn relink(
             continue;
         }
         let note = vault.read(path)?;
+        // An automation runs only as the person last looked at it.
+        if note.meta.kind == crate::note::AUTOMATION {
+            continue;
+        }
         let parts = split(&note.text);
         let place = Place::of(&note.meta);
         if let Some(body) = redirect(parts.body, sides, place, place, route) {

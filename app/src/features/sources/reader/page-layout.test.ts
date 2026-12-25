@@ -12,6 +12,16 @@ describe("the pages' places", () => {
     expect(layout.height).toBe(1684 + 1190 + 1684 + 2 * GAP);
   });
 
+  it("draws a page smaller that would not fit the room", () => {
+    const layout = layoutOf(3, new Map([[2, { width: 842, height: 595 }]]), A4, 2, { width: 1190, height: Infinity });
+    expect([...layout.scales]).toEqual([2, 1190 / 842, 2]);
+    expect(layout.width).toBe(1190);
+    expect(layout.tops[2]).toBeCloseTo(1684 + 595 * (1190 / 842) + 2 * GAP);
+    const anchor = anchorAt(layout, layout.tops[1]! + 100);
+    expect(anchor.y).toBeCloseTo(100 / (1190 / 842));
+    expect(topOf(layout, anchor)).toBeCloseTo(layout.tops[1]! + 100);
+  });
+
   it("finds the page at a place", () => {
     const layout = layoutOf(1500, new Map(), A4, 1);
     expect(pageAt(layout, -10)).toBe(1);

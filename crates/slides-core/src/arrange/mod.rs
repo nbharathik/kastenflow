@@ -8,6 +8,7 @@ mod looks;
 mod pick;
 mod words;
 
+pub(crate) use held::is_empty_slot;
 pub use looks::{Idea, Look, arrange, ideas, ideas_of};
 pub use pick::{Pick, Piece, as_larger, as_lead, halves, pick, pick_after};
 pub use words::{

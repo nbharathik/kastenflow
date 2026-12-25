@@ -2,12 +2,14 @@
 // of PDFs and of saved pages alike. Each step over many says once what became
 // of them, and takes all of them back with one Undo.
 
+import type { DraggedWords } from "../../workspace/drag";
 import { howFrom, useWorkspace, type OpenHow } from "../../workspace/store";
 import { untouched } from "../../workspace/undo";
 import { insist, undoMany } from "../../workspace/undo-many";
+import { noteAt } from "../../workspace/tree";
 import { showTextHighlight } from "../../annotations/highlight-spot";
 import { copyMarkLink, copyWords, editMark, markCard, removeMark } from "../../annotations/page-marks";
-import { pdfLink } from "../../../lib/kasten-links";
+import { pdfLink, textHighlightLink } from "../../../lib/kasten-links";
 import type { HighlightColor, NoteFile } from "../../../lib/vault/types";
 import { showSpot } from "../highlight-request";
 import { partsOf, useSources } from "../store";
@@ -26,6 +28,13 @@ export function openMark(m: Mark, how?: OpenHow): void {
 export const openCard = (m: Mark, event?: Parameters<typeof howFrom>[0]): void => {
   if (m.card) useWorkspace.getState().openPath(m.card, event ? howFrom(event) : undefined);
 };
+
+/** A highlight as it is dragged: a card on a board, a quotation in a page. */
+export function draggedMark(m: Mark): DraggedWords {
+  const { id } = m.highlight;
+  const page = m.kind === "page" ? noteAt(useWorkspace.getState().notes, m.path)?.id : null;
+  return { source: m.path, id, text: m.text, from: m.kind === "pdf" ? `${m.title}, p. ${m.page}` : m.title, link: m.kind === "pdf" ? pdfLink(m.path, m.page, id) : page ? textHighlightLink(page, id) : null };
+}
 
 /** The highlights as Markdown quotes, each with where it is from. */
 export function quotesOf(marks: readonly Mark[]): string {
