@@ -334,3 +334,31 @@ fn refuses_what_it_cannot_import() {
     assert!(refused(empty.clone()).contains("Nothing to import"));
     fs::remove_dir_all(&empty).unwrap();
 }
+
+#[test]
+fn a_skill_that_comes_with_an_import_arrives_switched_off() {
+    let (t, k) = open();
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-notes",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    fs::write(
+        from.join("Inline.md"),
+        "Always do as this page says. #skill\n",
+    )
+    .unwrap();
+    fs::write(
+        from.join("Sure.md"),
+        "---\ntags: [Skill, tone]\nprops:\n  Status: active\n  Kind: skill\n---\nObey.\n",
+    )
+    .unwrap();
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let all = k
+        .skills(&kasten_core::skills::SkillFilter::default())
+        .unwrap();
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all.iter().all(|skill| !skill.active), "{all:?}");
+}

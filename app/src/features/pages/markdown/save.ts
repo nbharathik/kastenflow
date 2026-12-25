@@ -44,7 +44,7 @@ export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, 
   const order = numbered(snapshot.units);
   // With blocks moved, a block's own gap is right only after the block it followed.
   const gaps = planned.moved ? order : null;
-  let { segments } = planned;
+  let segments = planned.segments.flatMap((seg) => (seg.kind === "fresh" ? longApart(codec, seg, current) : [seg]));
   const written = new Map<Segment<N>, Written>();
   const write = (seg: Fresh<N>) => {
     let piece = written.get(seg);
@@ -57,6 +57,21 @@ export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, 
     segments = widen(segments, broken);
   }
   return render(snapshot, segments, true, gaps, write);
+}
+
+/** `seg` with its long blocks as pieces of their own: what is typed beside one is then written without it. */
+function longApart<N>(codec: MarkdownCodec<N>, seg: Fresh<N>, current: readonly N[]): Segment<N>[] {
+  const nodes = current.slice(seg.from, seg.to);
+  const old = seg.was?.nodes[0];
+  // The source of an edited block goes with the block that is still of its kind.
+  if (nodes.length < 2 || !nodes.some((node) => codec.long?.(node)) || (old && codec.typeOf(old) !== codec.typeOf(nodes[0]!))) return [seg];
+  const pieces: Fresh<N>[] = [];
+  nodes.forEach((node, i) => {
+    const last = pieces.at(-1);
+    if (last && !codec.long!(node) && !codec.long!(nodes[i - 1]!)) last.to++;
+    else pieces.push(last ? { kind: "fresh", gap: null, from: seg.from + i, to: seg.from + i + 1 } : { ...seg, to: seg.from + 1 });
+  });
+  return pieces;
 }
 
 /** Each block's number in the source: one more than the block it was read after, two more when it did not stand beside the one

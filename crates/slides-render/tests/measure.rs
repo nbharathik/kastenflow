@@ -169,3 +169,65 @@ fn every_text_of_every_fixture_deck_is_measured() {
         }
     }
 }
+
+#[test]
+fn a_word_cut_by_its_column_is_found_from_what_the_browser_measured() {
+    let _one = one_at_a_time();
+    let Some(renderer) = renderer(RenderOptions::default()) else {
+        return;
+    };
+    let cell = |words: &str| json!({ "text": { "paragraphs": [{ "runs": [{ "t": words }] }] } });
+    let table = |id: &str, y: f64, columns: [f64; 2]| {
+        json!({ "type": "table", "id": id, "x": 64, "y": y, "w": 600, "h": 150, "columns": columns, "headerRow": true,
+            "rows": [
+                { "cells": [cell("Infrastructure"), cell("What it is")] },
+                { "cells": [cell("Roads"), cell("Laid by hand")] }
+            ] })
+    };
+    let mut engine = Engine::new(deck("minimal.deck"), 5);
+    let slide = engine
+        .apply("add_slide", json!({ "layout": "blank" }))
+        .unwrap_or_else(|e| panic!("{e}"))
+        .output["slide"]
+        .clone();
+    let elements = json!([
+        table("narrow", 60.0, [110.0, 490.0]),
+        table("roomy", 260.0, [300.0, 300.0]),
+    ]);
+    engine
+        .apply(
+            "add_elements",
+            json!({ "slide": slide, "elements": elements }),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    // As the person set them: adding a table may suit its columns to its words.
+    let mut deck = engine.deck().clone();
+    for element in &mut deck.slides[1].elements {
+        if let slides_core::model::Element::Table(t) = element {
+            t.columns = if t.base.id == "narrow" {
+                vec![110.0, 490.0]
+            } else {
+                vec![300.0, 300.0]
+            };
+        }
+    }
+    let measures = renderer.measure(&deck).unwrap_or_else(|e| panic!("{e}"));
+    let report = lint_deck_with(
+        &deck,
+        &Options {
+            measures: Some(&measures),
+            refs: None,
+        },
+    );
+    let found: Vec<_> = report
+        .issues
+        .iter()
+        .filter(|i| i.rule == "text-overflow")
+        .collect();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0].element.as_deref(), Some("narrow"));
+    assert!(
+        found[0].message.contains("\"Infrastructure\""),
+        "{found:#?}"
+    );
+}
