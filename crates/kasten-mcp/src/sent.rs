@@ -16,7 +16,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use kasten_core::{Kasten, animation};
 use serde::{Deserialize, Serialize};
 
-use crate::token::{private_file, settings_dir, write_private_bytes};
+use crate::token::{private_file, write_private_bytes};
 
 const FILE: &str = "agent-animations.json";
 /// The most programs remembered for a vault; the oldest go first.
@@ -49,7 +49,10 @@ pub fn keep_in(folder: PathBuf) {
 }
 
 fn record() -> Option<PathBuf> {
-    let folder = FOLDER.get().cloned().or_else(settings_dir)?;
+    let folder = FOLDER
+        .get()
+        .cloned()
+        .or_else(kasten_core::app_settings_dir)?;
     let folder = kasten_core::local_paths::resolve_root(&folder).ok()?;
     Some(folder.join(FILE))
 }

@@ -140,6 +140,13 @@ describe("the health page's sections", () => {
     expect(unsent.summary).toBe("Nothing is backed up: a version is damaged. New versions are kept on this computer only.");
   });
 
+  it("asks about a .git folder that can start programs, the careful answer first", () => {
+    const trouble = { what: "this vault's .git folder can start programs", asks: { found: ["core.sshCommand"], mark: "m1" } };
+    const backup = section(sectionsOf(input({ health: report({ history: { on: false, pending: 0, lastCommit: null, busy: false, trouble, inBackup: true } }) })), "backup");
+    expect(backup.issues.map((i) => i.repair)).toEqual([{ kind: "clean-git", mark: "m1" }, { kind: "trust-git", mark: "m1" }]);
+    expect(backup.issues[1]!.detail).toContain("core.sshCommand");
+  });
+
   it("names what is in no backup, even when the backup is fine", () => {
     const backup = section(sectionsOf(input({ health: report({ backup: { state: "ok", lastPush: NOW, failures: 0, lastError: null, leftOut: [{ path: "a/b.md", why: "another program holds it" }] } }) })), "backup");
     expect(backup.level).toBe("warn");

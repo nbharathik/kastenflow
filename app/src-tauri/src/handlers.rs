@@ -576,6 +576,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::health::vault_rescan,
         commands::rescue::history_start_again,
         commands::rescue::history_from_backup,
+        commands::rescue::history_trust_git,
+        commands::rescue::history_clean_git,
         commands::rescue::write_settings_again,
         commands::rescue::keep_copy,
         commands::rescue::vault_moved,

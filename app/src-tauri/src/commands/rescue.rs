@@ -60,6 +60,44 @@ pub async fn history_from_backup(
     Ok(aside)
 }
 
+/// Lets the vault's `.git` folder do what it holds, on this computer, and goes
+/// on with the history. `mark` is of what the window showed.
+#[tauri::command]
+pub async fn history_trust_git(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    mark: String,
+) -> Result<(), String> {
+    let kasten = state.require()?;
+    blocking(move || {
+        kasten
+            .trust_git_folder(&mark, Instant::now())
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    told(&app);
+    Ok(())
+}
+
+/// Goes on with the history without what the vault's `.git` folder holds that
+/// can start programs; it is kept beside under another name.
+#[tauri::command]
+pub async fn history_clean_git(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    mark: String,
+) -> Result<(), String> {
+    let kasten = state.require()?;
+    blocking(move || {
+        kasten
+            .clean_git_folder(&mark, Instant::now())
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    told(&app);
+    Ok(())
+}
+
 /// Writes the settings in force to the vault's settings file again. What a
 /// damaged one held is kept beside it.
 #[tauri::command(async)]
