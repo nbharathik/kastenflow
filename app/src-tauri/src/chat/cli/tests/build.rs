@@ -296,12 +296,20 @@ fn opencode_gets_the_mcp_server_and_asks_for_everything_but_reading_and_the_vaul
     let server = server_for(
         Path::new("C:\\Apps\\KastenFlow.exe"),
         Path::new("C:\\Notes"),
+        "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D",
     );
     let config = opencode_config(&server);
     assert_eq!(config["mcp"]["kasten"]["type"], "local");
     assert_eq!(
         config["mcp"]["kasten"]["command"],
-        serde_json::json!(["C:\\Apps\\KastenFlow.exe", "--mcp", "--vault", "C:\\Notes"])
+        serde_json::json!([
+            "C:\\Apps\\KastenFlow.exe",
+            "--mcp",
+            "--vault",
+            "C:\\Notes",
+            "--session",
+            "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D"
+        ])
     );
     assert_eq!(config["permission"], opencode_permission());
     let rules = opencode_permission();
@@ -342,6 +350,7 @@ fn the_mcp_config_is_written_to_the_cache_and_never_into_the_vault() {
     let server = server_for(
         Path::new("C:\\Apps\\KastenFlow.exe"),
         Path::new("C:\\Notes"),
+        "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D",
     );
     let cache = dir("cache");
     let vault = dir("vault");
@@ -356,7 +365,13 @@ fn the_mcp_config_is_written_to_the_cache_and_never_into_the_vault() {
     assert_eq!(written, claude_config(&server));
     assert_eq!(
         written["mcpServers"]["kasten"]["args"],
-        serde_json::json!(["--mcp", "--vault", "C:\\Notes"])
+        serde_json::json!([
+            "--mcp",
+            "--vault",
+            "C:\\Notes",
+            "--session",
+            "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D"
+        ])
     );
     // A cache folder inside the vault is refused.
     let inside = vault.join(".agents");
