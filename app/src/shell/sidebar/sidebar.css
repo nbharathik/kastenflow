@@ -118,6 +118,9 @@
   .side-view:is(:active, [aria-current]) {
     background: var(--color-selected);
   }
+  .side-view[data-dragging] {
+    opacity: 0.4;
+  }
   .side-view:active {
     transition-duration: 0s;
   }
@@ -535,6 +538,9 @@
   .side-all.is-dragging {
     opacity: 0;
     pointer-events: none;
+  }
+  .side-all .ui-search {
+    flex-shrink: 0;
   }
   .side-all-list {
     display: flex;
