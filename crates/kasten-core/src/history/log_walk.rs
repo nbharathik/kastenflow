@@ -1,59 +1,61 @@
 //! Which entries are about a page, and the walk that finds them all.
 
-use git2::{Oid, Repository, Sort};
+use git2::{Commit, Oid, Repository, Sort, Tree};
 
-use super::log::{CommitInfo, entry_id, info, names_version_of};
+use super::log::{CommitInfo, info, names_version_of};
 use super::moved::Follow;
+use super::walk::entries;
 use crate::error::Result;
 
-/// Whether `path` is not the same in `tree` and `before`. A folder the two
-/// share is the same all the way down, so most commits are told apart by the
-/// first folder on the way.
-fn differs(
-    repo: &Repository,
-    tree: &git2::Tree,
-    before: Option<&git2::Tree>,
-    path: &str,
-) -> Result<bool> {
-    let Some(before) = before else {
-        return Ok(entry_id(tree, path).is_some());
-    };
-    if tree.id() == before.id() {
-        return Ok(false);
-    }
-    let (mut now, mut was) = (tree.clone(), before.clone());
+/// Where a path leads in one version of the vault: the folders on the way,
+/// and the file or folder it names, if it is there.
+struct Place {
+    folders: Vec<Oid>,
+    id: Option<Oid>,
+}
+
+/// Follows `path` in `tree`. `next` is the same path in the version after it: a
+/// folder the two share is the same all the way down, so it is not read. In a
+/// large vault that reading is most of what a look at an entry costs.
+fn place(repo: &Repository, tree: &Tree, path: &str, next: Option<&Place>) -> Place {
+    let mut folders = Vec::new();
+    let mut tree = tree.clone();
     let mut rest = path.trim_end_matches('/');
     while let Some((folder, below)) = rest.split_once('/') {
-        let id_in = |tree: &git2::Tree| tree.get_name(folder).map(|entry| entry.id());
-        let (Some(a), Some(b)) = (id_in(&now), id_in(&was)) else {
-            break;
+        let Some(id) = tree.get_name(folder).map(|entry| entry.id()) else {
+            return Place { folders, id: None };
         };
-        if a == b {
-            return Ok(false);
+        if let Some(next) = next
+            && next.folders.get(folders.len()) == Some(&id)
+        {
+            folders.extend_from_slice(&next.folders[folders.len()..]);
+            return Place {
+                folders,
+                id: next.id,
+            };
         }
-        let (Ok(next), Ok(earlier)) = (repo.find_tree(a), repo.find_tree(b)) else {
-            break;
+        folders.push(id);
+        let Ok(inner) = repo.find_tree(id) else {
+            return Place { folders, id: None };
         };
-        (now, was, rest) = (next, earlier, below);
+        (tree, rest) = (inner, below);
     }
-    Ok(entry_id(&now, rest) != entry_id(&was, rest))
+    let id = tree.get_name(rest).map(|entry| entry.id());
+    Place { folders, id }
 }
 
 /// Whether a commit is listed for `path`: it changed the file or folder, or
 /// only names a version of it. Every commit is listed for the vault.
-pub(super) fn is_about(
-    repo: &Repository,
-    commit: &git2::Commit,
-    path: Option<&str>,
-) -> Result<bool> {
+pub(super) fn is_about(repo: &Repository, commit: &Commit, path: Option<&str>) -> Result<bool> {
     let Some(path) = path else {
         return Ok(true);
     };
-    let before = commit.parent(0).ok().map(|parent| parent.tree());
-    Ok(
-        differs(repo, &commit.tree()?, before.transpose()?.as_ref(), path)?
-            || names_version_of(commit, path),
-    )
+    let now = place(repo, &commit.tree()?, path, None);
+    let was = match commit.parent(0) {
+        Ok(parent) => place(repo, &parent.tree()?, path, Some(&now)).id,
+        Err(_) => None,
+    };
+    Ok(now.id != was || names_version_of(commit, path))
 }
 
 /// Whether a commit is listed for the file followed, which is then where it
@@ -78,14 +80,35 @@ pub(super) fn walk_log(
     let mut out = Vec::new();
     let mut file = path.map(Follow::new);
     let mut commit = repo.find_commit(head)?;
+    let mut here = match path {
+        Some(path) => Some(place(repo, &commit.tree()?, path, None)),
+        None => None,
+    };
+    let id = |place: &Option<Place>| place.as_ref().and_then(|place| place.id);
     while out.len() < limit && commit.parent_count() < 2 {
-        if is_next(repo, &commit, &mut file)? {
+        let parent = commit.parent(0).ok();
+        let at = file.as_ref().map(|file| file.path.clone());
+        let mut before = match (&at, &parent) {
+            (Some(path), Some(parent)) => Some(place(repo, &parent.tree()?, path, here.as_ref())),
+            _ => None,
+        };
+        if at
+            .as_ref()
+            .is_none_or(|path| id(&here) != id(&before) || names_version_of(&commit, path))
+        {
             out.push(info(&commit));
+            if let (Some(file), Some(parent)) = (&mut file, &parent) {
+                file.step(&commit)?;
+                // Moved by this entry: it goes on at its earlier place.
+                if at.as_ref() != Some(&file.path) {
+                    before = Some(place(repo, &parent.tree()?, &file.path, None));
+                }
+            }
         }
-        if commit.parent_count() == 0 {
+        let Some(parent) = parent else {
             return Ok(out);
-        }
-        commit = commit.parent(0)?;
+        };
+        (commit, here) = (parent, before);
     }
     if out.len() >= limit {
         return Ok(out);
@@ -102,6 +125,34 @@ pub(super) fn walk_log(
         if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
+    }
+    Ok(out)
+}
+
+/// `log` of a history with a part lost: every entry that can still be
+/// reached. For a page, one whose lists of files cannot be read is left out.
+pub(super) fn walk_around(
+    repo: &Repository,
+    path: Option<&str>,
+    limit: usize,
+) -> Result<Vec<CommitInfo>> {
+    let most = if path.is_some() { usize::MAX } else { limit };
+    let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
+    for id in entries(repo, Sort::TOPOLOGICAL | Sort::TIME, most)? {
+        if out.len() >= limit {
+            break;
+        }
+        let commit = repo.find_commit(id)?;
+        let here = file.as_ref().map(|file| file.path.as_str());
+        if !is_about(repo, &commit, here).unwrap_or(false) {
+            continue;
+        }
+        if let Some(file) = &mut file {
+            // Where a list is lost, the file is looked for where it was last known.
+            let _ = file.step(&commit);
+        }
+        out.push(info(&commit));
     }
     Ok(out)
 }

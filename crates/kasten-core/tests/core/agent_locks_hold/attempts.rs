@@ -170,6 +170,8 @@ pub(super) fn attempts(v: &Things) -> Vec<Attempt> {
                 content: "<h1>Totals</h1>".into(),
             }],
             reason: None,
+            into: None,
+            after: None,
         },
     );
     add(

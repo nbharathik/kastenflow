@@ -11,6 +11,14 @@
   background: var(--ks-panel);
   outline: none;
 }
+/* On its way out it lies over the rest, which has its room already. */
+.ks-dock.is-going {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
 .ks-dock.is-dragging {
   -webkit-user-select: none;
   user-select: none;

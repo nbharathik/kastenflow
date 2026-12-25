@@ -1,10 +1,12 @@
 // Deciding on proposals: the vault call, the toast, refreshing the notes and
 // the queue, and letting a decided card leave with a short animation. A
-// failed decision leaves the card in place with the reason on it.
+// failed decision leaves the card in place with the reason on it. A plan is
+// never accepted from here, alone or with others: it opens to be looked through.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Proposal } from "../../lib/vault/types";
+import { isPlan, lookAtPlan } from "../organise/proposal";
 import { useWorkspace } from "../workspace/store";
 import type { SessionGroup } from "./group";
 import { message, useReview } from "./store";
@@ -19,8 +21,11 @@ export interface CardState {
   failed?: { verb: Verb; reason: string };
 }
 
-/** How long a decided card takes to fold away (review.css `.kr-leave`). */
-export const LEAVE_MS = 220;
+/** How long a decided card is drawn while it fades (review.css `.kr-leave`: the base length, and a frame or two). */
+export const LEAVE_MS = 180;
+
+/** What can be accepted as it stands: a plan is looked through first. */
+export const withoutPlans = (proposals: readonly Proposal[]): Proposal[] => proposals.filter((p) => !isPlan(p));
 
 const past = (verb: Verb) => (verb === "accept" ? "Accepted" : "Rejected");
 
@@ -46,11 +51,16 @@ export function useDecisions() {
 
   /** Accepts or rejects one proposal; true when it went through. `quiet`
    * leaves the toast and the note list to the caller (bulk decisions). `body`
-   * accepts a text change with only the hunks the person kept (the chat's cards). */
+   * accepts a text change with only the hunks the person kept (the chat's cards).
+   * Accepting a plan opens it instead, and it stays in the queue until its changes are made. */
   const decide = useCallback(
     async (p: Proposal, verb: Verb, quiet = false, body?: string): Promise<boolean> => {
       const { client, toast, refresh } = useWorkspace.getState();
       if (!client) return false;
+      if (verb === "accept" && isPlan(p)) {
+        if (!quiet) lookAtPlan(p);
+        return false;
+      }
       patch(p.id, { busy: verb });
       try {
         if (verb === "accept") await (body === undefined ? client.acceptProposal(p.id) : client.acceptProposalHunks(p.id, body));
@@ -81,16 +91,20 @@ export function useDecisions() {
   );
 
   /** Decides every waiting proposal of one session, oldest first. Each is
-   * its own commit; one that fails keeps its card and the rest go on. */
+   * its own commit; one that fails keeps its card and the rest go on. Plans
+   * are left out of accepting: they wait to be looked through. */
   const decideAll = useCallback(
     async (group: SessionGroup, verb: Verb) => {
       const { toast, refresh } = useWorkspace.getState();
-      const waiting = group.proposals;
+      const waiting = verb === "accept" ? withoutPlans(group.proposals) : group.proposals;
+      if (waiting.length === 0) return;
+      const plans = group.proposals.length - waiting.length;
+      const rest = plans > 0 ? `. ${count(plans, "plan")} still ${plans === 1 ? "waits" : "wait"} for you to look at` : "";
       let done = 0;
       for (const p of waiting) if (await decide(p, verb, true)) done++;
       void refresh();
       const all = count(waiting.length, "proposal");
-      toast(done === waiting.length ? `${past(verb)} ${all} from ${group.client}` : `${past(verb)} ${done} of ${all} from ${group.client}; the others say why`);
+      toast(`${done === waiting.length ? `${past(verb)} ${all} from ${group.client}` : `${past(verb)} ${done} of ${all} from ${group.client}; the others say why`}${rest}`);
     },
     [decide],
   );

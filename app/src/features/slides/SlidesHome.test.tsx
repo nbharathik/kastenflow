@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { loadSlides } from "@kasten-slides/wasm";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
@@ -163,18 +163,28 @@ describe("the decks", () => {
     expect(within(screen.getByRole("group", { name: "Sort decks by" })).getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("are narrowed to a project from a box that is there only when some deck is in one", async () => {
+  it("are narrowed to a project from the filters, which say how many that leaves and the way back to all", async () => {
     await open();
-    const box = screen.getByRole("combobox", { name: "Show decks of" });
-    fireEvent.change(box, { target: { value: "trip" } });
-    expect(order()).toEqual(["Q3 review"]);
-    fireEvent.change(box, { target: { value: "" } });
-    expect(order()).toEqual(["Lecture", "Tool use", "Alpha talk"]);
-    fireEvent.change(box, { target: { value: "*" } });
-    expect(order()).toHaveLength(4);
-    cleanup();
-    await open([deck("Solo", 100)]);
-    expect(screen.queryByRole("combobox", { name: "Show decks of" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter the decks" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Project" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Not in a project" }));
+    await waitFor(() => expect(order()).toEqual(["Lecture", "Tool use", "Alpha talk"]));
+    expect(screen.getByRole("status").textContent).toBe("3 of 4");
+    fireEvent.click(screen.getByRole("button", { name: "show all" }));
+    await waitFor(() => expect(order()).toHaveLength(4));
+  });
+
+  it("stand still while the pointer is among them, and take the new order when it leaves", async () => {
+    await open();
+    const before = order();
+    const section = document.querySelector(".sh-decks")!.parentElement!;
+    act(() => void section.dispatchEvent(new Event("pointerenter")));
+    const list = useDecks.getState().list;
+    const oldest = list.find((each) => each.title === before.at(-1))!;
+    act(() => useDecks.setState({ list: list.map((each) => (each === oldest ? { ...each, modified: Date.now() + 1e6 } : each)) }));
+    expect(order()).toEqual(before);
+    act(() => void section.dispatchEvent(new Event("pointerleave")));
+    expect(order()[0]).toBe(oldest.title);
   });
 
   it("read an order that grouped by project, from an older window, as the newest first", async () => {

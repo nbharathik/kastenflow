@@ -34,7 +34,7 @@ const KINDS = {
   "looks like the rest": "with the system's colours, what is chosen cannot be told from the rest",
   "far to the text": "Tab presses from the top of the window to the page's text",
 };
-const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to Card Library", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
+const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
 
 const args = process.argv.slice(2);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -81,6 +81,8 @@ async function walk({ theme, size }) {
           await page.waitForTimeout(1200);
         }
       }
+      // A view whose code or lists are still coming has its heading in a moment; one that never gets one is counted.
+      await page.waitForFunction(() => [...document.querySelectorAll("h1")].some((h) => h.checkVisibility()), undefined, { timeout: 8000 }).catch(() => {});
       for (const line of [...(await lookOver(page, theme === "forced")), ...(await nameless(page, cdp))]) note(line, seen);
       await page.screenshot({ path: join(shots, `${theme}-${size}-${screen.replace(/\W+/g, "-")}.png`) });
       // The rings are the same in every size.

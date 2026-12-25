@@ -89,6 +89,16 @@ export interface Hit {
   score: number;
 }
 
+/** Something on a board or in a diagram whose words match a search. */
+export interface ThingHit {
+  path: string;
+  title: string;
+  kind: "board" | "diagram";
+  /** The id of the thing on it; none when the title itself matches. */
+  node?: string;
+  snippet: string;
+}
+
 /** A note that links a day (`[[2026-10-01]]`) outside a to-do. */
 export interface DayMention {
   day: string;
@@ -168,4 +178,4 @@ export interface TaskRow {
 }
 
 /** The frontmatter keys `setMeta` changes. */
-export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";
+export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme" | "language";

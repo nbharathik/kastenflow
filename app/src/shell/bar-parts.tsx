@@ -2,14 +2,15 @@
 // quiet ones (the star, the journal, the AI panel) show under the pointer and
 // are always in "more" as well.
 
-import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useState, type ReactNode, type RefObject } from "react";
 
+import { lazyNow } from "../lib/lazy-now";
 import { mapKey } from "../features/boards/map-key";
 import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
-import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
 import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
@@ -32,8 +33,8 @@ const pageMenu = later(() => import("./page-menu"));
 const COMING: MenuEntry[] = [{ id: "coming", custom: <p className="px-2 py-1.5 text-13 text-muted">Opening…</p> }];
 
 /** Loaded when they are first asked for, not with the window. */
-const MapChip = lazy(() => import("../features/boards/MapChip").then((m) => ({ default: m.MapChip })));
-const ProjectJournalPeek = lazy(() => import("../features/journal/project/ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
+const MapChip = lazyNow(() => import("../features/boards/MapChip").then((m) => m.MapChip));
+const ProjectJournalPeek = lazyNow(() => import("../features/journal/project/ProjectJournalPeek").then((m) => m.ProjectJournalPeek));
 
 export interface BarParts {
   middle?: ReactNode;
@@ -80,6 +81,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
+  const language = usePageLanguage(path);
   const talk = useTalk(path);
   const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
@@ -107,33 +109,31 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, hasMap, sourceOpen }) ?? COMING,
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
     moreLabel: "Page options",
     opened: (
       <>
         {opened === "opens" && <PageOpensMenu path={path} anchor={bar} onClose={close} />}
         {opened === "journal" && project && client && (
-          <Suspense fallback={null}>
-            <ProjectJournalPeek client={client} project={project} onClose={close} />
-          </Suspense>
+          <ProjectJournalPeek client={client} project={project} onClose={close} />
         )}
       </>
     ),
   };
 }
 
-/** A whiteboard's: its star and menu, and on a page's map what brings it in step with the page. */
-export function useBoardParts(path: string | null): BarParts {
+/** A whiteboard's: its star and menu, its right panel where it stands in a pane, and on a page's map what brings it in step with the page. */
+export function useBoardParts(path: string | null, paneId: string | null): BarParts {
   const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  const panelOpen = useShell((s) => paneId !== null && s.panels.includes(paneId));
   if (path === null) return NONE;
   const { go, openPath, trash } = useWorkspace.getState();
   return {
     aside: (
-      <Suspense fallback={null}>
-        <MapChip path={path} />
-      </Suspense>
+      <MapChip path={path} />
     ),
     actions: [star(path, favourite)],
+    ...(paneId === null ? {} : { panel: { open: panelOpen, onToggle: () => useShell.getState().togglePanel(paneId), keys: keyHint("panel") } }),
     more: [
       { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
       { label: "All whiteboards", command: "boards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },

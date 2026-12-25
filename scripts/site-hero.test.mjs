@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { includePartials } from "./build-site.mjs";
@@ -123,25 +123,25 @@ test("starting over mid-write stops Claude and restores the page", async (t) => 
 test("the tabs show one view at a time, move with the keyboard and start live views once", (t) => {
   const { window, tabs, $, $$, loaded } = fixture(t);
   const open = () => tabs.filter((tab) => tab.getAttribute("aria-selected") === "true");
-  assert.equal(tabs.length, 8);
+  assert.equal(tabs.length, 7);
   assert.deepEqual(open(), [tabs[0]]);
   assert.deepEqual(loaded, [], "views that are not open have not started");
 
-  tabs[3].click();
-  assert.deepEqual(open(), [tabs[3]]);
+  tabs[2].click();
+  assert.deepEqual(open(), [tabs[2]]);
   assert.equal($("[data-app-title]").textContent, "brainstorm");
   assert.deepEqual($$(".app-panel.is-active").map((panel) => panel.id), ["view-board"]);
-  assert.equal($$(".app-panel[inert]").length, 7, "views that are not shown cannot be reached");
+  assert.equal($$(".app-panel[inert]").length, 6, "views that are not shown cannot be reached");
   assert.deepEqual(loaded, ["board"]);
 
-  key(window, tabs[3], "ArrowDown");
-  assert.deepEqual(open(), [tabs[4]]);
-  key(window, tabs[4], "End");
-  assert.deepEqual(open(), [tabs[7]]);
-  assert.equal(window.document.activeElement, tabs[7]);
-  key(window, tabs[7], "Home");
+  key(window, tabs[2], "ArrowDown");
+  assert.deepEqual(open(), [tabs[3]]);
+  key(window, tabs[3], "End");
+  assert.deepEqual(open(), [tabs[6]]);
+  assert.equal(window.document.activeElement, tabs[6]);
+  key(window, tabs[6], "Home");
   assert.deepEqual(open(), [tabs[0]]);
-  tabs[3].click();
+  tabs[2].click();
   assert.deepEqual(loaded, ["board", "ai"], "reopening a view does not start it again");
 });
 
@@ -171,23 +171,23 @@ test("while the window is pinned, scrolling picks the view and choosing a tab sc
   };
 
   await scroll(76 - 1150); // halfway through the track
-  assert.equal(picked(), 4);
-  assert.deepEqual($$(root, ".app-panel.is-active").map((panel) => panel.id), ["view-present"]);
+  assert.equal(picked(), 3);
+  assert.deepEqual($$(root, ".app-panel.is-active").map((panel) => panel.id), ["view-slides"]);
   await scroll(76 - 2290);
-  assert.equal(picked(), 7);
+  assert.equal(picked(), 6);
   await scroll(500); // not yet pinned
   assert.equal(picked(), 0);
 
   top = 300;
-  tabs[7].click();
-  assert.equal(picked(), 7, "the view is shown at once");
+  tabs[6].click();
+  assert.equal(picked(), 6, "the view is shown at once");
   assert.equal(scrolls.at(-1).behavior, "smooth");
-  assert.ok(Math.abs(scrolls.at(-1).top - (300 - 76 + 2300 * (7 / 7))) < 0.001, "to that view's place along the track");
+  assert.ok(Math.abs(scrolls.at(-1).top - (300 - 76 + 2300 * (6 / 6))) < 0.001, "to that view's place along the track");
 
   await scroll(76 - 1150 * 0.8); // on the way there: not read as choosing views
-  assert.equal(picked(), 7);
+  assert.equal(picked(), 6);
   await new Promise((done) => setTimeout(done, 240)); // once it settles, the page is read again
-  assert.equal(picked(), 3);
+  assert.equal(picked(), 2);
 
   const link = window.document.createElement("a");
   link.href = "#app";
@@ -263,7 +263,7 @@ test("every id is unique and every link, tab and label on the page points at som
 test("each view's tab has a panel that names it back, and its own heading", () => {
   const tabs = [...page.querySelectorAll(".tour-tabs [role=tab]")];
   const panels = [...page.querySelectorAll(".app-stage > .app-panel")];
-  assert.equal(tabs.length, 8);
+  assert.equal(tabs.length, 7);
   assert.equal(panels.length, tabs.length);
   for (const tab of tabs) {
     const panel = page.getElementById(tab.getAttribute("aria-controls"));

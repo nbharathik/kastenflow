@@ -8,6 +8,7 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { organiseItems } from "../features/organise/menu";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
@@ -33,6 +34,7 @@ import { pageMenuItems } from "../plugins/contributions";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import type { MenuEntry, MenuItem } from "./menu-types";
+import { languageRows } from "./page-language";
 import { opensEntry } from "./PageOpens";
 import { PageStyle } from "./PageStyle";
 
@@ -46,6 +48,8 @@ export interface PageMenuState {
   smartPage?: boolean;
   /** The page is a talk (`layout: talk`), with its slides beside it. */
   talk?: boolean;
+  /** The language the page says it is in; undefined for a page that is not open. */
+  language?: string | null;
   hasMap: boolean;
   sourceOpen: boolean;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
@@ -98,6 +102,8 @@ export const PALETTE_IDS: Record<string, string> = {
   "Change the template for new pages…": "project-template",
   "New pages start blank": "project-template",
   "Save as a setup…": "save-project-setup",
+  "Tidy this project…": "project-tidy",
+  "Organise with AI…": "project-organise",
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
@@ -167,7 +173,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, language, hasMap, sourceOpen, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -197,6 +203,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
         ]
       : []),
     { label: hasMap ? "Open mind map" : "Mind map from this page", icon: icon("board"), onSelect: () => void mapPage(note) },
+    ...languageRows(note.path, language, icon("globe")),
     // Off unless turned on: pages then tint what an agent wrote today, with Keep and Undo on hover.
     { label: "Tint what agents wrote", icon: icon("agent"), checked: agentTint, onSelect: () => usePrefs.getState().set({ agentTint: !agentTint }) },
   ];
@@ -241,7 +248,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
     ...(own ? [skillItem(note)] : []),

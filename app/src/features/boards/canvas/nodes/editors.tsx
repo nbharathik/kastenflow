@@ -9,6 +9,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 
 import { BoardContext, useBoard } from "../context";
+import { takeAhead } from "../state/by-keys";
 
 /** The text typed in a field, saved when the field goes away before it was
  * (`save`), and while it is open whenever the board is asked to (`put`). An
@@ -57,18 +58,30 @@ function backToBoard(el: HTMLElement | null) {
 }
 
 /** `onPut` takes what is typed while the field stays open. `onTab`, when
- * given, saves and grows the mind map: Tab adds a child. */
-export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onDone: (text: string) => void; onPut: (text: string) => void; onTab?: () => void }) {
+ * given, saves and grows the mind map: Tab adds a child. `onNext`, when given,
+ * saves and goes on with the next one: Ctrl+Enter, once something is written. */
+export function StickyEditor({ text, onDone, onPut, onTab, onNext }: { text: string; onDone: (text: string) => void; onPut: (text: string) => void; onTab?: () => void; onNext?: () => void }) {
   const [value, setValue] = useState(text);
   const [opened] = useState(text);
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  const board = useContext(BoardContext);
   const { type, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     const el = field.current;
     if (!el) return;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
+    // What was typed while this field was being made goes before what is typed in it since.
+    const later = setTimeout(() => {
+      const ahead = board ? takeAhead(board) : "";
+      if (!ahead) return;
+      const all = `${ahead}${el.value}`;
+      setValue(all);
+      type(all);
+    }, 0);
+    return () => clearTimeout(later);
+    // Once, as the field opens.
   }, []);
   const finish = () => {
     if (done.current) return;
@@ -93,6 +106,7 @@ export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onD
           e.preventDefault();
           finish();
           backToBoard(field.current);
+          if (e.key === "Enter" && value.trim()) onNext?.();
         } else if (e.key === "Tab" && !e.shiftKey && onTab) {
           e.preventDefault();
           finish();

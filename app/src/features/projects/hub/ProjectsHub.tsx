@@ -11,9 +11,10 @@ import "./cards.css";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/shallow";
 
-import { inFocusedPane, modalOpen, typingIn } from "../../../lib/keys";
+import { freeKey, inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { Segmented, type Choice } from "../../../ui/Segmented";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { Loading } from "../../../ui/Wait";
 import { usePlaceState } from "../../workspace/place-state";
@@ -32,11 +33,18 @@ import { HubEmpty, type EmptyKind } from "./HubEmpty";
 import { HubList } from "./HubList";
 import { canShift, openPageOf, shiftProject, togglePin } from "./hub-actions";
 import { dueOf, groupProjects, landing, neighbour } from "./hub-groups";
-import { filterProjects, hubStats, sortProjects, statusCounts, type Focus, type HubStats } from "./hub-model";
+import { filterProjects, hubStats, sortProjects, statusCounts, type Focus, type HubLayout, type HubStats } from "./hub-model";
+import { hubFilters, type HubFilters } from "./hub-filters";
 import { useHubPrefs } from "./hub-prefs";
 import { NewProjectRow } from "./NewProjectRow";
+import { StatStrip } from "./StatStrip";
 import type { NavActions } from "./use-card-nav";
 import { useSummaries } from "./use-summaries";
+
+const LAYOUTS: readonly Choice<HubLayout>[] = [
+  { value: "gallery", label: "Gallery", icon: "gallery" },
+  { value: "list", label: "List", icon: "list" },
+];
 
 /** Among the archived projects nothing needs a look. */
 const NO_STATS: HubStats = { active: 0, overdue: 0, projectsOverdue: 0, reviews: 0, stale: 0 };
@@ -98,7 +106,7 @@ export function ProjectsHub() {
   // "/" goes to the search field and C (or N) names a new project, from anywhere in the window that is not a field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.repeat || typingIn(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !freeKey(event)) return;
       const makes = !event.shiftKey && /^[cn]$/i.test(event.key) && usePrefs.getState().singleKeys;
       // With several panes, only the one that has the focus answers; behind a dialog, none does.
       if ((event.key !== "/" && !makes) || modalOpen() || !inFocusedPane(root.current)) return;
@@ -139,12 +147,22 @@ export function ProjectsHub() {
     shift: (folder, step) => reorderable && shiftProject(folders, folders.indexOf(folder), step),
   };
 
-  const filtered = prefs.status !== "all" || focus !== null || text.trim() !== "";
+  const change = ({ status, archived }: Partial<HubFilters>) => {
+    if (status !== undefined) choose({ status });
+    if (archived !== undefined) setArchived(archived);
+  };
+  const filters = hubFilters({ status: prefs.status, archived }, change, { status: counts, archived: archivedCount });
+  const on = filters.filter((f) => f.value !== null).length + (focus === null ? 0 : 1);
+  const narrowed = on > 0 || text.trim() !== "";
+  const clearFilters = () => {
+    change({ status: "all", archived: false });
+    setFocus(null);
+  };
   const clear = () => {
     setText("");
-    setFocus(null);
-    choose({ status: "all" });
+    clearFilters();
   };
+  const layouts = useMemo(() => <Segmented label="Layout" value={prefs.layout} choices={LAYOUTS} onChange={(layout) => choose({ layout })} iconsOnly />, [prefs.layout, choose]);
   const kind: EmptyKind | null = error !== null && list === null ? "error" : list === null ? null : all.length === 0 ? "none" : shown.length > 0 || groups.length > 0 ? null : archived && archivedCount === 0 ? "archived" : "matches";
 
   /** The project `s` may change places with, one step earlier or later. */
@@ -164,6 +182,7 @@ export function ProjectsHub() {
     <ViewFrame
       title="Projects"
       count={kind === "none" || list === null ? undefined : counts.all}
+      middle={kind === "none" || list === null ? undefined : layouts}
       actions={[
         { id: "skills", label: settingUp ? "Setting up…" : "Set up Skills", icon: "book", disabled: settingUp, onSelect: startSkills },
         { id: "new", label: "New project", icon: "plus", text: true, onSelect: () => setNaming(true) },
@@ -172,24 +191,18 @@ export function ProjectsHub() {
       <div className="kasten-hub" ref={root}>
         {kind !== "none" && kind !== "error" && list !== null && (
           <HubBar
-              ref={field}
-              status={prefs.status}
-              onStatus={(status) => choose({ status })}
-              counts={counts}
-              archived={archived}
-              archivedCount={archivedCount}
-              onArchived={setArchived}
-              stats={archived ? NO_STATS : stats}
-              focus={focus}
-              onFocus={setFocus}
-              text={text}
-              onText={setText}
-              sort={prefs.sort}
-              onSort={(sort) => choose({ sort })}
-              layout={prefs.layout}
-              onLayout={(layout) => choose({ layout })}
-              onDown={() => root.current?.querySelector<HTMLElement>("[data-card], [data-list-keys]")?.focus()}
-            />
+            field={field}
+            text={text}
+            onText={setText}
+            filters={filters}
+            onClearFilters={clearFilters}
+            sort={prefs.sort}
+            onSort={(sort) => choose({ sort })}
+            onDown={() => root.current?.querySelector<HTMLElement>("[data-card], [data-list-keys]")?.focus()}
+            shown={narrowed ? `${shown.length} of ${archived ? all.length : counts.all}` : undefined}
+          >
+            <StatStrip stats={archived ? NO_STATS : stats} focus={focus} onFocus={setFocus} />
+          </HubBar>
         )}
         {naming && <NewProjectRow onClose={() => setNaming(false)} />}
         {list === null &&
@@ -205,6 +218,8 @@ export function ProjectsHub() {
           <HubEmpty
             kind={kind}
             error={error}
+            filters={on}
+            searched={searched.trim()}
             onNew={() => setNaming(true)}
             onClear={kind === "archived" ? () => setArchived(false) : clear}
             onRetry={reload}
@@ -217,14 +232,6 @@ export function ProjectsHub() {
           ) : (
             <Gallery shown={shown} now={now} pinned={pinned} cardActions={cardActions} navActions={navActions} />
           ))}
-        {filtered && kind === null && shown.length > 0 && (
-          <p className="kasten-hub-foot-note">
-            {shown.length} of {counts.all}
-            <button type="button" className="kasten-hub-link" onClick={clear}>
-              Clear filters
-            </button>
-          </p>
-        )}
       </div>
 
       {pinning && <NextActionDialog project={pinning} onClose={() => setPinning(null)} />}

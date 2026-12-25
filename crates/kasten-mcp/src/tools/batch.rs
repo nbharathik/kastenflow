@@ -14,6 +14,7 @@ use super::*;
 use crate::params::*;
 use crate::params_pages::EditPageArgs;
 use crate::params_parity::{AddCommentArgs, ResolveCommentArgs, SetNoteMetaArgs, SetTaskArgs};
+use crate::params_reshape::{MergeNotesArgs, SplitPageArgs};
 use crate::params_structure::{
     ReorderChildrenArgs, SetParentArgs, SetProjectStateArgs, SetTagViewsArgs, SetViewOrderArgs,
 };
@@ -61,6 +62,8 @@ pub(crate) const BATCHABLE: &[(&str, Build)] = &[
     tool!("edit_page", EditPageArgs, edit_page),
     tool!("widget", WidgetArgs, widget_op),
     tool!("set_parent", SetParentArgs, set_parent),
+    tool!("merge_notes", MergeNotesArgs, merge_notes),
+    tool!("split_page", SplitPageArgs, split_page),
     tool!("reorder_children", ReorderChildrenArgs, reorder_children),
     tool!("set_tag_views", SetTagViewsArgs, set_tag_views),
     tool!("set_view_order", SetViewOrderArgs, set_view_order),

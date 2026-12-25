@@ -21,7 +21,7 @@ import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
-import { searchLibrary } from "../../library/request";
+import { openLibrary, searchLibrary } from "../../library/request";
 import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
 import { openMathsDialog } from "../../maths/commands";
@@ -95,7 +95,8 @@ export const COMMANDS: Command[] = [
   { id: "home", label: "Go to Home", words: "start", run: () => workspace().go({ view: "home" }) },
   { id: "inbox", label: "Go to Inbox", run: () => workspace().go({ view: "inbox" }) },
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
-  { id: "library", label: "Go to Card Library", words: "all pages", run: () => workspace().go({ view: "library" }) },
+  { id: "library", label: "Go to All notes", words: "card library cards pages table every note", run: () => workspace().go({ view: "library" }) },
+  { id: "animations", label: "Go to Animations", words: "library moving pictures interactive simulation svg gallery", run: () => openLibrary("", "animation") },
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "replace-many", label: "Replace in many pages…", words: "find replace all project vault", run: () => replaceInMany() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },

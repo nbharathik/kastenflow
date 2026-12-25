@@ -25,14 +25,14 @@ use crate::vault::Vault;
 
 /// The file at the path of an animation: below `assets/`, a plain path, not
 /// reached through a link.
-fn file_of(vault: &Vault, path: &str) -> Result<PathBuf> {
+pub(super) fn file_of(vault: &Vault, path: &str) -> Result<PathBuf> {
     if !path.starts_with("assets/") || !animation::is_path(path) {
         return Err(Error::InvalidPath(path.to_owned()));
     }
     vault.file_of(path, &[""])
 }
 
-fn text_of(vault: &Vault, path: &str) -> Result<String> {
+pub(super) fn text_of(vault: &Vault, path: &str) -> Result<String> {
     let file = file_of(vault, path)?;
     // Four bytes are the most a sign takes.
     match fs::metadata(&file) {
@@ -50,11 +50,11 @@ fn text_of(vault: &Vault, path: &str) -> Result<String> {
     })
 }
 
-fn doc(path: &str, text: String) -> Result<AnimationDoc> {
+pub(super) fn doc(path: &str, text: String) -> Result<AnimationDoc> {
     Ok(AnimationDoc {
         path: path.to_owned(),
         hash: content_hash(&text),
-        code_hash: sha256_hex(animation::read(&text)?.code.as_bytes()),
+        code_hash: animation::code_hash(&animation::read(&text)?.code),
         text,
     })
 }
@@ -74,43 +74,11 @@ fn info(path: &str, text: &str) -> Result<AnimationInfo> {
 }
 
 /// Writes the changed text, and tells the sidecar of it when there is one
-/// that can be read. Gives the paths written.
+/// that can be read. Gives the paths written; what fails is put back.
 fn write(vault: &Vault, path: &str, before: &str, after: &str) -> Result<Vec<String>> {
     let mut done = Rollback::default();
-    let mut paths = vec![path.to_owned()];
-    let written = (|| -> Result<()> {
-        done.write(
-            &file_of(vault, path)?,
-            after.as_bytes(),
-            Some(before.as_bytes().to_vec()),
-        )?;
-        let Card::Fine(mut card) = read_card(vault, path)? else {
-            return Ok(());
-        };
-        let Some(card_path) = sidecar_path(path) else {
-            return Ok(());
-        };
-        let old = card.to_text();
-        let name = card
-            .name()
-            .map_or_else(|| file_name(path).to_owned(), str::to_owned);
-        let size = animation::read(after).map(|a| (a.width, a.height)).ok();
-        card.set_file(
-            &name,
-            &sha256_hex(after.as_bytes()),
-            after.len() as u64,
-            size,
-        );
-        done.write(
-            &vault.file_of(&card_path, &[".json"])?,
-            card.to_text().as_bytes(),
-            Some(old.into_bytes()),
-        )?;
-        paths.push(card_path);
-        Ok(())
-    })();
-    match written {
-        Ok(()) => Ok(paths),
+    match write_with(vault, &mut done, path, before, after) {
+        Ok(paths) => Ok(paths),
         Err(err) => {
             done.put_back();
             Err(err)
@@ -118,12 +86,52 @@ fn write(vault: &Vault, path: &str, before: &str, after: &str) -> Result<Vec<Str
     }
 }
 
+/// `write` as a part of a larger change, whose `done` puts it back.
+pub(super) fn write_with(
+    vault: &Vault,
+    done: &mut Rollback,
+    path: &str,
+    before: &str,
+    after: &str,
+) -> Result<Vec<String>> {
+    let mut paths = vec![path.to_owned()];
+    done.write(
+        &file_of(vault, path)?,
+        after.as_bytes(),
+        Some(before.as_bytes().to_vec()),
+    )?;
+    let Card::Fine(mut card) = read_card(vault, path)? else {
+        return Ok(paths);
+    };
+    let Some(card_path) = sidecar_path(path) else {
+        return Ok(paths);
+    };
+    let old = card.to_text();
+    let name = card
+        .name()
+        .map_or_else(|| file_name(path).to_owned(), str::to_owned);
+    let size = animation::read(after).map(|a| (a.width, a.height)).ok();
+    card.set_file(
+        &name,
+        &sha256_hex(after.as_bytes()),
+        after.len() as u64,
+        size,
+    );
+    done.write(
+        &vault.file_of(&card_path, &[".json"])?,
+        card.to_text().as_bytes(),
+        Some(old.into_bytes()),
+    )?;
+    paths.push(card_path);
+    Ok(paths)
+}
+
 fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
 /// The title in one line of a commit, or the file's name when it cannot be read.
-fn title_in(path: &str, text: &str) -> String {
+pub(super) fn title_in(path: &str, text: &str) -> String {
     animation::read(text).map_or_else(
         |_| file_name(path).to_owned(),
         |file| file.title().to_owned(),

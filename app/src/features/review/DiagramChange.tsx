@@ -4,6 +4,7 @@
 
 import { useMemo, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { diagramChange, diagramChangeWords } from "../diagrams/change";
 import { boardChangeWords } from "./board-words";
 import { noteDiff } from "./change-words";
@@ -31,7 +32,7 @@ function InWords({ path, before, after, label, sentences }: ChangeProps & { labe
   const [text, setText] = useState(false);
   const { lines } = useMemo(() => (text ? noteDiff(path, before, after) : { lines: [] }), [text, path, before, after]);
   return (
-    <div>
+    <FoldBox open={text}>
       <ul aria-label={label} className="space-y-0.5 px-3 py-2 text-13">
         {sentences.map((sentence) => (
           <li key={sentence}>{sentence}</li>
@@ -44,11 +45,11 @@ function InWords({ path, before, after, label, sentences }: ChangeProps & { labe
         {text && <DiffStats lines={lines} />}
       </div>
       {text && (
-        <div className="max-h-80 overflow-auto border-t border-line">
+        <div data-fold-body="" className="max-h-80 overflow-auto border-t border-line">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${path}`} />
         </div>
       )}
-    </div>
+    </FoldBox>
   );
 }
 

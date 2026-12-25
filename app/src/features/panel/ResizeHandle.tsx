@@ -1,5 +1,6 @@
 // The panel's left edge: drag to resize, arrow keys when focused,
-// double-click for the default width. The width is kept on release. In a
+// double-click for the default width. The width is kept on release, and
+// Escape before it puts the old one back. In a
 // narrow pane the panel shows less than it asks for (PANEL_SHARE): moves
 // start from what shows, and reaching that limit keeps the wider width
 // asked for, for when the pane is wide again.
@@ -10,7 +11,7 @@ import { PANEL_SHARE, PANEL_WIDTH, usePanel, usePanelWidth } from "./panel-store
 
 /** The widest the panel beside `handle` shows, from its page's width. */
 function limitOf(handle: HTMLElement): number {
-  const page = handle.closest(".kasten-side-panel")?.parentElement?.clientWidth ?? 0;
+  const page = handle.closest(".kasten-side-panel")?.parentElement?.closest<HTMLElement>(".kasten-page")?.clientWidth ?? 0;
   return page > 0 ? page * PANEL_SHARE : PANEL_WIDTH.max;
 }
 
@@ -35,17 +36,29 @@ export function ResizeHandle({ pane }: { pane: string }) {
       last = kept(startWidth + startX - e.clientX, limit);
       usePanel.getState().setWidth(pane, last);
     };
+    const cancel = () => {
+      last = width;
+      end();
+    };
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    };
     const end = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
       document.body.classList.remove("kasten-resizing");
       setDragging(false);
       usePanel.getState().setWidth(pane, last, true);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

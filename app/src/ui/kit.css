@@ -9,6 +9,18 @@
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
+  /* Words.tsx: the longest words of a button take their room out of sight. */
+  .ui-words {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .ui-words::after {
+    height: 0;
+    overflow: hidden;
+    content: attr(data-room);
+    visibility: hidden;
+  }
+
   .ui-chip {
     display: inline-flex;
     height: var(--control-sm);
@@ -50,9 +62,11 @@
     color: var(--color-ink);
   }
 
+  /* As wide as what is typed in it needs; a narrower place has it narrower. */
   .ui-search {
     position: relative;
     display: flex;
+    max-width: 360px;
     height: var(--control);
     align-items: center;
     gap: var(--space-2);
@@ -65,7 +79,11 @@
   .ui-search.is-sm {
     height: var(--control-sm);
   }
+  /* The cursor shows where you are; the ring is for whoever came here with Tab (last-input.ts). */
   .ui-search:focus-within {
+    border-color: color-mix(in srgb, var(--color-faint) 65%, transparent);
+  }
+  [data-tabbed] .ui-search:focus-within {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }

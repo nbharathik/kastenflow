@@ -75,7 +75,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
-  const size = useElementSize(stage);
+  // The parts that take room from the slide: as one opens or closes, the slide is laid out once for the new room and glides to its place.
+  const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
+  const size = useElementSize(stage, beside);
   const { w: slideW, h: slideH } = state.deck.size;
   const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
@@ -96,7 +98,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // Words that link say where they go, and Ctrl with a click follows them.
   useLinks(session, page);
   const pinch = usePinch(ui, () => controller.cancel());
-  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
+  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size, beside });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
@@ -333,8 +335,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const hovered = hover && state.tool === "select" ? (itemsOf(session).find((i) => i.id === hover) ?? null) : null;
   // A text box under the pointer says it can be written in (a click does); a block that is selected, that it can be moved.
   const overText = hovered && !hovered.locked && findElement(slide.elements, hovered.id)?.type === "text";
+  // The brush of Paint format has a pointer of its own (toolbar.css).
   const cursor =
-    state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
+    view.paint ? undefined : state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
 
   return (
     <div

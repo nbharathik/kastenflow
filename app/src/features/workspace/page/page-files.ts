@@ -25,6 +25,8 @@ export function pageFiles(client: VaultClient, notePath: () => string, now: () =
       const path = resolveLink(notePath(), src);
       return (path && fileUrl(path)) || src;
     },
+    path: (src) => resolveLink(notePath(), src),
+    link: (path) => relativeLink(notePath(), path),
     web: pageWebPictures(client, notePath, now),
     late(links) {
       const path = notePath();

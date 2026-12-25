@@ -66,7 +66,7 @@ afterEach(() => {
 describe("the capture field", () => {
   it("invites a thought, or a slash for actions", () => {
     const box = setup();
-    expect(box.placeholder).toBe("Write a note, or / for actions");
+    expect(box.placeholder).toBe("Write something down. [] makes a to-do, / lists actions");
     expect(box.hasAttribute("data-capture-box")).toBe(true);
   });
 
@@ -77,6 +77,17 @@ describe("the capture field", () => {
     await waitFor(() => expect(capture).toHaveBeenCalledWith("Call the printer", [], null));
     await waitFor(() => expect(box.value).toBe(""));
     expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Kept “Call the printer” in the Inbox"))).toBe(true);
+  });
+
+  it("shows what is understood of a to-do, and leaves the words when it is turned down", async () => {
+    const box = setup();
+    type(box, "[] Call Anna tomorrow 3pm");
+    const understood = await screen.findByRole("group", { name: "Understood" });
+    expect(understood.textContent).toContain("15:00");
+    expect(box.closest("form")!.textContent).toContain("to-do for today's journal");
+    fireEvent.click(within(understood).getAllByRole("button").at(-1)!);
+    expect(understood.textContent).not.toContain("15:00");
+    expect(box.value).toBe("[] Call Anna tomorrow 3pm");
   });
 
   it("starts a new line with Shift+Enter instead of saving", () => {

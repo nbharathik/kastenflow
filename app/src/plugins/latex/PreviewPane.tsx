@@ -11,6 +11,7 @@ import { Button, IconButton } from "../../ui/Button";
 import type { LatexBackend } from "./backend";
 import { sentence } from "./backend";
 import { EngineCard } from "./EngineCard";
+import { plainWords } from "./plain-words";
 import { PreviewController, type Zoom } from "./preview/controller";
 import { pdfDeps } from "./preview/pdf-deps";
 import type { Session, Snapshot } from "./session";
@@ -33,7 +34,7 @@ interface Props {
 /** The first error of a failed build, in a sentence. */
 function firstProblem(snap: Snapshot): string {
   const error = snap.build.diagnostics.find((d) => d.severity === "error");
-  if (error) return error.line ? `${error.message} (line ${error.line})` : error.message;
+  if (error) return error.line ? `${plainWords(error)} (line ${error.line})` : plainWords(error);
   return snap.build.error?.message ?? "The last build did not work.";
 }
 

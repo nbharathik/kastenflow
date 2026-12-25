@@ -11,6 +11,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { backupFileNow, setBackupFolder } from "./api";
 import { BUTTON, message, type RowComponent } from "./parts";
+import { Words } from "../../ui/Words";
 
 export function BackupFileRow({ Row }: { Row: RowComponent }) {
   const status = useVaultStatus((s) => s.status);
@@ -66,11 +67,11 @@ export function BackupFileRow({ Row }: { Row: RowComponent }) {
         <div className="flex items-center gap-1.5">
           {folder && (
             <button type="button" className={BUTTON} disabled={busy} onClick={() => void write()}>
-              {busy ? "Writing…" : "Write now"}
+              <Words room="Write now">{busy ? "Writing…" : "Write now"}</Words>
             </button>
           )}
           <button type="button" className={BUTTON} disabled={busy} onClick={() => setPicking(true)}>
-            {folder ? "Change…" : "Choose folder…"}
+            <Words room="Choose folder…">{folder ? "Change…" : "Choose folder…"}</Words>
           </button>
           {folder && (
             <button type="button" className={BUTTON} disabled={busy} onClick={() => void stop()}>

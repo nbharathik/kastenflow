@@ -117,7 +117,12 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                         .map_err(|err| err.to_string())
                 });
                 match ticked {
-                    Ok(tick) if tick.edits.is_some() || tick.external.is_some() || tick.pushed => {
+                    Ok(tick)
+                        if tick.edits.is_some()
+                            || tick.external.is_some()
+                            || tick.history_back
+                            || tick.pushed =>
+                    {
                         crate::page_window::tell(&clock, "vault-committed", &tick);
                         crate::terminal::vault_committed(&clock);
                     }
