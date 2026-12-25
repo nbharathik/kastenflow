@@ -8,7 +8,7 @@ import { savedText } from "../history/DeckHistoryDialog.tsx";
 import type { EditorSession } from "../session/session.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
-import { type Offer, detect, discard, followToTheEnd, journalOf, recover } from "./recovery.ts";
+import { type Offer, detect, discard, followToTheEnd, journalOf, leaveForLater, recover } from "./recovery.ts";
 import "../history/history.css";
 
 /** The most changed slides drawn in the preview. */
@@ -64,7 +64,7 @@ function RecoverDialog({ session, offer, onRecover, onDiscard, onLater }: { sess
 
 /**
  * Keeps the journal of unsaved edits for the deck and, when the deck is opened and the journal holds edits the file never got, offers to
- * recover them. Until that is settled nothing new is written to the journal, so the edits on offer cannot be overwritten. Where there is no
+ * recover them. Until that is answered nothing new is written to the journal, so the edits on offer cannot be overwritten. Where there is no
  * journal (a host with none and a page without IndexedDB) it does nothing at all.
  */
 export function RecoveryHost({ session }: { session: EditorSession }): JSX.Element | null {
@@ -102,17 +102,22 @@ export function RecoveryHost({ session }: { session: EditorSession }): JSX.Eleme
       session={session}
       offer={offer}
       onRecover={() => {
-        recover(session, offer);
+        recover(session, offer, journal);
         setOffer(null);
         setSettled(true);
       }}
       onDiscard={() => {
-        void discard(session, journal);
         setOffer(null);
-        setSettled(true);
+        void discard(offer, journal).finally(() => setSettled(true));
       }}
-      // "Not now": the edits stay where they are, and nothing is written over them until the deck is opened again.
-      onLater={() => setOffer(null)}
+      // "Not now": they are put where nothing is written over them, and then what is done in the deck from here on is kept too.
+      onLater={() => {
+        setOffer(null);
+        void leaveForLater(session, offer, journal).then(
+          () => setSettled(true),
+          () => {},
+        );
+      }}
     />
   );
 }

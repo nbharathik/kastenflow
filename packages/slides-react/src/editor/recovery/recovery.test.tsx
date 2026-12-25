@@ -222,7 +222,7 @@ describe("recovering and discarding", () => {
     const offer = (await detect(session, journal))!;
     let done = false;
     await act(async () => {
-      done = recover(session, offer);
+      done = recover(session, offer, journal);
     });
     expect(done).toBe(true);
     expect(session.deck.slides).toHaveLength(2);
@@ -232,9 +232,9 @@ describe("recovering and discarding", () => {
   });
 
   it("refuses text that is not a deck and changes nothing", async () => {
-    const { session } = await setup();
+    const { session, journal } = await setup();
     const before = session.core.save();
-    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false })).toBe(false);
+    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false, key: "decks/talk.deck" }, journal)).toBe(false);
     expect(session.core.save()).toBe(before);
   });
 
@@ -242,7 +242,7 @@ describe("recovering and discarding", () => {
     const text = await editedText((s) => void s.slides.add({ layout: "blank" }));
     const { session, journal } = await setup();
     await journal.write("decks/talk.deck", { text, time: 9, base: "b" });
-    await discard(session, journal);
+    await discard((await detect(session, journal))!, journal);
     expect(await detect(session, journal)).toBeNull();
     expect((await journal.readAside("decks/talk.deck"))?.text).toBe(text);
   });
@@ -281,7 +281,7 @@ describe("the offer on opening", () => {
     expect(await screen.findByText(/saved deck has changed since then/)).toBeTruthy();
   });
 
-  it("closing it for now leaves the edits where they are, and shows nothing for a deck with no journal", async () => {
+  it("closing it for now keeps the edits to offer again, and shows nothing for a deck with no journal", async () => {
     const text = await editedText((s) => void s.slides.add({ layout: "blank" }));
     const { session, journal } = await setup();
     await journal.write("decks/talk.deck", { text, time: 1, base: hashText(session.core.save()) });
@@ -289,11 +289,37 @@ describe("the offer on opening", () => {
     await screen.findByRole("dialog");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect((await journal.read("decks/talk.deck"))?.text).toBe(text);
     cleanup();
+    expect((await detect((await setup()).session, journal))?.entry.text).toBe(text);
     const other = await setup("decks/other.deck");
     const view = render(<RecoveryHost session={other.session} />);
     await Promise.resolve();
     expect(view.container.innerHTML).toBe("");
+  });
+
+  it("after 'Not now' keeps what is done next as well, and offers the two one after the other", async () => {
+    const older = await editedText((s) => void s.slides.add({ layout: "blank" }));
+    const { session, journal } = await setup();
+    await journal.write("decks/talk.deck", { text: older, time: 1, base: hashText(session.core.save()) });
+    render(<RecoveryHost session={session} />);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    await waitFor(async () => expect(await journal.read("decks/talk.deck")).toBeNull());
+    // The app ends before this is saved.
+    act(() => void (session.slides.add({ layout: "blank" }), session.slides.add({ layout: "blank" })));
+    const newer = session.core.save();
+    await waitFor(async () => expect((await journal.read("decks/talk.deck"))?.text).toBe(newer), { timeout: 5_000 });
+    cleanup();
+
+    const next = await setup();
+    const first = (await detect(next.session, journal))!;
+    expect(first.entry.text).toBe(newer);
+    await act(async () => void recover(next.session, first, journal));
+    await journal.clear("decks/talk.deck");
+    const last = await setup();
+    const second = (await detect(last.session, journal))!;
+    expect(second.entry.text).toBe(older);
+    await act(async () => void recover(last.session, second, journal));
+    await waitFor(() => expect(last.host.saves.length).toBeGreaterThan(0));
+    await waitFor(async () => expect(await detect((await setup()).session, journal)).toBeNull());
   });
 });
