@@ -14,6 +14,10 @@
   content: "";
   pointer-events: none;
 }
+/* The place in it says more. */
+.kasten-tag-drop[data-over]:has([data-drop]) {
+  box-shadow: none;
+}
 
 /* "Add tag #x", shown while the drag is over, before it is let go. */
 .kasten-tag-drop-label {
@@ -30,6 +34,12 @@
   font-weight: 500;
   pointer-events: none;
   box-shadow: var(--shadow-card);
+}
+
+/* A board has its columns' names at the top. */
+.kasten-tag-drop:has(.kasten-kanban) > .kasten-tag-drop-label {
+  top: auto;
+  bottom: 12px;
 }
 
 /* "Add existing pages" (AddExistingPages.tsx): ticked rows are highlighted as selected rows are; the cursor row has a ring. */

@@ -51,6 +51,12 @@ pub(crate) fn is_skill_tag(tag: &str) -> bool {
     tag.trim().trim_start_matches('#').eq_ignore_ascii_case(TAG)
 }
 
+/// Whether `text`, as the note at `path`, is a skill: it carries the tag and is no template.
+pub(crate) fn is_skill_text(path: &str, text: &str) -> bool {
+    let meta = crate::note::meta_for(path, text, 0);
+    meta.kind != "template" && meta.tags.iter().any(|t| is_skill_tag(t))
+}
+
 /// Whether a tag is the skills' own or one under it (`skill/tone`): what is joined to a page from outside never
 /// brings one along.
 pub(crate) fn is_under_skill(tag: &str) -> bool {

@@ -139,20 +139,16 @@ fn call(output: GeneratorOutput) -> Call {
     }
 }
 
-fn by_a_person(call: &Call) -> Request {
-    Request::new("a".repeat(32), call, None, 0)
-}
-
 fn by_an_agent(call: &Call) -> Request {
     let session = Session::start("claude-code", Instant::now());
     Request::new("a".repeat(32), call, Some(&session), 0)
 }
 
 #[test]
-fn code_a_person_wrote_runs_at_once_with_what_it_may_read_and_the_picture_is_checked() {
-    let side = window(false, Err(silent("never asked")), Ok(svg_answer()));
+fn code_the_person_allowed_runs_at_once_with_what_it_may_read_and_the_picture_is_checked() {
+    let side = window(true, Err(silent("never asked")), Ok(svg_answer()));
     let call = call(GeneratorOutput::Svg);
-    let result = handle(&side, &by_a_person(&call), &call).unwrap();
+    let result = handle(&side, &by_an_agent(&call), &call).unwrap();
     assert_eq!(result["output"], "svg");
     assert_eq!(result["svg"], SVG);
     assert_eq!(
@@ -164,11 +160,7 @@ fn code_a_person_wrote_runs_at_once_with_what_it_may_read_and_the_picture_is_che
     assert_eq!(result["preview_png_base64"], json!(png(16, 8)));
 
     let asked = side.asked.lock().unwrap();
-    assert_eq!(
-        asked.len(),
-        1,
-        "nobody was asked to allow a person's own code"
-    );
+    assert_eq!(asked.len(), 1, "nobody was asked again");
     let (event, job, wait) = &asked[0];
     assert_eq!(event, RUN_EVENT);
     assert_eq!(job["code"], "return kit.svg(200, 100, '');");
@@ -181,7 +173,7 @@ fn code_a_person_wrote_runs_at_once_with_what_it_may_read_and_the_picture_is_che
         (job["output"].as_str(), job["timeoutMs"].as_u64()),
         (Some("svg"), Some(8_000))
     );
-    assert_eq!(job["agent"], Value::Null);
+    assert_eq!(job["agent"], "claude-code");
     assert_eq!(job["deck"], "library/talk.deck");
     assert_eq!(job["maxSvg"], MAX_GENERATED_SVG);
     assert_eq!(
@@ -189,6 +181,16 @@ fn code_a_person_wrote_runs_at_once_with_what_it_may_read_and_the_picture_is_che
         Duration::from_secs(18),
         "the code's own time and room for the window"
     );
+}
+
+#[test]
+fn a_request_that_does_not_say_whose_it_is_runs_nothing() {
+    let call = call(GeneratorOutput::Svg);
+    let side = window(true, Ok("allow".to_owned()), Ok(svg_answer()));
+    let nobodys = Request::new("a".repeat(32), &call, None, 0);
+    let refused = handle(&side, &nobodys, &call).unwrap_err();
+    assert!(refused.contains("whose it is"), "{refused}");
+    assert!(side.asked.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -263,7 +265,7 @@ fn what_the_window_says_went_wrong_in_the_code_comes_back_as_it_was_said() {
         Err(said("Line 3: ReferenceError: sales is not defined")),
     );
     assert_eq!(
-        handle(&side, &by_a_person(&call), &call).unwrap_err(),
+        handle(&side, &by_an_agent(&call), &call).unwrap_err(),
         "Line 3: ReferenceError: sales is not defined"
     );
     let silent_window = window(
@@ -272,7 +274,7 @@ fn what_the_window_says_went_wrong_in_the_code_comes_back_as_it_was_said() {
         Err(silent("KastenFlow's window did not run the code in time")),
     );
     assert!(
-        handle(&silent_window, &by_a_person(&call), &call)
+        handle(&silent_window, &by_an_agent(&call), &call)
             .unwrap_err()
             .contains("in time")
     );
@@ -283,7 +285,7 @@ fn a_picture_is_believed_only_when_it_is_what_was_asked_for() {
     let svg_call = call(GeneratorOutput::Svg);
     let ask = |answer: Value| {
         let side = window(true, Err(silent("never asked")), Ok(answer.to_string()));
-        handle(&side, &by_a_person(&svg_call), &svg_call)
+        handle(&side, &by_an_agent(&svg_call), &svg_call)
     };
     assert!(ask(json!({ "svg": 4 })).unwrap_err().contains("no picture"));
     assert!(
@@ -331,7 +333,7 @@ fn a_picture_is_believed_only_when_it_is_what_was_asked_for() {
     assert!(
         handle(
             &window(true, Err(silent("")), Ok("not json".to_owned())),
-            &by_a_person(&svg_call),
+            &by_an_agent(&svg_call),
             &svg_call
         )
         .is_err()
@@ -343,7 +345,7 @@ fn a_png_is_checked_by_its_bytes_and_its_size() {
     let call = call(GeneratorOutput::Png);
     let ask = |answer: Value| {
         let side = window(true, Err(silent("never asked")), Ok(answer.to_string()));
-        handle(&side, &by_a_person(&call), &call)
+        handle(&side, &by_an_agent(&call), &call)
     };
     let made = ask(json!({ "png_base64": png(800, 400) })).unwrap();
     assert_eq!(
@@ -414,7 +416,7 @@ fn code_that_cannot_be_run_is_refused_before_the_window_or_the_person_is_asked()
     // Some other call is not this one's.
     let other = Call::SlideGrid {};
     let side = window(true, Err(silent("")), Ok(svg_answer()));
-    assert!(handle(&side, &by_a_person(&other), &other).is_err());
+    assert!(handle(&side, &by_an_agent(&other), &other).is_err());
 }
 
 #[test]
@@ -426,7 +428,7 @@ fn the_time_given_is_kept_within_what_a_request_may_ask() {
         output: GeneratorOutput::Svg,
         timeout_ms: 600_000,
     };
-    handle(&side, &by_a_person(&long), &long).unwrap();
+    handle(&side, &by_an_agent(&long), &long).unwrap();
     let (_, job, wait) = side.asked.lock().unwrap()[0].clone();
     assert_eq!(job["timeoutMs"], 30_000);
     assert_eq!(wait, Duration::from_secs(40));
