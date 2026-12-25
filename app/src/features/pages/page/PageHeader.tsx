@@ -132,6 +132,8 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
             </button>
           )}
         </div>
+        {/* The title is a field, and a field is no heading: this one is for going from heading to heading. */}
+        <h1 className="sr-only">{meta.title || "Untitled"}</h1>
         <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
           <TitleField
             value={meta.title}

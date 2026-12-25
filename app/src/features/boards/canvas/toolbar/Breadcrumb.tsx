@@ -30,9 +30,9 @@ export function Breadcrumb() {
       <span className="kasten-crumb-sep" aria-hidden="true">
         /
       </span>
-      <span className="kasten-crumb is-current" aria-current="page">
+      <h1 className="kasten-crumb is-current" aria-current="page">
         {title}
-      </span>
+      </h1>
     </nav>
   );
 }

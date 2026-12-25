@@ -68,7 +68,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
       aria-label={`${words}${p.target ? ` in ${p.target.title}` : ""}, proposed by ${p.client}`}
       aria-busy={busy}
       data-proposal={p.id}
-      className="rounded-lg border border-line bg-canvas shadow-(--kr-shadow) outline-none transition-[border-color,box-shadow] focus-visible:border-accent/50 focus-visible:ring-3 focus-visible:ring-accent/15"
+      className="rounded-lg border border-line bg-canvas shadow-(--kr-shadow) outline-none transition-[border-color,box-shadow] focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/15"
     >
       <div className="px-4 pb-1 pt-3.5">
         <div className="flex items-center gap-2 text-12 text-muted">

@@ -31,15 +31,15 @@
 
   /* Text colours a page can use: content, not chrome, so they stay
      Notion's. */
-  --notion-gray: rgb(120 119 116);
-  --notion-brown: rgb(159 107 83);
-  --notion-orange: rgb(217 115 13);
-  --notion-yellow: rgb(203 145 47);
-  --notion-green: rgb(68 131 97);
-  --notion-blue: rgb(51 126 169);
-  --notion-purple: rgb(144 101 176);
-  --notion-pink: rgb(193 76 138);
-  --notion-red: rgb(212 76 71);
+  --notion-gray: rgb(109 108 105);
+  --notion-brown: rgb(143 96 75);
+  --notion-orange: rgb(163 86 10);
+  --notion-yellow: rgb(143 102 33);
+  --notion-green: rgb(62 120 89);
+  --notion-blue: rgb(46 114 153);
+  --notion-purple: rgb(136 90 170);
+  --notion-pink: rgb(185 64 128);
+  --notion-red: rgb(198 52 46);
   --notion-gray-bg: rgb(241 241 239);
   --notion-brown-bg: rgb(244 238 238);
   --notion-orange-bg: rgb(251 236 221);
@@ -50,7 +50,7 @@
   --notion-pink-bg: rgb(249 238 243 / 0.8);
   --notion-red-bg: rgb(253 235 236);
   /* Not one of Notion's text colours; tag options and chips may take it. */
-  --notion-teal: rgb(38 132 128);
+  --notion-teal: rgb(34 118 114);
   --notion-teal-bg: rgb(226 242 240);
 
   /* An agent's writing not yet edited or accepted: the margin on its
@@ -65,14 +65,14 @@
   --notion-block-selection: color-mix(in srgb, var(--color-accent) 20%, transparent);
 
   --notion-gray: rgb(155 155 155);
-  --notion-brown: rgb(186 133 111);
-  --notion-orange: rgb(199 125 72);
-  --notion-yellow: rgb(202 152 73);
-  --notion-green: rgb(82 158 114);
-  --notion-blue: rgb(94 135 201);
-  --notion-purple: rgb(157 104 211);
-  --notion-pink: rgb(209 87 150);
-  --notion-red: rgb(223 84 82);
+  --notion-brown: rgb(197 152 133);
+  --notion-orange: rgb(217 166 130);
+  --notion-yellow: rgb(214 176 116);
+  --notion-green: rgb(104 177 135);
+  --notion-blue: rgb(131 162 213);
+  --notion-purple: rgb(180 139 221);
+  --notion-pink: rgb(222 133 179);
+  --notion-red: rgb(233 135 134);
   --notion-gray-bg: rgb(47 47 47);
   --notion-brown-bg: rgb(74 50 40);
   --notion-orange-bg: rgb(92 59 35);
@@ -82,7 +82,7 @@
   --notion-purple-bg: rgb(60 45 73);
   --notion-pink-bg: rgb(78 44 60);
   --notion-red-bg: rgb(82 46 42);
-  --notion-teal: rgb(78 171 163);
+  --notion-teal: rgb(79 172 164);
   --notion-teal-bg: rgb(27 57 55);
 }
 

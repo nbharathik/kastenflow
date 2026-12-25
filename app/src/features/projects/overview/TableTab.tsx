@@ -66,7 +66,7 @@ function Rename({ name, onDone }: { name: string; onDone(name: string | null): v
           onDone(null);
         }
       }}
-      className="h-7 w-56 rounded-md border border-line bg-raised px-2 text-13 outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="h-7 w-56 rounded-md border border-line bg-raised px-2 text-13 outline-none focus-visible:ring-2 focus-visible:ring-accent"
     />
   );
 }

@@ -116,6 +116,11 @@
     }
   }
 
+  /* On a callout's tint the code's own colour would be too weak: it takes the text's. */
+  & .kasten-callout-body code {
+    color: inherit;
+  }
+
   & code {
     font-family: var(--notion-font-code);
     font-size: 85%;

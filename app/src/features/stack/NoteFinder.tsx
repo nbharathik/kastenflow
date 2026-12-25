@@ -95,7 +95,7 @@ export function NoteFinder({ onPick, placeholder = "Find a card…", autoFocus =
         aria-expanded={found.length > 0}
         aria-controls={`${id}-list`}
         aria-activedescendant={found.length > 0 ? `${id}-${index}` : undefined}
-        className="h-9 w-full rounded-lg border border-line bg-canvas px-3 text-13 shadow-sm outline-none placeholder:text-muted focus:border-accent/60"
+        className="h-9 w-full rounded-lg border border-line bg-canvas px-3 text-13 shadow-sm outline-none placeholder:text-muted focus:border-accent"
       />
       {found.length > 0 && (
         <ul id={`${id}-list`} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-line bg-canvas p-1 shadow-lg">
