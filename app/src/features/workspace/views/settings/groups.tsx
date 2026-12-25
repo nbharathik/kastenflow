@@ -7,6 +7,7 @@ import { BoardsSettings } from "../../../boards/BoardsSettings";
 import { BrowserSettings } from "../../../browser/BrowserSettings";
 import { CalendarSettings } from "../../../calendar/CalendarSettings";
 import { DiagramsSettings } from "../../../diagrams/DiagramsSettings";
+import { TerminalSettings } from "../../../terminal/Settings";
 import { ExtensionSettings } from "../../../extension/ExtensionSettings";
 import { MeaningSettings } from "../../../meaning/MeaningSettings";
 import { ShortcutSettings } from "../../../shortcuts/ShortcutSettings";
@@ -56,7 +57,7 @@ function PluginSection({ plugin, title, fallback: Fallback, off }: { plugin: str
 /** The settings of every other plugin that is on and has some. Each waits for its own code, not the whole page for it. */
 function OtherPlugins() {
   usePluginsVersion();
-  const drawnElsewhere = ["diagrams", "latex", "browser"];
+  const drawnElsewhere = ["diagrams", "latex", "terminal", "browser"];
   return settingsSections()
     .filter((s) => !drawnElsewhere.includes(s.plugin))
     .map(({ plugin, render: Section }) => (
@@ -115,6 +116,7 @@ export const GROUP_VIEWS: Record<GroupId, ComponentType> = {
         off="Diagrams are off. Your diagram files stay in the vault and their pictures still show in pages, slides and whiteboards; turn on draw.io to draw and change them."
       />
       <PluginSection plugin="latex" title="LaTeX" off="LaTeX is off. Turn it on to write documents in it, with their PDF beside them." />
+      <PluginSection plugin="terminal" title="Terminal" fallback={TerminalSettings} off="Terminals are off. Turn them on to run Claude Code, Codex or a shell beside your notes." />
       <OtherPlugins />
     </>
   ),

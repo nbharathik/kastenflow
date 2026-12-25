@@ -51,5 +51,4 @@ export const terminalContributions: PluginContributions = {
   ],
   newItems: [{ id: "terminal", label: "New terminal", icon: "terminal", words: WORDS, run: act((a) => a.openTerminal(null)) }],
   sidebar: [{ id: TERMINAL_VIEW, label: "Terminal", icon: "terminal", group: "tools", after: "chat" }],
-  settingsSection: { title: "Terminal", render: lazy(() => import("../../features/terminal/Settings")) },
 };
