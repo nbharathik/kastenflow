@@ -4,13 +4,16 @@
 // line, or inside a line of text, it goes in as a plain link and a small menu
 // opens: Link keeps it (so does Esc), Bookmark (on an empty line) or Mention
 // (in text) turns it into `[Title](address)` with the title of the web page,
-// which is read only then. Anything else pastes as it always does.
+// which is read only then. The address of a place in the vault ("Copy link to
+// this location", kasten-links.ts) links text too, and at the caret goes in as
+// a link with the name of the place. Anything else pastes as it always does.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Plugin } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { isKastenLink, parseKastenLink } from "../../../lib/kasten-links";
 import { linksOf } from "./links";
 import { pastedKey, type PastedLink, type PastedLinks, type PastedMeta } from "./paste-link-key";
 import { openPasteMenu } from "./paste-link-menu";
@@ -19,12 +22,15 @@ import { openPasteMenu } from "./paste-link-menu";
 const ADDRESS = /^(?:https?:\/\/[^\s<>"]+|mailto:[^\s<>"]+)$/i;
 const WEB = /^https?:\/\//i;
 
+/** The address of a place in the vault and nothing else. */
+const isPlace = (text: string) => !/\s/.test(text) && isKastenLink(text) && parseKastenLink(text) !== null;
+
 export function linkSelection(view: EditorView, text: string): boolean {
   const url = text.trim();
   const { state } = view;
   const { from, to, empty, $from, $to } = state.selection;
   const link = state.schema.marks.link;
-  if (empty || !link || !ADDRESS.test(url) || !$from.sameParent($to) || !$from.parent.isTextblock) return false;
+  if (empty || !link || !(ADDRESS.test(url) || isPlace(url)) || !$from.sameParent($to) || !$from.parent.isTextblock) return false;
   if (!$from.parent.type.allowsMarkType(link)) return false;
   view.dispatch(state.tr.addMark(from, to, link.create({ href: url })).scrollIntoView());
   return true;
@@ -52,6 +58,21 @@ export function pasteAddress(view: EditorView, ctx: Ctx, text: string): boolean 
   const pasted: PastedLink = { id: ++counter, from, to: from + url.length, url };
   view.dispatch(state.tr.insert(from, state.schema.text(url, [link.create({ href: url })])).setMeta(pastedKey, { add: pasted } satisfies PastedMeta).scrollIntoView());
   openPasteMenu(view, linksOf(ctx), pasted.id, bookmark ? "bookmark" : "mention");
+  return true;
+}
+
+/** Pastes the address of a place in the vault at the caret as a link that reads as the place's name; false when it is not one. */
+export function pastePlace(view: EditorView, ctx: Ctx, text: string): boolean {
+  const href = text.trim();
+  const { state } = view;
+  const { $from, empty } = state.selection;
+  const link = state.schema.marks.link;
+  if (!empty || !link || !isPlace(href) || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+  if (!$from.parent.type.allowsMarkType(link) || $from.marks().some((mark) => mark.type === link)) return false;
+  const name = linksOf(ctx).placeName?.(href);
+  if (!name) return false;
+  // What is typed next is not part of the link.
+  view.dispatch(state.tr.insert($from.pos, state.schema.text(name, [link.create({ href })])).removeStoredMark(link).scrollIntoView());
   return true;
 }
 
@@ -85,7 +106,7 @@ export const pasteLink = $prose(
           paste(view, event) {
             if (!view.editable || event.clipboardData?.files.length) return false;
             const text = event.clipboardData?.getData("text/plain") ?? "";
-            if (!linkSelection(view, text) && !pasteAddress(view, ctx, text)) return false;
+            if (!linkSelection(view, text) && !pasteAddress(view, ctx, text) && !pastePlace(view, ctx, text)) return false;
             event.preventDefault();
             return true;
           },

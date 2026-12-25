@@ -41,6 +41,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     blockGallery: (spot, closed) => current()?.blockGallery?.(spot, closed),
     askSmart: () => current()?.askSmart?.(),
     webTitle: (url) => current()?.webTitle?.(url) ?? Promise.resolve(null),
+    placeName: (href) => current()?.placeName?.(href) ?? null,
     people: () => current()?.people?.() ?? [],
     weekStart: () => current()?.weekStart?.() ?? 1,
     openMenu: (event, path) => current()?.openMenu?.(event, path) ?? false,

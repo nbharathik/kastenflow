@@ -127,6 +127,8 @@ export interface LinkProvider {
   /** The title of the web page at `url`, read when a pasted link is turned
    * into a bookmark or a mention; null when it could not be read. */
   webTitle?(url: string): Promise<string | null>;
+  /** What a `kasten:` address pasted into the page reads as: the name of the place it goes to. Null when it goes nowhere. */
+  placeName?(href: string): string | null;
   /** The people the `@` menu lists first: pages tagged `person` or `people`. */
   people?(): PageLink[];
   /** The day weeks start on, for `@next week`: 1 Monday, 0 Sunday, 6 Saturday. */
