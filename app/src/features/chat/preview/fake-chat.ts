@@ -15,7 +15,9 @@ import { afterCard, cardBody, pieces, replyFor } from "./canned";
 import { type DeckVault, playDeck, slideAsk } from "./deck-reply";
 import { diagramAsk, playDiagram } from "./diagram-reply";
 import { previewAgent } from "./fake-agent";
+import { chipPaths, notSent } from "../hidden-chips";
 import { cannedIdeas, sectionLabel } from "./ideas";
+import { asksToRead, playReading } from "./reading";
 import { cannedAction, cannedWriting } from "./writing";
 
 type Agent = { session: string; client: string };
@@ -111,6 +113,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
     };
     try {
       await wait(pace);
+      request = await shown(request, say);
       const ask = slideAsk(request.context);
       if (ask) {
         const played = await playDeck({ vault: vault() as DeckVault | null, ask, text: request.text, agent: { session, client: CHAT_CLIENT }, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") });
@@ -121,6 +124,8 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
         const played = await playDiagram({ vault: vault(), request, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") }, drawing);
         return say(played ? { kind: "done" } : { kind: "done", stopped: true });
       }
+      const client = vault();
+      if (client && asksToRead(request.text)) await playReading(client, await hiddenNow(), say, () => nextId("tool"));
       for (const step of replyFor(request)) {
         if (typeof step === "string") {
           if (!(await stream(step))) return say({ kind: "done", stopped: true });
@@ -139,6 +144,18 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
     } finally {
       if (running.get(request.chat) === run) running.delete(request.chat);
     }
+  }
+
+  const hiddenNow = async (): Promise<ReadonlySet<string>> => new Set((await vault()?.hiddenFromAi().catch(() => null))?.paths);
+
+  /** The request without what is hidden from AI, as the app does it; the chat says what stayed here. */
+  async function shown(request: ChatRequest, say: (event: Omit<ChatEvent, "chat" | "turn">) => void): Promise<ChatRequest> {
+    const hidden = await hiddenNow();
+    const stays = request.context.filter((chip) => notSent(chip, hidden));
+    if (stays.length === 0) return request;
+    const names = stays.map((chip) => `“${chip.label}”`).join(", ");
+    say({ kind: "notice", code: "hidden", text: `${names} ${stays.length === 1 ? "is hidden from AI, so it was" : "are hidden from AI, so they were"} not sent.`, withheld: stays.flatMap(chipPaths).filter((path) => hidden.has(path)) });
+    return { ...request, context: request.context.filter((chip) => !stays.includes(chip)) };
   }
 
   return {

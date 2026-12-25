@@ -9,9 +9,9 @@ use kasten_core::{Kasten, slugify};
 use serde::Deserialize;
 
 use super::parse::{Action, Need, Place, Writes};
-use crate::chat::ContextChip;
 use crate::chat::context::{Excerpt, Part, assemble, attr, chip_parts, cut, fence_tags, quoted};
 use crate::chat::write_prompt::{AROUND, MOST, head, tail};
+use crate::chat::{ContextChip, veil};
 
 /// The tags the pieces are sent in; their own text never closes one.
 const FRAMES: [&str; 14] = [
@@ -74,6 +74,10 @@ pub struct Input {
     /// The person's day, `YYYY-MM-DD`, for the journal.
     #[serde(default)]
     pub date: Option<String>,
+    /// The page or file the selection and the text around it are from. While
+    /// something is hidden from AI, text that does not say is not sent.
+    #[serde(default)]
+    pub from: Vec<String>,
 }
 
 /// For an action whose answer goes into a LaTeX file.
@@ -207,8 +211,37 @@ fn project(kasten: &Kasten, folder: &str) -> Part {
 
 /// The message for running `action` on `input`, with `extra` words from the
 /// person if they added any; why not when something the action needs is
-/// missing.
+/// missing, or when the text is of a page that is hidden from AI. The vault
+/// is read as an AI sees it.
 pub fn prompt(
+    kasten: &Kasten,
+    session: &Session,
+    action: &Action,
+    input: &Input,
+    extra: &str,
+) -> Result<String, String> {
+    kasten.for_ai(|now| {
+        veil::refuse_text(
+            now,
+            &input.from,
+            &input.title,
+            &[&input.selection, &input.before, &input.after, &input.page],
+        )?;
+        let named = |chip: &ContextChip| veil::hides_chip(now, chip);
+        if !input.context.is_empty() && input.context.iter().all(named) {
+            return Err("What you chose is hidden from AI, so nothing was sent.".to_owned());
+        }
+        // A hidden project is not spoken of, not even by its name.
+        let project = input.project.as_deref().filter(|p| !now.hides_project(p));
+        let input = Input {
+            project: project.map(str::to_owned),
+            ..input.clone()
+        };
+        written(kasten, session, action, &input, extra)
+    })
+}
+
+fn written(
     kasten: &Kasten,
     session: &Session,
     action: &Action,

@@ -11,7 +11,7 @@ import { isSet } from "./settings";
 import type { ChatState } from "./store";
 import { trials } from "./store-learn";
 import { bare, type SentAttachment, type Thread } from "./thread";
-import { continued, endTurn, queueMessage, startTurn, stillWorking, tookUp, turnStarted } from "./thread-turn";
+import { continued, endTurn, queueMessage, sentAlong, startTurn, stillWorking, tookUp, turnStarted } from "./thread-turn";
 import type { Excerpt, GenerationSettings } from "./types";
 
 type Get = () => ChatState;
@@ -19,7 +19,7 @@ type Update = (id: string, change: (thread: Thread) => Thread) => void;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}) }].slice(0, OFFLINE_KEPT) });
+const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[], from: readonly string[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}), ...(from.length ? { from: [...from] } : {}) }].slice(0, OFFLINE_KEPT) });
 
 interface Hooks {
   /** Hands streamed text waiting for the next frame to the store. */
@@ -51,7 +51,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
   }
 
   return {
-    async send(id, text, attachments: SentAttachment[] = []) {
+    async send(id, text, attachments: SentAttachment[] = [], from: readonly string[] = []) {
       const client = get().ensure();
       const thread = get().threads[id];
       const words = text.trim();
@@ -60,7 +60,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       if (!choice) return false;
       // Without a connection it waits here, and goes when the connection is back (`flushOffline`).
       if (offlineNow()) {
-        update(id, (t) => holdOffline(t, words, attachments));
+        update(id, (t) => holdOffline(t, words, attachments, from));
         return true;
       }
       // While the model works, the message waits for its next step and the turn goes on.
@@ -68,7 +68,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       /** The answer made for this message. */
       let answer: string | undefined;
       const begin = () => {
-        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments));
+        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments, from));
         answer = get().threads[id]?.messages.at(-1)?.id;
         keepModel(choice);
         hooks.toFront(id);
@@ -90,6 +90,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           ...(excerpts.length ? { excerpts } : {}),
           ...(thread.direct ? { writes: "direct" as const } : {}),
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
+          ...(from.length ? { from: [...from] } : {}),
         });
         if (turn.queued) {
           if (!working) {
@@ -97,6 +98,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
             update(id, (t) => queueMessage(stillWorking({ ...t, messages: t.messages.slice(0, -2), streaming: false }, turn.turn), words));
             return true;
           }
+          update(id, (t) => sentAlong(t, { context: thread.context.map(bare), ...(attachments.length ? { attachments: attachments.map(({ thumb: _thumb, ...rest }) => rest) } : {}), ...(from.length ? { from: [...from] } : {}) }));
           // It waits as a pending bubble. Its events can come before this answer does: it may wait, or be taken up, already.
           const now = get().threads[id];
           if (!now || now.queued?.includes(words) || tookUp(now, words)) return true;
@@ -122,7 +124,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         }
         // The connection went while it was sent: the question is kept to go later, not shown as a failed answer.
         if (offlineNow()) {
-          update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments));
+          update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments, from));
           return true;
         }
         // Stopped before it went is no failure: the question stays, to be asked again.
@@ -140,7 +142,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         if (only !== undefined && only !== id) continue;
         update(id, (t) => ({ ...t, offline: undefined, offlineHeld: undefined }));
         for (const [i, one] of held.entries()) {
-          if (await get().send(id, one.text, one.attachments)) continue;
+          if (await get().send(id, one.text, one.attachments, one.from)) continue;
           // It did not go: it and what follows wait on.
           update(id, (t) => ({ ...t, offline: [...held.slice(i), ...(t.offline ?? [])] }));
           break;

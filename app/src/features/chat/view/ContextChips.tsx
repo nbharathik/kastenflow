@@ -3,7 +3,7 @@
 // Each chip has a remove button; the page being followed can be pinned to stay
 // (the switch that says whether it follows is in the box's bar). A chip for
 // several pages ("3 open pages") opens to list them over the box. "+ Context"
-// adds more.
+// adds more. A chip whose page is hidden from AI says that it will not be sent.
 
 import "../chips.css";
 
@@ -12,10 +12,12 @@ import { useEffect, useRef, useState } from "react";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import type { IconName } from "../../../ui/icons";
+import { useHiddenStore, watchHidden } from "../../hidden-from-ai/store";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { useAttachments } from "../attach-store";
+import { notSent } from "../hidden-chips";
 import { useSharing } from "../selection/sharing";
 import { useChat } from "../store";
 import { chipKey, originOf, type Chip, type ComposerThread } from "../thread";
@@ -40,6 +42,8 @@ function parts(chip: Chip, notes: readonly NoteMeta[]): string[] {
 
 export function ContextChips({ thread, page }: { thread: ComposerThread; page: NoteMeta | null }) {
   const notes = useWorkspace((s) => s.notes);
+  const hidden = useHiddenStore((s) => s.paths);
+  useEffect(watchHidden, []);
   // The chip that is open to list what it stands for.
   const [open, setOpen] = useState<string | null>(null);
   const listed = thread.context.find((chip) => chipKey(chip) === open);
@@ -77,8 +81,9 @@ export function ContextChips({ thread, page }: { thread: ComposerThread; page: N
             const origin = originOf(chip);
             const inside = parts(chip, notes);
             const label = <span className="kasten-chat-chip-label">{chip.label}</span>;
+            const stays = notSent(chip, hidden);
             return (
-              <span key={key} className="kasten-chat-chip" data-kind={chip.kind} data-origin={origin} title={chip.label}>
+              <span key={key} className="kasten-chat-chip" data-kind={chip.kind} data-origin={origin} data-not-sent={stays ? "" : undefined} title={stays ? `${chip.label}. ${stays}` : chip.label}>
                 <span className="kasten-chat-chip-icon" aria-hidden="true">
                   <Icon name={ICONS[chip.kind]} className="size-3.5" />
                 </span>
@@ -89,6 +94,11 @@ export function ContextChips({ thread, page }: { thread: ComposerThread; page: N
                   </button>
                 ) : (
                   label
+                )}
+                {stays && (
+                  <span role="img" aria-label={stays} className="kasten-chat-chip-hidden">
+                    <Icon name="eye-off" className="size-3" />
+                  </span>
                 )}
                 {origin !== "added" && (
                   <button
@@ -113,6 +123,11 @@ export function ContextChips({ thread, page }: { thread: ComposerThread; page: N
         {/* Outside the scrolling chips, so it is always there to press. */}
         <AddContext thread={thread} page={page} />
       </div>
+      {thread.context.some((chip) => notSent(chip, hidden)) && (
+        <p className="kasten-chat-shared" data-plain="" role="status">
+          Hidden from AI, so it will not be sent
+        </p>
+      )}
       {shared && (
         <p className="kasten-chat-shared" role="status">
           Shared with a connected client

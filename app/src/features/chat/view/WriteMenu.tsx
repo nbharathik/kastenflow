@@ -2,9 +2,11 @@
 // directly or Auto, remembered with the thread. Tucked away: only a choice
 // that is not the default shows as a small label beside it. The agent mode
 // (Review everything, Autonomous agents) decides before this does, and the
-// menu says so.
+// menu says so. "What the AI saw" lists the pages that went out in the chat.
 
 import "../review/chat-review.css";
+
+import { lazy, Suspense, useState } from "react";
 
 import { useAgentMode } from "../../agents/store";
 import { Menu } from "../../../shell/Menu";
@@ -18,10 +20,13 @@ import { WRITE_CHOICES, heldByMode, writeChoiceOf, writeLabel } from "../writes"
 import { useChatLinks } from "./links";
 import { useSessionUi } from "./session-ui";
 
+const SawDialog = lazy(() => import("../saw/SawDialog"));
+
 const HINTS = { ask: "Waits for you", direct: "Saved now", auto: "Small ones saved" } as const;
 
 export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "auto" | "streaming" | "changed" | "session" | "undone"> & Partial<Pick<Thread, "provider">> }) {
   const links = useChatLinks();
+  const [saw, setSaw] = useState(false);
   // Read so the menu draws again when the mode changes.
   useAgentMode((s) => s.view);
   const held = heldByMode();
@@ -52,6 +57,7 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
     if (!thread.undone && !thread.streaming) entries.push({ label: "Undo this chat's changes", icon: <Icon name="undo" className="size-4" />, onSelect: () => useSessionUi.getState().askUndo(thread.id) });
     entries.push({ label: "See in History", icon: <Icon name="history" className="size-4" />, onSelect: () => links.showSession(session) });
   }
+  entries.push("divider", { label: "What the AI saw", icon: <Icon name="eye" className="size-4" />, onSelect: () => setSaw(true) });
   return (
     <span className="kasten-chat-write">
       {label && held === "autonomous" && (
@@ -67,6 +73,11 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
       <Menu label="Chat options" buttonClass="kasten-chat-icon-button" items={entries}>
         <Icon name="more" className="size-4" />
       </Menu>
+      {saw && (
+        <Suspense fallback={null}>
+          <SawDialog id={thread.id} onClose={() => setSaw(false)} />
+        </Suspense>
+      )}
     </span>
   );
 }

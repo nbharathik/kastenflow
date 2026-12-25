@@ -31,6 +31,18 @@
   color: var(--notion-accent);
 }
 
+/* A chip that stays here: its page is hidden from AI. */
+.kasten-chat-chip[data-not-sent] .kasten-chat-chip-label {
+  color: var(--notion-text-3);
+  text-decoration: line-through;
+}
+
+.kasten-chat-chip-hidden {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
 /* "Follow active page", in the box's bar: faint while off, pressed while on. */
 .kasten-chat .kasten-chat-follow {
   display: grid;
@@ -72,6 +84,10 @@
     border-radius: var(--radius-md);
     background: var(--notion-accent);
     content: "";
+  }
+
+  &[data-plain]::before {
+    content: none;
   }
 }
 

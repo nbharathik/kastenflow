@@ -2,6 +2,7 @@
 //! drives it to its end, and runs it once more without a saved conversation
 //! when the CLI says that conversation is gone.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -13,8 +14,10 @@ use crate::chat::cli::drive::{Drive, Outcome, drive};
 use crate::chat::cli::process::{Process, Spec};
 use crate::chat::cli::{Agent, args, claude, env, mcp, prefs, resume};
 use crate::chat::event::{ChatEvent, EventKind, Events};
+use crate::chat::model::Message;
 use crate::chat::summary;
 use crate::chat::turn::Ending;
+use crate::chat::veil;
 
 pub(super) struct Job {
     pub(super) setup: Setup,
@@ -23,7 +26,13 @@ pub(super) struct Job {
     pub(super) chat: String,
     pub(super) turn: String,
     pub(super) cancel: Arc<AtomicBool>,
-    pub(super) text: String,
+    /// The messages this run sends.
+    pub(super) said: Vec<Message>,
+    /// The conversation before them, and what the window kept of it: what the agent may remember.
+    pub(super) before: Vec<Message>,
+    pub(super) screen: Option<Value>,
+    /// What the chips of the message name.
+    pub(super) attached: Vec<String>,
 }
 
 pub(super) fn failed(message: String) -> Outcome {
@@ -42,7 +51,19 @@ pub(super) fn failed(message: String) -> Outcome {
 /// has it, the turn runs again as a new conversation, and the chat says so.
 pub(super) fn run_blocking(job: Job) -> Outcome {
     let hub = Arc::clone(&job.setup.hub);
-    resume::go_on(
+    // The agent keeps its own conversation. When it was told of a page that has been hidden since, that
+    // conversation is left behind, and a new one begins.
+    let mut known = remembered(&job);
+    if hub.sessions.left_behind(&job.chat, job.setup.agent, &known) {
+        let mut event = ChatEvent::new(&job.chat, &job.turn, EventKind::Notice);
+        event.text = Some(format!(
+            "A page {} had seen here is now hidden from AI, so it starts a new conversation and does not remember the earlier one.",
+            job.setup.agent.label()
+        ));
+        event.code = Some("hidden".to_owned());
+        job.events.emit(event);
+    }
+    let outcome = resume::go_on(
         &hub.sessions,
         &job.chat,
         job.setup.agent,
@@ -53,7 +74,32 @@ pub(super) fn run_blocking(job: Job) -> Outcome {
             event.code = Some("session".to_owned());
             job.events.emit(event);
         },
-    )
+    );
+    // What was attached now and is hidden was not sent, so the agent has nothing to forget of it.
+    let now = job.kasten.veil();
+    known.extend(
+        job.attached
+            .iter()
+            .filter(|name| veil::hides_page(&now, name))
+            .cloned(),
+    );
+    hub.sessions.remember_hidden(&job.chat, known);
+    outcome
+}
+
+/// What this chat has to do with that is hidden from AI now, by path.
+fn remembered(job: &Job) -> BTreeSet<String> {
+    let now = job.kasten.veil();
+    let mut known = BTreeSet::new();
+    if !now.is_empty() {
+        if let Some(screen) = &job.screen {
+            veil::touched(&now, screen, &job.said, &mut known);
+        }
+        for message in job.before.iter().chain(&job.said) {
+            veil::hidden_in(&now, message, &mut known);
+        }
+    }
+    known
 }
 
 /// One start of the program, resuming `session` when there is one.
@@ -65,11 +111,25 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         chat,
         turn,
         cancel,
-        text,
+        said,
+        ..
     } = job;
+    let text = veil::for_agent(kasten, said);
+    let closed = !kasten.veil().is_empty();
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
     let server = mcp::server_for(&setup.exe, &root);
+    // An agent's own file tools know nothing of what is hidden. While something is, it has none of them,
+    // works in an empty folder and reads pages only through KastenFlow's tools.
+    let cwd = if closed {
+        let room = setup.cache.join("no-files");
+        if let Err(err) = std::fs::create_dir_all(&room) {
+            return failed(format!("The agent's folder could not be made: {err}"));
+        }
+        room
+    } else {
+        root.clone()
+    };
     let (args, start, extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {
@@ -77,21 +137,21 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
                 Err(err) => return failed(err),
             };
             (
-                args::claude_args(&mcp::plain(&config), session),
-                vec![claude::initialize_line(), claude::user_line(text)],
+                args::claude_args_for(&mcp::plain(&config), session, closed),
+                vec![claude::initialize_line(), claude::user_line(text.as_str())],
                 Vec::new(),
             )
         }
         Agent::OpenCode => (
             args::opencode_args(session),
-            vec![text.replace("\r\n", "\n")],
-            args::opencode_env(&server),
+            vec![text.as_str().replace("\r\n", "\n")],
+            args::opencode_env_for(&server, closed),
         ),
     };
     let spec = Spec {
         program: setup.program.path.clone(),
         args: prefs::apply(agent, &setup.prefs, args),
-        cwd: root,
+        cwd,
         env: env::scrubbed(std::env::vars_os(), &extra),
     };
     let mut process = match Process::start(&spec) {

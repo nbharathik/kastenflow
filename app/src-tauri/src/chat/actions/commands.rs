@@ -86,6 +86,7 @@ pub async fn ai_action_run(
     let send = write::to_window(&app, &request.id);
     write::write_with(
         &model,
+        &kasten,
         context::system(&action),
         message,
         &send,
