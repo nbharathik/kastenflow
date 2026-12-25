@@ -87,6 +87,10 @@ describe("History tab", () => {
     const after = await screen.findByRole("list", { name: "Versions" });
     await expect.poll(() => within(after).getAllByRole("button").length).toBe(3);
     expect(within(after).getAllByRole("button")[0]!.textContent).toContain("Restored");
+    // The panel stays as the page takes the text in, so it is ready for the next restore.
+    expect(within(after).getAllByRole("button")[0]!.getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("group", { name: "Restore this version?" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Restore this version" })).toBeTruthy();
   });
 
   it("marks versions an agent made, with its client's name", async () => {
