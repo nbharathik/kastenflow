@@ -64,7 +64,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   type: "Type",
   place: "Project",
   tags: "Tags",
-  boards: "Boards",
+  boards: "Whiteboards",
   backlinks: "Most linked",
 };
 
