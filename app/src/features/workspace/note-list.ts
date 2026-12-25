@@ -3,6 +3,7 @@
 // so the sidebar and other lists redraw only what really changed.
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { isPagePath } from "../../lib/vault/note-name";
 
 const SIMPLE = ["modified", "title", "kind", "icon", "cover", "parent", "project", "id", "created", "updated", "excerpt", "words", "locked"] as const;
 
@@ -99,7 +100,7 @@ export function merged(old: readonly NoteMeta[], fresh: NoteMeta[]): NoteMeta[] 
  * them that exist; the other note paths are gone. */
 export function patched(notes: NoteMeta[], paths: readonly string[], found: readonly NoteMeta[]): NoteMeta[] {
   const present = new Set(found.map((n) => n.path));
-  const gone = new Set(paths.filter((p) => p.endsWith(".md") && !present.has(p)));
+  const gone = new Set(paths.filter((p) => isPagePath(p) && !present.has(p)));
   let next = gone.size ? notes.filter((n) => !gone.has(n.path)) : notes;
   if (next.length === notes.length) next = notes;
   for (const meta of found) next = upserted(next, meta);

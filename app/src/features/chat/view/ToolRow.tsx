@@ -13,6 +13,7 @@ import { describeCall, nameOf } from "../transcript";
 import { useChatLinks } from "./links";
 import { ToolPictures } from "./ToolPictures";
 import { Icon } from "../../../ui/Icon";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 const REVIEW = /waiting for review/i;
 const PROPOSED = /pending[ _]review|proposal/i;
@@ -40,7 +41,7 @@ export const ToolRow = memo(function ToolRow({ part, live }: { part: ToolPart; l
   const toReview = () => links.go({ view: "review" });
   // Notes that are gone (trashed since, or undone) are not offered. A staged
   // change is not in the vault yet: what is there to open is the note as it was.
-  const shown = result?.ok && !result.staged ? result.paths.filter((path) => (path.endsWith(".md") ? noteAt(notes, path) : true)) : [];
+  const shown = result?.ok && !result.staged ? result.paths.filter((path) => (isPagePath(path) ? noteAt(notes, path) : true)) : [];
   const open = (path: string) => (event: MouseEvent) => links.openPath(path, howFrom(event));
 
   return (

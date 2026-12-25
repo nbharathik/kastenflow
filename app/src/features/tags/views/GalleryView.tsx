@@ -4,14 +4,18 @@
 
 import "../../dashboard/dashboard.css";
 
+import { useContext } from "react";
+
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { NoteTile } from "../../dashboard/NoteTiles";
 import { usePlaceState } from "../../workspace/place-state";
 import { addNote } from "../actions";
 import { useNoteHome } from "../home";
 import { ParentChip, useParentTitle } from "../sub-items";
+import { MadeContext } from "../use-membership";
 import type { ViewProps } from "./types";
 import { rowDefs, Values } from "./ListView";
+import { fillOf } from "./table/prefill";
 
 /** Tiles drawn at first, and added per "Show more". */
 const PAGE = 60;
@@ -35,8 +39,13 @@ function Tile({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
   );
 }
 
-export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
+export function GalleryView({ tag, schema, view, notes, project = null }: ViewProps) {
   const home = useNoteHome();
+  const made = useContext(MadeContext);
+  const add = async () => {
+    const note = await addNote(tag, "Untitled", fillOf(view, schema), { project: project ?? home.project, parent: home.parent });
+    if (note) made(note.meta.path);
+  };
   const defs = rowDefs(schema);
   const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
   const more = notes.length - limit;
@@ -46,7 +55,7 @@ export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
         {notes.slice(0, limit).map((note) => (
           <Tile key={note.path} note={note} defs={defs} />
         ))}
-        <button type="button" className="kasten-tile is-new" onClick={() => void addNote(tag, "Untitled", {}, { project: project ?? home.project, parent: home.parent })}>
+        <button type="button" className="kasten-tile is-new" onClick={() => void add()}>
           <span className="kasten-tile-body">+ New</span>
         </button>
       </div>

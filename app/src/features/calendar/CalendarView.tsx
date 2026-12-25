@@ -7,7 +7,7 @@ import "./days.css";
 import "./external/external.css";
 import "./external/hours.css";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
@@ -15,6 +15,7 @@ import { freeKey, inFocusedPane } from "../../lib/keys";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useNoteHome } from "../tags/home";
 import { notesWith } from "../tags/model";
+import { MadeContext } from "../tags/use-membership";
 import { usePlaceState } from "../workspace/place-state";
 import { CALENDAR_SHOW, usePrefs } from "../workspace/prefs";
 import { howFromView, useWorkspace } from "../workspace/store";
@@ -32,6 +33,7 @@ import { STALE_MINUTES, useExternalEvents, useFeeds } from "./external/store";
 import { EmptyState, Header } from "./Header";
 import { calendarKey, clampEnd, itemId, landing, periodDays, periodTitle, shiftAnchor, withMoves, withRangeMoves, type Mode } from "./layout";
 import { MonthGrid } from "./MonthGrid";
+import { nearestDay } from "./nearest";
 import { rangeId, rangesBetween, type DateRange } from "./ranges";
 import { useDatedTasks, useDayMentions, useJournalPages, useMadeByDay, useSchemas, useTagColors } from "./use-data";
 import { useDrag, type Carried } from "./use-drag";
@@ -53,6 +55,8 @@ export interface CalendarScope {
   /** The notes its view shows, its filters applied; else every note
    * carrying the tag. */
   notes?: readonly NoteMeta[];
+  /** What its view's filters ask of a new note. */
+  fill?: Record<string, unknown>;
 }
 
 const MODES: readonly Mode[] = ["month", "week", "agenda"];
@@ -99,6 +103,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const journals = show.journal ? allJournals : NO_JOURNALS;
   const moves = useMoves();
   const home = useNoteHome();
+  const madeHere = useContext(MadeContext);
   // Moves on at midnight, and after a sleep or a clock change.
   const today = useToday();
 
@@ -155,14 +160,26 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   }, [scopeTag]);
 
   // Handlers read the latest state from here, so `actions` never changes.
-  const latest = useRef({ shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home });
+  const latest = useRef({ shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere });
   useLayoutEffect(() => {
-    latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home };
+    latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
+
+  // A tag database's calendar opens where its notes are: on the nearest month with a date, not on an empty one.
+  const settled = useRef(!scopeTag || anchor !== today);
+  useLayoutEffect(() => {
+    if (settled.current || loading) return;
+    const day = nearestDay(items, ranges, today);
+    if (!day) return;
+    settled.current = true;
+    const inSight = mode === "month" ? day.slice(0, 7) === today.slice(0, 7) : days.some((week) => week.includes(day));
+    if (!inSight) setAnchor(day);
+  }, [loading, items, ranges, today, mode, days, setAnchor]);
 
   // Going to another period or view; a field or popover left open belongs to the old one.
   const nav = useMemo(() => {
     const show = (next: string | ((current: string) => string)) => {
+      settled.current = true;
       setAnchor(next);
       setAdding(null);
       setExpanded(null);
@@ -235,7 +252,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
       },
       add: async (day, kind, title) => {
         const { scope: within, schemas: known, home: where } = latest.current;
-        const added = await addOnDay(kind, day, title, { scope: within, schemas: known, home: where });
+        const added = await addOnDay(kind, day, title, { scope: within, schemas: known, home: where, made: latest.current.made });
         // A page opens to be written in; its field has done its work.
         if (added && kind === "page" && !within) setAdding(null);
         return added;

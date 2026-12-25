@@ -53,7 +53,7 @@ fn trash_kinds(
     kinds: &[&str],
 ) -> Result<Vec<String>> {
     let mut done = Rollback::default();
-    match move_in(vault, rels, &[], now, kinds, &mut done) {
+    match move_in(vault, (rels, &[]), now, kinds, &|_, _| Ok(()), &mut done) {
         Ok(stamp) => Ok(rels.iter().map(|rel| format!("{stamp}/{rel}")).collect()),
         Err(err) => {
             done.put_back();
@@ -99,14 +99,17 @@ pub(crate) fn free_stamp(vault: &Vault, now: Instant) -> String {
 /// (`projects/<name>`). Returns the new trash folder, `.trash/<time>`, in
 /// which each has the path it had. Every move is noted in `done`: on an
 /// error, here or in a later step of the op, the caller puts them back.
+/// `before` is asked once every path was checked and before anything moves,
+/// with the trash folder that everything goes into.
 pub(crate) fn trash_with_folders(
     vault: &Vault,
     rels: &[String],
     folders: &[String],
     now: Instant,
+    before: &dyn Fn(&str, &mut Rollback) -> Result<()>,
     done: &mut Rollback,
 ) -> Result<String> {
-    move_in(vault, rels, folders, now, &MOVABLE, done)
+    move_in(vault, (rels, folders), now, &MOVABLE, before, done)
 }
 
 /// The folder at `rel`, checked: one that goes to the trash as a whole, and a
@@ -134,10 +137,10 @@ fn whole_folder(vault: &Vault, rel: &str) -> Result<PathBuf> {
 
 fn move_in(
     vault: &Vault,
-    rels: &[String],
-    folders: &[String],
+    (rels, folders): (&[String], &[String]),
     now: Instant,
     kinds: &[&str],
+    before: &dyn Fn(&str, &mut Rollback) -> Result<()>,
     done: &mut Rollback,
 ) -> Result<String> {
     // Every path is checked before anything moves. The folders go first: one
@@ -156,6 +159,7 @@ fn move_in(
     // A folder of its own, so what went together comes back together.
     let stamp = free_stamp(vault, now);
     let trash = vault.root().join(".trash").join(&stamp);
+    before(&format!(".trash/{stamp}"), done)?;
     for (rel, source) in sources {
         done.rename(&source, &trash.join(rel))?;
     }
