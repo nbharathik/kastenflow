@@ -3,10 +3,14 @@
 
 import { TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
 
+import { isTalkComment } from "../talk/model";
+
 function onFirstLine(state: EditorState): boolean {
   const { selection } = state;
   if (!(selection instanceof TextSelection) || !selection.empty) return false;
-  for (let depth = selection.$from.depth - 1; depth >= 0; depth--) if (selection.$from.index(depth) > 0) return false;
+  for (let depth = selection.$from.depth - 1; depth > 0; depth--) if (selection.$from.index(depth) > 0) return false;
+  // A talk's comments above it are not seen.
+  for (let i = selection.$from.index(0) - 1; i >= 0; i--) if (!isTalkComment(state.doc.child(i))) return false;
   return true;
 }
 

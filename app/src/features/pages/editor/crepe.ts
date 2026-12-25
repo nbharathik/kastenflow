@@ -9,7 +9,7 @@ import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
 import { listener } from "@milkdown/kit/plugin/listener";
 import { uploadPlugin } from "@milkdown/kit/plugin/upload";
-import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
+import { syncHeadingIdPlugin, syncListOrderPlugin } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
 import { EditorView } from "@milkdown/kit/prose/view";
 
@@ -35,6 +35,7 @@ import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
 import { codeKeys } from "./blocks/code-keys";
 import { typeAfterPicked } from "./blocks/inline-picked";
+import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
@@ -76,6 +77,7 @@ import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
+import { talk } from "./talk";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -232,6 +234,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
+  // The kit numbers the lists of the whole page after every key; ours looks at the lists that changed.
+  void crepe.editor.remove(syncListOrderPlugin);
   // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
   void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
   // What tells the page of a change is page-changes.ts: the kit's own writes the whole page out as each page opens.
@@ -271,7 +275,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
-    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, repeatTodo].flat())
+    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
@@ -281,7 +285,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   await crepe.create();

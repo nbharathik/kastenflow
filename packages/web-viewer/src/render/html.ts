@@ -16,6 +16,10 @@ export interface HtmlOptions {
   math?(tex: string, display: boolean): string;
   /** Leave out HTML comments and tags the app does not draw. They are shown as text otherwise. */
   dropRaw?: boolean;
+  /** Put in front of every id, so that a page shown inside another shares none with it. */
+  ids?: string;
+  /** How large a picture is shown, in CSS pixels; `scale` is what its page says. The browser keeps the room free until it is there. */
+  size?(picture: Picture, scale: number): { w: number; h: number } | null;
 }
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -35,11 +39,18 @@ const attribute = (name: string, value: string | null | undefined): string => (v
 
 const webHref = (target: Target) => (target.to === "web" ? target.href : null);
 
+/** A column's share as a class, in steps of 5 percent: no style may be written into the page. */
+const share = (width: number | undefined): string => (width === undefined ? "" : ` share-${Math.min(95, Math.max(5, Math.round(width / 5) * 5))}`);
+
 export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
+  const ids = escapeHtml(options.ids ?? "");
+  /** Footnotes named so far: the way back goes to the first place that names one. */
+  const named = new Set<number>();
   const headings = new Map<string, string>();
   gather(page.blocks);
+  const body = blocks(page.blocks);
   const notes = page.footnotes.length > 0 ? `<section class="footnotes"><ol>${page.footnotes.map(footnote).join("")}</ol></section>` : "";
-  return blocks(page.blocks) + notes;
+  return body + notes;
 
   /** Headings by their text, for links to one on this page. */
   function gather(list: readonly Block[]): void {
@@ -53,7 +64,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
   function hrefOf(target: Target): string | null {
     if (target.to === "heading") {
       const id = headings.get(target.heading.trim().toLowerCase());
-      return id ? `#${id}` : null;
+      return id ? `#${options.ids ?? ""}${id}` : null;
     }
     return address(options.href ? options.href(target) : webHref(target));
   }
@@ -65,9 +76,11 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
     return `<a${attribute("class", className)} href="${escapeHtml(href)}"${attribute("title", title)}${away}>${inner}</a>`;
   }
 
-  function image(picture: Picture, alt: string, title?: string): string {
+  function image(picture: Picture, alt: string, title?: string, scale = 1): string {
     const src = address(options.src?.(picture));
-    if (src) return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)} loading="lazy">`;
+    const size = src ? options.size?.(picture, scale) : null;
+    const room = size ? ` width="${Math.round(size.w)}" height="${Math.round(size.h)}"` : "";
+    if (src) return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)}${room} loading="lazy">`;
     const label = escapeHtml(alt || title || "Picture");
     return picture.from === "web" ? anchor({ to: "web", href: picture.href }, label, "picture") : `<span class="picture">${label}</span>`;
   }
@@ -99,8 +112,11 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
         return anchor(node.target, escapeHtml(node.label), "mention");
       case "picture":
         return image(node.picture, node.alt, node.title);
-      case "footnote":
-        return `<sup class="footnote"><a href="#fn-${node.n}">${node.n}</a></sup>`;
+      case "footnote": {
+        const from = named.has(node.n) ? "" : ` id="${ids}fnref-${node.n}"`;
+        named.add(node.n);
+        return `<sup class="footnote"${from}><a href="#${ids}fn-${node.n}">${node.n}</a></sup>`;
+      }
       case "cite":
         return `<span class="cite"${attribute("title", node.works.map((w) => w.title ?? w.key).join("; "))}>${escapeHtml(node.label)}</span>`;
       case "raw":
@@ -122,7 +138,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "paragraph":
         return `<p>${node.children.length > 0 ? text(node.children) : "<br>"}</p>`;
       case "heading":
-        return `<h${node.level} id="${node.id}">${text(node.children)}</h${node.level}>`;
+        return `<h${node.level} id="${ids}${node.id}">${text(node.children)}</h${node.level}>`;
       case "list": {
         const tag = node.ordered ? "ol" : "ul";
         const start = node.ordered && node.start !== 1 ? ` start="${Math.trunc(node.start)}"` : "";
@@ -147,7 +163,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "toggle":
         return `<details class="toggle"${node.open ? " open" : ""}><summary>${text(node.summary)}</summary>${blocks(node.children)}</details>`;
       case "columns":
-        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column) => `<div class="column">${blocks(column)}</div>`).join("")}</div>`;
+        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column, i) => `<div class="column${share(node.widths[i])}">${blocks(column)}</div>`).join("")}</div>`;
       case "code":
         return `<pre${attribute("data-lang", node.lang)}><code>${escapeHtml(node.text)}</code></pre>`;
       case "math":
@@ -166,13 +182,17 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "bookmark":
         return `<p class="bookmark">${anchor({ to: "web", href: node.href }, `${escapeHtml(node.title)} <span class="site">${escapeHtml(node.site)}</span>`)}</p>`;
       case "figure":
-        return `<figure>${image(node.picture, node.alt || node.caption)}${node.caption ? `<figcaption>${escapeHtml(node.caption)}</figcaption>` : ""}</figure>`;
+        return `<figure>${image(node.picture, node.alt || node.caption, undefined, node.scale)}${node.caption ? `<figcaption>${escapeHtml(node.caption)}</figcaption>` : ""}</figure>`;
       case "raw":
         return options.dropRaw ? "" : `<pre class="raw">${escapeHtml(node.text)}</pre>`;
     }
   }
 
   function footnote(note: Footnote): string {
-    return `<li id="fn-${note.n}" value="${note.n}">${blocks(note.children)}</li>`;
+    // The way back stands at the end of the note's last line.
+    const back = named.has(note.n) ? ` <a class="footnote-back" href="#${ids}fnref-${note.n}" title="Back to the text">↩</a>` : "";
+    const inner = blocks(note.children);
+    const body = inner.endsWith("</p>") ? `${inner.slice(0, -4)}${back}</p>` : inner + back;
+    return `<li id="${ids}fn-${note.n}" value="${note.n}">${body}</li>`;
   }
 }

@@ -45,6 +45,7 @@ import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
+import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
@@ -81,6 +82,8 @@ const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDial
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+// "Publish to the web", with the preview of what goes out, loads when it is asked for.
+const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const RenameBoard = lazy(() => import("../features/boards/RenameBoard"));
@@ -148,6 +151,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
+  const publishing = usePublish((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
@@ -205,6 +209,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           // Smart pages are on or off for each vault, so what was heard before this connection is forgotten.
           forgetRunSwitch();
           forgetProjectSmart();
+          // What of this vault is on the web, for the menus. The list says so when it cannot be read.
+          usePublish.getState().forget();
+          void usePublish.getState().load().catch(() => {});
           // The AI panels and chats belong to the vault they were opened in (a page of the same path in this one is another page).
           usePanels.getState().clear();
           forgetChats();
@@ -326,6 +333,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {exporting && (
         <Suspense fallback={null}>
           <ExportProject />
+        </Suspense>
+      )}
+      {publishing && (
+        <Suspense fallback={null}>
+          <PublishDialog />
         </Suspense>
       )}
       {trashing && (
