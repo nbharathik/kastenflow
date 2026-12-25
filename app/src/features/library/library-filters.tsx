@@ -85,10 +85,10 @@ export function libraryFilters(filters: Filters, change: (patch: Partial<Filters
     },
     {
       id: "orphans",
-      label: "Orphans",
+      label: "Not linked",
       icon: "link",
-      value: filters.orphans ? "Orphans" : null,
-      options: [{ value: "on", label: "Orphans", detail: waiting ?? "no links, no board" }],
+      value: filters.orphans ? "Not linked" : null,
+      options: [{ value: "on", label: "Not linked", detail: waiting ?? "no links, no board" }],
       onPick: () => change({ orphans: true }),
       onClear: () => change({ orphans: false }),
     },

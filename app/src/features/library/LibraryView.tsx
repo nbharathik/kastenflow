@@ -23,6 +23,7 @@ import { CardTable } from "./CardTable";
 import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
+import { usePeekOrder } from "../peek/order";
 import { groupRows, limitGroups, shownRows } from "./groups";
 import { useKeyLabel } from "../shortcuts/store";
 import { cards } from "./parts";
@@ -30,6 +31,7 @@ import { libraryFilters } from "./library-filters";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
 import { GroupControl, SortControl } from "./SortAndGroup";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
 
@@ -80,6 +82,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
   const shown = useMemo(() => shownRows(groups), [groups]);
+  usePeekOrder(useMemo(() => shown.map((row) => row.path), [shown]));
   const tags = useMemo(() => tagCounts(rows), [rows]);
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p), icon: iconOf(p) })), [notes]);
 
@@ -178,7 +181,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 space-y-2 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         {/* In a narrow pane the controls go to a line of their own. */}
@@ -212,9 +215,9 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <FilterChips filters={defs} onClearAll={() => setPrefs({ filters: NO_FILTERS })} />
             {matched.length > 0 && (
-              <p className="text-12 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-12 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <Button size="sm" tone="quiet" onClick={() => setSaving(true)}>
               Save as collection

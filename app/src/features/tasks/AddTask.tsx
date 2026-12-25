@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { soonDay } from "../../lib/dates";
 import { readTodoLine } from "../../lib/todo-line";
 import { Icon } from "../../ui/Icon";
+import { Said } from "../../ui/Said";
 import { usePrefs } from "../workspace/prefs";
 import { addTask, type AddTo } from "./add";
 
@@ -62,10 +63,10 @@ export function AddTask({ name, to, today, wanted, onHere, onLeave }: Props) {
         }}
       />
       {day && (
-        <span className="kasten-tasks-day" aria-live="polite">
+        <Said about="day" first className="kasten-tasks-day">
           {soonDay(day, today)}
           {line.time && ` ${line.time}`}
-        </span>
+        </Said>
       )}
     </form>
   );

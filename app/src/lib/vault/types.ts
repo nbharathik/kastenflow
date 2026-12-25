@@ -350,7 +350,8 @@ export interface VaultClient
   activityDigest(since: number): Promise<Digest>;
   /** What happened between two days: pages written and changed, to-dos done, projects moved on and what agents did, from the vault's own history. Reads only. */
   happened(ask: HappenedAsk): Promise<Happened>;
-  undoSession(session: string): Promise<Undone>;
+  /** Takes a session back. With `chat` it is a chat's own session, and all that was done in that chat goes, whichever agent answered. */
+  undoSession(session: string, chat?: boolean): Promise<Undone>;
   /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
   clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;

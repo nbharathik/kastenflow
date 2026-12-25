@@ -61,12 +61,12 @@ fn holds_others(kind: Kind) -> bool {
 fn different<'a>(before: &[Block], after: &'a [Block]) -> Vec<&'a Block> {
     let mut had: HashMap<&str, usize> = HashMap::new();
     for block in before {
-        *had.entry(block.hash.as_str()).or_default() += 1;
+        *had.entry(block.bytes.as_str()).or_default() += 1;
     }
     after
         .iter()
         .filter(|block| !holds_others(block.kind))
-        .filter(|block| match had.get_mut(block.hash.as_str()) {
+        .filter(|block| match had.get_mut(block.bytes.as_str()) {
             Some(left) if *left > 0 => {
                 *left -= 1;
                 false

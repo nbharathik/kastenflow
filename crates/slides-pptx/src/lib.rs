@@ -179,7 +179,7 @@ pub fn export_with(
             });
         }
     }
-    let mut package = Package::new();
+    let mut package = Package::of_language(deck.present.language.as_deref());
 
     // The master and layouts come first, so the pictures they use are numbered first.
     let (master_xml, master_rels) = part(deck, &mut shared, |cx| master::write(cx, layouts.len()));

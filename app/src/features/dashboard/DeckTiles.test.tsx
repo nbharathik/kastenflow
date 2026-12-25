@@ -113,8 +113,8 @@ describe("the Decks card of Home", () => {
     );
     fireEvent.contextMenu(screen.getAllByRole("button", { name: /^Pitch/ })[0]!);
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toEqual(["Open", "Open in new tab", "Open to the right", "Open in side stack", "Copy link"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Open to the right/ }));
+    expect(labels).toEqual(["Full page", "To the right", "New tab", "Side stack", "Copy link"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^To the right/ }));
     expect(state().layout.panes).toHaveLength(2);
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/pitch.deck" });
   });

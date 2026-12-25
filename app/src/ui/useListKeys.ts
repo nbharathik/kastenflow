@@ -161,7 +161,11 @@ export class ListKeys {
     this.asked = this.asked.filter((ask) => now - ask.at < ANSWER_MS);
     const ask = this.asked.findIndex((ask) => ask.id === id);
     this.asked = ask < 0 ? [] : this.asked.slice(ask + 1);
-    if (ask < 0 && id !== this.state.peek) this.adopt({ peek: id });
+    if (ask >= 0 || id === this.state.peek) return;
+    // The page beside went on by itself (its next and previous): the keys go with it.
+    const place = id === null || this.state.peek === null ? undefined : this.shape.at.get(id);
+    this.adopt(place === undefined ? { peek: id } : { peek: id, current: id, place, run: null });
+    if (place !== undefined) this.reveal(id);
   }
 
   /** The list is gone: nothing it planned happens. */

@@ -141,7 +141,7 @@ export function TodoRow({ row, today, showPage, where = "page", timed = false }:
         {name}
       </span>
       {showPage && (
-        <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
+        <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} data-opens={row.path} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
           {where === "page" ? (
             <>
               <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {page}

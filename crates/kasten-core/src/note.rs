@@ -35,6 +35,10 @@ pub struct NoteMeta {
     pub props: serde_json::Value,
     /// Read-only for agents.
     pub locked: bool,
+    /// Where the page, the pages inside it and its links open (`opens` in its
+    /// frontmatter), as written: a value the app does not know is listed too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens: Option<String>,
     /// For a page: the ids of its sub-pages in the order they are shown
     /// (`children_order` in its frontmatter). Sub-pages it does not name come
     /// after, alphabetically (`structure::arranged`).
@@ -159,6 +163,7 @@ pub fn meta_with_extract(
             _ => serde_json::Value::Object(serde_json::Map::new()),
         },
         locked,
+        opens: crate::frontmatter::text_of(front.opens.as_ref()),
         children_order: crate::frontmatter::ids_of(front.children_order.as_ref()),
     };
     (meta, body)
