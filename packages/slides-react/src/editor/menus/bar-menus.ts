@@ -22,8 +22,6 @@ export interface BarMenu {
   items(): MenuItem[];
 }
 
-const EXPORTS = ["pptx", "pdf", "png", "markdown", "html"];
-
 function fileItems(ctx: CommandContext): MenuItem[] {
   const { exportAs, print, home } = ctx.ui.actions;
   return groups(
@@ -35,8 +33,7 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     [commandItem("deck.save-template", ctx), commandItem("deck.apply-template", ctx)],
     // The saved versions of the deck (needs a host that keeps them).
     [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
-    [submenu("download", "Download", EXPORTS.map((format) => commandItem(`file.export-${format}`, ctx, { disabledIf: !exportAs })), "download")],
-    [commandItem("file.print", ctx, { disabledIf: !print })],
+    [commandItem("file.export", ctx, { disabledIf: !exportAs }), commandItem("file.print", ctx, { disabledIf: !print })],
   );
 }
 
