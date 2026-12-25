@@ -1,9 +1,9 @@
-//! "Back up now", which always answers, and the look at the backup for changes
-//! other computers made. Each is one kasten-core op; nothing here touches
-//! vault files. The window asks for the look on a timer and says whether an
+//! "Back up now", which always answers, and the sync with the backup, by itself
+//! or when asked. Each is one kasten-core op; nothing here touches
+//! vault files. The window asks for a sync on a timer and says whether an
 //! open page has unsaved edits, which only it knows.
 
-use kasten_core::backup::{AutoPull, BackUpNow};
+use kasten_core::backup::{BackUpNow, SyncAnswer};
 use kasten_core::{Instant, Kasten};
 use tauri::{AppHandle, Emitter, State};
 
@@ -59,47 +59,80 @@ pub async fn backup_look_due(
     blocking(move || Ok::<_, BackupError>(due(&kasten, unsaved_edits))).await
 }
 
-/// Looks at the backup and, in the automatic setting, takes in what other
-/// computers added when that is safe. Never a merge. `unsaved_edits`: an open
-/// page has edits not yet saved, so nothing is taken in.
+/// Tells the window that a sync changed the vault, so it reads it again.
+fn tell(app: &AppHandle, answer: &SyncAnswer) {
+    if matches!(answer, SyncAnswer::Synced(_)) {
+        let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    }
+}
+
+/// Syncs by itself, as far as the settings allow: brings in what other
+/// computers and the phone sent, joined with what was written here, and sends
+/// the result. `unsaved_edits`: an open page has edits not yet saved, so
+/// nothing is brought in.
 #[tauri::command]
 pub async fn backup_look(
     app: AppHandle,
     state: State<'_, OpenVault>,
     unsaved_edits: bool,
-) -> Result<AutoPull, BackupError> {
+) -> Result<SyncAnswer, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    let answer =
-        blocking(move || Ok::<_, BackupError>(kasten.auto_pull(Instant::now(), unsaved_edits)?))
-            .await?;
-    if matches!(answer, AutoPull::Brought { .. }) {
-        let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
-    }
+    let answer = blocking(move || {
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, false)?)
+    })
+    .await?;
+    tell(&app, &answer);
     Ok(answer)
+}
+
+/// Syncs because the person asked. A GitHub repository is looked at first:
+/// one that became public gets nothing until the person decides (`PublicRepo`).
+#[tauri::command]
+pub async fn sync_now(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    unsaved_edits: bool,
+) -> Result<SyncAnswer, BackupError> {
+    let kasten = state.require().map_err(BackupError::other)?;
+    let asked = app.clone();
+    let answer = blocking(move || {
+        visibility::require_cleared(&asked, &kasten)?;
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, true)?)
+    })
+    .await?;
+    tell(&app, &answer);
+    Ok(answer)
+}
+
+/// Asks for a push soon, as when a page is left. The backup thread makes it.
+#[tauri::command]
+pub async fn sync_soon(state: State<'_, OpenVault>) -> Result<(), BackupError> {
+    let kasten = state.require().map_err(BackupError::other)?;
+    blocking(move || Ok::<_, BackupError>(kasten.sync_soon(Instant::now().millis)?)).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kasten_core::backup::Held;
+    use kasten_core::backup::{Held, Synced};
 
     #[test]
     fn the_answers_say_their_shape_to_the_window() {
-        let held = serde_json::to_value(AutoPull::Held {
+        let held = serde_json::to_value(SyncAnswer::Held {
             why: Held::UnsavedEdits,
         })
         .unwrap();
         assert_eq!(held["result"], "held");
         assert_eq!(held["why"], "unsavedEdits");
-        let brought = serde_json::to_value(AutoPull::Brought {
-            changes: 4,
+        let synced = serde_json::to_value(SyncAnswer::Synced(Synced {
+            brought: 4,
             files: 2,
-            head: "abc".into(),
-        })
+            ..Synced::default()
+        }))
         .unwrap();
         assert_eq!(
-            (brought["result"].as_str(), brought["changes"].as_u64()),
-            (Some("brought"), Some(4))
+            (synced["result"].as_str(), synced["brought"].as_u64()),
+            (Some("synced"), Some(4))
         );
         let done = serde_json::to_value(BackUpNow::Done { sent: 3 }).unwrap();
         assert_eq!(

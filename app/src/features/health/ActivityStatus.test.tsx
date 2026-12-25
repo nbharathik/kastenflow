@@ -10,6 +10,7 @@ import { useShell } from "../../lib/store";
 import type { Health } from "../../lib/vault/health-types";
 import { previewHealth } from "../workspace/preview/memory-health";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { useRevision } from "../workspace/revision";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { useSettingsJump } from "../workspace/views/settings/jump";
@@ -54,6 +55,33 @@ function Bar() {
 const indicator = () => document.querySelector<HTMLElement>("[data-activity]")!;
 
 describe("the activity indicator in the status area", () => {
+  it("looks again after a change to any file or a backup, and not while nothing happens", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    try {
+      answer(report());
+      const settled = () => act(async () => vi.advanceTimersByTimeAsync(500));
+      render(<Bar />);
+      await settled();
+      const looks = () => vi.mocked(vault.vaultActivity).mock.calls.length;
+      const first = looks();
+      await act(async () => vi.advanceTimersByTimeAsync(4 * 60_000));
+      expect(looks()).toBe(first);
+      // A proposal's file moves only the counter of everything.
+      act(() => useRevision.setState((s) => ({ revision: { ...s.revision, all: s.revision.all + 1 } })));
+      await settled();
+      expect(looks()).toBe(first + 1);
+      const status = await vault.status();
+      act(() => useVaultStatus.setState({ status }));
+      await settled();
+      const before = looks();
+      act(() => useVaultStatus.setState({ status: { ...status, backup: { ...status.backup, state: "failing" } } }));
+      await settled();
+      expect(looks()).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Saved when all is well", async () => {
     answer(report());
     render(<Bar />);

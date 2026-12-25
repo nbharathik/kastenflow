@@ -64,6 +64,21 @@ fn counts_the_notes_and_folders_of_another_app_s_vault() {
 }
 
 #[test]
+fn a_logseq_graph_is_known_by_its_settings() {
+    let dir = scratch("logseq");
+    write(&dir, "journals/2026_09_25.md", "- A day.\n");
+    write(&dir, "pages/Garden.md", "- Beans\n");
+    // The two folders alone say nothing: any notes may be kept so.
+    assert!(!survey(&dir).unwrap().logseq);
+    write(&dir, "logseq/config.edn", "{:meta/version 1}\n");
+    let found = survey(&dir).unwrap();
+    assert!(found.logseq && !found.obsidian && found.kasten.is_none());
+    assert_eq!((found.notes, found.more), (2, false));
+    assert_eq!(found.folders, ["journals", "pages"]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn an_empty_folder_holds_nothing_and_a_missing_one_is_an_error() {
     let dir = scratch("empty");
     let found = survey(&dir).unwrap();

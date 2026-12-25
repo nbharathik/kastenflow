@@ -1,12 +1,13 @@
 // The Library's date filters, groups and themed drop-downs, in the view itself.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useOpenMenu } from "../../shell/open-menu/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
 
 const SEED = {
@@ -17,6 +18,7 @@ const SEED = {
 };
 
 // Wednesday 23 September 2026. Only the clock is faked: the view needs its timers.
+beforeAll(loadPagesBar);
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 8, 23, 12, 0) });
   localStorage.clear();
@@ -169,7 +171,7 @@ describe("groups", () => {
     fireEvent.click(within(table).getByRole("button", { name: /^Pages/ }));
     expect(within(table).queryByText("Old note")).toBeNull();
     fireEvent.click(within(table).getByRole("checkbox", { name: "Select all shown" }));
-    expect(screen.getByRole("toolbar", { name: "Selected cards" }).textContent).toContain("1 selected");
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("1 picked");
   });
 
   it("go back to one list with no groups", () => {

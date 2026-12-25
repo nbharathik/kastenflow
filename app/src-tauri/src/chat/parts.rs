@@ -78,6 +78,14 @@ pub fn chat_completions(text: &str, images: &[Image]) -> Value {
     json!(parts)
 }
 
+/// The `content` and the `images` (base64 alone) of a message to Ollama's
+/// own chat.
+pub fn ollama<'a>(text: &str, images: &'a [Image]) -> (String, Vec<&'a str>) {
+    let (have, notes) = readable(images);
+    let pictures = have.iter().map(|image| image.data.as_str()).collect();
+    (words(text, &notes), pictures)
+}
+
 /// The `content` of a Responses-API user item: `input_text` and
 /// `input_image` parts.
 pub fn responses(text: &str, images: &[Image]) -> Value {

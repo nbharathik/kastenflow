@@ -9,7 +9,7 @@
 import { useEffect } from "react";
 
 import { inDemo } from "../demo/flag";
-import { inTauri, openUrl } from "../lib/api";
+import { inWindow, openUrl } from "../lib/api";
 import { isKastenLink } from "../lib/kasten-links";
 import { windowCovered } from "../features/browser/cover";
 import { useBrowserPrefs } from "../features/browser/prefs";
@@ -86,7 +86,7 @@ export function useWebLinks(): void {
       document.removeEventListener("auxclick", kasten);
     };
     // The demo (`?demo=1.2.2`) shows the link menu and the browser tab in the preview too.
-    if (!inTauri() && !inDemo()) return removeKasten;
+    if (!inWindow() && !inDemo()) return removeKasten;
     const follow = (event: MouseEvent) => followWebLink(event, (url) => openWeb(url, event.shiftKey));
     // A right-click on a web link: the same six choices as in a slide show (the app's own menu, not the web view's).
     const menu = (event: MouseEvent) => {

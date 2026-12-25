@@ -17,14 +17,19 @@ type Mode = "new" | "existing";
 export function StepRepo() {
   const verdict = useBackupWizard((s) => s.verdict);
   const login = useBackupWizard((s) => s.login);
+  const cannotCreate = useBackupWizard((s) => s.cannotCreate);
+  const held = useBackupWizard((s) => s.problem);
   // A repository held back came from the list: "Pick another" goes back to it.
-  const [mode, setMode] = useState<Mode>(verdict ? "existing" : "new");
+  const [first] = useState<Mode>(verdict ? "existing" : "new");
+  const [picked, setMode] = useState<Mode | null>(null);
+  const mode = picked ?? (cannotCreate ? "existing" : first);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const choose = async (repo: RepoRow) => {
     setBusy(true);
     setProblem(null);
+    useBackupWizard.getState().patch({ problem: null });
     const said = await chooseRepo(repo);
     setBusy(false);
     if (said) {
@@ -57,9 +62,9 @@ export function StepRepo() {
             ]}
           />
           {mode === "new" ? <NewRepo onUseExisting={(repo) => void choose(repo)} /> : <ExistingRepo busy={busy} onChoose={(repo) => void choose(repo)} onCreateNew={() => setMode("new")} />}
-          {problem && (
+          {(problem ?? held) && (
             <p role="alert" className="kasten-wiz-problem">
-              {problem}
+              {problem ?? held}
             </p>
           )}
         </>

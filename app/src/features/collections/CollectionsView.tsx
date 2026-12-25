@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import type { Collection } from "../../lib/vault/collection-types";
 import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -128,18 +129,5 @@ function ListEntry({ collection, current }: { collection: Collection; current: b
 }
 
 function Empty({ onNew }: { onNew(): void }) {
-  return (
-    <div className="m-auto max-w-md px-6 text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="search" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Keep a search</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">A collection remembers a search and looks it up again each time you open it, so it follows your notes. Search in All notes, then choose “Save as collection”, or start from an example at the left.</p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <Button tone="primary" onClick={onNew}>
-          New collection
-        </Button>
-      </div>
-    </div>
-  );
+  return <EmptyState icon="search" title="A collection keeps a search, and follows your notes." action={{ label: "New collection", run: onNew }} />;
 }

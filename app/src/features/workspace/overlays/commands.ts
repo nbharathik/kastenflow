@@ -2,6 +2,7 @@
 // (features/shortcuts); the page editor's own keys are listed here for the
 // shortcut sheet.
 
+import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
@@ -21,6 +22,7 @@ import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
+import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
 import { openMathsDialog } from "../../maths/commands";
 import { openCompare } from "../../sources/compare/compare-state";
@@ -42,6 +44,7 @@ import { showNotices } from "../notices";
 import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
+import { askNewStudio } from "../../studio/requests";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
 import { newSkill } from "../../skills/page";
@@ -50,10 +53,12 @@ import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
+import { openClash } from "../../clashes/open";
 import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import { renameTagInFront } from "../../tags/rename/request";
+import { newTag } from "../../tags/requests";
 import type { Need } from "./needs";
 import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
@@ -92,10 +97,13 @@ export const COMMANDS: Command[] = [
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
   { id: "library", label: "Go to All notes", words: "card library cards pages table every note", run: () => workspace().go({ view: "library" }) },
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
+  { id: "replace-many", label: "Replace in many pages…", words: "find replace all project vault", run: () => replaceInMany() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
   { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
   { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
   { id: "collections", label: "Go to Collections", words: "saved searches queries filters smart lists", run: () => workspace().go({ view: "collections" }) },
+  { id: "new-tag", label: "New tag…", words: "create tag database table properties", run: () => newTag() },
+  { id: "new-studio", label: "New Studio…", words: "create project agent writes web page app", when: inTauri, run: () => askNewStudio(true) },
   { id: "new-collection", label: "New collection…", words: "save search saved filter smart list query create", run: () => newCollection() },
   { id: "calendar", label: "Go to Calendar", words: "month week dates due schedule", run: () => workspace().go({ view: "calendar" }) },
   { id: "boards", label: "Go to Whiteboards", words: "board canvas map spatial heptabase", run: () => workspace().go({ view: "boards" }) },
@@ -140,6 +148,7 @@ export const COMMANDS: Command[] = [
   { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: focusComposer },
   { id: "running-chats", label: "Show running chats", words: "agents working background paused progress chats busy", run: () => useRunningChats.getState().show(true) },
   { id: "chat", label: "Go to Chat", words: "ai assistant ask claude model llm conversation", run: () => workspace().go({ view: "chat" }) },
+  { id: "new-chat", label: "New chat", words: "ai assistant ask claude start conversation create", run: () => void newChat() },
   { id: "trash", label: "Go to Trash", words: "deleted restore", run: () => workspace().go({ view: "trash" }) },
   { id: "history", label: "Go to History", words: "changes versions agents sessions undo", run: () => workspace().go({ view: "history" }) },
   { id: "agents-today", label: "What agents did today", words: "agents routines digest changes today claude codex undo history", run: () => workspace().go({ view: "history", path: "today-by-agents" }) },
@@ -148,6 +157,7 @@ export const COMMANDS: Command[] = [
   { id: "backup-now", label: "Back up now", words: "backup push save copy github sync send", run: () => void import("../../backup/back-up-now").then((m) => m.runBackUpNow()) },
   { id: "backup-latest", label: "Get latest", words: "backup pull fetch sync another computer bring in changes", run: () => void import("../../backup/latest").then((m) => m.runGetLatest()) },
   { id: "backup-github", label: "Open backup on GitHub", words: "backup repository web page browser", run: () => void import("../../backup/back-up-now").then((m) => m.openBackupOnGitHub(useVaultStatus.getState().status?.remote ?? null)) },
+  { id: "clashes", label: "Settle pages changed on two computers", words: "conflict clash copy versions sync merge choose mine theirs both", run: () => openClash() },
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
   { id: "sidebar", label: "Show or hide the sidebar", run: () => toggleSidebar() },
@@ -201,6 +211,14 @@ function undoCommands(): Command[] {
 
 /** The app's own commands, then those of the plugins that are on. */
 export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
+
+/** A new chat, in the dock when that is open, else in the Chat view. */
+async function newChat(): Promise<void> {
+  const chat = await import("../../chat/view/new-chat");
+  chat.newChat();
+  if (shell().chatOpen) focusComposer();
+  else workspace().go({ view: "chat" });
+}
 
 /** Saves everything open; a page that cannot be saved is named. */
 async function saveNow(): Promise<void> {

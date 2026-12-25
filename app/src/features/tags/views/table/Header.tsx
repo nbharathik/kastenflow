@@ -1,5 +1,6 @@
 // The table's header: one cell per column with its type, name and sort,
-// a menu on click, an edge to drag for its width, and "+" at the end.
+// a menu on click, an edge to drag for its width, itself to drag to another
+// place, and "+" at the end.
 
 import { memo, useRef, useState } from "react";
 
@@ -7,6 +8,7 @@ import type { TagSchema, TagView } from "../../../../lib/vault/types";
 import { clampWidth, sortOf, type Column } from "./columns";
 import { AddColumn, ColumnMenu, typeName } from "./ColumnMenu";
 import { Glyph, TitleMark } from "./icons";
+import type { ColumnDrag } from "./useColumnDrag";
 import type { Resizer } from "./useResize";
 
 interface HeaderProps {
@@ -16,9 +18,10 @@ interface HeaderProps {
   schema: TagSchema | null;
   change(next: TagView): void;
   resize: Resizer;
+  drag: ColumnDrag;
 }
 
-export const Header = memo(function Header({ columns, widths, view, schema, change, resize }: HeaderProps) {
+export const Header = memo(function Header({ columns, widths, view, schema, change, resize, drag }: HeaderProps) {
   return (
     <div role="row" aria-rowindex={1} className="kasten-table-head">
       {columns.map((column, index) => (
@@ -32,6 +35,7 @@ export const Header = memo(function Header({ columns, widths, view, schema, chan
           schema={schema}
           change={change}
           resize={resize}
+          drag={drag}
         />
       ))}
       <div role="presentation" className="kasten-table-fill">
@@ -48,7 +52,7 @@ interface HeaderCellProps extends Omit<HeaderProps, "columns" | "widths"> {
   width: number;
 }
 
-function HeaderCell({ column, index, count, width, view, schema, change, resize }: HeaderCellProps) {
+function HeaderCell({ column, index, count, width, view, schema, change, resize, drag }: HeaderCellProps) {
   const [open, setOpen] = useState(false);
   const cell = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -57,6 +61,7 @@ function HeaderCell({ column, index, count, width, view, schema, change, resize 
     <div
       ref={cell}
       role="columnheader"
+      aria-colindex={index + 1}
       aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined}
       className={`kasten-table-th${column.kind === "title" ? " is-title" : ""}${open ? " is-open" : ""}`}
     >
@@ -67,6 +72,8 @@ function HeaderCell({ column, index, count, width, view, schema, change, resize 
         aria-haspopup="menu"
         aria-expanded={open}
         title={`${column.label} · ${typeName(column)}`}
+        onPointerDown={(e) => drag.start(e, index)}
+        onKeyDown={(e) => drag.key(e, index)}
         onClick={() => setOpen((o) => !o)}
       >
         {column.kind === "title" ? <TitleMark /> : <Glyph name={column.type} />}

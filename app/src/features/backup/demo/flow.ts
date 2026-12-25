@@ -5,6 +5,7 @@
 
 import type { BackUpNow, BackupStatus, CreatedBackup } from "../../../lib/vault/backup-types";
 import type { BackupFileStatus, BackupStatus as VaultBackup } from "../../../lib/vault/status-types";
+import type { SyncAnswer } from "../../../lib/vault/sync-types";
 import type { DemoClock } from "../../../demo/clock";
 import type { BackupFile, GitHubAccount, Latest, SignInCode, SignInEnd } from "../api";
 
@@ -188,6 +189,16 @@ export class BackupFlow {
       repoSize: this.creating || done ? SIZE : null,
       repoUrl: this.remote ? this.remote.replace(/\.git$/, "") : null,
     };
+  }
+
+  /** Sync now: sends what waits and brings in what Get latest would. */
+  sync(): SyncAnswer {
+    if (this.remote === null) return { result: "held", why: "noBackup" };
+    const sent = this.waiting;
+    const files = this.latest().changed.length;
+    this.waiting = 0;
+    this.lastPush = this.clock.now();
+    return { result: "synced", brought: files, files, sent, copies: [], setAside: [], captured: { notes: 0, lines: 0 } };
   }
 
   /** Get latest: the first time two files come in, then it is up to date. */

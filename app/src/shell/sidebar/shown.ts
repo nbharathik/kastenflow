@@ -33,8 +33,10 @@ const useNarrowWindow = () => useSyncExternalStore(watchWidth, isNarrow);
 const useAsked = create<{ asked: boolean }>(() => ({ asked: false }));
 export function useSidebarAsked(): boolean {
   const asked = useAsked((s) => s.asked);
+  // A new project's name is typed in it.
+  const naming = useShell((s) => s.namingProject);
   const narrow = useNarrowWindow();
-  return asked && narrow;
+  return (asked || naming) && narrow;
 }
 export const putSidebarAway = (): void => useAsked.setState({ asked: false });
 
@@ -46,7 +48,9 @@ export function useSidebarShown(): boolean {
   const decks = useWorkspace((s) => onlyDecks(s.layout));
   const hide = usePrefs((s) => s.hideSidebarInDecks);
   const narrow = useNarrowWindow();
-  return open && !narrow && !(decks && hide);
+  // A new project's name is typed in it, also from a deck.
+  const naming = useShell((s) => s.namingProject);
+  return open && !narrow && !(decks && hide && !naming);
 }
 
 /** Shows the sidebar, or hides it: in a deck for the decks, anywhere else for good. */

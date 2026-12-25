@@ -1,12 +1,12 @@
-// The model a provider's chats start with: typed, or picked from the
-// models the provider lists. The list is asked for on request, with the
-// form's key, and forgotten once the address, kind or key changes.
+// The model a provider's chats start with: typed, or picked from the models
+// the provider lists, with a good one to start with named under the field.
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+import { LinkButton } from "./Field";
+import { useModels, type Models } from "./use-models";
 
-interface Props {
+interface FieldProps {
   value: string;
   onChange(model: string): void;
   placeholder: string;
@@ -19,31 +19,34 @@ interface Props {
   list(): Promise<string[]>;
 }
 
-export function ModelField({ value, onChange, placeholder, autoFocus, source, ready, list }: Props) {
+/** The field on its own, listing the models when the person asks. */
+export function ModelField({ source, list, ...rest }: FieldProps) {
+  return <ModelInput {...rest} listing={useModels({ source, list })} />;
+}
+
+interface InputProps extends Pick<FieldProps, "value" | "onChange" | "placeholder" | "autoFocus" | "ready"> {
+  listing: Models;
+  /** The model to start with, offered while the field is empty. */
+  suggestion?: string | null;
+  /** The reason is said elsewhere, such as beside the key it is about. */
+  errorElsewhere?: boolean;
+}
+
+export function ModelInput({ value, onChange, placeholder, autoFocus, ready, listing, suggestion, errorElsewhere = false }: InputProps) {
   const id = useId();
-  const [found, setFound] = useState<{ source: string; models: string[] } | null>(null);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<{ source: string; text: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const { models, loading } = listing;
+  const error = errorElsewhere ? null : listing.error;
 
-  const models = found?.source === source ? found.models : null;
   const typed = value.trim().toLowerCase();
   // All of them until something not in the list is typed; then the matches.
   const shown = !models ? [] : !typed || models.some((m) => m.toLowerCase() === typed) ? models : models.filter((m) => m.toLowerCase().includes(typed));
+  const listed = open && shown.length > 0;
 
   const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setFound({ source, models: await list() });
-      setOpen(true);
-    } catch (err) {
-      setError({ source, text: message(err) });
-    } finally {
-      setLoading(false);
-    }
+    if (await listing.ask()) setOpen(true);
   };
 
   const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
@@ -81,10 +84,11 @@ export function ModelField({ value, onChange, placeholder, autoFocus, source, re
     } else if (event.key === "Escape") close(event);
   };
 
-  const note = error?.source === source ? error.text : models ? `${models.length === 1 ? "1 model" : `${models.length} models`} listed: pick one, or type a name.` : null;
+  const count = models ? `${models.length === 1 ? "1 model" : `${models.length} models`} listed: pick one, or type a name.` : null;
+  const offer = suggestion && !typed && models ? suggestion : null;
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col gap-1"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
@@ -97,24 +101,39 @@ export function ModelField({ value, onChange, placeholder, autoFocus, source, re
           id={id}
           ref={input}
           className="ui-field min-w-0 flex-1"
+          data-field="model"
           value={value}
           autoFocus={autoFocus}
-          aria-label="Model"
-          aria-expanded={models ? open : undefined}
-          aria-controls={open ? `${id}-list` : undefined}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={listed}
+          aria-controls={listed ? `${id}-list` : undefined}
+          aria-describedby={`${id}-note`}
           placeholder={placeholder}
+          autoComplete="off"
           spellCheck={false}
           onChange={(e) => {
             onChange(e.target.value);
             if (models) setOpen(true);
           }}
+          onClick={() => models && setOpen(true)}
           onKeyDown={onInputKey}
         />
-        <button type="button" className="ui-btn min-w-28 shrink-0 justify-center" disabled={!ready || loading} onClick={() => (models ? setOpen(!open) : void load())}>
-          {loading ? "Listing…" : models ? (open ? "Hide models" : "Show models") : "List models"}
-        </button>
+        {!errorElsewhere && (ready || loading) && (
+          <button type="button" className="ui-btn h-8 min-w-28 shrink-0 justify-center" disabled={loading} onClick={() => (models ? setOpen(!open) : void load())}>
+            {loading ? "Listing…" : models ? (open ? "Hide models" : "Show models") : listing.error ? "Try again" : "List models"}
+          </button>
+        )}
       </div>
-      {open && shown.length > 0 && (
+      {offer && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">
+          A good one to start with:
+          <LinkButton label={`Use ${offer}`} onClick={() => pick(offer)}>
+            <span className="[overflow-wrap:anywhere]">{offer}</span>
+          </LinkButton>
+        </div>
+      )}
+      {listed && (
         <div ref={box} id={`${id}-list`} role="listbox" aria-label="Models" className="max-h-48 overflow-y-auto rounded-md border border-line bg-canvas py-1 shadow-card" onKeyDown={onListKey}>
           {shown.map((model) => (
             <div
@@ -131,11 +150,9 @@ export function ModelField({ value, onChange, placeholder, autoFocus, source, re
           ))}
         </div>
       )}
-      {note && (
-        <div role={error?.source === source ? "alert" : undefined} className={`text-12 ${error?.source === source ? "text-danger" : "text-muted"}`}>
-          {note}
-        </div>
-      )}
+      <div id={`${id}-note`} role={error ? "alert" : "status"} className={`text-12 empty:hidden [overflow-wrap:anywhere] ${error ? "text-danger" : "text-muted"}`}>
+        {error ?? count}
+      </div>
     </div>
   );
 }

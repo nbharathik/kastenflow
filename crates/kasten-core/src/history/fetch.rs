@@ -36,20 +36,58 @@ fn listed(heads: &[git2::RemoteHead<'_>], name: &str) -> Option<Oid> {
         .map(|head| head.oid())
 }
 
-/// The branch a new computer takes from a backup: the one its HEAD names,
-/// else `main`, else the first there is.
-fn branch_to_take(heads: &[git2::RemoteHead<'_>], default: Option<String>) -> Option<String> {
-    default
+/// The branches a new computer may take from a backup, the likeliest first:
+/// the one its HEAD names, `main`, then any other. A safety copy of a
+/// rewritten history is only taken when there is nothing else.
+fn branches_to_take(heads: &[git2::RemoteHead<'_>], default: Option<String>) -> Vec<String> {
+    let likely: Vec<String> = default
         .into_iter()
         .chain(["refs/heads/main".to_owned()])
-        .find(|name| listed(heads, name).is_some())
-        .or_else(|| {
+        .filter(|name| listed(heads, name).is_some())
+        .collect();
+    if likely.is_empty() {
+        let others = || {
             heads
                 .iter()
                 .map(|head| head.name())
-                .find(|name| name.starts_with("refs/heads/"))
-                .map(str::to_owned)
-        })
+                .filter(|name| name.starts_with("refs/heads/"))
+        };
+        return others()
+            .find(|name| !name.starts_with("refs/heads/kasten/"))
+            .or_else(|| others().next())
+            .map(str::to_owned)
+            .into_iter()
+            .collect();
+    }
+    let mut once = Vec::new();
+    for name in likely {
+        if !once.contains(&name) {
+            once.push(name);
+        }
+    }
+    once
+}
+
+/// Where a branch waits while it is compared with another.
+fn looked_at(n: usize) -> String {
+    format!("refs/kasten/look/{n}")
+}
+
+/// Which of the fetched branches holds the newest notes: one with a vault in
+/// it before one without, then the later commit. Two can both hold a vault
+/// when somebody renamed the branch on one computer, and the one the server
+/// calls its first may be months old.
+fn newest(repo: &Repository, count: usize) -> Result<usize> {
+    let mut best: Option<((bool, i64), usize)> = None;
+    for n in 0..count {
+        let commit = repo.find_commit(repo.refname_to_id(&looked_at(n))?)?;
+        let vault = commit.tree()?.get_name(".kasten").is_some();
+        let rank = (vault, commit.time().seconds());
+        if best.is_none_or(|(held, _)| rank > held) {
+            best = Some((rank, n));
+        }
+    }
+    Ok(best.map_or(0, |(_, n)| n))
 }
 
 impl History {
@@ -127,7 +165,7 @@ pub(super) fn fill_from_remote(
     let config = super::auth::machine_config()?;
     let mut remote = repo.remote_anonymous(url)?;
     let said = |err: git2::Error| plain::said(&err, url);
-    let branch = {
+    let branches = {
         let connection = remote
             .connect_auth(Direction::Fetch, Some(callbacks(&config, token)), None)
             .map_err(said)?;
@@ -135,9 +173,24 @@ pub(super) fn fill_from_remote(
             .default_branch()
             .ok()
             .and_then(|name| name.as_str().ok().map(str::to_owned));
-        branch_to_take(connection.list().map_err(said)?, default)
-            .ok_or_else(|| Error::Invalid("This backup holds no notes yet".into()))?
+        branches_to_take(connection.list().map_err(said)?, default)
     };
+    if branches.is_empty() {
+        return Err(Error::Invalid("This backup holds no notes yet".into()));
+    }
+    let mut options = FetchOptions::new();
+    options.remote_callbacks(callbacks(&config, token));
+    options.download_tags(AutotagOption::None);
+    let refspecs: Vec<String> = branches
+        .iter()
+        .enumerate()
+        .map(|(n, branch)| format!("{branch}:{}", looked_at(n)))
+        .collect();
+    remote
+        .fetch(&refspecs, Some(&mut options), None)
+        .map_err(said)?;
+    let taken = newest(repo, branches.len())?;
+    let branch = &branches[taken];
     let short = branch
         .strip_prefix("refs/heads/")
         .filter(|b| git2::Reference::is_valid_name(&format!("refs/heads/{b}")))
@@ -145,16 +198,13 @@ pub(super) fn fill_from_remote(
             Error::Invalid("The backup's branch has a name KastenFlow can't use".into())
         })?
         .to_owned();
-    let mut options = FetchOptions::new();
-    options.remote_callbacks(callbacks(&config, token));
-    options.download_tags(AutotagOption::None);
-    // Into a branch that does not exist yet: nothing to overwrite.
-    let refspec = format!("{branch}:{branch}");
-    remote
-        .fetch(&[refspec.as_str()], Some(&mut options), None)
-        .map_err(said)?;
-    let head = repo.refname_to_id(&branch)?;
-    repo.set_head(&branch)?;
+    let head = repo.refname_to_id(&looked_at(taken))?;
+    // A branch that does not exist yet: nothing to overwrite.
+    repo.reference(branch, head, false, "restored from the backup")?;
+    repo.set_head(branch)?;
+    for n in 0..branches.len() {
+        repo.find_reference(&looked_at(n))?.delete()?;
+    }
     Ok(BundleHeader {
         head: head.to_string(),
         branch: short,
