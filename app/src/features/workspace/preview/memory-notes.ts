@@ -179,7 +179,7 @@ export class MemoryNotes {
     else path = this.freePath(isCard(note.kind) ? "inbox" : "library", slugify(title));
     if (this.data.files[path]) return this.get(path);
 
-    const template = note.template ? this.get(`templates/${slugify(note.template)}.md`).text : "";
+    const template = note.template ? this.get(this.templateFile(note.template)).text : "";
     const text = fillTemplate(template, title, note.date, project ?? "", new Date(this.now()));
     const { prefix: start, body } = splitFrontmatter(text);
     const eol = eolOf(text);
@@ -324,6 +324,12 @@ export class MemoryNotes {
     return trashed;
   }
 
+  /** The file of the template called `name`: of exactly that name, else the one the app would have named so, as the core finds it. */
+  protected templateFile(name: string): string {
+    const written = `templates/${name.trim()}.md`;
+    return this.data.files[written] ? written : `templates/${slugify(name)}.md`;
+  }
+
   async journal(date: string): Promise<NoteFile> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a day: ${date}`);
     const path = `journal/${date.slice(0, 4)}/${date}.md`;
@@ -334,8 +340,8 @@ export class MemoryNotes {
     // The old default template's two headings stay out, as in the core.
     const saved = this.data.files["templates/journal.md"];
     // The template chosen in Settings, while the vault has it.
-    const chosen = slugify(this.data.config?.journal_template?.trim() ?? "");
-    const template = chosen && this.data.files[`templates/${chosen}.md`] ? chosen : saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
+    const chosen = this.data.config?.journal_template?.trim() ?? "";
+    const template = chosen && this.data.files[this.templateFile(chosen)] ? chosen : saved && !isOldJournalTemplate(saved.text) ? "journal" : null;
     const made = this.create({ kind: "journal", title: date, date, template }).finally(() => this.makingDays.delete(date));
     this.makingDays.set(date, made);
     return made;
@@ -346,7 +352,7 @@ export class MemoryNotes {
     const parts = splitFrontmatter(current.text);
     if (parts.body.trim()) throw new Error("Templates only start empty pages");
     if (!dayAndTime(date)) throw new Error(`Not a day: ${date}`);
-    const source = fillTemplate(this.get(`templates/${slugify(template)}.md`).text, current.meta.title, date, current.meta.project ?? "", new Date(this.now()));
+    const source = fillTemplate(this.get(this.templateFile(template)).text, current.meta.title, date, current.meta.project ?? "", new Date(this.now()));
     const templateParts = splitFrontmatter(source);
     const eol = eolOf(current.text);
     const have = new Set(keyBlocks(parts.prefix).map(([key]) => key));

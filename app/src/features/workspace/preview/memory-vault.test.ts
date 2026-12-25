@@ -15,6 +15,11 @@ const vault = (files: Record<string, string> = {}) => new MemoryVault({ ...TEMPL
 const page = (title: string, extra = {}) => ({ kind: "page" as const, title, date: "2026-09-24", ...extra });
 
 describe("preview vault", () => {
+  it("knows a whiteboard shown in a page from a page that is missing", async () => {
+    const v = new MemoryVault({ "library/a.md": "---\ntitle: A\n---\n![[boards/gone.canvas]]\n" });
+    expect((await v.verify()).problems.map((p) => p.detail)).toEqual(["[[boards/gone.canvas]] points to no file"]);
+  });
+
   it("hashes and slugs like the core", () => {
     expect(contentHash("a")).toBe("af63dc4c8601ec8c");
     expect(slugify("  Über: Straße & Café!  ")).toBe("über-straße-café");

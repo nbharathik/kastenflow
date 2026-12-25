@@ -45,7 +45,7 @@ pub(crate) fn new_props(
     let from_template = match &new.template {
         Some(name) => {
             vault
-                .read(&format!("templates/{}.md", slugify(name)))?
+                .read(&crate::ops::template_file(vault, name))?
                 .meta
                 .tags
         }
