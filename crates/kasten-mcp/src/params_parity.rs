@@ -33,7 +33,8 @@ pub struct SetNoteMetaArgs {
     pub note: String,
     /// What to change: `icon` (an emoji or icon name), `cover` (a picture's
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
-    /// or full), `text` (small, normal, large or xl), `layout` (sections or
+    /// or full), `text` (small, normal, large or xl), `opens` (here, tab,
+    /// right, peek-side, peek-center or stack), `layout` (sections or
     /// talk) or `slides-theme` (a built-in theme's name or a template deck's
     /// path).
     pub key: String,

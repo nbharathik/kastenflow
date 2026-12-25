@@ -23,9 +23,10 @@ export function currentProject(place: Place, notes: readonly NoteMeta[]): NoteMe
   return projectPageOf(notes, noteAt(notes, place.path));
 }
 
-/** Opens a project's overview; in the tab asked for, else this one. */
+/** Opens a project's overview, the way the click or the menu asks. A plain click asks for it in full by name,
+ * since `here` would follow what the project says for the pages in it. */
 export function openOverview(project: Pick<NoteMeta, "path">, how: OpenHow = "here"): void {
-  useWorkspace.getState().go(overviewPlace(project.path), how);
+  useWorkspace.getState().go(overviewPlace(project.path), how === "here" ? "full" : how);
 }
 
 /** The tab of the view that was added under `name`. */

@@ -12,7 +12,7 @@ use super::http::{client, provider};
 use super::script::{always, serve_script};
 use super::settings::ask;
 use super::{Fake, Step, nothing_listening, vault};
-use crate::chat::errors::{FailKind, classify};
+use crate::chat::errors::{FailKind, classify, told_http};
 use crate::chat::http::HttpModel;
 use crate::chat::model::{Call, Failure, Model, Reply, Stop};
 use crate::chat::threads::{self, Chats};
@@ -74,7 +74,11 @@ fn a_refused_request_is_told_apart_by_what_the_provider_said() {
             r#"{"error":{"type":"overloaded_error"}}"#,
             FailKind::Connection,
         ),
-        (500, r#"{"error":{"message":"internal"}}"#, FailKind::Other),
+        (
+            500,
+            r#"{"error":{"message":"internal"}}"#,
+            FailKind::Connection,
+        ),
         (
             400,
             r#"{"error":{"message":"messages: roles must alternate"}}"#,
@@ -87,7 +91,16 @@ fn a_refused_request_is_told_apart_by_what_the_provider_said() {
     // Through a real request and its error message.
     let failure = failure_of(404, NOT_FOUND, "anthropic");
     assert_eq!(failure.kind, FailKind::ModelUnavailable);
-    assert!(failure.message.contains("404"), "{}", failure.message);
+    assert_eq!(
+        failure.message,
+        "Test provider does not have the model “m”, or your key may not use it. Choose another model."
+    );
+    assert!(
+        failure
+            .detail
+            .unwrap()
+            .starts_with("HTTP 404: model: claude-x")
+    );
     assert_eq!(
         failure_of(429, SLOW_DOWN, "openai").kind,
         FailKind::RateLimited
@@ -106,24 +119,28 @@ fn a_refused_request_is_told_apart_by_what_the_provider_said() {
 fn a_page_in_place_of_an_error_is_said_in_its_words_never_as_code() {
     let page = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Attention required | Gate</title><style>body{color:red}</style></head><body><h1>Sorry</h1></body></html>";
     let failure = failure_of(403, page, "openai");
-    assert_eq!(
-        failure.message,
-        "Test provider answered 403: Attention required | Gate. Check the API key in Settings."
+    assert!(
+        failure.message.contains("sign-in page, proxy or VPN"),
+        "{}",
+        failure.message
+    );
+    let detail = failure.detail.unwrap();
+    assert!(
+        detail.starts_with("HTTP 403: Attention required | Gate") && !detail.contains('<'),
+        "{detail}"
     );
     let gateway = "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center></body></html>";
-    let words = crate::chat::errors::http_error("Home", 502, gateway);
-    assert_eq!(
-        words,
-        "Home answered 502: Bad Gateway. Try again in a moment."
-    );
-    let words = crate::chat::errors::http_error("Home", 400, "<html><body>No title</body></html>");
-    assert_eq!(words, "Home answered 400.");
+    let told = told_http("Home", None, 502, gateway);
+    assert_eq!(told.message, "Home is busy. Try again in a moment.");
+    assert_eq!(told.detail.as_deref(), Some("HTTP 502: Bad Gateway"));
+    let told = told_http("Home", None, 400, "<html><body>No title</body></html>");
+    assert_eq!(told.detail.as_deref(), Some("HTTP 400"));
     // A server that sends the whole request back in its message does not fill the chat with it.
     let long = format!(
         r#"{{"error":{{"message":"Bad input: {}"}}}}"#,
         "x ".repeat(9_000)
     );
-    assert!(crate::chat::errors::http_error("Home", 400, &long).len() < 700);
+    assert!(told_http("Home", None, 400, &long).detail.unwrap().len() < 700);
 }
 
 #[test]
@@ -132,12 +149,9 @@ fn an_answer_that_is_no_stream_is_said_so_once_and_not_asked_for_again() {
     let whole = r#"{"id":"1","choices":[{"message":{"role":"assistant","content":"Hello"}}]}"#;
     let wrong = r#"{"error":"Unexpected endpoint or method. (POST /chat/completions)"}"#;
     for (body, said) in [
-        (page, "sent a web page (“Router login”)"),
-        (whole, "did not send its answer as a stream"),
-        (
-            wrong,
-            "stopped with an error: Unexpected endpoint or method",
-        ),
+        (page, "A web page: “Router login”"),
+        (whole, "not a stream"),
+        (wrong, "Unexpected endpoint or method"),
     ] {
         let (base, server) = serve_script(vec![always(200, body)]);
         let model = HttpModel::new(
@@ -148,8 +162,10 @@ fn an_answer_that_is_no_stream_is_said_so_once_and_not_asked_for_again() {
         )
         .unwrap();
         let failure = *ask(&model).unwrap_err();
-        assert!(failure.message.contains(said), "{}", failure.message);
-        assert!(!failure.message.contains("Tried"), "{}", failure.message);
+        assert!(!failure.message.contains(said), "{}", failure.message);
+        let detail = failure.detail.unwrap();
+        assert!(detail.contains(said), "{detail}");
+        assert!(!detail.contains("Tried"), "{detail}");
         assert_eq!(failure.kind, FailKind::Other);
         assert!(failure.partial.is_none());
         assert_eq!(server.join().unwrap().len(), 1);
@@ -157,7 +173,7 @@ fn an_answer_that_is_no_stream_is_said_so_once_and_not_asked_for_again() {
 }
 
 #[test]
-fn a_server_that_cannot_be_reached_is_a_connection_failure() {
+fn a_server_on_this_computer_that_does_not_run_is_said_so() {
     let model = HttpModel::new(
         client(),
         &provider("openai", &format!("{}/v1", nothing_listening())),
@@ -166,12 +182,12 @@ fn a_server_that_cannot_be_reached_is_a_connection_failure() {
     )
     .unwrap();
     let failure = *ask(&model).unwrap_err();
-    assert_eq!(failure.kind, FailKind::Connection);
-    assert!(
-        failure.message.starts_with("Could not reach"),
-        "{}",
-        failure.message
+    assert_eq!(failure.kind, FailKind::NotRunning);
+    assert_eq!(
+        failure.message,
+        "Test provider is not running on this computer. Start it, then try again."
     );
+    assert!(failure.detail.unwrap().contains("refused"));
 }
 
 #[test]
@@ -180,7 +196,7 @@ fn the_plans_refusals_are_told_apart_too() {
         (
             429,
             r#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#,
-            FailKind::RateLimited,
+            FailKind::Credit,
         ),
         (
             403,
@@ -312,6 +328,9 @@ fn the_kind_of_failure_travels_to_the_window_with_the_error() {
         FailKind::ModelUnavailable,
         FailKind::Permission,
         FailKind::RateLimited,
+        FailKind::Credit,
+        FailKind::Offline,
+        FailKind::NotRunning,
         FailKind::TooLong,
         FailKind::Refused,
         FailKind::Other,

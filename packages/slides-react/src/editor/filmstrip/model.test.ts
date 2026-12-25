@@ -1,7 +1,7 @@
 import type { Section, Slide } from "@kasten-slides/wasm";
 import { describe, expect, it } from "vitest";
 
-import { FRAME, LIST_PAD, ROW_PAD, SECTION_H, entryOf, gapAt, gapShifts, gapTop, layoutFilmstrip, sectionOf, thumbHeight, visibleIds } from "./model.ts";
+import { FRAME, LIST_PAD, ROW_PAD, SECTION_H, entryOf, foldedAt, gapAt, gapShifts, gapTop, layoutFilmstrip, sectionOf, thumbHeight, visibleIds } from "./model.ts";
 
 const slide = (id: string, extra: Partial<Slide> = {}): Slide => ({ id, layout: "blank", elements: [], ...extra });
 const size = { w: 960, h: 540 };
@@ -14,8 +14,8 @@ const deck = (ids: string[], sections: Section[] = [], extra: Record<string, Par
 
 describe("thumbHeight", () => {
   it("keeps the shape of the slides", () => {
-    expect(thumbHeight(size)).toBe(90);
-    expect(thumbHeight({ w: 720, h: 540 })).toBe(120);
+    expect(thumbHeight(size)).toBe(72);
+    expect(thumbHeight({ w: 720, h: 540 })).toBe(96);
     expect(thumbHeight(size, 260)).toBe(146);
   });
 });
@@ -107,6 +107,20 @@ describe("gapAt and gapTop", () => {
     const header = folded.entries[2]!;
     expect(gapAt(folded, header.top + header.height - 1, 4)).toBe(4);
     expect(gapTop(folded, 4)).toBe(header.top + header.height);
+  });
+});
+
+describe("foldedAt", () => {
+  const four = deck(["a", "b", "c", "d"], [{ title: "One", startsAt: "a" }, { title: "Two", startsAt: "c" }]);
+
+  it("is the folded section that ends at the gap, the last one of the deck too", () => {
+    expect(foldedAt(layoutFilmstrip(four, new Set(["a"])), 2)).toBe("a");
+    expect(foldedAt(layoutFilmstrip(four, new Set(["c"])), 4)).toBe("c");
+  });
+
+  it("is none for an open section, or a gap before the folded one", () => {
+    expect(foldedAt(layoutFilmstrip(four, new Set()), 2)).toBeNull();
+    expect(foldedAt(layoutFilmstrip(four, new Set(["c"])), 2)).toBeNull();
   });
 });
 

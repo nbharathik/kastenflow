@@ -6,7 +6,8 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { say } from "../../../../lib/say";
 import { Button } from "../../../../ui/Button";
 import { Modal } from "../../../../ui/Modal";
-import { MINE, slideShapes } from "../../../slides/TemplateGallery";
+import { MINE } from "../../../slides/make-deck";
+import { slideShapes } from "../../../slides/TemplateGallery";
 import { useDecks } from "../../../slides/store";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";

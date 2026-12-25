@@ -29,7 +29,7 @@ import { setFilter, showRow, useTreeState } from "./tree-state";
 import { askNewStudio, useNewStudio } from "../../features/studio/requests";
 import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
-import { howFromPage } from "../../features/workspace/open-how";
+import { howFromSidebar } from "../../features/workspace/open-how";
 
 const PickedBar = laterPart(() => import("./PickedBar").then((m) => m.PickedBar));
 /** The new-Studio dialog loads when it is first opened. */
@@ -195,7 +195,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
       const at = el.closest("[data-do]")!.getBoundingClientRect();
       setMenu((open) => (open?.id === id ? null : { id, x: at.left, y: at.bottom + 4 }));
     } else if (what === "new" && section) addTo(section.id, newStudio);
-    else if (what === "hub") openView("projects", howFromPage(event));
+    else if (what === "hub") openView("projects", howFromSidebar(event));
     else if (what === "filter") setFilter("");
   };
 

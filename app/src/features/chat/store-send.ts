@@ -6,6 +6,7 @@ import { blocksField } from "../widgets/ask/live-blocks";
 import { useWorkspace } from "../workspace/store";
 import { allowed, capabilitiesOf, pruned } from "./capabilities";
 import { chatModelFor, keepModel, learnedEffort, savedSettings } from "./prefs";
+import { answersOffline } from "./local-server";
 import { excerptsFor } from "./pdf-excerpts";
 import { OFFLINE_KEPT } from "./saved-thread";
 import { isSet } from "./settings";
@@ -59,8 +60,10 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       if (!thread || !words || thread.stopping) return false;
       const choice = chatModelFor(thread, get().providers);
       if (!choice) return false;
+      const provider = get().providers?.find((p) => p.name === choice.provider);
+      const needsLine = !answersOffline(provider, choice.model);
       // Without a connection it waits here, and goes when the connection is back (`flushOffline`).
-      if (offlineNow()) {
+      if (needsLine && offlineNow()) {
         update(id, (t) => holdOffline(t, words, attachments));
         return true;
       }
@@ -68,8 +71,9 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       const working = thread.streaming;
       /** The answer made for this message. */
       let answer: string | undefined;
+      const byDefault = provider?.model === choice.model;
       const begin = () => {
-        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments));
+        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments, byDefault));
         answer = get().threads[id]?.messages.at(-1)?.id;
         keepModel(choice);
         hooks.toFront(id);
@@ -80,7 +84,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         const settings = await settingsFor(thread, choice.provider, choice.model, id, attachments.some((a) => a.kind === "image"));
         // The pages of a PDF chip are read here: only the window can.
         const excerpts: Excerpt[] = await excerptsFor(thread.context);
-        // Writes wait as staged changes unless the person let this thread write directly.
+        // Writes wait as staged changes unless the person let this thread write directly, or only look.
         const turn = await client.send({
           chat: id,
           provider: choice.provider,
@@ -89,7 +93,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           context: thread.context.map(bare),
           ...(settings ? { settings } : {}),
           ...(excerpts.length ? { excerpts } : {}),
-          ...(thread.direct ? { writes: "direct" as const } : {}),
+          ...(thread.look ? { writes: "look" as const } : thread.direct ? { writes: "direct" as const } : {}),
           ...blocksField(),
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
         });
@@ -123,7 +127,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           return false;
         }
         // The connection went while it was sent: the question is kept to go later, not shown as a failed answer.
-        if (offlineNow()) {
+        if (needsLine && offlineNow()) {
           update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments));
           return true;
         }

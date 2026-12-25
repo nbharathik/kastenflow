@@ -227,6 +227,11 @@ const RULES: &[Rule] = &[
                 "a trashed file whose bytes history holds at HEAD, when a person empties the trash",
             ),
             (
+                "crates/kasten-core/src/engine/voice.rs",
+                1,
+                "the sound of a slide the person recorded again or took away, only while history holds its very bytes at HEAD",
+            ),
+            (
                 "crates/kasten-core/src/engine/latest.rs",
                 1,
                 "Get latest's own journal in the cache",

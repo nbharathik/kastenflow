@@ -17,12 +17,13 @@ use crate::slug::slugify;
 
 /// The page header keys an agent may set; the title is `rename_note`, the
 /// lock is the person's.
-const META_KEYS: [&str; 7] = [
+const META_KEYS: [&str; 8] = [
     "icon",
     "cover",
     "font",
     "width",
     "text",
+    "opens",
     "layout",
     "slides-theme",
 ];

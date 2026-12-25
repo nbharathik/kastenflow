@@ -39,3 +39,32 @@ it("a page whose words cannot be saved is not moved, and another is", async () =
     forget();
   }
 });
+
+it("a deck is moved with its open words saved, and its last words go to where it went", async () => {
+  const calls: string[] = [];
+  const flush = vi.fn(async () => void calls.push("flush"));
+  const at = new Set(["library/talk.deck"]);
+  const client = withSaves({
+    moveDeck: async (path: string) => {
+      calls.push("move");
+      at.delete(path);
+      at.add("projects/trip/decks/talk.deck");
+      return { path: "projects/trip/decks/talk.deck", moves: [[path, "projects/trip/decks/talk.deck"]], relinked: [], commit: "c" };
+    },
+    saveDeck: async (path: string) => {
+      if (!at.has(path)) throw new Error(`No note at ${path}`);
+      calls.push(path);
+      return { status: "written" };
+    },
+  } as unknown as VaultClient);
+  const forget = registerWriter({ file: () => ({ path: "library/talk.deck", title: "Talk" }), flush, unsaved: () => false });
+  const moved = client.moveDeck("library/talk.deck", "trip");
+  await vi.waitFor(() => expect(calls).toContain("move"));
+  // One while it is being moved, and one from the editor as it closes.
+  await client.saveDeck("library/talk.deck", "{}", "h");
+  await moved;
+  forget();
+  await client.saveDeck("library/talk.deck", "{}", "h");
+  expect(calls).toEqual(["flush", "move", "projects/trip/decks/talk.deck", "projects/trip/decks/talk.deck"]);
+  await expect(client.saveDeck("library/other.deck", "{}", "h")).rejects.toThrow("No note at library/other.deck");
+});

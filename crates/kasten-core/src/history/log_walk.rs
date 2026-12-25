@@ -3,6 +3,7 @@
 use git2::{Commit, Oid, Repository, Sort, Tree};
 
 use super::log::{CommitInfo, info, names_version_of};
+use super::moved::Follow;
 use crate::error::Result;
 
 /// Where a path leads in one version of the vault: the folders on the way,
@@ -56,6 +57,16 @@ pub(super) fn is_about(repo: &Repository, commit: &Commit, path: Option<&str>) -
     Ok(now.id != was || names_version_of(commit, path))
 }
 
+/// Whether a commit is listed for the file followed, which is then where it
+/// was before the commit: a moved deck goes on at its earlier place.
+fn is_next(repo: &Repository, commit: &git2::Commit, file: &mut Option<Follow>) -> Result<bool> {
+    let listed = is_about(repo, commit, file.as_ref().map(|file| file.path.as_str()))?;
+    if let Some(file) = file.as_mut().filter(|_| listed) {
+        file.step(commit)?;
+    }
+    Ok(listed)
+}
+
 /// `log`, walked from `head`. A line of commits with one parent each is
 /// followed as it is; from the first one with two on, git sorts what is left,
 /// for which it has to read every commit there is.
@@ -66,6 +77,7 @@ pub(super) fn walk_log(
     limit: usize,
 ) -> Result<Vec<CommitInfo>> {
     let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
     let mut commit = repo.find_commit(head)?;
     let mut here = match path {
         Some(path) => Some(place(repo, &commit.tree()?, path, None)),
@@ -74,12 +86,23 @@ pub(super) fn walk_log(
     let id = |place: &Option<Place>| place.as_ref().and_then(|place| place.id);
     while out.len() < limit && commit.parent_count() < 2 {
         let parent = commit.parent(0).ok();
-        let before = match (path, &parent) {
+        let at = file.as_ref().map(|file| file.path.clone());
+        let mut before = match (&at, &parent) {
             (Some(path), Some(parent)) => Some(place(repo, &parent.tree()?, path, here.as_ref())),
             _ => None,
         };
-        if path.is_none_or(|path| id(&here) != id(&before) || names_version_of(&commit, path)) {
+        if at
+            .as_ref()
+            .is_none_or(|path| id(&here) != id(&before) || names_version_of(&commit, path))
+        {
             out.push(info(&commit));
+            if let (Some(file), Some(parent)) = (&mut file, &parent) {
+                file.step(&commit)?;
+                // Moved by this entry: it goes on at its earlier place.
+                if at.as_ref() != Some(&file.path) {
+                    before = Some(place(repo, &parent.tree()?, &file.path, None));
+                }
+            }
         }
         let Some(parent) = parent else {
             return Ok(out);
@@ -98,7 +121,7 @@ pub(super) fn walk_log(
             break;
         }
         let commit = repo.find_commit(id?)?;
-        if is_about(repo, &commit, path)? {
+        if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
     }

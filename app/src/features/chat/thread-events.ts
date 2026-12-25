@@ -4,7 +4,7 @@
 // event cannot break a thread.
 
 import type { Paused, PauseReason, PlanItem, PlanStatus } from "./agent-types";
-import type { ChatEvent } from "./types";
+import type { ChatEvent, Used } from "./types";
 
 const STATUSES: ReadonlySet<string> = new Set<PlanStatus>(["todo", "doing", "done"]);
 const REASONS: ReadonlySet<string> = new Set<PauseReason>(["rounds", "calls", "minutes", "loop", "length", "interrupted"]);
@@ -49,6 +49,14 @@ export function roundOf(event: ChatEvent): number | null {
 export function queuedOf(event: ChatEvent): { text: string; delivered: boolean } | null {
   const text = event.text?.trim();
   return text ? { text, delivered: event.delivered === true } : null;
+}
+
+/** What a `used` event (or a saved chat) says the chat has used; none when it is not counts, or nothing was. */
+export function usedOf(raw: unknown): Used | undefined {
+  const { input, output, cached, requests } = object(raw);
+  const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : 0);
+  const used: Used = { input: count(input), output: count(output), cached: count(cached), requests: count(requests) };
+  return used.input + used.output > 0 ? used : undefined;
 }
 
 /** The line a `notice` with the code `retry` says: "Connection dropped, trying again (2 of 4)". */
