@@ -50,6 +50,8 @@ export interface PresenterProps {
   paused: boolean;
   /** The white screen is up there. */
   white?: boolean;
+  /** Nothing has been heard from the show for a while: the view stays as it was, and says so. */
+  silent?: boolean;
   /** When the talk began, in milliseconds. */
   since: number;
   /** Asks for the audience to be taken to a position, and to have its black screen up, or its slide back from under a black or a white one. */
@@ -101,7 +103,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(steps));
 }
 
-export function Presenter({ deck, imageUrl, position, paused, white = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
+export function Presenter({ deck, imageUrl, position, paused, white = false, silent = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -319,6 +321,11 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sin
         {blank ? (
           <span className="ks-pv-fact ks-pv-jump" role="status">
             The audience sees a {paused ? "black" : "white"} screen
+          </span>
+        ) : null}
+        {silent ? (
+          <span className="ks-pv-fact ks-pv-jump" data-fact="silent" role="status">
+            The show is not answering
           </span>
         ) : null}
         {note ? (

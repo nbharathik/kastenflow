@@ -73,7 +73,7 @@ which window is in front.
 | ↓ and ↑ | Into and out of the backup slides |
 | Home and End | First and last slide |
 | O or G | Overview of all the slides |
-| 1 2 … then Enter | Go to a slide by its number |
+| 1 2 … then Enter | Go to a slide by its number, or to the nearest one there is |
 | B or . | Black screen |
 | W or , | White screen |
 | L | Laser pointer |
@@ -137,16 +137,20 @@ a timer. Open it with **Alt+F5**, or press **S** during the show.
 - Your pointer over the slide here is shown on the audience's screen, and a click on a
   link or a picture is a click there.
 - **Keys:** the [keys of the show](#keys-during-the-show) work here too. The number you
-  type is shown as "Go to slide 12 ↵", and **O** opens all the slides in a grid that
-  only you see. Two more are for the timer: **T** pauses or starts it, **R** starts it
-  again. **Ctrl +/−/0** changes the size of the notes.
+  type is shown as "Go to slide 12 ↵". Two more are for the timer: **T** pauses or
+  starts it, **R** starts it again. **Ctrl +/−/0** changes the size of the notes.
+- **O** opens all the slides in a grid that only you see. The arrows go from slide to
+  slide there, Enter or Space shows the one you chose, and Esc closes the grid. The
+  audience's slide stays as it is until you choose.
 - **Esc** twice in the presenter view (the second press within two seconds) ends the
   show, so a stray press does not end your talk.
 - Close the window and press **S** in the show to open a new one: it picks up where you
   are. The timer, a pause and a rehearsal go on as they were, also after the window was
-  loaded again. If the show goes quiet for five seconds (for example you reloaded the
-  main window), the presenter view says "Waiting for the show…" and joins the next show
-  by itself. A rehearsal keeps its view when the show ends, so a timed run is not lost.
+  loaded again. If nothing is heard from the show for five seconds (its page is busy, or you
+  reloaded the main window), the presenter view keeps the slide, the notes and the timer
+  and says "The show is not answering". It goes on as soon as the show answers, and joins
+  the next show by itself. When the show ends it says "Waiting for the show…"; a rehearsal
+  keeps its view then, so a timed run is not lost.
 - **Rehearse** (Slideshow → Rehearse) times each slide; see
   [Slides](guide.md#slides).
 
