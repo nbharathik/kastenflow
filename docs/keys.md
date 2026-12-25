@@ -77,7 +77,7 @@ This list is made from the app's own.
 | `G then W` | Go to Whiteboards |
 | `G then S` | Go to Slides |
 | `G then L` | Go to All notes |
-| `G then D` | Go to Tag Database |
+| `G then D` | Go to Tags |
 | `G then G` | Open graph |
 | `G then R` | Go to References |
 | `G then K` | Go to Collections |

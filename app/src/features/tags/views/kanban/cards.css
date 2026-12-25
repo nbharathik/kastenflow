@@ -136,6 +136,13 @@
     opacity: 1;
   }
 
+  /* A long first line ends before the box while it shows, and does not run under it. */
+  .ui-list:not([data-by-keys]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover)):hover > .kasten-kanban-pick,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card:not(:has(> .kasten-kanban-cover))[data-current] > .kasten-kanban-pick,
+  .ui-list[data-picking] .kasten-kanban-card:not(:has(> .kasten-kanban-cover)) > .kasten-kanban-pick {
+    background: inherit;
+  }
+
   /* The copy of a card that is carried */
   .kasten-kanban-ghost {
     position: fixed;

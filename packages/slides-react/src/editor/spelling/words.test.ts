@@ -57,6 +57,14 @@ describe("a slip of one letter", () => {
     const slips = probableSlips(new Map([["model", 4], ["modle", 1], ["unique", 1], ["cat", 2], ["cot", 1]]));
     expect([...slips]).toEqual([["modle", "model"]]);
   });
+
+  it("is not another ending of the same word, while a slip near the end still is one", () => {
+    const beside = (often: string, once: string) => [...probableSlips(new Map([[often, 3], [once, 1]])).keys()];
+    const forms = [["bridges", "Bridge"], ["move", "moved"], ["moved", "moves"], ["large", "larger"], ["take", "taken"], ["health", "healthy"], ["analysis", "analyses"], ["woman", "women"]] as const;
+    for (const [a, b] of forms) expect([beside(a, b), beside(b, a)]).toEqual([[], []]);
+    const slipsNearTheEnd = [["bridge", "brigde"], ["language", "languag"], ["model", "modell"], ["plans", "pland"], ["slides", "slidez"]] as const;
+    for (const [often, slip] of slipsNearTheEnd) expect(beside(often, slip)).toEqual([slip]);
+  });
 });
 
 describe("checking a deck", () => {

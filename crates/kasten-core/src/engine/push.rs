@@ -53,6 +53,10 @@ pub struct BackupRecord {
     /// When the current run of failed tries began.
     #[serde(default)]
     pub failing_since: Option<u64>,
+    /// The last push failed because the backup's server could not be reached.
+    /// Kept, so that a start without the internet knows why pushes failed.
+    #[serde(default)]
+    pub unreached: bool,
     /// How many pushes in a row the backup refused as behind.
     #[serde(default)]
     pub refused: u32,
@@ -324,6 +328,7 @@ impl Kasten {
                 history.was_sent();
                 record.last_push = Some(now);
                 record.offline = false;
+                record.unreached = false;
                 record.pushed_head.clone_from(sent);
                 record.pushed_to = Some(url);
                 record.lost_history = false;
@@ -339,6 +344,7 @@ impl Kasten {
                 let why = words(err);
                 record.behind = why.contains(crate::history::BEHIND);
                 record.offline = crate::history::unreachable(err);
+                record.unreached = record.offline;
                 record.last_error = Some(why);
                 record.refused = if record.behind { record.refused + 1 } else { 0 };
             }
@@ -367,7 +373,7 @@ impl Kasten {
         // tries: that is what the person is told.
         let notice =
             BackupNotice::judge(record.failing_since, record.failures, record.refused, now)
-                .filter(|_| on);
+                .filter(|notice| on && !(record.unreached && notice.passes_by_itself(now)));
         let mut status = BackupStatus::judge(
             on,
             record.last_push,

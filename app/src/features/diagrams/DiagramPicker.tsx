@@ -71,7 +71,7 @@ export function DiagramPicker() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-14 font-medium">{d.title}</span>
-                <span className={`block truncate text-12 ${d.problem ? "text-danger" : "text-muted"}`}>{d.problem ? "Cannot be read" : d.project ? projectTitle(notes, d.project) : "Library"}</span>
+                <span className={`block truncate text-12 ${d.problem ? "text-danger" : "text-muted"}`}>{d.problem ? "Cannot be read" : d.project ? projectTitle(notes, d.project) : "No project"}</span>
               </span>
             </button>
           </li>

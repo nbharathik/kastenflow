@@ -1,4 +1,4 @@
-// The Tag Database page: every tag with its note count, colour and
+// The Tags page: every tag with its note count, colour and
 // properties. Opening one shows its database; "New tag" starts one.
 
 import "./tags.css";
@@ -39,7 +39,7 @@ export function TagsHome() {
   const actions = useMemo(() => [{ id: "new", label: "New tag", icon: "plus" as const, text: true, onSelect: () => setMaking(true) }], []);
 
   return (
-    <ViewFrame title="Tag Database" count={tags.length} actions={actions} className="kasten-tags-home">
+    <ViewFrame title="Tags" count={tags.length} actions={actions} className="kasten-tags-home">
       <div className="kasten-tags-tools">
         <input type="search" aria-label="Find a tag" placeholder="Find a tag…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
