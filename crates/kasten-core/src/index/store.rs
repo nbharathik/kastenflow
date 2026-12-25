@@ -8,6 +8,7 @@ use std::time::UNIX_EPOCH;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::Index;
+use super::scripts::apart;
 use crate::error::Result;
 use crate::frontmatter::split;
 use crate::note::meta_with_extract;
@@ -120,7 +121,7 @@ fn insert(
     }
     tx.execute(
         "INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)",
-        params![num, meta.title, split(text).body],
+        params![num, apart(&meta.title), apart(split(text).body)],
     )?;
     Ok(meta.project)
 }

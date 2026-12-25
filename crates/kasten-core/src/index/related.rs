@@ -8,6 +8,7 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 
 use super::Index;
+use super::scripts::{apart, together};
 use crate::error::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -110,7 +111,7 @@ impl Index {
         let (title, body): (String, String) =
             self.conn
                 .query_row("SELECT title, body FROM fts WHERE rowid = ?1", [num], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
+                    Ok((together(r.get(0)?), together(r.get(1)?)))
                 })?;
         let mut counts = HashMap::new();
         words(&body, 1, &mut counts);
@@ -135,9 +136,10 @@ impl Index {
         let mut scores: HashMap<i64, f64> = HashMap::new();
         for (word, uses) in candidates {
             let notes: Vec<i64> = using
-                .query_map(rusqlite::params![format!("\"{word}\""), common + 1], |r| {
-                    r.get(0)
-                })?
+                .query_map(
+                    rusqlite::params![format!("\"{}\"", apart(&word)), common + 1],
+                    |r| r.get(0),
+                )?
                 .collect::<std::result::Result<_, _>>()?;
             // Only this note, or too many to tell apart.
             if notes.len() < 2 || notes.len() as i64 > common {

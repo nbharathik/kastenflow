@@ -4,6 +4,7 @@
 use rusqlite::OptionalExtension;
 
 use super::Index;
+use super::scripts::together;
 use crate::error::Result;
 
 /// A note that search by meaning covers, and its stamp.
@@ -39,12 +40,24 @@ impl Index {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// The body of the note at `path` as it was last saved.
+    pub(crate) fn body_at(&self, path: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT body FROM fts WHERE rowid = (SELECT num FROM notes WHERE path = ?1)",
+            )?
+            .query_row([path], |r| r.get(0))
+            .optional()?
+            .map(together))
+    }
+
     /// A note's title and body.
     pub(crate) fn embed_text(&self, num: i64) -> Result<(String, String)> {
         Ok(self
             .conn
             .query_row("SELECT title, body FROM fts WHERE rowid = ?1", [num], |r| {
-                Ok((r.get(0)?, r.get(1)?))
+                Ok((together(r.get(0)?), together(r.get(1)?)))
             })?)
     }
 

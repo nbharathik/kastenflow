@@ -5,6 +5,7 @@ use rusqlite::{Row, params};
 use serde::Serialize;
 
 use super::Index;
+use super::scripts::{apart, in_word, snippet_words, together};
 use crate::error::Result;
 use crate::links::{Directory, Place, Resolution, path_key, title_key};
 use crate::note::NoteMeta;
@@ -57,11 +58,11 @@ pub struct TaskRow {
 /// Words of a title as an FTS5 phrase, or None if nothing searchable remains.
 pub(super) fn phrase(title: &str) -> Option<String> {
     let words: Vec<String> = title
-        .split(|c: char| !c.is_alphanumeric())
+        .split(|c: char| !in_word(c))
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
         .collect();
-    (!words.is_empty()).then(|| format!("\"{}\"", words.join(" ")))
+    (!words.is_empty()).then(|| format!("\"{}\"", apart(&words.join(" "))))
 }
 
 impl Index {
@@ -236,20 +237,28 @@ impl Index {
             return Ok(Vec::new());
         };
         let mut stmt = self.conn.prepare_cached(
-            "SELECT n.path, n.title, n.icon, snippet(fts, 1, '', '', '…', 16) FROM fts JOIN notes n ON n.num = fts.rowid
+            "SELECT n.path, n.title, n.icon, snippet(fts, 1, '', '', '…', ?4) FROM fts JOIN notes n ON n.num = fts.rowid
              WHERE fts MATCH ?1 AND n.path != ?2 AND n.kind NOT IN ('template', 'ai-action')
                AND n.num NOT IN (SELECT num FROM links WHERE target = ?3)
              ORDER BY n.modified DESC LIMIT 50",
         )?;
         let query = format!("body : {phrase}");
-        let rows = stmt.query_map(params![query, path, title.trim().to_lowercase()], |r| {
-            Ok(Backlink {
-                path: r.get(0)?,
-                title: r.get(1)?,
-                icon: r.get(2)?,
-                snippet: r.get(3)?,
-            })
-        })?;
+        let rows = stmt.query_map(
+            params![
+                query,
+                path,
+                title.trim().to_lowercase(),
+                snippet_words(&query)
+            ],
+            |r| {
+                Ok(Backlink {
+                    path: r.get(0)?,
+                    title: r.get(1)?,
+                    icon: r.get(2)?,
+                    snippet: together(r.get(3)?),
+                })
+            },
+        )?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 

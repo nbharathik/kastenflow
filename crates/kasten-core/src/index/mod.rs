@@ -12,6 +12,7 @@ mod narrow;
 mod projects;
 mod query;
 mod related;
+pub(crate) mod scripts;
 mod search;
 mod store;
 mod usable;
@@ -70,7 +71,7 @@ impl std::fmt::Debug for Index {
 
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "7";
+const SCHEMA_VERSION: &str = "8";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -111,7 +112,7 @@ CREATE INDEX links_num ON links(num);
 CREATE TABLE tasks (num INTEGER NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, due TEXT, at TEXT);
 CREATE INDEX tasks_num ON tasks(num);
 CREATE INDEX tasks_due ON tasks(due);
-CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
+CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize = \"{words}\", prefix = '2 3');
 INSERT INTO fts (fts, rank) VALUES ('rank', 'bm25(10.0, 1.0)');
 CREATE TABLE agent_marks (path TEXT PRIMARY KEY, head TEXT NOT NULL, blob TEXT NOT NULL, marks TEXT NOT NULL);
 ";
@@ -154,7 +155,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
             for table in TABLES {
                 tx.execute_batch(&format!("DROP TABLE IF EXISTS {table};"))?;
             }
-            tx.execute_batch(SCHEMA)?;
+            tx.execute_batch(&SCHEMA.replace("{words}", &scripts::tokenizer()))?;
             tx.execute(
                 "INSERT INTO meta (key, value) VALUES ('schema', ?1)",
                 [SCHEMA_VERSION],

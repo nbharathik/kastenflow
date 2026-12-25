@@ -6,16 +6,26 @@ use rusqlite::Connection;
 
 use super::store::spaced;
 use crate::error::Result;
+use crate::index::scripts::tokenizer;
 use crate::search::Span;
 
 /// All words, each also as the beginning of a longer one; None without any.
 pub(crate) fn expression(words: &[String]) -> Option<String> {
+    joined(words, " AND ")
+}
+
+/// Any of the words, for a text that need not hold them all.
+pub(crate) fn any_of(words: &[String]) -> Option<String> {
+    joined(words, " OR ")
+}
+
+fn joined(words: &[String], between: &str) -> Option<String> {
     let parts: Vec<String> = words
         .iter()
         .filter(|w| w.chars().any(char::is_alphanumeric))
         .map(|w| format!("\"{}\"*", spaced(w).replace(['"', '\0'], " ")))
         .collect();
-    (!parts.is_empty()).then(|| parts.join(" AND "))
+    (!parts.is_empty()).then(|| parts.join(between))
 }
 
 /// Where the words of `expression` stand in each of `texts`.
@@ -24,9 +34,10 @@ pub(crate) fn marks<'a>(
     expression: &str,
 ) -> Result<Vec<Vec<Span>>> {
     let conn = Connection::open_in_memory()?;
-    conn.execute_batch(
-        "CREATE VIRTUAL TABLE t USING fts5(text, tokenize='unicode61 remove_diacritics 2')",
-    )?;
+    conn.execute_batch(&format!(
+        "CREATE VIRTUAL TABLE t USING fts5(text, tokenize = \"{}\")",
+        tokenizer()
+    ))?;
     let mut out = Vec::new();
     for text in texts {
         // A sign that stands for a mark below is no part of any word.

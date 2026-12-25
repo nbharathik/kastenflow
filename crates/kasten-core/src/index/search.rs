@@ -18,6 +18,7 @@ use rusqlite::ToSql;
 use super::Index;
 use super::filters::{Filters, filter_sql, parse_query};
 use super::query::{META_COLUMNS, meta_of};
+use super::scripts::{apart, in_word, snippet_words, together};
 use crate::error::Result;
 use crate::search::Hit;
 
@@ -26,13 +27,13 @@ fn match_expression(words: &[String]) -> Option<String> {
     let parts: Vec<String> = words
         .iter()
         .map(|w| {
-            w.split(|c: char| !c.is_alphanumeric())
+            w.split(|c: char| !in_word(c))
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
                 .join(" ")
         })
         .filter(|w| !w.is_empty())
-        .map(|w| format!("\"{w}\"*"))
+        .map(|w| format!("\"{}\"*", apart(&w)))
         .collect();
     (!parts.is_empty()).then(|| parts.join(" "))
 }
@@ -118,21 +119,24 @@ impl Index {
     fn ranked_fast(&self, expression: &str, limit: usize) -> Result<Vec<Hit>> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT n.path, n.title, n.icon, f.snip, n.kind FROM
-               (SELECT rowid AS num, snippet(fts, 1, '', '', '…', 14) AS snip, rank FROM fts WHERE fts MATCH ?1 ORDER BY rank LIMIT ?2) f
+               (SELECT rowid AS num, snippet(fts, 1, '', '', '…', ?3) AS snip, rank FROM fts WHERE fts MATCH ?1 ORDER BY rank LIMIT ?2) f
              JOIN notes n ON n.num = f.num ORDER BY f.rank",
         )?;
-        let rows = stmt.query_map(rusqlite::params![expression, limit as i64], |r| {
-            Ok((
-                Hit {
-                    path: r.get(0)?,
-                    title: r.get(1)?,
-                    icon: r.get(2)?,
-                    snippet: r.get(3)?,
-                    score: 0,
-                },
-                r.get::<_, String>(4)?,
-            ))
-        })?;
+        let rows = stmt.query_map(
+            rusqlite::params![expression, limit as i64, snippet_words(expression)],
+            |r| {
+                Ok((
+                    Hit {
+                        path: r.get(0)?,
+                        title: r.get(1)?,
+                        icon: r.get(2)?,
+                        snippet: together(r.get(3)?),
+                        score: 0,
+                    },
+                    r.get::<_, String>(4)?,
+                ))
+            },
+        )?;
         let mut out = Vec::new();
         for row in rows {
             let (hit, kind) = row?;
@@ -154,8 +158,9 @@ impl Index {
         let filter = filter_sql(filters, &mut params);
         params.push(Box::new(limit as i64));
         let sql = format!(
-            "SELECT n.path, n.title, n.icon, snippet(fts, 1, '', '', '…', 14) FROM fts JOIN notes n ON n.num = fts.rowid
+            "SELECT n.path, n.title, n.icon, snippet(fts, 1, '', '', '…', {}) FROM fts JOIN notes n ON n.num = fts.rowid
              WHERE fts MATCH ?1{filter} ORDER BY bm25(fts, 10.0, 1.0) LIMIT ?{}",
+            snippet_words(expression),
             params.len()
         );
         let mut stmt = self.conn.prepare_cached(&sql)?;
@@ -165,7 +170,7 @@ impl Index {
                 path: r.get(0)?,
                 title: r.get(1)?,
                 icon: r.get(2)?,
-                snippet: r.get(3)?,
+                snippet: together(r.get(3)?),
                 score: 0,
             })
         })?;
