@@ -5,7 +5,7 @@ import { usePlugins } from "../plugins/registry";
 import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
-import { useProjectSide } from "../features/projects/panel/open";
+import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
 import { forgetChats } from "../features/chat/other-vault";
 import { Toasts } from "../features/workspace/overlays/Toasts";
