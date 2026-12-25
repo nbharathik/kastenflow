@@ -113,7 +113,7 @@ export async function exportTalk(note: NoteMeta, format: "pptx" | "pdf"): Promis
   const { text } = await made(client, await sourceOf(client, note), FILE_WAIT_MS);
   const session = sessionOf(client, note.path, text);
   try {
-    await makeFile(session.host, (job) => (format === "pdf" ? session.exports.pdf({ steps: "final" }, job) : session.exports.pptx({}, job)));
+    await makeFile(session.host, (job) => (format === "pdf" ? session.exports.pdf({ steps: "final", notes: false }, job) : session.exports.pptx({}, job)));
   } finally {
     await session.dispose();
   }
