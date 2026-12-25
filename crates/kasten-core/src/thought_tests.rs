@@ -65,6 +65,16 @@ fn a_thought_means_what_the_app_reads_in_it() {
 }
 
 #[test]
+fn the_days_other_languages_say_are_known() {
+    let all = cases();
+    let written = |day: &str| read(&format!("Call @{day}"), &reading(&all, &Value::Null)).markdown;
+    for (word, english) in all["words"].as_object().unwrap() {
+        assert_eq!(written(word), written(english.as_str().unwrap()), "{word}");
+        assert!(written(word).starts_with("- [ ] Call @2026-12-"), "{word}");
+    }
+}
+
+#[test]
 fn a_thought_that_was_written_reads_the_same_again() {
     let all = cases();
     for case in all["cases"].as_array().unwrap() {

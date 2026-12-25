@@ -3,13 +3,16 @@
 
 use std::time::Duration;
 
-use kasten_core::days::moment;
+use kasten_core::dates::is_real_day;
+use kasten_core::days::{DAY_WORDS, moment};
 use kasten_core::note_name::is_note;
 use kasten_core::tag_query::board_columns;
+use kasten_core::tags::TagSchema;
 use kasten_core::tags::formula::Day;
 use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result, SlideQuery};
 use serde_json::{Value, json};
 
+use super::notes_more::choice;
 use super::part::{Wanted, part, without_empty};
 use super::structure::project_folder;
 use super::{as_json, happened, today};
@@ -60,6 +63,17 @@ fn search_slides(k: &Kasten, args: SearchArgs) -> Result<Value> {
     Ok(Value::Array(hits))
 }
 
+/// The tag a search is asked for: "machine learning" is found as it is
+/// written, else as `machine-learning`.
+fn tag_asked(k: &Kasten, tag: &str) -> Result<String> {
+    let tag = tag.trim().trim_start_matches('#').replace('"', "");
+    let written = !tag.contains(' ')
+        || k.list()?
+            .iter()
+            .any(|n| n.tags.iter().any(|t| t.eq_ignore_ascii_case(&tag)));
+    Ok(if written { tag } else { tag.replace(' ', "-") })
+}
+
 pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     if args.note_type.as_deref().map(str::trim) == Some("slide") {
         // Slides have no tags, and their decks no days to narrow by.
@@ -78,9 +92,19 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     }
     let mut query = args.query;
     let project = project_folder(k, args.project)?;
+    for day in [&args.after, &args.before].into_iter().flatten() {
+        let day = day.trim();
+        if !day.is_empty() && !is_real_day(day) && !DAY_WORDS.contains(&day) {
+            return Err(Error::Invalid(format!(
+                "after and before are days written YYYY-MM-DD, not “{day}”"
+            )));
+        }
+    }
+    let tag = args.tag.filter(|tag| !tag.trim().is_empty());
+    if let Some(tag) = tag {
+        query.push_str(&format!(" tag:\"{}\"", tag_asked(k, &tag)?));
+    }
     for (key, value) in [
-        ("tag", args.tag),
-        ("project", project),
         ("type", args.note_type),
         ("after", args.after),
         ("before", args.before),
@@ -88,6 +112,9 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
         if let Some(v) = value.filter(|v| !v.trim().is_empty()) {
             query.push_str(&format!(" {key}:{}", v.trim().replace(' ', "-")));
         }
+    }
+    if let Some(project) = project {
+        query.push_str(&format!(" project:\"{project}\""));
     }
     let limit = args.limit.unwrap_or(10).clamp(1, 100);
     // What is on boards and in diagrams keeps a few of the places, so many
@@ -137,12 +164,6 @@ pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
     let project = project_folder(k, args.project)?;
-    let sort = args.sort.as_deref().unwrap_or("updated");
-    if !["updated", "title", "created"].contains(&sort) {
-        return Err(Error::Invalid(format!(
-            "sort is one of: updated, title, created; not “{sort}”"
-        )));
-    }
     let mut notes: Vec<NoteMeta> = k
         .list()?
         .into_iter()
@@ -159,9 +180,18 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
                     .any(|x| x.eq_ignore_ascii_case(t.trim_start_matches('#')))
             })
         })
-        .filter(|n| args.note_type.as_ref().is_none_or(|t| n.kind == *t))
+        .filter(|n| {
+            args.note_type
+                .as_ref()
+                .is_none_or(|t| n.kind.eq_ignore_ascii_case(t.trim()))
+        })
         .collect();
-    match sort {
+    match choice(
+        &args.sort,
+        &["updated", "title", "created"],
+        "updated",
+        "sort",
+    )? {
         "title" => notes.sort_by_key(|n| n.title.to_lowercase()),
         "created" => {
             notes.sort_by_cached_key(|n| {
@@ -177,6 +207,27 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
         .map(|note| row(note, args.excerpts))
         .collect();
     Ok(json!({ "total": total, "notes": rows }))
+}
+
+/// Refuses a key that no property, built-in value or row has: the empty list
+/// it gives would say that no note matches.
+fn known_key(key: &str, tag: &str, schema: Option<&TagSchema>, rows: &[NoteMeta]) -> Result<()> {
+    let own: Vec<&str> = schema.map_or(Vec::new(), |s| {
+        s.properties.iter().map(|p| p.key.as_str()).collect()
+    });
+    let known = [
+        "title", "created", "updated", "modified", "project", "type", "tags",
+    ];
+    if own.contains(&key) || known.contains(&key) || rows.is_empty() {
+        return Ok(());
+    }
+    if rows.iter().any(|row| row.props.get(key).is_some()) {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "#{tag} has no property “{key}”. It has: {}",
+        own.into_iter().chain(known).collect::<Vec<_>>().join(", ")
+    )))
 }
 
 pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
@@ -225,6 +276,9 @@ pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
         ),
         None => None,
     };
+    for key in args.filter.keys().chain(args.sort.as_ref()) {
+        known_key(key.trim_start_matches('-'), &tag, schema.as_ref(), &tagged)?;
+    }
     // The rows the saved view shows the person, then the filters given; in the
     // order given, else the view's.
     let part = |key: &str| {

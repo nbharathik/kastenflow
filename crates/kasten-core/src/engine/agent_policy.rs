@@ -14,6 +14,7 @@ use crate::config_keys::AgentMode;
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::policy::{self, AUTONOMOUS_APPROVER, AgentPolicy, Commit, Decision};
+use crate::project_names::project_folder_in;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
@@ -230,6 +231,16 @@ impl Kasten {
             }
             other => out.extend(self.parity_projects(other)?),
         }
+        // A folder named by hand is found under other spellings of its name:
+        // the mode set for the folder itself holds as well.
+        let on_disk: Vec<_> = out
+            .iter()
+            .flatten()
+            .filter_map(|name| project_folder_in(&self.vault, name).ok())
+            .map(Some)
+            .filter(|folder| !out.contains(folder))
+            .collect();
+        out.extend(on_disk);
         Ok(out)
     }
 

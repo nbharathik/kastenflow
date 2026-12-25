@@ -25,6 +25,12 @@ describe("reading a thought", () => {
     expect({ markdown, tags, project: project?.slug ?? null, parts: parts.map(said) }).toEqual(means);
   });
 
+  it.each(Object.entries(cases.words))("knows %s as %s", (word, english) => {
+    const written = (day: string) => readThought(`Call @${day}`, { now: new Date(cases.now) }).markdown;
+    expect(written(word)).toBe(written(english));
+    expect(written(word)).toMatch(/@2026-12-\d\d$/);
+  });
+
   it("reads what it wrote the same way again", () => {
     for (const { text, now = cases.now, todo } of cases.cases as Case[]) {
       const options = { now: new Date(now), projects: cases.projects, todo };

@@ -20,6 +20,21 @@ pub(crate) struct Names {
 /// The settings of a view that are the name of one property.
 const NAMING: [&str; 6] = ["group_by", "date", "start", "end", "color_by", "value"];
 
+/// What every note has beside its properties, as a view may name it.
+const BUILT_IN: [&str; 7] = [
+    "title", "created", "updated", "modified", "project", "type", "tags",
+];
+
+/// A setting of `view` that names a property that is not among `known`, with
+/// that name.
+pub(crate) fn unknown_name<'a>(view: &'a Value, known: &[&str]) -> Option<(&'static str, &'a str)> {
+    NAMING.iter().find_map(|setting| {
+        let key = view.get(setting)?.as_str()?.trim();
+        let there = key.is_empty() || BUILT_IN.contains(&key) || known.contains(&key);
+        (!there).then_some((*setting, key))
+    })
+}
+
 impl Names {
     fn key(&self, old: &str) -> Option<&String> {
         self.keys.get(old.trim())

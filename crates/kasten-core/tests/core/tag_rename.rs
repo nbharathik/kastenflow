@@ -230,7 +230,11 @@ fn a_new_spelling_keeps_the_file_and_what_cannot_be_is_told_plainly() {
 #[test]
 fn an_agent_proposes_it_and_a_locked_note_stops_it() {
     let locked = "---\ntitle: Kept\nlocked: true\ntags: [locked-tag]\n---\n";
-    let (t, k) = open(&[("library/kept.md", locked)]);
+    let other = locked.replace("locked-tag", "other-tag");
+    let (t, k) = open(&[
+        ("library/kept.md", locked),
+        ("library/also.markdown", &other),
+    ]);
     let session = Session::start("claude-code", NOW);
     let op = |tag: &str| AgentOp::RenameTag {
         tag: tag.to_owned(),
@@ -238,9 +242,12 @@ fn an_agent_proposes_it_and_a_locked_note_stops_it() {
     };
     let decision = k.decide(&session, &op("film"), NOW).unwrap();
     assert!(matches!(decision, Decision::Propose(_)), "{decision:?}");
-    assert!(matches!(
-        k.decide(&session, &op("locked-tag"), NOW).unwrap(),
-        Decision::Refuse(_)
-    ));
+    for tag in ["locked-tag", "other-tag"] {
+        let decision = k.decide(&session, &op(tag), NOW).unwrap();
+        assert!(
+            matches!(decision, Decision::Refuse(_)),
+            "{tag}: {decision:?}"
+        );
+    }
     assert_eq!(read(&t, "library/kept.md"), locked);
 }

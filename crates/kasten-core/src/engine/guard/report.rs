@@ -116,7 +116,7 @@ impl Kasten {
             .flatten()
             .unwrap_or_else(|| {
                 let name = path.rsplit('/').next().unwrap_or(path);
-                name.strip_suffix(".md").unwrap_or(name).to_owned()
+                crate::note_name::without_ending(name).to_owned()
             })
     }
 
