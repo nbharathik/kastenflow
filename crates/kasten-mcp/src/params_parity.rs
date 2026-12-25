@@ -119,6 +119,9 @@ pub struct AddCommentArgs {
     pub nth: Option<u32>,
     /// The words in that section the comment is about.
     pub quote: Option<String>,
+    /// The id of a comment to answer, from list_comments. The answer stands
+    /// where that comment does, so section, nth and quote are not needed.
+    pub reply_to: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

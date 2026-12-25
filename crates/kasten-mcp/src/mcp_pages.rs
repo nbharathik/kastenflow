@@ -33,4 +33,14 @@ impl KastenServer {
     ) -> CallToolResult {
         self.agent(&context, move |k| tools::edit_page(k, a)).await
     }
+    #[tool(
+        description = "Takes text out of a page to pages of its own, in one change: its sections (by headings or level; neither means its highest level), or named blocks as one new page (title) or at the end of a page there is (into). A link stays in their place, and links and comments go along. Read blocks with read_page_blocks first."
+    )]
+    async fn split_page(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<SplitPageArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::split_page(k, a)).await
+    }
 }

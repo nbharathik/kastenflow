@@ -14,7 +14,7 @@ pub enum Ref {
     Name(String),
 }
 
-fn has_scheme(link: &str) -> bool {
+pub(crate) fn has_scheme(link: &str) -> bool {
     let mut chars = link.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphabetic())
         && link
@@ -36,7 +36,7 @@ fn hex(b: u8) -> Option<u8> {
 /// `%XX` escapes turned back, except those for the characters a URL keeps
 /// escaped (as JavaScript's `decodeURI` does); the text as written when the
 /// result is not UTF-8.
-fn decoded(text: &str) -> String {
+pub(crate) fn decoded(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

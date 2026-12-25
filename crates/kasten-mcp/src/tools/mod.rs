@@ -67,7 +67,7 @@ pub(crate) use latex_more::{latex_add_asset, latex_cite, latex_send_page};
 pub use lookup::Writes;
 pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
-pub(crate) use pages::{edit_page, read_page_blocks};
+pub(crate) use pages::{edit_page, read_page_blocks, split_page};
 pub(crate) use read::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
@@ -281,6 +281,10 @@ pub fn call_full(
         "edit_page" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| edit_page(l, a))
+        }
+        "split_page" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| split_page(l, a))
         }
         "set_parent" => {
             let a = parse(args)?;

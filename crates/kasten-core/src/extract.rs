@@ -273,7 +273,7 @@ fn heading(line: &str, i: usize) -> Option<Heading> {
         return None;
     }
     // Only inline marks: "## 4. Evaluation" keeps its number.
-    let text = inline_text(rest.trim().trim_end_matches('#').trim());
+    let text = inline_text(crate::pages::without_name(rest.trim().trim_end_matches('#').trim()));
     (!text.is_empty()).then_some(Heading {
         level: level as u8,
         text,

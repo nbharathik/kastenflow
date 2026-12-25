@@ -11,7 +11,7 @@ pub const GUIDE: &str = r#"## Changing things safely
 - **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
-- **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` orders a page's sub-pages (those you leave out follow alphabetically; an empty list goes back to alphabetical); never rename pages to order them. A page cannot go inside, or be put in order inside, a locked page.
+- **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` orders a page's sub-pages (those you leave out follow alphabetically; an empty list goes back to alphabetical); never rename pages to order them. `split_page` takes sections of a page, or blocks you name, to new sub-pages or to the end of another page and leaves a link; use it rather than writing the text twice. A page cannot go inside, or be put in order inside, a locked page.
 - **Project state has its own tool.** `update_props` refuses `status`, `health`, `next_action`, `last_review` and `review_after` on a project's page, and says so. Use `set_project_state` for those. `create_project` can start from a setup (`research`, `writing` or `presentation`, or one the user saved: `list_setups` gives its id). `save_project_setup` saves a project as a setup new projects can start from, and always waits for the user.
 - **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change it on the way (a rename that rewrites its links). Read it if you need to; tell the user it is locked and do not work around it.
 - **Edit a page by its blocks, byte for byte.** `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written: read the page again and redo the steps. Never rewrite a whole page to move one block.
@@ -170,7 +170,7 @@ mod tests {
         let missing: Vec<_> = real.difference(&listed).collect();
         assert!(nonexistent.is_empty(), "not tools: {nonexistent:?}");
         assert!(missing.is_empty(), "not in the skill: {missing:?}");
-        assert_eq!(real.len(), 101);
+        assert_eq!(real.len(), 103);
     }
 
     #[test]

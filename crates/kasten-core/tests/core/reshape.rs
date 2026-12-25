@@ -36,6 +36,9 @@ fn split_op(path: &str) -> AgentOp {
         path: path.into(),
         headings: vec![],
         level: None,
+        blocks: vec![],
+        title: None,
+        into: None,
     }
 }
 

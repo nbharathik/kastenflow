@@ -148,7 +148,7 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 - **Pages:** read a page as blocks and change it by block (insert, move, replace,
   put blocks in columns, tick a task, edit table cells) without touching the rest.
   Blocks you did not name keep every byte.
-- **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
+- **Housekeeping:** duplicate and restore notes, add, answer and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.
 - **LaTeX:** write a whole paper: start a document, write and add to its files, add

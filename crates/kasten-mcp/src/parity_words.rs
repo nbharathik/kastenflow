@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 35] = [
+pub const TOOLS: [&str; 36] = [
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -25,6 +25,7 @@ pub const TOOLS: [&str; 35] = [
     "set_view_order",
     "read_page_blocks",
     "edit_page",
+    "split_page",
     "duplicate_note",
     "restore_note",
     "set_note_meta",
@@ -99,6 +100,11 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
             parent => format!("put {note} inside {}", named(parent)),
         },
         "reorder_children" => format!("put the sub-pages of {note} in order"),
+        "split_page" => match (text(input, "title"), text(input, "into")) {
+            ("", "") => format!("make sub-pages of the sections of {note}"),
+            ("", into) => format!("move blocks of {note} to {}", named(into)),
+            (new, _) => format!("move blocks of {note} to a new page “{new}”"),
+        },
         "create_project" => format!("create the project “{}”", text(input, "title")),
         "save_project_setup" => format!(
             "save the project {} as the setup “{}”",
@@ -154,6 +160,7 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "list_trash" => "look in the trash".to_owned(),
         "list_tasks" => "list the to-dos".to_owned(),
         "list_projects" => "list the projects".to_owned(),
+        "add_comment" if input["reply_to"].is_string() => format!("answer a comment on {note}"),
         "add_comment" => format!("comment on {note}"),
         "resolve_comment" => format!(
             "{} a comment on {note}",
@@ -238,6 +245,20 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
             format!("Put the sub-pages of {note} in order"),
             own(text(done, "path")),
         ),
+        "split_page" => {
+            let pages: Vec<&Value> = done["pages"].as_array().into_iter().flatten().collect();
+            let names: Vec<String> = pages
+                .iter()
+                .map(|p| format!("“{}”", text(p, "title")))
+                .collect();
+            let mut paths = own(text(&done["note"], "path"));
+            paths.extend(pages.iter().flat_map(|p| own(text(p, "path"))));
+            let words = match names.as_slice() {
+                [] => format!("Took text out of {note}"),
+                names => format!("Moved text of {note} to {}", names.join(", ")),
+            };
+            (words, paths)
+        }
         "create_project" => (
             format!("Created the project “{}”", text(done, "title")),
             own(text(done, "path")),
@@ -349,7 +370,14 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
             format!("Listed {}", count(len(&value["projects"]), "project")),
             vec![],
         ),
-        "add_comment" => (format!("Commented on {note}"), own(text(input, "note"))),
+        "add_comment" => {
+            let what = if input["reply_to"].is_string() {
+                "Answered a comment"
+            } else {
+                "Commented"
+            };
+            (format!("{what} on {note}"), own(text(input, "note")))
+        }
         "resolve_comment" => {
             let verb = if input["resolved"] == false {
                 "Reopened"

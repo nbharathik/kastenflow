@@ -118,8 +118,20 @@ impl Kasten {
                 )
                 .map(|_| ())
             }
-            AgentOp::AddComment { path, anchor, text } => {
+            AgentOp::AddComment {
+                path,
+                anchor,
+                text,
+                reply_to,
+            } => {
                 a_note(path, "comments go on notes")?;
+                if let Some(to) = reply_to
+                    && !self.comments(path)?.iter().any(|c| c.id == *to)
+                {
+                    return Err(bad(format!(
+                        "No comment {to} on this page: list_comments gives their ids"
+                    )));
+                }
                 NewComment {
                     anchor: anchor.clone(),
                     text: text.clone(),

@@ -265,7 +265,15 @@ impl Kasten {
                 }
                 told
             }
-            AgentOp::AddComment { path, anchor, text } => to_json(self.add_comment(
+            AgentOp::AddComment {
+                path,
+                text,
+                reply_to: Some(to),
+                ..
+            } => to_json(self.reply_comment(actor, path, to, text, now)?)?,
+            AgentOp::AddComment {
+                path, anchor, text, ..
+            } => to_json(self.add_comment(
                 actor,
                 path,
                 &NewComment {

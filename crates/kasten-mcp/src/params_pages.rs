@@ -21,6 +21,27 @@ pub struct ReadPageBlocksArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub struct SplitPageArgs {
+    /// The page's id, title or vault path.
+    pub note: String,
+    /// Make a sub-page of the section under each of these headings.
+    #[serde(default)]
+    pub headings: Vec<String>,
+    /// Or of every section at this heading level, 1 to 6.
+    pub level: Option<u8>,
+    /// Or move these blocks: neighbours, each `{"block": "b3", "hash": "…"}`
+    /// as `read_page_blocks` gave it.
+    #[serde(default)]
+    pub blocks: Vec<Value>,
+    /// With blocks: the title of the new page they become.
+    pub title: Option<String>,
+    /// With blocks, instead of title: the page they go to the end of.
+    pub into: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct EditPageArgs {
     /// The page's id, title or vault path.
     pub note: String,

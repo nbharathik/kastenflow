@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **101 tools** for notes, tags,
+The list below was taken from the tools the server registers: **103 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -118,7 +118,7 @@ have selected in the app right now.
 | `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
-| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
+| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. An answer has `replyTo`, the id of its comment, and is as open as that comment is. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
@@ -156,6 +156,7 @@ have selected in the app right now.
 | --- | --- | --- |
 | `read_page_blocks` | no | A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, embed, math and more), each with an id and a hash. |
 | `edit_page` | yes | Changes a page by its blocks in one step: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, add an embed. Blocks that no step names keep every byte. |
+| `split_page` | yes | Makes sub-pages of a page's sections, or moves named blocks to a new page or to the end of another. A link stays in their place; links and comments go along. |
 
 ## Projects, tags and structure
 
@@ -177,8 +178,8 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `add_comment` | yes | Adds a comment to a page, signed by the agent. |
-| `resolve_comment` | yes | Resolves a comment, or opens it again. Comments are never deleted. |
+| `add_comment` | yes | Adds a comment to a page, signed by the agent. With `reply_to`, the id of a comment from `list_comments`, it answers that one. |
+| `resolve_comment` | yes | Resolves a comment with its answers, or opens it again. Comments are never deleted. |
 | `create_collection` | yes | Saves a search under a name. |
 | `update_collection` | yes | Changes the settings of a saved search; other lines of its file stay as they are. |
 | `add_reference` | yes | Adds a reference to the bibliography; waits for review unless you let agents work on their own. |

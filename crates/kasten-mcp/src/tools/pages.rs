@@ -3,7 +3,7 @@
 //! cuts the bytes (kasten_core::pages); nothing here touches a file.
 
 use kasten_core::agent::AgentOp;
-use kasten_core::pages::PageStep;
+use kasten_core::pages::{BlockRef, PageStep};
 use kasten_core::{Error, Kasten, Result};
 use serde_json::Value;
 
@@ -41,5 +41,27 @@ pub(crate) fn edit_page(k: &dyn Lookup, a: EditPageArgs) -> Result<AgentOp> {
         path,
         steps,
         reason: a.reason,
+    })
+}
+
+pub(crate) fn split_page(k: &dyn Lookup, a: SplitPageArgs) -> Result<AgentOp> {
+    let blocks = a
+        .blocks
+        .into_iter()
+        .map(|block| {
+            serde_json::from_value::<BlockRef>(block).map_err(|err| {
+                Error::Invalid(format!(
+                    "A block is {{\"block\": \"b3\", \"hash\": \"…\"}} as read_page_blocks gave it: {err}. Nothing was written"
+                ))
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(AgentOp::SplitPage {
+        path: k.resolve(&a.note)?,
+        headings: a.headings,
+        level: a.level,
+        blocks,
+        title: a.title,
+        into: a.into.map(|page| k.resolve(&page)).transpose()?,
     })
 }

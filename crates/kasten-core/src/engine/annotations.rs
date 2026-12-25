@@ -1,7 +1,7 @@
 //! Ops for page comments and web text highlights, which live in sidecar files beside their page.
 //!
-//! A comment is added, resolved, reopened or attached to another place; there
-//! is no delete, and a comment never changes the page's Markdown. Each op
+//! A comment is added, answered, corrected by its author, resolved, reopened
+//! or attached to another place; there is no delete, and a comment never changes the page's Markdown. Each op
 //! writes only the page's `.comments.json` and is one commit that Undo takes
 //! back. The page must be in the vault (not in the trash), and an agent may
 //! comment only where it may write (not on a locked page or a template).
@@ -118,6 +118,50 @@ impl Kasten {
             let added = file.add(&id, new, &author_of(actor), &now.rfc3339())?;
             Ok((added, Some(format!("comment: {title}"))))
         })
+    }
+
+    /// Answers comment `to` on `page`, signed by the actor. An answer to an
+    /// answer goes to the comment both are about.
+    pub fn reply_comment(
+        &self,
+        actor: &Actor,
+        page: &str,
+        to: &str,
+        text: &str,
+        now: Instant,
+    ) -> Result<Comment> {
+        comments::check_text(text)?;
+        self.edit_comments(actor, "reply_comment", page, now, |file, title| {
+            let id = format!("c-{}", ulid_at(now.millis));
+            let added = file.reply(&id, to, text, &author_of(actor), &now.rfc3339())?;
+            Ok((added, Some(format!("comment: {title} (answered)"))))
+        })
+    }
+
+    /// Changes the words of comment `id`, which only its own author may:
+    /// history keeps what it said before. The same words write nothing.
+    pub fn edit_comment(
+        &self,
+        actor: &Actor,
+        page: &str,
+        id: &str,
+        text: &str,
+        now: Instant,
+    ) -> Result<Comment> {
+        self.edit_comments(actor, "edit_comment", page, now, |file, title| {
+            let (comment, changed) = file.edit(id, text, &author_of(actor), &now.rfc3339())?;
+            Ok((
+                comment,
+                changed.then(|| format!("comment: {title} (corrected)")),
+            ))
+        })
+    }
+
+    /// The comments on `page` that are not settled: an answer is as open as
+    /// the comment it answers.
+    pub fn open_comments(&self, page: &str) -> Result<Vec<Comment>> {
+        self.vault.read(page)?;
+        Ok(read_comments(&self.vault, page)?.open())
     }
 
     /// Resolves comment `id`, or with `resolved` false opens it again.

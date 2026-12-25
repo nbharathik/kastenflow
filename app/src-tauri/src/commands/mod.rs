@@ -23,6 +23,7 @@ pub mod info;
 pub mod journals;
 pub mod marks;
 pub mod meta;
+pub mod moves;
 pub mod notes;
 pub mod projects;
 pub mod references;

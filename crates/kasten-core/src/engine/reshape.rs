@@ -11,16 +11,17 @@ use serde::Serialize;
 use super::create::{finished_text, make_noted};
 use super::edit::tags_text;
 use super::execute::day_of;
+use super::reshape_agent::{merge_kinds, merge_shape};
 use super::trashing::with_companions;
 use super::{Change, Kasten};
 use crate::error::{Error, Result};
-use crate::frontmatter::{join, split};
+use crate::frontmatter::{join, read_map, split};
 use crate::history::Actor;
 use crate::links::redirect::{Goes, Sides, redirect};
-use crate::links::{Directory, Place};
+use crate::links::{Directory, Place, labels, relative};
 use crate::note::{NoteFile, NoteMeta};
-use crate::ops::{Kind, NewNote, eol_of, save_body};
-use crate::pages::{Cut, cuts, heading_key, headings_at, top_level};
+use crate::ops::{Kind, NewNote, Saved, eol_of, save_body};
+use crate::pages::{Cut, cuts, heading_key, headings_at, names_at, renamed, top_level};
 use crate::rollback::Rollback;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -28,12 +29,13 @@ use crate::vault::Vault;
 /// What a merge did.
 #[derive(Debug, Clone, Serialize)]
 pub struct Merged {
-    #[serde(skip)]
     pub note: NoteFile,
     /// Where the merged pages are now, in the trash.
     pub trashed: Vec<String>,
     /// The notes whose links were moved along.
     pub relinked: Vec<String>,
+    /// The one commit of the change; None when none was made.
+    pub commit: Option<String>,
 }
 
 /// What a split did.
@@ -48,7 +50,7 @@ pub struct SplitUp {
 }
 
 /// Runs the steps of an op; when one fails, those before it are put back.
-fn all_or_nothing<T>(steps: impl FnOnce(&mut Rollback) -> Result<T>) -> Result<T> {
+pub(super) fn all_or_nothing<T>(steps: impl FnOnce(&mut Rollback) -> Result<T>) -> Result<T> {
     let mut done = Rollback::default();
     let result = steps(&mut done);
     if result.is_err() {
@@ -58,7 +60,7 @@ fn all_or_nothing<T>(steps: impl FnOnce(&mut Rollback) -> Result<T>) -> Result<T
 }
 
 /// `text` with its lines ended as the page it goes into ends them.
-fn ended_as(text: &str, eol: &str) -> String {
+pub(super) fn ended_as(text: &str, eol: &str) -> String {
     let plain = text.replace("\r\n", "\n");
     if eol == "\n" {
         plain
@@ -68,7 +70,7 @@ fn ended_as(text: &str, eol: &str) -> String {
 }
 
 /// `body` and then `section`, a blank line between them.
-fn with_after(body: &str, section: &str, eol: &str) -> String {
+pub(super) fn with_after(body: &str, section: &str, eol: &str) -> String {
     let kept = body.trim_end_matches(['\n', '\r']);
     if kept.is_empty() {
         section.to_owned()
@@ -77,13 +79,21 @@ fn with_after(body: &str, section: &str, eol: &str) -> String {
     }
 }
 
+/// Whether the page runs code of its own and is not kept as text.
+pub(super) fn is_smart(note: &NoteFile) -> bool {
+    read_map(split(&note.text).prefix).is_ok_and(|keys| {
+        keys.get("layout").and_then(|v| v.as_str()) == Some(crate::smart::SMART_LAYOUT)
+    })
+}
+
 /// A title as a heading: one line.
 fn heading_words(title: &str) -> String {
     title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Saves `body` in the note, noting what the file held.
-fn put_body(
+/// Saves `body` in the note, noting what the file held. When another program
+/// wrote the file since it was read, the op stops and the file is left to it.
+pub(super) fn put_body(
     vault: &Vault,
     note: &NoteFile,
     body: &str,
@@ -91,14 +101,24 @@ fn put_body(
     done: &mut Rollback,
 ) -> Result<NoteFile> {
     let path = &note.meta.path;
-    done.replaced(&vault.path_of(path)?, note.text.clone().into_bytes());
-    Ok(save_body(vault, path, body, &note.hash, now)?
-        .note()
-        .clone())
+    let file = vault.path_of(path)?;
+    let saved = save_body(vault, path, body, &note.hash, now)?;
+    match &saved {
+        Saved::Conflict { copy, .. } => {
+            // The copy holds only what is on the pages already.
+            done.made(&vault.path_of(copy)?);
+            return Err(Error::Invalid(format!(
+                "“{}” changed meanwhile, so nothing was changed. Try again",
+                note.meta.title
+            )));
+        }
+        _ => done.replaced(&file, note.text.clone().into_bytes()),
+    }
+    Ok(saved.note().clone())
 }
 
 /// Rewrites the links in the notes at `paths`, all but those in `besides`.
-fn relink(
+pub(super) fn relink(
     vault: &Vault,
     sides: &Sides,
     paths: &[String],
@@ -139,9 +159,11 @@ impl Kasten {
         from: &[String],
         now: Instant,
     ) -> Result<Merged> {
-        let merged = self.apply(actor, "merge_notes", false, now.millis, |vault| {
-            all_or_nothing(|done| self.merge_steps(vault, into, from, now, done))
-        })?;
+        let (mut merged, commit) =
+            self.apply_committing(actor, "merge_notes", false, now.millis, &[], |vault| {
+                all_or_nothing(|done| self.merge_steps(vault, into, from, now, done))
+            })?;
+        merged.commit = commit;
         self.remember(&merged.note.hash, &merged.note.text);
         Ok(merged)
     }
@@ -154,12 +176,14 @@ impl Kasten {
         now: Instant,
         done: &mut Rollback,
     ) -> Result<Change<Merged>> {
+        merge_shape(into, from)?;
         let target = vault.read(into)?;
         let sources = from
             .iter()
             .map(|path| vault.read(path))
             .collect::<Result<Vec<_>>>()?;
         let notes = self.index().notes()?;
+        merge_kinds(&notes, &target, &sources)?;
         let after: Vec<NoteMeta> = notes
             .iter()
             .filter(|n| !from.contains(&n.path))
@@ -174,21 +198,42 @@ impl Kasten {
             .iter()
             .map(|s| (s.meta.path.as_str(), heading_words(&s.meta.title)))
             .collect();
+        let own = split(&target.text).body;
+        // Names of blocks that are on the page already get another one.
+        let mut named = own.to_owned();
+        let mut texts = Vec::with_capacity(sources.len());
+        let mut names = HashMap::new();
+        for source in &sources {
+            let (text, now_named) = renamed(split(&source.text).body, &named);
+            named = format!("{named}\n\n{text}");
+            texts.push(text);
+            names.insert(source.meta.path.as_str(), now_named);
+        }
         let route = |note: &NoteMeta, heading: Option<&str>| {
             let title = titles.get(note.path.as_str())?;
-            let heading = heading.map_or_else(|| title.clone(), str::to_owned);
+            let new = heading.and_then(|h| {
+                let name = h.trim().strip_prefix('^')?.to_ascii_lowercase();
+                names[note.path.as_str()].get(&name)
+            });
+            let heading = match (new, heading) {
+                (Some(new), _) => format!("^{new}"),
+                (None, heading) => heading.map_or_else(|| title.clone(), str::to_owned),
+            };
             Some((into.to_owned(), Some(heading)))
         };
 
         let eol = eol_of(&target.text);
         let here = Place::of(&target.meta);
-        let own = split(&target.text).body;
         let mut body = redirect(own, &sides, here, here, &route).unwrap_or_else(|| own.to_owned());
         let mut tags = Vec::new();
-        for source in &sources {
-            let text = split(&source.text).body;
+        for (source, text) in sources.iter().zip(&texts) {
             let text = redirect(text, &sides, Place::of(&source.meta), here, &route)
                 .unwrap_or_else(|| text.to_owned());
+            // Footnotes and files are the source's own, on the new page too.
+            let text = labels::apart(&text, &body);
+            let text = relative::from_new_place(&text, &source.meta.path, into, &|file| {
+                vault.root().join(file).exists()
+            });
             // One above the source's own headings, so they stay under it.
             let level = top_level(&text).map_or(2, |top| top.saturating_sub(1).max(1));
             let marks = "#".repeat(usize::from(level));
@@ -234,6 +279,7 @@ impl Kasten {
                 note,
                 trashed: from.iter().map(|path| format!("{stamp}/{path}")).collect(),
                 relinked,
+                commit: None,
             },
         })
     }
@@ -299,15 +345,15 @@ impl Kasten {
             ))
         };
         let here = Place::of(&page.meta);
-        let followed = |range: Range<usize>, now: Place| {
-            let text = &body[range];
+        let followed = |text: &str, now: Place| {
             redirect(text, &sides, here, now, &route).unwrap_or_else(|| text.to_owned())
         };
+        let without = |whole: &Range<usize>| [&body[..whole.start], &body[whole.end..]].concat();
 
         let mut left = String::with_capacity(body.len());
         let mut at = 0;
         for (cut, new) in cuts.iter().zip(&made) {
-            left.push_str(&followed(at..cut.whole.start, here));
+            left.push_str(&followed(&body[at..cut.whole.start], here));
             let (target, alias) = is.target_for(&new.meta, here);
             let alias = alias.map(|a| format!("|{a}")).unwrap_or_default();
             left.push_str(&format!("[[{target}{alias}]]{eol}"));
@@ -316,12 +362,23 @@ impl Kasten {
             }
             at = cut.whole.end;
 
-            let text = followed(cut.under.clone(), Place::of(&new.meta));
+            // A footnote whose words stand in another section comes along.
+            let text = labels::with_missing(&body[cut.under.clone()], &without(&cut.whole), eol);
+            let text = followed(&text, Place::of(&new.meta));
             let text = text.trim_start_matches(['\n', '\r']);
             let whole = finished_text(&new.text, text, &[], None)?;
             crate::atomic::write_atomic(&vault.path_of(&new.meta.path)?, whole.as_bytes())?;
         }
-        left.push_str(&followed(at..body.len(), here));
+        left.push_str(&followed(&body[at..], here));
+        let gone: Vec<&str> = cuts.iter().map(|c| &body[c.under.clone()]).collect();
+        let stay = cuts.iter().rev().fold(body.to_owned(), |mut text, cut| {
+            text.replace_range(cut.whole.clone(), "");
+            text
+        });
+        let kept = labels::missing(&stay, &gone.concat(), eol);
+        if !kept.is_empty() {
+            left = with_after(&left, &followed(&kept, here), eol);
+        }
         let note = put_body(vault, &vault.read(path)?, &left, now, done)?;
 
         let titles: Vec<&str> = cuts.iter().map(|c| c.title.as_str()).collect();
@@ -370,12 +427,15 @@ fn under(path: &str, cut: &Cut, now: Instant) -> NewNote {
     }
 }
 
-/// Which cut each heading of `body` goes with, for those that move. A link
+/// Which cut each heading and `^name` of `body` goes with, for those that move. A link
 /// goes to the first heading with its words, so only the first counts.
 fn moved_headings(body: &str, cuts: &[Cut]) -> HashMap<String, usize> {
     let mut seen = HashSet::new();
     let mut out = HashMap::new();
-    for (key, start) in headings_at(body) {
+    let names = names_at(body)
+        .into_iter()
+        .map(|(name, at)| (format!("^{}", name.to_lowercase()), at.start));
+    for (key, start) in headings_at(body).into_iter().chain(names) {
         if !seen.insert(key.clone()) {
             continue;
         }
@@ -384,24 +444,4 @@ fn moved_headings(body: &str, cuts: &[Cut]) -> HashMap<String, usize> {
         }
     }
     out
-}
-
-/// Refuses a merge of nothing, of a page into itself, or of too many pages.
-pub(super) fn merge_shape(into: &str, from: &[String]) -> Result<()> {
-    const MOST: usize = 20;
-    let bad = |message: String| Err(Error::Invalid(message));
-    if from.is_empty() {
-        return bad("Name at least one page to merge into this one".to_owned());
-    }
-    if from.len() > MOST {
-        return bad(format!("One merge takes at most {MOST} pages"));
-    }
-    if from.iter().any(|path| path == into) {
-        return bad("A page cannot be merged into itself".to_owned());
-    }
-    let mut seen = HashSet::new();
-    match from.iter().find(|path| !seen.insert(path.as_str())) {
-        Some(twice) => bad(format!("{twice} is named twice")),
-        None => Ok(()),
-    }
 }

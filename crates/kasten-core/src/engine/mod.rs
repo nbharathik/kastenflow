@@ -34,6 +34,7 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod block_names;
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -103,6 +104,7 @@ mod references;
 mod rename_note;
 mod replace;
 mod rescan;
+mod move_blocks;
 mod reshape;
 mod reshape_agent;
 mod restore;
@@ -184,6 +186,9 @@ pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use batch_person::PersonBatch;
+pub use move_blocks::{MoveTo, MoveWhat, MovedBlocks};
+pub use reshape::Merged;
+pub use block_names::NamedBlock;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
