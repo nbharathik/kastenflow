@@ -45,6 +45,7 @@ import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
+import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
@@ -83,6 +84,8 @@ const ResearchOverlays = lazy(() => import("../features/references/ResearchOverl
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
+// "Tidy this project" and the look at an agent's plan, with its two trees.
+const OrganiseDialog = lazy(() => import("../features/organise/OrganiseDialog"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
@@ -150,6 +153,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
+  const organising = useOrganise((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
@@ -335,6 +339,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {publishing && (
         <Suspense fallback={null}>
           <PublishDialog />
+        </Suspense>
+      )}
+      {organising && (
+        <Suspense fallback={null}>
+          <OrganiseDialog />
         </Suspense>
       )}
       {trashing && (
