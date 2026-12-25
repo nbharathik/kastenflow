@@ -1,12 +1,21 @@
 // The cases the desktop app and its core are held to as well: what day a stamp
 // names, how days are counted and stamps put in order, in each zone they name.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import cases from "../../../../fixtures/days/days.json";
 import { addDays, dayOf, daysBetween, dayOfStamp, momentOf, msToMidnight } from "./dates";
 import { readNote } from "./note";
 import { Vault } from "./vault";
+
+type Zone = "UTC" | "Pacific/Kiritimati" | "America/Los_Angeles";
+interface Cases {
+  stamps: { stamp: string; day?: Partial<Record<Zone, string>> | null; why: string }[];
+  steps: { from: string; days: number; to: string; why: string }[];
+  moments: string[];
+}
+const cases = JSON.parse(readFileSync(join(import.meta.dirname, "../../../../fixtures/days/days.json"), "utf8")) as Cases;
 
 const own = process.env.TZ;
 afterEach(() => {
