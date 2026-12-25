@@ -8,7 +8,7 @@ import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile, TrashedAssets } from "./asset-types";
 import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
@@ -18,10 +18,12 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriHidden } from "./hidden-tauri";
 import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriMoves } from "./moves-tauri";
 import { tauriPlans } from "./plans-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
@@ -95,6 +97,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultEvents,
+  ProjectBack,
   VaultRestore,
   SavedAiAction,
   VaultGraph,
@@ -163,6 +166,8 @@ export function tauriVault(label: string): VaultClient {
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
     nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
     namedVersions: (path) => invoke<CommitInfo[]>("named_versions", { path }),
+    projectBack: (project, until) => invoke<ProjectBack>("project_back", { project, until }),
+    restoreProjectTo: (project, until) => invoke<VaultRestore>("restore_project_to", { project, until }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -195,6 +200,8 @@ export function tauriVault(label: string): VaultClient {
     },
     assetUsage: (path) => invoke<AssetUsage>("asset_usage", { path }),
     assetsUsage: () => invoke<Record<string, AssetUsage>>("assets_usage"),
+    trashAssets: (paths) => invoke<TrashedAssets>("trash_assets", { paths }),
+    restoreAssets: (trashed) => invoke<string[]>("restore_assets", { trashed }),
     importSource: (name, bytes) => invoke<string>("import_source", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
     readSource: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_source", { path })),
     sources: () => invoke<SourceInfo[]>("list_sources"),
@@ -215,6 +222,7 @@ export function tauriVault(label: string): VaultClient {
     updateProps: (path, props) => invoke<NoteFile>("update_props", { path, props }),
     setTags: (path, add, remove) => invoke<NoteFile>("set_tags", { path, add, remove }),
     replaceSection: (path, heading, markdown) => invoke<NoteFile>("replace_section", { path, heading, markdown }),
+    nameBlock: (path, base, line) => invoke<{ name: string; note: NoteFile }>("name_block", { path, base, line }),
     append: (path, markdown, heading) => invoke<NoteFile>("append_note", { path, markdown, heading: heading ?? null }),
     boards: () => invoke<BoardInfo[]>("list_boards"),
     board: (path) => invoke<BoardView>("read_board", { path }),
@@ -277,6 +285,7 @@ export function tauriVault(label: string): VaultClient {
     replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
+    trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
@@ -294,11 +303,13 @@ export function tauriVault(label: string): VaultClient {
     ...tauriDesk,
     ...tauriSearch,
     ...tauriAgentModes,
+    ...tauriHidden,
     ...tauriAgentsNow,
     ...tauriBatch,
     ...tauriPlans,
     ...tauriTagChanges,
     ...tauriJournals,
+    ...tauriMoves,
     ...tauriRevisions,
     watch: watchVault,
   };

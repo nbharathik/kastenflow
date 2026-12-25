@@ -11,7 +11,7 @@ use crate::board::BoardChange;
 use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
-use crate::pages::PageStep;
+use crate::pages::{BlockRef, PageStep};
 use crate::plan::Plan;
 use crate::standing::StandingInput;
 
@@ -596,11 +596,14 @@ pub enum AgentOp {
         done: bool,
         base: String,
     },
-    /// A comment on a page, signed by the agent.
+    /// A comment on a page, signed by the agent. With `reply_to`, the id of
+    /// a comment there, it is an answer to that one and stands where it does.
     AddComment {
         path: String,
         anchor: Anchor,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_to: Option<String>,
     },
     /// A comment resolved, or opened again.
     ResolveComment {
@@ -689,6 +692,14 @@ pub enum AgentOp {
         headings: Vec<String>,
         #[serde(default)]
         level: Option<u8>,
+        /// Instead of sections: these neighbouring blocks become one page
+        /// called `title`, or go to the end of the page `into`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        blocks: Vec<BlockRef>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
     },
     /// A plan for a whole project (the `plan` module). It is always kept for
     /// the person, in every mode: they tick what they want, and only that is

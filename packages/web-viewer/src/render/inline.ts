@@ -164,7 +164,7 @@ export function inline(nodes: readonly Md[], page: Reading, linked = false, dept
     const found = pictureOf(src, page.ask);
     const alt = node.alt ?? "";
     // Elsewhere a picture of another site is a link to it, which a link cannot hold.
-    if (linked && found.from !== "vault") return push(out, { type: "text", text: alt || title || (found.from === "web" ? siteOf(found.href) : src) });
+    if (linked && found.from === "web") return push(out, { type: "text", text: alt || title || siteOf(found.href) });
     out.push({ type: "picture", picture: found, alt: alt || (found.from === "nowhere" ? src : ""), ...(title ? { title } : {}) });
   }
 

@@ -231,7 +231,7 @@ describe("the menu on a deck", () => {
   it("opens on a right-click with all that can be done with it", async () => {
     await open();
     const menu = await menuOf("Lecture");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/(?:Enter|Ctrl\+click|P|R|Del)$/, ""))).toEqual(["Open", "Open in new tab", "Open beside", "Start deck notes", "Present", "Rehearse", "Export", "Add to Favourites", "Rename", "Duplicate", "Set the day of the talk…", "Publish to the web…", "Move to project", "Move to Trash"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/(?:Enter|Ctrl\+click|P|R|Del)$/, ""))).toEqual(["Open", "Open in new tab", "Open beside", "Start deck notes", "Present", "Rehearse", "Export", "Add to Favourites", "Rename", "Duplicate", "Set the day of the talk…", "Publish to the web…", "Hide from AI", "Move to project", "Move to Trash"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: /^Open Enter|^Open$|^OpenEnter/ }));
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
   });

@@ -60,7 +60,9 @@ impl KastenServer {
                 withdrawn.store(true, Ordering::SeqCst);
             })
         };
-        let worked = tokio::task::spawn_blocking(move || work(&kasten, Some(&withdrawn))).await;
+        // With the eyes of an AI, as every other tool (`server.rs`, `run`).
+        let seeing = move || kasten.for_ai(|_| work(&kasten, Some(&withdrawn)));
+        let worked = tokio::task::spawn_blocking(seeing).await;
         watch.abort();
         match worked {
             Ok(Ok(called)) => {

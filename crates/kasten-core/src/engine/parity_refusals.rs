@@ -85,6 +85,9 @@ impl Kasten {
                 a_note(path, "set_note_meta changes a page's header")?;
                 match key.as_str() {
                     "locked" => Err(bad("A page is locked and unlocked by a person only")),
+                    crate::veil::KEY => Err(bad(
+                        "A page is hidden from AI, and shown again, by a person only",
+                    )),
                     "title" => Err(bad("rename_note changes a title")),
                     // A smart page runs code; smart_create is the one way in for
                     // an agent (it makes the folder with the page), so that the
@@ -139,8 +142,20 @@ impl Kasten {
                 )
                 .map(|_| ())
             }
-            AgentOp::AddComment { path, anchor, text } => {
+            AgentOp::AddComment {
+                path,
+                anchor,
+                text,
+                reply_to,
+            } => {
                 a_note(path, "comments go on notes")?;
+                if let Some(to) = reply_to
+                    && !self.comments(path)?.iter().any(|c| c.id == *to)
+                {
+                    return Err(bad(format!(
+                        "No comment {to} on this page: list_comments gives their ids"
+                    )));
+                }
                 NewComment {
                     anchor: anchor.clone(),
                     text: text.clone(),

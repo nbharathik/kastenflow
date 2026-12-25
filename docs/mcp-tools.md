@@ -21,6 +21,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [Working with an outside AI](#working-with-an-outside-ai)
 - [When the app has to be open](#when-the-app-has-to-be-open)
 - [What an AI can read of your selection](#what-an-ai-can-read-of-your-selection)
+- [What is hidden from AI](#what-is-hidden-from-ai)
 - [Look and read](#look-and-read)
 - [Write notes](#write-notes)
 - [Edit a page by its blocks](#edit-a-page-by-its-blocks)
@@ -88,6 +89,8 @@ through these tools and never by editing your files on its own. What to expect:
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
   to it, and nothing is ever deleted for good. See [Agent modes](agents.md).
+- **What you hide from AI is not there for it.** No tool, resource or error names a hidden
+  page, project or deck. See [What is hidden from AI](#what-is-hidden-from-ai).
 - **It turns nothing on.** Plugins are yours to switch. The tools of a plugin that is off
   are not offered. For smart pages it can only ask, and nothing turns on until you accept.
 - **It runs no program.** KastenFlow never runs Python, TeX or any program because an AI
@@ -156,6 +159,21 @@ have selected in the app right now.
 - A program of your own that can write to your vault's folder could ask for the selection the
   same way; it is as private as the vault's folder on your computer.
 
+## What is hidden from AI
+
+A person can hide a page, a project, a deck, a whiteboard, a diagram or a folder from AI.
+Every tool and resource goes through one check, so the same holds for all of them:
+
+- **Looking for it** gives what looking for something that does not exist gives. It is left
+  out of searches, lists, backlinks, tasks, history, diffs, digests and exports.
+- **A link to it** in a page you may read shows as `[[hidden page 3]]`. Leave it as it is
+  when you write the page back: the person's own link is put back in its place. A number
+  that is not known any more (the server was started again) is refused, so read the page again.
+- **A change to it** is refused in every mode. So is a change that would take it along:
+  moving or trashing the page it is inside, renaming a tag it has, or undoing a session
+  that changed it.
+- **No tool shows it again.** `hidden_from_ai` is a person's to set.
+
 ## Look and read
 
 | Tool | Changes? | What it does |
@@ -173,7 +191,7 @@ have selected in the app right now.
 | `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, the newest line under **Updates** on its page (`standing`), next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
-| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
+| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. An answer has `replyTo`, the id of its comment, and is as open as that comment is. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
 | `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
@@ -221,7 +239,7 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
-| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
+| `split_page` | yes | Makes sub-pages of a page's sections, or moves named blocks to a new page or to the end of another. A link stays in their place; links, comments, footnotes and link definitions go along. |
 | `project_outline` | no | A whole project in one call: its state, how it stands, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
 | `organise_project` | yes | Puts a whole project in order by one plan: merge, move, rename, nest, tag, split, link and more. It always waits, and you tick what you want. Without changes it says what simple rules found. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
@@ -241,8 +259,8 @@ name the project: it reads the project and proposes the plan.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `add_comment` | yes | Adds a comment to a page, signed by the agent. |
-| `resolve_comment` | yes | Resolves a comment, or opens it again. Comments are never deleted. |
+| `add_comment` | yes | Adds a comment to a page, signed by the agent. With `reply_to`, the id of a comment from `list_comments`, it answers that one. |
+| `resolve_comment` | yes | Resolves a comment with its answers, or opens it again. Comments are never deleted. |
 | `create_collection` | yes | Saves a search under a name. |
 | `update_collection` | yes | Changes the settings of a saved search; other lines of its file stay as they are. |
 | `add_reference` | yes | Adds a reference to the bibliography; waits for review unless you let agents work on their own. |

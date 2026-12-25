@@ -57,6 +57,9 @@ ai:
     until: 2026-12-01T18:00:00Z   # optional; autonomous ends then and agents are balanced again
     projects:
       thesis: {mode: review}  # a project folder's own mode
+    hidden:                   # hidden from AI; a page keeps this in its own frontmatter
+      library/salary.deck: true
+      journal: true           # a folder, with everything in it
   ```
 
   Only a person changes it. An `until` in the past never loosens a mode: a mode of `review` stays.
@@ -67,6 +70,7 @@ ai:
     get_latest: auto          # auto (default), ask or manual
     fetch_interval: 15        # minutes between looks at the backup; 0 turns looking off
     keep_files: 7             # backup files kept in a folder, 3 to 60
+    plain_zip: false          # also a ZIP of the plain files beside each backup file
   ```
 - Missing keys take their defaults. Unknown keys are ignored when read and are kept, with comments and their order, when KastenFlow saves the file. Settings of the chat panel (how many chats the list keeps, how many may work at once) are not in this file: they belong to each computer.
 
@@ -162,6 +166,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `language` | The language the page is written in, by its code (`da`, `pt-BR`), when a person picked one: a screen reader and a spelling check go by it, also on published pages. Another value is kept and ignored. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
+| `hidden_from_ai` | `true` hides the page and its sub-pages from every AI; on a project's `_project.md`, everything in the project. `false` shows one page inside something hidden. The nearest choice wins: the page's own, then the pages it is inside, then the folders, from the innermost out. A value that is not plainly a no hides. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
 
 Any other key, and any Markdown KastenFlow does not draw itself, is kept byte for byte on every save.
@@ -173,6 +178,8 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[[Title]]`, `[[Title#Heading]]`, `[[Title\|alias]]` | A link to another note. Alone on its line, it shows as a page block. |
 | `[[projects/trip/pages/plan\|Plan]]` | A link to a note by its path (without `.md`), written when other notes share its title. A title several notes share goes to the one in the linking note's project first. |
 | `![[Title]]` | The note, shown in place |
+| `Some words ^k3x9ab` | A block's name: `^`, then letters, digits and hyphens, after a space at the end of a paragraph, a list item or a heading. After a table, a code block, a quote or a whole list it stands alone on a line, with an empty line before it. The page does not show it |
+| `[[Title#^k3x9ab]]`, `![[Title#^k3x9ab]]` | A link to the block of that name, and that block shown in place |
 | `![[boards/plan.canvas]]`, `![[tags/paper.yaml#Pipeline]]` | A whiteboard, or a tag's database view, inside the page |
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
@@ -772,7 +779,7 @@ A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.h
 
 **Comments and web highlights** are small companion files that sit beside their page and go with it:
 
-- `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
+- `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. An answer is an entry like any other, with the anchor of the comment it answers and `replyTo`, that comment's id; whether it is resolved goes by that comment, and one whose comment is not in the file is a comment of its own. When its author corrected a comment, `text` is the new words and `edited` the time; history keeps the old ones. Versions before 1.2.6 keep both keys and show an answer as a comment of its own. There is no delete; a comment is resolved.
 - `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
 - **Marked on two computers**: highlights and comments, in PDFs and in pages, are joined one by one by `id`. The new ones of both are there, and one that was removed stays removed unless the other computer changed it meanwhile. A passage with a `group` stays or goes as one. A comment both reworded has both wordings, one below the other.

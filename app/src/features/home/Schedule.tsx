@@ -15,7 +15,7 @@ import { addDays } from "../../lib/dates";
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
-import { rowKeys, useTaskList } from "../dashboard/task-rows";
+import { listedDone, rowKeys, useTaskList, type ListedTask } from "../dashboard/task-rows";
 import { TodoRow } from "../dashboard/TodoList";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
@@ -33,22 +33,24 @@ import { buildToday, couldDo, EVENING, GROUP_LIMIT, inWords, lateBefore, namesOf
 
 export { dueOn } from "./today-model";
 
+const NO_ROWS: readonly ListedTask[] = [];
+
 export function Schedule() {
   const today = useToday();
   const now = useClock(minutesSinceMidnight);
   const { events, failed, retry } = useExternalFeed(today, today, canSubscribe());
   const calendars = useFeeds((s) => s.list);
   const parts = useMemo(() => partsByDay(events, today, today).get(today) ?? [], [events, today]);
-  const rows = useTaskList();
-  const keys = useMemo(() => rowKeys(rows), [rows]);
+  const all = useTaskList();
+  const tomorrow = addDays(today, 1);
+  // Only what has a day up to tomorrow is looked at again: a vault may hold tens of thousands of to-dos.
+  const rows = useMemo(() => all && all.filter((row) => row.due !== null && row.due <= tomorrow && !listedDone(row)), [all, tomorrow]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
   const notes = useWorkspace((s) => s.notes);
   const entries = useMemo(() => entriesOf(rows ?? [], notes), [rows, notes]);
   const before = useMemo(() => lateBefore(entries, today), [entries, today]);
   const pages = useMemo(() => pagesOn(entries, today), [entries, today]);
-  const tomorrow = addDays(today, 1);
   const evening = now >= EVENING;
-  const ideas = useMemo(() => couldDo(rows, today), [rows, today]);
   const next = useMemo(() => (evening ? dueOn(rows, tomorrow).slice(0, 3) : []), [evening, rows, tomorrow]);
   const [earlierOpen, setEarlierOpen] = usePlaceState("earlier", false);
   const [meetingsOpen, setMeetingsOpen] = usePlaceState("meetings", false);
@@ -58,7 +60,7 @@ export function Schedule() {
   const meetingRows = (list: readonly Meeting[], past = false) =>
     list.map((m) => {
       const here = m.start <= now && m.end > now && m.end !== m.start;
-      const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
+      const caption = here ? "Now" : day.next?.meeting === m ? `Next up, ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
   const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage where="project" timed />;
@@ -68,6 +70,8 @@ export function Schedule() {
   const dueNow = day.due.slice(0, GROUP_LIMIT);
   const dueRest = day.due.slice(GROUP_LIMIT);
   const empty = day.allDay.length + day.earlier.length + day.upcoming.length + day.due.length + pages.length === 0;
+  const ideas = useMemo(() => (empty && !evening ? couldDo(all, today) : NO_ROWS), [empty, evening, all, today]);
+  const keys = useMemo(() => rowKeys([...(rows ?? []), ...ideas.filter((row) => !rows?.includes(row))]), [rows, ideas]);
   const over = day.allDay.length + day.upcoming.length + day.due.length + pages.length === 0;
   const shown = (calendars ?? []).filter((c) => c.shown);
   // One that could not be read is named: its events may be missing below.

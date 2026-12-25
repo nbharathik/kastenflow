@@ -33,6 +33,8 @@ export interface PaneCrumb {
   count?: number | string;
   /** The list of what is beside it, opened by the arrow after its name, ↓ on it or, for where you are, a press. */
   siblings?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
+  /** A quiet mark after the name, such as "Hidden from AI". */
+  mark?: ReactNode;
   /** Where you are is already named in sight, by the page's own title: its name waits, and takes no room from the way there. */
   away?: boolean;
 }
@@ -100,7 +102,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   // What matters most is first, and goes last; a quiet one is in "more" anyway.
   const actions = useMemo(() => [...given.filter((a) => !a.quiet), ...given.filter((a) => a.quiet)], [given]);
   // Widths by what is drawn: a renamed page or another action is measured again, a resize is not.
-  const wording = `${crumbs.map((c) => `${c.id} ${c.label} ${c.count ?? ""}`).join("|")}#${actions.map((a) => `${a.id} ${a.text ? a.label : ""}`).join("|")}`;
+  const wording = `${crumbs.map((c) => `${c.id} ${c.label} ${c.count ?? ""} ${c.mark ? 1 : 0}`).join("|")}#${actions.map((a) => `${a.id} ${a.text ? a.label : ""}`).join("|")}`;
   const [measured, setMeasured] = useState<{ wording: string; crumbs: number[]; actions: number[] } | null>(null);
   const [room, setRoom] = useState<{ path: number; ends: number } | null>(null);
   const measuring = measured?.wording !== wording;
@@ -257,6 +259,7 @@ function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nex
       {crumb.icon}
       <span className="ui-panebar-name">{crumb.label}</span>
       {crumb.count !== undefined && <span className="ui-panebar-count">{typeof crumb.count === "number" ? crumb.count.toLocaleString() : crumb.count}</span>}
+      {crumb.mark}
     </>
   );
   const here = last ? ("page" as const) : undefined;

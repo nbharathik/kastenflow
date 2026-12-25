@@ -16,8 +16,10 @@ import type { BUNDLE_RULES } from "../../lib/vault/bundle-types";
 import type { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import type { HEALTH_RULES } from "../../lib/vault/health-types";
+import { HIDDEN_RULES } from "../../lib/vault/hidden-types";
 import type { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import type { PLAN_RULES } from "../../lib/vault/plan-types";
+import { MOVE_RULES } from "../../lib/vault/move-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import type { DESK_RULES } from "../../lib/vault/desk-types";
 import type { REFERENCE_RULES } from "../../lib/vault/reference-types";
@@ -55,12 +57,12 @@ type Passed =
   | "diagramPreview" | "diagramDraftSvg" | "createDiagram" | "importDiagram" | "saveDiagram" | "saveDiagramPreview" | "renameDiagram" | "moveDiagram"
   | "duplicateDiagram" | "restoreDiagram" | "animations" | "animation" | "createAnimation" | "editAnimation" | "trashAnimation" | "restoreAnimation"
   | "animationKnown" | "allowAnimation" | "animationsToDraw" | "proposals" | "acceptProposal" | "acceptProposalHunks" | "settleProposalPart"
-  | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "commitChanges" | "watch" | "importSource"
-  | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage"
+  | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "trustedSessions" | "commitChanges" | "watch" | "importSource"
+  | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage" | "trashAssets" | "restoreAssets"
   | "saveDownload" | "readSource" | "sources" | "highlights" | "allHighlights" | "addHighlight" | "editHighlight" | "removeHighlight"
   | "highlightCard" | "addHighlights" | "putBackHighlights" | "rereadHighlights" | "renameSource" | "trashSource" | "restoreSource" | "sourceNotes"
   | "fetchSource" | "planImport" | "importNotes" | "cancelImport" | "onImportProgress" | "undoCommit" | "findUnder" | "replaceUnder" | "findWithin"
-  | "replaceWithin" | "graph"
+  | "replaceWithin" | "graph" | "projectBack" | "restoreProjectTo"
   | AllPass<typeof AGENT_MODE_RULES>
   | AllPass<typeof AGENTS_NOW_RULES>
   | AllPass<typeof AUTOMATION_RULES>
@@ -106,6 +108,7 @@ const RULES = {
   setTags: "make",
   replaceSection: "make",
   append: "make",
+  nameBlock: "make",
   addToBoard: "own",
   boardsWith: none,
   agentMarks: none,
@@ -114,6 +117,8 @@ const RULES = {
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
   ...ANNOTATION_RULES,
+  ...HIDDEN_RULES,
+  ...MOVE_RULES,
 } satisfies Partial<Record<Passed, "pass">> & Record<Exclude<MethodName, Passed>, Rule>;
 
 type Own = { [K in keyof typeof RULES]: (typeof RULES)[K] extends "own" ? K : never }[keyof typeof RULES];
@@ -216,6 +221,8 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       }
       return client.trash(await real(path));
     },
+    moveBlocks: async (path, base, lines, to) => client.moveBlocks(await real(path), base, lines, "path" in to ? { path: await real(to.path) } : to),
+    mergeNotes: async (into, from) => client.mergeNotes(await real(into), await Promise.all(from.map(real))),
     mentions: async (title, path) => (untouched(path) ? [] : client.mentions(title, nowAt(path))),
     version: async (rev, path) => (untouched(path) ? null : client.version(rev, await real(path))),
     addToBoard: async (board, notes, ...rest) => client.addToBoard(board, await Promise.all(notes.map(real)), ...rest),

@@ -93,7 +93,7 @@ export function AskBlock({ host, current, page, onTake, onClose }: Props) {
       const written = await useChat
         .getState()
         .ensure()
-        .write({ id, provider: pick.provider, model: pick.model, action: "block", instruction: request.wish, title: page.title, selection: request.selection, before: page.before, after: page.after }, onText);
+        .write({ id, provider: pick.provider, model: pick.model, action: "block", instruction: request.wish, title: page.title, from: [host.pagePath ?? ""], selection: request.selection, before: page.before, after: page.after }, onText);
       if (mine === asks.current && written.text.trim()) {
         const got = outcomeOf(written.text, written.stopped);
         setOutcome(got);

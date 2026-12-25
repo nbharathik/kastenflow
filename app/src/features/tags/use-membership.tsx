@@ -8,6 +8,8 @@ import { createContext, useCallback, useEffect, useMemo, useState } from "react"
 
 import type { NoteMeta, TagSchema, TagView } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
+import { landInTag } from "./drop-land";
+import type { DropSpot } from "./drop-place";
 import { describe, fieldOf, fieldsOf } from "./filter/conditions";
 import { passes } from "./match";
 import { addPagesToTag, hiddenBy } from "./membership";
@@ -19,7 +21,7 @@ export const MadeContext = createContext<(path: string) => void>(NOT_KEPT);
 
 export interface Membership {
   /** Adds the tag to these pages (a drop's, or the picker's). */
-  add(paths: string[]): void;
+  add(paths: string[], spot?: DropSpot): void;
   picking: boolean;
   setPicking(open: boolean): void;
   /** The pages shown although the view's filters hide them. */
@@ -45,8 +47,9 @@ export function useTagMembership(tag: string, view: TagView, schema: TagSchema |
     [tag, view, schema, folder],
   );
   const add = useCallback(
-    (paths: string[]) => {
-      void addPagesToTag(paths, { tag, view, schema, folder, reveal: (hidden) => setRevealed((was) => [...new Set([...was, ...hidden])]) });
+    (paths: string[], spot?: DropSpot) => {
+      const destination = { tag, view, schema, folder, reveal: (hidden: readonly string[]) => setRevealed((was) => [...new Set([...was, ...hidden])]) };
+      void (spot ? landInTag(paths, spot, destination) : addPagesToTag(paths, destination));
     },
     [tag, view, schema, folder],
   );

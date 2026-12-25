@@ -10,7 +10,9 @@ import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { hiddenItem } from "../features/hidden-from-ai/switch";
 import { organiseItems } from "../features/organise/menu";
+import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
@@ -72,9 +74,13 @@ export const PALETTE_IDS: Record<string, string> = {
   "Published on the web…": "publish",
   Duplicate: "duplicate",
   "Move to…": "move",
+  "Merge into…": "merge-page",
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
+  "Hide from AI": "hide-from-ai",
+  "Show to AI": "hide-from-ai",
+  "Show to AI anyway": "hide-from-ai",
   "Show Markdown file": "markdown",
   "Hide Markdown file": "markdown",
   // The sections layout keeps its old command id, so keys a person set for it still work.
@@ -99,6 +105,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Turn sections into a deck": "sections-deck",
   "Make a talk from pages…": "project-talk",
   "Copy as Markdown": "copy-markdown",
+  "Export…": "export-page",
   "Print or save as PDF": "print",
   "Show in folder": "reveal-page",
   "Template for new pages…": "project-template",
@@ -142,6 +149,9 @@ function smartRows(note: NoteMeta, smartPage: boolean, available: boolean): Menu
 export function foldSections(folded: boolean, note: NoteMeta): void {
   if (foldAllSections(folded, note.id || note.path) === 0) useWorkspace.getState().toast("This page has no sections yet: a line of --- starts one.");
 }
+
+/** Asks which page `note` goes into, and merges it (loaded when used). */
+export const mergePage = (note: NoteMeta): Promise<unknown> => import("../features/workspace/page/merge-pages").then((m) => m.mergePages([note.path]));
 
 /** Opens the page's mind map, making it only when it has none. */
 export async function mapPage(note: NoteMeta): Promise<void> {
@@ -219,7 +229,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     // Plugins (Send to LaTeX, ...) add their rows here when they are on.
     ...pageMenuItems(),
     { label: "Copy as Markdown", icon: icon("copy"), onSelect: () => void copyAsMarkdown(note) },
-    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => window.print() },
+    { label: "Export…", icon: icon("upload"), onSelect: () => askToExportPage(note.path) },
+    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => askToExportPage(note.path, "pdf") },
     ...(smartPage && smartOn ? [{ label: "Export as HTML file", icon: icon("download"), onSelect: () => void smartFlows().then((m) => m.exportSmartHtml(note.path, note.title)) }] : []),
     ...(inTauri() ? [{ label: "Show in folder", icon: icon("folder"), onSelect: () => void showInFolder(note.path) }] : []),
   ];
@@ -229,10 +240,13 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
       ? [
           { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
           { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
+          // A smart page is its code: another page's text has no place in it, nor it in another page.
+          ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
+    hiddenItem(note.path, titleOf(note)),
   ];
 
   const opens: MenuEntry[] = [

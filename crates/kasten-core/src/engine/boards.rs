@@ -127,9 +127,11 @@ impl Kasten {
                         let name = path.rsplit('/').next().unwrap_or(&path);
                         name.trim_end_matches(".canvas").to_owned()
                     });
+                let mut paths = vec![trashed.to_owned(), path.clone()];
+                paths.extend(self.hidden_goes_along(trashed, &path)?);
                 Ok(Change {
                     message: format!("restore: {title}"),
-                    paths: vec![trashed.to_owned(), path.clone()],
+                    paths,
                     value: path,
                 })
             },

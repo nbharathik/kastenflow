@@ -37,7 +37,7 @@ fn row(meta: &NoteMeta, excerpts: bool) -> Value {
 fn search_slides(k: &Kasten, args: SearchArgs) -> Result<Value> {
     let ask = SlideQuery {
         query: args.query,
-        project: args.project.filter(|p| !p.trim().is_empty()),
+        project: project_folder(k, args.project)?.filter(|p| !p.trim().is_empty()),
         limit: Some(args.limit.unwrap_or(10).clamp(1, 100)),
         ..SlideQuery::default()
     };

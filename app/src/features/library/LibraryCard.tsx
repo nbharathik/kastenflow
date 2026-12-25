@@ -3,6 +3,7 @@ import { memo } from "react";
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { useListState } from "../../ui/useListKeys";
@@ -74,6 +75,7 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
             <AgentStar />
           </span>
         )}
+        <HiddenMark path={row.path} className="mt-1" />
       </div>
 
       {text && (

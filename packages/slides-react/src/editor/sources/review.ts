@@ -216,6 +216,13 @@ export async function reviewSources(session: EditorSession, { pictures = true }:
 /** The rows ticked at first: what replaces nothing a person wrote. */
 export const offered = (rows: readonly ReviewRow[]): Set<string> => new Set(rows.filter((row) => row.state === "update" || row.state === "new").map((row) => row.key));
 
+/** Whether an update would show nothing new: what changed on the page is not on the slide, such as words that were left for the speaker. */
+export function saysTheSame(row: ReviewRow, now: Slide | null): boolean {
+  if (row.element === null || !now || !row.made) return false;
+  const [before, after] = [now, row.made].map((slide) => findElement(slide.elements, row.element!));
+  return Boolean(before && after) && pageMadeOf(before!) === pageMadeOf(after!);
+}
+
 /** Whether leaving a row unticked is an answer that is remembered: the slide stays as it is until the page changes again. */
 export const staysWhenLeft = (row: ReviewRow): boolean => row.state === "edited" || row.state === "gone";
 

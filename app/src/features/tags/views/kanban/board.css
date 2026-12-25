@@ -51,6 +51,12 @@
     opacity: 0.5;
   }
 
+  /* A page dragged in from elsewhere lands in this column. */
+  .kasten-kanban-col[data-drop="into"] {
+    border-radius: var(--radius-lg);
+    background: var(--color-soft);
+  }
+
   .kasten-kanban-head {
     display: flex;
     height: 32px;
@@ -157,6 +163,24 @@
   .kasten-kanban-out:hover {
     background: var(--color-hover);
     color: var(--color-ink);
+  }
+
+  /* "New column", where the next one will stand, and its field. */
+  .kasten-kanban-more {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kasten-kanban-name-new {
+    display: flex;
+    height: 32px;
+    flex: 0 0 264px;
+    align-items: center;
+    padding: 0 var(--space-2);
+    font-size: var(--text-13);
+  }
+  .kasten-kanban-name-new .kasten-newline-field {
+    font-size: inherit;
   }
 
   @media (forced-colors: active) {

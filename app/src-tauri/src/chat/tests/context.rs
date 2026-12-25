@@ -60,6 +60,7 @@ fn chips_reach_the_model_before_the_text() {
         writes: crate::chat::WriteMode::Direct,
         attachments: vec![],
         blocks: Default::default(),
+        from: vec![],
     };
     let (_, work) = threads::send(
         &chats,

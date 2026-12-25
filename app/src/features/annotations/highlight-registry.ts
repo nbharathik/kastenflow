@@ -42,16 +42,16 @@ export function registerHighlighter(entry: Highlighter): () => void {
   };
 }
 
-/** The pages on screen: the focused one's first, then the focused pane's. */
-function inFront(): Highlighter[] {
-  const live = [...open].filter((h) => h.dom.isConnected && isShown(h.dom));
-  const rank = (h: Highlighter) => (h.dom.contains(document.activeElement) ? 0 : h.dom.closest(".kasten-pane.is-focused") ? 1 : 2);
+/** Those of `pages` on screen: the focused one's first, then the focused pane's. */
+export function inFront<Page extends { dom: HTMLElement }>(pages: Iterable<Page>): Page[] {
+  const live = [...pages].filter((h) => h.dom.isConnected && isShown(h.dom));
+  const rank = (h: Page) => (h.dom.contains(document.activeElement) ? 0 : h.dom.closest(".kasten-pane.is-focused") ? 1 : 2);
   return live.sort((a, b) => rank(a) - rank(b));
 }
 
 /** Highlights the words selected in the page kept from the web that is in front. Says why when it cannot. */
 export async function highlightSelection(): Promise<boolean> {
-  const pages = inFront();
+  const pages = inFront(open);
   for (const page of pages) if (await page.highlight()) return true;
   useWorkspace.getState().toast(pages.length === 0 ? "Highlights go on pages kept from the web: open one and select some words" : "Select some words in the page first");
   return false;
@@ -59,7 +59,7 @@ export async function highlightSelection(): Promise<boolean> {
 
 /** Opens the popup of the highlight the caret is in. Says why when it cannot. */
 export function openHighlightHere(): boolean {
-  for (const page of inFront()) {
+  for (const page of inFront(open)) {
     const id = page.atCaret();
     if (!id) continue;
     page.open(id);

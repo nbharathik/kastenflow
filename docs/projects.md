@@ -26,7 +26,7 @@ project's page and can write.
 An empty project offers two ways to begin, and both go away once you write:
 
 - **Start from** adds a setup: a few pages, a whiteboard and sometimes a deck.
-  **Research**, **Writing** and **Presentation** come with the app, and your own setups
+  **Research**, **Paper**, **Talk**, **Course**, **Experiment** and **Trip** come with the app, and your own setups
   stand beside them. **More setups…** lists what each one makes before you choose.
 - The small pictures are layouts for the page itself: **Board + notes**,
   **Timeline + tasks** and **Sub-pages in two columns**. They put views of the project
@@ -166,14 +166,16 @@ the trash, under **More setups…**.
 
 ## Copy a project to another vault
 
-**Export project…** in a project's menu writes the project into a folder outside the vault,
-with the pictures and PDFs it uses and the works it cites. You see what goes in first. Its
-history, your chats and your settings are not part of it.
+**Export project…** in a project's menu opens the export window. Its choice **Folder**
+writes the project into a folder outside the vault, with the pictures and PDFs it uses and the
+works it cites. You see what goes in first. Its history, your chats and your settings are not part of it.
 
 To bring it in, choose **Import notes…** in `Ctrl+K` and then **KastenFlow**. Nothing in the
 vault is overwritten: the preview says what will be renamed or kept.
 
-To show a project to people without the app, see [Publish a page](publishing.md).
+To give a project to people without the app, the same window makes one PDF, one Word file, a folder
+of web pages or a folder of Markdown files of it ([What each export keeps](exports.md)). To put it
+on the web, see [Publish a page](publishing.md).
 
 ## Archive or trash a project
 

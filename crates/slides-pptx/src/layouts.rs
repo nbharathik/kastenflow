@@ -3,10 +3,13 @@
 //! in the same places and in the same type. The slot's text style is written
 //! into the placeholder, and the prompt is the slot's own.
 
-use slides_core::{Layout, ListKind, PlaceholderDef, PlaceholderKind, VAlign};
+use slides_core::{
+    Element, Layout, ListKind, PlaceholderDef, PlaceholderKind, VAlign, shows_field,
+};
 
 use crate::cx::Cx;
 use crate::elements::{Env, Ph, ph_of, write_all};
+use crate::master::draws_number;
 use crate::rels;
 use crate::text::metrics::DEFAULT_INSETS;
 use crate::units::{emu, length};
@@ -181,8 +184,14 @@ pub fn write(cx: &mut Cx, layout: &Layout) -> Vec<u8> {
     }
     x.open("p:spTree");
     write_tree_header(&mut x);
-    cx.ids.assign(&layout.elements);
-    write_all(&mut x, cx, &layout.elements, &Env::default());
+    let elements: Vec<Element> = layout
+        .elements
+        .iter()
+        .filter(|e| draws_number(cx) || !shows_field(e, "slideNumber"))
+        .cloned()
+        .collect();
+    cx.ids.assign(&elements);
+    write_all(&mut x, cx, &elements, &Env::default());
     for def in &layout.placeholders {
         if let Some(ph) = ph_of(layout, &def.role) {
             write_slot(&mut x, cx, &Slot::from_def(def, ph));

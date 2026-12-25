@@ -404,7 +404,12 @@ impl Kasten {
 
     /// Proposals waiting for review, oldest first.
     pub fn proposals(&self) -> Result<Vec<Proposal>> {
-        Proposal::pending(self.vault.root())
+        let mut found = Proposal::pending(self.vault.root())?;
+        // One that waits from before its page was hidden is the person's to decide, and no AI's to read.
+        if let Some(veil) = crate::veil::scope::veil().filter(|veil| !veil.is_empty()) {
+            found.retain(|each| !super::hidden::op_names_hidden(&veil, &each.op));
+        }
+        Ok(found)
     }
 
     /// Applies a proposal as its agent's change, approved by `by`. A plan for

@@ -5,6 +5,7 @@
 export { siteOf, vaultPath, webAddress } from "./address";
 export { escapeHtml, pageToHtml, type HtmlOptions } from "./html";
 export { plainText } from "./inline";
+export { pageLanguage } from "./language";
 export { NOWHERE, plainPage, readPage } from "./page";
 export type { Block, Callout, Color, FileKind, Footnote, Inline, Item, Page, Picture, Resolver, Target } from "./tree";
 export { wikiParts } from "./wikilink";

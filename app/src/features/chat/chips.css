@@ -35,6 +35,18 @@
   color: var(--notion-accent);
 }
 
+/* A chip that stays here: its page is hidden from AI. */
+.kasten-chat-chip[data-not-sent] .kasten-chat-chip-label {
+  color: var(--notion-text-3);
+  text-decoration: line-through;
+}
+
+.kasten-chat-chip-hidden {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
 /* While a connected client may read the selection: one quiet line under the chips. */
 .kasten-chat-shared {
   display: flex;
@@ -52,6 +64,10 @@
     border-radius: var(--radius-md);
     background: var(--notion-accent);
     content: "";
+  }
+
+  &[data-plain]::before {
+    content: none;
   }
 }
 

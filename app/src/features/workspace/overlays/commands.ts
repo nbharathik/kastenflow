@@ -46,8 +46,8 @@ import { showNotices } from "../notices";
 import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
+import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
 import { askNewStudio } from "../../studio/requests";
-import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
 import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
@@ -106,7 +106,7 @@ export const COMMANDS: Command[] = [
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "replace-many", label: "Replace in many pages…", words: "find replace all project vault", run: () => replaceInMany() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
-  { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
+  { id: "tags", label: "Go to Tags", words: "tag database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
   { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
   { id: "collections", label: "Go to Collections", words: "saved searches queries filters smart lists", run: () => workspace().go({ view: "collections" }) },
   { id: "new-tag", label: "New tag…", words: "create tag database table properties", run: () => newTag() },
@@ -150,7 +150,8 @@ export const COMMANDS: Command[] = [
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
   { id: "agents", label: "Go to Agents", words: "who is working now claude code codex terminal mcp connect pause turn off trust undo automations", run: () => workspace().go({ view: "agents" }) },
   { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
-  { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
+  { id: "export-page", label: "Export this page…", words: "pdf word docx html web page markdown save as download share send file", needs: "page", run: () => exportOpenPage() },
+  { id: "export-project", label: "Export a project…", words: "pdf word html markdown bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
   { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
   { id: "chat-add-selection", label: "Add selection to chat", words: "ai snippet quote context selected text keep ask", run: () => void import("../../chat/selection/add").then((m) => m.addSelectionToChat()) },
   { id: "chat-copy-answer", label: "Copy the last chat answer", words: "ai assistant reply copy clipboard response", run: () => void import("../../chat/keys").then((m) => m.copyShownAnswer()) },
@@ -182,7 +183,7 @@ export const COMMANDS: Command[] = [
   { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, 1)) },
   { id: "full-width", label: "Full width pages", words: "wide", run: () => switchWidth("full") },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => switchWidth("wide") },
-  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
+  { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => printOpenPage() },
   { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
   { id: "close-tab", label: "Close tab", run: closeTab },
@@ -202,8 +203,8 @@ export const COMMANDS: Command[] = [
   },
   { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage(pinPage) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: switchSidebarCards },
-  { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: toggleStack },
-  { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "stack", label: "Show or hide the side stack", words: "quick glance heptabase cards side panel beside", run: toggleStack },
+  { id: "stack-page", label: "Open this page in the side stack", words: "quick glance beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
   { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, why: "Every word was saved: none are kept here", run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
   { id: "letters", label: "Letters on everything that can be pressed", words: "keyboard hints vimium link hints press click without mouse accessibility", run: lettersAfterThis },
@@ -304,6 +305,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Alt+F10 (text selected)", "Go to the text's buttons"],
       ["Ctrl+Shift+H", "Highlight with the last colour"],
       ["[[ or @", "Link a page or a day"],
+      ["Alt+Enter", "Open the link at the cursor"],
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
@@ -327,6 +329,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
       ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
+      ["Ctrl+Alt+K", "Copy link to the block"],
       ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],

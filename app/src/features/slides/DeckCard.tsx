@@ -6,6 +6,7 @@ import type { DeckInfo } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Row, tipIfCut, useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { deckAiSource } from "./ai-status";
@@ -50,10 +51,11 @@ function useHasNotes({ path, title }: DeckInfo): boolean {
   return useMemo(() => findDeckNotes(path, title, notes) !== null, [path, title, notes]);
 }
 
-/** What stays in sight beside the name: that it is open, starred, has notes. */
-function Marks({ open, starred, notes }: { open: boolean; starred: boolean; notes: boolean }) {
+/** What stays in sight beside the name: that it is hidden from AI, open, starred, has notes. */
+function Marks({ path, open, starred, notes }: { path: string; open: boolean; starred: boolean; notes: boolean }) {
   return (
     <>
+      <HiddenMark path={path} />
       {notes && (
         <span role="img" aria-label="Has notes" className="shrink-0 text-muted">
           <Icon name="notebook" className="size-3.5" />
@@ -118,7 +120,7 @@ export const DeckCard = memo(function DeckCard({ info, project, open, given, nam
             <span className="sh-title" data-cuts="">
               {info.title}
             </span>
-            <Marks open={open} starred={starred} notes={notes} />
+            <Marks path={info.path} open={open} starred={starred} notes={notes} />
           </span>
         )}
         <span className="sh-line text-12 text-muted">
@@ -168,7 +170,7 @@ export const DeckRow = memo(function DeckRow({ info, project, open, given, namin
       ) : (
         <span className="sh-line">
           <span className="truncate">{info.title}</span>
-          <Marks open={open} starred={starred} notes={notes} />
+          <Marks path={info.path} open={open} starred={starred} notes={notes} />
         </span>
       )}
     </Row>

@@ -12,6 +12,7 @@ import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { Row, useRowState } from "../../../ui/Row";
 import { StatusButton, type Status } from "../../../ui/StatusMark";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import type { TaskKeys } from "../tasks/model";
@@ -143,6 +144,7 @@ export const HubRow = memo(function HubRow({ item, now, today, keys, columns, pi
               <Icon name="pin" className="size-3 rotate-45" />
             </span>
           )}
+          <HiddenMark path={s.path} iconClass="size-3" />
           {(worry === "At risk" || worry === "Stuck") && (
             <span className="kasten-prow-worry" data-state={worry}>
               {worry}

@@ -26,6 +26,28 @@ pub fn add_comment(
     state.run(|k| k.add_comment(&HUMAN, &page, &comment, Instant::now()))
 }
 
+/// Answers a comment.
+#[tauri::command(async)]
+pub fn reply_comment(
+    state: State<'_, OpenVault>,
+    page: String,
+    to: String,
+    text: String,
+) -> Result<Comment, String> {
+    state.run(|k| k.reply_comment(&HUMAN, &page, &to, &text, Instant::now()))
+}
+
+/// Corrects a comment the person wrote.
+#[tauri::command(async)]
+pub fn edit_comment(
+    state: State<'_, OpenVault>,
+    page: String,
+    id: String,
+    text: String,
+) -> Result<Comment, String> {
+    state.run(|k| k.edit_comment(&HUMAN, &page, &id, &text, Instant::now()))
+}
+
 /// Resolves a comment, or with `resolved` false opens it again.
 #[tauri::command(async)]
 pub fn resolve_comment(

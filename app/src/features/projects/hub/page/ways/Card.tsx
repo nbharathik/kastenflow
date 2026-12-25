@@ -9,6 +9,7 @@ import { lineIcon } from "../../../../../ui/glyph";
 import { Icon } from "../../../../../ui/Icon";
 import { IconOrEmoji } from "../../../../../ui/IconOrEmoji";
 import { StatusMark, type Status } from "../../../../../ui/StatusMark";
+import { HiddenMark } from "../../../../hidden-from-ai/HiddenMark";
 import { iconOf, readable, titleOf } from "../../../../workspace/names";
 import { howFrom, useWorkspace } from "../../../../workspace/store";
 import { noteAt } from "../../../../workspace/tree";
@@ -143,6 +144,7 @@ export const Card = memo(function Card({ item, today, now, keys, tab, pinned, pi
             <Icon name="pin" className="size-3 rotate-45" />
           </span>
         )}
+        <HiddenMark path={s.path} iconClass="size-3" />
         <button
           type="button"
           className="kasten-pcard-more"

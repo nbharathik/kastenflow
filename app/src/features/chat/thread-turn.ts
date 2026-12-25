@@ -4,12 +4,12 @@
 // rules are easy to test.
 
 import { pausedOf, planOf, queuedOf, retryOf, roundOf, usedOf } from "./thread-events";
-import { bare, newId, originOf, type Answer, type Part, type SentAttachment, type Thread, type UserMessage } from "./thread";
+import { bare, newId, originOf, type Answer, type Part, type SentAlong, type SentAttachment, type Thread, type UserMessage } from "./thread";
 import type { ChatEvent, ChatTurn, ToolResult } from "./types";
 
 /** A message sent: the question, and an answer waiting for its turn. `byDefault`: the model is the provider's own. */
-export function startTurn(thread: Thread, text: string, provider: string, model: string, attachments: SentAttachment[] = [], byDefault = false): Thread {
-  const question: UserMessage = { id: newId("m"), role: "user", text, context: thread.context.map(bare), ...(attachments.length ? { attachments } : {}) };
+export function startTurn(thread: Thread, text: string, provider: string, model: string, attachments: SentAttachment[] = [], from: readonly string[] = [], byDefault = false): Thread {
+  const question: UserMessage = { id: newId("m"), role: "user", text, context: thread.context.map(bare), ...(attachments.length ? { attachments } : {}), ...(from.length ? { from: [...from] } : {}) };
   const answer: Answer = { id: newId("m"), role: "assistant", turn: null, provider, model, parts: [], status: "streaming", error: null, pinned: null, startedAt: Date.now(), ...(byDefault ? { byDefault } : {}) };
   // The automatic selection was for this question: it is gone once sent. Kept snippets stay.
   const context = thread.context.some((c) => c.kind === "selection" && originOf(c) === "auto") ? thread.context.filter((c) => !(c.kind === "selection" && originOf(c) === "auto")) : thread.context;
@@ -26,6 +26,14 @@ export function continued(thread: Thread): Thread {
 
 /** A message sent while the model works: it waits for the next step, shown as pending. */
 export const queueMessage = (thread: Thread, text: string): Thread => (thread.queued?.includes(text) ? thread : { ...thread, queued: [...(thread.queued ?? []), text] });
+
+/** Keeps, with the answer being written, what went with a message sent to it on its way. */
+export function sentAlong(thread: Thread, went: SentAlong): Thread {
+  const at = thread.messages.length - 1;
+  const answer = thread.messages[at];
+  if (answer?.role !== "assistant" || (went.context.length === 0 && !went.attachments?.length && !went.from?.length)) return thread;
+  return withAnswer(thread, at, { ...answer, along: [...(answer.along ?? []), went] });
+}
 
 /** Where the answer to `turn` is: its own, else the one still waiting for a turn. */
 function answerAt(thread: Thread, turn: string): number {
@@ -117,8 +125,8 @@ const over = { streaming: false, stopping: false, round: undefined, waiting: und
 
 /** What a tool's result changes: its row, and that the thread wrote to the vault. */
 function tookResult(thread: Thread, at: number, answer: Answer, result: ToolResult, pictures?: string[]): Thread {
-  // A staged change is held back: nothing was written yet.
-  const wrote = result.ok && !result.staged && result.paths.length > 0;
+  // A staged change is held back: nothing was written yet. A tool that only told of pages wrote none.
+  const wrote = result.ok && !result.staged && !result.seen && result.paths.length > 0;
   return withAnswer(thread, at, { ...settled(answer), parts: withResult(answer.parts, result, pictures) }, wrote ? { changed: true, undone: false } : {});
 }
 
@@ -199,8 +207,9 @@ function applyOne(thread: Thread, event: ChatEvent): Thread {
       const said = event.text?.trim();
       if (!said) return withAnswer(thread, at, answer);
       if (retryOf(event)) return withAnswer(thread, at, answer.retry === said ? answer : { ...answer, retry: said });
-      if (answer.notice === said) return withAnswer(thread, at, answer);
-      return withAnswer(thread, at, { ...answer, notice: answer.notice ? `${answer.notice} ${said}` : said });
+      const kept = event.withheld?.length ? { ...answer, withheld: [...new Set([...(answer.withheld ?? []), ...event.withheld])] } : answer;
+      if (answer.notice === said) return withAnswer(thread, at, kept);
+      return withAnswer(thread, at, { ...kept, notice: answer.notice ? `${answer.notice} ${said}` : said });
     }
     default:
       return thread;

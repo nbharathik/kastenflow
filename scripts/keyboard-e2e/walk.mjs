@@ -27,7 +27,8 @@ function look() {
     shown: shown(el),
     name: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 50),
     kind: el.className?.toString().split(" ")[0] ?? "",
-    opens: el.getAttribute("aria-haspopup"),
+    // A search field over its list has it open all the time, and keeps the keys itself.
+    opens: el.matches('input[aria-expanded="true"]') ? null : el.getAttribute("aria-haspopup"),
     expanded: el.getAttribute("aria-expanded"),
     // Enter goes to the page a crumb names; the down arrow opens what is beside it.
     byArrow: /down arrow/.test(el.getAttribute("aria-description") ?? ""),

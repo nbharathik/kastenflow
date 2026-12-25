@@ -2,8 +2,10 @@
 // out when the menu opens, so that rows at rest carry none of it.
 
 import { startNewBoard } from "../../features/boards/store";
+import { hiddenItem } from "../../features/hidden-from-ai/switch";
 import { organiseItems } from "../../features/organise/menu";
 import { publishItem } from "../../features/publish/request";
+import { backItem } from "../../features/projects/back/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
@@ -84,6 +86,7 @@ function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): M
     ...organiseItems(note),
     talkItem(note),
     homeItem(note),
+    ...backItem(note.project),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
     saveSetupItem(note.project),
     { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) },
@@ -127,6 +130,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
       : []),
     ...(at > 0 ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void moveStep(path, -1) }] : []),
     ...(at >= 0 && at < beside.length - 1 ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void moveStep(path, 1) }] : []),
+    hiddenItem(path, titleOf(note)),
     ...(holder?.kind === "page" && holder.path !== path ? [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void nestNote(path, null) }] : []),
     ...(project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent" ? projectItems(note, row, around) : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
@@ -134,7 +138,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
 }
 
 /** Whether a row has a menu at all: a "Show more" has none. */
-export const hasMenu = (row: SideRow): boolean => row.kind === "note" || row.kind === "file" || row.kind === "view";
+export const hasMenu = (row: SideRow): boolean => row.kind === "note" || row.kind === "file" || row.kind === "view" || row.kind === "folder";
 
 /** The commands that do the same to the page open, by the row's label. */
 const COMMANDS: Record<string, string> = {
@@ -174,9 +178,12 @@ function entriesOf(row: SideRow, around: MenuAround): MenuEntry[] {
       favouriteItem(path),
       "divider",
       ...openItems(path),
+      "divider",
+      hiddenItem(path, row.title),
       { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) }] },
     ];
   }
+  if (row.kind === "folder" && path) return [hiddenItem(path, row.title)];
   if (row.kind !== "view") return [];
   return [
     { label: "Open", icon: icon("open"), onSelect: () => openProjectView(row) },

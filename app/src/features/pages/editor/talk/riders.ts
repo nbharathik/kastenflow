@@ -6,6 +6,7 @@
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import type { Transaction } from "@milkdown/kit/prose/state";
 
+import { isNameLine } from "../blocks/block-name";
 import { isBlankLine, isLook, isSide, isTalkComment } from "./model";
 
 export interface Riders {
@@ -72,9 +73,12 @@ export function pastNext(doc: Node, from: number, to: number, dir: -1 | 1): numb
   const parent = $edge.parent;
   const top = $edge.depth === 0;
   let index = dir < 0 ? $edge.index() - 1 : $edge.index();
-  while (top && index >= 0 && index < parent.childCount && isTalkComment(parent.child(index))) index += dir;
+  // Nor is the name of a block, on a line of its own under it, a block to stop at.
+  while (index >= 0 && index < parent.childCount && ((top && isTalkComment(parent.child(index))) || isNameLine(parent.child(index)))) index += dir;
   if (index < 0 || index >= parent.childCount) return null;
   const pos = $edge.posAtIndex(index);
   const next = ridersOf(doc, pos, pos + parent.child(index).nodeSize);
-  return dir < 0 ? next.from : next.to;
+  if (dir < 0) return next.from;
+  const under = doc.resolve(next.to).nodeAfter;
+  return isNameLine(under) ? next.to + under!.nodeSize : next.to;
 }

@@ -113,7 +113,7 @@ describe("AppShell", () => {
   it("draws every default icon as a line icon, never as its name", async () => {
     const sidebar = await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
-    const views = ["Inbox", "All notes", "Tasks", "Tag Database", "Whiteboards"];
+    const views = ["Inbox", "All notes", "Tasks", "Tags", "Whiteboards"];
     for (const name of views) {
       fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
       fireEvent.click(within(screen.getByRole("dialog", { name: "All views" })).getByText(name));

@@ -145,6 +145,8 @@ export function opWords(op: AgentOp): string {
     case "merge_notes":
       return `Merge ${count(strings(op.from).length, "note")} into this one`;
     case "split_page": {
+      const n = Array.isArray(op.blocks) ? op.blocks.length : 0;
+      if (n) return op.into ? `Move ${count(n, "block")} to the end of another page` : `Move ${count(n, "block")} to a new page ${quote(op.title)}`;
       const headings = strings(op.headings);
       return headings.length ? `Split off ${joinAnd(headings.map(quote))} as sub-pages` : "Split into sub-pages at its headings";
     }
@@ -161,7 +163,7 @@ export function opWords(op: AgentOp): string {
     case "set_task":
       return op.done === false ? "Untick a to-do" : "Tick a to-do";
     case "add_comment":
-      return `Comment: ${quote(op.text)}`;
+      return `${op.reply_to ? "Answer a comment" : "Comment"}: ${quote(op.text)}`;
     case "resolve_comment":
       return op.resolved === false ? "Open a comment again" : "Resolve a comment";
     case "create_collection":

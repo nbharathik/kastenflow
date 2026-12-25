@@ -18,6 +18,7 @@ import { EditorView } from "@milkdown/kit/prose/view";
 
 import { aloudPlugin } from "../../aloud/mark";
 import { annotationPaint } from "../../annotations/paint";
+import { commentMarks } from "../comments/comment-marks";
 import { changeDrawing } from "../../changes/draw-plugin";
 import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
@@ -42,6 +43,8 @@ import { aloneLinks } from "./blocks/alone";
 import { pickLinks } from "./pick-links/plugin";
 import { dividerView } from "./blocks/divider-view";
 import { codeView } from "./blocks/code-view";
+import { blockNameLineSchema, blockNameSchema, remarkBlockName } from "./blocks/block-name";
+import { keepBlockNames } from "./blocks/block-name-keep";
 import { typeAfterPicked } from "./blocks/inline-picked";
 import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
@@ -71,7 +74,10 @@ import { blockHandle } from "./menus/handle";
 import { notionKeymap } from "./menus/keymap";
 import { embedSpots } from "./menus/embed-spot";
 import { setBlockAsker } from "./menus/block-ask";
+import { setBlockLinkCopier } from "./menus/block-link";
 import { setLocationCopier } from "./menus/location-link";
+import { linkSpace } from "./menus/link-space";
+import { setBlockMover } from "./move-out/mover";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
@@ -183,9 +189,12 @@ function followPage(crepe: CrepeBuilder, view: EditorView, { links, onUpdate, on
   onPictures(view, pasting);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(view, links?.copyLocation);
+  setBlockLinkCopier(view, links?.copyBlock);
   // So does "Ask AI": it opens the page's AI panel with the block as context.
   setBlockAsker(view, links?.askAbout);
   setTableLinks(view, links);
+  // And "Page" under Turn into and "Move to page…", which write two pages.
+  setBlockMover(view, ctx, links?.moveBlocks);
 }
 
 /**
@@ -280,6 +289,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(annotationPaint)
     .use(changeDrawing)
     .use(pageChanges)
+    .use(commentMarks)
     .use(findPlugin)
     .use(citePlugin)
     .use(aloudPlugin)
@@ -290,12 +300,14 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
-    .use([keepFocus, typeAfterPicked])
+    .use([keepFocus, linkSpace, typeAfterPicked])
     .use(clipboardPlugin)
     .use(carryBlocks)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
+    // Its keys come before the Notion keymap's: a name is not seen, so no key stops at it.
+    .use([remarkBlockName, blockNameSchema, blockNameLineSchema, keepBlockNames].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses, typedAddress].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())

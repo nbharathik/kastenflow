@@ -79,6 +79,8 @@ impl Index {
                 words: 0,
                 props: serde_json::Value::Null,
                 locked: false,
+                // The graph is drawn for the person, whatever is hidden from AI.
+                hidden_from_ai: None,
                 opens: None,
                 children_order: Vec::new(),
             });

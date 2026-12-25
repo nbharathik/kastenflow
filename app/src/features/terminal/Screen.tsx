@@ -109,7 +109,7 @@ export function Screen({ terminal, onAgain }: Props) {
       {menu && <PointMenu x={menu.x} y={menu.y} label="Terminal" items={menuItems(terminal, () => setFinding((n) => n + 1))} onClose={() => setMenu(null)} />}
       {asking !== null && (
         <ConfirmDialog
-          title={`Paste ${lines} lines?`}
+          title={lines === 1 ? "Paste and run it?" : `Paste ${lines} lines?`}
           confirm="Paste"
           onConfirm={() => {
             paste(id, asking, true);

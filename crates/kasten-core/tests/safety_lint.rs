@@ -106,6 +106,11 @@ const RULES: &[Rule] = &[
                 "the scratch repository a check made, and a half-built restore Kasten made, both in folders of its own",
             ),
             (
+                "crates/kasten-core/src/engine/backup_trial.rs",
+                1,
+                "the folder the backup was restored to for a moment to be compared, made by Kasten in the app's cache",
+            ),
+            (
                 "crates/kasten-core/src/history/fetch.rs",
                 2,
                 "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",
@@ -197,6 +202,11 @@ const RULES: &[Rule] = &[
                 "the file a download is written to until it is whole, under a name of its own in the Downloads folder, and the empty file that kept the real name free for it (made there with create_new a moment before); never a file that was there",
             ),
             (
+                "app/src-tauri/src/downloads/folder.rs",
+                1,
+                "the files an export of a folder made itself (with create_new) in a folder of its own in Downloads, when it is stopped before it is whole; what anything else put there stays",
+            ),
+            (
                 "crates/slides-cli/src/drawn.rs",
                 1,
                 "the temporary file `slides` was writing when it could not finish",
@@ -233,8 +243,13 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/engine/backup_file.rs",
-                3,
-                "a half-written backup file, or an old one whose history the new, checked file holds",
+                4,
+                "a half-written backup file, an old one whose history the new, checked file holds, or an old ZIP of plain files Kasten made beside them",
+            ),
+            (
+                "crates/kasten-core/src/engine/plain_copy.rs",
+                1,
+                "a half-written ZIP of plain files beside the backup files",
             ),
             (
                 "crates/kasten-core/src/engine/empty_trash.rs",

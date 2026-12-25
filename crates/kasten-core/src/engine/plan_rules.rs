@@ -4,7 +4,7 @@
 
 use super::Kasten;
 use super::plan_check::{Refusal, View};
-use super::reshape::merge_shape;
+use super::reshape_agent::merge_shape;
 use super::reshape_agent::plain_page;
 use crate::agent::AgentOp;
 use crate::error::Result;
@@ -280,6 +280,9 @@ pub(super) fn split_op(path: &str, headings: &[String], level: Option<u8>) -> Ag
         path: path.to_owned(),
         headings: headings.to_vec(),
         level,
+        blocks: Vec::new(),
+        title: None,
+        into: None,
     }
 }
 

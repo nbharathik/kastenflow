@@ -6,6 +6,7 @@ import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, TextSelection, type Command, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 
 import { carryFolds } from "../blocks/folds";
+import { isNameLine } from "../blocks/block-name";
 import { isTitle } from "../blocks/titles";
 import { pastNext } from "../talk/riders";
 import { glideBlocks } from "./block-glide";
@@ -94,15 +95,22 @@ function keepSelection(state: EditorState, tr: Transaction, from: number, to: nu
   return tr.setSelection(TextSelection.between(inside(state.selection.from), inside(state.selection.to)));
 }
 
-/** Whether what holds the blocks from `start` to `end` allows them on the other side of the one beside them. */
-function canSwap(parent: Node, start: number, end: number, dir: -1 | 1): boolean {
-  const beside = parent.maybeChild(dir < 0 ? start - 1 : end);
-  if (!beside || isTitle(beside)) return false;
+/** The place past the block beside the ones from `start` to `end`, where what holds them allows them; null when there is none.
+ * The names of blocks, on lines of their own between them, are no blocks to stop at. */
+function placeBeside(doc: Node, from: number, count: number, dir: -1 | 1): number | null {
+  const $from = doc.resolve(from);
+  const { parent } = $from;
+  const start = $from.index();
+  let index = dir < 0 ? start - 1 : start + count;
+  while (isNameLine(parent.maybeChild(index))) index += dir;
+  const beside = parent.maybeChild(index);
+  if (!beside || isTitle(beside)) return null;
+  if (dir > 0) while (isNameLine(parent.maybeChild(index + 1))) index++;
   const all: Node[] = [];
   parent.forEach((child) => void all.push(child));
-  const moved = all.splice(start, end - start);
-  all.splice(start + dir, 0, ...moved);
-  return parent.type.validContent(Fragment.from(all));
+  const moved = all.splice(start, count);
+  all.splice(dir < 0 ? index : index + 1 - count, 0, ...moved);
+  return parent.type.validContent(Fragment.from(all)) ? $from.posAtIndex(dir < 0 ? index : index + 1) : null;
 }
 
 /** Moves the current block, or the several selected, above the one before (-1) or below the one after (1); at the
@@ -112,15 +120,9 @@ export function moveBlock(dir: -1 | 1): Command {
     const block = currentBlock(state);
     const range = pickedBlocks(state.selection) ?? (block && { from: block.pos, to: block.pos + block.node.nodeSize, count: 1 });
     if (!range) return false;
-    const $from = state.doc.resolve(range.from);
-    const start = $from.index();
-    const end = start + range.count;
-    const beside = canSwap($from.parent, start, end, dir) ? $from.parent.child(dir < 0 ? start - 1 : end) : null;
-    let target: number | null;
     // On the page itself a talk's comments, which are not seen, are passed with their block.
-    if ($from.depth === 0) target = pastNext(state.doc, range.from, range.to, dir);
-    else if (beside) target = dir < 0 ? range.from - beside.nodeSize : range.to + beside.nodeSize;
-    else target = placeOutside(state.doc, range.from, dir);
+    const top = state.doc.resolve(range.from).depth === 0;
+    const target = top ? pastNext(state.doc, range.from, range.to, dir) : (placeBeside(state.doc, range.from, range.count, dir) ?? placeOutside(state.doc, range.from, dir));
     const tr = target === null ? null : moveBlocksTo(state, range, target);
     if (!tr || !dispatch) return true;
     // An open toggle stays open as it moves.
