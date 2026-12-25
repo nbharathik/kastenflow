@@ -153,7 +153,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. |
+| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. Words on boards and in diagrams are found too, after the notes, each with the id of the `node` that says them; `type` `board` or `diagram` keeps to those. |
 | `read_note` | no | A note: what it is, its properties and its Markdown, by id, title or path; optionally the notes linking to it. A long page comes in parts, cut at the end of a line, and each says how to get the next; `heading` reads one section. |
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |

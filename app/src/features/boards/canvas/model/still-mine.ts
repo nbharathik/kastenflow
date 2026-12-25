@@ -55,7 +55,10 @@ function fieldsOf(change: BoardChange): string[] | null {
 
 /** The things a change names. */
 function idsOf(change: BoardChange): string[] {
+  // It names every node on the board, and changes nothing of them.
+  if (change.kind === "stack") return [];
   if ("ids" in change) return change.ids;
+  if (change.kind === "swap") return change.nodes.map((item) => String(item.id));
   if (change.kind === "restore") return [...change.nodes, ...change.edges].map((item) => String(item.id));
   return "id" in change ? [change.id] : [];
 }
@@ -184,6 +187,15 @@ export function stillMine(now: BoardDoc, changes: readonly BoardChange[], left: 
       const edges = change.edges.filter((edge) => !there.has(String(edge.id)) && there.has(String(edge.fromNode)) && there.has(String(edge.toNode)));
       for (const edge of edges) there.add(String(edge.id));
       if (nodes.length + edges.length > 0) out.push({ ...change, nodes, edges });
+    } else if (change.kind === "swap") {
+      const nodes = change.nodes.filter((node) => holds(String(node.id), null));
+      const back = new Set(nodes.map((node) => node.id));
+      // The note of a card that stays, stays.
+      const mine = new Set(now.nodes.filter((node) => back.has(node.id)).map((node) => node.file));
+      if (nodes.length > 0) out.push({ ...change, nodes, ...(change.made ? { made: change.made.filter((note) => mine.has(note.path)) } : {}) });
+    } else if (change.kind === "stack") {
+      const ids = change.ids.filter((id) => there.has(id));
+      if (ids.length > 0) out.push({ ...change, ids });
     } else if (change.kind === "source") {
       if (sameSource(now.source, left.source)) out.push(change);
       else kept.set("", { name: "the page it follows", gone: false });

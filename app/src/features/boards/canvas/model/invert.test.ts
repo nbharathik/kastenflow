@@ -23,7 +23,7 @@ const CANVAS = {
 
 const view = (canvas: Canvas): BoardDoc => viewBoard("library/b.canvas", canvas, []);
 
-/** Order-free, as undo may put a node back higher up than it was. */
+/** By id, so that what differs is easy to read. */
 const byId = (doc: BoardDoc) => ({
   nodes: Object.fromEntries(doc.nodes.map((n) => [n.id, n])),
   edges: Object.fromEntries(doc.edges.map((e) => [e.id, e])),
@@ -38,6 +38,7 @@ function roundTrip(changes: BoardChange[]): BoardChange[] {
   const back = invert(before, changes, made);
   coreApply(canvas, back);
   expect(byId(view(canvas))).toEqual(byId(before));
+  expect(view(canvas).nodes.map((n) => n.id)).toEqual(before.nodes.map((n) => n.id));
   return back;
 }
 

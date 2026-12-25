@@ -43,20 +43,15 @@
 }
 .kasten-todo-due {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 0 4px;
   border-radius: var(--radius-sm);
-  background: var(--color-well);
   color: var(--color-muted);
   font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
   line-height: 19px;
 }
 .kasten-todo-due.is-late {
-  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   color: var(--color-danger);
-}
-.kasten-todo-due.is-today {
-  background: var(--color-soft);
-  color: var(--color-accent);
 }
 /* The day is a button, and a field while it is changed. */
 .kasten-task-day {
@@ -74,7 +69,7 @@
 .kasten-task-day:active {
   background: color-mix(in srgb, var(--color-ink) 18%, transparent);
 }
-:is(.kasten-todo, .kasten-tasks-row):is(:hover, :focus-within) .kasten-task-day.is-none {
+.kasten-todo:is(:hover, :focus-within) .kasten-task-day.is-none {
   opacity: 1;
 }
 .kasten-task-day-field {
@@ -98,6 +93,18 @@
   line-height: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Outside a project there is only the way to the page, while the row is in use. */
+.kasten-todo-page.is-quiet {
+  opacity: 0;
+}
+.kasten-todo:is(:hover, :focus-within) .kasten-todo-page.is-quiet {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kasten-todo-page.is-quiet {
+    opacity: 1;
+  }
 }
 .kasten-todo-page:hover {
   color: var(--color-ink);
@@ -156,6 +163,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 8px 0 6px;
+}
+.kasten-todo-skeleton[data-late="false"] {
+  visibility: hidden;
 }
 .kasten-todo-bone {
   height: 10px;

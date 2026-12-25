@@ -3,18 +3,22 @@
 // per gesture; a refused batch shows its message and the board is read
 // again from disk.
 
+import type { NodeChange } from "@xyflow/react";
+
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
 import type { NoticeHow } from "../../../workspace/notices";
 import type { SaveState } from "../../../workspace/page/page-session";
 import type { Draft, OpenHow } from "../../../workspace/store";
 import type { BoardDoc } from "../model/apply";
+import type { FlowNode } from "../model/flow";
 import { rectOf, shownRect } from "../model/geometry";
 import { leftAlone } from "../model/still-mine";
 import { forgetPreview } from "../nodes/nested-preview";
 import type { CommitOptions, Stepped } from "./history";
 import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
-import { createBoardStore, showDoc, startDrag, type BoardStore, type Drag } from "./store";
+import { createBoardStore, nodesChanged, showDoc, startDrag, type BoardStore, type Drag } from "./store";
+import { Snapping, createGuides, type View } from "./snapping";
 import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
@@ -25,12 +29,25 @@ export interface BoardDeps {
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
+  /** Reads the lists of notes again, after notes were made or put away. */
+  refresh?(): Promise<void>;
   /** Moves a note to the trash (with the app's own undo toast). */
   trash(path: string): Promise<void>;
+  /** What is done with the note of a new card while nothing is written in it. */
+  fresh?: FreshNotes;
   /** Goes to another board in this tab (a nested one, or back up). */
   enter(path: string): void;
   /** What a person calls this board. */
   title(): string;
+}
+
+export interface FreshNotes {
+  /** Whether the note is still as it was made. */
+  untouched(note: NoteFile): Promise<boolean>;
+  /** Puts it in the trash without a word; where it went, or null when it stays. */
+  putAway(note: NoteFile): Promise<string | null>;
+  /** Brings it back; false when it did not come back to its old path. */
+  bringBack(trashed: string, note: NoteFile): Promise<boolean>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -46,6 +63,13 @@ export class BoardController {
   /** Gestures sent and not answered yet. */
   private readonly going = new Set<Promise<unknown>>();
   private drag: Drag | null = null;
+  /** What of the board is on screen, told by the canvas that shows it. */
+  view: () => View | null = () => null;
+  /** The lines shown while something is dragged into line, and what works them out. */
+  readonly guides = createGuides();
+  private snapping: Snapping | null = null;
+  /** The size the last resize was given. */
+  private sized: { id: string; width: number; height: number } | null = null;
 
   constructor(
     readonly path: string,
@@ -157,11 +181,22 @@ export class BoardController {
     await this.step("Redone", this.history.redo());
   }
 
+  /** Takes the last step back without a way to do it again, when it is `group`'s. */
+  async takeBack(group: string): Promise<boolean> {
+    try {
+      return await this.history.takeBack(group);
+    } catch (err) {
+      this.failed(err);
+      return false;
+    }
+  }
+
   /** Says what an undo or a redo left alone, or that it was refused. */
   private async step(done: "Undone" | "Redone", run: Promise<Stepped>): Promise<void> {
     try {
-      const { did, kept } = await run;
+      const { did, kept, notes } = await run;
       if (did) forgetPreview(this.path);
+      if (notes) void this.deps.refresh?.();
       const words = leftAlone(done, kept, did);
       if (words) this.deps.toast(words);
     } catch (err) {
@@ -187,6 +222,28 @@ export class BoardController {
 
   dragStart(ids: readonly string[]): void {
     this.drag = startDrag(this.store, ids);
+    this.lineUp(ids, new Set(this.drag.starts.keys()));
+  }
+
+  /** A resize starts: the bars step aside, and its edges line up. */
+  resizeStart(id: string): void {
+    this.store.setState({ moving: true, menu: null });
+    this.lineUp([id], new Set([id]));
+  }
+
+  private lineUp(held: readonly string[], moving: ReadonlySet<string>): void {
+    this.snapping?.end();
+    this.sized = null;
+    this.snapping = new Snapping({ nodes: this.doc.nodes, hidden: this.store.getState().hidden, moving, held, view: () => this.view() }, this.guides);
+  }
+
+  /** React Flow's changes to the nodes; what is dragged or resized lines up on the way. */
+  nodesChanged(changes: NodeChange<FlowNode>[]): void {
+    const { snapping, sized } = this;
+    // React Flow ends a resize with the size by the pointer, right after it was put in line.
+    const settle = (c: NodeChange<FlowNode>) => (sized && c.type === "dimensions" && c.id === sized.id && c.resizing === false ? { ...c, dimensions: { width: sized.width, height: sized.height } } : c);
+    const lined = !snapping ? changes.map(settle) : this.drag ? snapping.drag(changes) : snapping.resize(changes);
+    nodesChanged(this.store, lined, this.drag);
   }
 
   get dragging(): Drag | null {
@@ -197,6 +254,8 @@ export class BoardController {
   dragStop(): void {
     const drag = this.drag;
     this.drag = null;
+    this.snapping?.end();
+    this.snapping = null;
     this.store.setState({ moving: false });
     if (!drag) return;
     const shown = new Map(this.store.getState().nodes.map((n) => [n.id, n.position]));
@@ -214,7 +273,11 @@ export class BoardController {
 
   /** Ends a resize. Title-only cards and folded sections keep the height
    * the file has for them: only their width changes. */
-  resizeEnd(id: string, box: { x: number; y: number; width: number; height: number }): void {
+  resizeEnd(id: string, asked: { x: number; y: number; width: number; height: number }): void {
+    const box = this.snapping?.placed ?? asked;
+    this.sized = { id, width: box.width, height: box.height };
+    this.snapping?.end();
+    this.snapping = null;
     this.store.setState({ moving: false });
     const node = this.node(id);
     if (!node) return;

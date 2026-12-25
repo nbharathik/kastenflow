@@ -206,7 +206,7 @@ describe("a table", () => {
     const cells = [...(el?.querySelectorAll("td") ?? [])];
     expect(styleOf(cells[3]).background).toBe("rgba(26, 115, 232, 0.2)");
     expect(styleOf(cells[0]).background).toBeUndefined();
-    expect(styleOf(cells[0])["border-color"]).toBe("rgba(95, 99, 104, 0.3)");
+    expect(styleOf(cells[0])["border-top-color"]).toBe("rgba(95, 99, 104, 0.3)");
   });
 
   it("spans columns and rows", async () => {

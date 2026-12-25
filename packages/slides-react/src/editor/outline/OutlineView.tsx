@@ -5,6 +5,7 @@ import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
+import { showCombo } from "../commands/keys.ts";
 import { useNews } from "../../use-kept.ts";
 import { editorOf, focusIsLost } from "../focus/home.ts";
 import { isSelectAllKey } from "../select-all/dom.ts";
@@ -138,9 +139,13 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
             </div>
           </Fragment>
         ))}
-        <button type="button" className="ks-btn ks-ol-new" onClick={() => last && api.addAfter(last.id)}>
+        <button type="button" className="ks-btn ks-ol-new" aria-keyshortcuts="Control+Enter" onClick={() => last && api.addAfter(last.id)}>
           <Icon name="plus" size={16} />
           <span>New slide</span>
+          {/* The key that goes on to the next title, which nobody finds by trying. */}
+          <kbd className="ks-kbd" aria-hidden="true">
+            {showCombo("Mod+Enter")}
+          </kbd>
         </button>
       </div>
     </div>

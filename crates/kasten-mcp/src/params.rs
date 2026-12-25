@@ -16,7 +16,7 @@ pub struct SearchArgs {
     pub tag: Option<String>,
     /// Only notes in this project (its folder name under projects/).
     pub project: Option<String>,
-    /// Only this note type: card, page, journal, project or chat.
+    /// Only this type: card, page, journal, project, chat, board or diagram.
     #[serde(rename = "type")]
     pub note_type: Option<String>,
     /// Only notes changed on or after this day, YYYY-MM-DD.

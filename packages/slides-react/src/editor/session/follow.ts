@@ -18,7 +18,9 @@ export function followChange(before: EditorState, deck: Deck, changes: Changes, 
   let slideId = before.slideId;
   if (!deck.slides.some((s) => s.id === slideId)) {
     const was = before.deck.slides.findIndex((s) => s.id === slideId);
-    slideId = deck.slides[Math.min(Math.max(was, 0), deck.slides.length - 1)]?.id ?? "";
+    // The slide after a deleted one takes its place. An undo took away a slide that was added: back to the one it was added after.
+    const at = replaying === "undo" ? was - 1 : was;
+    slideId = deck.slides[Math.min(Math.max(at, 0), deck.slides.length - 1)]?.id ?? "";
   } else if (replaying && !(slideId in changes.slides)) {
     // Undo and redo show what they changed.
     const shown = deck.slides.find((s) => s.id in changes.slides && changes.slides[s.id]);
