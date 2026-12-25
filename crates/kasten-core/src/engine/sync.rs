@@ -13,6 +13,7 @@
 use std::sync::TryLockError;
 use std::sync::atomic::Ordering;
 
+use super::push::words;
 use super::{Kasten, LatestOutcome};
 use crate::backup::{GetLatest, Held, SyncAnswer, Synced};
 use crate::error::{Error, Result};
@@ -83,12 +84,28 @@ impl Kasten {
             Ok(SyncAnswer::Synced(_)) => {
                 state.backup.offline = false;
                 state.backup.last_sync = Some(now.millis);
+                state.backup.failures = 0;
+                state.backup.failing_since = None;
+                if !state.backup.lost_history {
+                    state.backup.last_error = None;
+                }
                 let record = state.backup.clone();
                 drop(state);
                 self.save_backup(&record);
             }
             Ok(_) => state.backup.offline = false,
-            Err(err) => state.backup.offline = crate::history::unreachable(err),
+            Err(err) => {
+                state.backup.offline = crate::history::unreachable(err);
+                // A sign-in that is refused, say: a push that failed has said so itself.
+                if !state.backup.offline && state.backup.last_attempt != Some(now.millis) {
+                    state.backup.failures += 1;
+                    state.backup.failing_since.get_or_insert(now.millis);
+                    state.backup.last_error = Some(words(err));
+                    let record = state.backup.clone();
+                    drop(state);
+                    self.save_backup(&record);
+                }
+            }
         }
         done
     }

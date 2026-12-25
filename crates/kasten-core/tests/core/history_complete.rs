@@ -287,3 +287,20 @@ fn undoing_a_change_never_takes_away_what_another_program_wrote_just_before() {
     k.undo_commit(&entry.id, NOW).unwrap();
     assert_eq!(fs::read_to_string(k.root().join(quiet)).unwrap(), text);
 }
+
+#[test]
+fn typing_that_never_pauses_goes_into_history_after_a_while() {
+    let (_t, k) = open();
+    k.take_in_while_away(NOW).unwrap();
+    let mut now = NOW.millis;
+    let made = (0..40).find_map(|n| {
+        now += QUIET_MS / 3;
+        let page = k.read(PAGE).unwrap();
+        let at = kasten_core::Instant { millis: now };
+        k.save_body(&Actor::Human, PAGE, &format!("Word {n}\n"), &page.hash, at)
+            .unwrap();
+        k.commit_tick(now).unwrap().edits
+    });
+    assert!(made.is_some(), "nothing in {} s", (now - NOW.millis) / 1000);
+    assert!(now - NOW.millis > 4 * 60_000, "and not at every word");
+}

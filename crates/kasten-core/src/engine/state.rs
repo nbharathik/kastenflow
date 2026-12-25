@@ -16,6 +16,8 @@ pub(super) struct State {
     /// Human edits not committed yet: path, and when it last changed.
     pub(super) edits: BTreeMap<String, u64>,
     pub(super) last_edit: Option<u64>,
+    /// When the first of those edits was made.
+    pub(super) edits_since: Option<u64>,
     /// When the person last typed, kept after the commit: backup files
     /// wait until the vault has been quiet a while.
     pub(super) typed: Option<u64>,
@@ -143,5 +145,26 @@ impl Kasten {
             .iter()
             .find(|(h, _)| h == hash)
             .map(|(_, t)| t.clone())
+    }
+}
+
+/// Typing that never pauses goes into history after this long all the same.
+const EDITS_MOST_MS: u64 = 5 * 60_000;
+
+impl State {
+    /// An edit was made that waits for its commit.
+    pub(super) fn edited(&mut self, now: u64) {
+        self.last_edit = Some(now);
+        self.edits_since.get_or_insert(now);
+    }
+
+    /// When the edits that wait are due in history.
+    pub(super) fn edits_due_at(&self) -> Option<u64> {
+        let last = self.last_edit.filter(|_| !self.edits.is_empty())?;
+        let first = self.edits_since.unwrap_or(last);
+        Some(
+            last.saturating_add(super::QUIET_MS)
+                .min(first.saturating_add(EDITS_MOST_MS)),
+        )
     }
 }
