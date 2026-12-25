@@ -31,6 +31,8 @@ mod history;
 mod http;
 mod latex;
 mod learned;
+mod local;
+mod looks;
 mod models_list;
 mod page_edit;
 mod pdf;
@@ -53,6 +55,7 @@ mod stream_errors;
 mod streams;
 mod summary;
 mod tool_pictures;
+mod toolless;
 mod turns;
 mod write;
 

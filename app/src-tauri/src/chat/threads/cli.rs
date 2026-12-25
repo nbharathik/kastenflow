@@ -23,7 +23,7 @@ use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Reply, Stop};
 use crate::chat::prompt;
 use crate::chat::turn::Ending;
-use crate::chat::{ChatRequest, ChatTurn};
+use crate::chat::{ChatRequest, ChatTurn, WriteMode};
 
 /// What a CLI turn needs besides the thread.
 #[derive(Clone)]
@@ -154,6 +154,7 @@ pub fn send_cli(
         before: None,
     };
     let chats = chats.clone();
+    let look = request.writes == WriteMode::Look;
     let work = async move {
         let mut guard = guard;
         let mut messages = begun.messages;
@@ -207,10 +208,16 @@ pub fn send_cli(
                 turn: begun.turn.clone(),
                 cancel: Arc::clone(&begun.cancel),
                 text: text.clone(),
+                look,
             };
             let outcome = tokio::task::spawn_blocking(move || run_blocking(job))
                 .await
                 .unwrap_or_else(|err| failed(format!("The agent stopped unexpectedly: {err}")));
+            if let Some(used) = outcome.used {
+                let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Used);
+                event.used = Some(chats.add_used(&chat, used));
+                events.emit(event);
+            }
             let answered = !outcome.text.trim().is_empty();
             if answered {
                 messages.push(Message::Assistant(Reply {
@@ -248,7 +255,12 @@ pub fn send_cli(
         let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
         match ending {
             Ending::Done { stopped } => event.stopped = Some(stopped),
-            Ending::Error { message, kind } => {
+            Ending::Error {
+                message,
+                detail,
+                kind,
+            } => {
+                event.error_detail = detail;
                 event.kind = EventKind::Error;
                 event.error = Some(message);
                 event.error_kind = Some(kind);

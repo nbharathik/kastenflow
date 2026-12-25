@@ -18,22 +18,27 @@ use std::time::Duration;
 
 use kasten_core::Kasten;
 use kasten_core::agent::Session;
-use kasten_mcp::tools::ToolSpec;
 
 use super::budget::{self, ChatBudgets, LoopGuard, Meter, Pause, PauseReason, Verdict};
 use super::compact;
 use super::context::fence_tags;
 use super::errors::FailKind;
+use super::model::Used;
 use super::model::{Call, Failure, Message, Model, Reply, Stop};
 use super::plan::PlanItem;
 use super::responses;
 use super::threads::{Changes, Queued};
+use super::toolbox::{self, ToolBox};
+use super::toolless;
 use super::{ChangesInfo, ChatEvent, EventKind, Events};
 
 /// How often a request that is open is asked for news worth telling.
 const NOTICE_LOOK: Duration = Duration::from_millis(200);
 /// How many times in a row an answer cut off by its length is continued.
 const MAX_CONTINUES: u32 = 3;
+
+/// What a chat that no longer fits is told, however that was found.
+const TOO_LONG: &str = "This chat is longer than the model can read. Start a new chat, with the notes it needs attached.";
 
 pub(crate) const CONTINUE: &str =
     "Continue exactly where you stopped. Do not repeat what you already wrote.";
@@ -54,6 +59,7 @@ pub enum Ending {
     },
     Error {
         message: String,
+        detail: Option<String>,
         kind: FailKind,
     },
     /// Stopped on a limit, a loop or an interruption; it can go on.
@@ -67,6 +73,7 @@ impl Ending {
     fn failed(message: impl Into<String>, kind: FailKind) -> Ending {
         Ending::Error {
             message: message.into(),
+            detail: None,
             kind,
         }
     }
@@ -85,6 +92,10 @@ pub trait Link: Send + Sync {
     fn checkpoint(&self, messages: &[Message], plan: &[PlanItem]);
     /// What the person sent while the turn worked, taken from the queue.
     fn take_queued(&self) -> Vec<Queued>;
+    /// Adds what a request took to the chat's sum, and gives the sum.
+    fn used(&self, used: Used) -> Used {
+        used
+    }
 }
 
 /// What a turn works with.
@@ -92,7 +103,9 @@ pub struct Turn<'a> {
     pub kasten: &'a Arc<Kasten>,
     pub session: &'a Session,
     pub system: &'a str,
-    pub tools: &'a [ToolSpec],
+    /// The system prompt for a model that uses no tools.
+    pub plain_system: &'a str,
+    pub tools: &'a ToolBox,
     pub events: &'a dyn Events,
     pub chat: &'a str,
     pub turn: &'a str,
@@ -104,6 +117,9 @@ pub struct Turn<'a> {
     pub budgets: ChatBudgets,
     /// Tokens the model reads at once.
     pub window: usize,
+    /// The window is the model's real one on the person's own server, which
+    /// would cut a longer thread without a word.
+    pub window_exact: bool,
     /// Time the turn has already used: a test's clock.
     pub spent: Duration,
 }
@@ -178,10 +194,21 @@ impl Turn<'_> {
     /// dropped and is tried again) is told as it comes.
     async fn ask(&self, model: &impl Model, messages: &[Message]) -> Result<Reply, Box<Failure>> {
         let text = |piece: &str| self.emit(EventKind::Text, |e| e.text = Some(piece.to_owned()));
-        let call = Call {
-            system: self.system,
-            messages,
-            tools: self.tools,
+        let (tools, told);
+        let call = if model.takes_tools() {
+            tools = self.tools.sent();
+            Call {
+                system: self.system,
+                messages,
+                tools: &tools,
+            }
+        } else {
+            told = toolless::plain(messages);
+            Call {
+                system: self.plain_system,
+                messages: &told,
+                tools: &[],
+            }
         };
         let mut open = Box::pin(model.reply(&call, &text, self.cancel));
         let answer = loop {
@@ -191,7 +218,24 @@ impl Turn<'_> {
             }
         };
         self.say_notices(model);
+        self.count(model);
         answer.map_err(Box::new)
+    }
+
+    /// Adds what the last request took to the chat's sum, and tells the window.
+    fn count(&self, model: &impl Model) {
+        if let Some(used) = model.take_used() {
+            let sum = self.link.used(used);
+            self.emit(EventKind::Used, |e| e.used = Some(sum));
+        }
+    }
+
+    /// Says that this model answers without tools.
+    fn say_no_tools(&self) {
+        self.emit(EventKind::Notice, |e| {
+            e.text = Some(toolless::NOTICE.to_owned());
+            e.code = Some(toolless::CODE.to_owned());
+        });
     }
 
     /// One extra request that writes the record of the older rounds.
@@ -205,13 +249,22 @@ impl Turn<'_> {
             messages: &thread,
             tools: &[],
         };
-        let reply = model
-            .reply(&call, &|_| {}, self.cancel)
-            .await
-            .map_err(|f| f.message)?;
+        let reply = model.reply(&call, &|_| {}, self.cancel).await;
+        self.count(model);
+        let reply = reply.map_err(|f| f.message)?;
         match reply.stop {
             Stop::End | Stop::Length if !reply.text.trim().is_empty() => Ok(reply.text),
             _ => Err("The model wrote no summary".to_owned()),
+        }
+    }
+
+    /// Tokens the next request comes to, about.
+    fn size(&self, model: &impl Model, thread: &[Message]) -> usize {
+        if model.takes_tools() {
+            let tools: usize = self.tools.sent().iter().map(toolbox::weight).sum();
+            compact::estimate(self.system, thread) + tools
+        } else {
+            compact::estimate(self.plain_system, thread)
         }
     }
 
@@ -224,12 +277,13 @@ impl Turn<'_> {
         plan: &[PlanItem],
         room: &mut compact::State,
     ) {
-        let (window, tools) = (self.window.max(1), room.tools);
-        let size = |thread: &[Message]| compact::estimate(self.system, thread) + tools;
+        let window = compact::usable(self.window);
+        let keep = compact::rounds_kept(self.window);
+        let size = |thread: &[Message]| self.size(model, thread);
         if size(messages) * 100 < window * compact::ELIDE_AT {
             return;
         }
-        if compact::elide_stale(messages) > 0 {
+        if compact::elide_stale(messages, keep) > 0 {
             self.checkpoint(messages, plan);
         }
         if size(messages) * 100 < window * compact::SUMMARISE_AT
@@ -237,7 +291,7 @@ impl Turn<'_> {
         {
             return;
         }
-        let Some(cut) = compact::tail_start(messages).filter(|cut| *cut > 2) else {
+        let Some(cut) = compact::tail_start(messages, keep).filter(|cut| *cut > 2) else {
             return;
         };
         room.tried(messages.len());
@@ -272,7 +326,11 @@ impl Turn<'_> {
     ) -> Ending {
         let mut meter = Meter::new(self.budgets, self.spent);
         let mut watch = LoopGuard::default();
-        let mut room = compact::State::new(self.tools);
+        let mut room = compact::State::default();
+        self.tools.recall(messages);
+        if !model.takes_tools() && messages.len() == 1 {
+            self.say_no_tools();
+        }
         let (mut continues, mut asked_smaller) = (0, false);
         loop {
             if self.stopped() {
@@ -285,20 +343,34 @@ impl Turn<'_> {
                 self.checkpoint(messages, plan);
             }
             self.make_room(model, messages, plan, &mut room).await;
+            if self.window_exact && self.size(model, messages) > self.window {
+                self.checkpoint(messages, plan);
+                return Ending::failed(TOO_LONG, FailKind::TooLong);
+            }
             let n = meter.took_round();
             self.emit(EventKind::Round, |e| {
                 e.n = Some(n);
                 e.calls = Some(meter.calls());
             });
+            let with_tools = model.takes_tools();
             let reply = match self.ask(model, messages).await {
                 Ok(reply) => reply,
+                // Refused for its tools: the same question, without them.
+                Err(_) if with_tools && !model.takes_tools() => {
+                    self.say_no_tools();
+                    continue;
+                }
                 Err(failure) => {
                     let failure = *failure;
                     if let Some(partial) = failure.partial {
                         keep(messages, partial, false);
                     }
                     self.checkpoint(messages, plan);
-                    return Ending::failed(failure.message, failure.kind);
+                    return Ending::Error {
+                        message: failure.message,
+                        detail: failure.detail,
+                        kind: failure.kind,
+                    };
                 }
             };
             let ended = match reply.stop {
@@ -307,10 +379,7 @@ impl Turn<'_> {
                     "The model declined to go on with this.",
                     FailKind::Refused,
                 )),
-                Stop::Full => Some(Ending::failed(
-                    "This chat is longer than the model can read. Start a new chat, with the notes it needs attached.",
-                    FailKind::TooLong,
-                )),
+                Stop::Full => Some(Ending::failed(TOO_LONG, FailKind::TooLong)),
                 _ => None,
             };
             if let Some(ending) = ended {

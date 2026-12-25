@@ -74,6 +74,81 @@ pub fn claude_args(config: &str, session: Option<&str>) -> Vec<String> {
     args
 }
 
+/// What an agent is told of a chat that only looks.
+const LOOK_NOTE: &str = "The user set this chat to Look only: read and answer, and change nothing. Say in words what you would change.";
+
+/// The names of KastenFlow's tools that read (or, with `reads` false, of
+/// every other one).
+fn own_tools(reads: bool) -> Vec<String> {
+    kasten_mcp::tools::specs()
+        .into_iter()
+        .filter(|tool| tool.read_only == reads)
+        .map(|tool| tool.name)
+        .collect()
+}
+
+/// `args` for a chat that only looks: KastenFlow's tools that read are
+/// pre-approved by name, the others are taken away with the CLI's own that
+/// write or run commands.
+pub fn claude_looks(mut args: Vec<String>) -> Vec<String> {
+    let named = |tools: Vec<String>| {
+        tools
+            .into_iter()
+            .map(|name| format!("mcp__{SERVER}__{name}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let mut set = |option: &str, value: String| {
+        if let Some(at) = args.iter().position(|arg| arg == option)
+            && let Some(old) = args.get_mut(at + 1)
+        {
+            *old = value;
+        }
+    };
+    set("--allowedTools", named(own_tools(true)));
+    set(
+        "--disallowedTools",
+        format!(
+            "{CLAUDE_FILE_TOOLS},Bash,PowerShell,{}",
+            named(own_tools(false))
+        ),
+    );
+    set(
+        "--append-system-prompt",
+        format!("{CLAUDE_NOTE} {LOOK_NOTE}"),
+    );
+    args
+}
+
+/// OpenCode's rules for a chat that only looks: whatever is not named here
+/// is denied, not asked.
+fn opencode_look_permission() -> Value {
+    let mut rules = serde_json::Map::new();
+    rules.insert("*".to_owned(), json!("deny"));
+    for tool in ["read", "glob", "grep", "list", "todowrite"] {
+        rules.insert(tool.to_owned(), json!("allow"));
+    }
+    for name in own_tools(true) {
+        rules.insert(format!("{SERVER}_{name}"), json!("allow"));
+    }
+    Value::Object(rules)
+}
+
+/// What the app sets in OpenCode's environment for a chat that only looks.
+pub fn opencode_looks(server: &McpServer) -> Vec<(String, String)> {
+    let mut config = opencode_config(server);
+    config["permission"] = opencode_look_permission();
+    let mut env = opencode_env(server);
+    for (name, value) in &mut env {
+        match name.as_str() {
+            "OPENCODE_CONFIG_CONTENT" => *value = config.to_string(),
+            "OPENCODE_PERMISSION" => *value = opencode_look_permission().to_string(),
+            _ => {}
+        }
+    }
+    env
+}
+
 /// OpenCode's arguments for one turn; the message comes on its input.
 pub fn opencode_args(session: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = ["run", "--format", "json"]

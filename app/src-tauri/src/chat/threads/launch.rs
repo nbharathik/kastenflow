@@ -12,8 +12,8 @@ use super::{Begun, Chats, Kept, Settled, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Model};
-use crate::chat::plan;
 use crate::chat::prompt;
+use crate::chat::toolbox::{Limits, ToolBox};
 use crate::chat::turn::{self, Ending, Turn};
 use crate::chat::{ChatRequest, ChatTurn, WriteMode};
 
@@ -201,8 +201,14 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             chats.persist(&chat);
             return;
         };
-        let mut tools = kasten_mcp::tools::specs();
-        tools.push(plan::spec());
+        let look = writes == WriteMode::Look;
+        let limits = Limits {
+            count: profile.most_tools,
+            window: profile.window,
+        };
+        let tools = ToolBox::new(kasten_mcp::tools::specs(), limits, look);
+        let system = prompt::for_turn(&begun.system, &today, profile.window, look);
+        let plain_system = prompt::without_tools(&today);
         let link = Linked {
             chats: chats.clone(),
             chat: chat.clone(),
@@ -211,7 +217,8 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         let turn = Turn {
             kasten: &kasten,
             session: &begun.session,
-            system: &begun.system,
+            system: &system,
+            plain_system: &plain_system,
             tools: &tools,
             events: events.as_ref(),
             chat: &chat,
@@ -221,6 +228,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             link: &link,
             budgets: chats.budgets(),
             window: profile.window,
+            window_exact: profile.window_exact,
             spent: Duration::ZERO,
         };
         let ending = loop {
@@ -248,7 +256,12 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
         match ending {
             Ending::Done { stopped } => event.stopped = Some(stopped),
-            Ending::Error { message, kind } => {
+            Ending::Error {
+                message,
+                detail,
+                kind,
+            } => {
+                event.error_detail = detail;
                 event.kind = EventKind::Error;
                 event.error = Some(message);
                 event.error_kind = Some(kind);

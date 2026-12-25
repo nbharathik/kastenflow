@@ -45,10 +45,14 @@ pub(crate) fn notice_for(event: &ChatEvent) -> Option<Notice> {
     }
 }
 
-/// What the table knows of the model: its window, and whether it reads pictures.
+/// What is known of the model: its window (the size the person set before any
+/// other), and whether it reads pictures.
 fn profile_of(model: &HttpModel) -> Profile {
-    let route = capabilities::route_of(model.kind(), model.url());
-    Profile::of(&capabilities::lookup(route, model.model_name()))
+    let mut caps = capabilities::of(model);
+    if let Some(tokens) = model.applied().context {
+        caps.context_window = tokens;
+    }
+    Profile::of(&caps)
 }
 
 /// The app is closing: every turn is stopped and its thread saved as
@@ -140,6 +144,7 @@ pub async fn test_chat_provider(
     let http = state
         .model(&kasten, &name, model.as_deref().unwrap_or(""))
         .await?;
+    let http = state.knowing_afresh(http).await;
     let asked = http.model_name().to_owned();
     Ok(check::check(&http, &asked).await)
 }

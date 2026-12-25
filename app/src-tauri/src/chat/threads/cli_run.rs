@@ -24,14 +24,18 @@ pub(super) struct Job {
     pub(super) turn: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) text: String,
+    /// The chat only looks: the agent gets no tool that writes.
+    pub(super) look: bool,
 }
 
 pub(super) fn failed(message: String) -> Outcome {
     Outcome {
         text: String::new(),
         session: None,
+        used: None,
         ending: Ending::Error {
             message,
+            detail: None,
             kind: crate::chat::errors::FailKind::Other,
         },
     }
@@ -66,6 +70,7 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         turn,
         cancel,
         text,
+        look,
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
@@ -76,8 +81,13 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
                 Ok(path) => path,
                 Err(err) => return failed(err),
             };
+            let args = args::claude_args(&mcp::plain(&config), session);
             (
-                args::claude_args(&mcp::plain(&config), session),
+                if *look {
+                    args::claude_looks(args)
+                } else {
+                    args
+                },
                 vec![claude::initialize_line(), claude::user_line(text)],
                 Vec::new(),
             )
@@ -85,7 +95,11 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         Agent::OpenCode => (
             args::opencode_args(session),
             vec![text.replace("\r\n", "\n")],
-            args::opencode_env(&server),
+            if *look {
+                args::opencode_looks(&server)
+            } else {
+                args::opencode_env(&server)
+            },
         ),
     };
     let spec = Spec {

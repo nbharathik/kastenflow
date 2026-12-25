@@ -73,9 +73,11 @@ fn thumbnails(images: &[Image]) -> Option<Vec<String>> {
 }
 
 /// A result as the model reads it: compact JSON, cut if it is huge.
-fn content(value: &Value) -> String {
+fn content(value: &Value, window: usize) -> String {
     let text = value.to_string();
-    match text.char_indices().nth(RESULT_LIMIT) {
+    // One result fills at most about a fifth of a small window.
+    let limit = RESULT_LIMIT.min(window.saturating_mul(4) / 5).max(1_000);
+    match text.char_indices().nth(limit) {
         Some((at, _)) => format!(
             "{}\n[Cut: the result had {} characters. Ask for less, such as with a smaller limit.]",
             &text[..at],
@@ -109,8 +111,8 @@ impl Turn<'_> {
         call.name != plan::TOOL
             && self
                 .tools
-                .iter()
-                .any(|t| t.name == call.name && t.read_only)
+                .get(&call.name)
+                .is_some_and(|tool| tool.read_only)
     }
 
     /// Runs `calls` in order, reads together. Each gets a result. The pause
@@ -134,6 +136,28 @@ impl Turn<'_> {
                 at += 1;
                 continue;
             }
+            if self.tools.answers(call) {
+                let output = self.find_call(call);
+                watch.saw(call, &output);
+                outputs.push(output);
+                at += 1;
+                continue;
+            }
+            // Looked up in this chat's own tools, never only in what was sent:
+            // a chat that looks runs nothing that writes, whatever is called.
+            if self.tools.get(&call.name).is_none() {
+                let output = ToolOutput {
+                    id: call.id.clone(),
+                    content: self.tools.refusal(&call.name),
+                    is_error: true,
+                    images: Vec::new(),
+                };
+                watch.saw(call, &output);
+                outputs.push(output);
+                at += 1;
+                continue;
+            }
+            self.tools.used(&call.name);
             if self.stopped() {
                 outputs.push(not_run(call, "the user stopped this turn"));
                 at += 1;
@@ -193,6 +217,20 @@ impl Turn<'_> {
                 is_error: true,
                 images: Vec::new(),
             },
+        }
+    }
+
+    /// `find_tools`: what it finds is sent with the next request.
+    fn find_call(&self, call: &ToolCall) -> ToolOutput {
+        let found = call
+            .input()
+            .map_err(|_| "find_tools' arguments were not valid JSON".to_owned())
+            .and_then(|input| self.tools.find(&input));
+        ToolOutput {
+            id: call.id.clone(),
+            is_error: found.is_err(),
+            content: found.unwrap_or_else(|why| why),
+            images: Vec::new(),
         }
     }
 
@@ -312,7 +350,7 @@ impl Turn<'_> {
         match result {
             Ok(value) => ToolOutput {
                 id: call.id.clone(),
-                content: content(&value),
+                content: content(&value, self.window),
                 is_error: false,
                 images,
             },

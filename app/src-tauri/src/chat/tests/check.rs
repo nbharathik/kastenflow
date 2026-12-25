@@ -25,11 +25,10 @@ fn a_working_provider_answers_and_is_timed() {
     assert!(!result.reply.is_empty());
     assert!(result.message.contains("local-model"), "{}", result.message);
     let asked = server.join().unwrap();
-    // A test sends what a chat sends, a function tool among it, as small as
-    // one can be: it fails where a chat would.
+    // A test sends the tools a chat sends, so it fails where a chat would.
     let tools = asked.body["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 1);
-    assert_eq!(tools[0]["function"]["name"], "connection_test");
+    assert!((10..=128).contains(&tools.len()), "{}", tools.len());
+    assert_eq!(tools[0]["function"]["name"], "search");
     assert_eq!(
         asked.body["messages"].as_array().unwrap().last().unwrap()["role"],
         "user"
@@ -50,17 +49,19 @@ fn a_refused_key_says_what_to_do() {
     let result = block_on(check(&model, "model-large"));
     server.join().unwrap();
     assert!(!result.ok);
-    assert!(result.message.contains("401"), "{}", result.message);
     assert!(
-        result.message.contains("invalid x-api-key"),
+        result.message.contains("Check it in Settings"),
         "{}",
         result.message
     );
+    assert!(!result.message.contains("401"), "{}", result.message);
+    let wire = serde_json::to_value(&result).unwrap();
+    let detail = wire["detail"].as_str().unwrap();
     assert!(
-        result.message.contains("Check the API key in Settings"),
-        "{}",
-        result.message
+        detail.contains("401") && detail.contains("invalid x-api-key"),
+        "{detail}"
     );
+    assert!(!detail.contains("sk-wrong"), "{detail}");
 }
 
 #[test]
@@ -79,7 +80,9 @@ fn a_server_that_is_not_there_is_named() {
     let result = block_on(check(&model, "llama"));
     assert!(!result.ok);
     assert!(
-        result.message.starts_with("Could not reach Test provider"),
+        result
+            .message
+            .starts_with("Test provider is not running on this computer"),
         "{}",
         result.message
     );
