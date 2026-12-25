@@ -137,6 +137,15 @@ fn a_vault_names_its_format_and_a_newer_one_is_left_alone() {
     assert!(err.contains("newer version of KastenFlow"), "{err}");
     assert!(err.contains("Update KastenFlow to open it"), "{err}");
     assert!(!dir.join(".kasten/cache").exists(), "nothing written");
+    // Nor by making a vault there, which would add its folders and templates.
+    fs::remove_dir_all(dir.join("templates")).unwrap();
+    let err = Kasten::init(&dir, "Mine").expect_err("refused").to_string();
+    assert!(err.contains("newer version of KastenFlow"), "{err}");
+    assert!(!dir.join("templates").exists(), "nothing written");
+    let err = Kasten::init(&config, "Mine")
+        .expect_err("refused")
+        .to_string();
+    assert!(err.ends_with("is a file, not a folder"), "{err}");
 
     // Vaults made before formats were numbered are the first format.
     fs::write(&config, "name: Older notes\n").unwrap();

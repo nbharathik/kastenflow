@@ -62,7 +62,7 @@ now** and **Get latest**.
 3. Choose where the vault goes. The folder must be empty.
 
 Your notes come back with every page and the whole history, and the new computer syncs from then
-on. Saved chats and app settings do not come along.
+on. Your favourites, pins and tab sets come along; saved chats and app settings do not.
 
 Both computers now stay the same by themselves. Changes go out about 30 seconds after you pause.
 KastenFlow looks for changes from elsewhere when it starts, every 5 minutes, and when the internet is
@@ -159,8 +159,8 @@ decide: **Make it private**, or **I want a public backup**.
 ### The copy on GitHub was changed
 
 KastenFlow never rewrites the history on GitHub. If the copy there no longer holds what was sent
-before, for example because someone reset it, it stops and lets you choose: **Save this computer's
-full history as a separate copy on GitHub**, or **Carry on with the backup as it is now**.
+before, for example because someone reset it, it stops and lets you choose: **Save my full
+history as a copy there**, or **Carry on with the backup as it is now**.
 
 ### You moved or renamed the vault's folder
 

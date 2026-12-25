@@ -3,15 +3,17 @@
 //! undo and is reported, never overwritten.
 //! One commit, such as an import, is undone the same way.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
+use super::restore::no_change;
 use super::undo_projects::ProjectMove;
 use super::undo_steps::{Stop, in_order, plan, write_one};
 use super::{Change, Kasten};
 use crate::agent::Session;
 use crate::config::CONFIG_PATH;
+use crate::desk::DESK_PATH;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, FileChange, History};
 use crate::import::ImportProgress;
@@ -109,7 +111,7 @@ impl Kasten {
         let log = self.log(None, LOOK_BACK)?;
         let trust = crate::agent::load_trust(self.vault.root());
         let now = Instant::now().millis;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
             let Some(id) = commit.session.as_deref() else {
@@ -187,22 +189,22 @@ impl Kasten {
     ) -> Result<Undone> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
-        let done: HashSet<String> = log.iter().filter_map(|c| c.undoes.clone()).collect();
+        let undone = CommitInfo::taken_back(&log);
         let commits: Vec<_> = log
-            .into_iter()
+            .iter()
             // Only an agent's commit belongs to a session, as in the digest: a
             // trailer in a person's commit never makes it one to take back.
-            .filter(|c| c.agent && ours(c) && !done.contains(&c.id))
+            .filter(|c| c.agent && ours(c) && !undone.contains(c.id.as_str()))
             .collect();
         let mut reverted = Vec::new();
         for commit in commits {
-            if let Some(conflict) = self.revert(history, &commit, now, by)? {
+            if let Some(conflict) = self.revert(history, commit, now, by)? {
                 return Ok(Undone {
                     reverted,
                     conflict: Some(conflict),
                 });
             }
-            reverted.push(commit.id);
+            reverted.push(commit.id.clone());
         }
         Ok(Undone {
             reverted,
@@ -228,9 +230,14 @@ impl Kasten {
             go_on,
         };
         let history = self.history_for_undo()?;
-        let commit = history
-            .commit_info(rev)
-            .map_err(|_| Error::Invalid(format!("No change {rev} in this vault's history")))?;
+        let commit = history.commit_info(rev).map_err(|_| no_change(rev))?;
+        // Taking out the first one would take away all the vault began with.
+        if history.is_first(&commit.id)? {
+            return Err(Error::Invalid(format!(
+                "“{}” is where this vault's history begins, so there is nothing before it to go back to",
+                commit.summary
+            )));
+        }
         // Its changes against one side are the other side's whole history.
         if commit.merge {
             return Err(Error::Invalid(format!(
@@ -239,10 +246,7 @@ impl Kasten {
             )));
         }
         let log = self.log(None, LOOK_BACK)?;
-        if log
-            .iter()
-            .any(|c| c.undoes.as_deref() == Some(commit.id.as_str()))
-        {
+        if CommitInfo::taken_back(&log).contains(commit.id.as_str()) {
             return Err(Error::Invalid(format!(
                 "“{}” is already undone",
                 commit.summary
@@ -253,6 +257,12 @@ impl Kasten {
         if !changes.is_empty() && changes.iter().all(|c| c.path == RECORD_PATH) {
             return Err(Error::Invalid(
                 "Take it back from “What is published”. Undoing this only here would leave the pages on the web as they are"
+                    .to_owned(),
+            ));
+        }
+        if !changes.is_empty() && changes.iter().all(|c| c.path == DESK_PATH) {
+            return Err(Error::Invalid(
+                "This is where you keep your favourites, pins and tab sets. Change them where they are shown"
                     .to_owned(),
             ));
         }
@@ -304,7 +314,8 @@ impl Kasten {
     ) -> Result<Option<UndoConflict>> {
         // What is on the web does not change by an undo here, so the record
         // of it stays, also when a commit of outside changes holds it.
-        changes.retain(|change| change.path != RECORD_PATH);
+        // Neither do favourites and pins, which went in with somebody's typing.
+        changes.retain(|change| change.path != RECORD_PATH && change.path != DESK_PATH);
         let mut trailers = vec![("Kasten-Undo", commit.id.clone())];
         trailers.extend(by.iter().cloned());
         // Files that went along with a project and that History does not hold.

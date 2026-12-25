@@ -20,6 +20,7 @@ import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
+import type { DeskOps } from "./desk-types";
 import type { RescueOps } from "./rescue-types";
 import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
@@ -51,7 +52,7 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, ThingPlace, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
@@ -164,6 +165,7 @@ export interface VaultClient
     HealthOps,
     AutomationOps,
     RescueOps,
+    DeskOps,
     AgentModeOps,
     AgentsNowOps,
     BatchOps,

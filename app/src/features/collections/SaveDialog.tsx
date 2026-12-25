@@ -87,7 +87,7 @@ export function SaveCollectionDialog({ saved, onClose, onSaved }: Props) {
       </form>
       <footer className="ui-dialog-foot">
         <Button onClick={onClose}>Cancel</Button>
-        <Button tone="primary" disabled={busy || name.trim() === ""} onClick={() => void save()}>
+        <Button tone="primary" type="submit" form={`${id}-body`} disabled={busy || name.trim() === ""}>
           Save
         </Button>
       </footer>

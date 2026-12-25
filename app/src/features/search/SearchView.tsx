@@ -30,7 +30,8 @@ import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { OldHits, ReplaceDialog } from "./extras";
+import { useThings } from "../workspace/things";
+import { OldHits, ReplaceDialog, ThingHits } from "./extras";
 import { Filters } from "./Filters";
 import { usePassages } from "./passages";
 import { hasFilter, onlyProject, wordsOf } from "./query-edit";
@@ -47,6 +48,8 @@ import { useMeaning } from "./use-meaning";
 const FOLLOW_MS = 250;
 /** How long after the last letter the tab keeps what it looks for. */
 const KEEP_MS = 500;
+/** The most hits on whiteboards and in diagrams: more are found with more words. */
+const THINGS = 20;
 const NO_KEYS: OpenEvent = { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
 const RECENT = "recent:";
 
@@ -64,6 +67,7 @@ export function SearchView({ query: saved }: { query?: string }) {
 
   const asked = useDayQuery(query).trim();
   const { answer, error, waiting, showMore, retry } = useFound(client, asked, notes);
+  const things = useThings(client, asked, THINGS);
   const words = wordsOf(query);
   const meaning = useMeaning(asked, words);
   const hits = answer?.query === asked && answer.hits.length === 0 && meaning.hits ? meaning.hits : answer?.hits;
@@ -219,7 +223,7 @@ export function SearchView({ query: saved }: { query?: string }) {
   const pages = new Set(hits?.map((h) => h.path)).size;
   const count = answer && asked && pages > 0 ? `${formatCount(pages)}${answer.more ? "+" : ""}` : undefined;
   const slow = useDelayed(waiting);
-  const nothing = asked !== "" && !waiting && error === null && answer !== null && ids.length === 0;
+  const nothing = asked !== "" && !waiting && error === null && answer !== null && ids.length === 0 && !things.waiting && things.hits.length === 0;
   const spot = useMemo(() => (beside.reading && beside.row ? spotOf(beside.row) : null), [beside.reading, beside.row, spotOf]);
   const steady = useSteady(spot);
   const scope: ReplaceScope = scopeOf(query, hits?.map((h) => h.path) ?? []);
@@ -253,7 +257,7 @@ export function SearchView({ query: saved }: { query?: string }) {
         <div className="kasten-search-body">
           <div ref={list} className="kasten-search-list" data-scroll-rows="" data-keep-scroll="found" data-slow={(slow && answer !== null) || undefined}>
             <p role="status" className="sr-only">
-              {!asked ? "" : waiting ? (slow ? "Searching…" : "") : `${count ?? 0} ${pages === 1 ? "page" : "pages"} found`}
+              {!asked ? "" : waiting ? (slow ? "Searching…" : "") : `${count ?? 0} ${pages === 1 ? "page" : "pages"} found${things.hits.length > 0 ? `, and ${things.hits.length} on whiteboards and in diagrams` : ""}`}
             </p>
             {asked && answer?.meant && (
               <p className="kasten-search-meant">
@@ -275,7 +279,7 @@ export function SearchView({ query: saved }: { query?: string }) {
                 onNew={() => void useWorkspace.getState().create({ kind: "page", title: words })}
               />
             ) : !asked ? (
-              <p className="kasten-search-line">{recents.length > 0 ? "Searched lately" : "Finds words in every page, card and journal day."}</p>
+              <p className="kasten-search-line">{recents.length > 0 ? "Searched lately" : "Finds words in every page, card and journal day, on whiteboards and in diagrams."}</p>
             ) : (
               slow && answer === null && <p className="kasten-search-line">Searching…</p>
             )}
@@ -298,6 +302,11 @@ export function SearchView({ query: saved }: { query?: string }) {
               <Button className="kasten-search-more" onClick={showMore}>
                 Show {PAGE} more pages
               </Button>
+            )}
+            {things.hits.length > 0 && (
+              <Suspense fallback={null}>
+                <ThingHits hits={things.hits} />
+              </Suspense>
             )}
             {OldHits && old && words && (
               <Suspense fallback={null}>

@@ -215,4 +215,17 @@ describe("the panel's properties", () => {
     fireEvent.click(within(all).getByRole("button", { name: "3 more" }));
     expect(names()).toHaveLength(10);
   });
+
+  it("keeps a day typed for a property without a kind, and the keyboard with it", async () => {
+    await openWithPanel(vault, PATH, "details");
+    const all = await list();
+    const mood = within(all).getByLabelText("mood");
+    mood.focus();
+    fireEvent.change(mood, { target: { value: "2026-12-31" } });
+    // Enter that goes on would press the button that takes the focus when the text's field gives way to a day's.
+    expect(fireEvent.keyDown(mood, { key: "Enter" })).toBe(false);
+    await expect.poll(text).toContain("mood: 2026-12-31");
+    expect(document.activeElement).toBe(within(all).getByLabelText("mood"));
+    expect((document.activeElement as HTMLInputElement).value).toBe(shownDay("2026-12-31"));
+  });
 });
