@@ -61,6 +61,28 @@ export function watchSystemTheme(current: () => ThemePref): () => void {
   return () => query.removeEventListener?.("change", onChange);
 }
 
+/** Paper is white: a page is printed in the light theme, and the window has its own again afterwards. Returns how to stop. */
+export function printInLight(): () => void {
+  const root = document.documentElement;
+  let own: string | undefined;
+  const before = () => {
+    own ??= root.dataset.theme;
+    root.dataset.theme = "light";
+  };
+  const after = () => {
+    if (own) root.dataset.theme = own;
+    own = undefined;
+  };
+  // A window that never says its print dialog closed (macOS) says it with the first press it takes again.
+  const signs = ["afterprint", "pointerdown", "keydown"];
+  window.addEventListener("beforeprint", before);
+  for (const sign of signs) window.addEventListener(sign, after, true);
+  return () => {
+    window.removeEventListener("beforeprint", before);
+    for (const sign of signs) window.removeEventListener(sign, after, true);
+  };
+}
+
 /** Ctrl+Shift+L flips between light and dark, as in Notion. */
 export const flipTheme = (pref: ThemePref): ThemePref => (resolveTheme(pref) === "dark" ? "light" : "dark");
 
