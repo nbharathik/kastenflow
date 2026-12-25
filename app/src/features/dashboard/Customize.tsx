@@ -31,6 +31,7 @@ export function Customize<Id extends string>(props: CustomizeProps<Id>) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const label = `Customize ${props.label.toLowerCase()}`;
+  // Fetched ahead under the pointer; one that did not come is asked for again, and said, on the press.
   return (
     <span className="relative inline-flex">
       <IconButton ref={button} icon="sliders" label={label} size="sm" active={open} onPointerEnter={() => void loadCustomize().catch(() => {})} onClick={() => setOpen((o) => !o)} />
