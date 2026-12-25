@@ -10,8 +10,8 @@ import "../calendar/external/external.css";
 
 import { useMemo } from "react";
 
+import { addDays } from "../../lib/dates";
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
-import { dayTasks } from "../dashboard/task-changes";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
 import { rowKeys, useTaskList } from "../dashboard/task-rows";
@@ -19,12 +19,14 @@ import { TodoRow } from "../dashboard/TodoList";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
 import { useExternalFeed, useFeeds } from "../calendar/external/store";
-import { useWorkspace } from "../workspace/store";
+import { setDay, tick } from "../tasks/act";
+import { entriesOf, type TaskEntry } from "../tasks/entries";
+import { howFrom, useWorkspace } from "../workspace/store";
 import { usePlaceState } from "../workspace/place-state";
 import { Fold, FoldToggle } from "./Fold";
 import { roveKeys } from "./roving";
 import { AllDayChip, EventRow } from "./ScheduleRows";
-import { buildToday, GROUP_LIMIT, inWords, lateBefore, namesOf, type Meeting } from "./today-model";
+import { buildToday, couldDo, EVENING, GROUP_LIMIT, inWords, lateBefore, namesOf, pagesOn, dueOn, type Meeting } from "./today-model";
 
 export { dueOn } from "./today-model";
 
@@ -37,7 +39,14 @@ export function Schedule() {
   const rows = useTaskList();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
-  const before = useMemo(() => lateBefore(rows, today), [rows, today]);
+  const notes = useWorkspace((s) => s.notes);
+  const entries = useMemo(() => entriesOf(rows ?? [], notes), [rows, notes]);
+  const before = useMemo(() => lateBefore(entries, today), [entries, today]);
+  const pages = useMemo(() => pagesOn(entries, today), [entries, today]);
+  const tomorrow = addDays(today, 1);
+  const evening = now >= EVENING;
+  const ideas = useMemo(() => couldDo(rows, today), [rows, today]);
+  const next = useMemo(() => (evening ? dueOn(rows, tomorrow).slice(0, 3) : []), [evening, rows, tomorrow]);
   const [earlierOpen, setEarlierOpen] = usePlaceState("earlier", false);
   const [meetingsOpen, setMeetingsOpen] = usePlaceState("meetings", false);
   const [dueOpen, setDueOpen] = usePlaceState("due", false);
@@ -55,8 +64,8 @@ export function Schedule() {
   const upcomingRest = day.upcoming.slice(GROUP_LIMIT);
   const dueNow = day.due.slice(0, GROUP_LIMIT);
   const dueRest = day.due.slice(GROUP_LIMIT);
-  const empty = day.allDay.length + day.earlier.length + day.upcoming.length + day.due.length === 0;
-  const over = day.allDay.length + day.upcoming.length + day.due.length === 0;
+  const empty = day.allDay.length + day.earlier.length + day.upcoming.length + day.due.length + pages.length === 0;
+  const over = day.allDay.length + day.upcoming.length + day.due.length + pages.length === 0;
   const names = namesOf((calendars ?? []).filter((c) => c.shown).map((c) => c.name));
 
   return (
@@ -74,7 +83,7 @@ export function Schedule() {
           <button type="button" data-rove="" onClick={() => useWorkspace.getState().go({ view: "tasks" })}>
             {before.length} from before
           </button>
-          <button type="button" className="kasten-dash-link" onClick={() => void dayTasks({ todos: before, pages: [] }, today)}>
+          <button type="button" className="kasten-dash-link" onClick={() => void setDay(before, today)}>
             Move to today
           </button>
         </p>
@@ -85,7 +94,18 @@ export function Schedule() {
           <span className="kasten-todo-bone" />
         </div>
       ) : empty ? (
-        !failed && <DashEmpty>Nothing on today.</DashEmpty>
+        !failed && (
+          <>
+            <DashEmpty>{ideas.length > 0 && !evening ? "Nothing on today. You could take up:" : "Nothing on today."}</DashEmpty>
+            {!evening && (
+              <ul className="kasten-today-list">
+                {ideas.map((row) => (
+                  <TodoRow key={keys.get(row)} row={row} today={today} showPage where="project" />
+                ))}
+              </ul>
+            )}
+          </>
+        )
       ) : (
         <div className="kasten-today" onKeyDown={roveKeys}>
           {day.allDay.length > 0 && (
@@ -120,10 +140,15 @@ export function Schedule() {
               )}
             </section>
           )}
-          {day.due.length > 0 && (
+          {day.due.length + pages.length > 0 && (
             <section className="kasten-today-group" aria-label="Due today">
               <h4>Due today</h4>
-              <ul className="kasten-today-list">{dueNow.map(todoRow)}</ul>
+              <ul className="kasten-today-list">
+                {dueNow.map(todoRow)}
+                {pages.map((entry) => (
+                  <TaskPageRow key={entry.id} entry={entry} />
+                ))}
+              </ul>
               {dueRest.length > 0 && (
                 <>
                   <Fold open={dueOpen} id="today-due">
@@ -137,6 +162,35 @@ export function Schedule() {
           {over && <DashEmpty>Nothing more today.</DashEmpty>}
         </div>
       )}
+      {evening && (day.due.length + pages.length > 0 || next.length > 0) && (
+        <section className="kasten-today-group" aria-label="Tomorrow">
+          <h4 className="kasten-today-tomorrow">
+            Tomorrow
+            {day.due.length + pages.length > 0 && (
+              <button type="button" className="kasten-dash-link" onClick={() => void setDay(entries.filter((e) => !e.done && e.due === today), tomorrow)}>
+                Move what is left to tomorrow
+              </button>
+            )}
+          </h4>
+          <ul className="kasten-today-list">
+            {next.map((row) => (
+              <TodoRow key={keys.get(row)} row={row} today={tomorrow} showPage where="project" timed />
+            ))}
+          </ul>
+        </section>
+      )}
     </DashCard>
+  );
+}
+
+/** A page that is a task itself: ticked here as in the Tasks view, a press opens it. */
+function TaskPageRow({ entry }: { entry: TaskEntry }) {
+  return (
+    <li data-rove-row="" className="kasten-todo">
+      <input type="checkbox" data-rove="" checked={false} aria-label={entry.name} onChange={() => void tick([entry])} />
+      <button type="button" className="kasten-todo-text" onClick={(event) => useWorkspace.getState().openPath(entry.path, howFrom(event))}>
+        {entry.name}
+      </button>
+    </li>
   );
 }
