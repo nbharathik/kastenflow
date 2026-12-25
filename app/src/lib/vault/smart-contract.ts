@@ -124,7 +124,57 @@ export type SmartManifest = WithExtra<{
   queries?: Record<string, WithExtra<QuerySpec>>;
   views?: Record<string, WithExtra<SmartView>>;
   size?: WithExtra<SmartSize>;
+  /** What a person may change without the code; the values live in `data/settings.json`. */
+  settings?: WithExtra<DeclaredSetting>[];
 }>;
+
+// ---- settings ----
+
+/** Where a page's values are kept, inside its folder. */
+export const SETTINGS_FILE = "data/settings.json";
+export const MAX_SETTINGS = 12;
+export const SETTING_TYPES = ["text", "number", "color", "tag", "choice", "toggle", "date"] as const;
+export type SettingType = (typeof SETTING_TYPES)[number];
+/** What a `color` setting takes: names of the kit's own colours. */
+export const SETTING_COLORS = ["accent", "blue", "green", "amber", "red", "purple", "teal", "grey"] as const;
+export type SettingColor = (typeof SETTING_COLORS)[number];
+
+/** Text for `text`, `tag` (without its #), `color`, `choice` and `date` (`YYYY-MM-DD`, or empty). */
+export type SettingValue = string | number | boolean;
+/** The settings a page is told: each key with the value that holds. */
+export type SettingValues = Record<string, SettingValue>;
+
+/** One entry of `settings:` in smart.yaml. */
+export interface DeclaredSetting {
+  key: string;
+  label: string;
+  /** One of `SETTING_TYPES`; another is kept in the file and not offered. */
+  type: string;
+  default?: SettingValue;
+  /** What a `choice` offers. */
+  options?: string[];
+  /** The least and the most a `number` may be. */
+  min?: number;
+  max?: number;
+}
+
+/** A setting as the app gives it to the window, checked, with the value that holds. */
+export interface PageSetting {
+  key: string;
+  label: string;
+  type: SettingType;
+  /** Empty for every type but `choice`. */
+  options: string[];
+  min: number | null;
+  max: number | null;
+  default: SettingValue;
+  value: SettingValue;
+}
+
+/** The values alone, as the page is sent them. */
+export function settingValues(settings: readonly PageSetting[]): SettingValues {
+  return Object.fromEntries(settings.map((setting) => [setting.key, setting.value]));
+}
 
 // ---- bridge ----
 
@@ -207,6 +257,7 @@ export type BridgeAnswer = { id: number; ok: true; value?: unknown } | { id: num
 
 /** Sent to the page without being asked. */
 export type BridgeEvent =
-  | { event: "init"; pageId: string; theme: SmartTheme; view?: string }
+  | { event: "init"; pageId: string; theme: SmartTheme; view?: string; settings?: SettingValues }
   | { event: "watch"; watchId: string; value: unknown }
-  | { event: "theme"; theme: SmartTheme };
+  | { event: "theme"; theme: SmartTheme }
+  | { event: "settings"; settings: SettingValues };

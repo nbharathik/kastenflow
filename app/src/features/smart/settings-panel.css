@@ -1,0 +1,138 @@
+/* The panel of a smart page's settings (SettingsPanel.tsx): a name, its field, and the way back to the default. */
+
+.kasten-smart-settings-box {
+  position: static;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  overflow: auto;
+}
+
+.kasten-smart-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kasten-smart-setting {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--text-13);
+
+  & > label {
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+  }
+
+  & .ui-field {
+    height: 28px;
+  }
+}
+
+.kasten-smart-switch {
+  justify-self: start;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  appearance: none;
+  background: var(--color-line-strong);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &::after {
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin: 2px;
+    border-radius: 50%;
+    background: var(--color-knob);
+    content: "";
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+
+  &:checked {
+    background: var(--color-accent);
+  }
+
+  &:checked::after {
+    background: var(--color-on-accent);
+    transform: translateX(14px);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+}
+
+.kasten-smart-colours {
+  display: flex;
+
+  & label {
+    display: grid;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+
+  & input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border-radius: 50%;
+    appearance: none;
+    background: currentcolor;
+    cursor: pointer;
+  }
+
+  & label:has(:checked) {
+    box-shadow: inset 0 0 0 2px currentcolor;
+  }
+
+  & label:has(:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  & [data-colour="blue"] {
+    color: var(--notion-blue);
+  }
+
+  & [data-colour="green"] {
+    color: var(--color-success);
+  }
+
+  & [data-colour="amber"] {
+    color: var(--color-warning);
+  }
+
+  & [data-colour="red"] {
+    color: var(--color-danger);
+  }
+
+  & [data-colour="purple"] {
+    color: var(--notion-purple);
+  }
+
+  & [data-colour="teal"] {
+    color: var(--notion-teal);
+  }
+
+  & [data-colour="grey"] {
+    color: var(--color-muted);
+  }
+}
+
+/* What the panel holds besides the page's own settings. */
+.kasten-smart-settings + .kasten-smart-options {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}

@@ -52,7 +52,7 @@ import { TodayStrip } from "../../journal/project/TodayStrip";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
-import { SmartOffLine, SmartTabs } from "../../smart/SmartTabs";
+import { SmartNotesBar, SmartOffLine } from "../../smart/SmartTabs";
 import { useSmartSide } from "../../smart/use-smart-side";
 import { useStudios } from "../../studio/studios";
 
@@ -237,9 +237,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
     <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
-        {smartOn && (
+        {smartOn && !smartOff && <SmartNotesBar onSide={setSide} />}
+        {smartOff && (
           <div className="kasten-smart-notes-bar">
-            {smartOff ? <SmartOffLine page={session.path} /> : <SmartTabs side="notes" onSide={setSide} />}
+            <SmartOffLine page={session.path} />
           </div>
         )}
         {conflict && <ConflictBanner copy={conflict} onDismiss={onDismissConflict} />}

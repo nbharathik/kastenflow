@@ -13,7 +13,6 @@ import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from "r
 import type { GraphScope, TagView } from "../../../lib/vault/types";
 import type { MenuEntry, MenuItem } from "../../../shell/Menu";
 import { useSmartAvailable } from "../../smart/availability";
-import { STARTERS } from "../../smart/author/starter-list";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Button, IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -149,7 +148,7 @@ function Loaded({ path }: { path: string }) {
           {
             label: "New smart page",
             icon: <Icon name="code" className="size-4" />,
-            submenu: STARTERS.map((starter) => ({ label: starter.name, icon: <Icon name="code" className="size-4" />, onSelect: () => void import("../../smart/author/flows").then((m) => m.newSmartPage(starter.id, undefined, folder)) })),
+            onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
           },
         ]
       : []),
