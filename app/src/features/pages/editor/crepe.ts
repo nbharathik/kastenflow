@@ -9,6 +9,7 @@ import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
 import { uploadPlugin } from "@milkdown/kit/plugin/upload";
 import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
+import { keepTableAlignPlugin } from "@milkdown/kit/preset/gfm";
 import type { Node } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
@@ -158,6 +159,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
+  // Columns keep their alignment in tables/keep-align.ts.
+  void crepe.editor.remove(keepTableAlignPlugin);
   // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
   void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
   crepe.editor
