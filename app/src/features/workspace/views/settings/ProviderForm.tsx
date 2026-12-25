@@ -279,7 +279,7 @@ export function ProviderForm({ provider, taken, onDone }: Props) {
         </button>
         {/* Not `disabled`: it can be reached, says why it waits, and pressing it leads to what is missing. */}
         <button type="submit" className="ui-btn is-primary aria-disabled:opacity-50" aria-disabled={busy || Boolean(problem)} aria-describedby={problem || error ? why : undefined}>
-          {provider ? (busy ? "Saving…" : "Save") : busy ? "Adding…" : "Add"}
+          <Words room={provider ? "Saving…" : "Adding…"}>{provider ? (busy ? "Saving…" : "Save") : busy ? "Adding…" : "Add"}</Words>
         </button>
       </div>
     </form>

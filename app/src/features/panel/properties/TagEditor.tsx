@@ -1,10 +1,11 @@
 // The note's tags as chips, with "Add tag" suggesting every tag in the vault
 // and every tag that has a schema.
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { useFlip } from "../../../lib/flip";
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
+import { Icon } from "../../../ui/Icon";
 import { composing } from "../../pages/editor/ui/ime";
 import { useWorkspace } from "../../workspace/store";
 import { chipStyle, schemaOf, swatch } from "./schemas";
@@ -56,10 +57,18 @@ interface TagEditorProps {
   schemas: TagSchema[] | null;
   onAdd(tag: string): void;
   onRemove(tag: string): void;
+  /** Opens a tag's database: the tag's name is a button then. */
+  onOpen?(tag: string, event: MouseEvent): void;
+  /** Whether a tag is being added, where the editor's owner has a button for that too; "Add tag" is only a plus then. */
+  adding?: boolean;
+  /** `byKey`: closed with Escape. */
+  onAdding?(adding: boolean, byKey: boolean): void;
 }
 
-export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
-  const [adding, setAdding] = useState(false);
+export function TagEditor({ tags, schemas, onAdd, onRemove, onOpen, adding: asked, onAdding }: TagEditorProps) {
+  const [own, setOwn] = useState(false);
+  const adding = asked ?? own;
+  const setAdding = (on: boolean, byKey = false) => (onAdding ? onAdding(on, byKey) : setOwn(on));
   // Closed with Escape, the field gives the keyboard back to the button it took the place of.
   const [back, setBack] = useState(false);
   const chips = useRef<HTMLDivElement>(null);
@@ -68,7 +77,13 @@ export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
     <div ref={chips} className="kasten-chips">
       {tags.map((tag) => (
         <span key={tag} data-item="" data-flip={tag} className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
-          <span className="kasten-chip-text">{tag}</span>
+          {onOpen ? (
+            <button type="button" className="kasten-chip-text kasten-chip-name" title={`Open #${tag} as a database`} onClick={(event) => onOpen(tag, event)}>
+              {tag}
+            </button>
+          ) : (
+            <span className="kasten-chip-text">{tag}</span>
+          )}
           <button type="button" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
             ×
           </button>
@@ -81,9 +96,13 @@ export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
           onAdd={onAdd}
           onDone={(byKey) => {
             setBack(byKey);
-            setAdding(false);
+            setAdding(false, byKey);
           }}
         />
+      ) : onAdding ? (
+        <button type="button" className="kasten-chip-plus" aria-label="Add tag" title="Add tag" onClick={() => setAdding(true)}>
+          <Icon name="plus" className="size-3.5" />
+        </button>
       ) : (
         <button type="button" data-flip="+" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
           + Add tag

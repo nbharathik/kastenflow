@@ -17,9 +17,13 @@ const TEXT = ".kasten-page-editor .ProseMirror";
 
 const inThePage = (at: EventTarget | null): boolean => at instanceof Element && at.closest(`${TITLE}, ${TEXT}`) !== null;
 
+const inPane = <T extends HTMLElement>(what: string) => firstVisible<T>(`.kasten-pane.is-focused ${what}`) ?? firstVisible<T>(what);
+
+/** The box of the page in front, which has the focus for want of anything better once the page is opened (shell/page-focus.ts). */
+export const pageBox = (): HTMLElement | undefined => inPane<HTMLElement>(".kasten-page-main") ?? undefined;
+
 /** Puts the keyboard in the page; whether it is there now. */
 function toPage(titled: boolean): boolean {
-  const inPane = <T extends HTMLElement>(what: string) => firstVisible<T>(`.kasten-pane.is-focused ${what}`) ?? firstVisible<T>(what);
   const title = inPane<HTMLTextAreaElement>(TITLE);
   if (titled && title?.value) inPane(TEXT)?.focus({ preventScroll: true });
   else if (title && !title.readOnly) {
@@ -31,8 +35,9 @@ function toPage(titled: boolean): boolean {
 
 let stopLast = () => {};
 
-/** Puts the keyboard in the page as soon as it is there. `titled`: a title it has already was the person's own. */
-export function readyToType(titled = false): void {
+/** Puts the keyboard in the page as soon as it is there. `titled`: a title it has already was the person's own. `before`: the
+ * box of the page that was in front, which stays until the new one is read and is not the one to write in. */
+export function readyToType(titled = false, before?: HTMLElement): void {
   stopLast();
   const from = performance.now();
   let timer = 0;
@@ -48,7 +53,9 @@ export function readyToType(titled = false): void {
     stop();
   };
   const look = () => {
-    if (focusIsLost() ? toPage(titled) : inThePage(document.activeElement)) there = true;
+    const held = document.activeElement;
+    const free = focusIsLost() || (held?.hasAttribute("data-focus-rests") && held !== before);
+    if (free ? toPage(titled) : inThePage(held)) there = true;
     if (performance.now() - from < (there ? SETTLES_MS : MOST_MS)) timer = window.setTimeout(look, EVERY_MS);
     else stop();
   };

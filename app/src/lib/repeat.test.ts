@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import cases from "../../../fixtures/days/repeat.json";
 import { tasksIn } from "../features/workspace/tasks";
-import { nextDay, repeatOf, tickBody, withDay, withoutDay } from "./repeat";
+import { nextDay, repeatOf, withDay, withoutDay } from "./repeat";
+import { tickBody } from "./repeat-tick";
 import { dueAt } from "./due";
 
 describe("to-dos that repeat", () => {

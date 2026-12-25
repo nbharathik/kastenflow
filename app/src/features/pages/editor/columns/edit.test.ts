@@ -114,6 +114,11 @@ describe("columns added and taken away", () => {
     expect(note.save()).toBe("Pre.\n\n<!-- columns 29/71 -->\n\n* a\n* b\n\nMiddle\nwrapped __bold__.\n\n<!-- column -->\n\n+ plus\n\n<!--/columns-->\n\nPost.\n");
     undone();
     expect(note.save()).toBe(THREE);
+    caretAt(h.view(), "bold");
+    send(removeColumn(h.view().state, block().pos, 1));
+    // The caret stays at its word.
+    expect(h.view().state.doc.textBetween(h.view().state.selection.from, h.view().state.selection.from + 4)).toBe("bold");
+    undone();
     send(removeColumn(h.view().state, block().pos, 0));
     expect(doc().textContent).toContain("abMiddle");
   });

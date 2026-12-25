@@ -14,13 +14,13 @@ import { keyUsed } from "../key-hints/mouse-count";
 import { presenting } from "../key-hints/presenting";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
-import { goToLastTyped, hearTyping } from "./last-typed";
+import { hearTyping } from "./last-typed";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
 import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
-import { cycleTab } from "./overlays/window-actions";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
+import { focusedPane } from "./tabs";
 import { redoNewest, undoNewest } from "./undo";
 import { openSettingsAt } from "./views/settings/jump";
 
@@ -29,15 +29,21 @@ function editable(target: EventTarget | null): boolean {
   return Boolean(el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
 }
 
+/** The next tab or the one before; where there is no other, it says so. */
+function turnTab(step: 1 | -1): void {
+  const { layout, toast, cycleTab } = useWorkspace.getState();
+  if (focusedPane(layout).tabs.length < 2) return toast(layout.panes.length > 1 ? "This pane has only one tab" : "This is the only tab");
+  cycleTab(step);
+}
+
 /** What keys do that the palette's commands do not, or do differently. */
 const KEY_ACTIONS: Record<string, () => void> = {
   palette: () => useShell.getState().setPalette(!useShell.getState().paletteOpen),
   shortcuts: () => useShell.getState().setShortcuts(!useShell.getState().shortcutsOpen),
   back: stepBack,
   forward: stepForward,
-  "last-typed": goToLastTyped,
-  "next-tab": () => cycleTab(1),
-  "prev-tab": () => cycleTab(-1),
+  "next-tab": () => turnTab(1),
+  "prev-tab": () => turnTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
   undo: () => void undoNewest(),
   redo: () => void redoNewest(),
@@ -148,7 +154,8 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);
-  if (!binding || !id) return null;
+  // A suggested change has its keys from the page that shows it (features/suggestions); elsewhere they do nothing.
+  if (!binding || !id || id.startsWith("suggestion-")) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
   if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;

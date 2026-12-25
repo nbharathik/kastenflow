@@ -5,7 +5,9 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { FlipList } from "../../lib/FlipList";
 import type { Proposal } from "../../lib/vault/types";
 import { showAgent } from "../agents/show";
+import { waitWords } from "../agents/policy";
 import { useAgentMode } from "../agents/store";
+import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { useDecisions, useDiffMode, withoutPlans, type CardState, type Verb } from "./decide";
 import { bySession, oldestFirst, type SessionGroup } from "./group";
@@ -77,10 +79,11 @@ export function Review() {
       middle={
         shown.length > 0 ? (
           <Segmented
-            label="Diff layout"
+            label="How changes are shown"
             value={mode}
             onChange={setMode}
             choices={[
+              { value: "page", label: "As a page" },
               { value: "split", label: "Side by side" },
               { value: "unified", label: "Unified" },
             ]}
@@ -184,18 +187,21 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
 }
 
 function NothingToReview() {
-  // What waits here depends on how much agents may do.
-  const mode = useAgentMode((s) => s.view?.mode ?? "balanced");
+  // What waits here depends on how much agents may do, in the vault and in a project with a rule of its own.
+  const view = useAgentMode((s) => s.view);
+  const notes = useWorkspace((s) => s.notes);
+  const said = useMemo(() => {
+    const titles = new Map(notes.filter((n) => n.kind === "project").map((n) => [n.project, titleOf(n)]));
+    return waitWords(view, (folder) => titles.get(folder) ?? null);
+  }, [view, notes]);
   const go = useWorkspace((s) => s.go);
   return (
     <Empty icon="review" title="Nothing to review">
-      <p>
-        {mode === "review"
-          ? "Every change an agent makes waits here until you accept it."
-          : mode === "autonomous"
-            ? "Agents may work by themselves now, so what they change is saved at once. It is in History, where it can be undone."
-            : "An agent's change waits here when it is big or risky: rewriting a whole note, removing much of one, or changing many at once. The rest is in History, where it can be undone."}
-      </p>
+      {said.map((words, i) => (
+        <p key={words} className={i > 0 ? "mt-2" : ""}>
+          {words}
+        </p>
+      ))}
       <button type="button" className={`${BUTTON} mt-4`} onClick={() => go({ view: "history" })}>
         Open History
       </button>

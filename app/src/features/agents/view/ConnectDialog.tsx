@@ -8,6 +8,7 @@ import type { ServerTest } from "../../../lib/vault/types";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
+import { Words } from "../../../ui/Words";
 import { message } from "../../review/store";
 import { count } from "../../review/words";
 import { useWorkspace } from "../../workspace/store";
@@ -51,7 +52,7 @@ export function ConnectDialog({ onClose }: { onClose(): void }) {
         )}
         <div className="kasten-agent-test">
           <Button size="sm" disabled={testing} onClick={() => void test()}>
-            {testing ? "Testing…" : "Test"}
+            <Words room="Testing…">{testing ? "Testing…" : "Test"}</Words>
           </Button>
           <p role="status" data-ok={result?.ok}>
             {result ? (

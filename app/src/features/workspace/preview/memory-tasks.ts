@@ -2,7 +2,8 @@
 // (engine/task_many.rs): everything is worked out before anything is written,
 // so one that cannot be changed refuses all. There is no history, so no commit.
 
-import { withDay, withoutDay, tickBody } from "../../../lib/repeat";
+import { withDay, withoutDay } from "../../../lib/repeat";
+import { tickBody } from "../../../lib/repeat-tick";
 import { MAX_TASK_CHANGES, type PageChange, type TasksChanged, type TodoChange } from "../../../lib/vault/task-types";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";

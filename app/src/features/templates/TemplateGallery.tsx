@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { useWorkspace } from "../workspace/store";
-import { CATEGORIES, catalog, filterCatalog, type TemplateInfo } from "./catalog";
+import { CATEGORIES, bestMatch, catalog, filterCatalog, type TemplateInfo } from "./catalog";
 import { KitList } from "./KitList";
 import { saveAsTemplate } from "./kits";
-import { readyToType } from "./ready-to-type";
+import { pageBox, readyToType } from "./ready-to-type";
 import { TemplatePreview } from "./TemplatePreview";
 import { Segmented } from "../../ui/Segmented";
 import { isDraft } from "../workspace/drafts";
@@ -29,7 +29,7 @@ export function TemplateGallery() {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => filterCatalog(list, query), [list, query]);
   const [selected, setSelected] = useState(gallery?.select ?? null);
-  const current = shown.find((t) => t.name === selected) ?? shown[0];
+  const current = shown.find((t) => t.name === selected) ?? bestMatch(shown, query);
   const [text, setText] = useState<{ path: string; text: string } | null>(null);
   const [unread, setUnread] = useState<{ path: string; why: string } | null>(null);
   const [title, setTitle] = useState("");
@@ -71,6 +71,7 @@ export function TemplateGallery() {
   const use = (template: TemplateInfo | undefined) => {
     if (!template) return;
     const name = title.trim();
+    const before = pageBox();
     close();
     if (gallery.onPick) return gallery.onPick(template.name);
     const { create } = useWorkspace.getState();
@@ -78,7 +79,7 @@ export function TemplateGallery() {
       template.name === "project"
         ? create({ kind: "project", title: name || "New project", template: "project" })
         : create({ kind: template.name === "card" ? "card" : "page", title: name, template: template.name === "page" ? null : template.name });
-    void made.then(() => readyToType(name !== ""));
+    void made.then(() => readyToType(name !== "", before));
   };
 
   const move = (step: number) => {

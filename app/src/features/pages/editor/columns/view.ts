@@ -55,7 +55,8 @@ class ColumnsView implements NodeView {
 
   ignoreMutation(mutation: ViewMutationRecord): boolean {
     if (mutation.type === "selection") return false;
-    return !this.contentDOM.contains(mutation.target);
+    // The widths drawn while a gutter is dragged stand on the box of the columns: read as typing, they would have it drawn anew and end the drag.
+    return !this.contentDOM.contains(mutation.target) || (mutation.target === this.contentDOM && mutation.type === "attributes");
   }
 
   /** The widths now, as shares of 100. */

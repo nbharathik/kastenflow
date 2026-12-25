@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { goToLastTyped } from "./last-typed";
+import { goToLastTyped } from "./go-typed";
 import { usePageJump } from "./page/jump";
 import { forgetTyped, typedAt } from "./page/typed-spots";
 import { MemoryVault } from "./preview/memory-vault";

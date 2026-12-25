@@ -2,13 +2,13 @@
 // wrote for it, and a steady colour for each agent client.
 
 import type { AgentOp, Proposal } from "../../lib/vault/types";
+import { count } from "../../lib/count";
 import { planFacts } from "../organise/proposal";
 
 const quote = (value: unknown) => `“${String(value ?? "")}”`;
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-/** "1 change", "3 changes". */
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+export { count };
 
 /** "a", "a and b", "a, b and c". */
 function joinAnd(items: string[]): string {

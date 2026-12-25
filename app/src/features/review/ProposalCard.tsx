@@ -13,13 +13,16 @@ import { Icon } from "../../ui/Icon";
 import { DiagramProposalChange, isDiagramProposal } from "../diagrams/ai/ProposalChange";
 import { isPlan, planFacts, planKinds } from "../organise/proposal";
 import { iconOf, titleOf } from "../workspace/names";
-import type { CardState, Verb } from "./decide";
+import { isTextChange } from "../chat/review/stale";
+import { showSuggestion } from "../suggestions/store";
+import type { CardState, ChangeMode, Verb } from "./decide";
 import { isDeckProposal } from "./deck/deck-changes";
 import { diffLines } from "./diff";
-import { DiffStats, DiffView, type DiffMode } from "./DiffView";
+import { DiffStats, DiffView } from "./DiffView";
+import { DrawnChange } from "./DrawnChange";
 import { bodyOf } from "./page-blocks";
-import { PageChange } from "./PageChange";
 import { millisOf } from "./group";
+import { PageChange } from "./PageChange";
 import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -35,7 +38,7 @@ const AnimationStill = lazyNow(() => import("../animations/review/Still").then((
 interface CardProps {
   proposal: Proposal;
   state: CardState;
-  mode: DiffMode;
+  mode: ChangeMode;
   /** The target note, when it is a note that exists. */
   note: NoteMeta | undefined;
   onDecide(verb: Verb): void;
@@ -43,7 +46,7 @@ interface CardProps {
   /** Moves focus to the next (1) or previous (-1) card. */
   onStep(delta: 1 | -1): void;
   ref?: Ref<HTMLElement>;
-  /** Draws the change in place of the card's own (the chat draws a text change hunk by hunk). */
+  /** Draws the change in place of the card's own (the chat draws a text change one by one). */
   change?: ReactNode;
   /** Takes the place of Accept and Reject (the chat's stale card and its per-hunk Keep). */
   footer?: ReactNode;
@@ -124,6 +127,11 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
               {state.busy === "reject" ? "Rejecting…" : "Reject"}
               <Kbd keys="R" />
             </button>
+            {isTextChange(p) && (
+              <button type="button" className={`${BUTTON} is-quiet ml-auto`} onClick={() => showSuggestion(p.id, p.target.path)}>
+                Show in the page
+              </button>
+            )}
           </>
         )}
       </div>
@@ -166,7 +174,7 @@ function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteM
 }
 
 /** The change: slides for a deck, two pictures for a diagram, else a diff when there is text after it, else the core's words. `asPage` draws a page's text as the page reads. */
-export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal: Proposal; mode: DiffMode; asPage?: boolean }) {
+export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal: Proposal; mode: ChangeMode; asPage?: boolean }) {
   if (isPlan(p)) return <PlanChange proposal={p} />;
   if (isDiagramProposal(p)) return <DiagramProposalChange proposal={p} />;
   if (typeof p.op.still === "string" && (p.op.kind === "make_animation" || p.op.kind === "edit_animation")) {
@@ -183,6 +191,9 @@ export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal
   );
 }
 
+/** A new page's text, where the agent wrote the whole of it. */
+const isNewPage = (p: Proposal) => p.before === null && (p.op.kind === "create_note" || p.op.kind === "capture");
+
 /** A plan in short: what it is after, and how many changes of each kind. The trees and the ticks are in its dialog. */
 function PlanChange({ proposal: p }: { proposal: Proposal }) {
   const { note } = planFacts(p.op);
@@ -195,9 +206,10 @@ function PlanChange({ proposal: p }: { proposal: Proposal }) {
   );
 }
 
-function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: DiffMode; asPage: boolean }) {
+function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: ChangeMode; asPage: boolean }) {
   const lines = useMemo(() => (p.after === null ? null : diffLines(p.before ?? "", p.after)), [p.before, p.after]);
   const words = descriptionOf(p.diff);
+  const label = `Changes to ${p.target?.title ?? "the new note"}`;
   if (!lines) {
     return <p className="rounded-md border border-line bg-panel px-3 py-2 text-13">{words || p.diff || "No details."}</p>;
   }
@@ -209,9 +221,11 @@ function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: D
       </div>
       {asPage ? (
         <PageChange title={p.target?.title ?? "the new note"} before={bodyOf(p.before)} after={bodyOf(p.after)} lines={lines} />
+      ) : mode === "page" && (isTextChange(p) || isNewPage(p)) ? (
+        <DrawnChange path={p.target?.path ?? "inbox/new.md"} before={p.before} after={p.after!} label={label} />
       ) : (
         <div className="max-h-[30rem] overflow-auto">
-          <DiffView lines={lines} mode={mode} label={`Changes to ${p.target?.title ?? "the new note"}`} />
+          <DiffView lines={lines} mode={mode === "page" ? "unified" : mode} label={label} />
         </div>
       )}
     </div>

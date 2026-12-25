@@ -32,12 +32,6 @@ export function reopenTab(): void {
   workspace().reopenTab();
 }
 
-export function cycleTab(step: 1 | -1): void {
-  const { layout, toast } = workspace();
-  if (focusedPane(layout).tabs.length < 2) return toast(layout.panes.length > 1 ? "This pane has only one tab" : "This is the only tab");
-  workspace().cycleTab(step);
-}
-
 export function switchSidebar(): void {
   const { focusMode, sidebarOpen } = shell();
   // Focus mode hides it, so asking for it shows it. Decks have their own answer to that.

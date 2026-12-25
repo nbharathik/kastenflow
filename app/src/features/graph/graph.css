@@ -91,12 +91,41 @@
   pointer-events: none;
 }
 
-/* The graph in a page's panel: a small canvas under its heading. */
+/* The graph in a page's panel: a canvas under a line with its buttons. The
+   room is the same while it loads and when there is nothing to draw. */
+.kasten-local {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.kasten-local-head {
+  display: flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+
+  & > span {
+    flex: 1;
+  }
+}
+
 .kasten-local-graph {
   position: relative;
-  height: 180px;
+  min-height: 0;
+  flex: 1;
   overflow: hidden;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-canvas);
+}
+
+.kasten-local-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
 }

@@ -64,7 +64,7 @@ import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { useClashView } from "../features/clashes/open";
 import { watchClashes } from "../features/clashes/store";
-import { useMathsDialog } from "../features/maths/commands";
+import { useMathsDialog } from "../features/maths/dialog";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenButton } from "./open-button";
