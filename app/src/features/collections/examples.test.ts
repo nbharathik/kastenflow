@@ -17,9 +17,9 @@ describe("the example collections", () => {
   it("include Captured this week: the captures of the last seven days, by the person's own days", () => {
     const week = EXAMPLES.find((e) => e.id === "captured-this-week")!;
     expect(week.name).toBe("Captured this week");
-    // Counted from today, as the collections' "last 7 days" are: the seven days before it, and today.
-    expect(fullQuery({ query: week.edits.query ?? "", when: week.edits.when ?? null }, "2026-10-11")).toBe("#capture created:2026-10-04..2026-10-11");
-    expect(fullQuery({ query: week.edits.query ?? "", when: week.edits.when ?? null }, "2026-01-03")).toBe("#capture created:2025-12-27..2026-01-03");
+    // Counted from today, as the collections' "last 7 days" are: seven days, today the last of them.
+    expect(fullQuery({ query: week.edits.query ?? "", when: week.edits.when ?? null }, "2026-10-11")).toBe("#capture created:2026-10-05..2026-10-11");
+    expect(fullQuery({ query: week.edits.query ?? "", when: week.edits.when ?? null }, "2026-01-03")).toBe("#capture created:2025-12-28..2026-01-03");
   });
 
   it("are offered until a collection has their name", () => {

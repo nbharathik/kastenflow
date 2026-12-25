@@ -253,3 +253,32 @@ fn a_folder_that_may_not_be_read_is_skipped_and_named() {
     assert!(k.health(NOW.millis).unread.is_empty());
     assert!(k.vault().read("library/closed/inside.md").is_ok());
 }
+
+/// Only Linux lets these names be made at all.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_page_whose_name_cannot_be_used_is_named_with_the_reason() {
+    use std::os::unix::ffi::OsStrExt;
+    let t = dev_vault();
+    let root = t.vault.root();
+    fs::write(root.join("library/Plan: two.md"), "Two\n").unwrap();
+    let old = std::ffi::OsStr::from_bytes(b"library/caf\xe9.md");
+    fs::write(root.join(old), "Old\n").unwrap();
+    let k = Kasten::open(root).unwrap();
+    let unlisted = k.health(NOW.millis).unlisted;
+    let why = |path: &str| {
+        let found = unlisted.iter().find(|file| file.path == path);
+        found.map_or("", |file| file.why.as_str())
+    };
+    assert!(
+        why("library/Plan: two.md").contains("holds “:”"),
+        "{unlisted:?}"
+    );
+    assert!(
+        why("library/caf\u{fffd}.md").contains("letters KastenFlow cannot read"),
+        "{unlisted:?}"
+    );
+    assert_eq!(unlisted.len(), 2);
+    let listed = k.list().unwrap();
+    assert!(!listed.iter().any(|note| note.path.contains("Plan: two")));
+}

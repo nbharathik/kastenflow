@@ -41,7 +41,12 @@ export function dayOfStamp(stamp: string): string | null {
 }
 
 /** `day` at noon where the person is, so that no change of clocks moves it to another day. */
-export const noon = (day: string): Date => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12);
+export function noon(day: string): Date {
+  // setFullYear, as the Date constructor reads years 0 to 99 as 1900 to 1999.
+  const date = new Date(2000, 0, 1, 12);
+  date.setFullYear(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  return date;
+}
 
 export function addDays(day: string, n: number): string {
   const date = noon(day);
@@ -51,6 +56,17 @@ export function addDays(day: string, n: number): string {
 
 /** How many days `to` lies after `from`. */
 export const daysBetween = (from: string, to: string): number => Math.round((noon(to).getTime() - noon(from).getTime()) / 86_400_000);
+
+/** A stamp as a moment in milliseconds, to put stamps in order; a day alone is its midnight here. 0 for text that is none. */
+export function momentOf(stamp: string): number {
+  const text = stamp.trim();
+  return (isDay(text) ? noon(text).setHours(0) : Date.parse(text)) || 0;
+}
+
+/** Milliseconds until the day changes here, at least a second. */
+export function msToMidnight(now: Date): number {
+  return Math.max(1000, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime());
+}
 
 /** A moment as notes keep it, in the person's own time with its distance from UTC: `2026-10-07T09:05:00+02:00`. */
 export function localStamp(date: Date): string {

@@ -17,7 +17,7 @@
     animation: kasten-pop-in var(--motion-fast) var(--ease-standard);
   }
   .ui-days-panel[data-state="closing"] {
-    animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+    animation: kasten-leave var(--motion-base) var(--ease-standard) forwards;
   }
 
   /* The field over the calendar on a day in a page's text: the panel is its box. */

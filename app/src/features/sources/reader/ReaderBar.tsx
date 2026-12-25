@@ -14,10 +14,12 @@ interface Props {
   zoom: Zoom;
   onZoom(zoom: Zoom): void;
   onGo(page: number): void;
+  /** The field for a page was left by a key: the pages take the focus. */
+  onDone(): void;
 }
 
 /** "Page 3 of 12", which becomes a field to type another page into. */
-function PageField({ page, pages, onGo }: Pick<Props, "page" | "pages" | "onGo">) {
+function PageField({ page, pages, onGo, onDone }: Pick<Props, "page" | "pages" | "onGo" | "onDone">) {
   const [typing, setTyping] = useState<string | null>(null);
   if (typing === null) {
     return (
@@ -47,6 +49,7 @@ function PageField({ page, pages, onGo }: Pick<Props, "page" | "pages" | "onGo">
           else if (event.key === "Escape") setTyping(null);
           else return;
           event.preventDefault();
+          onDone();
         }}
         className="kasten-reader-page-input"
       />{" "}
@@ -55,11 +58,11 @@ function PageField({ page, pages, onGo }: Pick<Props, "page" | "pages" | "onGo">
   );
 }
 
-export function ReaderBar({ page, pages, scale, zoom, onZoom, onGo }: Props) {
+export function ReaderBar({ page, pages, scale, zoom, onZoom, onGo, onDone }: Props) {
   const percent = `${Math.round(scale * 100)}%`;
   return (
     <span className="kasten-reader-bar">
-      <PageField page={page} pages={pages} onGo={onGo} />
+      <PageField page={page} pages={pages} onGo={onGo} onDone={onDone} />
       <Menu
         label={`Zoom, ${percent}`}
         align="left"

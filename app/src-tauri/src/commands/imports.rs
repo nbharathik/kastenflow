@@ -137,16 +137,29 @@ pub fn import_notes(
     })
 }
 
-/// Stops the look or the import under way. One that is writing takes back
-/// what it wrote; one that is already saving its change finishes.
+/// Stops the look, the import or its undo under way. One that is writing takes
+/// back what it wrote; one that is already saving its change finishes.
 #[tauri::command]
 pub fn cancel_import(stop: State<'_, ImportStop>) {
     stop.0.fetch_add(1, Ordering::Relaxed);
 }
 
+/// Undoes one commit as a new one. With `watched`, for an import, the window
+/// hears how far it is and can stop it, as it can the import; any other undo
+/// says nothing, so it never speaks for an import that is under way.
 #[tauri::command(async)]
-pub fn undo_commit(state: State<'_, OpenVault>, commit: String) -> Result<Undone, String> {
-    state.run(|k| k.undo_commit(&commit, Instant::now()))
+pub fn undo_commit(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    stop: State<'_, ImportStop>,
+    commit: String,
+    watched: Option<bool>,
+) -> Result<Undone, String> {
+    if !watched.unwrap_or(false) {
+        return state.run(|k| k.undo_commit(&commit, Instant::now()));
+    }
+    let teller = Teller::new(&app, &stop);
+    state.run(|k| k.undo_commit_watched(&commit, Instant::now(), &|p| teller.step(p)))
 }
 
 #[cfg(test)]

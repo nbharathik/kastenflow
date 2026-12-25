@@ -73,6 +73,10 @@ export class MemorySources extends MemoryAgents {
     this.samples.set(path, load);
   }
 
+  protected override keeps(file: string): boolean {
+    return this.has(file) || super.keeps(file);
+  }
+
   protected has(source: string): boolean {
     return this.pdfs.has(source) || this.samples.has(source);
   }
@@ -106,12 +110,11 @@ export class MemorySources extends MemoryAgents {
     if (bytes.length === 0) throw new Error(`“${shown}” is empty`);
     if (bytes.length > MAX_SOURCE_BYTES) throw new Error(`“${shown}” is over 100 MB; keep big files outside the vault`);
     if (!isPdf(bytes)) throw new Error(`“${shown}” is not a PDF`);
+    // The same PDF is known under whatever name it has by now.
+    for (const { path } of await this.sources()) if (sameBytes(await this.readSource(path), bytes)) return path;
     for (let n = 1; ; n++) {
       const path = `sources/${n === 1 ? slug : `${slug}-${n}`}.pdf`;
-      if (this.has(path)) {
-        if (sameBytes(await this.readSource(path), bytes)) return path;
-        continue;
-      }
+      if (this.has(path)) continue;
       // Its PDF went with an earlier session: the same file, imported again, takes its highlights back.
       const known = this.data.sidecars?.[sidecarOf(path)] !== undefined;
       this.pdfs.set(path, bytes);

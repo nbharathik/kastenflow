@@ -7,7 +7,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import type { PdfRect } from "../../../lib/vault/types";
 import { lineBoxes, pdfRects, type Box, type ClientRect, type Transform } from "./geometry";
-import { joinPieces, type Joined, type Piece } from "./join";
+import { joinPages, joinPieces, splitWord, type Joined, type Piece } from "./join";
 import { readWords, rectsOf, type PageWords } from "./words";
 
 /** The part of a passage that is on one page. */
@@ -27,10 +27,11 @@ type Spot = readonly [node: number, offset: number];
 
 const PAGE = ".kasten-pdf-page[data-page]";
 
-/** Where a text stands in the window; nothing when it is turned or not laid out. */
-function placeOf(node: Text): Piece["at"] {
+/** Where a text stands in the window; nothing when it is not laid out, or runs another way than from left to right once its page is turned
+ * by `turned` degrees. */
+function placeOf(node: Text, turned: number): Piece["at"] {
   const el = node.parentElement;
-  if (!el || el.style.getPropertyValue("--rotate")) return undefined;
+  if (!el || ((Number.parseFloat(el.style.getPropertyValue("--rotate")) || 0) + turned) % 360 !== 0) return undefined;
   const r = el.getBoundingClientRect();
   return r.width && r.height ? { start: r.left, end: r.right, base: r.bottom, size: r.height, turn: 0 } : undefined;
 }
@@ -43,11 +44,12 @@ function textOf(layer: Element): LayerText {
   if (kept && kept.first === layer.firstChild && kept.last === layer.lastChild) return kept;
   const nodes: Text[] = [];
   const pieces: Piece[] = [];
+  const turned = Number(layer.getAttribute("data-main-rotation")) || 0;
   const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof Text) {
       nodes.push(node);
-      pieces.push({ str: node.data, eol: false, at: placeOf(node), rtl: node.parentElement?.dir === "rtl" || undefined });
+      pieces.push({ str: node.data, eol: false, at: placeOf(node, turned), rtl: node.parentElement?.dir === "rtl" || undefined });
     } else if ((node as Element).tagName === "BR" && pieces.length > 0) pieces[pieces.length - 1]!.eol = true;
   }
   const read = { nodes, joined: joinPieces(pieces), first: layer.firstChild, last: layer.lastChild };
@@ -142,7 +144,7 @@ export function selectedText(range: Range, sheet: ParentNode): string {
     const spots = ends(range, nodes);
     if (spots) texts.push(slice(joined, spots.from, spots.to));
   }
-  return texts.filter(Boolean).join(" ");
+  return joinPages(texts);
 }
 
 /** A stretch of a page's words as a part. */
@@ -161,6 +163,20 @@ export async function completeParts(doc: PDFDocumentProxy, parts: readonly PageP
   for (let page = Math.max(1, first); page <= last; page++) {
     const part = have.get(page) ?? partOfWords(await readWords(doc, page), page);
     if (part.text) out.push(part);
+  }
+  return out;
+}
+
+/** `parts` with each word that a hyphen splits between two pages whole in one of them: wherever a passage is read, its parts are set one
+ * after another with a space. The boxes stay, so both halves are marked. It goes where words are left beside it, since every part needs some. */
+export function wholeWords(parts: readonly PagePart[]): PagePart[] {
+  const out = parts.map((part) => ({ ...part }));
+  for (let i = 1; i < out.length; i++) {
+    const [a, b] = [out[i - 1]!, out[i]!];
+    const split = splitWord(a.text, b.text);
+    if (!split) continue;
+    if (split.after) [a.text, b.text] = [[split.before, split.word].filter(Boolean).join(" "), split.after];
+    else if (split.before) [a.text, b.text] = [split.before, split.word];
   }
   return out;
 }

@@ -2,12 +2,12 @@
 // Customize on Home; the order is arranged there.
 
 import { sameList, toggled } from "../../../dashboard/sections";
-import { HOME_DEFAULT, HOME_SECTIONS, homeSections, type HomeSection } from "../../../home/sections";
+import { HOME_DEFAULT, HOME_SECTIONS, homeSections, homeZones, savedHome, type HomeSection } from "../../../home/sections";
 import { usePrefs } from "../../prefs";
 import { Group, Switch } from "./parts";
 import { useReset } from "./reset";
 
-const choose = (next: HomeSection[]) => usePrefs.getState().set({ homeSections: sameList(next, HOME_DEFAULT) ? null : next });
+const choose = (next: HomeSection[]) => usePrefs.getState().set({ homeSections: savedHome(next, homeZones(usePrefs.getState().homeSections)) });
 
 export function HomeSettings() {
   const shown = homeSections(usePrefs((s) => s.homeSections));

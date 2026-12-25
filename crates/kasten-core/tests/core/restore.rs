@@ -214,3 +214,52 @@ fn a_whole_vault_restore_is_one_commit_that_undo_takes_back() {
             .contains("Changed.")
     );
 }
+
+#[test]
+fn a_version_comes_back_byte_for_byte_in_its_own_encoding() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let file = root.join("library/old.md");
+    let old = b"caf\xe9 au lait\r\nand a line\r\n";
+    fs::write(&file, old).unwrap();
+    k.commit_external().unwrap();
+    let then = k.log(None, 1).unwrap()[0].id.clone();
+    fs::write(&file, "Written anew.\n").unwrap();
+    k.commit_external().unwrap();
+
+    k.restore_version(&Actor::Human, "library/old.md", &then, NOW)
+        .unwrap();
+    assert_eq!(fs::read(&file).unwrap(), old);
+
+    // A version that is no text is not put in the page's place.
+    fs::write(&file, b"\x00\x01\xff\xfe").unwrap();
+    k.commit_external().unwrap();
+    let broken = k.log(None, 1).unwrap()[0].id.clone();
+    fs::write(&file, "Whole again.\n").unwrap();
+    k.commit_external().unwrap();
+    k.restore_version(&Actor::Human, "library/old.md", &broken, NOW)
+        .unwrap_err();
+    assert_eq!(fs::read(&file).unwrap(), b"Whole again.\n");
+}
+
+#[test]
+fn two_restores_in_one_second_keep_both_pages_in_the_trash() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let start = k.log(None, 1).unwrap()[0].id.clone();
+    let mut trashed = Vec::new();
+    for words in ["first", "second"] {
+        fs::write(root.join("library/again.md"), words).unwrap();
+        let report = k.restore_vault(&Actor::Human, &start, NOW).unwrap();
+        trashed.extend(report.trashed);
+    }
+    let words: Vec<String> = trashed
+        .iter()
+        .map(|path| fs::read_to_string(root.join(path)).unwrap())
+        .collect();
+    assert_eq!(words, ["first", "second"], "{trashed:?}");
+}

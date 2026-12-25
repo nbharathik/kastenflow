@@ -94,6 +94,28 @@ export function hyphenAtEnd(left: string, right: string, compounds: ReadonlySet<
   return compounds.has(`${first}-${second}`.toLowerCase()) ? "keep" : "drop";
 }
 
+/** What the end of one text and the start of the next become when a hyphen split a word between them, as at the end of a page: the word in
+ * one, and what is left on either side. Null when no word was split. */
+export function splitWord(a: string, b: string): { word: string; before: string; after: string } | null {
+  const first = /\S+$/.exec(a)?.[0];
+  const second = /^\S+/.exec(b)?.[0];
+  if (!first || !second || !HYPHENS.includes(first[first.length - 1]!)) return null;
+  const how = hyphenAtEnd(first.slice(0, -1), second, compoundsOf([{ str: `${a}\n${b}`, eol: true }]));
+  if (how !== "drop" && how !== "keep") return null;
+  return { word: (how === "drop" ? first.slice(0, -1) : first) + second, before: a.slice(0, -first.length).trimEnd(), after: b.slice(second.length).trimStart() };
+}
+
+/** Texts that follow each other, one a page, as one. */
+export function joinPages(texts: readonly string[]): string {
+  let all = "";
+  for (const text of texts) {
+    if (!text) continue;
+    const split = splitWord(all, text);
+    all = (split ? [split.before, split.word, split.after] : [all, text]).filter(Boolean).join(" ");
+  }
+  return all;
+}
+
 export function joinPieces(pieces: readonly Piece[]): Joined {
   const text: string[] = [];
   const item: number[] = [];

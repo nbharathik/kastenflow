@@ -13,6 +13,7 @@ mod backing;
 mod chart;
 mod color;
 mod cx;
+mod day;
 mod elements;
 mod error;
 mod film;
@@ -52,6 +53,7 @@ use package::Package;
 use rels::Rels;
 
 pub use cx::Warning;
+pub use day::Day;
 pub use error::Error;
 pub use media::Media;
 pub use steps::{Page, StepsMode, pages};
@@ -69,6 +71,9 @@ pub struct Options {
     /// Give each page a tag that names its slide, so an import can tell which slide of a deck
     /// each page is. PowerPoint keeps it and does not show it.
     pub markers: bool,
+    /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
+    /// one it says its format.
+    pub today: Option<Day>,
 }
 
 impl Default for Options {
@@ -78,6 +83,7 @@ impl Default for Options {
             include_hidden: true,
             steps: StepsMode::Expand,
             markers: true,
+            today: None,
         }
     }
 }
@@ -156,6 +162,7 @@ pub fn export_with(
     let layouts = layouts_of(deck);
     let numbers = steps::numbers(deck);
     let mut shared = Shared::new(media);
+    shared.today = options.today;
     shared.plain_numbers = pages
         .iter()
         .enumerate()

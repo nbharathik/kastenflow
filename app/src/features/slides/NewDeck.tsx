@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
@@ -6,6 +6,7 @@ import { Segmented } from "../../ui/Segmented";
 import { Words } from "../../ui/Words";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
+import { hasLook } from "./brand-host";
 import { ImportButton } from "./ImportButton";
 import { MINE, makeDeck } from "./make-deck";
 import { NotePicker } from "./NotePicker";
@@ -38,6 +39,20 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
   const [purpose, setPurpose] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The project's own look, when it chose one, and whether the deck starts with it: until a design is picked, or this is turned off.
+  const [offered, setOffered] = useState<string | null>(null);
+  const [follow, setFollow] = useState(true);
+  useEffect(() => {
+    let live = true;
+    setOffered(null);
+    setFollow(true);
+    const client = useWorkspace.getState().client;
+    if (client && project) void hasLook(client, project).then((has) => live && has && setOffered(project));
+    return () => {
+      live = false;
+    };
+  }, [project]);
+  const look = offered !== null && follow;
   const running = useRef(false);
   const shapes = slideShapes();
   // One of the person's own templates that was just trashed is no longer picked.
@@ -53,7 +68,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
     setError(null);
     try {
       // A deck nobody named takes its name from what is written on its first slide.
-      const path = await makeDeck(client, { ...(title.trim() ? { title: title.trim() } : {}), project: project || null, template: design, size: { w: size.w, h: size.h }, examples, ...(purpose ? { purpose } : {}) });
+      const path = await makeDeck(client, { ...(title.trim() ? { title: title.trim() } : {}), project: project || null, template: look ? FIRST : design, projectLook: look, size: { w: size.w, h: size.h }, examples, ...(purpose ? { purpose } : {}) });
       onClose();
       useWorkspace.getState().openPath(path);
     } catch (err) {
@@ -92,7 +107,18 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
             <PurposeRow value={purpose} onPick={setPurpose} />
             {purpose ? <PurposeStrip purpose={purpose} template={design} size={size} /> : null}
           </section>
-          <TemplateGallery value={design} onPick={setPicked} size={size} purpose={purpose} onEnter={() => void create()} onLeave={onClose} />
+          {offered && (
+            <label className="mb-3 flex items-center gap-2 text-13">
+              <input type="checkbox" checked={follow} onChange={(event) => setFollow(event.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+              Start with the look of “{projects(notes).find((each) => each.project === offered)?.title ?? offered}”
+            </label>
+          )}
+          <TemplateGallery
+            value={look ? "" : design}
+            onPick={(name) => {
+              setFollow(false);
+              setPicked(name);
+            }} size={size} purpose={purpose} onEnter={() => void create()} onLeave={onClose} />
         </div>
       )}
 
@@ -119,7 +145,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
               </option>
             ))}
           </select>
-          {!own && (
+          {!own && !look && (
             <select aria-label="Slide shape" value={size.name} onChange={(event) => setShape(event.target.value)} className="sh-select h-8">
               {shapes.map((each) => (
                 <option key={each.name}>{each.name}</option>
