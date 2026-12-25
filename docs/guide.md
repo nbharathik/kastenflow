@@ -48,8 +48,8 @@ broken computer never loses them. Open Settings → Backup (the full guide is
    GitHub command line if it is already signed in on this computer.
 2. **Make or pick a private repository.** KastenFlow can create one for you, or
    you can pick one you already have.
-3. **Done.** Every change is backed up within minutes. The foot of the sidebar says
-   "Backed up" or, for example, "Backed up · 3 changes waiting".
+3. **Done.** Every change is backed up within minutes. The menu
+   of the vault's name, at the foot of the sidebar, says when that last happened.
 
 What to know:
 
@@ -171,7 +171,7 @@ again on the new computer. More ways to back up are under
 **Keep an eye on things.**
 - **Focus mode** (Ctrl+Shift+\\, or the palette) leaves only the page: the sidebar, the tabs, the row above the page, the right panel and the status bar go, and the text stays where it was. The same key or Esc brings them back.
 - Settings → Appearance → **Around the page** sets how close the rows stand in the sidebar and in lists and tables (**Comfortable** or **Compact**), and whether there is a status bar.
-- The foot of the sidebar says how your backup stands. The **status bar** says it at the foot of the window instead, with how many notes there are; it is off in a new installation and stays on if you had it. A problem always shows, in the row above the page when the sidebar is hidden.
+- The vault's name at the foot of the sidebar has how your backup stands in its menu, and beside the name itself while there is no backup or something is wrong with it. The **status bar** always says it, at the foot of the window, with how many notes there are; it is off in a new installation and stays on if you had it. A problem always shows, in the row above the page when the sidebar is hidden.
 - With the status bar on, one indicator shows the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
 - A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again with **Show the last notices** in the palette, or from the small ⓘ in the status bar.
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
@@ -824,8 +824,8 @@ kastenflow undo-session ID     # revert a session as new commits
 
 KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
 new computer. It isn't live sync. Everything below is in Settings →
-Backup (restoring a point in time is under History), and the foot of the sidebar (or the status bar) says how the last backup went
-("Saved · Backed up 2 hours ago").
+Backup (restoring a point in time is under History), and the menu of the vault's name at the foot of the sidebar (or the status
+bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
   and KastenFlow creates a private repository and pushes your vault to it.

@@ -72,8 +72,11 @@ gives you the link to revoke it on GitHub.
 
 ## See how the backup is doing
 
-The foot of the sidebar (or the status bar, when it is on) shows one line, for example **Backed up 2 minutes ago** or
-**Backed up · 3 waiting**. Click it for the details:
+Click the vault's name at the foot of the sidebar: the first line of its menu
+says how the backup stands, for example **Backed up 2 minutes ago**. The words
+stand beside the name itself while there is no backup or something is wrong
+with it. The status bar, when it is on, always shows them. Choose the line for
+the details:
 
 - how many changes are waiting, and whether the copy on GitHub was checked;
 - a line if the backup is behind another computer's;
