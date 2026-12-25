@@ -1,9 +1,10 @@
 // One thing to look at on the health page: what it is, where it opens, and, if
 // there is a repair, a preview of what it would do before it does anything.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { giveFocus } from "../../ui/place";
 import { openClash } from "../clashes/open";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
@@ -38,6 +39,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   const [typed, setTyped] = useState("");
   /** What the fix did, for one that leaves the row standing for a while. */
   const [done, setDone] = useState<string | null>(null);
+  const row = useRef<HTMLLIElement>(null);
   const plan = issue.repair ? planRepair(issue.repair, context) : null;
 
   const apply = async () => {
@@ -46,6 +48,8 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
     setProblem(null);
     try {
       setDone(await plan.apply(typed));
+      // The button pressed goes, and mostly the row with it: the keyboard goes on from the heading above.
+      giveFocus(row.current?.closest("section")?.querySelector<HTMLElement>(".kasten-health-title"));
       setPreviewing(false);
       onRepaired();
     } catch (err) {
@@ -55,8 +59,13 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
     }
   };
 
+  const cancel = () => {
+    giveFocus(row.current?.querySelector<HTMLElement>("[aria-expanded]"));
+    setPreviewing(false);
+  };
+
   return (
-    <li className="kasten-health-issue" data-issue={issue.id} data-level={level}>
+    <li ref={row} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
       <span aria-hidden="true" className="kasten-health-issue-dot" />
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
@@ -90,7 +99,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
               <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
                 {busy ? "Working…" : "Do it"}
               </Button>
-              <Button size="sm" tone="quiet" onClick={() => setPreviewing(false)}>
+              <Button size="sm" tone="quiet" onClick={cancel}>
                 Cancel
               </Button>
             </div>

@@ -66,6 +66,13 @@ describe("an issue row", () => {
     expect(preview.parentElement).not.toBe(row());
   });
 
+  it("gives the keyboard back to the button that showed the fix when it is not wanted", () => {
+    renderRow();
+    fireEvent.click(screen.getByRole("button", { name: /^Preview the fix/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Preview the fix/ }));
+  });
+
   it("draws an issue with no summary and no buttons without empty parts", () => {
     renderRow({ id: "x", text: "Nothing to do" });
     expect(row().querySelector(".kasten-health-issue-detail")).toBeNull();

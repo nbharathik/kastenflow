@@ -121,7 +121,7 @@ function SectionView({ section, context, onRepaired }: { section: Section; conte
   return (
     <section className="kasten-health-section" aria-label={section.title} data-section={section.id} data-level={section.level}>
       <span aria-hidden="true" className={`kasten-health-dot ${DOT[section.level]}`} />
-      <h4 className="kasten-health-title">
+      <h4 className="kasten-health-title" tabIndex={-1}>
         {section.title}
         <span className="sr-only"> — {WORD[section.level]}</span>
       </h4>
