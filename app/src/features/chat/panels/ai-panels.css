@@ -13,6 +13,11 @@
   background: var(--notion-bg);
 }
 
+/* The AI button stands beside the panels, over the page as always: in its corner it would cover their Send. As wide as the column above. */
+.kasten-ai-panels ~ .kasten-ai-corner {
+  right: calc(max(280px, min(360px, 40%)) + 16px);
+}
+
 .kasten-ai-panel {
   flex: 1 1 0;
   /* Room for a few messages and the box, so three stacked panels stay usable; the column scrolls beyond that. */
