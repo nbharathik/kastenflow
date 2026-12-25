@@ -5,13 +5,13 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Mous
 import { say } from "../../../lib/say";
 import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
+import { withKeysToPage } from "../../../shell/keys-to-page";
 import { useDelayed } from "../../../ui/useDelayed";
 import type { MeaningApi } from "../../meaning/client";
 import { REST_MS } from "../../../ui/usePrefetch";
 import { getReady } from "../page/get-ready";
 import { usePrefs } from "../prefs";
 import { howFrom, type OpenHow } from "../store";
-import { withKeysToPage } from "./palette/keys-to-page";
 import { ActionList } from "./palette/ActionList";
 import { LIST_ID } from "./palette/PaletteHost";
 import { PaletteFoot } from "./palette/PaletteFoot";
