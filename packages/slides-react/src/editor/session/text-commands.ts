@@ -308,7 +308,7 @@ export class TextCommands {
     const { layout } = this.s.slide;
     const boxes = this.targets(ids).flatMap(({ element, text, baseStyle }) => {
       const box = element.type === "text" && text.fit === "resize" ? boxOf(theme, layout, element) : null;
-      return box ? [{ id: element.id, h: box.h, probe: { id: element.id, areaWidth: box.w, areaHeight: box.h, parts: [{ base: baseStyle, text }] } satisfies Probe }] : [];
+      return box ? [{ id: element.id, h: box.h, probe: { id: element.id, areaWidth: box.w, areaHeight: box.h, parts: [{ base: baseStyle, text }] } }] : [];
     });
     if (boxes.length === 0) return;
     const { revision, slideId: slide } = this.s.state;
