@@ -24,7 +24,7 @@ import { ViewFrame } from "../../ui/ViewFrame";
 import { savedQuery } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
 import { useDayQuery } from "../library/data";
-import { keepSearch, recentSearches } from "../workspace/overlays/palette-rows";
+import { keepSearch, recentSearches } from "../workspace/overlays/palette/rows/searches";
 import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";

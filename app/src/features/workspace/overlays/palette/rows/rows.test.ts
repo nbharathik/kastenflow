@@ -36,7 +36,7 @@ const hit = (path: string, title: string, more: Partial<Found> = {}): Found => (
 const found = (hits: Found[], meant: string | null = null): FoundNotes => ({ hits, meant, more: false });
 
 const input = (query: string, more: Partial<PaletteInput> = {}): PaletteInput => ({
-  query, notes: NOTES, boards: BOARDS, decks: DECKS, diagrams: [], sources: PDFS, tasks: TASKS, recent: [], found: null, foundFor: "", picked: null, open: null, here: undefined, searches: [], now: NOW, ...more,
+  query, notes: NOTES, boards: BOARDS, decks: DECKS, diagrams: [], sources: PDFS, tasks: TASKS, recent: [], found: null, foundFor: "", picked: null, open: null, here: undefined, searches: [], keep: () => {}, now: NOW, ...more,
 });
 const groups = (query: string, more: Partial<PaletteInput> = {}) => paletteGroups(input(query, more));
 const group = (id: string, query: string, more: Partial<PaletteInput> = {}) => groups(query, more).find((g) => g.id === id)?.rows ?? [];

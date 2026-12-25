@@ -1,8 +1,8 @@
 # Send to KastenFlow: the browser extension
 
 Sends the page you are on, a selection, a link, a picture, an area of the page or a PDF
-from Chrome or Edge to KastenFlow, the notes app on your computer. A capture becomes a card tagged `capture` (the
-**Captures** table lists them), in your inbox or a project, or a quote added to a page.
+from Chrome or Edge to KastenFlow, the notes app on your computer. A capture becomes a note tagged `capture` (the
+**Captures** table lists them), in your Inbox or a project, or a quote added to a page.
 
 It talks to KastenFlow and nothing else: every request goes to `http://127.0.0.1` (this
 computer), on port 7434 unless you change it in KastenFlow's Settings. It can **add**
@@ -45,8 +45,12 @@ Settings; to forget it on this side, press **Unpair this browser** in the popup.
 ## Send things
 
 - **The toolbar button** opens a popup. Pick what to send (the selection, the page, or
-  only its link), where it goes (Captures, a project, or a quote in a page), add tags,
-  and press **Send to KastenFlow**.
+  only its link), where it goes (Captures, a project, or a quote in a page), add a note
+  and tags, and press **Send to KastenFlow**.
+- **Note** is for your own words: why you keep it, or a to-do. It is written above the page's
+  text (or above the quote) and read like anything you type in KastenFlow: "read again
+  tomorrow #work" becomes a to-do with a day, and the note gets the tag. It holds up to 2,000
+  characters. A page can never fill it in.
 - **Right-click** a page, a selection, a link or a picture, and choose **Send ... to
   KastenFlow**. It goes to where the last send from the popup went, and the toolbar button
   shows a tick, or a mark when something went wrong (the popup then says what).
@@ -70,12 +74,12 @@ Settings; to forget it on this side, press **Unpair this browser** in the popup.
 
 A page you already sent is not sent twice by accident. KastenFlow answers that it is saved
 ("Already saved on 2026-09-01"), the popup writes nothing and offers **Save another
-snapshot**, which keeps a new card that points back at the first (the first card is never
+snapshot**, which keeps a new note that points back at the first (the first one is never
 touched). A right-click send of a saved page says so on the toolbar button and sends
 nothing; open the popup to keep another snapshot. A selection or a picture sent that way
-stays in the popup's list until you choose. A quote added to a page is never held back.
+stays in the popup's list until you choose, and so does a page with a note of yours. A quote added to a page is never held back.
 
-A capture for a project or a page that is gone by then goes to your inbox, and says so.
+A capture for a project or a page that is gone by then goes to your Inbox, and says so.
 
 Each capture is one change in KastenFlow's history, and **Undo** takes it back.
 
@@ -104,6 +108,8 @@ the popup lists them with the reason, and **Remove** takes one out. Up to 20 cap
 
 - **"KastenFlow did not answer"**: KastenFlow is closed, the switch in Settings → Browser
   extension is off, or the port there is not the one in the popup's Advanced field.
+- **"too old to take a note"**: this KastenFlow is from before notes. What you sent waits in
+  the browser with its note, and goes once KastenFlow is updated.
 - **"not paired, or its pairing was revoked"**: pair again, as above.
 - **The popup says "Failed to fetch" style trouble even with KastenFlow open**: check that
   the extension was loaded from this folder, and that its host permission shows

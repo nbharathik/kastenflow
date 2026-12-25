@@ -53,6 +53,7 @@ export const NAV: readonly NavItem[] = [
   { id: "references", label: "References", icon: "book", group: "organise" },
   { id: "skills", label: "Skills", icon: "wand", group: "tools" },
   { id: "chat", label: "Chat", icon: "chat", group: "tools" },
+  { id: "agents", label: "Agents", icon: "agent", group: "tools" },
   // Only once the browser is turned on in Settings.
   { id: "browser", label: "Browser", icon: "globe", group: "tools", available: () => useBrowserPrefs.getState().enabled },
   // Only once something is on the web.

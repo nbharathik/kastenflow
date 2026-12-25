@@ -1,0 +1,19 @@
+/* The box for a quick note over the window. */
+.kasten-quick-note {
+  width: min(100%, 560px);
+  outline: none;
+}
+.kasten-quick-note .kasten-capture {
+  height: 200px;
+  border-color: var(--color-line-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-modal);
+}
+.kasten-quick-note .kasten-capture:has(.kasten-capture-picker) {
+  height: 380px;
+}
+/* It is there in the frame its key is pressed in. */
+.ui-overlay:has(> .kasten-quick-note) {
+  animation-duration: var(--motion-fast);
+}

@@ -8,6 +8,7 @@ import { tagCounts } from "../../../tree";
 import type { PaletteGroup, PaletteRow } from "../types";
 import { commandRow, scoreCommands } from "./commands";
 import type { PaletteInput } from "./input";
+import { keepRows } from "./keep";
 import { marksIn } from "./marks";
 import { everythingRows } from "./more";
 
@@ -37,6 +38,7 @@ export function tagRows({ notes }: Pick<PaletteInput, "notes">, wanted: string, 
 
 /** Every mode, by the sign it starts with. */
 export const PREFIXES: readonly PrefixMode[] = [
+  { sign: "+", groups: (input, rest) => [{ id: "keep", name: null, rows: keepRows(rest, input.keep) }] },
   { sign: ">", groups: (_input, rest) => [{ id: "commands", name: "Commands", rows: scoreCommands(rest).map((x) => commandRow(x.command, rest)) }] },
   {
     sign: "#",

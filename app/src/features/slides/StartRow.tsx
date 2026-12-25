@@ -11,7 +11,7 @@ import { startFromNote, startFromOutline } from "./start-from";
 const SIZE = { w: 960, h: 540 };
 
 /** The ways to begin share one look: a mark, a name and one line on what happens. */
-const WAY = "sh-way group flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 text-left shadow-card outline-none transition ease-standard hover:border-line-hover hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60 motion-reduce:transition-none";
+const WAY = "sh-way group flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 text-left shadow-card outline-none transition ease-standard hover:border-line-hover hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 motion-reduce:transition-none";
 
 function WayFace({ icon, name, hint }: { icon: IconName; name: string; hint: string }): ReactNode {
   return (
@@ -55,7 +55,7 @@ export function StartRow({ onGallery }: { onGallery(): void }) {
     <section aria-label="Start a new presentation" className="mt-7">
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <h2 className="text-12 font-medium text-muted">Start a new presentation</h2>
-        <button type="button" onClick={onGallery} className="flex h-7 items-center gap-1 rounded-md px-2 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60">
+        <button type="button" onClick={onGallery} className="flex h-7 items-center gap-1 rounded-md px-2 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent">
           Template gallery
           <Icon name="chevron" className="size-3.5" />
         </button>

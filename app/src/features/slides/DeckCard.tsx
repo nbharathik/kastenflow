@@ -103,7 +103,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
         onFocus={() => onFocusCard(info.path)}
         onClick={(e) => openPath(info.path, howFrom(e))}
         onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")}
-        className="sh-main block w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="sh-main block w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <span className="sh-thumb block border-line bg-panel/70 p-3">
           <CardThumb info={info} />
@@ -129,7 +129,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
             if (e.key === "Enter") rename();
             else if (e.key === "Escape") cancel();
           }}
-          className="sh-name h-8 rounded-md border border-line bg-canvas px-2 text-14 font-semibold outline-none focus:border-accent/60"
+          className="sh-name h-8 rounded-md border border-line bg-canvas px-2 text-14 font-semibold outline-none focus:border-accent"
         />
       )}
       <div className="sh-actions absolute right-2 top-2 flex items-center gap-0.5 rounded-lg p-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[on=true]:opacity-100" data-on={favourite || hasNotes}>

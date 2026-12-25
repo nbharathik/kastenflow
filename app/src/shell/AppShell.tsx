@@ -67,9 +67,12 @@ import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
+import { loadReader } from "../capture/reader";
+import { fetchPutOff, laterPart } from "../lib/later";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { MovePicker } from "./move-picker";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
@@ -103,10 +106,11 @@ const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestio
 const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
-// The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
+// The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
-// What is not on the first frame loads when it is first shown: the shortcuts list, the vault chooser, the side stack and a page peek.
+// What is not on the first frame loads when it is first shown: the box for a quick note, the shortcuts list, the vault chooser, the side stack and a page peek.
+const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
@@ -119,8 +123,9 @@ const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    void loadPalette()
-      // Not there now: Ctrl+K asks for it again, and says so if it cannot.
+    // What a press opens comes first: Ctrl+K and a quick note do not wait for the editor.
+    void Promise.all([loadPalette(), fetchPutOff(), loadReader()])
+      // Not there now: a press asks for it again, and says so if it cannot.
       .catch(() => {})
       .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
@@ -140,6 +145,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
@@ -292,16 +298,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <SwitchVault />
         </Suspense>
       )}
+      {quickNote && <QuickNote />}
       {shortcutsOpen && (
         <Suspense fallback={null}>
           <ShortcutsHelp />
         </Suspense>
       )}
-      {moving && (
-        <Suspense fallback={null}>
-          <MovePicker path={moving} />
-        </Suspense>
-      )}
+      {moving && <MovePicker path={moving} />}
       {gallery && (
         <Suspense fallback={null}>
           <TemplateGallery />

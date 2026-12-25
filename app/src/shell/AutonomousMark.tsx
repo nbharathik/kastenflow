@@ -109,6 +109,16 @@ export function AutonomousMark() {
               className="kasten-auto-link"
               onClick={() => {
                 close();
+                useWorkspace.getState().go({ view: "agents" });
+              }}
+            >
+              See agents
+            </button>
+            <button
+              type="button"
+              className="kasten-auto-link"
+              onClick={() => {
+                close();
                 openSettingsAt({ group: "agents", row: "agents.mode" });
               }}
             >

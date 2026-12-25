@@ -233,6 +233,13 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::undo_session,
         commands::agents::trust_session,
         commands::agents::commit_changes,
+        // --- the agents at work
+        commands::agents_now::agents_now,
+        commands::agents_now::set_agent_access,
+        commands::agents_now::set_agent_own_mode,
+        commands::agents_now::untrust_session,
+        commands::agents_now::undo_session_page,
+        commands::agents_now::test_agent_server,
         // --- agent modes and checkpoints (1.2.2)
         commands::agent_modes::agent_policy,
         commands::agent_modes::set_agent_policy,
@@ -253,8 +260,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::commands::smart_clear_errors,
         crate::smart::commands::smart_web_images,
         crate::smart::commands::smart_set_web_images,
-        crate::smart::commands::smart_frame_open,
-        crate::smart::commands::smart_frame_close,
+        crate::smart::frames::smart_frame_open,
+        crate::smart::frames::smart_frame_close,
+        crate::smart::frames::smart_frame_loaded,
+        crate::smart::frames::smart_run_again,
         crate::smart::commands::smart_trust,
         crate::smart::commands::smart_allow_run,
         crate::smart::commands::smart_run_enabled,
@@ -263,6 +272,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::commands::smart_set_project_setting,
         crate::smart::commands::smart_history,
         crate::smart::commands::smart_restore_version,
+        crate::smart::page_settings::smart_set_setting,
         // --- code pictures (1.2.4): the frame their code runs in, who may run an agent's code, and the library
         crate::smart::generator::generator_frame_open,
         crate::smart::generator::generator_allowed,
@@ -280,6 +290,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::author::smart_file_write,
         crate::smart::author::smart_file_delete,
         crate::smart::author::smart_kit_files,
+        crate::smart::listing::smart_pages,
         // --- Studios (1.2.5): the window's calls for a Studio's frame, who may run it and its files go here only
         crate::studio::commands::studio_list,
         crate::studio::commands::studio_starters,

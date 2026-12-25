@@ -10,14 +10,14 @@ file in a folder you choose. Local history helps you recover edits; keep an
 independent backup for important notes.
 
 > [!tip] Four keys to remember
-> **Ctrl+K** finds any page, text or command. **Ctrl+N** catches a quick note.
+> **Ctrl+K** finds any page, text or command. **Ctrl+N** writes a quick note.
 > **Ctrl+Shift+N** starts a page. **Ctrl+J** opens today's journal.
 
 ## Start here
 
 - [ ] Type `/` on an empty line and pick a block: a heading, a to-do, a table or a toggle
 - [ ] Type `[[` to link to a page, or to make a new one
-- [ ] Press **Ctrl+N**, write a thought, and find it in the **Inbox**
+- [ ] Press **Ctrl+N**, write a note, and find it in the **Inbox**
 - [ ] Open the **Journal** and write one line about today
 - [ ] Make a project with **+** beside **Projects** in the sidebar
 - [ ] Open **Whiteboards** from the grid button at the foot of the sidebar, make one, and drag this page onto it
@@ -26,7 +26,7 @@ independent backup for important notes.
 
 | Place | What it is for |
 |---|---|
-| **Inbox** | Quick notes, caught in a second and sorted later |
+| **Inbox** | Quick notes, written in a second and sorted later |
 | **Journal** | One page a day, blank until you write in it |
 | **Pages** | Longer writing; any page can hold sub-pages |
 | **Projects** | One piece of work: its pages, cards and whiteboards together |

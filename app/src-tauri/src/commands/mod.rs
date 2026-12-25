@@ -2,7 +2,9 @@
 //! never touches the filesystem.
 
 pub mod agent_modes;
+mod agent_server_test;
 pub mod agents;
+pub mod agents_now;
 pub mod animations;
 pub mod annotations;
 pub mod assets;

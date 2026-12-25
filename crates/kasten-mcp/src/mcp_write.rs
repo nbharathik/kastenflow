@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = write_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "A new card in the inbox from Markdown; its first line becomes the title."
+        description = "A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark."
     )]
     async fn capture(
         &self,

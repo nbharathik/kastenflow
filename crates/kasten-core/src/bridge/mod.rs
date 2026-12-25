@@ -34,6 +34,7 @@
 //! [`Call`] (one place: `call.rs`) and handle it in the app.
 
 mod alive;
+mod animation;
 mod bell;
 mod call;
 mod client;
@@ -50,6 +51,9 @@ use std::path::Path;
 pub use alive::Alive;
 pub use bell::Bell;
 pub(crate) use bell::is_mail;
+pub use animation::{
+    AnimationPayload, MAX_ANIMATION_SAID, MAX_ANIMATION_SHEET, MAX_ANIMATION_STILL,
+};
 pub use call::{Call, Decks, MAX_WAIT_MS, Reply, Request, SCALE_RANGE};
 pub use client::Answer;
 pub use files::Mailbox;

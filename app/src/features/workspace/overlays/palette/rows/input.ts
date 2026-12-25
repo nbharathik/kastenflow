@@ -6,6 +6,7 @@ import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta, SourceInfo, TaskRow } 
 import type { FoundNotes } from "../../../../../lib/vault/search-types";
 import type { MeaningApi, NearNote } from "../../../../meaning/client";
 import type { PaletteGroup } from "../types";
+import type { Keep } from "./keep";
 
 /** Notes found by meaning, once asked for: null while they are looked for. */
 export interface ByMeaning {
@@ -41,6 +42,8 @@ export interface PaletteInput {
   /** Search by meaning: what it found when asked, and how to ask. No `askMeaning` where there is none. */
   meaning?: ByMeaning | null;
   askMeaning?(query: string): void;
+  /** Keeps the words after a `+`. */
+  keep: Keep;
   /** Now, in milliseconds: "yesterday" is counted from it. */
   now: number;
 }

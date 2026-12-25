@@ -17,7 +17,7 @@ describe("the registry of views", () => {
       ["Capture", ["inbox", "journal"]],
       ["Think", ["boards", "slides", "graph"]],
       ["Organise", ["projects", "library", "tags", "collections", "tasks", "calendar", "reviews", "highlights", "references"]],
-      ["Tools", ["skills", "chat", "browser", "published", "import", "history", "trash", "search", "review"]],
+      ["Tools", ["skills", "chat", "agents", "browser", "published", "import", "history", "trash", "search", "review"]],
     ]);
   });
 

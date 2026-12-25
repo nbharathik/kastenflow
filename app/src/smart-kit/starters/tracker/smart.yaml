@@ -6,3 +6,7 @@ queries:
     tag: deadline
 size:
   height: 700
+settings:
+  - { key: title, label: Title, type: text, default: Tracker }
+  - { key: tag, label: Notes tagged, type: tag, default: deadline }
+  - { key: color, label: Colour, type: color, default: accent }

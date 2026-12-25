@@ -105,7 +105,7 @@ function PaletteWindow({ meaning }: { meaning?: MeaningApi }) {
           ref={field}
           autoFocus
           className="kasten-palette-input"
-          placeholder="Search pages, text and commands"
+          placeholder="Search everything (+ keeps a note, > lists commands)"
           role="combobox"
           aria-label="Search"
           aria-expanded="true"

@@ -283,8 +283,9 @@ export function Palette({ query, setQuery, picked, field, press, held, meaning }
         acting={acting !== null}
         more={row?.actions !== undefined}
         commands={query.startsWith(">")}
+        keeping={query.trimStart().startsWith("+")}
         onCommands={() => {
-          setQuery(query.startsWith(">") ? query.slice(1).trimStart() : `>${query}`);
+          setQuery(query.startsWith(">") ? query.slice(1).trimStart() : `>${query.replace(/^\s*[+#]/, "")}`);
           field.current?.focus();
         }}
         preview={room ? beside : null}
