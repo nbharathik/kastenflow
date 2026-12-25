@@ -7,7 +7,6 @@
 
 import { useShell } from "../../../lib/store";
 import type { SaveState } from "./page-session";
-import { settleNotSaved } from "./save-notice";
 
 /** Who said the state that stands at each path: two panes can show one page, and only the one still writing takes its state back. */
 const said = new Map<string, object>();
@@ -27,7 +26,6 @@ export function saveStates(path: () => string): SaveStates {
     if (at !== null && said.get(at) === me) {
       said.delete(at);
       useShell.getState().setSaveState(at, "saved");
-      settleNotSaved();
     }
     at = null;
   };

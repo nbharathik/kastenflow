@@ -243,8 +243,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           // Each pause in typing and each later try fails the same way: it is said once, and the page's row goes on saying it.
           if (message === told) return;
           told = message;
-          if (next.failing && next.lostWords === null) sayNotSaved({ path: next.path, title: next.called }, message);
-          else useWorkspace.getState().toast(`Could not save: ${message}`, { failed: true, unsaved: next.lostWords === null ? undefined : [next.path] });
+          if (next.failing) sayNotSaved({ path: next.path, title: next.called }, message, next.lostWords === null);
+          else useWorkspace.getState().toast(`Could not save: ${message}`);
         },
         onRecheck: () => {
           const said = !quiet;
