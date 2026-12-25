@@ -29,7 +29,7 @@ describe("a template in the vault", () => {
   it("is a deck file under templates/slides that the list of decks leaves out", async () => {
     const { vault, path } = await vaultWithTemplate();
     expect(path).toBe("templates/slides/pitch-with-a-stripe.deck");
-    expect((await vault.deckTemplates()).map((t) => [t.path, t.title, t.slides])).toEqual([[path, "Pitch with a stripe", 7]]);
+    expect((await vault.deckTemplates()).map((t) => [t.path, t.title, t.slides])).toEqual([[path, "Pitch with a stripe", 13]]);
     expect(await vault.decks()).toEqual([]);
     const file = await readTemplate(vault, path);
     expect(file.deck.theme.layouts.some((layout) => layout.name === "side-stripe")).toBe(true);
@@ -41,7 +41,7 @@ describe("a template in the vault", () => {
     const withSlides = DeckEngine.open(await deckFromTemplate(vault, path, "Quarterly review", true));
     expect(withSlides.deck.title).toBe("Quarterly review");
     expect(withSlides.deck.size).toMatchObject({ w: 960, h: 720 });
-    expect(withSlides.deck.slides).toHaveLength(7);
+    expect(withSlides.deck.slides).toHaveLength(13);
     expect(withSlides.deck.theme.layouts.some((layout) => layout.name === "side-stripe")).toBe(true);
     expect(withSlides.canUndo).toBe(false);
     const plain = DeckEngine.open(await deckFromTemplate(vault, path, "Short", false));
