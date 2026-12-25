@@ -14,7 +14,7 @@ import { useDiagrams } from "../diagrams/store";
 import { usePeek } from "../peek/store";
 import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
 import { titleOf } from "./names";
-import { putBack, spotOf } from "./placing";
+import { putBack, spotOf, takeBackPlaced } from "./placing";
 import { saveRecent } from "./recent";
 import { putMarksBack, setAside } from "./set-aside";
 import { dropStats } from "./note-stats";
@@ -259,7 +259,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const where = project ? (get().notes.find((n) => n.kind === "project" && n.project === project)?.title ?? project) : "Pages";
       say(`Moved “${titleOf(note.meta)}” to ${where}${left ? "." : ""}${left}`, spot ? {
         label: "Undo",
-        run: (say) => putBack(note.meta.path, spot, say),
+        run: (say) => takeBackPlaced(note, spot, say),
         fits: () => still(note.meta, (n) => [n.project, n.parent]),
         again: (say) => get().move(path, project, false, say),
         fitsAgain: () => JSON.stringify(spotOf(get().notes, path)) === JSON.stringify(spot),

@@ -10,13 +10,14 @@ import type { DragEvent } from "react";
 
 import { carriesNotes, draggedNotes, dragNotes, droppedNotes } from "../../features/workspace/drag";
 import { titleOf } from "../../features/workspace/names";
-import { nestable, nestNote, putBack, spotOf } from "../../features/workspace/placing";
+import { nestable, nestNote } from "../../features/workspace/placing";
 import { usePrefs } from "../../features/workspace/prefs";
 import { moveInto, moveProject } from "../../features/workspace/project-actions";
 import { projectKey } from "../../features/workspace/project-order";
+import { placeMany, putBeside } from "../../features/workspace/put-beside";
 import { moveBeside } from "../../features/workspace/reorder";
 import { useWorkspace } from "../../features/workspace/store";
-import { noteAt } from "../../features/workspace/tree";
+import { noteAt, topmost } from "../../features/workspace/tree";
 import { nudge, scrollerOf } from "../../ui/pointer-drag";
 import { landPages, landProject, type Landing } from "./landing";
 import type { SideRow, SideSection } from "./rows";
@@ -45,18 +46,16 @@ async function land(landing: Landing, paths: readonly string[]): Promise<void> {
   if (landing.kind === "move") return moveInto(paths, landing.project, landing.unnest);
   if (landing.kind === "into") {
     const into = noteAt(ws.notes, landing.path);
-    if (into) for (const note of nestable(ws.notes, paths, into)) await nestNote(note.path, into.path);
+    if (!into) return;
+    // A sub-page dragged along with its page stays in it.
+    const going = nestable(ws.notes, topmost(ws.notes, paths.flatMap((path) => noteAt(ws.notes, path) ?? [])).map((n) => n.path), into);
+    if (going.length === 1) await nestNote(going[0]!.path, into.path);
+    else if (going.length > 1) await placeMany(going.map((n) => ({ kind: "set_parent", path: n.path, parent: into.path })), `into “${titleOf(into)}”`);
     return;
   }
   const { target, after, holder } = landing;
-  if (holder === null) return void moveBeside(paths[0]!, target, after);
-  // Into the page first, then to its place there: one thing done, so one notice.
-  const spot = spotOf(ws.notes, paths[0]!);
-  const put = await nestNote(paths[0]!, holder, false);
-  if (!put) return;
-  await moveBeside(put.meta.path, target, after, true);
-  const into = noteAt(useWorkspace.getState().notes, holder);
-  ws.toast(`Put “${titleOf(put.meta)}” in “${into ? titleOf(into) : holder}”`, spot ? { label: "Undo", run: (say) => putBack(put.meta.path, spot, say) } : undefined);
+  if (holder === null) await moveBeside(paths[0]!, target, after);
+  else await putBeside(paths[0]!, target, after, holder);
 }
 
 /** A copy of the row for the pointer to carry, as wide as its words, with how many go along. */
