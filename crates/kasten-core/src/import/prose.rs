@@ -125,14 +125,15 @@ pub(super) fn code_spans(line: &str) -> Vec<(usize, usize)> {
 /// Byte ranges of the line that its marks do not reach into, in order: code,
 /// where links lead, web addresses, HTML tags, `[[links]]` and `$maths$`.
 pub(super) fn kept_whole(line: &str) -> Vec<(usize, usize)> {
-    let mut spans = code_spans(line);
+    let mut spans = Vec::new();
+    let mut code = code_spans(line).into_iter().peekable();
     let mut i = 0;
     while i < line.len() {
-        if let Some(&(_, end)) = spans
-            .iter()
-            .find(|(start, end)| (*start..*end).contains(&i))
-        {
-            i = end;
+        // Code that something kept whole reached into is part of that.
+        while code.next_if(|(start, _)| *start < i).is_some() {}
+        if let Some(span) = code.next_if(|(start, _)| *start == i) {
+            spans.push(span);
+            i = span.1;
             continue;
         }
         match whole_from(line, i) {
@@ -143,8 +144,13 @@ pub(super) fn kept_whole(line: &str) -> Vec<(usize, usize)> {
             None => i += line[i..].chars().next().map_or(1, char::len_utf8),
         }
     }
-    spans.sort_unstable();
     spans
+}
+
+/// The start of `text`, as far as a link's name, a tag or a formula reaches:
+/// a line may be megabytes long, and many of them may begin in it.
+fn near(text: &str) -> &str {
+    &text[..text.floor_char_boundary(4096)]
 }
 
 /// Where what starts at `i` and is kept whole ends.
@@ -154,15 +160,15 @@ fn whole_from(line: &str, i: usize) -> Option<usize> {
         return balanced(&rest[1..]).map(|len| i + 1 + len);
     }
     if rest.starts_with("[[") {
-        return rest.find("]]").map(|at| i + at + 2);
+        return near(rest).find("]]").map(|at| i + at + 2);
     }
     if let Some(tag) = rest.strip_prefix('<')
         && tag.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/')
     {
-        return rest.find('>').map(|at| i + at + 1);
+        return near(rest).find('>').map(|at| i + at + 1);
     }
     if let Some(inner) = rest.strip_prefix("$$") {
-        return inner.find("$$").map(|at| i + at + 4);
+        return near(inner).find("$$").map(|at| i + at + 4);
     }
     if rest.starts_with('$') && !line[..i].ends_with(['\\', '$']) {
         return maths(rest).map(|len| i + len);
@@ -190,7 +196,8 @@ fn balanced(text: &str) -> Option<usize> {
 /// How long the `$…$` at the start of `text` is. Both signs touch the maths,
 /// and no digit follows, so `$5 and $6` is money.
 fn maths(text: &str) -> Option<usize> {
-    let inner = &text[1..];
+    let inner = near(&text[1..]);
+    let inner = inner.split('\n').next().unwrap_or(inner);
     if inner.starts_with(|c: char| c.is_whitespace() || c == '$') {
         return None;
     }
@@ -198,9 +205,6 @@ fn maths(text: &str) -> Option<usize> {
     while let Some(at) = inner[from..].find('$').map(|at| at + from) {
         let before = &inner[..at];
         let digit = inner[at + 1..].starts_with(|c: char| c.is_ascii_digit());
-        if before.is_empty() || before.contains('\n') {
-            return None;
-        }
         if !before.ends_with(|c: char| c.is_whitespace() || c == '\\') && !digit {
             return Some(at + 2);
         }
@@ -239,12 +243,10 @@ pub(super) fn next_mark(
     let mut at = from;
     loop {
         at += line.get(at..)?.find(mark)?;
-        match kept
-            .iter()
-            .find(|(start, end)| (*start..*end).contains(&at))
-        {
-            Some(&(_, end)) => at = end,
-            None => return Some(at),
+        let behind = kept[..kept.partition_point(|(start, _)| *start <= at)].last();
+        match behind {
+            Some(&(_, end)) if at < end => at = end,
+            _ => return Some(at),
         }
     }
 }
@@ -314,5 +316,8 @@ mod tests {
         );
         assert_eq!(kept("$5 and $6, a < b > c, x://"), Vec::<String>::new());
         assert_eq!(kept("«$é$» ü, $$a ==b==$$"), ["$é$", "$$a ==b==$$"]);
+        // A line without end is read once, not once for each sign in it.
+        let long = "é $5 http:/x <b [[ `a` ".repeat(20_000);
+        assert_eq!(kept(&long).len(), 20_000);
     }
 }
