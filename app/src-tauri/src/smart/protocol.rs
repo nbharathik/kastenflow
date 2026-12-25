@@ -4,7 +4,9 @@
 //! An address is `smart://localhost/<frame>/<page id>/<file>` (on Windows,
 //! where a web view knows only http and https,
 //! `http://smart.localhost/<frame>/<page id>/<file>`) or
-//! `…/<frame>/kit/<version>/<file>`. `<frame>` is a secret the window made for
+//! `…/<frame>/kit/<version>/<file>`; the window's own frame loads
+//! `…/<frame>/door/<page id>/<file>`, which shows the page inside it (`door`).
+//! `<frame>` is a secret the window made for
 //! one frame when it put the frame on screen (256 random bits, kept in the
 //! `Runtime` until the frame goes away); it is in the path, so every relative
 //! address in the page keeps it. A request whose secret is not a live frame's,
@@ -20,14 +22,20 @@
 //! that keeps the page local: its own files, no network (and, when its owner
 //! allowed it, pictures from the web).
 
+use std::sync::Arc;
+
 use kasten_core::Kasten;
 use kasten_core::smart::{csp, is_allowed_path};
 use tauri::Manager;
 use tauri::http::{Method, Request, Response, StatusCode, header};
 
+use super::code::Reading;
 use super::runtime::{Busy, Runtime, is_nonce};
-use super::{kit, page};
+use super::{closing, door, kit, page};
 use crate::commands::assets::percent_decode;
+
+/// The script every page is given first, below the kit's folder.
+const CLOSED: &str = "lib/closed.js";
 
 /// The name of the scheme.
 pub const SCHEME: &str = "smart";
@@ -42,6 +50,9 @@ pub struct Serving<'a> {
     /// The id of the page whose frame has this secret, if a frame has it now.
     pub frame_page: &'a dyn Fn(&str) -> Option<String>,
     pub web_images: &'a dyn Fn(&str) -> bool,
+    /// The code the frame with this secret is held to, when its page runs only because a person allowed
+    /// it: such a frame is served from that reading and never from the vault.
+    pub frame_code: &'a dyn Fn(&str) -> Option<Arc<Reading>>,
     /// The files of the Studio in a project folder, read once, when they are exactly the code a person
     /// allowed; none when not. A Studio's files are served from this reading and from no other.
     pub studio_code: &'a dyn Fn(&str) -> Option<StudioFiles>,
@@ -148,8 +159,14 @@ fn kit_file(parts: &[String]) -> Result<Found, StatusCode> {
 }
 
 /// A file of the page `owner`, the one the frame is for: the address must name
-/// that page and no other.
-fn page_file(kasten: Option<&Kasten>, parts: &[String], owner: &str) -> Result<Found, StatusCode> {
+/// that page and no other. A frame held to the code a person allowed (`held`) is given that code: the
+/// folder may have changed since, and is not looked at.
+fn page_file(
+    kasten: Option<&Kasten>,
+    parts: &[String],
+    owner: &str,
+    held: Option<&Reading>,
+) -> Result<Found, StatusCode> {
     let [id, rel @ ..] = parts else {
         return Err(StatusCode::NOT_FOUND);
     };
@@ -162,12 +179,14 @@ fn page_file(kasten: Option<&Kasten>, parts: &[String], owner: &str) -> Result<F
     }
     let kasten = kasten.ok_or(StatusCode::NOT_FOUND)?;
     let path = page::path_of(kasten, id).ok_or(StatusCode::NOT_FOUND)?;
-    let file = kasten
-        .smart_file(&path, &rel)
-        .map_err(|_| StatusCode::NOT_FOUND)?;
+    let from_vault = |rel: &str| kasten.smart_file(&path, rel).ok().map(|file| file.bytes);
+    let bytes = match held {
+        Some(code) => code.serve(&rel, from_vault),
+        None => from_vault(&rel),
+    };
     Ok(Found {
         name: rel,
-        bytes: file.bytes,
+        bytes: bytes.ok_or(StatusCode::NOT_FOUND)?,
         page_id: Some(id.clone()),
     })
 }
@@ -205,15 +224,17 @@ fn studio_file(
 /// at the address the frame was reached at, with the frame's secret in it. A
 /// page (an `.html` file) is also given the script that takes the peer
 /// connection away, first of all (`closing`); the answer says it is UTF-8, so
-/// bytes that are not are read as the web view would read them.
+/// bytes that are not are read as the web view would read them. What would
+/// make the web view look a name up is taken out of it.
 fn with_kit_at(name: &str, bytes: Vec<u8>, base: &str, frame: &str) -> Vec<u8> {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
     let kit_at = format!("{base}/{frame}/{}/", kit::SEGMENT);
     match ext.as_deref() {
         Some("html") => {
-            let text = String::from_utf8_lossy(&bytes).replace("smart://kit/", &kit_at);
-            let closed = format!("{kit_at}{}/lib/closed.js", kit::VERSION);
-            super::closing::inject(&text, &closed).into_bytes()
+            let text = closing::shut(&String::from_utf8_lossy(&bytes));
+            let text = text.replace("smart://kit/", &kit_at);
+            let closed = format!("{kit_at}{}/{CLOSED}", kit::VERSION);
+            closing::inject(&text, &closed).into_bytes()
         }
         Some("css") => match String::from_utf8(bytes) {
             Ok(text) => text.replace("smart://kit/", &kit_at).into_bytes(),
@@ -263,9 +284,22 @@ pub fn handler<R: tauri::Runtime>(
             .try_state::<crate::open_vault::OpenVault>()
             .and_then(|vault| vault.kasten());
         let dir = super::settings::dir_for(&app);
-        // The leave is for the files the person saw: it ends when they change.
+        let frame_code = |nonce: &str| app.try_state::<Runtime>()?.frame_code(nonce);
+        // The code this request's frame is held to, if it is.
+        let held = request
+            .uri()
+            .path()
+            .split('/')
+            .nth(1)
+            .and_then(percent_decode)
+            .and_then(|nonce| frame_code(&nonce));
+        // The leave is for the files the person saw: it ends when they change. What counts is what the
+        // frame is served.
         let web_images = |id: &str| {
             super::settings::web_images(dir.as_deref(), id, &|| {
+                if let Some(code) = &held {
+                    return code.leave.clone();
+                }
                 kasten
                     .as_deref()
                     .and_then(|k| page::path_of(k, id).map(|path| page::fingerprint(k, &path)))
@@ -291,6 +325,8 @@ pub fn handler<R: tauri::Runtime>(
             .next()
             .unwrap_or_default();
         let admission = match runtime.as_deref().map(|rt| rt.admit(secret)) {
+            // A page that keeps the app busy and then opens another of its files must not get that one without the script that closes it.
+            Some(Err(Busy)) if request.uri().path().ends_with(CLOSED) => None,
             Some(Err(Busy)) => {
                 responder.respond(plain(
                     StatusCode::SERVICE_UNAVAILABLE,
@@ -306,6 +342,7 @@ pub fn handler<R: tauri::Runtime>(
                 kasten: kasten.as_deref(),
                 frame_page: &frame_page,
                 web_images: &web_images,
+                frame_code: &frame_code,
                 studio_code: &studio_code,
             },
             &request,
@@ -313,6 +350,17 @@ pub fn handler<R: tauri::Runtime>(
         drop(admission);
         responder.respond(response);
     });
+}
+
+/// What the policy of a page says of its scripts.
+const PAGE_SCRIPTS: &str = "script-src 'self' 'unsafe-inline'";
+
+/// Whether the web view says it asks for something to show in a frame or a window, not in a page.
+fn shown_as_a_page(request: &Request<Vec<u8>>) -> bool {
+    request
+        .headers()
+        .get("sec-fetch-dest")
+        .is_some_and(|dest| !matches!(dest.as_bytes(), b"image" | b"empty" | b"style"))
 }
 
 /// The answer to a request.
@@ -338,6 +386,9 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
     if !is_nonce(frame) {
         return plain(StatusCode::NOT_FOUND, "Not found");
     }
+    // Asked before whether the frame is live: one that ends in between is refused, never taken for a
+    // frame that is held to nothing.
+    let held = (serving.frame_code)(frame);
     let Some(owner) = (serving.frame_page)(frame) else {
         return plain(StatusCode::NOT_FOUND, "Not found");
     };
@@ -351,6 +402,15 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
         },
         None => None,
     };
+    if owner != super::generator::ID && rest.first().map(String::as_str) == Some(door::SEGMENT) {
+        return match door::page(rest, &owner, &base, frame) {
+            Some((page, policy)) => {
+                let body = if head { Vec::new() } else { page.into_bytes() };
+                answer(StatusCode::OK, media_type("door.html"), &policy, body)
+            }
+            None => plain(StatusCode::NOT_FOUND, "Not found"),
+        };
+    }
     let found = if owner == super::generator::ID {
         // A code picture's frame gets its runner and nothing else: no page, no kit.
         super::generator::file(rest)
@@ -365,7 +425,7 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
     } else if let Some(code) = &studio {
         studio_file(code, rest, &owner)
     } else {
-        page_file(serving.kasten, rest, &owner)
+        page_file(serving.kasten, rest, &owner, held.as_deref())
     };
     let found = match found {
         Ok(found) => found,
@@ -376,6 +436,16 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
         .as_deref()
         .is_some_and(|id| (serving.web_images)(id));
     let kind = media_type(&found.name);
+    // A picture can be a page too: shown as one, an SVG would run scripts that nothing was done to first.
+    let is_svg = kind == "image/svg+xml";
+    if is_svg && shown_as_a_page(request) {
+        return plain(StatusCode::NOT_FOUND, "Not found");
+    }
+    let policy = if is_svg {
+        csp(web).replace(PAGE_SCRIPTS, "script-src 'none'")
+    } else {
+        csp(web)
+    };
     // The app's own runner pages are whole as they are: they close the peer connection themselves, and their frame is given no kit.
     let body = if owner == super::generator::ID {
         found.bytes
@@ -385,7 +455,7 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
     let mut response = answer(
         StatusCode::OK,
         kind,
-        &csp(web),
+        &policy,
         if head { Vec::new() } else { body },
     );
     // A sandboxed frame asks with the origin "null": the answer may be read by
