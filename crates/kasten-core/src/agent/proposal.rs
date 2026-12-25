@@ -109,9 +109,9 @@ impl Proposal {
         }
         let rel = Proposal::pending_path(id);
         let text = fs::read_to_string(root.join(&rel)).map_err(|err| match err.kind() {
-            std::io::ErrorKind::NotFound => {
-                Error::Invalid(format!("No proposal {id} is waiting for review"))
-            }
+            std::io::ErrorKind::NotFound => Error::Invalid(format!(
+                "Proposal {id} does not wait for review: it was decided already, or never was"
+            )),
             _ => Error::Invalid(format!("{rel} could not be read: {err}")),
         })?;
         let proposal: Proposal =

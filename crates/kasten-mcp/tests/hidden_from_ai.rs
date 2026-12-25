@@ -743,6 +743,8 @@ fn work_for_an_ai_starts_only_behind_the_door() {
             "list_prompts",
             "get_prompt",
             "on_initialized",
+            "initialize",
+            "discover",
             "get_info",
         ]
     );
