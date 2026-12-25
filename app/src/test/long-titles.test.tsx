@@ -70,7 +70,7 @@ describe("a very long page title", () => {
     expect(chip.getAttribute("title")).toBe(LONG);
     expect(within(chips).getByRole("button", { name: `Remove ${LONG}` })).toBeTruthy();
     expect(css("features/chat/composer.css")).toMatch(/\.kasten-chat-chip-label \{[^}]*text-overflow: ellipsis/);
-    expect(css("features/chat/composer.css")).toMatch(/\.kasten-chat-chip \{[^}]*max-width: 240px/);
+    expect(css("features/chat/composer.css")).toMatch(/\.kasten-chat-chip \{[^}]*max-width: min\(240px, 100%\)/);
   });
 
   it("in a table cell is in the cell's tooltip", () => {

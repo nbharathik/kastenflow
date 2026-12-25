@@ -17,16 +17,19 @@ async function open() {
 }
 
 describe("the keys of the views", () => {
-  it("open the grid with G and the outline with L, from the slide and from the list", async () => {
-    const { ui, stage, strip } = await open();
-    for (const from of [stage, strip]) {
-      for (const [key, view] of [["g", "grid"], ["l", "outline"]] as const) {
-        from().focus();
-        fireEvent.keyDown(from(), { key, code: `Key${key.toUpperCase()}` });
-        expect(ui.state.view).toBe(view);
-        act(() => ui.setView("edit"));
-      }
+  it("open the grid with G, from the slide and from the list, and the outline with L from the list", async () => {
+    const { session, ui, stage, strip } = await open();
+    for (const [from, key, view] of [[stage, "g", "grid"], [strip, "g", "grid"], [strip, "l", "outline"]] as const) {
+      from().focus();
+      fireEvent.keyDown(from(), { key, code: `Key${key.toUpperCase()}` });
+      expect(ui.state.view).toBe(view);
+      act(() => ui.setView("edit"));
     }
+    // On the slide L is the line.
+    stage().focus();
+    fireEvent.keyDown(stage(), { key: "l", code: "KeyL" });
+    expect(ui.state.view).toBe("edit");
+    expect(session.state.tool).toBe("line:straight");
   });
 
   it("come back from the grid to the slide chosen there, with the keys on it", async () => {

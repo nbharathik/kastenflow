@@ -101,6 +101,15 @@ describe("the template gallery", () => {
     expect(`${made(client).theme.name} template`).toBe(second!.getAttribute("aria-label"));
   });
 
+  it("keeps the earlier designs behind a button", async () => {
+    useWorkspace.setState({ client: fakeVault(), notes: [] });
+    show();
+    await waitFor(() => expect(templates()).toHaveLength(now().length));
+    expect(screen.queryByRole("radio", { name: "Pitch template" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show earlier designs" }));
+    expect(["Serif", "Pitch", "Dark Studio"].every((name) => screen.queryByRole("radio", { name: `${name} template` }) !== null)).toBe(true);
+  });
+
   it("picks one at a time", async () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     show();

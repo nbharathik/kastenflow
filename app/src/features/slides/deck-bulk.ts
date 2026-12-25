@@ -7,6 +7,7 @@ import type { NoticeHow } from "../workspace/notices";
 import { reloadOpenPage } from "../workspace/page/open-page";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
+import { NotUndone, takeBack } from "../workspace/take-back";
 import { insist, undoMany } from "../workspace/undo-many";
 import type { UndoAction } from "../workspace/undo";
 import { duplicateDeck } from "./deck-actions";
@@ -68,10 +69,14 @@ async function moveBack(client: VaultClient, moved: Moved): Promise<boolean> {
   const { deck, commit, moves, relinked, path } = moved;
   // Trashed, or moved on since: that was somebody's wish too.
   if (!(await client.decks()).some((each) => each.path === path)) return false;
-  const undone = commit === null ? null : await client.undoCommit(commit);
-  if (undone && !undone.conflict) {
-    follow(moves.map(([from, to]) => [to, from] as const), relinked);
-    return true;
+  if (commit !== null) {
+    try {
+      await takeBack(client, commit);
+      follow(moves.map(([from, to]) => [to, from] as const), relinked);
+      return true;
+    } catch (error) {
+      if (!(error instanceof NotUndone)) throw error;
+    }
   }
   const back = await client.moveDeck(path, deck.project ?? null);
   follow(back.moves, back.relinked);

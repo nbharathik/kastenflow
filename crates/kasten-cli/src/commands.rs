@@ -48,8 +48,8 @@ pub fn init(args: &Args) -> Outcome {
     Ok(0)
 }
 
-/// `kasten capture TEXT... [--tags a,b]`
-pub fn capture(args: &Args) -> Outcome {
+/// What `capture` was given: the text, from the words or the input, and the tags.
+pub fn captured(args: &Args) -> Result<(String, Vec<String>), String> {
     let text = args.positional[1..].join(" ");
     let text = if text.trim().is_empty() || text.trim() == "-" {
         std::io::read_to_string(std::io::stdin()).map_err(|e| e.to_string())?
@@ -68,6 +68,12 @@ pub fn capture(args: &Args) -> Outcome {
                 .collect()
         })
         .unwrap_or_default();
+    Ok((text, tags))
+}
+
+/// `kasten capture TEXT... [--tags a,b]`
+pub fn capture(args: &Args) -> Outcome {
+    let (text, tags) = captured(args)?;
     let kasten = open(args)?;
     let note = kasten
         .capture(&Actor::Human, &text, &tags, Instant::now())

@@ -1,4 +1,4 @@
-// Full screen inside the whole editor: the button, the menu item, the keys (Ctrl+Shift+F and Escape), the class the window is covered by,
+// Full screen inside the whole editor: the way out in the title bar, the menu item, the keys (Ctrl+Shift+F and Escape), the class the window is covered by,
 // and leaving. The editor fills the app's window; the browser's own full screen is not used.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -57,7 +57,8 @@ describe("the editor in full screen", () => {
     const request = vi.fn(async () => {});
     Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: request });
     await open();
-    click(button("Full screen"));
+    click(bar("View"));
+    fireEvent.click(row(/^Full screen/));
     expect(request).not.toHaveBeenCalled();
     Reflect.deleteProperty(document.documentElement, "requestFullscreen");
   });
@@ -86,7 +87,8 @@ describe("the editor in full screen", () => {
     const fullScreen = vi.fn();
     ui.actions = { fullScreen };
     await act(async () => {});
-    click(button("Full screen"));
+    click(bar("View"));
+    fireEvent.click(row(/^Full screen/));
     expect(fullScreen).toHaveBeenLastCalledWith(true);
     expect(editor().classList.contains("is-fullscreen")).toBe(true);
     click(button("Exit full screen"));
@@ -95,10 +97,10 @@ describe("the editor in full screen", () => {
 });
 
 describe("the ways in and out", () => {
-  it("has a title bar button that shows it is on and says what a press does", async () => {
+  it("says in the title bar, only while it is on, how to get out", async () => {
     const { ui } = await open();
-    expect(button("Full screen").getAttribute("aria-pressed")).toBe("false");
-    click(button("Full screen"));
+    expect(screen.queryByRole("button", { name: /full screen/i })).toBeNull();
+    act(() => ui.setFullScreen(true));
     expect(ui.state.fullScreen).toBe(true);
     expect(button("Exit full screen").getAttribute("aria-pressed")).toBe("true");
     expect(button("Exit full screen").textContent).toBe("Exit full screen");

@@ -12,6 +12,7 @@
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
 import { deckNow, deckWent } from "./deck-went";
 import { nowAt } from "./drafts";
+import { forgetAhead } from "./page/ahead";
 import { NotSavedError } from "./page/not-saved";
 import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
@@ -29,7 +30,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes",
+  "importNotes", "keepCopy", "changeTagProperties", "renameTag",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
@@ -61,7 +62,9 @@ type Left = Names<
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
+  | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "planTagProperties" | "planTagRename"
   | "animations" | "animation" | "animationKnown" | "allowAnimation"
 >;
 
@@ -86,6 +89,8 @@ const FIRST = new Map<string, (path: string) => Promise<unknown>>([
   ...WHOLE.map((name) => [name, everything] as const),
 ]);
 const WAITED = new Set<string>([...FIRST.keys(), ...SAVES]);
+/** The calls that write only the file they name. Any other one here can reach more (links to a page, a batch), so nothing read ahead is trusted after it. */
+const ONE_FILE = new Set<string>([...PAGE, "saveBody", "setMeta"] satisfies MethodName[]);
 /** The calls that can put a page's file somewhere else. */
 const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert", "moveDeck"] satisfies MethodName[]);
 /** What an open page or deck saves itself with. */
@@ -108,7 +113,7 @@ export function withSaves(client: VaultClient): VaultClient {
   let moving: Promise<Map<string, string>> | null = null;
 
   const move = async (value: Call, args: unknown[]): Promise<unknown> => {
-    const work = track(value(...args));
+    const work = value(...args);
     const landed = work.then(
       (answer) => movesOf(args[0] as string, answer),
       () => new Map<string, string>(),
@@ -130,7 +135,7 @@ export function withSaves(client: VaultClient): VaultClient {
   const save = async (value: Call, args: unknown[]): Promise<unknown> => {
     const moves = await moving!;
     const path = args[0] as string;
-    return track(value(moves.get(nowAt(path)) ?? path, ...args.slice(1)));
+    return value(moves.get(nowAt(path)) ?? path, ...args.slice(1));
   };
 
   // The editor of a deck that was moved writes its last words as it closes, under the path it had. No deck is there any more.
@@ -150,12 +155,21 @@ export function withSaves(client: VaultClient): VaultClient {
   for (const [name, value] of Object.entries(client) as [string, Call][]) {
     if (!WAITED.has(name)) continue;
     const first = FIRST.get(name);
-    out[name] = async (...args: unknown[]) => {
+    const call = async (...args: unknown[]) => {
       if (first) await first(args[0] as string);
-      const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
-      if (first && isNote(answer)) takeIn(answer);
-      return answer;
+      // Before the write, for whoever opens the page meanwhile, and after it, for a read that crossed it.
+      const written = () => forgetAhead(ONE_FILE.has(name) ? [args[0] as string] : undefined);
+      written();
+      try {
+        const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
+        if (first && isNote(answer)) takeIn(answer);
+        return answer;
+      } finally {
+        written();
+      }
     };
+    // Under way from the moment it is asked for, not only once the vault has it: what is saved first takes a while too.
+    out[name] = (...args: unknown[]) => track(call(...args));
   }
   return out as unknown as VaultClient;
 }

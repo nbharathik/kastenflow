@@ -120,7 +120,7 @@ describe("Back up now always answers", () => {
     invoke.mockImplementation(async (name: string) => (name === "backup_now" ? { answer: "nothingToDo" } : undefined));
     render(<StatusPopover anchor={{ current: null }} onClose={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Back up now" })));
-    expect(invoke).toHaveBeenCalledWith("backup_now");
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("backup_now"));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("Nothing to back up"), undefined);
   });
 

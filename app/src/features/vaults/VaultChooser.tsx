@@ -12,6 +12,7 @@ import { askToKeepSafe } from "../backup/told-up-front";
 import { openOnFirstRun } from "./first-page";
 import { FolderNote, useSurvey } from "./FolderNote";
 import { KitChoice } from "./KitChoice";
+import { NotOpened } from "./NotOpened";
 import { Button, Card, Field } from "./parts";
 import { RestoreCard } from "./RestoreCard";
 import { SyncedNote, useSynced } from "./SyncedNote";
@@ -74,6 +75,9 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
     }
   };
 
+  // The vault the app is set to open, and did not.
+  const closed = problem && choices?.current && !choices.open ? choices.current : null;
+
   const submit = (run: () => void) => (event: FormEvent) => {
     event.preventDefault();
     run();
@@ -84,7 +88,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
       <div className="flex items-center gap-3">
         <BrandMark tile className="size-12" />
         <div className="flex-1">
-          <h1 className="text-28 font-bold tracking-tight">{onCancel ? "Switch vault" : "Welcome to KastenFlow"}</h1>
+          <h1 className="text-28 font-bold tracking-tight">{onCancel ? "Switch vault" : problem ? "Open a vault" : "Welcome to KastenFlow"}</h1>
           <p className="text-14 text-muted">Your notes stay plain Markdown files in a folder you own, with history for every change.</p>
         </div>
         {onCancel && (
@@ -94,7 +98,11 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
         )}
       </div>
 
-      {problem && <p className="mt-6 rounded-xl bg-warning/10 px-4 py-3 text-13 text-warning">{problem}</p>}
+      {closed ? (
+        <NotOpened path={closed} problem={problem ?? null} busy={Boolean(busy)} onAgain={() => void go(closed, false, "Opening…")} />
+      ) : (
+        problem && <p className="mt-6 rounded-xl bg-warning/10 px-4 py-3 text-13 text-warning">{problem}</p>
+      )}
       {choices?.fromEnv && (
         <p className="mt-6 rounded-xl bg-soft px-4 py-3 text-13">KASTEN_VAULT is set, so it opens instead of what you choose here until it is unset.</p>
       )}
@@ -164,7 +172,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
                 <span className="min-w-0 flex-1 truncate font-mono text-13" title={path}>
                   {path}
                 </span>
-                {path === choices.current ? (
+                {path === choices.current && choices.open ? (
                   <span className="text-12 text-muted">Open now</span>
                 ) : (
                   <button type="button" disabled={Boolean(busy)} onClick={() => void go(path, false, "Opening…")} className="rounded-md px-2.5 py-1 text-13 ring-1 ring-line hover:bg-hover">

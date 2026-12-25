@@ -1,3 +1,4 @@
+import { filmstripShown } from "../chrome/room.ts";
 import { requestFieldFocus, sectionField, tagField } from "../field-focus.ts";
 import { sectionOf } from "../filmstrip/model.ts";
 import { addSlide } from "../new-slide.ts";
@@ -83,7 +84,7 @@ export const slideCommands: Command[] = [
     id: "slide.tag",
     label: "Tag slide…",
     icon: "plus",
-    enabled: (s, ui) => many(s) && ui.view === "edit" && ui.filmstripOpen && !ui.room.foldFilmstrip,
+    enabled: (s, ui) => many(s) && ui.view === "edit" && filmstripShown(ui),
     // The word is asked for at the top of the filmstrip, where the tags are.
     run: ({ ui }) => requestFieldFocus(ui, tagField),
   },

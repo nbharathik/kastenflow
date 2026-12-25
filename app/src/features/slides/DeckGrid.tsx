@@ -70,7 +70,9 @@ function CardLines({ ids, keys, shelf, item }: { ids: readonly string[]; keys: L
     return () => void keys.windows.delete(find);
   }, [keys]);
   // The card with the focus may just have been scrolled out of what is drawn.
-  useLayoutEffect(() => keys.keepFocus(), [keys, range.start, range.end]);
+  useLayoutEffect(() => {
+    keys.keepFocus();
+  }, [keys, range.start, range.end]);
   return (
     <div ref={list} role="presentation" style={{ paddingTop: before, paddingBottom: after, "--sh-picture": `${picture}px` } as React.CSSProperties}>
       {lines.slice(range.start, range.end).map((cards) => (

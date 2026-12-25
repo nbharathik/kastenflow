@@ -20,8 +20,6 @@ export type { ScriptApplied, ScriptError, ScriptFile, ScriptRun, ScriptsHost } f
 export type { CodeError, GeneratorLibraryEntry, GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust, InputText, Program as CodePictureProgram } from "./code-picture/types.ts";
 export { STARTERS as CODE_PICTURE_STARTERS } from "./code-picture/starters.ts";
 export type { TemplateInfo, TemplatesHost } from "./layouts/templates-host.ts";
-export { OpeningDeck } from "./opening/OpeningDeck.tsx";
-export type { OpeningDeckProps } from "./opening/OpeningDeck.tsx";
 export { warmUpWhenIdle } from "./warm-up.ts";
 export { MemoryHost } from "./memory-host.ts";
 export { followReferences } from "./session/references.ts";

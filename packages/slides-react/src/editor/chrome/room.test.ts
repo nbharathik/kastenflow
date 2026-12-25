@@ -80,6 +80,19 @@ describe("what was folded for want of room", () => {
     expect(filmstripShown(ui.state)).toBe(false);
   });
 
+  it("is folded again by the next small window, once there was room for it", () => {
+    const ui = new EditorUi();
+    ui.setRoom(folded);
+    ui.toggleNotes();
+    ui.toggleFilmstrip();
+    // The filmstrip that was asked for is the slim one.
+    expect(ui.state.room.filmstripWidth).toBe(NARROW_FILMSTRIP);
+    ui.setRoom(ALL_ROOM);
+    ui.setRoom(folded);
+    expect([ui.state.notesOpen, ui.state.filmstripOpen]).toEqual([true, true]);
+    expect([notesShown(ui.state), filmstripShown(ui.state)]).toEqual([false, false]);
+  });
+
   it("stays put away when the person puts it away", () => {
     const ui = new EditorUi();
     ui.setRoom(folded);

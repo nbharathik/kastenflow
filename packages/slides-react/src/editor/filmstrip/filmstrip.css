@@ -332,3 +332,25 @@
   font-size: 12px;
   outline: none;
 }
+
+/* About how long the talk is, at the foot of the list. */
+.ks-fs-length {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-top: 1px solid var(--ks-line);
+  border-right: 1px solid var(--ks-line);
+  background: var(--ks-panel);
+  color: var(--ks-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+.ks-fs-length:hover {
+  color: var(--ks-ink);
+}

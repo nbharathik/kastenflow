@@ -1,6 +1,7 @@
 import type { DeckInfo } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
+import { publishItem } from "../publish/request";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
@@ -34,6 +35,7 @@ export function deckMenu(info: DeckInfo, { starred, hasNotes, projects }: { star
     { label: starred ? "Remove from Favourites" : "Add to Favourites", icon: icon("star"), onSelect: deeds.star },
     { label: "Rename", icon: icon("edit"), onSelect: deeds.rename },
     { label: "Duplicate", icon: icon("copy"), onSelect: deeds.duplicate },
+    publishItem({ path: info.path, kind: "deck", title: info.title }, icon("globe")),
     ...(projects.length > 0
       ? [
           {

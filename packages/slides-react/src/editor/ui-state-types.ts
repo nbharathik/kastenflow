@@ -1,12 +1,11 @@
 // The words the window state is told in: the views, panels and dialogs there are, what the state holds, and what a host may be asked to do.
 // They are given out again by `ui-state.ts`, which is where the rest of the editor takes them from.
 
-import type { TransitionKind } from "@kasten-slides/wasm";
+import type { ExportOptions, TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
 import type { Room } from "./chrome/room.ts";
-import type { SeeAs } from "./see-as/looks.ts";
 import type { TextHandle } from "./text-handle.ts";
 
 export type ViewMode = "edit" | "outline" | "grid";
@@ -37,10 +36,10 @@ export type DialogName =
   | "video"
   | "table"
   | "link"
+  // File → Export… and Print…: every kind of file, with a preview (editor/export-dialog opens it at a kind).
   | "export"
-  | "png"
-  // File → Download → Web page: whether the speaker notes go in the file.
-  | "web"
+  // After a talk in which something was drawn: whether to keep it on the slides.
+  | "keep-ink"
   | "about"
   | "import"
   | "lint"
@@ -170,8 +169,6 @@ export interface UiState {
   readonly layoutDesign: string | null;
   /** The transition being previewed on the canvas, from the Transitions panel; null when none is. */
   readonly transitionPreview: TransitionPreview | null;
-  /** How the slide on the canvas is looked at (View, See it as): a look and nothing more, gone when the deck closes. */
-  readonly seeAs: SeeAs | null;
 }
 
 /** What a zoom asks of the canvas besides the number: which place in the window stays where it is, and whether it glides. */
@@ -185,13 +182,16 @@ export interface ZoomIntent {
 /** What the host application gives the editor to call: present, export, and leaving. */
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
-  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
+  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; windowed?: boolean; show?: string }): void;
+  /**
+   * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
+   * `steps` is what a slide with steps becomes in PowerPoint.
+   */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"] }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
-  /** Saves the deck as a PDF file: one slide to a page, edge to edge. */
-  pdf?(options: { steps: PrintOptions["steps"] }): void;
+  /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
+  pdf?(options: PrintOptions): void;
   /** Saves slides as PNG pictures: one file, or a zip file of them. */
   png?(options: PngOptions): void;
   close?(): void;

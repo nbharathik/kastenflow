@@ -16,9 +16,6 @@ export const MOVE_PAUSE = 700;
 /** The list of slides says the slide it goes to itself; with the focus there, saying it here would be twice. */
 const LIST = ".ks-fs-list";
 
-/** How the slide's own area is described: Tab does not leave it, so it says what does. */
-export const STAGE_WORDS = { "aria-description": "Tab goes through the things on the slide. F6 leaves it." } as const;
-
 /** Sits in the slide's area (it listens to the keys there) and holds the words for a screen reader. */
 export function SlideVoice({ session }: { session: EditorSession }): JSX.Element {
   const root = useRef<HTMLDivElement>(null);

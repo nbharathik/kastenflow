@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { idsOf, openDeck } from "../filmstrip/test-support.ts";
-import { MOVE_PAUSE, SLIDE_PAUSE, SlideVoice, STAGE_WORDS } from "./SlideVoice.tsx";
+import { EditorUi } from "../ui-state.ts";
+import { SlideCanvas } from "./SlideCanvas.tsx";
+import { MOVE_PAUSE, SLIDE_PAUSE, SlideVoice } from "./SlideVoice.tsx";
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(() => {
@@ -17,7 +19,7 @@ async function setup() {
   const view = render(
     <>
       <div className="ks-fs-list" tabIndex={0} />
-      <div className="ks-stage" tabIndex={0} role="application" aria-label="Slide" {...STAGE_WORDS}>
+      <div className="ks-stage" tabIndex={0} role="application" aria-label="Slide">
         <SlideVoice session={made.session} />
       </div>
     </>,
@@ -76,7 +78,9 @@ describe("the arrow keys", () => {
   });
 });
 
-it("the area says how to get about and out", async () => {
-  const { stage } = await setup();
-  expect(stage.getAttribute("aria-description")).toBe("Tab goes through the things on the slide. F6 leaves it.");
+it("the slide's area says how to get about and out", async () => {
+  const { session } = await openDeck({ slides: 1 });
+  render(<SlideCanvas session={session} ui={new EditorUi()} />);
+  const words = document.getElementById(document.querySelector(".ks-stage")!.getAttribute("aria-describedby")!);
+  expect(words?.textContent?.trim()).toBe("Tab goes through the things on the slide, F6 leaves it.");
 });

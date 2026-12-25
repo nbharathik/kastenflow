@@ -5,12 +5,12 @@ import { useEffect, useMemo } from "react";
 import { lintOf } from "../lint/service.ts";
 import { useLintSnapshot } from "../lint/use-lint.ts";
 import { Empty } from "../panels/Placeholders.tsx";
-import { SeeAsLink } from "../see-as/SeeAsLink.tsx";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { ACCESS_RULES, checkAccess } from "./check.ts";
 import { ProblemRow } from "./ProblemRow.tsx";
+import { SeeAsButton } from "../see-as/SeeAsButton.tsx";
 import { ReadingOrder } from "./ReadingOrder.tsx";
 import "./access.css";
 
@@ -38,7 +38,7 @@ export function AccessView({ session, ui, issues, checking }: { session: EditorS
               <h4>
                 {name} <span className="ks-ac-count">{here.length}</span>
               </h4>
-              {rule === "contrast" && ui ? <SeeAsLink ui={ui} /> : null}
+              {rule === "contrast" && ui ? <SeeAsButton session={session} ui={ui} /> : null}
               <ul className="ks-ac-list">
                 {here.map((problem) => (
                   <ProblemRow key={problem.key} session={session} problem={problem} />

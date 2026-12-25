@@ -10,6 +10,7 @@ import { useUiState } from "../useUi.ts";
 import { useNews } from "../../use-kept.ts";
 import { ArchivedSection } from "./ArchivedSection.tsx";
 import { DragBadge } from "./DragBadge.tsx";
+import { TalkLength } from "./TalkLength.tsx";
 import { FilmstripFrame, useFilmstripWidth } from "./FilmstripGrip.tsx";
 import { keptLists } from "./kept-lists.ts";
 import { collapseSelection, jumpShown, selectEvery, stepShown } from "./keys.ts";
@@ -52,6 +53,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   const lint = badges ? service : null;
 
   // The width the person chose for the filmstrip decides how big the thumbnails are, and so how tall a row is.
+  // In a narrow editor it is slim, whatever was chosen (`chrome/room.ts`).
   const sized = useFilmstripWidth(ui);
   const thumb = thumbWidth(sized.width);
   const layout = useMemo(() => layoutFilmstrip(deck, folded, thumb, only), [deck.slides, deck.sections, deck.size, folded, thumb, only]);
@@ -335,6 +337,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   return (
     <FilmstripFrame width={sized.width} onResize={sized.set} onKeep={sized.keep}>
       {strip}
+      <TalkLength session={session} ui={ui} deck={deck} />
     </FilmstripFrame>
   );
 }

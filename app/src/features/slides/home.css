@@ -48,7 +48,7 @@
   }
   .sh-decks[data-by-keys]:is(:focus-within, [data-led]) .sh-card[data-current] .sh-picture {
     outline: var(--focus-ring);
-    outline-offset: 2px;
+    outline-offset: var(--focus-offset);
     border-radius: var(--radius-sm);
   }
 
@@ -246,8 +246,9 @@
   .nd-design[aria-checked="true"] .nd-slides {
     box-shadow: 0 0 0 2px var(--color-accent);
   }
-  .nd-design:focus-visible .nd-slides {
+  /* Round the name too, clear of the line that marks the picked one. */
+  .nd-design:focus-visible {
     outline: var(--focus-ring);
-    outline-offset: 4px;
+    outline-offset: var(--focus-offset);
   }
 }

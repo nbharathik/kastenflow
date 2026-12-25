@@ -9,9 +9,10 @@ KastenFlow, in the `slides dev` page and in tests.
 
 ```
 SlidesEditor (SlidesEditor.tsx)         makes an EditorSession and an EditorUi, lays out the regions
-├─ TitleBar     titlebar/               one slim row: name and star, saving status, the menus (MenuBar, or one Menu button when narrow),
-│                                       the command palette button (Ctrl+Shift+P), the count of lint problems, the assistant, full screen and Slideshow
-├─ Toolbar      toolbar/                one row of groups that follows the selection, with a "more" menu for what does not fit
+├─ TitleBar     titlebar/               one row: Back, name, star and saving mark, the menus (MenuBar, or one Menu button when narrow),
+│                                       the search over them, and at the right the assistant, the exports and Present
+├─ Toolbar      toolbar/                one row in words of what can be put on the slide, and the slide's layout, theme and ideas; the same
+│                                       whatever is selected, unless "Formatting in the toolbar" (View) is on, when it follows the selection
 ├─ Filmstrip    filmstrip/              thumbnails, reorder, sections
 ├─ Gallery      gallery/                the images drawer: search, filters, drag onto the slide, where each is used
 ├─ SlideCanvas  canvas/                 the slide, selection, handles, guides, the text editor
@@ -31,6 +32,17 @@ What the bars and panels need that is not the deck's and not the window's: `Chro
 side panel's width, which sections of the format options are folded and which part of the command palette is asked for; every choice about
 taste is kept in the browser (`storage.ts`, always in a try/catch). `recents.ts` keeps the fonts and colours used lately,
 `overflow.ts` decides which groups of the toolbar go into the more menu, `scrub.ts` is the arithmetic of dragging across a number.
+
+### Little room (`chrome/room.ts`)
+
+`roomFor` says what makes way for the slide in an editor of a size: the notes fold in a low one, the filmstrip gets slim and then folds in a
+narrow one, and at last the panel lies over the slide. It is `ui.state.room`, beside what the person switched on (`notesOpen`,
+`filmstripOpen`), so everything comes back with the room. `toggleNotes` and `toggleFilmstrip` open a part that made way, and it stays then.
+
+### See it as (`see-as/`)
+
+A look laid over the slide on the stage (a colour matrix, a pale projector, the small size of the back row), kept with the window and never
+in the deck. It ends with the editor.
 
 ### The toolbar (`toolbar/`)
 

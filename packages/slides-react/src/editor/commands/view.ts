@@ -45,9 +45,9 @@ export const viewCommands: Command[] = [
     id: "view.outline",
     label: "Outline",
     icon: "list-tree",
-    // O draws an ellipse. L is for the list of titles.
+    // L is for the list of titles, in the list of slides alone: on the slide it draws a line, as O draws an ellipse.
     keys: ["L"],
-    scope: "slides",
+    scope: "filmstrip",
     checked: (_, ui) => ui.view === "outline",
     run: ({ ui }) => ui.setView(ui.state.view === "outline" ? "edit" : "outline"),
   },

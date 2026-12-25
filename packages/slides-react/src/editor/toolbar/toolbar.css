@@ -1,5 +1,5 @@
-/* The toolbar: one row of groups that follow what is selected. A row too narrow for them sends the last into a "more" menu (it never
-   scrolls), and the format options button stays at the right edge. The rules that adjust the shared ones (shell.css and editor.css are
+/* The toolbar: one row of tools with their words, and the slide's own at the right edge. A row too narrow for the words shows the icons
+   alone, with their names in the tooltips; it never scrolls. The rules that adjust the shared ones (shell.css and editor.css are
    read after this file) name .ks-editor or .ks-toolbar first, so they win. */
 .ks-editor .ks-toolbar {
   display: flex;
@@ -121,6 +121,14 @@
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn .ks-btn-text {
   color: var(--ks-ink);
 }
+/* The row of words: 28 px high, the icon and its word close together. */
+.ks-toolbar .ks-tb-group:is([data-group="insert"], [data-group="slide"]) .ks-icon-btn.has-text {
+  gap: 6px;
+  padding: 0 8px;
+}
+.ks-toolbar:not([data-room="words"]) .ks-btn-text {
+  display: none;
+}
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.is-on .ks-btn-text {
   color: var(--ks-ink);
 }
@@ -128,7 +136,7 @@
   color: inherit;
 }
 
-/* The font and the zoom show their value as text. */
+/* The font shows its value as text. */
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.ks-tb-font {
   width: 136px;
   justify-content: space-between;
@@ -141,10 +149,6 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-:is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.ks-tb-zoom {
-  min-width: 58px;
-  justify-content: space-between;
 }
 .ks-tb-hint {
   color: var(--ks-faint);

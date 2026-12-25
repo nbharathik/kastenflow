@@ -1,18 +1,167 @@
-// The chat's key: one press opens the dock and puts the cursor in its message
-// box; with the dock open and the cursor elsewhere, it goes to the box; from
-// the box, it closes the dock again.
+// Getting into the chat's message box from anywhere, and back out of it. The
+// chat's code may still be loading, or the chat folded, when its key is
+// pressed: that the box was asked for is remembered, and what is typed
+// meanwhile goes into a small field of its own and then into the box, never
+// into the page. This file is part of the first window and names no chat store.
 
 import { useShell } from "../../lib/store";
+import { isShown } from "../../shell/visible-dom";
+import { placeOf, returnTo, type Place } from "../../ui/place";
+import { useWorkspace } from "../workspace/store";
+import { activeTab } from "../workspace/tabs";
 
-/** The dock's message box, if the dock is on the page. */
-const messageBox = () => document.querySelector<HTMLTextAreaElement>('.kasten-chat-dock textarea[aria-label="Message"]');
+const BOX = 'textarea[aria-label="Message"]';
+/** Chats that belong to one page or deck, with a box of their own. */
+const OWN = ".kasten-ai-panels, .ks-ai";
+/** How long the box is waited for; the chat then said why it is not there. */
+const GIVE_UP_MS = 20_000;
 
+/** What was selected in the page, or where its caret was, as the cursor left it for the chat. */
+export interface LeftSelection {
+  node: Node;
+  /** Empty for a caret. */
+  text: string;
+}
+
+let catcher: HTMLTextAreaElement | null = null;
+let timer = 0;
+let back: Place = [];
+let left: LeftSelection | null = null;
+
+/** The message box of the chat in front: the Chat view's or the window's own, not one that belongs to a page or a deck. */
+const chatBox = (): HTMLTextAreaElement | null => {
+  for (const el of document.querySelectorAll<HTMLTextAreaElement>(BOX)) if (!el.closest(OWN) && isShown(el)) return el;
+  return null;
+};
+
+const inChat = (el: Element | null) => el === catcher || Boolean(el?.closest(".kasten-chat-dock, .kasten-ai-button"));
+
+/** Remembers where the person is in the page, before the chat takes the cursor. */
+export function rememberPage(): void {
+  const now = document.activeElement;
+  if (now && !inChat(now)) back = placeOf(now);
+  const selection = window.getSelection();
+  const node = selection?.anchorNode;
+  const from = node instanceof Element ? node : node?.parentElement;
+  if (selection && node && !inChat(from ?? null)) left = { node, text: selection.isCollapsed ? "" : selection.toString() };
+}
+
+/** What `rememberPage` saw, once. */
+export function takeLeftSelection(): LeftSelection | null {
+  const was = left;
+  left = null;
+  return was?.node.isConnected ? was : null;
+}
+
+function dropCatcher(): string {
+  window.clearTimeout(timer);
+  const words = catcher?.value ?? "";
+  catcher?.remove();
+  catcher = null;
+  return words;
+}
+
+/** Takes the keys until the box is there. */
+function waitForBox(): void {
+  if (catcher) return catcher.focus();
+  const field = document.createElement("textarea");
+  // Out of sight, but not hidden: a hidden field takes no keys.
+  Object.assign(field.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", opacity: "0", pointerEvents: "none" });
+  field.setAttribute("aria-label", "Message, opening the chat");
+  field.addEventListener("keydown", (event) => {
+    // Enter before there is a chat is a new line, which the person sees and can send.
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    dropCatcher();
+    useShell.getState().toggleChat(false);
+    leaveChat();
+  });
+  document.body.append(field);
+  catcher = field;
+  field.focus({ preventScroll: true });
+  timer = window.setTimeout(() => {
+    // Nobody types into a field that cannot be seen for long.
+    if (catcher && document.activeElement === catcher && !catcher.value) {
+      dropCatcher();
+      returnTo(back);
+    }
+  }, GIVE_UP_MS);
+}
+
+/** Whether the box was asked for and is not there yet. */
+export const boxIsWanted = (): boolean => catcher !== null;
+
+/** Called by a message box as it appears or can be written in: it gets the cursor, and `give` what was typed meanwhile, when it was asked for. */
+export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) => void): void {
+  if (!catcher || box.disabled || box.closest(OWN) || !isShown(box)) return;
+  const had = document.activeElement === catcher || document.activeElement === document.body;
+  const words = dropCatcher();
+  if (words) give(words);
+  if (had) box.focus({ preventScroll: true });
+}
+
+/** There is no box to write in (no AI is set up): the first thing to press gets the focus instead. */
+export function giveUpBox(chat: HTMLElement): void {
+  if (!catcher) return;
+  const had = document.activeElement === catcher;
+  dropCatcher();
+  if (had) chat.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
+}
+
+/** Puts the cursor in the message box in front; opens the chat when there is none. */
+export function focusComposer(): void {
+  const box = chatBox();
+  if (box && !box.disabled) {
+    // A chat that is just folding away comes back.
+    if (box.closest(".kasten-chat-dock") && !useShell.getState().chatOpen) {
+      useShell.getState().toggleChat(true);
+      // It takes no focus until it is drawn as open again.
+      requestAnimationFrame(() => box.focus());
+    }
+    return box.focus();
+  }
+  rememberPage();
+  // No AI is set up: the way to do so is what there is to press.
+  if (box) return box.closest(".kasten-chat")?.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
+  if (!useShell.getState().chatOpen) useShell.getState().toggleChat(true);
+  waitForBox();
+}
+
+/** Gives the cursor back to where it was before the chat, when the chat has it or nothing does. */
+export function leaveChat(): void {
+  const now = document.activeElement;
+  if (!now || now === document.body || inChat(now)) returnTo(back);
+}
+
+/** Folds the chat and goes back to the page. */
+export function foldChat(): void {
+  dropCatcher();
+  leaveChat();
+  useShell.getState().toggleChat(false);
+}
+
+/** The view of the tab in front. */
+function placeInFront() {
+  const { layout } = useWorkspace.getState();
+  const pane = layout.panes.find((p) => p.id === layout.focus) ?? layout.panes[0];
+  return pane ? { pane: pane.id, place: activeTab(pane).place } : null;
+}
+
+/** The chat's key: it opens the chat with the cursor in its box; with the cursor elsewhere it goes to the box; from the box it folds the
+ * chat again. In front of the Chat view it is that view's box, and in a deck the deck's own assistant. */
 export function chatShortcut(): void {
   const shell = useShell.getState();
-  const box = shell.chatOpen ? messageBox() : null;
-  if (box && document.activeElement !== box) {
-    box.focus();
+  if (shell.chatOpen) {
+    const box = chatBox();
+    if (box && !box.disabled && document.activeElement !== box) return box.focus();
+    return foldChat();
+  }
+  const front = placeInFront();
+  if (front?.place.view === "slides" && front.place.path) {
+    const { path } = front.place;
+    void import("../slides/deck-ui").then((m) => m.wantAssistant(path, front.pane));
     return;
   }
-  shell.toggleChat();
+  focusComposer();
 }

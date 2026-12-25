@@ -64,11 +64,13 @@
   position: relative;
   flex: none;
   display: flex;
+  flex-direction: column;
   width: var(--ks-filmstrip-w, 176px);
 }
 .ks-filmstrip {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
   border-right: 1px solid var(--ks-line);
   background: var(--ks-panel);

@@ -1,28 +1,25 @@
-import { OpeningDeck, SlidesEditor, type EditorSession } from "@kasten-slides/react";
+import { SlidesEditor, type EditorSession } from "@kasten-slides/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { fileUrl } from "../../lib/vault/file-url";
 import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
-import { Wait } from "../../ui/Wait";
 import { usePaneId } from "../workspace/pane-context";
 import { registerWriter } from "../workspace/page/open-page";
 import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
+import { DeckOpening } from "./DeckOpening";
 import { showDeckSaving } from "./deck-saving";
+import { noteStage } from "./deck-stage";
 import { addLiveDeck, deckUi, keepDeckUi } from "./deck-ui";
 import { onDeckFiles } from "./events";
 import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
-import { keptPreview, previewOf } from "./previews";
 import "./slides.css";
 
 type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
-
-const imageUrl = (file: string) => fileUrl(file) ?? undefined;
 
 /** A deck open in a tab: the editor on the file, saving through the vault. */
 export function DeckView({ path }: { path: string }) {
@@ -85,25 +82,29 @@ export function DeckView({ path }: { path: string }) {
     };
   }, [client, path, wanted]);
 
-  // The slide it opens on, in its place, until the editor draws it: from the file once it is read, before that from what the list of decks read.
-  const text = loaded?.status === "ready" ? loaded.text : null;
-  const picture = useMemo(() => (text === null ? keptPreview(path) : previewOf(text)), [path, text]);
-  const opening = picture ? (
-    <div className="ks-host h-full">
-      <OpeningDeck deck={picture} ui={deckUi(path)} imageUrl={imageUrl} />
-    </div>
-  ) : null;
+  // Where the slide stands is measured in the next frame, when the editor is laid out.
+  const box = useRef<HTMLDivElement>(null);
+  const measure = () => void requestAnimationFrame(() => noteStage(path, box.current));
 
-  if (!loaded) return opening ?? <Wait view label="Opening the deck" />;
+  if (!loaded) {
+    return (
+      <div className="ks-host h-full">
+        <div className="ks-editor">
+          <DeckOpening path={path} />
+        </div>
+      </div>
+    );
+  }
   if (loaded.status === "failed") {
     return (
       <ErrorState title="This deck could not be opened." message={loaded.message} onRetry={() => setTry((n) => n + 1)} />
     );
   }
   return (
-    <div className="ks-host h-full">
+    <div ref={box} className="ks-host h-full">
       <SlidesEditor
         key={path}
+        opening={<DeckOpening path={path} text={loaded.text} />}
         text={loaded.text}
         host={loaded.host}
         actions={DECK_ACTIONS}
@@ -112,8 +113,10 @@ export function DeckView({ path }: { path: string }) {
         routeOrphanKeys={routeOrphanKeys}
         // The window as it was left (panel, slide, picks, filmstrip), so a tab whose view was put away opens as it was.
         initialUi={deckUi(path)}
-        placeholder={opening}
-        onUiChange={(snapshot) => keepDeckUi(path, snapshot)}
+        onUiChange={(snapshot) => {
+          keepDeckUi(path, snapshot);
+          measure();
+        }}
         onError={(message) => toast(message, "failed")}
         onSession={(session, ui) => {
           editing.current = session ? { session, of: wanted } : null;
@@ -125,6 +128,7 @@ export function DeckView({ path }: { path: string }) {
               showDeckSaving(path, session),
             );
             keepUnsaved(path, null);
+            measure();
           }
           if (ui) forget.current.push(addLiveDeck(path, pane, ui));
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.

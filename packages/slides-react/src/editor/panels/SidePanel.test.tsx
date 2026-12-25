@@ -82,7 +82,7 @@ describe("SidePanel", () => {
     const kit = await mount({ elements: [shape("rect", { x: 10, y: 10, w: 100, h: 50 })], select: [] });
     expect(sections()).toEqual(["background", "layout", "transition", "numbers", "theme"]);
     edit(() => kit.session.select(kit.ids));
-    expect(sections()[0]).toBe("size");
+    expect(sections()[0]).toBe("text");
     edit(() => kit.session.select([]));
     expect(sections()[0]).toBe("background");
   });

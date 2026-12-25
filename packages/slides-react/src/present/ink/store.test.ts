@@ -119,6 +119,24 @@ describe("the slide changing", () => {
     store.finish();
     expect(store.getSnapshot().strokes).toEqual([]);
   });
+
+  it("remembers what was drawn on every slide for after the show, but not what was cleared", () => {
+    const store = new InkStore();
+    const draw = (slide: string): void => {
+      store.setSlide(slide);
+      store.setTool("pen");
+      store.begin(0.1, 0.1);
+      store.extend(0.2, 0.2);
+      store.finish();
+    };
+    draw("a");
+    draw("b");
+    store.clear();
+    draw("a");
+    store.setSlide("c");
+    expect(store.getSnapshot().strokes).toEqual([]);
+    expect([...store.drawn()].map(([slide, strokes]) => [slide, strokes.length])).toEqual([["a", 2]]);
+  });
 });
 
 describe("the other window's ink", () => {

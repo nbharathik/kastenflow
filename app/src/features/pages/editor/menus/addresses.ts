@@ -7,7 +7,7 @@ import type { MarkType, Node } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/kit/utils";
 
-import { LOAD_META } from "../sections/key";
+import { fromFile } from "../sections/key";
 
 const ADDRESS = /(?<![\p{L}\p{N}@/])https?:\/\/[\p{L}\p{N}][^\s<>"'`|\\[\]\uFFFC]*/giu;
 
@@ -37,7 +37,7 @@ function hadOwn(block: Node, link: MarkType, href: string): boolean {
 /** Links the addresses in the lines that `trs` changed the text of; null when there is nothing to do. */
 export function followAddresses(trs: readonly Transaction[], before: EditorState, state: EditorState): Transaction | null {
   const { link, inlineCode } = state.schema.marks;
-  if (!link || trs.some((tr) => tr.getMeta("history$") !== undefined || tr.getMeta(LOAD_META))) return null;
+  if (!link || trs.some((tr) => tr.getMeta("history$") !== undefined || fromFile(tr))) return null;
   // Where the text changed, in the page as it is now. Marks alone change no text: a link taken off stays off.
   const changed: { from: number; to: number }[] = [];
   trs.forEach((tr, t) =>

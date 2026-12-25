@@ -29,6 +29,7 @@ import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
 import { allowEmbeds, embeddedPages, openTauriPresenter } from "./presenter-link";
 import { rehearsalStore } from "./rehearse/store";
+import { writeQuestions } from "./show-questions";
 import { useDecks } from "./store";
 import { webPreviewHost } from "./web-preview";
 
@@ -128,6 +129,11 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
       notify(where === file.name ? `${file.name} downloaded.` : `Saved ${where}`);
     },
     notify,
+    // The questions asked during a talk go to a page of the deck's project.
+    async showEnded(report) {
+      const page = await writeQuestions(path, report);
+      notify(`${report.questions.length === 1 ? "The question is" : `The ${report.questions.length} questions are`} on the page “${page}”.`);
+    },
     // Presenting in the desktop app: the presenter's view is a window of its own, the screen is the window's, and the pages the deck embeds
     // may load in their frames for as long as it is presented. A web page, beside a slide or from a link in the show, is the browser's native
     // view (when the browser is on). While a presentation fills the window, a web link must not open a browser tab beneath it. In a browser

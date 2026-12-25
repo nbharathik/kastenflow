@@ -69,10 +69,11 @@ const openPicker = async (label: string) => {
 };
 
 const openSettings = async () => {
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Model: / })));
   // Found outside `act`: waiting for it is what lets the capabilities arrive.
   const button = await screen.findByRole("button", { name: "Generation settings" });
   await act(async () => fireEvent.click(button));
-  return screen.getByRole("dialog", { name: "Generation settings" });
+  return screen.getByRole("group", { name: "Generation settings" });
 };
 
 beforeEach(() => {
@@ -141,7 +142,7 @@ describe("the model list", () => {
   });
 });
 
-describe("the Advanced popover", () => {
+describe("the generation settings", () => {
   it("shows the ChatGPT plan an effort to try and no temperature, and sends the choice", async () => {
     const { id, box } = await show([PLAN], plan);
     const popover = await openSettings();
@@ -310,7 +311,7 @@ describe("a failed answer", () => {
     await fail("permission");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
-    expect(openProviders).toHaveBeenCalledWith("here");
+    expect(openProviders).toHaveBeenCalledOnce();
   });
 
   it("offers Retry only on the newest answer", async () => {

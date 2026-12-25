@@ -12,6 +12,7 @@ import { centredAt, dropGrid, freeSpot, type Point } from "../model/placement";
 import type { BoardController } from "./controller";
 import { EXPANDED, webAddress } from "./gestures";
 import { select } from "./store";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 /** A new, empty section. */
 const SECTION = { width: 640, height: 400 } as const;
@@ -159,5 +160,5 @@ export function openFile(board: BoardController, file: string, how: OpenHow): vo
     else board.deps.open(file, how);
     return;
   }
-  if (file.endsWith(".md")) board.deps.open(file, how === "here" ? "stack" : how);
+  if (isPagePath(file)) board.deps.open(file, how === "here" ? "stack" : how);
 }

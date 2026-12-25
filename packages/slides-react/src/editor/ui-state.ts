@@ -8,7 +8,6 @@ import type { TransitionKind } from "@kasten-slides/wasm";
 import { type Room, filmstripShown, notesShown } from "./chrome/room.ts";
 import { ExportWatch } from "./exporting/watch.ts";
 import { saveNotesOpen } from "./notes/height.ts";
-import { type SeeAs, backRowZoom } from "./see-as/looks.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
 import { LINT_BADGES_KEY, NEW_SLIDES_KEY, NEW_SLIDES_MODE_KEY, writeChoice, writeFlag } from "./ui-prefs.ts";
@@ -25,8 +24,6 @@ export class EditorUi {
   private hostActions: EditorActions = {};
   private notesCaret = false;
   private zoomIntent: ZoomIntent = {};
-  /** The zoom before the slide was looked at from the back row. */
-  private zoomBefore: "fit" | number = "fit";
   /** The zoom a wheel or a pinch last asked for, and what it was shown as (Fit and 100% are settled on): where the next step goes on from. */
   private asked: { zoom: number; shown: "fit" | number } | null = null;
   /** Where the focus last was in the editor, and the regions that select all of what they hold: what select all reads. */
@@ -116,18 +113,7 @@ export class EditorUi {
    */
   setZoom(zoom: "fit" | number, how: ZoomIntent = {}): void {
     this.zoomIntent = how;
-    // The back row is a size of the slide: another size is the end of it.
-    this.patch({ zoom: zoom === "fit" ? zoom : Math.min(Math.max(zoom, 0.1), 8), ...(this.current.seeAs === "back-row" ? { seeAs: null } : {}) });
-  }
-
-  /** Looks at the slide in another way, or as it is with null. From the back row the slide is small, and afterwards as large as it was. */
-  setSeeAs(look: SeeAs | null, slideWidth = 960): void {
-    const before = this.current.seeAs;
-    if (look === before) return;
-    const usual = before === "back-row" ? this.zoomBefore : this.current.zoom;
-    this.zoomBefore = usual;
-    this.zoomIntent = {};
-    this.patch({ seeAs: look, zoom: look === "back-row" ? backRowZoom(slideWidth) : usual });
+    this.patch({ zoom: zoom === "fit" ? zoom : Math.min(Math.max(zoom, 0.1), 8) });
   }
 
   /** What the last zoom was asked to do besides change the number; read once by the canvas that draws it. */

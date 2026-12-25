@@ -33,7 +33,6 @@ const INITIAL: UiState = {
   newSlides: "blank",
   layoutDesign: null,
   transitionPreview: null,
-  seeAs: null,
 };
 
 export const startState = (): UiState => ({

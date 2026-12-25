@@ -3,7 +3,7 @@
 // only the part goes, and what stands in its place says so.
 
 import type { Deck } from "@kasten-slides/wasm";
-import { Component, type JSX, type ReactNode, Suspense } from "react";
+import { Component, type JSX, type ReactNode, Suspense, useEffect } from "react";
 
 export interface BoundaryProps {
   /** What stands in place of what could not be drawn. `again` has it drawn afresh. */
@@ -51,10 +51,24 @@ function BrokenSlide({ size }: { size: Deck["size"] }): JSX.Element {
   );
 }
 
+/** Says that a slide could not be drawn, once it stands there. */
+function Told({ onBroken }: { onBroken: () => void }): null {
+  useEffect(onBroken, [onBroken]);
+  return null;
+}
+
 /** One slide, wherever it is shown: a slide that throws is a page that says so, and the ones before and after it are as they were. */
-export function SlideBoundary({ size, on, children }: { size: Deck["size"]; on: readonly unknown[]; children: ReactNode }): JSX.Element {
+export function SlideBoundary({ size, on, instead, onBroken, children }: { size: Deck["size"]; on: readonly unknown[]; /** What stands there in place of the page that says so. */ instead?: ReactNode; onBroken?: () => void; children: ReactNode }): JSX.Element {
   return (
-    <Boundary on={on} fallback={() => <BrokenSlide size={size} />}>
+    <Boundary
+      on={on}
+      fallback={() => (
+        <>
+          {instead ? <Boundary fallback={() => <BrokenSlide size={size} />}>{instead}</Boundary> : <BrokenSlide size={size} />}
+          {onBroken ? <Told onBroken={onBroken} /> : null}
+        </>
+      )}
+    >
       {children}
     </Boundary>
   );

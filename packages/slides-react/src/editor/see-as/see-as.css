@@ -1,47 +1,36 @@
-/* The slide as others may see it: a filter on the slide and nothing around it. */
-.ks-center {
-  position: relative;
+/* The chip of "See it as…" stays at the top of the stage while the slide scrolls under it, and takes no room of the slide's. */
+.ks-stage > :is(.ks-see-as, .ks-page-wrap) {
+  grid-area: 1 / 1;
 }
-.ks-center[data-see-as] .ks-page-scale {
-  filter: var(--ks-see-as, none);
+.ks-see-as {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  align-self: start;
+  justify-self: center;
+  height: 0;
+  pointer-events: none;
 }
-.ks-btn.ks-see-chip {
+.ks-see-as-filter {
   position: absolute;
-  z-index: 5;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
+  width: 0;
+  height: 0;
+}
+.ks-see-as-chip {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 32px);
-  height: 28px;
-  padding: 0 8px 0 12px;
+  gap: 4px;
+  width: max-content;
+  padding: 0 2px 0 12px;
+  border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
-  background: var(--ks-raised);
-  box-shadow: var(--ks-shadow-pop);
+  background: var(--ks-canvas);
   color: var(--ks-ink);
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 12px;
+  pointer-events: auto;
 }
-.ks-btn.ks-see-chip:hover {
-  background: color-mix(in srgb, var(--ks-ink) 6%, var(--ks-raised));
-}
-.ks-see-said {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.ks-btn.ks-see-link {
-  height: 24px;
-  margin: 0 8px;
-  padding: 0 6px;
-  color: var(--ks-accent);
-  font-size: 13px;
-}
-.ks-btn.ks-see-link:hover {
-  background: var(--ks-hover);
+.ks-editor .ks-see-as-chip .ks-icon-btn {
+  width: 24px;
+  height: 22px;
 }
