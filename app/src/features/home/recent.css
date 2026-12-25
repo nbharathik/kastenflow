@@ -190,13 +190,6 @@ button.kasten-home-row:focus-visible {
   content: "· ";
 }
 
-/* A short window gives up the last two rows. */
-@media (max-height: 820px) {
-  .kasten-home-item:nth-child(n + 9) {
-    display: none;
-  }
-}
-
 /* Holding places, so the layout is the same before and after the vault answers. */
 .kasten-home-row.is-skeleton {
   pointer-events: none;

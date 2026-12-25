@@ -22,9 +22,11 @@ import { useWorkspace } from "../workspace/store";
 import { FilterBar } from "./FilterBar";
 import { countTypes, FILTERS, isFilter, NO_PROJECT, pick, type FilterId } from "./recent-items";
 import { RecentRow, SkeletonRow } from "./RecentRow";
+import { useShortWindow } from "./short-window";
 
-/** Rows drawn; the last two give way on a short window (home.css). */
+/** Rows drawn; a short window gives up the last two. */
 const ROWS = 10;
+const ROWS_SHORT = 8;
 
 /** Whether keys typed at `target` belong to a field or an editor. */
 function typing(target: EventTarget | null): boolean {
@@ -42,6 +44,7 @@ export function RecentList() {
   const saved = usePrefs((s) => s.homeFilter);
   const savedProject = usePrefs((s) => s.homeProject);
   const layout = usePrefs((s) => s.homeLayout);
+  const limit = useShortWindow() ? ROWS_SHORT : ROWS;
   const { active, archived } = useProjectLists();
   const [typed, setTyped] = useState("");
   const text = useDeferredValue(typed);
@@ -62,7 +65,7 @@ export function RecentList() {
   );
 
   const counts = useMemo(() => (loading ? null : countTypes({ notes, boards, decks, diagrams, opened: [] })), [loading, notes, boards, decks, diagrams]);
-  const picked = useMemo(() => pick({ notes, boards, decks, diagrams, opened }, { type, project, text }, ROWS), [notes, boards, decks, diagrams, opened, type, project, text]);
+  const picked = useMemo(() => pick({ notes, boards, decks, diagrams, opened }, { type, project, text }, limit), [notes, boards, decks, diagrams, opened, type, project, text, limit]);
   // Rows slide to their place when the list changes (a new page, a filter).
   useFlip(list, picked.items);
   const everything = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0;
@@ -123,7 +126,7 @@ export function RecentList() {
       ) : (
         <ul ref={list} role="list" className="kasten-home-rows" data-layout={layout} aria-label="Recent items" aria-busy={loading} onKeyDown={move}>
           {loading
-            ? Array.from({ length: ROWS }, (_, i) => <SkeletonRow key={i} />)
+            ? Array.from({ length: limit }, (_, i) => <SkeletonRow key={i} />)
             : picked.items.map((item, i) => <RecentRow key={item.path} item={item} project={projectTitle(item.project)} tab={i === Math.min(at, picked.items.length - 1)} onFocus={() => setAt(i)} />)}
         </ul>
       )}
