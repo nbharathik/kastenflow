@@ -1,7 +1,7 @@
 //! Where each part puts its words. Columns share one gutter, headings share one line, and everything
-//! begins at the top of its room.
+//! begins at the top of its room; what is alone in it or says very little stands near its middle.
 
-use super::draw::{Pen, Type};
+use super::draw::{Pen, Type, low};
 use super::{PartItem, PartKind};
 use crate::model::ListKind;
 
@@ -20,6 +20,12 @@ pub(super) fn draw(pen: &mut Pen, kind: PartKind, items: &[PartItem]) {
         PartKind::Team => team(pen, items),
         PartKind::Quote => quote(pen, items),
         PartKind::KeyNumber => key_number(pen, items),
+    }
+    if matches!(
+        kind,
+        PartKind::Steps | PartKind::Comparison | PartKind::Timeline
+    ) {
+        pen.settle();
     }
 }
 
@@ -189,9 +195,14 @@ fn quote(pen: &mut Pen, items: &[PartItem]) {
         .ceil()
         .max(1.0);
     let h = (line * lines).min(pen.h - source - 20.0).max(line);
-    pen.words(Type::Quote, &item.title, (0.0, 0.0, w, h));
-    if !said(item).is_empty() {
-        pen.words(Type::Source, said(item), (0.0, h + 16.0, w, source));
+    let (under, y) = if said(item).is_empty() {
+        (0.0, low(pen.h - h))
+    } else {
+        (source + 16.0, low(pen.h - h - source - 16.0))
+    };
+    pen.words(Type::Quote, &item.title, (0.0, y, w, h));
+    if under > 0.0 {
+        pen.words(Type::Source, said(item), (0.0, y + h + 16.0, w, source));
     }
 }
 
@@ -200,12 +211,13 @@ fn key_number(pen: &mut Pen, items: &[PartItem]) {
     let (w, h) = (pen.w, pen.h);
     let lead = pen.line(Type::Lead) * 2.0;
     let number = pen.line(Type::Number).min(h - lead - 8.0).max(24.0);
-    pen.words(Type::Number, &item.title, (0.0, 0.0, w, number));
+    let y = low(h - number - 8.0 - lead);
+    pen.words(Type::Number, &item.title, (0.0, y, w, number));
     if !said(item).is_empty() {
         pen.words(
             Type::Lead,
             said(item),
-            (0.0, number + 8.0, w.min(640.0), h - number - 8.0),
+            (0.0, y + number + 8.0, w.min(640.0), h - y - number - 8.0),
         );
     }
 }

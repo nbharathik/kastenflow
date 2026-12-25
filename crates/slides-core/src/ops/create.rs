@@ -19,6 +19,9 @@ use crate::resize::checked;
 use crate::table_fit;
 use crate::themes::{self, samples};
 
+/// The name of a deck nobody has named. It is no title for a talk: the title slide of such a deck asks for one.
+pub const UNTITLED: &str = "Untitled presentation";
+
 /// What a new deck is made of.
 #[derive(Clone, Debug)]
 pub struct NewDeck<'a> {
@@ -74,6 +77,7 @@ fn slide_of(
             .content
             .iter()
             .find(|(role, _)| *role == def.role)
+            .filter(|(_, words)| title != UNTITLED || *words != samples::TITLE)
             .map(|(_, words)| words.replace(samples::TITLE, title));
         let element = match &example.thing {
             samples::Thing::Table(rows) if def.role == TABLE_ROLE => {
