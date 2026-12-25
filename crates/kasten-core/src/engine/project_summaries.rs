@@ -1,7 +1,7 @@
 //! Every project at a glance, for the Projects hub: its state, what is due,
 //! what it holds and when it last changed. The index answers for notes,
-//! tasks and to-dos in a few grouped queries; boards and decks come from the
-//! file cache. Reads and writes nothing.
+//! tasks and to-dos in a few grouped queries; boards, decks and diagrams come
+//! from the file cache. Reads and writes nothing.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::Kasten;
 use super::boards::project_of;
 use super::projects::{HEALTHS, STATUSES};
+use crate::diagrams::title_of;
 use crate::error::{Error, Result};
 use crate::index::{Counts, ProjectRows};
 
@@ -51,14 +52,14 @@ pub struct NextAction {
     pub done: bool,
 }
 
-/// The newest thing in a project: a note, a board or a deck.
+/// The newest thing in a project: a note, a board, a deck or a diagram.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LatestActivity {
     /// Milliseconds since the Unix epoch.
     pub modified: u64,
     pub path: String,
     pub title: String,
-    /// The note's own kind, or `board` or `deck`.
+    /// The note's own kind, or `board`, `deck` or `diagram`.
     pub kind: String,
 }
 
@@ -102,9 +103,10 @@ pub struct ProjectSummary {
     pub notes: u32,
     pub boards: u32,
     pub decks: u32,
+    pub diagrams: u32,
 }
 
-/// The boards (or decks) of one project: how many, and the newest.
+/// The boards (or decks, or diagrams) of one project: how many, and the newest.
 #[derive(Debug, Clone, Default)]
 struct Files {
     count: u32,
@@ -171,8 +173,8 @@ impl Kasten {
             )));
         }
         let rows = self.kept_project_rows(today)?;
-        // Boards and decks by project: how many, and the newest.
-        let walked = self.walk_facts(&[".canvas", ".deck"])?;
+        // Boards, decks and diagrams by project: how many, and the newest.
+        let walked = self.walk_facts(&[".canvas", ".deck", ".drawio"])?;
         let mut boards: HashMap<String, Files> = HashMap::new();
         for (file, facts) in walked.boards {
             Files::add(&mut boards, &file.path, file.modified, &facts.title);
@@ -182,6 +184,11 @@ impl Kasten {
             if !crate::deck::is_template(&file.path) {
                 Files::add(&mut decks, &file.path, file.modified, &facts.title);
             }
+        }
+        let mut diagrams: HashMap<String, Files> = HashMap::new();
+        for file in walked.diagrams {
+            let title = title_of(&file.path);
+            Files::add(&mut diagrams, &file.path, file.modified, &title);
         }
 
         let mut out = Vec::with_capacity(rows.pages.len());
@@ -206,7 +213,8 @@ impl Kasten {
             });
             let board = boards.get(&page.folder).cloned().unwrap_or_default();
             let deck = decks.get(&page.folder).cloned().unwrap_or_default();
-            for (kind, files) in [("board", &board), ("deck", &deck)] {
+            let diagram = diagrams.get(&page.folder).cloned().unwrap_or_default();
+            for (kind, files) in [("board", &board), ("deck", &deck), ("diagram", &diagram)] {
                 if let Some(newest) = &files.newest
                     && latest.as_ref().is_none_or(|l| newest.modified > l.modified)
                 {
@@ -245,6 +253,7 @@ impl Kasten {
                 notes: rows.notes.get(&page.folder).copied().unwrap_or(0),
                 boards: board.count,
                 decks: deck.count,
+                diagrams: diagram.count,
                 path: page.path.clone(),
                 folder: page.folder.clone(),
                 id: page.id.clone(),

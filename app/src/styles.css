@@ -119,6 +119,8 @@
   /* A line around a part that adds nothing to its size. */
   --shadow-ring: inset 0 0 0 1px var(--color-line);
   --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+  --shadow-ring-accent: inset 0 0 0 1px var(--color-accent);
+  --shadow-side: -8px 0 24px rgb(15 15 15 / 0.05);
 
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
   --space-1: 4px;

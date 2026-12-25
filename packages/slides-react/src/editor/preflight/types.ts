@@ -11,7 +11,7 @@ export interface PreflightIssue {
   id: string;
   /** An error is something that will be wrong in the result (a missing picture, text past the edge); a warning is something that will be different. */
   severity: "error" | "warning";
-  /** The rule: a lint rule (`off-slide`, `text-overflow`, `font-missing`, `unresolved-citation`, `broken-link`, `pptx-unsafe`) or one of preflight's own (`missing-image`, `missing-page`, `needs-poster`, `unreachable`). */
+  /** The rule: a lint rule (`off-slide`, `text-overflow`, `font-missing`, `unresolved-citation`, `broken-link`, `pptx-unsafe`) or one of preflight's own (`missing-image`, `missing-page`, `needs-poster`, `unreachable`, `animation-…`). */
   rule: string;
   /** The slide it is on; null for something of the theme (its logo, a layout's picture), which no slide shows. */
   slide: string | null;
@@ -19,6 +19,8 @@ export interface PreflightIssue {
   element: string | null;
   message: string;
   hint?: string;
+  /** The file it is about, where it is about one: a picture, an animation. */
+  file?: string;
   /** What is wrong is a link (someone may still click it), or the still of an embedded page or a video (which is seen only until that plays). */
   about?: "link" | "still";
 }
@@ -48,6 +50,8 @@ export interface PreflightReport {
 export interface PreflightOptions {
   /** Run the lint of the whole deck (the default). Off, only what the host can say is looked at, which is quick. */
   lint?: boolean;
+  /** Read into the files of the deck's animations too (their steps and descriptions), for a person who looks the deck over. Off, the host is only asked whether they are there and known. */
+  animations?: boolean;
   /** Look at the web addresses of embedded pages and pictures from the web: whether they can be reached from here. Off unless the person asks. */
   network?: boolean;
   /** How the addresses are reached when `network` is on: true when something answers. The page's own `fetch` when left out. */

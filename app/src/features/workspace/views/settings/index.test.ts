@@ -213,7 +213,7 @@ describe("searching Settings", () => {
 
   it("finds how pages open by the words for it, and in the card the page draws", () => {
     const card = cardIds("pages", "How pages open");
-    expect(card).toEqual(["pages.links", "pages.peek", "pages.sidebar", "pages.overview", "pages.openButton", "pages.right", "pages.newTabs"]);
+    expect(card).toEqual(["pages.links", "pages.peek", "pages.sidebar", "pages.project", "pages.openButton", "pages.right", "pages.newTabs"]);
     for (const words of ["open", "how pages open"]) expect(ids(words), words).toEqual(expect.arrayContaining(card));
     for (const words of ["peek", "side peek", "side", "full page"]) expect(ids(words), words).toEqual(expect.arrayContaining(["pages.links", "pages.peek", "pages.sidebar"]));
     expect(ids("hover")).toContain("pages.openButton");

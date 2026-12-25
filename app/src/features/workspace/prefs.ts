@@ -9,6 +9,7 @@ import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
 import { applyAgentTint } from "./agent-tint";
 import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-read";
+import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
 import { names } from "./saved";
@@ -28,10 +29,6 @@ export const TEXT_SIZES: readonly TextSize[] = ["small", "normal", "large", "xl"
 /** How close together rows and blocks stand. */
 export type Density = "comfortable" | "compact";
 export const DENSITIES: readonly Density[] = ["comfortable", "compact"];
-
-/** A project's overview is a view of its own: it has no peek. */
-export type OverviewOpens = "here" | "tab" | "right";
-export const OVERVIEW_OPENS: readonly OverviewOpens[] = ["here", "tab", "right"];
 
 interface Stored extends VaultLists, EasyRead {
   font: PageFont;
@@ -67,10 +64,10 @@ interface Stored extends VaultLists, EasyRead {
   pageLinksOpen: Opens;
   /** Where a plain click in the sidebar opens a page; null for as links do. */
   sidebarOpens: Opens | null;
-  /** Where a project's overview opens from its page and the sidebar. */
-  overviewOpens: OverviewOpens;
   /** A small button to open beside shows on pages and links under the pointer. */
   openButton: boolean;
+  /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
+  projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
   rightReplaces: boolean;
   /** The "+" on the tab strip makes new tabs in the pane to the right. */
@@ -103,6 +100,9 @@ interface Stored extends VaultLists, EasyRead {
   hideOneTab: boolean;
   /** The sidebar is out of sight while a deck fills the window. */
   hideSidebarInDecks: boolean;
+  /** The slides of a talk show beside its page, and how wide they are there. */
+  talkSlides: boolean;
+  talkWidth: number;
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
@@ -126,6 +126,12 @@ export const SIDEBAR_WIDTH = { initial: 240, min: 200, max: 440 };
 
 const sidebarWidth = (value: unknown): number =>
   typeof value === "number" && value >= SIDEBAR_WIDTH.min && value <= SIDEBAR_WIDTH.max ? Math.round(value) : SIDEBAR_WIDTH.initial;
+
+/** The usual width of the slides beside a talk, and its limits. */
+export const TALK_WIDTH = { initial: 420, min: 280, max: 720 };
+
+const talkWidth = (value: unknown): number =>
+  typeof value === "number" && value >= TALK_WIDTH.min && value <= TALK_WIDTH.max ? Math.round(value) : TALK_WIDTH.initial;
 
 /** What the Calendar shows: journal days, notes by their date properties,
  * dated to-dos, notes that mention a day, and notes made on a day. */
@@ -191,8 +197,8 @@ const DEFAULTS: Stored = {
   foldedSections: [],
   pageLinksOpen: "here",
   sidebarOpens: null,
-  overviewOpens: "here",
   openButton: true,
+  projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
   sidebarShowCards: false,
@@ -209,6 +215,8 @@ const DEFAULTS: Stored = {
   statusBar: false,
   hideOneTab: false,
   hideSidebarInDecks: true,
+  talkSlides: true,
+  talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
 };
@@ -253,8 +261,8 @@ function load(): Stored {
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
       sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
-      overviewOpens: OVERVIEW_OPENS.includes(saved.overviewOpens as OverviewOpens) ? (saved.overviewOpens as OverviewOpens) : "here",
       openButton: saved.openButton !== false,
+      projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
       sidebarShowCards: saved.sidebarShowCards === true,
@@ -271,6 +279,8 @@ function load(): Stored {
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,
+      talkSlides: saved.talkSlides !== false,
+      talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
     };

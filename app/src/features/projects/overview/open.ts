@@ -2,11 +2,11 @@
 // a command or a button means from where the person is.
 
 import type { NoteMeta } from "../../../lib/vault/types";
-import { usePrefs, type OverviewOpens } from "../../workspace/prefs";
 import type { OpenHow } from "../../workspace/store";
 import { useWorkspace } from "../../workspace/store";
 import type { Place } from "../../workspace/tabs";
 import { noteAt } from "../../workspace/tree";
+import { showOverviewTab } from "./overview-tab";
 
 /** The overview of the project whose page is at `path`. */
 export const overviewPlace = (path: string): Place => ({ view: "overview", path });
@@ -23,13 +23,20 @@ export function currentProject(place: Place, notes: readonly NoteMeta[]): NoteMe
   return projectPageOf(notes, noteAt(notes, place.path));
 }
 
-/** The way an overview opens: a plain click as Settings say, any other as it asks. In full is asked for by name, since
- * a plain `here` would follow what the project says for the pages in it. */
-export const overviewHow = (how: OpenHow, chosen: OverviewOpens): OpenHow => (how !== "here" ? how : chosen === "here" ? "full" : chosen);
-
-/** Opens a project's overview, the way the click or the menu asks. */
+/** Opens a project's overview, the way the click or the menu asks. A plain click asks for it in full by name,
+ * since `here` would follow what the project says for the pages in it. */
 export function openOverview(project: Pick<NoteMeta, "path">, how: OpenHow = "here"): void {
-  useWorkspace.getState().go(overviewPlace(project.path), overviewHow(how, usePrefs.getState().overviewOpens));
+  useWorkspace.getState().go(overviewPlace(project.path), how === "here" ? "full" : how);
+}
+
+/** The tab of the view that was added under `name`. */
+export const tableTab = (name: string): string => `table:${name}`;
+
+/** Goes to a tab of a project: `page` (the project's own page), `tasks`, `board`, `timeline`, `all`, `captures`, `graph` or `tableTab(name)`. */
+export function openProjectTab(project: Pick<NoteMeta, "path" | "project">, tab: string, how: OpenHow = "here"): void {
+  if (tab === "page") return useWorkspace.getState().openPath(project.path, how);
+  showOverviewTab(project.project ?? "", tab);
+  openOverview(project, how);
 }
 
 /** The palette's "Open project overview": the project of where the person is, or a hint when there is none. */

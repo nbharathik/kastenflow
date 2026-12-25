@@ -57,8 +57,8 @@ describe("Text size", () => {
 });
 
 describe("How pages open", () => {
-  const USUAL = { pageLinksOpen: "here", peekMode: "full", sidebarOpens: null, overviewOpens: "here", openButton: true, rightReplaces: false, newTabs: false } as const;
-  const CHANGED = { pageLinksOpen: "peek-side", peekMode: "center", sidebarOpens: "tab", overviewOpens: "right", openButton: false, rightReplaces: true, newTabs: true } as const;
+  const USUAL = { pageLinksOpen: "here", peekMode: "full", sidebarOpens: null, projectOverview: "panel", openButton: true, rightReplaces: false, newTabs: false } as const;
+  const CHANGED = { pageLinksOpen: "peek-side", peekMode: "center", sidebarOpens: "tab", projectOverview: "side", openButton: false, rightReplaces: true, newTabs: true } as const;
   const reset = () => screen.queryByRole("button", { name: "Reset" });
   const list = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
   const options = (name: string) => [...list(name).options].map((o) => o.textContent);

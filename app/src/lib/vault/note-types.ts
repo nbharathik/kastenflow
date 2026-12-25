@@ -168,4 +168,4 @@ export interface TaskRow {
 }
 
 /** The frontmatter keys `setMeta` changes. */
-export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
+export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";

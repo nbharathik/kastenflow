@@ -6,6 +6,7 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 
 - [How pages open](#how-pages-open)
 - [Columns](#columns)
+- [Widgets](#widgets)
 - [Page width](#page-width)
 - [Fold a page's properties](#fold-a-pages-properties)
 - [Order of sub-pages](#order-of-sub-pages)
@@ -69,7 +70,7 @@ the peek.
 | Links and sub-pages | A click on a link or a sub-page | Full page |
 | Pages in views | A page picked in the calendar, a table, a board of cards or Tasks | Full page |
 | Pages in the sidebar | A click on a page in the sidebar | As links do |
-| Project overview | A click on a project's overview | Full page |
+| Project overview | **Project overview** in a project's menu and in the palette | The page's panel |
 | Open button on pages | The small button under the pointer | On |
 | Open to the right | Whether that adds a tab to the pane there or replaces the one shown | Adds a tab |
 | Pages open in new tabs | What you click gets a tab of its own | Off |
@@ -86,20 +87,41 @@ Put blocks side by side.
 2. Write in each column as usual. Lists, tables, toggles, callouts, code, maths and
    embedded pages all work inside a column.
 
+You can also make columns from blocks you already have:
+
+- **Drag** a block by its handle to the right edge of another block, or well past
+  its left edge. An upright line shows where it will go. Let go and the two stand
+  side by side. The same at the edge of a column adds a column there.
+- **From the block menu**, choose **Turn into columns**. One block gets an empty
+  column beside it. Up to four selected blocks get a column each, and more are
+  split into two halves.
+- **From the keyboard**, press **Alt+Shift+Right** to put a block beside the one
+  above it (on a Mac press Escape first, then Option+Shift with the arrow).
+
+There can be up to five columns.
+
 To move things around:
 
 - **Move a block to another column:** drag its block handle into the other column,
-  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**
-  (on a Mac press Escape first, then Option+Shift with the arrow).
+  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**.
+  Past the last or the first column, the block gets a new column of its own.
 - **Change the widths:** drag the thin divider between two columns. It takes one
   undo step, and Escape cancels the drag. From the keyboard, Tab to a divider and
   press Left or Right (5 % each), or Home for equal widths.
-- Below about 640 pixels of width (a narrow pane) the columns stack, one under the
-  other, and the dividers hide.
+- **Add or take away a column:** open the block menu of a block in the column and
+  choose **Columns**. There you can add a column, remove this one (its blocks move
+  into the column beside it), make the widths equal, or turn everything back into
+  plain blocks.
+- Drag the last block out of a column and the column goes. When only one column is
+  left, its blocks become plain blocks again.
+- In a narrow pane the columns stack, one under the other, and the dividers hide:
+  two columns below about 460 pixels, three below 560, four or more below 640.
 
-Limits: columns do not nest (you cannot put columns inside a column), the number of
-columns is chosen when you make them (to change it, edit the block's text, below),
-and **Present this page** treats a set of columns as one block.
+The first time you make columns on a page of normal width, a notice offers the wide
+page. It comes once; the page menu has the width at any time.
+
+Limits: columns do not nest (you cannot put columns inside a column), and **Present
+this page** treats a set of columns as one block.
 
 In the file, the columns are plain comments, so any other editor shows your text in
 order and the page stays readable without KastenFlow:
@@ -119,6 +141,20 @@ Right column.
 KastenFlow never changes a byte of a page that has no columns, and when you edit one
 column only that column is rewritten. [The vault format](vault-format.md#columns)
 has the details.
+
+## Widgets
+
+A widget is a small live block in a page: a counter, a clock, a list of the to-dos that are due, a calculator. Type `/widget` to see them all, or the name of one, such as `/counter`, and press Enter. No plugin and no AI is needed.
+
+- **Change it.** Click beside its controls, or pick the block and press Enter: its settings open, and every change shows at once. Its values are changed right in the page: plus and minus, a slider, a tick.
+- **Undo.** Ctrl+Z takes a change back. Quick changes one after the other, such as ten clicks on a counter, are one step.
+- **Move it** by its handle, as any block, also into columns.
+- **Edit as text.** A widget is a few lines of text in the page's file ([what they mean](widgets.md)). At the foot of its settings you can change the lines themselves.
+- **Buttons** do one thing when you press them: add a to-do, make a page from a template, write a journal line, or tick or untick a whole list. They never press themselves, and the notice has Undo.
+
+**Ask for a block.** Type `/ask for a block` and say what you need: “a calculator for my loan”, “a chart of my tasks this month”. The block shows as it is made. **Add to page** keeps it; from then on it works without AI and without the internet. The sparkle on a widget changes it the same way (“make it monthly”).
+
+In the chat, an answer can hold a live block too, with **Add to page** under it. Settings → AI → Chat has the choice: Automatic, Fewer or Off.
 
 ## Page width
 

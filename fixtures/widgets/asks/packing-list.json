@@ -1,0 +1,18 @@
+{
+  "ask": "A packing list for a three day trip, day by day",
+  "good": "Here is a packing list, one tab for each day.\n\n```widget\ntabs: Packing list\n- steps: Friday\n  step: Tickets\n  step: Rain jacket\n  step: Phone charger\n  done: 1\n- steps: Saturday\n  step: Walking boots\n  step: Water bottle\n- steps: Sunday\n  step: Clean shirt\n  step: Keys\n```",
+  "sloppy": "Here is your list!\n\n```\ntabs: Packing list\n* checklist: Friday\n    * [x] Tickets\n    * [ ] Rain jacket\n    * [ ] Phone charger\n* checklist: Saturday\n    * [ ] Walking boots\n    * [ ] Water bottle\n* checklist: Sunday\n    * [ ] Clean shirt\n    * [ ] Keys\n```\nHave a good trip!",
+  "broken": "```widget\ntabs: Packing list\n- steps: Friday\n  step: Tickets\n  step: Rain jacket\n- steps: Satur",
+  "expect": {
+    "kinds": [
+      "tabs",
+      "steps",
+      "steps",
+      "steps"
+    ],
+    "sums": {
+      "friday": 1,
+      "saturday": 0
+    }
+  }
+}

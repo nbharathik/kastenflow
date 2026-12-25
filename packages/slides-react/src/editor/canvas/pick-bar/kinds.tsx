@@ -4,6 +4,7 @@
 import type { Arrow, Element } from "@kasten-slides/wasm";
 import type { JSX, ReactNode } from "react";
 
+import { isAnimation } from "../../../animation/use.ts";
 import { cropMode } from "../../aids/crop-mode.ts";
 import { type CommandContext, textFormat } from "../../commands/index.ts";
 import { croppable } from "../../commands/crop.ts";
@@ -221,6 +222,7 @@ function PictureTools({ picture, cropping, ...props }: Picked & { picture: Of<"i
         <ToolButton icon="image-plus" label="Choose a picture" text="Choose a picture" onClick={() => choosePicture(session, ui, picture.id)} />
       ) : (
         <>
+          {isAnimation(picture) && session.host.animations ? <CommandButton id="animation.play" ctx={props} text="Play" /> : null}
           {croppable(session.state) ? <CommandButton id="edit.crop" ctx={props} text="Crop" /> : null}
           <ToolButton icon="replace" label="Replace picture" text="Replace" onClick={replace} />
           <ToolButton icon="captions" label={picture.alt ? "Description" : "Add a description"} text="Description" onClick={describeIt} />

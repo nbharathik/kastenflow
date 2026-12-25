@@ -22,8 +22,12 @@ export function troubleWords(issues: readonly PreflightIssue[], deck: Deck): str
   const on = (found: readonly PreflightIssue[]): number[] => found.flatMap((issue) => (issue.slide !== null && numbers.has(issue.slide) ? [numbers.get(issue.slide)!] : []));
   const pictures = on(issues.filter((issue) => issue.rule === "missing-image" && issue.about !== "still"));
   const links = on(issues.filter((issue) => issue.about === "link"));
+  const waiting = on(issues.filter((issue) => issue.rule === "animation-unknown"));
+  const unread = on(issues.filter((issue) => issue.rule === "animation-unread"));
   const lines: string[] = [];
   if (pictures.length > 0) lines.push(pictures.length === 1 ? `A picture is missing on ${slidesIn(pictures)}.` : `${pictures.length} pictures are missing on ${slidesIn(pictures)}.`);
   if (links.length > 0) lines.push(links.length === 1 ? `A link on ${slidesIn(links)} goes to a page that is gone.` : `${links.length} links on ${slidesIn(links)} go to pages that are gone.`);
+  if (unread.length > 0) lines.push(unread.length === 1 ? `An animation on ${slidesIn(unread)} cannot be opened.` : `${unread.length} animations on ${slidesIn(unread)} cannot be opened.`);
+  if (waiting.length > 0) lines.push(waiting.length === 1 ? `An animation on ${slidesIn(waiting)} waits for a click on Play: this computer has not played it yet.` : `${waiting.length} animations on ${slidesIn(waiting)} wait for a click on Play: this computer has not played them yet.`);
   return lines.length > 0 ? lines.join(" ") : null;
 }

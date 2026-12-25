@@ -159,6 +159,9 @@ function reveal(view: EditorView, match: Match): void {
   revealPos(view, match.from);
 }
 
+/** What the find bar and a project's tabs cover at the top of the pane. */
+const COVERED = 96;
+
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
  * it and scrolls to it, without taking focus. Opening comes before the
  * selection, or a folded section's guard would move the caret out of it. */
@@ -170,14 +173,28 @@ function show(view: EditorView, tr: Transaction): void {
   reveal(view, match);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
+  if (!view.hasFocus()) scrollTo(view, match.from);
+}
+
+/** The editor only scrolls to its selection while it has the keyboard, and here the find bar has it: a match out of sight comes to the middle. */
+function scrollTo(view: EditorView, pos: number): void {
+  const { node } = view.domAtPos(pos);
+  const line = node instanceof HTMLElement ? node : node.parentElement;
+  const pane = line?.closest(".kasten-page-main")?.getBoundingClientRect();
+  if (!line || !pane) return;
+  const { top, bottom } = line.getBoundingClientRect();
+  if (top < pane.top + COVERED || bottom > pane.bottom) line.scrollIntoView?.({ block: "center" });
 }
 
 /** Looks for `query`, from the match nearest the caret. */
-export function setQuery(view: EditorView, query: string): void {
+export function setQuery(view: EditorView, query: string, stay = false): void {
   const from = view.state.selection.from;
   const matches = findMatches(view.state.doc, query, findState(view.state).options);
   const index = Math.max(0, matches.findIndex((m) => m.to >= from));
-  show(view, view.state.tr.setMeta(key, { query, index, matches }));
+  const tr = view.state.tr.setMeta(key, { query, index, matches });
+  // Only marked: the person is writing somewhere else in the page.
+  if (stay) view.dispatch(tr);
+  else show(view, tr);
 }
 
 /** Changes what counts as a match (case, whole words), keeping the query. */

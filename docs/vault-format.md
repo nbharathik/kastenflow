@@ -152,7 +152,8 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
 | `opens` | How the page and every page inside it that says nothing itself open when clicked, and the links on it: `here` (the full page), `peek-side`, `peek-center`, `right`, `tab` or `stack`. On a project's `_project.md` it is for all of the project's pages. Without it, the page or project above or the app's settings decide. Another value is kept and ignored. |
-| `layout` | How the page is drawn: `sections` (each `---` section as a card) or `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)). Another value is kept and ignored. Agents cannot set `smart`. |
+| `layout` | How the page is drawn: `sections` (each `---` section as a card), `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)) or `talk` (its slides stand beside it, see [Talks](#talks)). Another value is kept and ignored. Agents cannot set `smart`. |
+| `slides-theme` | On a talk: the look of its slides, a built-in theme by its name (`Classic`) or the vault path of a template deck (`templates/slides/ours.deck`). Without it, Light. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
@@ -173,7 +174,10 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
+| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
+| ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
@@ -182,6 +186,20 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `[@vaswani2017attention]`, `[@key, p. 4]`, `[see @a; @b]`, `[-@key]` | A citation of a work in the bibliography, written as Pandoc writes it: inside square brackets, an `@` after the bracket, a space, a `;` or a `-`. An address (`a@b.com`), a link's text, a `[[wiki link]]`, code and the frontmatter hold none. See [The bibliography](#the-bibliography) |
 | `![](../assets/photo.png)` | An image or file in `assets/`, linked relatively |
 | `![1.50](../assets/photo.png)` | A picture with no alt text, shown at 1.5 times its size |
+
+### Widgets
+
+A fenced block with the word `widget` is a small block that the app draws from its lines: a counter, a clock, a list of tasks, a calculator.
+
+````markdown
+```widget
+counter: Glasses of water
+value: 3
+goal: 8
+```
+````
+
+The lines are the whole of it: nothing about a widget is kept elsewhere, and other editors show them as text. A click that changes a value writes only that value's bytes; settings and parts that are not known stay as they are. [Widgets and blocks in a page](widgets.md) lists every part and setting.
 
 ### Columns
 
@@ -521,9 +539,42 @@ The folder is a companion of the page: renaming, moving, nesting, duplicating, t
 - The words of `index.html` are indexed for search.
 - Who may run a page, and the closed box a page runs in, are described in [Smart pages](smart-pages.md).
 
+## A project's views
+
+The tabs of a project's page beside its fixed ones are kept in the project page's `overview` property: a list of text lines, each one JSON object.
+
+```yaml
+props:
+  overview:
+    - '{"name":"By topic","type":"table","scope":"project","filter":[{"key":"type","op":"is","value":"page"}],"sort":[{"key":"updated","dir":"desc"}],"columns":["type","tags"]}'
+    - '{"name":"Board","type":"kanban","scope":"project","of":"tasks","tab":"board","group_by":"status"}'
+    - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
+```
+
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
+- One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
+- A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
+- When a property or an option of `#task` is renamed, the views over tasks follow; views over pages do not, since the property there is another one.
+
+Two more properties of a project's page belong to its overview: `panel_sections`, the sections it shows, in your order, and `pinned_pages`, the ids of the pages pinned to it. Without them it is as it comes.
+## Talks
+
+A talk is an ordinary page with `layout: talk` in its header. KastenFlow makes its slides from its words and shows them beside it; nothing of them is saved. The page's title is the first slide, a heading of the first level (`#`) begins a part of the talk, and one of the second (`##`) a slide. Short lines, lists, tables, pictures, code, formulas and quotes go on the slide; longer sentences are what the speaker says, and become the notes.
+
+What you chose otherwise is an HTML comment on a line of its own, which other editors hide:
+
+| Written as | Means |
+|---|---|
+| `<!-- look: steps -->` after a heading | How that slide is laid out: `steps`, `timeline`, `comparison`, `two-by-two`, `columns`, `table`, `key-number`, `quote`, `picture-right`, `picture-left`, `picture-large`, `picture-full` or `plain`. For a section that takes two slides, one for each: `look: steps, plain`. |
+| `<!-- say -->` before a block | The block is said: it is in the notes and not on the slide. |
+| `<!-- show -->` before a block | The block is on the slide. |
+
+Without `layout: talk` the comments mean nothing, and stay as they are.
+
 ## Saved setups and smart templates
 
-- `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
+- `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. The keys `boards`, `decks` and `diagrams` are there when it keeps any. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Whiteboards, decks and diagrams stand in `boards/`, `decks/` and `diagrams/` with `.txt` after their name (`boards/map.canvas.txt`, `diagrams/flow.drawio.txt` with its picture `diagrams/flow.drawio.svg.txt`), so they are not taken for whiteboards, decks and diagrams of the vault; the manifest names them without it. Links between the kept files lead to the new project's own copies, a deck gets an id of its own, and a diagram is copied byte for byte. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB, and 40 whiteboards, decks and diagrams of 2 MB each and 8 MB together; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
 - `templates/smart/<name>/` is a smart page you saved as a template: the page's code folder as it was, and its text as `page.txt`. A folder that holds any file a smart page may not have is refused as a whole.
 
 ## Files left out of the backup

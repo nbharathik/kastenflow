@@ -6,11 +6,13 @@
 import { type Deck, type Slide, picturePaths } from "@kasten-slides/wasm";
 import { type ReactElement, createElement } from "react";
 
+import { animationFiles, isAnimationPath } from "../animation/use.ts";
 import { nothingToShow } from "../present/plan.ts";
 import { type ImageUrl, SlideView } from "../render/index.ts";
 // Formulas are drawn as the markup is made, so KaTeX is loaded with this file.
 import "../render/math.ts";
 import { engineFor } from "../render/engine.ts";
+import { paperOf } from "../render/paper.ts";
 import { katexStyles } from "./katex-css.ts";
 import { posterPaths } from "./posters.ts";
 import { type PrintPage, pagesOf } from "./print.tsx";
@@ -107,6 +109,12 @@ export interface PngResult {
   warnings: string[];
 }
 
+/** The still of an animation as a slide shows it. What paints it is loaded with the first one. */
+async function stillOn(deck: Deck, slide: Slide, bytes: Uint8Array): Promise<string | undefined> {
+  const { paintedStill } = await import("./animation-studio.ts");
+  return paintedStill(bytes, deck.theme, paperOf(deck.theme, slide));
+}
+
 /**
  * The pictures some slides need, as data URLs by the paths the deck names them with: the slides' own, and those their layouts and the master
  * draw behind them. Those of the page before are kept, since slides share a background or a logo, and the others let go.
@@ -117,18 +125,23 @@ function pagePictures(deck: Deck, read: PictureReader): (slides: Slide[]) => Pro
   return async (slides) => {
     const part: Deck = { ...deck, slides, theme: { ...deck.theme, layouts: (deck.theme.layouts ?? []).filter((layout) => slides.some((slide) => layout.name === slide.layout)) } };
     const needed = new Map<string, string>();
+    const stills = new Map<string, string>();
     await Promise.all(
       [...new Set([...picturePaths(part), ...posterPaths(part)])].map(async (path) => {
         if (absent.has(path)) return;
         const known = held.get(path);
         const bytes = known === undefined ? await read(path) : undefined;
+        // An animation is its still in the deck's colours, on the paper of its slide: another page's may be another.
+        const slide = isAnimationPath(path) ? slides.find((one) => animationFiles([one]).includes(path)) : undefined;
+        const still = bytes && slide ? await stillOn(deck, slide, bytes) : undefined;
+        if (still !== undefined) return void stills.set(path, still);
         const url = known ?? (bytes && dataUrlOf(path, bytes));
         if (url === undefined) absent.add(path);
         else needed.set(path, url);
       }),
     );
     held = needed;
-    return needed;
+    return stills.size > 0 ? new Map([...needed, ...stills]) : needed;
   };
 }
 

@@ -36,6 +36,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   useStoryboard.setState({ request: null });
 });
 
@@ -44,8 +45,18 @@ const open = () => {
   useStoryboard.setState({ request: { note: note(), entries } });
   return render(<StoryboardDialog request={{ note: note(), entries }} />);
 };
-const slides = () => within(screen.getByRole("list", { name: "Slides" })).getAllByRole("listitem");
+const slides = () => [...screen.getByRole("list", { name: "Slides" }).children] as HTMLElement[];
 const titles = () => slides().map((row) => (within(row).getByRole("textbox", { name: /^Title of slide/ }) as HTMLInputElement).value);
+/** The words of a slide's lines: its point, or its evidence line by line. */
+const point = (n: number) => screen.getByRole("textbox", { name: `Point of slide ${n}` });
+const evidence = (n: number) => within(slides()[n - 1]!).queryAllByRole("textbox", { name: new RegExp(`^Evidence of slide ${n}, line`) });
+const lines = (n: number) => evidence(n).map((line) => line.textContent);
+/** Types in a line, as the browser does it: the words are there, then it says so. */
+const type = (line: HTMLElement, text: string) => {
+  line.textContent = text;
+  fireEvent.input(line);
+};
+const undo = () => fireEvent.keyDown(slides()[0]!, { key: "z", ctrlKey: true });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const read = async (path: string) => DeckEngine.open((await vault.deck(path)).text).deck;
 
@@ -54,8 +65,8 @@ describe("the rows", () => {
     open();
     expect(titles()).toEqual(["Plan", "Budget", "Photos"]);
     const first = slides()[0]!;
-    expect((within(first).getByRole("textbox", { name: "Point of slide 1" }) as HTMLInputElement).value).toBe("Book early.");
-    expect((within(first).getByRole("textbox", { name: "Evidence of slide 1" }) as HTMLTextAreaElement).value).toBe("- flights\n- guesthouse");
+    expect(point(1).textContent).toBe("Book early.");
+    expect(lines(1)).toEqual(["flights", "guesthouse"]);
     expect(within(first).getByText("From Seaside trip › Plan")).toBeTruthy();
     expect(screen.getByText("3 slides after the title slide.")).toBeTruthy();
   });
@@ -79,38 +90,134 @@ describe("the rows", () => {
     expect(screen.getByText("3 slides after the title slide.")).toBeTruthy();
   });
 
-  it("can be rewritten: the title, the point, the evidence as text", () => {
+  it("can be rewritten where the words stand: the title, the point, a line of the evidence", async () => {
     open();
     fireEvent.change(screen.getByRole("textbox", { name: "Title of slide 1" }), { target: { value: "The plan" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Point of slide 1" }), { target: { value: "Go early." } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Evidence of slide 1" }), { target: { value: "- one\n- two\n\n![x](assets/x.png)" } });
+    type(point(1), "Go *early*.");
+    type(evidence(1)[0]!, "trains");
     expect(titles()[0]).toBe("The plan");
-    expect((screen.getByRole("textbox", { name: "Point of slide 1" }) as HTMLInputElement).value).toBe("Go early.");
-    // What is typed stays as typed, whatever it is read as.
-    expect((screen.getByRole("textbox", { name: "Evidence of slide 1" }) as HTMLTextAreaElement).value).toBe("- one\n- two\n\n![x](assets/x.png)");
+    expect(lines(1)).toEqual(["trains", "guesthouse"]);
+    await act(async () => void click("Make the deck"));
+    await screen.findByRole("region", { name: "What was made" });
+    const deck = await read("projects/trip/decks/seaside-trip.deck");
+    // A sign that was typed is a sign on the slide.
+    expect(JSON.stringify(deck.slides[1])).toContain("Go *early*.");
+    expect(JSON.stringify(deck.slides[1])).toContain("trains");
+  });
+
+  it("gives back the same Markdown when nothing was changed, so every slide stays in step with its page", async () => {
+    const page = "## Plan\n\nBook **early**, see [the list](https://example.com).\n\n1. fl_ights 2 \\* 3\n   - `in` the *morning*\n2. [ ] guesthouse\n\n| a | b |\n| --- | :-: |\n| 1 | 2 |\n\n```js\nlet x;\n\nlet y;\n```\n\n$$\nx^2\n$$\n";
+    entries = draftStoryboard({ page: PATH, title: "Seaside trip", markdown: page });
+    open();
+    // Every line is read as the browser would after a key that changed nothing.
+    for (const line of screen.getAllByRole("textbox").filter((field) => field.tagName !== "INPUT")) fireEvent.input(line);
+    await act(async () => void click("Make the deck"));
+    await waitFor(() => expect(openPath()).toHaveBeenCalled());
+    const deck = await read("projects/trip/decks/seaside-trip.deck");
+    expect(deck.slides[1]?.elements.find((element) => element.source)?.source).toMatchObject({ section: "Plan", sync: true });
+  });
+
+  it("make a line with Enter, move it deeper with Tab and take it back with Backspace", () => {
+    open();
+    const caret = (line: HTMLElement, at: number) => {
+      line.focus();
+      document.getSelection()?.collapse(line.firstChild ?? line, at);
+    };
+    caret(evidence(1)[0]!, 2);
+    fireEvent.keyDown(evidence(1)[0]!, { key: "Enter" });
+    expect(lines(1)).toEqual(["fl", "ights", "guesthouse"]);
+    expect(document.activeElement).toBe(evidence(1)[1]);
+    fireEvent.keyDown(evidence(1)[1]!, { key: "Tab" });
+    expect(evidence(1)[1]!.closest("li")!.style.paddingLeft).toContain("1 *");
+    // Where it cannot go deeper, Tab goes on as everywhere.
+    expect(fireEvent.keyDown(evidence(1)[1]!, { key: "Tab" })).toBe(true);
+    caret(evidence(1)[1]!, 0);
+    fireEvent.keyDown(evidence(1)[1]!, { key: "Backspace" });
+    fireEvent.keyDown(evidence(1)[1]!, { key: "Backspace" });
+    expect(lines(1)).toEqual(["flights", "guesthouse"]);
+  });
+
+  it("have one undo for each thing done, typing in a line being one", () => {
+    open();
+    type(evidence(1)[0]!, "t");
+    type(evidence(1)[0]!, "trains");
+    click("Move down: Plan");
+    click("Leave out: Budget");
+    undo();
+    expect(screen.getByText("3 slides after the title slide.")).toBeTruthy();
+    undo();
+    expect(titles()).toEqual(["Plan", "Budget", "Photos"]);
+    undo();
+    expect(lines(1)).toEqual(["flights", "guesthouse"]);
+    fireEvent.keyDown(slides()[0]!, { key: "z", ctrlKey: true, shiftKey: true });
+    expect(lines(1)).toEqual(["trains", "guesthouse"]);
+  });
+
+  it("have a key for everything: on the picture, and in the fields", () => {
+    open();
+    const picture = (n: number) => slides()[n - 1]!.querySelector<HTMLElement>("[data-sb-picture]")!;
+    picture(1).focus();
+    fireEvent.keyDown(picture(1), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(picture(2));
+    fireEvent.keyDown(picture(2), { key: "ArrowUp", altKey: true });
+    expect(titles()).toEqual(["Budget", "Plan", "Photos"]);
+    expect(document.activeElement).toBe(picture(1));
+    fireEvent.keyDown(picture(1), { key: "x" });
+    expect(screen.getByText("2 slides after the title slide, 1 left out.")).toBeTruthy();
+    fireEvent.keyDown(picture(1), { key: "x" });
+    fireEvent.keyDown(picture(1), { key: "m" });
+    expect(titles()).toEqual(["Budget", "Photos"]);
+    expect(document.activeElement).toBe(picture(1));
+  });
+
+  it("are drawn in the layout that is picked from the pictures of this slide", async () => {
+    // A window that cannot tell what is in view draws every row.
+    vi.stubGlobal("IntersectionObserver", undefined);
+    open();
+    const drawn = () => slides()[0]!.querySelector(".sb-frame")!.textContent;
+    await waitFor(() => expect(drawn()).toContain("guesthouse"));
+    type(evidence(1)[1]!, "tent");
+    await waitFor(() => expect(drawn()).toContain("tent"));
+    click("Layout: Plan");
+    fireEvent.click(screen.getByRole("radio", { name: "Section" }));
+    expect(screen.queryByRole("radio")).toBeNull();
+    await act(async () => void click("Make the deck"));
+    await screen.findByRole("region", { name: "What was made" });
+    expect((await read("projects/trip/decks/seaside-trip.deck")).slides[1]?.layout).toBe("section");
+  });
+
+  it("can be opened again as they were left", () => {
+    open();
+    type(point(1), "Go early.");
+    click("Cancel");
+    expect(useStoryboard.getState().request).toBeNull();
+    const action = useWorkspace.getState().toasts.at(-1)?.action;
+    expect(action?.label).toBe("Open again");
+    void action?.run();
+    cleanup();
+    render(<StoryboardHost />);
+    expect(point(1).textContent).toBe("Go early.");
   });
 
   it("can be merged with the next, and the last cannot", () => {
     open();
     click("Merge Plan with the next slide");
     expect(titles()).toEqual(["Plan", "Photos"]);
-    expect((within(slides()[0]!).getByRole("textbox", { name: "Evidence of slide 1" }) as HTMLTextAreaElement).value).toBe("- flights\n- guesthouse\n- bed: 40");
+    expect(lines(1)).toEqual(["flights", "guesthouse", "bed: 40"]);
     expect(within(slides()[0]!).getByText("From Seaside trip › Plan + Seaside trip › Budget")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Merge Photos with the next slide" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("can be split where the cursor is in the evidence, and says what to do when it is not between items", () => {
+  it("can be split at the line the cursor is in, and says what to do when nothing would stay before it", () => {
     open();
-    const box = screen.getByRole("textbox", { name: "Evidence of slide 1" }) as HTMLTextAreaElement;
-    box.focus();
-    box.setSelectionRange(0, 0);
+    evidence(1)[0]!.focus();
     click("Split Plan at the cursor");
-    expect(screen.getByRole("status").textContent).toContain("Put the cursor between two items");
-    box.setSelectionRange("- flights\n".length, "- flights\n".length);
-    click("Split Plan at the cursor");
+    expect(screen.getByRole("status").textContent).toContain("Put the cursor in the line that starts the next slide");
+    evidence(1)[1]!.focus();
+    fireEvent.keyDown(evidence(1)[1]!, { key: "Enter", ctrlKey: true });
     expect(titles()).toEqual(["Plan", "Plan (2)", "Budget", "Photos"]);
-    expect((within(slides()[0]!).getByRole("textbox", { name: "Evidence of slide 1" }) as HTMLTextAreaElement).value).toBe("- flights");
-    expect((within(slides()[1]!).getByRole("textbox", { name: "Evidence of slide 2" }) as HTMLTextAreaElement).value).toBe("- guesthouse");
+    expect(lines(1)).toEqual(["flights"]);
+    expect(lines(2)).toEqual(["guesthouse"]);
     expect(within(slides()[1]!).getByText("Not from the page")).toBeTruthy();
   });
 });
@@ -180,7 +287,7 @@ describe("the host", () => {
     const { container } = render(<StoryboardHost />);
     expect(container.textContent).toBe("");
     act(() => useStoryboard.getState().show({ note: note(), entries }));
-    expect(screen.getByRole("dialog", { name: "Make slides from this page" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Turn sections into a deck" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(useStoryboard.getState().request).toBeNull();
   });

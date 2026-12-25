@@ -78,7 +78,7 @@ export const ENTRIES: SettingEntry[] = [
       ["links", "Links and sub-pages", "Where a click on a link or a sub-page opens it. Ctrl, Shift and Alt clicks keep their own ways.", "open page same tab full page side peek center peek stack right new tab"],
       ["peek", "Pages in views", "A page picked in the calendar, a table, a board of cards or Tasks.", "open peek center side full page beside list"],
       ["sidebar", "Pages in the sidebar", "Where a click on a page in the sidebar opens it.", "open peek center side full page same tab right new tab"],
-      ["overview", "Project overview", "Where a click on a project's overview opens it.", "open projects expand full page right side new tab"],
+      ["project", "Project overview", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "open project home dashboard panel tab side peek full size status progress"],
       ["openButton", "Open button on pages", "A small button to open beside, on pages and links under the pointer.", "hover peek side point show hide"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "side split replace add tab"],
       ["newTabs", "Pages open in new tabs", "What you click opens in its own tab, so the page you are on stays open, Home included.", "open click tabs"],
@@ -154,6 +154,12 @@ export const ENTRIES: SettingEntry[] = [
         "When I switch pages",
         "Keep this chat and follow the page: one chat whose page chip follows the page in front. Use that page’s chat: each page has its own chat, made when you first write in it; switching tabs switches chats. Start a new chat: every page you open gets a fresh chat.",
         "switch tabs page chat bound per page new chat follow conversation separate",
+      ],
+      [
+        "liveBlocks",
+        "Live blocks in answers",
+        "A small block you can use, such as a calculator or a checklist, drawn in the answer and ready to add to a page. Automatic: when it helps. Fewer: only when you ask for one. Off: answers are text, and AI makes no blocks.",
+        "widget widgets block interactive calculator chart checklist ask for a block",
       ],
       [
         "assistantLinks",

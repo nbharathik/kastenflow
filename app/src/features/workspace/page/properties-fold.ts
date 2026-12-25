@@ -17,7 +17,7 @@ export const foldKey = (note: Pick<NoteMeta, "id" | "path">): string => note.id 
  * They are changed in those views (Customize, the overview's tables), so the property list does not offer
  * them as text and does not count them; they stay in the file as they are.
  */
-export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview"]);
+export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview", "panel_sections", "pinned_pages"]);
 
 /** How many properties a note shows (its tags are listed beside the count). */
 export const propertyCount = (note: Pick<NoteMeta, "props">): number => Object.keys(note.props).filter((key) => !VIEW_KEYS.has(key)).length;

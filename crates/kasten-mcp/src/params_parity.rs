@@ -35,7 +35,9 @@ pub struct SetNoteMetaArgs {
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
     /// or full), `text` (small, normal, large or xl), `opens` (where the
     /// page, the pages inside it and its links open: here, tab, right,
-    /// peek-side, peek-center or stack) or `layout` (sections).
+    /// peek-side, peek-center or stack), `layout` (sections, or talk: its
+    /// slides stand beside it) or `slides-theme` (the look of a talk's
+    /// slides: a built-in theme's name or a template deck's path).
     pub key: String,
     /// The new value; null or left out takes the setting off the page.
     pub value: Option<String>,

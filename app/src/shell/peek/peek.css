@@ -33,7 +33,7 @@
   position: relative;
   z-index: 20;
   flex: none;
-  box-shadow: -8px 0 24px rgb(15 15 15 / 0.05);
+  box-shadow: var(--shadow-side);
   animation-duration: var(--motion-fast);
 }
 
@@ -128,7 +128,7 @@
 
 /* The row that is open in the peek. */
 .kasten-pane .ui-row[data-open] {
-  box-shadow: inset 0 0 0 1px var(--color-accent);
+  box-shadow: var(--shadow-ring-accent);
 }
 
 .kasten-peek-body {

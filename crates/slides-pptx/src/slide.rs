@@ -122,6 +122,8 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     }
     if cx.animate {
         crate::timing::write(&mut x, cx, slide);
+    } else if !cx.films.is_empty() {
+        crate::timing::write_films(&mut x, cx, slide);
     }
     x.close();
     x.finish()
