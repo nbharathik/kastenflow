@@ -8,6 +8,28 @@ const layers = new Map<HTMLElement, HTMLElement>();
 let pointerDown = false;
 let last: Range | null = null;
 let stop: (() => void) | null = null;
+/** The place in the text where the pointer went down. */
+let pressed: { node: Text; offset: number } | null = null;
+
+function placeAt(event: PointerEvent): typeof pressed {
+  if (event.button !== 0 || !(event.target instanceof Element) || !event.target.closest(".textLayer")) return null;
+  const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+  if (caret) return caret.offsetNode instanceof Text ? { node: caret.offsetNode, offset: caret.offset } : null;
+  // Older web views have only this one.
+  const range = (document as { caretRangeFromPoint?(x: number, y: number): Range | null }).caretRangeFromPoint?.(event.clientX, event.clientY);
+  return range?.startContainer instanceof Text ? { node: range.startContainer, offset: range.startOffset } : null;
+}
+
+/** At some places in scaled text Chromium loses where a drag began: the selection goes along with the pointer, empty. Its start is put
+ * back; true when it was. */
+function keepStart(): boolean {
+  const selection = document.getSelection();
+  if (!pressed?.node.isConnected || !selection?.isCollapsed || !(selection.focusNode instanceof Text)) return false;
+  const { focusNode, focusOffset } = selection;
+  if (!focusNode.parentElement?.closest(".textLayer") || (focusNode === pressed.node && Math.abs(focusOffset - pressed.offset) < 2)) return false;
+  selection.setBaseAndExtent(pressed.node, pressed.offset, focusNode, focusOffset);
+  return true;
+}
 
 function rest(layer: HTMLElement, end: HTMLElement): void {
   layer.append(end);
@@ -53,8 +75,13 @@ function follow(): void {
 }
 
 function listen(): () => void {
-  const down = () => void (pointerDown = true);
+  const down = (event: PointerEvent) => {
+    pointerDown = true;
+    pressed = event.shiftKey ? null : placeAt(event);
+  };
   const up = () => {
+    keepStart();
+    pressed = null;
     pointerDown = false;
     restAll();
   };
@@ -63,7 +90,7 @@ function listen(): () => void {
   };
   const changed = () => {
     // Only a pointer needs it: a selection moved by keys goes from word to word.
-    if (pointerDown) follow();
+    if (pointerDown && !keepStart()) follow();
   };
   document.addEventListener("pointerdown", down, true);
   document.addEventListener("pointerup", up, true);
