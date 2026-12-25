@@ -4,6 +4,7 @@
 // Ask AI. Move to Trash stays in view at the foot while the rest scrolls. Every
 // row has a palette command (PALETTE_IDS).
 
+import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
@@ -208,7 +209,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   return [
-    { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)) },
+    { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
     { label: "Open in", icon: icon("open"), submenu: opens },
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },

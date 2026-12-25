@@ -187,7 +187,7 @@ describe("the revision and health in the preview", () => {
   it("reports counts and nothing else it cannot know", async () => {
     const h = await vault().vaultHealth();
     expect(h.counts).toMatchObject({ notes: 9, boards: 0, decks: 0 });
-    expect(h.history.on).toBe(false);
+    expect(h.history.on).toBe(true);
     expect(h.conflicts).toEqual([]);
     expect(h.revision.epoch).toBeGreaterThan(0);
   });

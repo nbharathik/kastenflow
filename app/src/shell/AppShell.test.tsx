@@ -310,7 +310,7 @@ describe("AppShell", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
-    expect(screen.getByLabelText("Vault").textContent).toMatch(/Browser preview/);
+    expect(screen.getByRole("navigation", { name: "Sidebar" }).textContent).toMatch(/Browser preview/);
   });
 
   it("resizes the sidebar from its edge, and remembers the width", async () => {
@@ -358,8 +358,8 @@ describe("AppShell", () => {
     // Views wear the sidebar's line icons; pages keep their own emoji.
     expect(within(tabs).getAllByRole("tab")[0]!.querySelector(".kasten-tab-icon svg")).toBeTruthy();
     expect(within(tabs).getByRole("tab", { name: /Welcome/ }).getAttribute("aria-selected")).toBe("true");
-    // Close it again with its ×, then reopen it with Ctrl+Shift+T.
-    fireEvent.click(within(tabs).getByRole("button", { name: "Close Welcome" }));
+    // Close it again, then reopen it with Ctrl+Shift+T.
+    fireEvent.keyDown(within(tabs).getByRole("tab", { name: /Welcome/ }), { key: "Delete" });
     expect(within(tabs).getAllByRole("tab")).toHaveLength(1);
     fireEvent.keyDown(window, { key: "T", ctrlKey: true, shiftKey: true });
     expect(await within(tabs).findByRole("tab", { name: /Welcome/ })).toBeTruthy();

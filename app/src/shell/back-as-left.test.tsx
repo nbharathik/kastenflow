@@ -23,7 +23,7 @@ const LONG = { timeout: 20_000 };
 function Front() {
   const pane = useWorkspace((s) => s.layout.panes[0]!);
   const tab = pane.tabs.find((t) => t.id === pane.active)!;
-  return <PaneBody pane={pane} tab={tab} fadeOnMount={false} setDropping={() => {}} />;
+  return <PaneBody tab={tab} fadeOnMount={false} />;
 }
 
 const step = (run: () => void) => act(async () => run());

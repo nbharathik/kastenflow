@@ -12,7 +12,7 @@ import type { NavPins } from "./nav-pins";
 import { openItems } from "./open-menu";
 import { PointMenu } from "./PointMenu";
 
-export const ROW = "group/row flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-13 transition-colors";
+export const ROW = "group/row flex h-(--row-nav) w-full items-center gap-2 rounded-md px-2 text-left text-13 kasten-side-row";
 export const ACTIVE_ROW = "bg-selected font-medium text-ink [&>svg]:text-ink";
 export const IDLE_ROW = "text-ink/85 hover:bg-hover [&>svg]:text-muted";
 

@@ -77,6 +77,8 @@ interface PaneBarProps {
   /** What is always in "more"; without it and with room for every action there is no such button. */
   more?: MenuEntry[];
   moreLabel?: string;
+  /** After "more", where the window's own buttons have no other row. */
+  end?: ReactNode;
 }
 
 /** The path keeps at least this much before actions give way. */
@@ -88,7 +90,7 @@ const ICON = 28;
 
 const withKeys = (label: string, keys?: string) => (keys ? `${label} (${keys})` : label);
 
-export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ start, back, forward, crumbs, middle, aside, actions: given = [], panel, more = [], moreLabel = "More" }, ref) {
+export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ start, back, forward, crumbs, middle, aside, actions: given = [], panel, more = [], moreLabel = "More", end }, ref) {
   const bar = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => bar.current!, []);
   // What matters most is first, and goes last; a quiet one is in "more" anyway.
@@ -123,7 +125,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
     watch.observe(el);
     for (const part of el.querySelectorAll(":scope > [data-fixed]")) watch.observe(part);
     return () => watch.disconnect();
-  }, [middle !== undefined, aside !== undefined, panel !== undefined]);
+  }, [middle !== undefined, aside !== undefined, panel !== undefined, Boolean(end)]);
 
   const { shown, hidden } = useMemo(() => {
     const all = { shown: actions.length, hidden: [0, 0] as readonly [number, number] };
@@ -222,6 +224,11 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
               <Icon name="more" />
             </Menu>
           )}
+        </span>
+      )}
+      {end && (
+        <span data-fixed="" className="ui-panebar-actions">
+          {end}
         </span>
       )}
     </header>

@@ -52,6 +52,13 @@ function tipped(target: EventTarget | null): HTMLElement | null {
   return el;
 }
 
+/** Whether the tip would only repeat a name that can already be read in full. */
+export function saysNothingNew(el: HTMLElement, title: string): boolean {
+  const { text, keys } = splitTip(title);
+  if (keys || el.textContent?.trim() !== text) return false;
+  return ![el, ...el.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible");
+}
+
 export function Tooltips() {
   const [tip, setTip] = useState<Tip | null>(null);
   const [style, setStyle] = useState<CSSProperties | null>(null);
@@ -62,6 +69,8 @@ export function Tooltips() {
     let target: HTMLElement | null = null;
     let shown = false;
     let lastShown = -Infinity;
+    /** What was just pressed: its name is known, so it says nothing until the pointer has left it. */
+    let pressed: Element | null = null;
 
     const hide = () => {
       clearTimeout(timer);
@@ -79,7 +88,7 @@ export function Tooltips() {
     };
     const show = (el: HTMLElement) => {
       const title = el.getAttribute("title");
-      if (!title?.trim() || !el.isConnected) return;
+      if (!title?.trim() || !el.isConnected || saysNothingNew(el, title)) return;
       // Taken off while the tooltip shows, so the browser's own stays away.
       el.dataset.tipTitle = title;
       el.removeAttribute("title");
@@ -87,7 +96,7 @@ export function Tooltips() {
       setTip({ ...splitTip(title), at: el.getBoundingClientRect() });
     };
     const start = (el: HTMLElement) => {
-      if (el === target) return;
+      if (el === target || el === pressed) return;
       hide();
       target = el;
       timer = setTimeout(() => show(el), performance.now() - lastShown < WARM_MS ? 0 : TIP_DELAY_MS);
@@ -100,6 +109,7 @@ export function Tooltips() {
       else if (target) hide();
     };
     const onOut = (event: PointerEvent) => {
+      if (pressed && !(event.relatedTarget instanceof Node && pressed.contains(event.relatedTarget))) pressed = null;
       if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
     };
     const onFocus = (event: FocusEvent) => {
@@ -107,12 +117,16 @@ export function Tooltips() {
       if (el && event.target instanceof Element && event.target.matches(":focus-visible")) start(el);
     };
     const onLeave = () => target && hide();
+    const onDown = (event: PointerEvent) => {
+      pressed = event.pointerType === "touch" ? null : tipped(event.target);
+      onLeave();
+    };
 
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerout", onOut);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onLeave);
-    document.addEventListener("pointerdown", onLeave, true);
+    document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onLeave, true);
     document.addEventListener("scroll", onLeave, true);
     window.addEventListener("blur", onLeave);
@@ -121,7 +135,7 @@ export function Tooltips() {
       document.removeEventListener("pointerout", onOut);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("focusout", onLeave);
-      document.removeEventListener("pointerdown", onLeave, true);
+      document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("keydown", onLeave, true);
       document.removeEventListener("scroll", onLeave, true);
       window.removeEventListener("blur", onLeave);

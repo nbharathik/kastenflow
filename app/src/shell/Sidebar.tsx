@@ -9,7 +9,6 @@ import { useDiagrams } from "../features/diagrams/store";
 import { useDecks } from "../features/slides/store";
 import { SIDEBAR_WIDTH, usePrefs } from "../features/workspace/prefs";
 import { matchTree, sidebarLoose, type Named } from "../features/workspace/sidebar-rows";
-import { describeBackup, useVaultStatus } from "../features/workspace/status";
 import { howFrom, useWorkspace } from "../features/workspace/store";
 import { noteAt, noteFolders } from "../features/workspace/tree";
 import { useShell } from "../lib/store";
@@ -32,7 +31,9 @@ import { ProjectsHubButton } from "./projects/HubButton";
 import { ProjectList } from "./projects/ProjectList";
 import { SelectionBar } from "./SelectionBar";
 import { SidebarNav } from "./SidebarNav";
-import { DOT } from "./StatusBar";
+import { showBackup } from "../features/backup/popover-state";
+import { BackupState, useBackupSaid } from "./BackupState";
+import { useNoStatusBar } from "./StatusAway";
 import { TreeFilterBox, TreeFilterProvider } from "./tree-filter";
 
 /** The new-Studio dialog loads when it is first opened. */
@@ -193,7 +194,7 @@ export function Sidebar() {
       <div className="mt-1 flex items-center gap-1 border-t border-line px-2 pt-2">
         <FooterButton />
         <HelpMenu />
-        <BackupDot />
+        <BackupFoot />
       </div>
       <ResizeHandle
         label="Resize the sidebar"
@@ -288,13 +289,14 @@ function Section({ title, children, onAdd, addLabel, actions, drop }: SectionPro
   );
 }
 
-/** The backup status dot; the status bar has the words. */
-function BackupDot() {
-  const status = useVaultStatus((s) => s.status);
-  const error = useVaultStatus((s) => s.error);
-  const client = useWorkspace((s) => s.client);
-  const shown = status ? describeBackup(status) : null;
-  const tone = error ? "failing" : (shown?.tone ?? "off");
-  const label = client?.kind === "preview" ? `Browser preview: notes are kept ${client.kept === "memory" ? "until you reload" : "in this browser"}` : error ? `Problem saving history: ${error}` : shown ? `${shown.label}. ${shown.detail}` : "Backup status";
-  return <span className={`ml-auto mr-1.5 size-2 rounded-full ring-4 ring-hover ${DOT[tone]}`} role="img" aria-label={label} title={label} />;
+/** How the backup stands, when that has to be said; a press shows what to do. The status bar says it while there is one. */
+function BackupFoot() {
+  const none = useNoStatusBar();
+  const said = useBackupSaid();
+  if (!none || !said || said.tone === "ok" || said.tone === "off") return null;
+  return (
+    <button type="button" className="ml-auto min-w-0 rounded-md px-1.5 py-0.5 hover:bg-hover" aria-label={`Backup: ${said.label}`} onClick={showBackup}>
+      <BackupState />
+    </button>
+  );
 }

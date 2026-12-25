@@ -20,7 +20,7 @@ import type { Place } from "../../features/workspace/tabs";
 import { IconButton } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { PdfReader } from "../lazy-views";
-import { tabFace } from "../TabStrip";
+import { tabFace } from "../tab-face";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 import { noteAt } from "../../features/workspace/tree";

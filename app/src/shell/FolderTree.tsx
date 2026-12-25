@@ -39,7 +39,7 @@ const FolderRow = memo(function FolderRow({ node, depth }: { node: FolderNode; d
         aria-expanded={open}
         title={node.path}
         onClick={toggle}
-        className="flex h-7 w-full items-center gap-1 rounded-md pr-2 text-left text-13 transition-colors hover:bg-hover"
+        className="flex h-(--row-nav) w-full items-center gap-1 rounded-md pr-2 text-left text-13 kasten-side-row hover:bg-hover"
         style={{ paddingLeft: `${4 + depth * 14}px` }}
       >
         <span className="grid size-5 shrink-0 place-items-center text-muted" aria-hidden="true">

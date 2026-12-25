@@ -80,6 +80,7 @@ export function NewTabButton() {
         title="More ways to start a tab"
         aria-haspopup="menu"
         aria-expanded={menu !== null}
+        data-quiet=""
         className="kasten-tab-new-more"
         onClick={() => {
           const box = more.current?.getBoundingClientRect();

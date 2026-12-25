@@ -4,7 +4,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Pane, Tab } from "../features/workspace/tabs";
+import type { Tab } from "../features/workspace/tabs";
 import { KeepAlive } from "./KeepAlive";
 import { PaneBody } from "./PaneBody";
 
@@ -18,11 +18,10 @@ vi.mock("./ViewOutlet", () => ({
 }));
 
 const tab = (id: string, view: string): Tab => ({ id, place: { view: view as Tab["place"]["view"] }, back: [], forward: [], pinned: false });
-const pane: Pane = { id: "p", tabs: [], active: "a" };
 const tabs = [tab("a", "tags"), tab("b", "tasks")];
 
 function Harness({ active, fadeOnMount }: { active: string; fadeOnMount: boolean }) {
-  return <KeepAlive items={tabs} active={active} keep={4} canKeep={() => true} render={(t) => <PaneBody pane={pane} tab={t} fadeOnMount={fadeOnMount} setDropping={() => {}} />} />;
+  return <KeepAlive items={tabs} active={active} keep={4} canKeep={() => true} render={(t) => <PaneBody tab={t} fadeOnMount={fadeOnMount} />} />;
 }
 
 const animate = vi.fn(() => ({ cancel() {} }));

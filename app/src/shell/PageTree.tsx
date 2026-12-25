@@ -208,7 +208,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
         data-row-path={note.path}
         data-flip={note.path}
         onContextMenu={renaming ? undefined : openRowMenu}
-        className={`group flex h-7 items-center gap-1 rounded-md pr-1 text-13 transition-colors ${picked ? "bg-soft" : active ? "bg-selected font-medium" : "hover:bg-hover"} ${nestDrop.over ? DROP_INTO : ""} ${nestDrop.edge ? DROP_EDGE[nestDrop.edge] : ""}`}
+        className={`group flex h-(--row-nav) items-center gap-1 rounded-md pr-1 text-13 kasten-side-row ${picked ? "bg-soft" : active ? "bg-selected font-medium" : "hover:bg-hover"} ${nestDrop.over ? DROP_INTO : ""} ${nestDrop.edge ? DROP_EDGE[nestDrop.edge] : ""}`}
         style={{ paddingLeft: `${4 + depth * 14}px` }}
       >
         <button

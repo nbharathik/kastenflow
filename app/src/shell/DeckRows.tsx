@@ -26,7 +26,7 @@ export const DeckRow = memo(function DeckRow({ path, title, depth = 0 }: { path:
         draggable
         onDragStart={(e) => dragNotes(e, [path])}
         onContextMenu={openRowMenu}
-        className={`group flex h-7 items-center gap-1 rounded-md pr-1 text-13 transition-colors ${active ? "bg-selected font-medium" : "hover:bg-hover"}`}
+        className={`group flex h-(--row-nav) items-center gap-1 rounded-md pr-1 text-13 kasten-side-row ${active ? "bg-selected font-medium" : "hover:bg-hover"}`}
         style={{ paddingLeft: `${4 + depth * 14}px` }}
       >
         <span className="size-5 shrink-0" aria-hidden="true" />

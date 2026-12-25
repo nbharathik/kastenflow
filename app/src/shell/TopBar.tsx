@@ -17,9 +17,13 @@ import { AutonomousMark } from "./AutonomousMark";
 import { useBoardParts, useJournalParts, usePageParts } from "./bar-parts";
 import { usePaneBars } from "./pane-bar";
 import { usePath } from "./path";
+import { GlobalActions } from "./GlobalActions";
+import { NewTabButton } from "./NewTab";
+import { Trouble } from "./StatusAway";
 import { StepButton } from "./StepButton";
 
-export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
+/** `alone`: the row of tabs is left out (Settings), so what stands at its end stands here. */
+export function TopBar({ pane, first, alone = false }: { pane: Pane; first: boolean; alone?: boolean }) {
   const { id: tab, place } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
   const sidebarOpen = useShell((s) => s.sidebarOpen);
@@ -55,6 +59,7 @@ export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
         aside={
           <>
             {first && <AutonomousMark />}
+            {first && <Trouble />}
             {page.aside}
             {board.aside}
             {parts?.aside}
@@ -64,6 +69,14 @@ export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
         panel={panel}
         more={more}
         moreLabel={page.moreLabel ?? board.moreLabel}
+        end={
+          alone && (
+            <span className="kasten-tabs-end">
+              <NewTabButton />
+              <GlobalActions />
+            </span>
+          )
+        }
       />
       {page.opened}
     </>

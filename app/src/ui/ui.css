@@ -142,6 +142,9 @@
     place-items: center;
     border-radius: var(--radius-md);
     color: var(--color-muted);
+  }
+  /* What is pointed at, pressed or on looks so at once; only what is left fades. */
+  .ui-icon-btn:not(:hover, :active, [aria-pressed="true"], [aria-expanded="true"]) {
     transition:
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
@@ -415,6 +418,13 @@
   60% {
     transform: translateY(-2.2px);
   }
+}
+
+/* A row of the sidebar: pointed at, pressed or chosen it looks so at once; only what is left fades. */
+.kasten-side-row:not(:hover, :active, .bg-selected, .bg-soft) {
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
 }
 
 /* A panel's resize handle (ResizeHandle.tsx): a wide, invisible grip over
