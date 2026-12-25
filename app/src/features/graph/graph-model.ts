@@ -177,3 +177,28 @@ export function neighbourToward(model: Model, positions: ArrayLike<number>, from
   }
   return best;
 }
+
+/** The node nearest to a place, where walking by keys begins; -1 in an empty graph. */
+export function nodeNearest(positions: ArrayLike<number>, x: number, y: number): number {
+  let best = -1;
+  let least = Infinity;
+  for (let i = 0; 2 * i + 1 < positions.length; i++) {
+    const away = Math.hypot(positions[2 * i]! - x, positions[2 * i + 1]! - y);
+    if (away < least) [best, least] = [i, away];
+  }
+  return best;
+}
+
+/** How many linked things are named aloud; the rest are counted. */
+const NAMED = 3;
+
+/** What a screen reader says of the node selected: its name, its kind and where the arrows can go. */
+export function spoken(model: Model, index: number): string {
+  const node = model.nodes[index];
+  if (!node) return "";
+  const linked = model.neighbours[index] ?? [];
+  const names = linked.slice(0, NAMED).map((i) => model.nodes[i]!.title);
+  const more = linked.length - names.length;
+  const what = `${node.title}, ${node.kind === "ghost" ? "a page nobody has made" : node.kind}`;
+  return linked.length === 0 ? `${what}, no links` : `${what}, linked with ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+}

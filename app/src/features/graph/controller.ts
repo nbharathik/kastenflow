@@ -7,7 +7,7 @@ import { MAX_ZOOM, MIN_ZOOM, between, boundsOf, centreOn, fitBounds, panBy, toSc
 import { readPalette, type Palette } from "./colours";
 import { drawGraph, screenRadius } from "./draw";
 import { DOUBLE_CLICK_MS, type Handlers, type Keys, type Settings } from "./controller-types";
-import { neighbourToward, neighbourhood, type Model } from "./graph-model";
+import { neighbourToward, neighbourhood, nodeNearest, type Model } from "./graph-model";
 import { QuadTree } from "./quadtree";
 
 export { DOUBLE_CLICK_MS, type Handlers, type Keys, type Settings } from "./controller-types";
@@ -364,10 +364,13 @@ export class GraphController {
     const selected = this.settings.selected;
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const arrow = arrows[e.key];
+    // With Alt they are the window's own (back and forward).
+    if (arrow && e.altKey) return;
     if (arrow) {
       e.preventDefault();
       const at = this.usable();
-      const next = at && selected >= 0 && !e.altKey ? neighbourToward(this.model, at, selected, arrow[0], arrow[1]) : -1;
+      // Shift only moves the view. Without a selection the walk begins at the node nearest the middle.
+      const next = !at || e.shiftKey ? -1 : selected >= 0 ? neighbourToward(this.model, at, selected, arrow[0], arrow[1]) : nodeNearest(at, ...this.worldAt(this.width / 2, this.height / 2));
       if (next >= 0) {
         this.handlers.select(next);
         this.focusNode(next);
