@@ -71,6 +71,7 @@ import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
+import { isShown, withUnshown } from "../../../lib/vault/unshown-views";
 import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
@@ -424,8 +425,9 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
   async setTagViews(tag: string, views: TagView[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     const known = (await this.tagSchemas()).find((s) => s.name.toLowerCase() === name.toLowerCase());
-    checkViews(name, views, known?.properties ?? []);
-    return this.setTagList(name, "views", views);
+    const stored = known?.views ?? [];
+    checkViews(name, views.filter((view) => isShown(view) || !stored.some((v) => JSON.stringify(v) === JSON.stringify(view))), known?.properties ?? []);
+    return this.setTagList(name, "views", withUnshown<Record<string, unknown>>(views, stored));
   }
 
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
@@ -434,11 +436,12 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
 
-  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
+  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values), { read: (path) => this.data.files[path]?.text ?? null, write: (path, text) => void this.put(path, text) });
   planTagProperties = this.tagHost.planTagProperties;
   changeTagProperties = this.tagHost.changeTagProperties;
   planTagRename = this.tagHost.planTagRename;
   renameTag = this.tagHost.renameTag;
+  undoTagChange = this.tagHost.undoTagChange;
 
   /** The browser preview has no formula engine: cells stay empty. */
   async tagFormulas(_tag: string, _today: string): Promise<FormulaFill> {

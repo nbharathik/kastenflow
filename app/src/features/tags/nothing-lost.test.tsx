@@ -59,6 +59,21 @@ describe("a slip in a database", () => {
     expect(screen.getByRole("tab", { name: "Doing" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("keeps the views and settings of a newer version whatever is saved, and can still be undone", async () => {
+    const newer = "name: shelf\nviews:\n  - {name: All, type: table, density: cosy, filter: [{key: title, op: near, value: x}, {key: title, op: contains, value: Heat}]}\n  - {name: Roadmap, type: roadmap, lanes: [a, b]}\n  - {name: Cards, type: gallery}\n";
+    vault = new MemoryVault({ ...SEED, "tags/shelf.yaml": newer });
+    await useWorkspace.getState().connect({ client: vault });
+    await useTags.getState().load();
+    const views = async () => (await schema("shelf")).views;
+    const before = await views();
+    render(<TagDatabase tag="shelf" />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Cards"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Remove the filter/ }));
+    await expect.poll(views).toEqual([{ ...before[0], filter: [{ key: "title", op: "near", value: "x" }] }, before[1], before[2]]);
+    await act(async () => undoLast());
+    expect(await views()).toEqual(before);
+  });
+
   it("puts back a cell that was cleared, and leaves it when it changed since", async () => {
     const { vault: opened, grid } = await openTable(SEED);
     vault = opened;
@@ -180,6 +195,26 @@ describe("a tag's new name", () => {
     await act(async () => fireEvent.click(button));
     await expect.poll(async () => (await schema("task")).properties.map((p) => p.key)).toEqual(["status", "due", "year"]);
     expect((await schema("task")).views.map((v) => v.name)).toEqual(["All", "Open", "Doing", "All 2"]);
+    expect((await vault.read("library/c.md")).meta.tags).toEqual(["task"]);
+
+    expect(notice()?.text).toBe("Merged #film into #task in 1 note");
+    await act(async () => undoLast());
+    expect(notice()?.text).toBe("#film and #task are two tags again");
+    expect((await vault.read("library/c.md")).meta.tags).toEqual(["film"]);
+    expect((await schema("task")).views.map((v) => v.name)).toEqual(["All", "Open", "Doing"]);
+    expect((await schema("film")).properties.map((p) => p.key)).toEqual(["status", "year"]);
+  });
+
+  it("leaves two tags one when a note of theirs was written in since", async () => {
+    act(() => askToRename("film"));
+    render(<RenameTag />);
+    fireEvent.change(await screen.findByRole("combobox", { name: /^New name/ }), { target: { value: "task" } });
+    const button = await screen.findByRole("button", { name: "Merge into #task" });
+    await act(async () => fireEvent.click(button));
+    await expect.poll(async () => (await vault.read("library/c.md")).meta.tags).toEqual(["task"]);
+    await act(async () => void (await setValue("library/c.md", "year", 1996)));
+    await act(async () => undoLast());
+    expect(await props("library/c.md")).toMatchObject({ year: 1996 });
     expect((await vault.read("library/c.md")).meta.tags).toEqual(["task"]);
   });
 });

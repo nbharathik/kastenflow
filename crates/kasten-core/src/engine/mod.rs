@@ -89,6 +89,7 @@ mod init;
 mod journals;
 mod keep_one;
 mod keep_pictures;
+mod kept_change;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -375,6 +376,8 @@ pub struct Kasten {
     /// Automations whose files followed a tag's new name, until the ledger
     /// takes them (engine/automations.rs).
     followed: Mutex<Vec<automations::Followed>>,
+    /// The last change of a tag in a vault without history (engine/kept_change.rs).
+    kept_change: Mutex<Option<kept_change::KeptChange>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -465,6 +468,7 @@ impl Kasten {
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             followed: Mutex::default(),
+            kept_change: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();
