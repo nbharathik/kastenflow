@@ -6,8 +6,10 @@ import { stillOnTheWeb } from "../publish/request";
 import { isoDay } from "../../lib/dates";
 import { localStamp } from "../templates/template-vars";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
+import { openAnimationPanel } from "../animations/open";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { boardTitle, useBoards } from "../boards/store";
+import { assetFilesChanged } from "../slides/events";
 import { deckTitle, useDecks } from "../slides/store";
 import { titleOfPath } from "../diagrams/names";
 import { useDiagrams } from "../diagrams/store";
@@ -175,8 +177,12 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         return true;
       }
       if (trashed.endsWith(".animation.svg")) {
-        if (!(await attempted((c) => c.restoreAnimation(trashed)))) return false;
-        say("Restored the animation");
+        const path = await attempted((c) => c.restoreAnimation(trashed));
+        if (!path) return false;
+        assetFilesChanged([path]);
+        // Its title stands in the file; without it the notice says less.
+        const title = await get().client?.animations().then((all) => all.find((one) => one.path === path)?.title, () => undefined);
+        say(title ? `Restored “${title}”` : "Restored the animation", { label: "Open", run: () => openAnimationPanel(path) });
         return true;
       }
       if (/\.pdf$/i.test(trashed)) {

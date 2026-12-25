@@ -8,6 +8,7 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { organiseItems } from "../features/organise/menu";
 import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
@@ -103,6 +104,8 @@ export const PALETTE_IDS: Record<string, string> = {
   "Change the template for new pages…": "project-template",
   "New pages start blank": "project-template",
   "Save as a setup…": "save-project-setup",
+  "Tidy this project…": "project-tidy",
+  "Organise with AI…": "project-organise",
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
@@ -248,7 +251,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
     ...(own ? [skillItem(note)] : []),

@@ -124,6 +124,13 @@ export function Details({
                 <Place path={board.path} title={board.title} open={open} />
               </li>
             ))}
+            {uses.animations.map((animation) => (
+              <li key={animation.path}>
+                <Icon name="image" size={14} />
+                <span>{animation.title}</span>
+                <span className="ks-gal-where">animation</span>
+              </li>
+            ))}
           </ul>
         )}
       </div>

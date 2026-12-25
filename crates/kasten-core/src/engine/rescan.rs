@@ -15,6 +15,7 @@ impl Kasten {
     /// worker is told, so what changed outside is committed after its quiet
     /// spell as any outside change is.
     pub fn rescan(&self, now: u64) -> Result<usize> {
+        self.forget_echoes(None);
         let changed = self.index().reconcile(&self.vault)?;
         self.state().outside = Some(now);
         let revision = self.bump_everything();

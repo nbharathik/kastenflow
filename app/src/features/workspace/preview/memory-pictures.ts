@@ -1,9 +1,9 @@
 // The pictures of the browser preview's vault: the client's part for the gallery
 // (commands/assets.rs), on the pictures kept in memory (memory-assets.ts).
 
-import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset, TrashedAssets } from "../../../lib/vault/asset-types";
+import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset, TableFile, TrashedAssets } from "../../../lib/vault/asset-types";
 import type { Trashed } from "../../../lib/vault/types";
-import { MemoryAssets, documentsOf, isAssetPath } from "./memory-assets";
+import { MemoryAssets, documentsOf, isAssetPath, isTable } from "./memory-assets";
 import { MemoryKits } from "./memory-kits";
 
 export class MemoryPictures extends MemoryKits {
@@ -27,6 +27,16 @@ export class MemoryPictures extends MemoryKits {
     const bytes = this.pictures.bytesOf(path);
     if (!bytes) throw new Error(`There is no picture at ${path}`);
     return bytes;
+  }
+
+  async assetTables(): Promise<TableFile[]> {
+    return this.pictures.tables();
+  }
+
+  async assetTable(path: string): Promise<string> {
+    const bytes = isTable(path) ? this.pictures.bytesOf(path) : undefined;
+    if (!bytes) throw new Error(`There is no table at ${path}`);
+    return new TextDecoder().decode(bytes);
   }
 
   async assets(): Promise<AssetInfo[]> {

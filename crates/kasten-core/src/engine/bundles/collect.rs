@@ -13,6 +13,7 @@ use slides_assets::{Sidecar, sidecar_path};
 
 use super::super::{Kasten, asset_files};
 use super::uses::{Found, board, lookup, note};
+use crate::animation;
 use crate::bib::{copy, edit};
 use crate::bundle::{
     BundleFileKind, BundleProject, Collected, MOST_FILE_BYTES, Planned, Source, check_path,
@@ -179,10 +180,22 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
 
     // Pictures and files, each with its sidecar; the sidecar can name a work and a paper.
     let mut too_big = 0;
-    for path in std::mem::take(&mut found.assets) {
+    while let Some(path) = found.assets.pop_first() {
+        if files.contains_key(&path) {
+            continue;
+        }
         if !present(vault, &path, BundleFileKind::Asset, &mut files) {
             too_big += usize::from(is_too_big(vault, &path));
             continue;
+        }
+        // An animation reads tables and pictures of its own.
+        if animation::is_path(&path)
+            && let Ok(text) = fs::read_to_string(vault.root().join(&path))
+            && let Ok(animation) = animation::read(&text)
+        {
+            for asset in animation.inputs().into_iter().filter_map(|i| i.asset) {
+                found.path(&asset, &lookup.own);
+            }
         }
         let Some(card_path) = sidecar_path(&path) else {
             continue;

@@ -5,6 +5,8 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../preview/memory-vault";
+import { readAhead } from "./ahead";
+import { flushOpenPage, flushPath, setPageShow } from "./open-page";
 import { useNoteSession } from "./use-note-session";
 import { writeUnsavedNow } from "./unsaved";
 
@@ -51,6 +53,55 @@ describe("typing kept through a crash", () => {
     const texts = await Promise.all((await vault.list()).map(async (n) => (await vault.read(n.path)).text));
     expect(texts.some((t) => t.includes("Typed before the crash"))).toBe(true);
     expect(texts.some((t) => t.includes("Changed on the laptop"))).toBe(true);
+  });
+
+  /** Every text there is after typing kept on the first version met a change made elsewhere since. */
+  const changedSince = async (vault: DesktopVault, kept: Record<string, unknown> = {}) => {
+    const note = await vault.read("library/notes.md");
+    localStorage.setItem(KEY, JSON.stringify({ body: "First line, typed on\n", base: note.hash, id: note.meta.id, at: Date.now(), ...kept }));
+    await vault.saveBody("library/notes.md", "Changed on the laptop\n", note.hash);
+  };
+  const textsIn = async (vault: DesktopVault) => (await Promise.all((await vault.list()).map(async (n) => (await vault.read(n.path)).text))).join("\n");
+
+  it("never writes over what changed since when the page looks at its file before the first save", async () => {
+    const vault = new DesktopVault({ "library/notes.md": PAGE });
+    await changedSince(vault);
+    await readAhead(vault, "library/notes.md");
+    const { result } = renderHook(() => useNoteSession(vault, "library/notes.md"));
+    await waitFor(() => expect(result.current.loaded?.body).toBe("First line, typed on\n"));
+    // The page has an editor that can take a text in, and hears of its file as it opens.
+    setPageShow(result.current.session.current!, () => true);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((turn) => setTimeout(turn, 20));
+      await flushPath("library/notes.md");
+    });
+    const texts = await textsIn(vault);
+    expect(texts).toContain("typed on");
+    expect(texts).toContain("Changed on the laptop");
+  });
+
+  /** As the real vault: a title is not set on a page that is not as it was read. */
+  class Strict extends DesktopVault {
+    override async rename(path: string, title: string, base?: string) {
+      if (base !== undefined && (await this.read(path)).hash !== base) throw new Error("changed meanwhile");
+      return super.rename(path, title);
+    }
+  }
+
+  it.each([
+    ["a vault that takes any title", DesktopVault],
+    ["a vault that asks for the page as it is", Strict],
+  ])("comes with its new title, and never over what changed since: %s", async (_name, Vault) => {
+    const vault = new Vault({ "library/notes.md": PAGE });
+    await changedSince(vault, { retitled: "New name" });
+    const { result } = renderHook(() => useNoteSession(vault, "library/notes.md"));
+    await waitFor(() => expect(result.current.loaded?.body).toBe("First line, typed on\n"));
+    await act(async () => void (await flushOpenPage()));
+    const texts = await textsIn(vault);
+    expect(texts).toContain("typed on");
+    expect(texts).toContain("Changed on the laptop");
+    expect(texts).toContain("New name");
   });
 
   it("stays out of a note it wasn't typed in", async () => {

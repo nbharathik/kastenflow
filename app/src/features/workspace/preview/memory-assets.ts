@@ -4,7 +4,7 @@
 // from, who added it, its size, tags, a caption and a citation key; and where
 // one is used is worked out by looking, never stored.
 
-import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, ClipRect, DeckUse, NewAsset } from "../../../lib/vault/asset-types";
+import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, ClipRect, DeckUse, NewAsset, TableFile } from "../../../lib/vault/asset-types";
 import { resolveLink } from "../../../lib/vault/assets";
 import { keepFileUrl } from "../../../lib/vault/file-url";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
@@ -141,6 +141,9 @@ export function isAssetPath(path: string): boolean {
   return path.startsWith("assets/") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
+/** Whether the file at `path` is a CSV file, by its ending (engine/asset_tables.rs). */
+export const isTable = (path: string): boolean => /\.[ct]sv$/i.test(path);
+
 export class MemoryAssets {
   private readonly items = new Map<string, Stored>();
 
@@ -150,6 +153,12 @@ export class MemoryAssets {
 
   bytesOf(path: string): Uint8Array | undefined {
     return this.items.get(path)?.bytes;
+  }
+
+  /** The CSV files, newest first. */
+  tables(): TableFile[] {
+    const found = [...this.items.values()].filter(({ info }) => isTable(info.path));
+    return found.map(({ info }) => ({ path: info.path, bytes: info.bytes, modified: info.added })).sort((a, b) => b.modified - a.modified || a.path.localeCompare(b.path));
   }
 
   /** Keeps a picture; the same bytes anywhere in assets/ come back as they are. */

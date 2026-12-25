@@ -81,6 +81,8 @@ export interface ImageUse {
   boards: { path: string; title: string }[];
   /** Decks that show it: the slides (from 1) and whether the deck's theme does. */
   decks: { path: string; title: string; slides: { number: number; id: string }[]; theme: boolean }[];
+  /** Animations that are given it as an input. */
+  animations?: { path: string; title: string }[];
 }
 
 /**

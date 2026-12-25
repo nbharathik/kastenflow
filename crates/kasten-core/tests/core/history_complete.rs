@@ -195,7 +195,10 @@ fn without_a_watcher_changes_are_found_by_looking() {
 #[test]
 fn back_up_now_says_when_the_newest_changes_could_not_go_into_history() {
     let (_t, k) = open();
-    let remote = k.root().with_extension("remote");
+    // Beside the vault, by the name a person would write: the vault's own may
+    // start with the marks Windows also puts before a network share.
+    let name = k.root().file_name().unwrap();
+    let remote = std::env::temp_dir().join(name).with_extension("remote");
     git2::Repository::init_bare(&remote).unwrap();
     let url = remote.display().to_string();
     k.update_config(|config| {

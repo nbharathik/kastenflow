@@ -12,6 +12,7 @@
 //! a stand-in that builds with the tests' fake engine and draws with a fake window.
 
 mod animation;
+mod animation_look;
 mod diagram;
 mod generator;
 mod handle;
@@ -30,6 +31,8 @@ use tauri::{AppHandle, Manager};
 
 pub use side::{AppSide, Side};
 
+#[cfg(test)]
+mod animation_look_tests;
 #[cfg(test)]
 mod animation_tests;
 #[cfg(test)]

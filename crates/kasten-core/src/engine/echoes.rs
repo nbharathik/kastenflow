@@ -5,10 +5,13 @@
 //! op notes what its files looked like when it was done with them, and a file
 //! that still looks like that brings no news. Anyone else's write changes the
 //! time, the size or the file itself, and is taken in as before. A file an op
-//! took away is not noted: gone looks the same whoever did it.
+//! took away is noted as gone. Gone looks the same whoever did it, so whatever
+//! else takes files into the index (a rescan, a commit of what changed outside)
+//! makes the notes of its files forgotten.
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
@@ -17,8 +20,9 @@ use super::Kasten;
 /// More files than this are not remembered: their echoes are read again.
 const MOST: usize = 4096;
 
-/// A file as it was seen: when it was written, its size and its `mark`.
-type Look = (SystemTime, u64, u128);
+/// A file as it was seen: when it was written, its size and its `mark`. None
+/// when it was gone.
+type Look = Option<(SystemTime, u64, u128)>;
 
 /// Which file it is and when it last changed in any way, where the system says.
 #[cfg(unix)]
@@ -44,9 +48,13 @@ impl Kasten {
         self.echoes.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// What the file looks like now, or none when that cannot be told.
     fn look(&self, path: &str) -> Option<Look> {
-        let meta = fs::symlink_metadata(self.root().join(path)).ok()?;
-        Some((meta.modified().ok()?, meta.len(), mark(&meta)))
+        match fs::symlink_metadata(self.root().join(path)) {
+            Ok(meta) => Some(Some((meta.modified().ok()?, meta.len(), mark(&meta)))),
+            Err(err) if err.kind() == ErrorKind::NotFound => Some(None),
+            Err(_) => None,
+        }
     }
 
     /// Notes the files an op has just written. Called before they are read
@@ -65,6 +73,15 @@ impl Kasten {
                 Some(look) => echoes.insert(path.clone(), look),
                 None => echoes.remove(path),
             };
+        }
+    }
+
+    /// Every report about these files is news again (about all of them, with none given).
+    pub(super) fn forget_echoes(&self, paths: Option<&[String]>) {
+        let mut echoes = self.echoes();
+        match paths {
+            Some(paths) => echoes.retain(|path, _| !paths.contains(path)),
+            None => echoes.clear(),
         }
     }
 

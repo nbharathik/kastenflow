@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A pendulum you can swing</title>
+<desc>A pendulum swings from a point at the top. It can be dragged to any height and let go, and a slider changes its length.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A pendulum you can swing",
+  "description": "A pendulum swings from a point at the top. It can be dragged to any height and let go, and a slider changes its length.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 8
+    }
+  ],
+  "still": {
+    "of": "1bb27f8c8aa6a209",
+    "step": 0,
+    "time": 2.8
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+const top = [480, 24];
+const metres = slider("Length", { from: 0.5, to: 2, value: 1, unit: "m" });
+const hand = value(0.7);
+
+// The angle follows the law of the pendulum; the last part is a little air.
+const swing = simulate({
+  start: () => ({ angle: hand.value, speed: 0 }),
+  step: (s, dt) => {
+    s.speed += (-9.81 / metres.value * Math.sin(s.angle) - 0.08 * s.speed) * dt;
+    s.angle += s.speed * dt;
+  },
+});
+
+line([380, 24], [580, 24], { color: "muted", thickness: 6 });
+const bob = circle({ r: 38 });
+line(top, bob, { color: "muted", thickness: 3 });
+// A high swing takes longer than a small one: the small one's time, divided by a mean of 1 and the cosine of half the angle.
+const seconds = (angle) => {
+  let a = 1, b = Math.cos(angle / 2);
+  for (let i = 0; i < 6; i++) [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
+  return (2 * Math.PI * Math.sqrt(metres.value / 9.81)) / a;
+};
+text("There and back", { x: 790, y: 190, size: 26, color: "muted" });
+const time = text("", { x: 790, y: 245, size: 56 });
+
+always(() => {
+  const long = metres.value * 190;
+  bob.x = top[0] + long * Math.sin(swing.angle);
+  bob.y = top[1] + long * Math.cos(swing.angle);
+  time.text = `${seconds(hand.value).toFixed(1)} s`;
+});
+drag(bob, (x, y) => { hand.value = Math.max(-1.4, Math.min(1.4, Math.atan2(x - top[0], y - top[1]))); }, { name: "Pendulum" });
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 504)"><g transform="translate(-159.11 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="59.28" x="0" y="6.39">Length</tspan></text></g><g transform="translate(-0.83 0)"><path d="M-82.5 -2.5H82.5A2.5 2.5 0 0 1 85 0V0A2.5 2.5 0 0 1 82.5 2.5H-82.5A2.5 2.5 0 0 1 -85 0V0A2.5 2.5 0 0 1 -82.5 -2.5Z" fill="#d6d4d0" stroke="none"/></g><g transform="translate(-57.5 0)"><path d="M-25.83 -2.5H25.83A2.5 2.5 0 0 1 28.33 0V0A2.5 2.5 0 0 1 25.83 2.5H-25.83A2.5 2.5 0 0 1 -28.33 0V0A2.5 2.5 0 0 1 -25.83 -2.5Z" fill="#0075de" stroke="none"/></g><g transform="translate(-29.16 0)"><path d="M-10 0A10 10 0 1 1 10 0A10 10 0 1 1 -10 0Z" fill="#ffffff" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/></g><g transform="translate(98.17 0)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="18" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="57.34" x="0" y="6.39">1.00 m</tspan></text></g></g><path d="M380 24L580 24" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/><g transform="translate(407.32 199.55)"><path d="M-38 0A38 38 0 1 1 38 0A38 38 0 1 1 -38 0Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/></g><path d="M480 24L421.86 164.44" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(790 190)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="26" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="192.96" x="-96.48" y="9.23">There and back</tspan></text></g><g transform="translate(790 245)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="56" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="114.23" x="-57.12" y="19.88">2.1 s</tspan></text></g>
+</svg>

@@ -57,7 +57,8 @@ pub fn empty_text_boxes(scene: &Scene, sink: &mut Sink) {
             .style
             .as_ref()
             .is_some_and(|s| s.fill.is_some() || s.stroke.is_some());
-        if base.placeholder.is_some() || paints || !is_blank(&text.text) {
+        // A part of a code block, a card or a chat is no box of its own: an empty line of code is only an empty line.
+        if leaf.owner.is_some() || base.placeholder.is_some() || paints || !is_blank(&text.text) {
             continue;
         }
         sink.add(Found {
