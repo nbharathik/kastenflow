@@ -38,7 +38,15 @@ export interface BulkDeps {
   noun?: string;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** Whether a path is a project's own page, in the vault or in its trash. */
+const isWhole = (path: string) => path.endsWith("/_project.md");
+/** "3 pages", "2 projects", "1 project and 2 pages": a project is called one, as everything in it goes along with it. */
+export function counted(paths: readonly string[], noun: string): string {
+  const whole = paths.filter(isWhole).length;
+  const rest = paths.length - whole;
+  return [whole > 0 && plural(whole, "project"), (rest > 0 || whole === 0) && plural(rest, noun)].filter(Boolean).join(" and ");
+}
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** "#Idea " as a tag, or null when it is not one: letters, digits, - _ and /. */
@@ -122,7 +130,7 @@ async function takeIn(deps: BulkDeps, changed: readonly NoteMeta[]): Promise<voi
 export async function addTag(deps: BulkDeps, paths: string[], tag: string): Promise<Done> {
   const { changed, failed, skipped } = await retag(deps, paths, (note) => (has(note, tag) ? null : [[tag], []]));
   return {
-    text: `Tagged ${plural(changed.length, deps.noun ?? "card")} #${tag}${tail([skipped > 0 && `${skipped} already had it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
+    text: `Tagged ${counted(changed, deps.noun ?? "card")} #${tag}${tail([skipped > 0 && `${skipped} already had it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
     undo: untag(deps, changed, (note) => (has(note, tag) ? [[], [tag]] : null)),
   };
 }
@@ -137,7 +145,7 @@ export async function removeTag(deps: BulkDeps, paths: string[], tag: string): P
     return [[], [found]];
   });
   return {
-    text: `Took #${tag} off ${plural(changed.length, deps.noun ?? "card")}${tail([skipped > 0 && `${skipped} didn't have it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
+    text: `Took #${tag} off ${counted(changed, deps.noun ?? "card")}${tail([skipped > 0 && `${skipped} didn't have it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
     undo: untag(deps, changed, (note) => (has(note, tag) ? null : [[spelled.get(note.path) ?? tag], []])),
   };
 }
@@ -224,10 +232,10 @@ export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
     deps.progress?.(i + 1, paths.length);
   }
   let there: ReadonlySet<string> | null = null;
-  const what = trashed.length === 1 && failed === 0 && paths.length === 1 ? `“${titles.get(paths[0]!) ?? paths[0]}”` : plural(trashed.length, deps.noun ?? "card");
+  const what = trashed.length === 1 && failed === 0 && paths.length === 1 ? `“${titles.get(paths[0]!) ?? paths[0]}”` : counted(trashed, deps.noun ?? "card");
   // A project takes everything in it along.
-  const whole = trashed.filter((t) => t.endsWith("/_project.md")).length;
-  const along = whole === 0 ? "" : `, with everything in ${whole < trashed.length ? plural(whole, "project") : whole === 1 ? "it" : "them"},`;
+  const whole = trashed.filter(isWhole).length;
+  const along = whole === 0 ? "" : `, with everything in ${whole < trashed.length ? (whole === 1 ? "the project" : "the projects") : whole === 1 ? "it" : "them"},`;
   return {
     text: `Moved ${what}${along} to the trash${tail([failed > 0 && `${failed} failed`])}`,
     undo: trashed.length

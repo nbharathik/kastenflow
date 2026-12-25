@@ -10,9 +10,9 @@ import { useWorkspace } from "../workspace/store";
 import { MAX_STACK } from "../workspace/store-layout";
 import { projects } from "../workspace/tree";
 import { ProjectsTake } from "../projects/trash/ProjectsTake";
-import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, moveTo, removeTag, sharedProject, trashAll, type BulkDeps, type Done } from "./bulk";
+import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, counted, moveTo, removeTag, sharedProject, trashAll, type BulkDeps, type Done } from "./bulk";
 import { PAGES, type Row, type TagCount } from "./filters";
-import { Glyph, cards, tagSwatch } from "./parts";
+import { Glyph, tagSwatch } from "./parts";
 import { Picker } from "./Picker";
 import { lineIcon } from "../../ui/glyph";
 
@@ -287,10 +287,10 @@ function BarButton({ icon, open, danger, disabled, onClick, children }: { icon: 
   );
 }
 
-/** "Move 12 cards to the trash?" before trashing more than five, or a project. */
+/** "Move 1 project and 7 cards to the trash?" before trashing more than five, or a project. */
 function ConfirmTrash({ paths, onCancel, onConfirm }: { paths: readonly string[]; onCancel(): void; onConfirm(): void }) {
   return (
-    <ConfirmDialog title={`Move ${cards(paths.length)} to the trash?`} confirm="Move to trash" danger alert onConfirm={onConfirm} onClose={onCancel}>
+    <ConfirmDialog title={`Move ${counted(paths, "card")} to the trash?`} confirm="Move to trash" danger alert onConfirm={onConfirm} onClose={onCancel}>
       <ProjectsTake paths={paths} />
       <p>They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.</p>
     </ConfirmDialog>
