@@ -6,10 +6,14 @@ import { relativeTime } from "../../../../lib/dates";
 import type { BackupStatus } from "../../../../lib/vault/backup-types";
 import { useBackupStatus } from "../../../backup/use-backup-status";
 import { useEffect } from "react";
+import { useVaultStatus } from "../../status";
 import { Row } from "./parts";
 
 const VISIBILITY = { private: "Private: only you can read it", public: "Public: anyone can read it", unknown: "Not checked yet" } as const;
 const PROTECTION = { protected: "History is locked against being rewritten", unprotected: "History is not locked", unknown: "Not checked yet" } as const;
+
+/** The lines that say something about a repository. */
+const OF_A_REPOSITORY: ReadonlySet<string> = new Set(["Who can read it", "Protection", "Last checked"]);
 
 const size = (bytes: number | null) => (bytes === null ? "—" : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
 
@@ -27,14 +31,19 @@ export function safetyLines(status: BackupStatus | null, now = Date.now()): { la
 
 export function SafetyRows() {
   const status = useBackupStatus((s) => s.status);
+  // Who can read a repository and whether it is locked is only asked of one that is there.
+  const remote = useVaultStatus((s) => s.status?.remote ?? null);
   useEffect(() => {
     void useBackupStatus.getState().refresh();
   }, []);
   return (
     <>
       <Row id="backup.safety" stacked>
+        {remote === null && <p className="text-13">This vault is not copied to a repository yet.</p>}
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-13">
-          {safetyLines(status).map((line) => (
+          {safetyLines(status)
+            .filter((line) => remote !== null || !OF_A_REPOSITORY.has(line.label))
+            .map((line) => (
             <div key={line.label} className="contents">
               <dt className="text-muted">{line.label}</dt>
               <dd>{line.value}</dd>
