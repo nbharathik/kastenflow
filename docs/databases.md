@@ -124,7 +124,7 @@ sub-page), so the structure shows in the sidebar too.
 ## Select rows and change many at once
 
 - **Pick rows:** the checkbox in the title cell (it shows when you point at a row),
-  **Space** on the title cell, **Shift+click** for a run, **Shift+↑/↓** to extend with the
+  `X` on the title cell or `Ctrl+Space` on any cell, **Shift+click** for a run, **Shift+↑/↓** to extend with the
   keyboard, a group's checkbox for a whole group, **Pick all** on the bar, Escape to
   clear. With a filter on, a row the filter hides, or a greyed parent, is not picked
   by "Pick all".
