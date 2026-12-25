@@ -82,7 +82,18 @@ impl Kasten {
             template: None,
             icon: None,
         };
-        let copied = copied_from(request.copy_of)?;
+        // A line of a commit message: nothing that breaks the line.
+        if request
+            .copy_of
+            .is_some_and(|s| s.chars().any(char::is_control))
+        {
+            return Err(Error::Invalid("Not a place to copy from".to_owned()));
+        }
+        let copied: Vec<(&str, String)> = request
+            .copy_of
+            .map(|source| (crate::history::COPY_OF, source.to_owned()))
+            .into_iter()
+            .collect();
         let made = self.apply_with(actor, "smart_create", false, now.millis, &copied, |vault| {
             let mut done = Rollback::default();
             self.make_smart_page(vault, &new, request.body, request.files, now, &mut done)
@@ -107,53 +118,17 @@ impl Kasten {
         files: &[(&str, &[u8])],
         now: Instant,
     ) -> Result<MadeSmart> {
-        self.smart_turn_into_from(actor, page, files, None, now)
-    }
-
-    /// `smart_turn_into` with files that come from the vault file `copy_of` (a
-    /// template's): the commit says so, so that whoever made that code is still
-    /// known (`first_commit` of a file of the folder).
-    pub fn smart_turn_into_from(
-        &self,
-        actor: &Actor,
-        page: &str,
-        files: &[(&str, &[u8])],
-        copy_of: Option<&str>,
-        now: Instant,
-    ) -> Result<MadeSmart> {
         person_only(actor)?;
-        let copied = copied_from(copy_of)?;
         let folder_there = listing(&self.vault, page)?.files.iter().any(|f| f.allowed);
         if !folder_there {
             check_new(files)?;
         }
-        // Files that are not written are copied from nowhere.
-        let copied = if folder_there { Vec::new() } else { copied };
-        self.apply_with(
-            actor,
-            "smart_turn_into",
-            false,
-            now.millis,
-            &copied,
-            |vault| {
-                let mut done = Rollback::default();
-                turn_steps(vault, page, files, now, &mut done)
-                    .inspect_err(|_| std::mem::take(&mut done).put_back())
-            },
-        )
+        self.apply(actor, "smart_turn_into", false, now.millis, |vault| {
+            let mut done = Rollback::default();
+            turn_steps(vault, page, files, now, &mut done)
+                .inspect_err(|_| std::mem::take(&mut done).put_back())
+        })
     }
-}
-
-/// The line of a commit that says which vault file its files were copied from.
-fn copied_from(source: Option<&str>) -> Result<Vec<(&'static str, String)>> {
-    // A line of a commit message: nothing that breaks the line.
-    if source.is_some_and(|s| s.chars().any(char::is_control)) {
-        return Err(Error::Invalid("Not a place to copy from".to_owned()));
-    }
-    Ok(source
-        .map(|source| (crate::history::COPY_OF, source.to_owned()))
-        .into_iter()
-        .collect())
 }
 
 /// The steps of `smart_turn_into`, each noted in `done`.

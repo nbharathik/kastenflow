@@ -9,9 +9,7 @@
 //! - a page nobody can vouch for: written as plain files (by an agent with file
 //!   tools of its own, a sync tool or a script), so its first commit is the
 //!   `external` kind, or it has none yet. It waits in every mode but
-//!   Autonomous, where an agent's page runs too. So does a person's page whose
-//!   code came that way: its folder was put beside it as plain files, or was
-//!   taken from a template that was;
+//!   Autonomous, where an agent's page runs too;
 //! - every page of a vault whose smart pages this computer has not yet been told
 //!   may run (`vault_blocked`): the switch is vault data and arrives with a
 //!   copied or cloned vault, the permission does not.
@@ -121,42 +119,25 @@ fn written_outside(first: &CommitInfo) -> bool {
 
 /// Who made `note`. Without History nothing says (and nothing is kept), so the
 /// page is a person's: the sandbox and the agent rules still hold, and Review
-/// holds every page (`trust`). A person's page is only theirs to vouch for with
-/// code that came through KastenFlow: the page may have been an ordinary one
-/// that a program put a folder beside, so the maker of the code counts as well.
+/// holds every page (`trust`). With History, a page with no commit yet is a
+/// person's only while its first edit waits for the commit the app makes after a
+/// quiet spell; one that is not waiting was written outside, and its answer is
+/// not kept, as its commit is still to come.
 fn maker(kasten: &Kasten, note: &NoteFile) -> Maker {
-    if !kasten.has_history() {
-        return Maker::Person;
-    }
     let id = note.meta.id.as_deref().unwrap_or_default();
-    let made = maker_of(kasten, id, &note.meta.path);
-    if !matches!(made, Maker::Person) {
-        return made;
-    }
-    let index = kasten_core::smart::sidecar_dir(&note.meta.path)
-        .map(|dir| format!("{dir}/{}", kasten_core::smart::INDEX_FILE));
-    match index {
-        Some(index)
-            if kasten.root().join(&index).is_file()
-                && matches!(maker_of(kasten, id, &index), Maker::Outside) =>
-        {
-            Maker::Outside
-        }
-        _ => Maker::Person,
-    }
-}
-
-/// Who brought the file at `path` (the page `id`, or its `index.html`) into the
-/// vault. One with no commit yet is a person's only while its first edit waits
-/// for the commit the app makes after a quiet spell; one that is not waiting was
-/// written outside, and its answer is not kept, as its commit is still to come.
-fn maker_of(kasten: &Kasten, id: &str, path: &str) -> Maker {
-    let key = (kasten.root().to_path_buf(), id.to_owned(), path.to_owned());
+    let key = (
+        kasten.root().to_path_buf(),
+        id.to_owned(),
+        note.meta.path.clone(),
+    );
     if let Some(found) = known().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return found.clone();
     }
-    let Some(first) = kasten.first_commit(path).ok().flatten() else {
-        let waiting = kasten.pending_edits().iter().any(|edit| edit == path);
+    if !kasten.has_history() {
+        return Maker::Person;
+    }
+    let Some(first) = kasten.first_commit(&note.meta.path).ok().flatten() else {
+        let waiting = kasten.pending_edits().contains(&note.meta.path);
         return if waiting {
             Maker::Person
         } else {
@@ -272,31 +253,6 @@ pub fn allow_run(
     seen: Option<&str>,
 ) -> Result<(), String> {
     let _held = NOTING.read().unwrap_or_else(PoisonError::into_inner);
-    let code = as_seen(kasten, note, seen)?;
-    settings::set_vault_allowed(dir)?;
-    settings::set_allowed_code(
-        dir,
-        note.meta.id.as_deref().unwrap_or_default(),
-        &code.stamp,
-    )
-}
-
-/// A person's leave for pictures from the web, for the page `note` with the code it has. `seen` is as
-/// in `allow_run`: with it, code that came after the look gets no leave.
-pub fn allow_web_images(
-    kasten: &Kasten,
-    note: &NoteFile,
-    dir: &Path,
-    seen: Option<&str>,
-) -> Result<(), String> {
-    let _held = NOTING.read().unwrap_or_else(PoisonError::into_inner);
-    let code = as_seen(kasten, note, seen)?;
-    let id = note.meta.id.as_deref().unwrap_or_default();
-    settings::set_web_images(dir, id, true, &code.leave)
-}
-
-/// The code of `note`, when it is still the code whose stamp is `seen` (none: whatever it is now).
-fn as_seen(kasten: &Kasten, note: &NoteFile, seen: Option<&str>) -> Result<Reading, String> {
     let code = Reading::of(kasten, &note.meta.path)
         .map_err(|e| format!("The page's code could not be read, so it was not allowed: {e}"))?;
     if seen.is_some_and(|seen| !seen.is_empty() && seen != code.stamp) {
@@ -305,7 +261,12 @@ fn as_seen(kasten: &Kasten, note: &NoteFile, seen: Option<&str>) -> Result<Readi
                 .to_owned(),
         );
     }
-    Ok(code)
+    settings::set_vault_allowed(dir)?;
+    settings::set_allowed_code(
+        dir,
+        note.meta.id.as_deref().unwrap_or_default(),
+        &code.stamp,
+    )
 }
 
 /// What a person's own change did to one file of the page's folder.
