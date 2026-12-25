@@ -3,10 +3,11 @@
    styles.css (--motion-fast, --motion-base, --motion-slow, --ease-standard).
 
    Entrances: what opens fades in and rises a little; toasts and side peeks
-   come in a little from the side. Menus take the base step, dialogs and
-   panels the slow one. Exits are shorter (menus the fast step, dialogs the
-   base one). Distances are variables, so reduced motion can set them to
-   nothing and leave the fade. */
+   come in a little from the side. Menus and boxes (popups, dialogs, the
+   palette) answer a press, so they come with the fast step; they go with the
+   base one, which lets the eye follow. Panels and toasts, which nobody waits
+   for, take the slow step in and the base one out. Distances are variables,
+   so reduced motion can set them to nothing and leave the fade. */
 
 @keyframes kasten-fade {
   from {

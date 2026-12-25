@@ -244,6 +244,12 @@ and against your last run. A run you keep is the plan for the time in the next t
 the foot of the slide list in the editor says how long the talk is ("About 9 minutes").
 Press that to see the runs. They stay on this computer.
 
+**Hear your notes:** press the speaker at the right end of **Speaker notes** in the editor, and a
+voice of your computer reads the notes of this slide, then goes on with the next slide that has
+some. The bar at the foot of the window pauses, steps by sentence and changes the speed; Esc stops.
+The speaker shows only where the computer has a voice of its own.
+See [Read aloud](pages.md#read-aloud).
+
 ## A talk with your voice
 
 Turn on **Record my voice** while you rehearse, and what you say is kept for each slide. The

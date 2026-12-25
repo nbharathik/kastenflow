@@ -311,12 +311,20 @@
 }
 
 .kasten-stale-mark button {
+  position: relative;
   display: grid;
   width: 18px;
   height: 18px;
   place-items: center;
   border-radius: 50%;
   color: inherit;
+}
+
+/* Easier to hit than it looks. */
+.kasten-stale-mark button::before {
+  position: absolute;
+  inset: -3px;
+  content: "";
 }
 
 .kasten-stale-mark button:hover {

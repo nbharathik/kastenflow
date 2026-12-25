@@ -16,6 +16,7 @@ import { keepTableAlignPlugin } from "@milkdown/kit/preset/gfm";
 import type { Node } from "@milkdown/kit/prose/model";
 import { EditorView } from "@milkdown/kit/prose/view";
 
+import { aloudPlugin } from "../../aloud/mark";
 import { annotationPaint } from "../../annotations/paint";
 import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
@@ -267,6 +268,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pageChanges)
     .use(findPlugin)
     .use(citePlugin)
+    .use(aloudPlugin)
     .use([aiPlugin, trackedPlugin])
     .use([imageBlock, webPictures].flat())
     .use(pasteFiles)

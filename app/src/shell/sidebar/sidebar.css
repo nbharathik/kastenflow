@@ -241,6 +241,8 @@
   }
   .side-lead {
     position: relative;
+    /* The arrow in it reaches a hair over the checkbox's column. */
+    z-index: 1;
     display: grid;
     width: 18px;
     height: 100%;
@@ -271,6 +273,12 @@
       opacity var(--motion-fast) var(--ease-standard),
       background-color var(--motion-fast) var(--ease-standard);
   }
+  /* Easier to hit than it looks. */
+  .side-fold::before {
+    position: absolute;
+    inset: -2px;
+    content: "";
+  }
   .side-fold:hover {
     background: var(--color-selected);
     color: var(--color-ink);
@@ -286,17 +294,26 @@
   }
 
   .side-actions {
-    gap: 0;
+    gap: 2px;
     margin-right: -4px;
   }
   .side-actions .ui-icon-btn.is-sm {
+    position: relative;
     width: 22px;
     height: 22px;
+  }
+  /* Easier to hit than they look: 24 px, side by side without covering each other. */
+  .side-actions .ui-icon-btn.is-sm::before,
+  .side-head .side-add::before {
+    position: absolute;
+    inset: -1px;
+    content: "";
   }
   .side-head .side-actions {
     margin-right: 0;
   }
   .side-head .side-add {
+    position: relative;
     width: 22px;
     height: 22px;
   }

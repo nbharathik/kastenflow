@@ -7,6 +7,8 @@ import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { mapPage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
+import { canReadAloud } from "../../aloud/local-voices";
+import { readAloud } from "../../aloud/registry";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
@@ -116,6 +118,22 @@ export const PAGE_COMMANDS: Command[] = [
       if (!note) return;
       void navigator.clipboard?.writeText(linkFor(note, workspace().notes)).then(() => workspace().toast("Copied the link"));
     },
+  },
+  {
+    id: "read-aloud",
+    label: "Read aloud from here",
+    words: "speak voice listen hear text to speech tts selection caret accessibility",
+    needs: "page",
+    when: canReadAloud,
+    run: () => readAloud("here"),
+  },
+  {
+    id: "read-page-aloud",
+    label: "Read this page aloud",
+    words: "speak voice listen hear text to speech tts whole accessibility",
+    needs: "page",
+    when: canReadAloud,
+    run: () => readAloud("start"),
   },
   {
     id: "copy-markdown",

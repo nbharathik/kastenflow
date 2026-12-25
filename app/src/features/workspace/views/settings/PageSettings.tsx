@@ -1,5 +1,7 @@
 // Settings → Pages: how pages read, and where they open in this window.
 
+import { useLocalVoices } from "../../../aloud/local-voices";
+import { RATES, rateLabel } from "../../../aloud/state";
 import { TEXT_CHOICES } from "../../page/text-size";
 import { WidthControl } from "../../page/WidthControl";
 import { usePrefs, type PageFont, type PeekMode, type PropsFold } from "../../prefs";
@@ -37,6 +39,7 @@ export function TextSizeRow({ icon = false }: { icon?: boolean }) {
 
 export function PageSettings() {
   const prefs = usePrefs();
+  const voices = useLocalVoices((s) => s.any);
   return (
     <>
       <Group title="Reading" sub>
@@ -52,6 +55,11 @@ export function PageSettings() {
           <Segmented label="Properties on pages" value={prefs.propsFold} options={PROPS} onChange={(propsFold) => prefs.set({ propsFold })} />
         </Row>
         <Switch id="pages.comeBack" usual checked={prefs.comeBack} onChange={(v) => prefs.set({ comeBack: v })} />
+        {voices && (
+          <Row id="pages.aloudRate" {...resetOf(prefs.aloudRate, 1, (aloudRate) => prefs.set({ aloudRate }))}>
+            <Segmented label="Reading aloud, speed" value={String(prefs.aloudRate)} options={RATES.map((rate) => ({ id: String(rate), label: rateLabel(rate) }))} onChange={(rate) => prefs.set({ aloudRate: Number(rate) })} />
+          </Row>
+        )}
       </Group>
       <Group title="Opening pages" sub>
         <Switch id="pages.newTabs" usual={false} checked={prefs.newTabs} onChange={(v) => prefs.set({ newTabs: v })} />

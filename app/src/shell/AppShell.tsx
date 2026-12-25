@@ -58,6 +58,7 @@ import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
+import { useActionDialogs } from "../features/chat/saved-actions/dialogs";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { useClashView } from "../features/clashes/open";
@@ -72,6 +73,7 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
+import { AloudHost } from "../features/aloud/AloudHost";
 import { preloadViews } from "./lazy-views";
 import { loadReader } from "../capture/reader";
 import { fetchPutOff, laterPart } from "../lib/later";
@@ -103,6 +105,7 @@ const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const RenameBoard = lazy(() => import("../features/boards/RenameBoard"));
+const ActionDialogs = lazy(() => import("../features/chat/saved-actions/ActionDialogs"));
 const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
@@ -181,6 +184,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
+  const actionDialog = useActionDialogs((s) => s.saving !== null || s.asking !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const settlingClash = useClashView((s) => s.open);
@@ -392,6 +396,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <RenameTag />
         </Suspense>
       )}
+      {actionDialog && (
+        <Suspense fallback={null}>
+          <ActionDialogs />
+        </Suspense>
+      )}
       {savingSetup && (
         <Suspense fallback={null}>
           <SaveSetup />
@@ -441,6 +450,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       <Announcer />
       <Tooltips />
       <KeyHints />
+      <AloudHost />
     </div>
   );
 }

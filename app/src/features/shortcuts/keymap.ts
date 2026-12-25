@@ -33,6 +33,8 @@ export const DEFAULT_KEYS: Keymap = {
   redo: ["Mod+Shift+Z", "Mod+Y"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
+  // A function key writes nothing, so it works in a text too; on a Mac those keys do other things unless Fn is held.
+  letters: ["F8", "Mod+;"],
   shortcuts: ["Mod+Shift+/"],
   // In a text of a deck this is subscript, which sees the key first.
   settings: ["Mod+,"],

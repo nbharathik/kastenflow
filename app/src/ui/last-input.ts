@@ -4,9 +4,16 @@
 
 let keyboard = false;
 
+/** Also told to the styles, as `data-by-keys` on the root: what is picked by key shows more than what was clicked. */
+function used(keys: boolean): void {
+  if (keys === keyboard) return;
+  keyboard = keys;
+  document.documentElement.toggleAttribute("data-by-keys", keys);
+}
+
 if (typeof window !== "undefined") {
-  window.addEventListener("keydown", () => void (keyboard = true), true);
-  window.addEventListener("pointerdown", () => void (keyboard = false), true);
+  window.addEventListener("keydown", () => used(true), true);
+  window.addEventListener("pointerdown", () => used(false), true);
 }
 
 /** Whether the last thing pressed was a key. */

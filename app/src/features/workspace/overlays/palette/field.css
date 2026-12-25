@@ -8,7 +8,7 @@
   max-height: 70vh;
   overflow: hidden;
   border-radius: var(--radius-2xl);
-  animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  animation: kasten-rise var(--motion-fast) var(--ease-standard);
   background: var(--notion-menu-bg);
   box-shadow: var(--shadow-modal);
   color: var(--notion-text);

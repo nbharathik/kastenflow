@@ -140,6 +140,19 @@ button.kasten-tasks-group-title:hover {
   line-height: 20px;
 }
 
+/* Pressed to give or change the day: easier to hit than it looks. */
+button.kasten-tasks-due {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 24px;
+    transform: translateY(-50%);
+    content: "";
+  }
+}
+
 .kasten-tasks-due.is-late {
   background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   color: var(--color-danger);

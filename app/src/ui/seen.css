@@ -89,6 +89,29 @@
       outline-offset: var(--focus-offset);
     }
   }
+  /* A switch that draws its knob in the track: the track is the input itself, or the span after it. */
+  :is(.kasten-switch > input, .kasten-smart-switch, .kasten-w-set-switch > span, .latex-track) {
+    /* A line that takes no room, so the knob stays where it is. */
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+    forced-color-adjust: none;
+    background: ButtonFace !important;
+    &::before,
+    &::after {
+      background: ButtonText !important;
+    }
+  }
+  :is(.kasten-switch > input:checked, .kasten-smart-switch:checked, .kasten-w-set-switch > :checked + span, .latex-auto > :checked + .latex-track) {
+    background: Highlight !important;
+    &::before,
+    &::after {
+      background: HighlightText !important;
+    }
+  }
+  :is(.kasten-w-set-switch, .latex-auto) > :focus-visible + span {
+    outline: var(--focus-ring) !important;
+    outline-offset: var(--focus-offset);
+  }
   .side-switch,
   .side-switch::after {
     forced-color-adjust: none;

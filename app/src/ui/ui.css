@@ -361,7 +361,7 @@
     justify-content: center;
     padding: 6vh 24px 24px;
     background: var(--color-scrim);
-    animation: kasten-fade var(--motion-base) var(--ease-standard);
+    animation: kasten-fade var(--motion-fast) var(--ease-standard);
   }
   /* Taken away: a copy fades out (lib/presence.ts), the panel with it. */
   .ui-overlay[data-state="closing"] {
@@ -384,7 +384,7 @@
     background: var(--color-canvas);
     box-shadow: var(--shadow-modal);
     outline: none;
-    animation: kasten-rise var(--motion-slow) var(--ease-standard);
+    animation: kasten-rise var(--motion-fast) var(--ease-standard);
   }
   /* A small dialog: a question or a short form. */
   .ui-dialog {

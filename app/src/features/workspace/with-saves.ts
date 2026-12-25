@@ -41,7 +41,7 @@ const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProj
 const SAVES = [
   "create", "addSkill", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
   "createBoard", "addToBoard", "addSticky", "connect", "group", "boardApply",
-  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros", "saveVoice", "removeVoice",
+  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit", "saveMathMacros", "saveVoice", "removeVoice", "saveAiAction",
   "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",
