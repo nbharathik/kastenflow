@@ -29,6 +29,11 @@ const counts = (tr: Transaction) => tr.docChanged && tr.getMeta("addToHistory") 
 
 const key = new PluginKey<boolean>("KASTEN_UNDO_STEPS");
 
+const JOINS = "KASTEN_JOINS_LAST";
+
+/** Marks a change as part of the step before it: one of many quick changes of one thing. */
+export const joinsLast = (tr: Transaction): Transaction => tr.setMeta(JOINS, true);
+
 /**
  * Its state is worked out before the history's (it stands first among the
  * plugins), and in doing so it tells the history where a step begins: only by
@@ -41,7 +46,7 @@ const undoSteps = () =>
     state: {
       init: () => false,
       apply(tr, alone) {
-        if (!counts(tr)) return alone;
+        if (!counts(tr) || tr.getMeta(JOINS)) return alone;
         const kind = kindOf(tr);
         if (alone || kind !== "typing") closeHistory(tr);
         return kind === "deed";
