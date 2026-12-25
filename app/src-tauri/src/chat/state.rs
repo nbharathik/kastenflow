@@ -16,6 +16,8 @@ use super::chatgpt::{self, SIGN_IN_AGAIN, SIGN_IN_FIRST};
 use super::clients;
 use super::http::{HttpModel, Kind};
 use super::limit::ChatLimits;
+use super::local::ask;
+use super::local::facts::Facts;
 use super::providers;
 use super::steady::Steady;
 use super::store::Store;
@@ -44,6 +46,8 @@ pub struct ChatState {
     /// The coding agents the chat runs (Claude Code, OpenCode): the cards
     /// waiting for an answer, and the CLI's conversation of each thread.
     pub agents: Arc<super::cli::Hub>,
+    /// What is known of the models the person's own servers run.
+    facts: Arc<Facts>,
 }
 
 /// The AI providers' addresses confirmed for the open vault on this
@@ -70,12 +74,18 @@ impl ChatState {
             origins: Mutex::new(Origins::default()),
             writes: Writes::default(),
             agents: Arc::default(),
+            facts: Arc::default(),
         }
     }
 
     /// The ChatGPT account, which signs its provider's requests.
     pub(crate) fn chatgpt(&self) -> Arc<chatgpt::Account> {
         Arc::clone(&self.chatgpt)
+    }
+
+    /// What is known of the models the person's own servers run.
+    pub(crate) fn facts(&self) -> Arc<Facts> {
+        Arc::clone(&self.facts)
     }
 
     fn origins(&self) -> MutexGuard<'_, Origins> {
@@ -136,6 +146,7 @@ impl ChatState {
         if let Some(dir) = self.config_dir() {
             self.chats.set_budgets(ChatBudgets::load(&dir));
             self.chats.set_limits(ChatLimits::load(&dir));
+            self.facts.open(&dir);
         }
         let Some(data) = data else {
             return;
@@ -244,7 +255,28 @@ impl ChatState {
             (Kind::OpenAi, Err(_)) => None,
             (_, Err(err)) => return Err(err),
         };
-        Ok(HttpModel::new(self.http()?, provider, key, model)?.with_clients(self.clients()))
+        let model = HttpModel::new(self.http()?, provider, key, model)?;
+        let model = self.knowing(model).await;
+        Ok(model.with_facts(self.facts()).with_clients(self.clients()))
+    }
+
+    /// `model` with what its server says of it, when that is the person's
+    /// own; any other model as it is, at once.
+    pub(crate) async fn knowing(&self, model: HttpModel) -> HttpModel {
+        if model.kind() != Kind::OpenAi || ask::origin(model.url()).is_none() {
+            return model;
+        }
+        let (http, url, name) = (model.client(), model.url(), model.model_name());
+        let known = ask::known(&self.facts, &http, url, name, model.key()).await;
+        model.with_known(known)
+    }
+
+    /// The same model, its server asked afresh: for a test.
+    pub(crate) async fn knowing_afresh(&self, model: HttpModel) -> HttpModel {
+        if let Some(origin) = ask::origin(model.url()) {
+            self.facts.ask_again(&origin, model.model_name());
+        }
+        self.knowing(model).await
     }
 }
 

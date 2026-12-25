@@ -124,10 +124,12 @@ export function retargetWith(body: string, now: (target: string) => string | nul
     const inner = body.slice(start, end);
     const cut = inner.search(/[|#]/);
     const raw = cut < 0 ? inner : inner.slice(0, cut);
-    const replacement = now(raw.trim());
+    // In a table the `|` before an alias is written `\|`.
+    const target = raw.trim().replace(/\\$/, "").trimEnd();
+    const replacement = now(target);
     if (replacement === null) continue;
     const lead = raw.slice(0, raw.length - raw.trimStart().length);
-    const trail = raw.slice(raw.trimEnd().length);
+    const trail = raw.slice(lead.length + target.length);
     out += body.slice(last, start) + lead + replacement + trail;
     last = start + raw.length;
   }

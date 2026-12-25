@@ -8,6 +8,7 @@ use git2::{Oid, Sort};
 use serde::Serialize;
 
 use super::History;
+use super::log_walk::walk_log;
 use crate::error::Result;
 use crate::note::content_hash;
 
@@ -101,46 +102,36 @@ const MAKING_WALK: usize = 50_000;
 const VERSION_WALK: usize = 5_000;
 
 /// Whether the commit names a version of `path` (an empty commit with the `Kasten-Version-Of` trailer).
-fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
+pub(super) fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
     let message = commit.message().unwrap_or_default();
     message.contains("Kasten-Version-Of:")
         && trailer(message, "Kasten-Version-Of:").as_deref() == Some(path)
 }
 
-fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
+pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
     tree.get_path(Path::new(path)).ok().map(|e| e.id())
 }
 
 impl History {
-    /// Commits newest first; with a path, only those that changed it.
+    /// Commits newest first; with a path, only those that changed it. A deck
+    /// that was moved keeps the entries from where it was before. The last
+    /// answers are kept (history/kept_log.rs).
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
-        let mut walk = repo.revwalk()?;
-        if walk.push_head().is_err() {
+        let Some(head) = repo.head().ok().and_then(|head| head.target()) else {
             return Ok(Vec::new());
+        };
+        // The rest of a history copied in part can come later, under the same HEAD.
+        if repo.is_shallow() {
+            return walk_log(&repo, head, path, limit);
         }
-        // Commits in the same second keep their order: parents after children.
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
-        let mut out = Vec::new();
-        for id in walk {
-            if out.len() >= limit {
-                break;
-            }
-            let commit = repo.find_commit(id?)?;
-            if let Some(path) = path {
-                let now = entry_id(&commit.tree()?, path);
-                let before = match commit.parent(0) {
-                    Ok(parent) => entry_id(&parent.tree()?, path),
-                    Err(_) => None,
-                };
-                // A commit that only names the file's version changes nothing in it, and is listed all the same.
-                if now == before && !names_version_of(&commit, path) {
-                    continue;
-                }
-            }
-            out.push(info(&commit));
+        let mut kept = self.logs.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(entries) = kept.get(&repo, head, path, limit)? {
+            return Ok(entries);
         }
-        Ok(out)
+        let entries = walk_log(&repo, head, path, limit)?;
+        kept.keep(head, path, limit, &entries);
+        Ok(entries)
     }
 
     /// Which of `wanted` a trailer `key` names in any commit up to now, its
@@ -186,7 +177,34 @@ impl History {
     /// making came in with a merge, the walk was cut short, or `path` is a
     /// folder or not there now), the oldest commit that brought `path` in is
     /// the answer.
+    /// The last answers are kept (history/kept_log.rs).
     pub fn first_change(&self, path: &str) -> Result<Option<CommitInfo>> {
+        let head = {
+            let repo = self.repo();
+            let head = repo.head().ok().and_then(|head| head.target());
+            let head = head.filter(|_| !repo.is_shallow());
+            if let Some(head) = head
+                && let Some(made) = self.kept_makings().get(&repo, head, path)?
+            {
+                return Ok(Some(made));
+            }
+            head
+        };
+        let made = self.look_for_making(path)?;
+        // Not when an entry was made while it was looked for.
+        if let (Some(head), Some(made)) = (head, &made)
+            && self.head() == Some(head.to_string())
+        {
+            self.kept_makings().keep(head, path, made);
+        }
+        Ok(made)
+    }
+
+    fn kept_makings(&self) -> std::sync::MutexGuard<'_, super::kept_log::KeptMakings> {
+        self.makings.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn look_for_making(&self, path: &str) -> Result<Option<CommitInfo>> {
         let want = [super::trail::Want { path, known: None }];
         if let Some(walk) = self.trails(&want, MAKING_WALK, MAKING_WALK)?
             && let Some(trail) = walk.trails.first()

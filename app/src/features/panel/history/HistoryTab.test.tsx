@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
+import { openHistoryBefore, usePanel } from "../panel-store";
 import { openWithPanel, toasts } from "../test-page";
 
 const PATH = "library/notes.md";
@@ -42,6 +43,16 @@ describe("History tab", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Scrub through versions" }), { target: { value: "0" } });
     await expect.poll(() => screen.getByLabelText("Text of this version").textContent).toContain("First draft");
     expect(within(timeline).getAllByRole("button")[1]!.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("opens at the version before a commit, when that was asked for", async () => {
+    await saveVersion("Third draft\nShared line\n");
+    const [, second] = await vault.history(PATH);
+    await openWithPanel(vault, PATH, "history");
+    await screen.findByRole("list", { name: "Versions" });
+    act(() => openHistoryBefore(PATH, second!.id));
+    await expect.poll(() => screen.getByLabelText("Text of this version").textContent).toContain("First draft");
+    expect(usePanel.getState().before).toBeNull();
   });
 
   it("steps from version to version, however the engine scrolls", async () => {

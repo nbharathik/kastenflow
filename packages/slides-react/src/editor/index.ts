@@ -11,7 +11,7 @@ export type { JournalEntry, RecoveryJournal } from "./recovery/journal.ts";
 export { useOrphanKeys } from "./focus/orphan-keys.ts";
 export type { PreviewMode, PreviewPlace, PreviewRect, WebPreviewEvent, WebPreviewHandle, WebPreviewHost, WebPreviewState } from "./web-preview-host.ts";
 export type { AnimationChange, AnimationEntry, AnimationHost, AnimationRequest, OpenedAnimation } from "./animation-host.ts";
-export type { AiPanelProps, AiStatus, AiStatusSource, DeckFavourite, DeliveredFile, DiagramPicture, FrameVerdict, HostImage, HostPage, HostPageSection, HostPageText, ImageEdit, ImageUse, OpenPageWay, PagePanelProps, PresentScreens, SaveOutcome, ScreenInfo, SlidesHost } from "./host.ts";
+export type { AiPanelProps, AiStatus, AiStatusSource, DeckFavourite, DeliveredFile, DiagramPicture, FrameVerdict, HostImage, HostPage, HostPageSection, HostPageText, ImageEdit, ImageUse, NoticeUndo, OpenPageWay, PagePanelProps, PresentScreens, SaveOutcome, ScreenInfo, SlidesHost } from "./host.ts";
 export { LayoutPicker } from "./layouts/LayoutPicker.tsx";
 export type { LayoutPickerProps } from "./layouts/LayoutPicker.tsx";
 export { LayoutThumb } from "./layouts/LayoutThumb.tsx";

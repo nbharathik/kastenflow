@@ -36,7 +36,7 @@ const VIEWS: Record<string, string> = {
 };
 
 /** Still with a frame or a title of their own. */
-const OWN_FRAME = ["calendar", "settings", "slides", "tags"];
+const OWN_FRAME = ["calendar", "settings", "tags"];
 
 /** Its name goes to the row: a frame given a title, and no heading drawn beside it. */
 const framed = (source: string) => /<ViewFrame\s[^>]*?title=/s.test(source) && !/<h1[\s>]/.test(source);

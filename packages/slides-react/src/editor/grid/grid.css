@@ -29,18 +29,29 @@
   width: var(--gv-w);
   height: var(--gv-h);
   cursor: pointer;
+  /* Tiles that make room for slides in the hand glide to where they go. */
+  transition: transform var(--ks-base) var(--ks-ease);
+}
+.ks-gv-grid[data-still] .ks-gv-tile {
+  transition: none;
 }
 .ks-gv-tile.is-dragging {
   opacity: 0.45;
+}
+/* Over the grid the slides in the hand leave their places to the others. */
+.ks-gv-grid.is-shifted .ks-gv-tile.is-dragging {
+  opacity: 0;
 }
 .ks-gv-frame {
   position: relative;
   flex: none;
   height: var(--gv-frame);
   border: 1px solid var(--ks-line-strong);
-  border-radius: 2px;
+  border-radius: var(--ks-radius);
   background: var(--ks-canvas);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.ks-gv-frame > .ks-thumb {
+  border-radius: 3px;
 }
 /* Too far from the window to be drawn yet: a quiet box of the same size. */
 .ks-gv-frame.is-far {
@@ -51,16 +62,16 @@
 }
 .ks-gv-tile.is-selected:not(.is-shown) .ks-gv-frame {
   border-color: color-mix(in srgb, var(--ks-accent) 55%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ks-accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ks-accent) 55%, transparent);
 }
 .ks-gv-tile.is-shown .ks-gv-frame {
   border-color: var(--ks-accent);
-  box-shadow: 0 0 0 2px var(--ks-accent);
+  box-shadow: 0 0 0 1px var(--ks-accent);
 }
 .ks-grid-view:focus-visible .ks-gv-tile.is-shown .ks-gv-frame {
   box-shadow:
-    0 0 0 2px var(--ks-accent),
-    0 0 0 5px color-mix(in srgb, var(--ks-accent) 32%, transparent);
+    0 0 0 1px var(--ks-accent),
+    0 0 0 4px color-mix(in srgb, var(--ks-accent) 32%, transparent);
 }
 .ks-gv-tile.is-skipped .ks-thumb {
   opacity: 0.5;
@@ -74,7 +85,7 @@
   gap: 8px;
   height: 30px;
   color: var(--ks-muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .ks-gv-num {
   font-variant-numeric: tabular-nums;
@@ -93,17 +104,7 @@
   border-radius: 999px;
   background: var(--ks-selected);
   color: var(--ks-muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 14px;
-}
-
-/* ---- where a drag would land */
-.ks-gv-drop {
-  position: absolute;
-  z-index: 2;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--ks-accent);
-  pointer-events: none;
+  line-height: 16px;
 }

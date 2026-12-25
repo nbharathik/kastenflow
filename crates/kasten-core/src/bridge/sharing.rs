@@ -4,12 +4,17 @@
 //! this keeps the file's time fresh so an unchanged selection is not called out
 //! of date. Time is always given by the caller, so all of it is testable.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 use super::files::Mailbox;
 use super::selection::{Published, Snippet};
 use super::{REFRESH_MS, WATCH_MS};
 use crate::error::Result;
+
+/// The shortest `rest` when something is due.
+const LEAST_REST: Duration = Duration::from_millis(500);
 
 /// What a look at the clock came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +41,21 @@ struct State {
 #[derive(Default)]
 pub struct Sharing {
     state: Mutex<State>,
+    /// Something `rest` sleeps on changed.
+    changed: Condvar,
+}
+
+impl State {
+    /// Milliseconds from `now` until `tick` has something to do; none while
+    /// nothing is shared.
+    fn due(&self, now: u64) -> Option<u64> {
+        if self.until == 0 {
+            return None;
+        }
+        let renew = (self.written != 0).then_some(self.written + REFRESH_MS);
+        let next = renew.map_or(self.until, |at| at.min(self.until));
+        Some(next.saturating_sub(now))
+    }
 }
 
 impl Sharing {
@@ -49,6 +69,7 @@ impl Sharing {
         let mut state = self.held();
         let was = state.until > now;
         state.until = now + WATCH_MS;
+        self.changed.notify_all();
         !was
     }
 
@@ -74,6 +95,7 @@ impl Sharing {
         mailbox.write_selection(&published)?;
         state.snippets = published.snippets;
         state.written = now;
+        self.changed.notify_all();
         Ok(true)
     }
 
@@ -100,6 +122,30 @@ impl Sharing {
             }
         }
         Tick::Idle
+    }
+
+    /// Sleeps until `tick` has something to do: for good while nothing is
+    /// shared, until a client asks. Returns at once when `stopped` is set
+    /// (`wake` after setting it).
+    pub fn rest(&self, now: u64, stopped: &AtomicBool) {
+        let state = self.held();
+        if stopped.load(Ordering::SeqCst) {
+            return;
+        }
+        match state.due(now) {
+            // Never a spin, also when a write that is due keeps failing.
+            Some(ms) => {
+                let wait = Duration::from_millis(ms).max(LEAST_REST);
+                drop(self.changed.wait_timeout(state, wait));
+            }
+            None => drop(self.changed.wait(state)),
+        }
+    }
+
+    /// Ends a `rest`.
+    pub fn wake(&self) {
+        let _state = self.held();
+        self.changed.notify_all();
     }
 
     /// The app is closing: nothing is shared and the file goes.

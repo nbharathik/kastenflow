@@ -124,7 +124,7 @@ export const ENTRIES: SettingEntry[] = [
     ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. The + menu on a board sets it too.", "card sticky note create empty"],
   ]),
   ...make("ai", [
-    ["providers", "Providers", "Anthropic, any OpenAI-compatible server, or your ChatGPT plan, each with the model new chats start with. Keys are kept in your system keychain.", "anthropic claude openai gpt api key model vllm ollama local server base url add test remove", { jump: true }],
+    ["providers", "Providers", "What answers your chats: Anthropic, OpenAI, OpenRouter, a server on this computer such as Ollama, or your ChatGPT plan, each with the model new chats start with. Keys are kept in this computer's keychain.", "anthropic claude openai gpt openrouter api key model vllm ollama lm studio local server compatible address base url add ai service test remove", { jump: true }],
     [
       "chatgpt",
       "Use your ChatGPT plan",
@@ -263,6 +263,7 @@ export const ENTRIES: SettingEntry[] = [
   ...make("history", [
     ["synced", "Vault in a synced folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
     ["history", "History", "Saved changes are recorded in local Git history so you can restore earlier versions.", "git versions restore undo"],
+    ["oldText", "Search in old versions", "Search also finds text you removed from a page. Turning it off deletes its index on this computer, never your history.", "find removed deleted lost sentence history earlier"],
     ["check", "Check the vault", "Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.", "verify problems integrity repair"],
     ["health", "Vault health", "How the vault stands: saving and indexing, backup, second versions of a page, what is in no list, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts copies history damaged unreadable indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
   ]),

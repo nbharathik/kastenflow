@@ -30,11 +30,8 @@
 .ks-fs-row.is-backup {
   padding-left: 15px;
 }
-.ks-fs-row:hover {
-  background: var(--ks-hover);
-}
-.ks-fs-row.is-selected {
-  background: var(--ks-selected);
+.ks-fs-row:hover .ks-fs-frame {
+  border-color: var(--ks-muted);
 }
 /* Rows that make room for slides in the hand glide to where they go; at the moment they are put down they do not (the list says so). */
 .ks-fs-row,
@@ -59,13 +56,13 @@
   width: 20px;
   padding-top: 1px;
   color: var(--ks-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .ks-fs-row.is-shown .ks-fs-num {
-  color: var(--ks-muted);
+  color: var(--ks-ink);
 }
 .ks-fs-row.is-skipped .ks-fs-num {
   opacity: 0.6;
@@ -81,8 +78,12 @@
   width: var(--fs-w);
   height: var(--fs-h);
   border: 1px solid var(--ks-line-strong);
-  border-radius: 2px;
+  border-radius: var(--ks-radius);
   background: var(--ks-canvas);
+}
+/* The line is one pixel of the corner; the slide inside follows it, and is never cut by a frame of another size. */
+.ks-fs-frame > .ks-thumb {
+  border-radius: 3px;
 }
 /* Too far from the window to be drawn yet: a quiet box of the same size. */
 .ks-fs-frame.is-far {
@@ -93,19 +94,20 @@
   width: var(--fs-bw);
   height: var(--fs-bh);
 }
-/* The slide that is shown has the ink ring; the others picked with it, a lighter one. */
+/* The slide that is shown has a line of two pixels in the accent; the others picked with it, the same line quieter. */
 .ks-fs-row.is-selected:not(.is-shown) .ks-fs-frame {
-  border-color: color-mix(in srgb, var(--ks-ink) 45%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ks-ink) 45%, transparent);
+  border-color: color-mix(in srgb, var(--ks-accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ks-accent) 55%, transparent);
 }
 .ks-fs-row.is-shown .ks-fs-frame {
-  border-color: var(--ks-ink);
-  box-shadow: 0 0 0 1px var(--ks-ink);
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 1px var(--ks-accent);
 }
+/* The list has the keys: the line stands a little off the slide it is on. */
 .ks-fs-list:focus-visible .ks-fs-row.is-shown .ks-fs-frame {
   box-shadow:
-    0 0 0 1px var(--ks-ink),
-    0 0 0 3px color-mix(in srgb, var(--ks-ink) 25%, transparent);
+    0 0 0 1px var(--ks-accent),
+    0 0 0 4px color-mix(in srgb, var(--ks-accent) 28%, transparent);
 }
 
 /* A slide that is skipped when presenting is dimmed and carries an eye with a line through it. */
@@ -133,7 +135,7 @@
   left: 5px;
   top: 5px;
   border: 1px solid var(--ks-line-strong);
-  border-radius: 2px;
+  border-radius: var(--ks-radius);
   background: color-mix(in srgb, var(--ks-ink) 10%, var(--ks-panel));
 }
 /* The tag sits on the top edge, so it does not cover what is on the slide. */
@@ -146,9 +148,9 @@
   border-radius: 999px;
   background: var(--ks-muted);
   color: var(--ks-canvas);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
 }
 
 /* ---- a section */
@@ -178,7 +180,7 @@
   height: 24px;
   padding: 0 6px 0 2px;
   color: var(--ks-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   text-align: left;
 }
@@ -191,6 +193,12 @@
 .ks-fs-section.is-picked .ks-fs-name {
   background: var(--ks-soft);
   color: var(--ks-accent);
+}
+/* Slides in the hand would go into this folded section. */
+.ks-fs-section.is-into .ks-fs-name {
+  background: var(--ks-soft);
+  color: var(--ks-accent);
+  box-shadow: inset 0 0 0 1px var(--ks-accent);
 }
 .ks-fs-section-title {
   flex: 1;
@@ -214,33 +222,35 @@
   flex: 1;
   min-width: 0;
   height: 24px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
-/* ---- adding: "New slide" and a small arrow beside it that picks the layout */
+/* ---- adding: "New slide" as a quiet word under the last slide, in line with the slides, and a small arrow beside it for the layouts */
 .ks-fs-adder {
   display: flex;
-  gap: 4px;
-  margin: 2px 8px 16px;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 8px 16px 22px;
 }
 .ks-btn.ks-fs-add,
 .ks-btn.ks-fs-add-more {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 32px;
-  border: 1px dashed var(--ks-line-strong);
+  height: 28px;
   color: var(--ks-muted);
 }
 .ks-btn.ks-fs-add {
-  flex: 1;
+  gap: 4px;
   min-width: 0;
-  gap: 6px;
+  padding: 0 8px 0 6px;
+  white-space: nowrap;
 }
 .ks-btn.ks-fs-add-more {
   flex: none;
-  width: 28px;
+  justify-content: center;
+  width: 24px;
+  padding: 0;
 }
 .ks-btn.ks-fs-add:hover,
 .ks-btn.ks-fs-add-more:hover,
@@ -269,22 +279,22 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--ks-line);
   border-radius: 4px;
   background: var(--ks-canvas);
   color: var(--ks-ink);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .ks-fs-chip:hover {
   background: var(--ks-hover);
 }
 .ks-fs-chip[aria-pressed="true"] {
-  border-color: var(--ks-ink);
-  background: var(--ks-selected);
+  border-color: var(--ks-accent);
+  background: var(--ks-soft);
 }
 .ks-fs-chip.is-add {
   border-style: dashed;
@@ -298,7 +308,7 @@
   color: var(--ks-muted);
 }
 .ks-fs-chip-x {
-  height: 22px;
+  height: 24px;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -312,14 +322,14 @@
 }
 .ks-fs-chip-field {
   width: 96px;
-  height: 22px;
+  height: 24px;
   padding: 0 6px;
-  border: 1px solid var(--ks-ink);
+  border: 1px solid var(--ks-accent);
   border-radius: 4px;
   background: var(--ks-canvas);
   color: var(--ks-ink);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   outline: none;
 }
 

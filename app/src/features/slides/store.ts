@@ -11,6 +11,8 @@ interface DecksState {
   /** The slide templates kept in the vault (`templates/slides/`), by title: the person's own, beside the built-in ones. */
   templates: DeckInfo[];
   loaded: boolean;
+  /** Why the list could not be read, while there is none to show. */
+  failed: string | null;
   /** The Slides view's "New deck" form is open. */
   creating: boolean;
   /** The project the form starts with, when opened from one. */
@@ -26,6 +28,7 @@ export const useDecks = create<DecksState>((set) => ({
   list: [],
   templates: [],
   loaded: false,
+  failed: null,
   creating: false,
   draftProject: null,
   async load() {
@@ -35,9 +38,10 @@ export const useDecks = create<DecksState>((set) => ({
     try {
       // The templates come with the decks: one trigger (a deck file changed) keeps both lists right. A vault that keeps none says so with an empty list.
       const [list, templates] = await Promise.all([client.decks(), client.deckTemplates?.().catch(() => []) ?? []]);
-      if (mine === latest) set({ list, templates, loaded: true });
-    } catch {
-      // Keep what we had.
+      if (mine === latest) set({ list, templates, loaded: true, failed: null });
+    } catch (error) {
+      // Keep what we had; with nothing yet, the view says why.
+      if (mine === latest) set((s) => (s.loaded ? s : { failed: error instanceof Error ? error.message : String(error) }));
     }
   },
 }));

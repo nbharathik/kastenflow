@@ -86,7 +86,7 @@ fn a_refused_renewal_is_the_renewal_stage() {
     assert!(
         result
             .message
-            .starts_with("Renewing the ChatGPT sign-in failed"),
+            .starts_with("ChatGPT no longer accepts this sign-in."),
         "{}",
         result.message
     );
@@ -101,9 +101,14 @@ fn a_model_list_that_cannot_be_read_is_the_model_list_stage() {
     server.join().unwrap();
     assert_eq!(result.stage, Some(Stage::ModelList));
     assert!(
-        result.message.starts_with("Listing the models failed"),
+        result.message.starts_with("ChatGPT is busy."),
         "{}",
         result.message
+    );
+    let detail = result.detail.unwrap();
+    assert!(
+        detail.contains("503") && detail.contains("While listing the models"),
+        "{detail}"
     );
 }
 
@@ -120,7 +125,8 @@ fn a_request_the_route_refuses_is_the_request_stage() {
     server.join().unwrap();
     assert!(!result.ok);
     assert_eq!(result.stage, Some(Stage::Request));
-    assert!(result.message.contains("400"), "{}", result.message);
+    assert!(!result.message.contains("400"), "{}", result.message);
+    assert!(result.detail.unwrap().contains("400: Invalid request"));
 }
 
 #[test]
@@ -140,7 +146,7 @@ fn an_answer_that_keeps_breaking_is_the_stream_stage_after_four_tries() {
     assert!(
         result
             .message
-            .contains("closed before the answer was complete"),
+            .contains("lost before the answer was complete"),
         "{}",
         result.message
     );

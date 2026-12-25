@@ -6,11 +6,13 @@
 //! Where each entry comes from:
 //! - Claude models: Anthropic's documentation of thinking and sampling. The
 //!   newest families think by themselves and refuse a thinking budget and any
-//!   temperature, so they take only a longest answer (the Claude 5 ones also
-//!   start at an effort, see `claude_effort`); the 4.6 and 4.5 families take a
-//!   budget. No Claude model takes a temperature on the API version in use.
+//!   temperature, so they take a longest answer and an effort (the Claude 5
+//!   ones start at one, see `claude_effort`; 4.7 and 4.8 think only when one is
+//!   chosen); the 4.6 and 4.5 families take a budget. No Claude model takes a temperature on the API version in use.
 //! - OpenAI's own API: reasoning models (the o-series and gpt-5) take a
-//!   reasoning effort and no temperature; the others a temperature.
+//!   reasoning effort and no temperature; the others a temperature. Which
+//!   efforts differs by model: a model whose own list is not confirmed is
+//!   offered low, medium and high, which each of them takes.
 //! - Any other OpenAI-compatible server: a temperature and a longest answer.
 //! - The ChatGPT plan: never a temperature and never a longest answer (the
 //!   route refuses both). A reasoning effort is offered for the reasoning
@@ -70,6 +72,15 @@ pub struct Rule {
 }
 
 const THREE: &[Effort] = &[Effort::Low, Effort::Medium, Effort::High];
+const FROM_MEDIUM: &[Effort] = &[Effort::Medium, Effort::High, Effort::Xhigh];
+const TO_XHIGH: &[Effort] = &[Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh];
+const TO_MAX: &[Effort] = &[
+    Effort::Low,
+    Effort::Medium,
+    Effort::High,
+    Effort::Xhigh,
+    Effort::Max,
+];
 const FOUR: &[Effort] = &[Effort::Minimal, Effort::Low, Effort::Medium, Effort::High];
 /// A budget needs `max_tokens` above it, which the request makes room for.
 const THINKS: Option<Budget> = Some(Budget {
@@ -102,6 +113,7 @@ const fn claude_adaptive(prefix: &'static str, family: &'static str) -> Rule {
     Rule {
         prefix,
         family,
+        efforts: TO_MAX,
         max_output: up_to(128_000),
         ..NOTHING
     }
@@ -129,11 +141,16 @@ pub const RULES: &[Rule] = &[
     Rule { applies: Applies::OpenAiOfficial, prefix: "o1-mini", family: "o1-mini", max_output: up_to(65_536), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "o1-preview", family: "o1-preview", max_output: up_to(32_768), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5-chat", family: "gpt-5-chat", verified: false, temperature: UP_TO_ONE, max_output: up_to(16_384), ..NOTHING },
-    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-6", family: "gpt-6", verified: false, efforts: FOUR, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-6.3-astra", family: "gpt-6", efforts: TO_MAX, max_output: up_to(128_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-6", family: "gpt-6", verified: false, efforts: THREE, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5.5", family: "gpt-5", efforts: TO_XHIGH, max_output: up_to(128_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5.4-pro", family: "gpt-5", efforts: FROM_MEDIUM, max_output: up_to(128_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5.1", family: "gpt-5", efforts: THREE, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5.", family: "gpt-5", verified: false, efforts: THREE, max_output: up_to(100_000), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-5", family: "gpt-5", efforts: FOUR, max_output: up_to(100_000), ..NOTHING },
-    Rule { applies: Applies::OpenAiOfficial, prefix: "o4", family: "o-series", efforts: FOUR, max_output: up_to(100_000), ..NOTHING },
-    Rule { applies: Applies::OpenAiOfficial, prefix: "o3", family: "o-series", efforts: FOUR, max_output: up_to(100_000), ..NOTHING },
-    Rule { applies: Applies::OpenAiOfficial, prefix: "o1", family: "o-series", efforts: FOUR, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "o4", family: "o-series", efforts: THREE, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "o3", family: "o-series", efforts: THREE, max_output: up_to(100_000), ..NOTHING },
+    Rule { applies: Applies::OpenAiOfficial, prefix: "o1", family: "o-series", efforts: THREE, max_output: up_to(100_000), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-4.1", family: "gpt-4.1", temperature: UP_TO_TWO, max_output: up_to(32_768), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-4o", family: "gpt-4o", temperature: UP_TO_TWO, max_output: up_to(16_384), ..NOTHING },
     Rule { applies: Applies::OpenAiOfficial, prefix: "gpt-4-turbo", family: "gpt-4-turbo", temperature: UP_TO_TWO, max_output: up_to(4_096), ..NOTHING },
@@ -144,8 +161,10 @@ pub const RULES: &[Rule] = &[
     // Claude models that think by themselves.
     claude_5("claude-fable-5", "claude-fable-5", "high"),
     claude_5("claude-mythos-5", "claude-mythos-5", "high"),
+    claude_5("claude-opus-5-6", "claude-opus-5", "medium"),
     claude_5("claude-opus-5-5", "claude-opus-5", "medium"),
     claude_5("claude-opus-5", "claude-opus-5", "high"),
+    claude_5("claude-sonnet-5-6", "claude-sonnet-5", "medium"),
     claude_5("claude-sonnet-5", "claude-sonnet-5", "high"),
     claude_5("claude-haiku-5", "claude-haiku-5", "medium"),
     claude_adaptive("claude-opus-4-8", "claude-opus-4.8"),
@@ -176,6 +195,9 @@ pub fn lookup(route: Route, model: &str) -> ModelCapabilities {
         vision,
         vision_known,
         context_window: super::window::context_window(route, family),
+        window_known: super::window::known(route, family),
+        context_range: super::local::context_range(route, None),
+        tools: None,
         version: CAPABILITIES_VERSION,
         route,
         model: model.to_owned(),
