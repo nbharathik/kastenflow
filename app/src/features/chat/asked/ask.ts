@@ -2,6 +2,8 @@
 // context, the question in plain words the person can read, and the way back
 // to the text is remembered for the answer (asked.ts).
 
+import { TextSelection } from "@milkdown/kit/prose/state";
+
 import { openChat } from "../frame";
 import type { LiveEditor } from "../../pages/editor/ai/live";
 import { pageText } from "../../pages/editor/ai/place";
@@ -92,6 +94,9 @@ export async function askSelection(editor: LiveEditor, ask: Ask): Promise<boolea
     if (skill) chat.addChip(id, noteChip(skill));
   }
   openChat();
+  // The chip says what was asked about; the page's toolbar for selected text goes, so that the page can be read.
+  const { state } = editor.view;
+  editor.view.dispatch(state.tr.setSelection(TextSelection.near(state.selection.$to, -1)));
   const words = wordsOf(ask);
   if (!words) return false;
   if (useChat.getState().providers === null) await useChat.getState().loadProviders();

@@ -50,7 +50,7 @@ export function ChatHead({ thread, frame }: { thread: Thread; frame?: ChatFrameA
         {/* A chat with a name of its own, or its first question, starts from that; a new one from nothing. */}
         <div className="kasten-chat-name-box">{renaming ? <NameField name={thread.title ?? (isEmptyThread(thread) ? "" : title)} onDone={named} /> : frame ? name : <h1>{name}</h1>}</div>
         {frame && <HeadButton icon="compose" label="New chat" disabled={isEmptyThread(thread)} onClick={newChat} />}
-        <ChatOptions thread={thread} onRename={() => setRenaming(true)} />
+        <ChatOptions thread={thread} moves={frame?.moves} onRename={() => setRenaming(true)} />
         {frame?.side && <HeadButton icon="panel" label="Open at the side" onClick={frame.side} />}
         {frame?.popup && <HeadButton icon="glance" label="Open as a pop-up" onClick={frame.popup} />}
         {frame && <HeadButton icon="expand" label="Open in the Chat view" onClick={frame.full} />}

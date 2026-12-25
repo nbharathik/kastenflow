@@ -10,6 +10,7 @@ import { saveChat } from "../actions";
 import { isAgentProvider } from "../agents/names";
 import { bindingOf, bindingTitle } from "../binding/target";
 import { deleteChat } from "../delete-chat";
+import type { ChatFrameActions } from "../frame";
 import { useActiveTarget, type ActiveTarget } from "../open-pages";
 import { usePins } from "../pins";
 import { useChat } from "../store";
@@ -21,7 +22,7 @@ const NOUN: Record<ActiveTarget["kind"], string> = { page: "page", deck: "deck",
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
-export function ChatOptions({ thread, onRename }: { thread: Thread; onRename: () => void }) {
+export function ChatOptions({ thread, moves, onRename }: { thread: Thread; moves?: ChatFrameActions["moves"]; onRename: () => void }) {
   const links = useChatLinks();
   const pinned = usePins((s) => s.ids.includes(thread.id));
   const notes = useWorkspace((s) => s.notes);
@@ -46,6 +47,7 @@ export function ChatOptions({ thread, onRename }: { thread: Thread; onRename: ()
     if (!thread.undone && !thread.streaming) items.push({ label: "Undo this chat's changes", icon: icon("undo"), onSelect: () => useSessionUi.getState().askUndo(thread.id) });
     items.push({ label: "See in History", icon: icon("history"), onSelect: () => links.showSession(session) });
   }
+  if (moves) items.push("divider", ...moves.map(({ label, run }) => ({ label, onSelect: run })));
   if (!empty) items.push("divider", { label: "Delete", icon: icon("trash"), danger: true, onSelect: () => void deleteChat(thread.id) });
   return (
     <Menu label="Chat options" buttonClass="kasten-chat-icon-button" items={items}>
