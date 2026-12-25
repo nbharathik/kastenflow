@@ -62,6 +62,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
     );
   // A name is settled once: Enter, Escape and the box going away (which may blur it) must not each act on it.
   const settled = useRef(true);
+  const main = useRef<HTMLButtonElement>(null);
   const startNaming = () => {
     settled.current = false;
     setNaming(info.title);
@@ -96,6 +97,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
       className="sh-card group relative rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
       <button
+        ref={main}
         type="button"
         data-deck-card=""
         tabIndex={tab}
@@ -126,8 +128,12 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
           onChange={(e) => setNaming(e.target.value)}
           onBlur={rename}
           onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== "Escape") return;
+            // The key is used up here: on the card it would open the deck.
+            e.preventDefault();
             if (e.key === "Enter") rename();
-            else if (e.key === "Escape") cancel();
+            else cancel();
+            main.current?.focus();
           }}
           className="sh-name h-8 rounded-md border border-line bg-canvas px-2 text-14 font-semibold outline-none focus:border-accent"
         />
