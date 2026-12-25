@@ -177,7 +177,7 @@ export class BoardHistory {
     if (entry.window) {
       const came = await entry.window[from]();
       // Taken back by its notice already: the step before it is meant.
-      if (came === "gone") return this.step(from, to);
+      if (came === "gone") return this.step(from, to, refused);
       if (came === "failed") return this.putBack(from, entry), NOTHING;
       this.keep(this.stacks[to], { ...entry, n: ++this.pushed });
       this.changed();
