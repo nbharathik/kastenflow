@@ -34,7 +34,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use crate::error::Result;
 use crate::sqlite_file::{self, Trouble};
 
-pub use filters::{DateRange, Filters, parse_query};
+pub use filters::{DateRange, Filters, filters_in, parse_query};
 pub use graph::LinkRow;
 pub use journals::{ProjectJournalEntry, ProjectJournalPage, ProjectJournalRef};
 pub(crate) use marks::MarksRow;

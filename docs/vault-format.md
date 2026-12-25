@@ -110,7 +110,8 @@ My notes/
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
-  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer; a line of your own keeps
+                                 a page out of history and the backup, unless history has it already, and Health names it
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -681,6 +682,27 @@ skipped:
 
 An entry is dropped when its file is gone or smaller than the limit. Keys it does not know are kept.
 
+## Favourites, pins and tab sets
+
+`.kasten/desk.json` keeps how you arranged the vault for yourself, so that it is the same on each of your computers:
+
+```json
+{
+  "favourites": ["library/ideas.md"],
+  "format": "kasten-desk",
+  "formatVersion": 1,
+  "pinnedPages": [],
+  "pinnedProjects": ["thesis"],
+  "projectOrder": ["thesis", "garden"],
+  "tabSets": []
+}
+```
+
+- It is written a moment after a click and goes into history with your typing, never as a step of its own. Undo and restoring the vault to an earlier time leave it as it is.
+- When two computers changed it, it is joined entry by entry: what either added is there, what either took out is gone, and a tab set both saved differently under one name is there twice.
+- What is open, and how large the window's parts are, stays on the computer.
+- Keys a version does not know are kept. A file that cannot be read is never written over. Agents do not change it.
+
 ## Published pages
 
 `.kasten/published.json` remembers what you put on the web: which repository and address the pages go to, and what is there now. It is kept in history with the notes, and only you change it, never an agent:
@@ -723,6 +745,7 @@ A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.h
 - `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
 - `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
+- **Marked on two computers**: highlights and comments, in PDFs and in pages, are joined one by one by `id`. The new ones of both are there, and one that was removed stays removed unless the other computer changed it meanwhile. A passage with a `group` stays or goes as one. A comment both reworded has both wordings, one below the other.
 - The page and its companion files are one thing: renaming, moving, nesting, converting, duplicating (the companion file is copied), trashing (with sub-pages) and restoring a page do the same to them in the same change, so Undo carries them too. `verify` reports a companion file whose page is gone, or one that cannot be read.
 
 ## The bibliography
