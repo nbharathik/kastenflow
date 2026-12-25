@@ -19,7 +19,7 @@ pub struct SearchArgs {
     /// Only this type: card, page, journal, project, chat, board, diagram or slide.
     #[serde(rename = "type", alias = "kind")]
     pub note_type: Option<String>,
-    /// Only notes changed on or after this day, YYYY-MM-DD.
+    /// Only notes changed after this day, YYYY-MM-DD.
     pub after: Option<String>,
     /// Only notes changed before this day, YYYY-MM-DD.
     pub before: Option<String>,

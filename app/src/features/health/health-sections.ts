@@ -235,8 +235,7 @@ function automations({ health, now }: HealthInput): Section[] {
 /** The file named by a link that points to no file, or the note it points to no note. */
 const MISSING_NOTE = /^\[\[(.+?)\]\] points to no note$/;
 
-function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[]): Issue {
-  const id = `${problem.kind}:${problem.path ?? ""}:${index}`;
+function problemIssue(problem: Problem, id: string, notes: readonly NoteMeta[]): Issue {
   const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history", row: "history.check" } }) };
   if (problem.kind === "unresolved-link" && problem.path) {
     const title = MISSING_NOTE.exec(problem.detail)?.[1]?.split("#")[0]?.trim();
@@ -249,6 +248,17 @@ function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[
   return base;
 }
 
+/** Every problem as an issue, named by what it is and not by its place, so that a row stays the same one when another is put right. */
+function problemIssues(problems: readonly Problem[], notes: readonly NoteMeta[]): Issue[] {
+  const seen = new Map<string, number>();
+  return problems.map((problem) => {
+    const what = `${problem.kind}:${problem.path ?? ""}:${problem.detail}`;
+    const before = seen.get(what) ?? 0;
+    seen.set(what, before + 1);
+    return problemIssue(problem, before > 0 ? `${what}:${before}` : what, notes);
+  });
+}
+
 function references({ health, report, notes, now }: HealthInput): Section {
   if (report) {
     const n = report.problems.length;
@@ -257,7 +267,7 @@ function references({ health, report, notes, now }: HealthInput): Section {
       title: "References and files",
       level: n > 0 ? "warn" : "ok",
       summary: n > 0 ? `${plural(n, "problem", "problems")} in ${plural(report.notes, "note", "notes")}.` : `All ${plural(report.notes, "note", "notes")} look fine.`,
-      issues: report.problems.map((problem, i) => problemIssue(problem, i, notes)),
+      issues: problemIssues(report.problems, notes),
     };
   }
   const last = health.lastCheck;

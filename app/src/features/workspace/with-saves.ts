@@ -172,7 +172,7 @@ export function withSaves(client: VaultClient): VaultClient {
       try {
         const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
         if (first) notesOf(answer).forEach(takeIn);
-        tellOtherWindows(pathsOf(args, answer));
+        tellOtherWindows(pathsOf(args, answer), MOVED.has(name) ? movesOf(args[0] as string, answer) : undefined);
         return answer;
       } finally {
         written();
