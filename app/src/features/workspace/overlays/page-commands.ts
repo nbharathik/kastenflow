@@ -13,7 +13,7 @@ import { homeItem, templateItems } from "../../projects/home-menu";
 import { movePageToTrash } from "../../projects/trash/request";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
-import { highlightSelection } from "../../annotations/highlight-registry";
+import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
@@ -319,6 +319,15 @@ export const PAGE_COMMANDS: Command[] = [
     needs: "page",
     run: () => {
       if (openNote()) void highlightSelection();
+    },
+  },
+  {
+    id: "open-highlight",
+    label: "Open the highlight at the caret",
+    words: "mark web clip comment colour color card link remove",
+    needs: "page",
+    run: () => {
+      if (openNote()) openHighlightHere();
     },
   },
 ];

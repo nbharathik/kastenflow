@@ -120,8 +120,8 @@ export interface SourceOps {
   restoreSource(trashed: string): Promise<string>;
   /** Gathers a PDF's highlights on a page of notes under its chapters, or adds the ones it does not have yet. `date` is the local day. */
   sourceNotes(source: string, chapters: SourceChapter[], date: string): Promise<SourceNotes>;
-  /** Fetches the PDF at a web address into sources/. */
-  fetchSource(url: string): Promise<FetchedSource>;
+  /** Fetches the PDF at a web address into sources/. `title` names it when neither the site nor the address does. */
+  fetchSource(url: string, title?: string): Promise<FetchedSource>;
   /** The highlight's card, made on first asking in the Inbox. `date` is the local day. */
   highlightCard(source: string, id: string, date: string): Promise<NoteFile>;
 }

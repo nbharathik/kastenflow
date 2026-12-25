@@ -1,0 +1,120 @@
+/* A highlight's row: as tall as its quote (up to six lines), or of one
+   height in a long list. */
+@layer components {
+  .ui-row.kasten-hls-row {
+    height: auto;
+    min-height: var(--row-list);
+    align-items: stretch;
+
+    & .ui-row-pick {
+      height: 41px;
+    }
+
+    & .ui-row-main {
+      height: auto;
+      gap: 4px;
+      padding: 10px 0;
+    }
+
+    & .ui-row-line {
+      align-items: flex-start;
+    }
+
+    & .ui-row-title {
+      font-weight: 400;
+      text-overflow: clip;
+      white-space: normal;
+    }
+
+    & .ui-row-facts,
+    & .ui-row-fact,
+    & .ui-row-facts::before {
+      height: 23px;
+    }
+
+    & .ui-row-detail {
+      display: -webkit-box;
+      max-width: 72ch;
+      line-height: 1.5;
+      white-space: pre-line;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 4;
+    }
+
+    & .ui-row-actions {
+      height: 43px;
+    }
+
+    &.is-tight {
+      height: 84px;
+
+      & .ui-row-main {
+        justify-content: center;
+        padding: 0;
+      }
+
+      & .kasten-hls-quote {
+        -webkit-line-clamp: 2;
+      }
+
+      & .ui-row-detail {
+        white-space: normal;
+        -webkit-line-clamp: 1;
+      }
+    }
+  }
+
+  .kasten-hls-quote {
+    display: -webkit-box;
+    max-width: 72ch;
+    overflow: hidden;
+    font-size: var(--text-15);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    quotes: none;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+  }
+
+  .ui-row.kasten-hls-row > .ui-row-mark {
+    min-width: 3px;
+    padding: 12px 0;
+    place-items: stretch;
+  }
+
+  .kasten-hls-ink {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--swatch-yellow);
+
+    &.is-green {
+      background: var(--swatch-green);
+    }
+
+    &.is-blue {
+      background: var(--swatch-blue);
+    }
+
+    &.is-pink {
+      background: var(--swatch-pink);
+    }
+
+    &.is-purple {
+      background: var(--swatch-purple);
+    }
+  }
+
+  .kasten-hls-card {
+    display: inline-flex;
+    height: 20px;
+    align-items: center;
+    padding: 0 4px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+
+    &:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+  }
+}

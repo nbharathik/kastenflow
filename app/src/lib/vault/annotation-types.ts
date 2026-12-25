@@ -70,6 +70,8 @@ export interface TextHighlight {
 /** A page kept from the web with the highlights made on it. */
 export interface PageHighlights {
   path: string;
+  /** The page's id, for links to it; none where the page has none. */
+  id?: string | null;
   title: string;
   /** The address it was kept from. */
   url: string | null;

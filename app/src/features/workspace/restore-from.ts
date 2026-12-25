@@ -8,6 +8,7 @@ export function restoreFrom(client: VaultClient, trashed: string): Promise<unkno
   if (trashed.endsWith(".deck")) return client.restoreDeck(trashed);
   if (trashed.endsWith(".animation.svg")) return client.restoreAnimation(trashed);
   if (trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")) return client.restoreDiagram(trashed);
+  if (/^\.trash\/[^/]+\/sources\/.+\.pdf$/i.test(trashed)) return client.restoreSource(trashed);
   // Only a saved collection (`views/*.yaml`) is trashed as a YAML file.
   if (trashed.endsWith(".yaml")) return client.restoreCollection(trashed);
   return client.restore(trashed);

@@ -66,7 +66,7 @@ export function checkColor(color: string): void {
 export const cardTitle = (text: string) => shortened(text.replace(/[[\]|#]/g, " ")) || "Highlight";
 
 /** The quote on one line, escaped so it stays plain text in a blockquote. */
-function quoted(text: string): string {
+export function quoted(text: string): string {
   const line = oneLine(text).replaceAll("[[", "\\[[");
   return /^([#>\-+*=]|\d{1,9}[.)])/.test(line) ? `\\${line}` : line;
 }

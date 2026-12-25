@@ -14,6 +14,7 @@ import { $prose } from "@milkdown/kit/utils";
 import type { TextAnchor } from "../../lib/vault/annotation-types";
 import { placeHighlight } from "./anchor";
 import { editorText, positionsOf } from "./doc-text";
+import { markEvents } from "./mark-events";
 
 /** A highlight to paint. */
 export interface Painted {
@@ -42,9 +43,16 @@ function decorate(doc: Node, list: readonly Painted[]): DecorationSet {
     const at = range && positionsOf(text, range);
     if (!at) continue;
     const color = COLORS.includes(h.color) ? h.color : "yellow";
-    decorations.push(Decoration.inline(at.from, at.to, { class: `kasten-text-hl is-${color}${h.current ? " is-current" : ""}`, "data-highlight": h.id }, { inclusiveStart: false, inclusiveEnd: false }));
+    decorations.push(Decoration.inline(at.from, at.to, { class: `kasten-text-hl is-${color}${h.current ? " is-current" : ""}`, "data-highlight": h.id }, { inclusiveStart: false, inclusiveEnd: false, id: h.id }));
   }
   return DecorationSet.create(doc, decorations);
+}
+
+/** The highlight the caret is in or at the end of; of several, the one made last. */
+export function markAt(view: EditorView): string | null {
+  const { head } = view.state.selection;
+  const found = key.getState(view.state)?.decorations.find(head, head).at(-1);
+  return (found?.spec as { id?: string } | undefined)?.id ?? null;
 }
 
 export const annotationPaint = $prose(
@@ -64,6 +72,8 @@ export const annotationPaint = $prose(
       },
       props: {
         decorations: (state) => key.getState(state)?.decorations,
+        // The colour keys, a click on a highlight, Alt+Enter in one, and Ctrl+Z after one.
+        handleDOMEvents: markEvents(markAt),
       },
     }),
 );

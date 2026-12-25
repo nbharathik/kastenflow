@@ -72,6 +72,7 @@ import { slashMenu } from "./menus/slash";
 import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
+import { webPictures } from "./web-picture/view";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 export interface KastenCrepeOptions {
@@ -186,7 +187,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(findPlugin)
     .use(citePlugin)
     .use(aiPlugin)
-    .use(imageBlock)
+    .use([imageBlock, webPictures].flat())
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)
