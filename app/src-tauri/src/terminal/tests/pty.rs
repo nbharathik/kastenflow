@@ -126,11 +126,11 @@ fn a_flood_arrives_whole_and_in_order_while_the_page_lags_behind() {
     };
     assert_eq!(code, Some(0));
     assert!((BEHIND..BEHIND + 4 * PIECE).contains(&most), "{most}");
-    assert_eq!(seen.text.len(), 12_000_000);
     let lines = seen.said();
     for (n, line) in lines.lines().enumerate() {
         assert_eq!(line, format!("{n:010}"));
     }
+    assert_eq!(seen.text.len(), 12_000_000);
 }
 
 #[test]

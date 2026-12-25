@@ -170,6 +170,12 @@ mod tests {
         let command = reveal(file, true);
         let args: Vec<_> = command.get_args().collect();
         // Never through a shell: the path is its own argument, as it is.
+        #[cfg(windows)]
+        assert_eq!(
+            args,
+            [marked("/vault/library/a page; rm -rf ~.md").as_str()]
+        );
+        #[cfg(not(windows))]
         assert!(
             args.iter()
                 .any(|a| Path::new(a) == file || Path::new(a) == file.parent().unwrap()),
