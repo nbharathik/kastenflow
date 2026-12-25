@@ -12,6 +12,7 @@ import { KitSection } from "./KitSection";
 import { BarsSection } from "./BarsSection";
 import { ListSection } from "./ListSection";
 import { MenusSection } from "./MenusSection";
+import { SideSection } from "./SideSection";
 import { TokensSection } from "./TokensSection";
 import { accentsIn, customProperties, liveStyleText } from "./read-tokens";
 
@@ -70,6 +71,7 @@ export function DesignPage() {
         <ListSection />
         <BarsSection />
         <KitSection />
+        <SideSection />
         <MenusSection />
         <IconsSection />
         <FieldsSection />
