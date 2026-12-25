@@ -67,7 +67,7 @@ const LEFT_OUT: &[(&str, &str)] = &[
     ),
     (
         "grow_part",
-        "a step of update_elements, on a part that is on the slide",
+        "the + and - at a part in the editor; an assistant changes the part's texts",
     ),
     (
         "rearrange_slide",
