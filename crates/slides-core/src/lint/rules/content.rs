@@ -280,7 +280,7 @@ pub fn pptx_unsafe(scene: &Scene, sink: &mut Sink) {
                     (
                         "raw",
                         format!(
-                            "{} has no picture and nothing to write back, so it is left out of the PowerPoint file.",
+                            "{} has no picture and nothing to write back, so the PowerPoint file gets a box with its name.",
                             sentence(&describe_top())
                         ),
                         "Replace it with elements the format has, or give it a preview picture.",

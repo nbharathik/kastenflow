@@ -179,6 +179,16 @@ describe("a chip", () => {
     await waitFor(() => expect(card()).toBeNull());
   });
 
+  it("puts the card away for who types, also with the pointer resting on the chip", async () => {
+    openNote(crepe, "Before [@devlin2019bert] after.\n");
+    await waitFor(() => expect(chips()).toHaveLength(1));
+    await hover();
+    const view = crepe.editor.ctx.get(editorViewCtx);
+    view.focus();
+    view.dispatch(view.state.tr.insertText("x", 1));
+    expect(card()).toBeNull();
+  });
+
   it("copies the citation, or opens the reference, from its card", async () => {
     const write = vi.fn((_text: string) => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });

@@ -1,7 +1,8 @@
-// A quiet line in the page of a project with nothing in it yet: what it could
-// start from. Writing in the page, or making anything in the project, takes the
-// line away; a setup chosen here is one change that Undo takes back. All of
-// them, with what each would make, are behind "More setups…".
+// A quiet line in the page of a project with nothing in it yet: that it is ready
+// as it is, and what it could start with. Writing in the page, making anything in
+// the project, or its cross takes the line away; a setup chosen here is one change
+// that Undo takes back. All of them, with what each would make, are behind "More
+// setups…", and the layouts of the page behind "Page layout…".
 
 import "./new-project.css";
 
@@ -10,10 +11,12 @@ import { useEffect, useState } from "react";
 import { lazyNow } from "../../../lib/lazy-now";
 import type { SetupInfo } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
+import { IconButton } from "../../../ui/Button";
 import { focusPageSoon } from "../../../shell/sidebar/focus-page";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
+import { openLayoutPicker } from "../layouts/request";
 import { addSetup } from "./create-project";
 
 const SetupDialog = lazyNow(() => import("./SetupDialog").then((m) => m.SetupDialog));
@@ -21,18 +24,18 @@ const SetupDialog = lazyNow(() => import("./SetupDialog").then((m) => m.SetupDia
 /** Saved setups named in the line; the rest are in the dialog. */
 const MOST_SAVED = 3;
 
-export function NewProjectStart({ project }: { project: Pick<NoteMeta, "path" | "title" | "project" | "kind"> }) {
+export function NewProjectStart({ project }: { project: NoteMeta }) {
   const folder = project.project;
   const client = useWorkspace((s) => s.client);
   const bare = useWorkspace((s) => {
     const page = noteAt(s.notes, project.path);
     return folder !== null && page !== undefined && page.words === 0 && !page.locked && !s.notes.some((n) => n.project === folder && n.path !== project.path);
   });
-  const [blank, setBlank] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
   const [setups, setSetups] = useState<SetupInfo[]>([]);
-  const wanted = bare && !blank;
+  const wanted = bare && !hidden;
 
   useEffect(() => {
     // The dialog can rename and delete them: read again once it closes.
@@ -67,25 +70,26 @@ export function NewProjectStart({ project }: { project: Pick<NoteMeta, "path" | 
     <>
       {wanted && setups.length > 0 && (
         <div role="group" aria-label="Start from" className="kasten-start">
-          <span className="kasten-start-word">Start from</span>
-          <button
-            type="button"
-            className="kasten-start-choice"
-            title="Leave the page empty"
-            disabled={busy}
-            onClick={() => {
-              setBlank(true);
-              focusPageSoon(project.title);
-            }}
-          >
-            Blank
-          </button>
+          <p className="kasten-start-word">Your project is ready: just start writing. Or begin with ready-made pages, if you like.</p>
           {setups.filter((s) => !s.saved).map(choice)}
-          {own.length > 0 && <span className="kasten-start-word">Your setups</span>}
+          {own.length > 0 && <span className="kasten-start-own">Your setups</span>}
           {own.slice(0, MOST_SAVED).map(choice)}
           <button type="button" className="kasten-start-choice" title="See what each one makes" disabled={busy} onClick={() => setMore(true)}>
             More setups…
           </button>
+          <button type="button" className="kasten-start-choice" title="Put a board, a timeline or the sub-pages beside your text" disabled={busy} onClick={() => void openLayoutPicker(project)}>
+            Page layout…
+          </button>
+          <IconButton
+            icon="close"
+            size="sm"
+            label="Hide these suggestions"
+            disabled={busy}
+            onClick={() => {
+              setHidden(true);
+              focusPageSoon(project.title);
+            }}
+          />
         </div>
       )}
       {more && (

@@ -32,6 +32,15 @@ describe("the link at the cursor", () => {
     expect(open).toHaveBeenLastCalledWith("library/packing.md", "right");
   });
 
+  it("opens with Enter once the arrows have picked it, and the line stays whole", () => {
+    editor.ctx.set(linkProviderCtx.key, links);
+    editor.open("See [[Packing]] now\n");
+    editor.view.dispatch(editor.view.state.tr.setSelection(NodeSelection.create(editor.doc, 5)));
+    editor.press("Enter");
+    expect(open).toHaveBeenLastCalledWith("library/packing.md", "here");
+    expect(editor.save()).toBe("See [[Packing]] now\n");
+  });
+
   it("is the web link the cursor is in, followed as a click with Ctrl on it", () => {
     editor.open("See [the site](https://example.com/a) now\n");
     const clicked: [string | null, boolean][] = [];

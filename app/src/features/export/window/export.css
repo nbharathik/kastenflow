@@ -1,0 +1,288 @@
+/* The export window: the preview on the left, the choices on the right; one above the other in a narrow window. */
+
+.kasten-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
+  width: min(100%, 880px);
+  height: min(100%, 660px);
+  font-size: var(--text-13);
+
+  & fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    &:disabled {
+      opacity: 0.55;
+    }
+  }
+}
+
+.kasten-export-preview {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-well);
+
+  & > .ui-state {
+    align-self: center;
+  }
+}
+
+.kasten-export-scroll {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  scrollbar-gutter: stable both-edges;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+}
+
+.kasten-export-sheets {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  box-shadow: var(--shadow-card);
+
+  & iframe {
+    position: absolute;
+    inset: 0 auto auto 0;
+    border: 0;
+    transform-origin: 0 0;
+    /* A link in the page goes nowhere from here, and the wheel scrolls the pane. */
+    pointer-events: none;
+    visibility: hidden;
+
+    &[data-ready] {
+      visibility: visible;
+    }
+  }
+}
+
+.kasten-export-text {
+  margin: 0;
+  padding: 20px;
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.kasten-export-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.kasten-export-contents {
+  overflow: auto;
+  min-width: 0;
+  padding: 20px 24px;
+  background: var(--color-panel);
+
+  & h3 {
+    margin: 16px 0 4px;
+    font-weight: 600;
+  }
+
+  & p {
+    margin: 0 0 10px;
+  }
+
+  & ul {
+    margin: 0 0 10px;
+    padding-left: 18px;
+    color: var(--color-muted);
+    list-style: disc;
+  }
+}
+
+.kasten-export-side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--color-line);
+
+  & > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 12px 6px 18px;
+
+    & h2 {
+      flex: 1;
+      overflow: hidden;
+      min-width: 0;
+      font-size: var(--text-15);
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  & > footer {
+    display: grid;
+    gap: 8px;
+    padding: 12px 18px 16px;
+    border-top: 1px solid var(--color-line);
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+.kasten-export-choices {
+  display: flex;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 18px 16px;
+}
+
+.kasten-export-legend {
+  display: block;
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+
+.kasten-export-option,
+.kasten-export-tick {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--radius-md);
+
+  & input {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+
+  & small {
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    text-align: right;
+  }
+}
+
+.kasten-export-details {
+  display: grid;
+  gap: 4px;
+}
+
+.kasten-export-line {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kasten-export-missed {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+
+  & ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 20px;
+    list-style: disc;
+  }
+}
+
+.kasten-export-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.kasten-export-other {
+  flex: 1;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.kasten-export-going {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  & > div {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 6px;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  & progress {
+    width: 100%;
+    height: 4px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-hover);
+    overflow: hidden;
+    appearance: none;
+
+    &::-webkit-progress-bar {
+      background: var(--color-hover);
+    }
+
+    &::-webkit-progress-value {
+      background: var(--color-accent);
+    }
+  }
+}
+
+/* Narrower than the two need side by side: the preview above, the choices below. */
+@media (width < 720px) {
+  .kasten-export {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    height: 100%;
+  }
+
+  .kasten-export-side {
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+}

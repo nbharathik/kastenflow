@@ -97,6 +97,22 @@ describe("the list", () => {
     bare.view.unmount();
   });
 
+  it("moves an unused image to the host's trash, or all of them, and offers it for no other", async () => {
+    const asked: string[][] = [];
+    const trashImages = async (paths: string[]) => void asked.push(paths);
+    await mountGallery({ images: [wide, chart, photo], usage: { "assets/attention.png": { notes: [{ path: "n.md", title: "N" }], boards: [], decks: [] } }, setup: (host) => Object.assign(host, { trashImages }) });
+    fireEvent.click(option(ATTENTION));
+    expect(screen.queryByRole("button", { name: "Move to Trash" })).toBeNull();
+    fireEvent.click(option("chart.svg"));
+    fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+    await settle();
+    expect(screen.queryByRole("button", { name: /^Move all/ })).toBeNull();
+    filter("Unused");
+    fireEvent.click(screen.getByRole("button", { name: "Move all 2 to Trash" }));
+    await settle();
+    expect(asked).toEqual([["assets/chart.svg"], ["assets/chart.svg", "assets/photo.jpg"]]);
+  });
+
   it("draws a window of a long list, not all of it", async () => {
     const many: HostImage[] = Array.from({ length: WINDOW_FROM + 300 }, (_, n) => ({ path: `assets/p${n}.png`, name: `p${n}.png`, width: 10, height: 10, added: NOW - n }));
     await mountGallery({ images: many });

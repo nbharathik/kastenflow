@@ -53,6 +53,12 @@ export async function mountDialogs({ theme = "Light", elements = [], select, dia
   return { engine, session, ui, host, errors, view, ids };
 }
 
+/** For `prepare`: the first slide's title comes with a click. */
+export function withSteps(engine: DeckEngine): void {
+  const slide = engine.deck.slides[0]!;
+  engine.apply("build_steps", { slide: slide.id, ids: [slide.elements[0]!.id], recipe: "reveal" });
+}
+
 /** Changes the session the way a menu or a key would, with React let to catch up. */
 export const edit = (change: () => void): void => {
   act(change);

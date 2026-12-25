@@ -135,7 +135,7 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
         {upcoming.length > 0 && <p className="kasten-journal-month">Today and before</p>}
         {shown.map((day, i, list) => row(day, i, list))}
         <div ref={more} className="kasten-journal-end">
-          {shown.length < days.length ? null : <span>The first day of this journal</span>}
+          {shown.length === days.length && pages.has(days.at(-1)!) && <span>The first day of this journal</span>}
         </div>
       </div>
     </aside>

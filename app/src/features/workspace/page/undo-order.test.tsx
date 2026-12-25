@@ -8,6 +8,7 @@ import { keepPlaceInLists } from "../../../ui/place";
 import { setCell } from "../../tags/save-value";
 import { MemoryVault } from "../preview/memory-vault";
 import { usePrefs } from "../prefs";
+import { useGlobalShortcuts } from "../shortcuts";
 import { useWorkspace } from "../store";
 import { redoNewest, remember, undoLast, undoNewest, useUndo } from "../undo";
 import { NotePage } from "./NotePage";
@@ -119,6 +120,32 @@ describe("undo on a page", () => {
     await act(async () => void (await undoLast()));
     await expect.poll(() => useWorkspace.getState().notes.map((n) => n.title)).toEqual(["Draft"]);
     await expect.poll(() => (screen.getByRole("textbox", { name: /title/i }) as HTMLTextAreaElement).value).toBe("Draft");
+  });
+});
+
+describe("Ctrl+Z in the text", () => {
+  function Keys() {
+    useGlobalShortcuts();
+    return null;
+  }
+  const press = (editor: HTMLElement, more: object = {}) => act(async () => void fireEvent.keyDown(editor.querySelector(".ProseMirror")!, { key: "z", code: "KeyZ", ctrlKey: true, ...more }));
+  const titles = () => useWorkspace.getState().notes.map((n) => n.title);
+
+  it("takes a new title back, does it again, and leaves what other pages had done to them", async () => {
+    let elsewhere = false;
+    remember("Moved something", { run: () => (elsewhere = true) });
+    render(<Keys />);
+    const editor = await open();
+    const title = screen.getByRole("textbox", { name: /title/i }) as HTMLTextAreaElement;
+    fireEvent.change(title, { target: { value: "Final" } });
+    await act(async () => fireEvent.blur(title));
+    await expect.poll(steps).toEqual(["Moved something", "Renamed “Draft” to “Final”"]);
+    await press(editor);
+    await expect.poll(titles).toEqual(["Draft"]);
+    await press(editor);
+    expect(elsewhere).toBe(false);
+    await press(editor, { key: "Z", shiftKey: true });
+    await expect.poll(titles).toEqual(["Final"]);
   });
 });
 

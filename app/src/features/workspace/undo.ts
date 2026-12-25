@@ -44,6 +44,8 @@ export interface UndoAction {
   again?: (say: Say) => Worked | Promise<Worked>;
   /** Whether it can be done again: things are as they were before it. */
   fitsAgain?: () => boolean | Promise<boolean>;
+  /** The id of the page whose title, properties or picture this changed: Ctrl+Z in that page's text takes it back too. */
+  page?: string | null;
 }
 
 export interface Step extends UndoAction {
@@ -88,9 +90,9 @@ function pagesInFront(): PageHistory[] {
   return paths.flatMap((path) => (path && pageHistory(path)) || []);
 }
 
-function stepOf(text: string, { run, fits, again, fitsAgain }: UndoAction): Step {
+function stepOf(text: string, { run, fits, again, fitsAgain, page }: UndoAction): Step {
   const written = new WeakMap(pagesInFront().map((page) => [page, page.mark()] as const));
-  return { id: nextId++, text, run, fits, again, fitsAgain, failures: 0, written };
+  return { id: nextId++, text, run, fits, again, fitsAgain, page, failures: 0, written };
 }
 
 /** Remembers something just done, and forgets what could have been done again: it would no longer follow. */
@@ -140,9 +142,9 @@ const actionOf = ({ how }: Said): NoticeAction | undefined => (typeof how !== "o
 function opposite(way: Way, step: Step, said: readonly Said[]): Step | null {
   const own = said.map(actionOf).find(isUndo);
   // What was done a second time says best how to undo that: a page has another place in the trash now.
-  if (own && (way === "undone" || !step.again)) return stepOf(step.text, own);
+  if (own && (way === "undone" || !step.again)) return stepOf(step.text, { ...own, page: step.page });
   // Without a check of its own the way back is only offered while nothing else was done, which the list sees to.
-  return step.again ? stepOf(step.text, { run: step.again, fits: step.fitsAgain, again: step.run, fitsAgain: step.fits }) : null;
+  return step.again ? stepOf(step.text, { run: step.again, fits: step.fitsAgain, again: step.run, fitsAgain: step.fits, page: step.page }) : null;
 }
 
 async function take(way: Way, id: number | null): Promise<void> {
@@ -227,6 +229,13 @@ function newest(way: Way): Promise<void> {
 }
 export const undoNewest = (): Promise<void> => newest("done");
 export const redoNewest = (): Promise<void> => newest("undone");
+
+/** Whether the last step changed the page in front beside its text, so that Ctrl+Z in the text is about it as well. */
+export function stepOnPage(way: "undo" | "redo"): boolean {
+  const page = nextSteps()[way]?.page;
+  const { place, notes } = useWorkspace.getState();
+  return Boolean(page) && [usePeek.getState().peek?.path, place.path].some((path) => path && noteAt(notes, path)?.id === page);
+}
 
 /** Whether a step can still be taken back. */
 export const canUndo = (id: number | undefined): boolean => useUndo.getState().done.some((s) => s.id === id);

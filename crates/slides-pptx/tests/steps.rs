@@ -364,3 +364,112 @@ fn libreoffice_reads_every_page_of_a_stepped_deck() {
         assert_eq!(counted, Some(pages), "{name}: {text}");
     }
 }
+
+fn animated() -> Options {
+    Options {
+        steps: StepsMode::Animate,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn a_slide_powerpoint_can_play_stays_one_and_one_it_cannot_is_a_page_for_each_state() {
+    let mut b = Builder::new("Light", "Steps", 5);
+    let come = b.slide("title-only", json!({ "title": "Come" }));
+    let ids = b.add(&come.id, json!([card("one", 40.0), card("two", 340.0)]));
+    b.apply(
+        "build_steps",
+        json!({ "slide": come.id, "ids": ids, "recipe": "reveal" }),
+    );
+    let walk = b.slide("title-only", json!({ "title": "Walk" }));
+    let ids = b.add(&walk.id, json!([card("one", 40.0), card("two", 340.0)]));
+    b.apply(
+        "build_steps",
+        json!({ "slide": walk.id, "ids": ids, "recipe": "walkthrough" }),
+    );
+    let deck = b.deck();
+    let package = export(&deck, &animated());
+    // The title slide, the animated one, and three states of the one that dims.
+    assert_eq!(inspect::slide_names(&package).len(), 5);
+    assert!(slide_xml(&package, 2).contains("<p:timing>"));
+    for page in 3..=5 {
+        let xml = slide_xml(&package, page);
+        assert!(!xml.contains("<p:timing>"), "{xml}");
+        assert!(!xml.contains("/3)"), "the title stays as it is: {xml}");
+    }
+}
+
+#[test]
+fn a_list_that_comes_item_by_item_is_animated_by_paragraph() {
+    let mut b = Builder::new("Light", "Steps", 6);
+    let slide = b.slide("title-only", json!({ "title": "List" }));
+    let ids = b.add(
+        &slide.id,
+        json!([{ "type": "text", "x": 60, "y": 150, "w": 500, "h": 200, "text": { "paragraphs": [
+            { "runs": [{ "t": "first" }], "list": "bullet" },
+            { "runs": [{ "t": "second" }], "list": "bullet" }
+        ] } }]),
+    );
+    b.apply(
+        "build_steps",
+        json!({ "slide": slide.id, "ids": ids, "recipe": "reveal" }),
+    );
+    let package = export(&b.deck(), &animated());
+    assert_eq!(inspect::slide_names(&package).len(), 2);
+    let xml = slide_xml(&package, 2);
+    assert!(
+        xml.contains(r#"<p:pRg st="0" end="0"/>"#) && xml.contains(r#"<p:pRg st="1" end="1"/>"#),
+        "{xml}"
+    );
+    assert_eq!(xml.matches(r#"build="p""#).count(), 1, "{xml}");
+}
+
+#[test]
+fn the_number_on_a_page_is_that_of_its_slide_and_the_notes_hold_only_what_was_written() {
+    let mut deck = fixture().deck;
+    deck.present.slide_numbers = true;
+    let package = export(&deck, &Options::default());
+    let numbered = |page: usize, number: &str| {
+        let xml = slide_xml(&package, page);
+        assert!(!xml.contains("slidenum"), "page {page}: {xml}");
+        assert!(
+            xml.contains(&format!("<a:t>{number}</a:t>")),
+            "page {page} says {number}: {xml}"
+        );
+    };
+    for page in 3..=6 {
+        numbered(page, "3");
+        let notes = notes_xml(&package, page).expect("notes");
+        assert!(
+            notes.contains("Say hello.") && !notes.contains("/4)"),
+            "{notes}"
+        );
+    }
+    numbered(7, "4");
+    // Where every slide is one page the field stays, so that slides can be moved about.
+    let whole = export(
+        &deck,
+        &Options {
+            steps: StepsMode::Final,
+            ..Options::default()
+        },
+    );
+    assert!(!slide_xml(&whole, 3).contains("<a:t>3</a:t>"));
+}
+
+#[test]
+fn one_slide_can_be_written_alone_even_a_hidden_one() {
+    let Fixture {
+        mut deck, plain, ..
+    } = fixture();
+    let at = deck.slides.iter().position(|s| s.id == plain).expect("it");
+    deck.slides[at].hidden = true;
+    let options = Options {
+        only: Some(plain),
+        ..Options::default()
+    };
+    let package = export(&deck, &options);
+    assert_eq!(inspect::slide_names(&package).len(), 1);
+    assert!(!slide_xml(&package, 1).contains(r#"show="0""#));
+    assert!(inspect::problems(&package).is_empty());
+}
