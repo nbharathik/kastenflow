@@ -15,6 +15,15 @@
   border-left: 1px solid var(--color-line);
 }
 
+/* Folded: the pages have its room at once, and it slides out over them (use-side.ts). */
+.kasten-chat-dock[data-form="side"][inert] {
+  position: absolute;
+  z-index: var(--z-float);
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
 /* It grows out of the AI button and folds back into it: use-popup.ts sets where that is, and `data-shown`. */
 .kasten-chat-dock[data-form="popup"] {
   position: absolute;

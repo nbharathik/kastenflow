@@ -89,7 +89,10 @@ function morphKey(element: Element, cx: RenderCx): string | undefined {
 }
 
 /** The words an assistive technology is told for an element that has none of its own. */
-function description(element: Element): { role: "img"; "aria-label": string } | undefined {
+function description(element: Element, cx: RenderCx): { role: "img"; "aria-label": string } | { role: "heading"; "aria-level": 2 } | undefined {
+  // The title of a slide is its heading for the audience; in the editor it is a box like the others.
+  const heading = !cx.master && (cx.mode === "present" || cx.mode === "export") && element.placeholder === "title" && (element.type === "text" || element.type === "shape");
+  if (heading) return { role: "heading", "aria-level": 2 };
   const named = element.type === "shape" || element.type === "line" || element.type === "connector" || element.type === "raw";
   return named && element.alt ? { role: "img", "aria-label": element.alt } : undefined;
 }
@@ -133,6 +136,7 @@ function ElementViewImpl({ element: given, cx, hideTextOf, hideCell = null, grou
     return (
       <div
         className="ks-group"
+        id={cx.owner && !cx.master ? `${cx.owner}-${element.id}` : undefined}
         data-el={element.id}
         data-id={morphKey(element, cx)}
         data-type="group"
@@ -163,7 +167,8 @@ function ElementViewImpl({ element: given, cx, hideTextOf, hideCell = null, grou
       // What an element links to is followed in a presentation, from here, and in a PDF: the address is only read there.
       data-link={cx.mode === "present" || cx.mode === "export" ? (safeLink(element.link) ?? undefined) : undefined}
       style={frameStyle(box, element, opacityOf(element, state, theme))}
-      {...description(element)}
+      {...description(element, cx)}
+      id={cx.owner && !cx.master ? `${cx.owner}-${element.id}` : undefined}
     >
       {ghost ? (
         <div className="ks-ghost-box" style={{ borderColor: colorOf(theme, "text2") }} />

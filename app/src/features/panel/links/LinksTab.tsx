@@ -5,8 +5,10 @@
 
 import "./links.css";
 
-import { lazy, memo, Suspense, useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 
+import { FlipList } from "../../../lib/FlipList";
+import { lazyNow } from "../../../lib/lazy-now";
 import { linkWords } from "../../../lib/dates";
 import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
@@ -24,9 +26,10 @@ import { OnBoards } from "./OnBoards";
 import { RelatedFrom } from "./RelatedFrom";
 import { SimilarNotes } from "./SimilarNotes";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { Words } from "../../../ui/Words";
 
 /** The page's small graph, loaded when a Links tab first opens: the canvas code stays off the start-up path. */
-const LocalGraph = lazy(() => import("../../graph/LocalGraph").then((m) => ({ default: m.LocalGraph })));
+const LocalGraph = lazyNow(() => import("../../graph/LocalGraph").then((m) => m.LocalGraph));
 
 /** Changes when any other note changes, so the lists are fetched again then,
  * not on every save of this one. */
@@ -74,7 +77,8 @@ function Snippet({ text, title }: { text: string; title: string }) {
   );
 }
 
-function LinkRow({ link, title, action }: { link: Backlink; title: string; action?: ReactNode }) {
+/** `flip` names the row among those that glide: a page may link here and name this one without a link too. */
+function LinkRow({ link, title, action, flip }: { link: Backlink; title: string; action?: ReactNode; flip: string }) {
   const openPath = useWorkspace((s) => s.openPath);
   // Where the page lives, when another page shares its title.
   const where = useWorkspace((s) => {
@@ -82,7 +86,7 @@ function LinkRow({ link, title, action }: { link: Backlink; title: string; actio
     return note ? whereIfShared(note, s.notes) : undefined;
   });
   return (
-    <li className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [link.path])}>
+    <li data-flip={flip} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [link.path])}>
       <button type="button" className="kasten-link-open" title={`Open ${link.title}${where ? ` (${where})` : ""}`} onClick={() => openPath(link.path)}>
         <span className="kasten-link-title">
           <IconOrEmoji icon={iconOf({ icon: link.icon, kind: "page" })} /> {link.title}
@@ -158,12 +162,12 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
   if (error) return <p className="kasten-panel-empty">Links could not be read: {error}</p>;
   if (!lists) return <p className="kasten-panel-empty">Finding links…</p>;
   const { backlinks, mentions } = lists;
+  // A mention that became a link goes, and the rest close up.
+  const order = [...backlinks, "", ...mentions].map((l) => (typeof l === "string" ? l : l.path)).join("\n");
 
   return (
-    <>
-      <Suspense fallback={null}>
-        <LocalGraph note={note} />
-      </Suspense>
+    <FlipList order={order} className="contents">
+      <LocalGraph note={note} />
       <OnBoards client={client} path={note.path} />
       <section className="kasten-panel-section" aria-label="Backlinks">
         <h3 className="kasten-panel-label">
@@ -176,7 +180,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
         ) : (
           <ul className="kasten-links">
             {backlinks.map((b) => (
-              <LinkRow key={b.path} link={b} title={note.title} />
+              <LinkRow key={b.path} flip={`link ${b.path}`} link={b} title={note.title} />
             ))}
           </ul>
         )}
@@ -201,6 +205,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
             {mentions.map((m) => (
               <LinkRow
                 key={m.path}
+                flip={`mention ${m.path}`}
                 link={m}
                 title={note.title}
                 action={
@@ -211,7 +216,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
                     disabled={busy !== null}
                     onClick={() => void link(m)}
                   >
-                    {busy === m.path ? "Linking…" : "Link it"}
+                    <Words room="Linking…">{busy === m.path ? "Linking…" : "Link it"}</Words>
                   </button>
                 }
               />
@@ -220,6 +225,6 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
         )}
       </section>
       <SimilarNotes client={client} path={note.path} stamp={stamp} />
-    </>
+    </FlipList>
   );
 });

@@ -8,9 +8,13 @@
 import "../../review/review.css";
 import "./changes.css";
 
-import { Suspense, lazy, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
+import { glideDetails } from "../../../lib/fold-glide";
+import { lazyNow } from "../../../lib/lazy-now";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 import { DiagramBeforeAfter } from "../../diagrams/ai/BeforeAfter";
 import { BoardChange } from "../../review/DiagramChange";
 import { diffLines } from "../../review/diff";
@@ -23,7 +27,7 @@ import type { ChangesView, FileChange, Recalculated } from "../types";
 import { KIND_WORDS, ordered, staleOf } from "./changes";
 
 /** A deck is drawn as slides; the slides code is large, so it loads with the first one shown. */
-const DeckVersions = lazy(() => import("../../review/deck/DeckChange").then((m) => ({ default: m.DeckVersions })));
+const DeckVersions = lazyNow(() => import("../../review/deck/DeckChange").then((m) => m.DeckVersions));
 
 const kb = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : bytes < 1_048_576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`);
 
@@ -45,7 +49,7 @@ export function ChangeSet({ view, by, note, dropped = [], problem = null, busy =
   const stale = useMemo(() => staleOf(view), [view]);
   const files = useMemo(() => ordered(view.files), [view]);
   return (
-    <div className="kasten-changes-view" role="region" aria-label="Staged changes">
+    <div data-fold-body="" className="kasten-changes-view" role="region" aria-label="Staged changes">
       {note && <p className="kasten-changes-note">{note}</p>}
       {stale.length > 0 && (
         <Callout tone="warn" icon="alert" role="status">
@@ -54,7 +58,7 @@ export function ChangeSet({ view, by, note, dropped = [], problem = null, busy =
           </p>
           {onRecalc && (
             <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={onRecalc}>
-              {busy ? "Recalculating…" : "Recalculate"}
+              <Words room="Recalculating…">{busy ? "Recalculating…" : "Recalculate"}</Words>
             </button>
           )}
         </Callout>
@@ -97,7 +101,7 @@ export function ChangeSet({ view, by, note, dropped = [], problem = null, busy =
       )}
       {view.steps.length > 0 && (
         <details className="kasten-changes-section">
-          <summary>What {by} did ({view.steps.length})</summary>
+          <summary onClick={glideDetails}>What {by} did ({view.steps.length})</summary>
           <ol>
             {view.steps.map((step, i) => (
               <li key={i}>{step.summary}</li>
@@ -113,7 +117,7 @@ function File({ file }: { file: FileChange }) {
   const [open, setOpen] = useState(true);
   const lines = useMemo(() => (file.kind === "deck" ? null : diffLines(file.before, file.after)), [file.kind, file.before, file.after]);
   return (
-    <article className="kasten-changes-file" data-stale={file.stale || undefined} aria-label={`${file.new ? "New" : "Changed"} ${KIND_WORDS[file.kind].toLowerCase()} ${file.title}`}>
+    <FoldBox as="article" open={open} className="kasten-changes-file" data-stale={file.stale || undefined} aria-label={`${file.new ? "New" : "Changed"} ${KIND_WORDS[file.kind].toLowerCase()} ${file.title}`}>
       <header>
         <button type="button" className="kasten-changes-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? "chevron-up" : "chevron-down"} className="size-3.5" />
@@ -132,14 +136,12 @@ function File({ file }: { file: FileChange }) {
         ) : lines && file.kind === "note" ? (
           <PageChange title={file.title} before={bodyOf(file.before)} after={bodyOf(file.after)} lines={lines} />
         ) : lines ? (
-          <div className="kasten-changes-diff">
+          <div data-fold-body="" className="kasten-changes-diff">
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>
         ) : (
-          <Suspense fallback={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>}>
-            <DeckVersions before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
-          </Suspense>
+          <DeckVersions waiting={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>} before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
         ))}
-    </article>
+    </FoldBox>
   );
 }

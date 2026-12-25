@@ -4,6 +4,9 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type JSX } from "react";
 
+import { drawsTitle } from "../editor/access/check.ts";
+import { readingOrderOf } from "../editor/access/reading-order.ts";
+import { slideTitle } from "../editor/dialogs/slide-title.ts";
 import { Notes } from "../present/notes.tsx";
 import { type Plan, stepsOf } from "../present/plan.ts";
 import { type Arrivals, arrivalsOf, sectionAttributes } from "../present/section.ts";
@@ -30,12 +33,18 @@ interface SectionProps {
 function Section({ deck, slide, number, count, imageUrl, arrivals, notes, living }: SectionProps): JSX.Element {
   const steps = stepsOf(slide);
   const pictureUrl = (path: string) => imageUrl(path, slide);
+  // A screen reader is told the slide's name, its title even where the slide does not draw it, and the order to read it in.
+  const title = slide.access?.title?.trim();
+  const unseen = title && !drawsTitle(slide) ? title : null;
+  const name = `Slide ${number}: ${unseen ?? slideTitle(slide)}`;
+  const order = readingOrderOf(slide, deck.theme).map((element) => element.id);
   return (
     <section {...sectionAttributes(slide, arrivals.arrival(slide), arrivals.run(slide))}>
+      {unseen ? <h2 className="ks-show-unseen">{unseen}</h2> : null}
       {Array.from({ length: steps + 1 }, (_, step) => (
         <div key={step} className="ks-show-layer" data-step={step} hidden={step !== 0}>
           <div className="ks-show-slide" style={{ width: deck.size.w, height: deck.size.h }}>
-            <SlideView deck={deck} slide={slide} number={number} count={count} step={steps > 0 ? step : undefined} mode="present" imageUrl={pictureUrl} />
+            <SlideView deck={deck} slide={slide} number={number} count={count} step={steps > 0 ? step : undefined} mode="present" imageUrl={pictureUrl} reads={{ prefix: `${slide.id}-${step}`, name, order }} />
             <ExportFrames deck={deck} slide={slide} step={steps > 0 ? step : -1} />
           </div>
         </div>

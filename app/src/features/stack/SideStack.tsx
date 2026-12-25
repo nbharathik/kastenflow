@@ -1,7 +1,9 @@
 import "./stack.css";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { useLeaveGhost } from "../../lib/presence";
+import { useTakesRoom } from "../../lib/room-glide";
 import { Icon } from "../../ui/Icon";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { useWorkspace } from "../workspace/store";
@@ -35,9 +37,12 @@ export function SideStack() {
   const stack = useWorkspace((s) => s.stack);
   const [width, setWidth] = useState(savedWidth);
   const ws = useWorkspace.getState();
+  const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
 
   return (
-    <aside className="kasten-stack" style={{ width }} aria-label="Side stack">
+    <aside ref={column} className="kasten-stack" style={{ width }} aria-label="Side stack">
       <header className="flex items-center gap-2 px-3 pb-2 pt-2.5">
         <Icon name="glance" className="size-4 text-muted" />
         <span className="text-13 font-semibold">Quick glance</span>
@@ -64,7 +69,18 @@ export function SideStack() {
           stack.map((path, i) => <StackCard key={path} path={path} first={i === 0} last={i === stack.length - 1} />)
         )}
       </div>
-      <ResizeHandle label="Resize the side stack" edge="left" width={width} {...WIDTH} onChange={setWidth} onCommit={keepWidth} />
+      <ResizeHandle
+        label="Resize the side stack"
+        edge="left"
+        width={width}
+        {...WIDTH}
+        // Straight to the page: its pages are not drawn again while the edge is dragged.
+        onChange={(next) => column.current?.style.setProperty("width", `${next}px`)}
+        onCommit={(next) => {
+          setWidth(next);
+          keepWidth(next);
+        }}
+      />
     </aside>
   );
 }

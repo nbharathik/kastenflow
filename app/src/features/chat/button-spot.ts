@@ -41,14 +41,19 @@ export function useButtonSpot(on: boolean): number {
     soon();
     // A bar comes and goes with what is picked, by a press or a key.
     const later = () => setTimeout(soon, 0);
+    // Letters written in a page bring no bar, and on a long page every look costs a frame.
+    const afterKey = ({ target, key }: KeyboardEvent) => {
+      const writes = key.length === 1 || key === "Backspace" || key === "Delete";
+      if (!(writes && target instanceof HTMLElement && target.isContentEditable)) later();
+    };
     window.addEventListener("resize", soon);
     window.addEventListener("click", later);
-    window.addEventListener("keyup", later);
+    window.addEventListener("keyup", afterKey);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", soon);
       window.removeEventListener("click", later);
-      window.removeEventListener("keyup", later);
+      window.removeEventListener("keyup", afterKey);
     };
   }, [on, layout]);
   return on ? up : 0;

@@ -1,5 +1,6 @@
-import { type JSX, type KeyboardEvent, useMemo, useState } from "react";
+import { type JSX, type KeyboardEvent, useMemo, useRef, useState } from "react";
 
+import { useLeaving } from "../chrome/usePassage.ts";
 import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 import { dispatchKey } from "../commands/index.ts";
 import type { DialogProps } from "../dialogs/types.ts";
@@ -97,6 +98,8 @@ function Designing({ session, design, name, onClose }: { session: DialogProps["s
   const slot = selectedSlot(design);
   const maker = selectedMaker(design);
 
+  const box = useRef<HTMLDivElement>(null);
+  useLeaving(box);
   const addSlot = (kind: SlotKind) => {
     const role = freeRole(kind, rolesOf(design));
     inner.elements.insert([slotElement(kind, role, boxOfKind(kind, state.deck.size))]);
@@ -130,7 +133,7 @@ function Designing({ session, design, name, onClose }: { session: DialogProps["s
   };
 
   return (
-    <div className="ks-ld" role="dialog" aria-modal="true" aria-label={`Edit layout ${label}`} onKeyDown={onKeyDown} data-testid="layout-designer">
+    <div ref={box} className="ks-ld" role="dialog" aria-modal="true" aria-label={`Edit layout ${label}`} onKeyDown={onKeyDown} data-testid="layout-designer">
       <header className="ks-ld-bar">
         <div className="ks-ld-title">
           <strong>Edit layout: {label}</strong>

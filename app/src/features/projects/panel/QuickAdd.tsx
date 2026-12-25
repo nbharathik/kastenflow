@@ -4,6 +4,7 @@
 
 import { useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { said } from "../../../lib/said";
 import { Button } from "../../../ui/Button";
 import type { IconName } from "../../../ui/icons";
@@ -30,15 +31,17 @@ export function QuickAdd({ folder }: { folder: string }) {
   ];
   return (
     <DashCard title="Quick add" icon="plus">
-      <div className="kasten-projpanel-add">
-        {things.map(({ label, icon, run, writes }) => (
-          <Button key={label} size="sm" tone="quiet" icon={icon} aria-label={`New ${label.toLowerCase()} in this project`} aria-expanded={writes && writing === writes} onClick={run}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      {writing === "task" && <TaskField folder={folder} onClose={() => setWriting(null)} />}
-      {writing === "note" && <Capture project={folder} autoFocus label="Quick note for this project" className="mt-1.5" />}
+      <FoldBox open={writing !== null} stage={writing}>
+        <div className="kasten-projpanel-add">
+          {things.map(({ label, icon, run, writes }) => (
+            <Button key={label} size="sm" tone="quiet" icon={icon} aria-label={`New ${label.toLowerCase()} in this project`} aria-expanded={writes && writing === writes} onClick={run}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        {writing === "task" && <TaskField folder={folder} onClose={() => setWriting(null)} />}
+        {writing === "note" && <Capture project={folder} autoFocus label="Quick note for this project" className="mt-1.5" />}
+      </FoldBox>
     </DashCard>
   );
 }

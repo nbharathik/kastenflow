@@ -38,6 +38,7 @@ mod trail;
 mod twice;
 mod untrash;
 mod waiting;
+mod walk;
 mod worktree;
 
 use std::cell::RefCell;
@@ -173,9 +174,18 @@ impl History {
     /// an MCP server) would be missing from it, and the next `write_tree` would
     /// put the old files back. Reading again, unforced, takes only a file that
     /// changed.
+    ///
+    /// A vault can arrive without that file (a copy or a sync that left it
+    /// out). Git then reads an empty list, and the next commit would say that
+    /// every other file was deleted; the newest commit's own list stands in.
     pub(crate) fn fresh_index(repo: &Repository) -> Result<git2::Index> {
         let mut index = repo.index()?;
         index.read(false)?;
+        if !repo.path().join("index").exists()
+            && let Ok(newest) = repo.head().and_then(|head| head.peel_to_tree())
+        {
+            index.read_tree(&newest)?;
+        }
         Ok(index)
     }
 

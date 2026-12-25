@@ -1,7 +1,7 @@
 // A PDF as PowerPoint makes one: every page is one slide, edge to edge, at the slide's own size, and nothing else. Each page holds a
 // picture of the slide, drawn by the renderer the editor uses, so no print dialog can add a date, an address, margins or page
 // numbers, or leave the colours out. Over the picture lie the slide's words, invisible: they can be found, selected, copied and read
-// aloud. Links can be clicked, the slides are listed as bookmarks, and the file knows its title and its language.
+// aloud. They are tagged: a title as a heading, a picture by its description, all in the order the slide is read. Links can be clicked, the slides are listed as bookmarks, and the file knows its title and its language.
 
 /** A place on a page, in points from its top left corner. */
 export interface PdfBox {
@@ -13,6 +13,15 @@ export interface PdfBox {
 
 export interface PdfWord extends PdfBox {
   text: string;
+  /** Which part of the page it belongs to, by its place in `parts`; a word of none (a footer, a page number) is not read. */
+  part?: number;
+}
+
+/** One thing on a page as a screen reader is told of it, in the order they are read. */
+export interface PdfPart {
+  role: "H1" | "P" | "Figure";
+  /** What it shows, for a picture, or a title the slide does not draw. */
+  alt?: string;
 }
 
 /** Something on a page that can be clicked: a web address, or another page of the file (from 0). */
@@ -27,6 +36,8 @@ export interface PdfPage {
   h: number;
   words?: readonly PdfWord[];
   links?: readonly PdfLink[];
+  /** What is on it, in reading order. With any, the file is a tagged one. */
+  parts?: readonly PdfPart[];
 }
 
 export interface PdfAbout {
@@ -153,6 +164,26 @@ class Writer {
   }
 }
 
+/** What the file is made of, for a screen reader: a document, a section for each page, and the page's parts in the order they are read. */
+function writeTags(out: Writer, tree: number, pages: readonly PdfPage[], ids: readonly number[]): void {
+  const whole = out.next();
+  const sections = pages.map(() => out.next());
+  const refs = (list: readonly number[]): string => `[${list.map((id) => `${id} 0 R`).join(" ")}]`;
+  const byPage = pages.map((page, i) =>
+    (page.parts ?? []).map((part, n) => {
+      const id = out.next();
+      const alt = part.alt ? ` /Alt ${words(part.alt)}` : "";
+      out.object(id, `<< /Type /StructElem /S /${part.role} /P ${sections[i]} 0 R /Pg ${ids[i]} 0 R /K ${n}${alt} >>`);
+      return id;
+    }),
+  );
+  sections.forEach((id, i) => out.object(id, `<< /Type /StructElem /S /Sect /P ${whole} 0 R /K ${refs(byPage[i] ?? [])} >>`));
+  out.object(whole, `<< /Type /StructElem /S /Document /P ${tree} 0 R /K ${refs(sections)} >>`);
+  // The way back, from a mark on a page to its part.
+  const nums = byPage.map((parts, i) => `${i} ${refs(parts)}`).join(" ");
+  out.object(tree, `<< /Type /StructTreeRoot /K ${whole} 0 R /ParentTree << /Nums [${nums}] >> /ParentTreeNextKey ${pages.length} >>`);
+}
+
 /** The file for these pages, each `width` x `height` points (a slide of 960 x 540 units is PowerPoint's wide page). */
 export function pdfOf(pages: readonly PdfPage[], width: number, height: number, about: PdfAbout = {}): Uint8Array {
   const out = new Writer();
@@ -165,10 +196,13 @@ export function pdfOf(pages: readonly PdfPage[], width: number, height: number, 
   out.put("%PDF-1.4\n");
   out.put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
 
+  const tagged = pages.some((page) => page.parts?.length);
+  const tree = tagged ? out.next() : 0;
+  const tags = tagged ? ` /MarkInfo << /Marked true >> /StructTreeRoot ${tree} 0 R` : "";
   const outline = marks.length > 0 ? out.next() : 0;
   const show = marks.length > 0 ? ` /Outlines ${outline} 0 R /PageMode /UseOutlines` : "";
   const language = about.language ? ` /Lang (${about.language.replace(/[^A-Za-z0-9-]/g, "")})` : "";
-  out.object(root, `<< /Type /Catalog /Pages ${list} 0 R /ViewerPreferences << /DisplayDocTitle true >>${language}${show} >>`);
+  out.object(root, `<< /Type /Catalog /Pages ${list} 0 R /ViewerPreferences << /DisplayDocTitle true >>${language}${tags}${show} >>`);
   out.object(list, `<< /Type /Pages /Count ${pages.length} /Kids [${ids.map((id) => `${id} 0 R`).join(" ")}] >>`);
   out.object(info, `<< /Title ${words(about.title ?? "")} /Creator (KastenFlow) /Producer (KastenFlow) >>`);
 
@@ -179,11 +213,24 @@ export function pdfOf(pages: readonly PdfPage[], width: number, height: number, 
       return goes ? [`<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${num(x)} ${num(height - y - h)} ${num(x + w)} ${num(height - y)}] ${goes} >>`] : [];
     });
     const annots = links.length > 0 ? ` /Annots [${links.join(" ")}]` : "";
-    out.object(ids[i] as number, `<< /Type /Page /Parent ${list} 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /S ${picture} 0 R >> /Font ${fonts} 0 R >> /Contents ${content} 0 R${annots} >>`);
-    const text = (page.words ?? []).filter((word) => word.text !== "" && word.w > 0 && word.h > 0).map((word) => hidden.draw(word, height));
-    out.stream(content, "", `q ${width} 0 0 ${height} 0 0 cm /S Do Q${text.length > 0 ? `\nBT\n3 Tr\n${text.join("")}ET` : ""}`);
+    out.object(ids[i] as number, `<< /Type /Page /Parent ${list} 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /S ${picture} 0 R >> /Font ${fonts} 0 R >> /Contents ${content} 0 R${annots}${tagged ? ` /StructParents ${i} /Tabs /S` : ""} >>`);
+    const all = (page.words ?? []).filter((word) => word.text !== "" && word.w > 0 && word.h > 0);
+    const drawn = (list: readonly PdfWord[]): string => list.map((word) => hidden.draw(word, height)).join("");
+    const picked = `q ${width} 0 0 ${height} 0 0 cm /S Do Q`;
+    if (tagged) {
+      // The picture shows what the parts say, so it is not read itself; each part is numbered as the tree below names it.
+      const parts = (page.parts ?? []).map((part, n) => `/${part.role} << /MCID ${n} >> BDC\n${drawn(all.filter((word) => word.part === n))}EMC\n`);
+      const rest = all.filter((word) => word.part === undefined);
+      const beside = rest.length > 0 ? `/Artifact BMC\n${drawn(rest)}EMC\n` : "";
+      out.stream(content, "", `/Artifact BMC\n${picked}\nEMC\nBT\n3 Tr\n${parts.join("")}${beside}ET`);
+    } else {
+      const text = drawn(all);
+      out.stream(content, "", `${picked}${text ? `\nBT\n3 Tr\n${text}ET` : ""}`);
+    }
     out.stream(picture, `/Type /XObject /Subtype /Image /Width ${page.w} /Height ${page.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode `, page.jpeg);
   });
+
+  if (tagged) writeTags(out, tree, pages, ids);
 
   if (outline > 0) {
     const entries = marks.map(() => out.next());

@@ -49,6 +49,7 @@ const NAMES: Readonly<Record<string, string>> = {
   set_guides: "Change guides",
   set_dictionary: "Change the deck’s dictionary",
   set_deck_fonts: "Change the deck’s fonts",
+  set_deck_language: "Change the deck’s language",
   add_mermaid: "Add Mermaid diagram",
   update_mermaid: "Change Mermaid diagram",
   replace_picture: "Replace picture",

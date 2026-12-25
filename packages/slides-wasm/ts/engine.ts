@@ -1,11 +1,11 @@
-// The typed way into slides-core in the browser. The generated glue in
-// ../pkg (built by scripts/build-wasm.mjs) is imported here and in references.ts, and nowhere else.
+// The typed way into slides-core in the browser.
 
-import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm, warmUpStep as warmStep } from "../pkg/slides_wasm.js";
+import type { InitInput, SlidesEngine } from "../pkg/slides_wasm.js";
 import { applyChanges } from "./changes.ts";
 import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
 import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, PartItems, Probe, Report, Slide, TalkChange, Theme } from "./generated/index.ts";
+import { glue, loadGlue } from "./glue.ts";
 import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
@@ -19,7 +19,7 @@ let loaded = false;
  * compiled module. A load that failed is not kept: the next call tries again.
  */
 export function loadSlides(source?: InitInput | Promise<InitInput>): Promise<void> {
-  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(
+  ready ??= loadGlue(source).then(
     () => {
       loaded = true;
     },
@@ -109,14 +109,14 @@ export class DeckEngine {
 
   /** A new deck with a title slide, or with the theme's example slides and a page size of its own when `options` say so. Call `loadSlides` first. */
   static create(title: string, theme = "Light", seed = randomSeed(), options?: NewDeckOptions): DeckEngine {
-    if (!options) return new DeckEngine(guard(() => SlidesEngine.create(title, theme, seed)));
+    if (!options) return new DeckEngine(guard(() => glue.SlidesEngine.create(title, theme, seed)));
     const given = { title, theme, width: options.size?.w, height: options.size?.h, examples: options.examples === true && !options.purpose };
-    return new DeckEngine(startedFor(options.purpose, seed, guard(() => SlidesEngine.createWith(JSON.stringify(given), seed))));
+    return new DeckEngine(startedFor(options.purpose, seed, guard(() => glue.SlidesEngine.createWith(JSON.stringify(given), seed))));
   }
 
   /** Opens the text of a `.deck` file. Call `loadSlides` first. */
   static open(text: string, seed = randomSeed()): DeckEngine {
-    return new DeckEngine(guard(() => SlidesEngine.open(text, seed)));
+    return new DeckEngine(guard(() => glue.SlidesEngine.open(text, seed)));
   }
 
   /**
@@ -124,7 +124,7 @@ export class DeckEngine {
    * `title`, with the template's slides when `examples`, one title slide that says the title, or the empty slides of a talk for `purpose`. Call `loadSlides` first.
    */
   static fromTemplate(template: string, title: string, examples = true, seed = randomSeed(), purpose?: string): DeckEngine {
-    return new DeckEngine(startedFor(purpose, seed, guard(() => SlidesEngine.createFromTemplate(template, title, examples && !purpose, seed))));
+    return new DeckEngine(startedFor(purpose, seed, guard(() => glue.SlidesEngine.createFromTemplate(template, title, examples && !purpose, seed))));
   }
 
   /**
@@ -320,27 +320,27 @@ export class DeckEngine {
 
 /** Every operation, described. */
 export function operationSpecs(): OpSpec[] {
-  return JSON.parse(guard(() => specs())) as OpSpec[];
+  return JSON.parse(guard(() => glue.specs())) as OpSpec[];
 }
 
 /** The built-in themes' names. */
 export function builtInThemes(): string[] {
-  return JSON.parse(guard(() => themeNames())) as string[];
+  return JSON.parse(guard(() => glue.themeNames())) as string[];
 }
 
 /** The names of the layouts every built-in theme has; a layout that is not among them is one someone made. */
 export function builtInLayouts(): string[] {
-  return JSON.parse(guard(() => layoutNames())) as string[];
+  return JSON.parse(guard(() => glue.builtInLayouts())) as string[];
 }
 
 /** The page sizes offered by name (16:9, 16:10, 4:3, 1:1), in slide units: what `set_page_size` takes as a preset. */
 export function pageSizes(): { name: string; w: number; h: number }[] {
-  return JSON.parse(guard(() => sizes())) as { name: string; w: number; h: number }[];
+  return JSON.parse(guard(() => glue.pageSizes())) as { name: string; w: number; h: number }[];
 }
 
 /** The deck format version this build reads and writes. */
 export function supportedFormatVersion(): number {
-  return formatVersion();
+  return glue.formatVersion();
 }
 
 /**
@@ -351,7 +351,7 @@ export function supportedFormatVersion(): number {
  */
 export function readingOrder(boxes: readonly ({ x: number; y: number; w: number; h: number } | null)[]): number[] {
   const flat = boxes.map((box) => (box ? [box.x, box.y, box.w, box.h] : null));
-  return JSON.parse(guard(() => orderOf(JSON.stringify(flat)))) as number[];
+  return JSON.parse(guard(() => glue.readingOrder(JSON.stringify(flat)))) as number[];
 }
 
 /** What an expansion was made for, and what it came to. */
@@ -403,7 +403,7 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
     return same.group;
   }
   expanded += 1;
-  const text = guard(() => expandElement(JSON.stringify(theme), layout, JSON.stringify(element), numbering ? JSON.stringify(numbering) : undefined));
+  const text = guard(() => glue.expandElement(JSON.stringify(theme), layout, JSON.stringify(element), numbering ? JSON.stringify(numbering) : undefined));
   const group = text === undefined || text === null ? null : (JSON.parse(text) as Element);
   const made: Expansion = { theme, layout, group, version, order };
   expansions.set(element, made);
@@ -420,12 +420,12 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
  * it again costs next to nothing. The other languages still build theirs when a block first uses them.
  */
 export function warmUp(): void {
-  guard(() => warm());
+  guard(() => glue.warmUp());
 }
 
 /** A small part of `warmUp`, so that a page can do it in many idle moments instead of one long one. Answers whether there is more to do. */
 export function warmUpStep(): boolean {
-  return guard(() => warmStep());
+  return guard(() => glue.warmUpStep());
 }
 
 function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

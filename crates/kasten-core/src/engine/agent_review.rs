@@ -52,6 +52,8 @@ impl Kasten {
             AgentOp::Trash { path, .. } => (self.trash_touches(path)?, 0),
             // A page is built of many files; code edits are not counted as notes changed.
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => (vec![], 0),
+            // The new page, and the page it is shown in.
+            AgentOp::SmartCreate { into, .. } => (into.iter().cloned().collect(), 1),
             // A saved script or note is not a note changed.
             AgentOp::DeckScript { .. } => (vec![], 0),
             // The files of a Studio are not notes changed.

@@ -1,0 +1,3 @@
+.kasten/cache/
+.kasten/write.lock
+.kasten-*.tmp
