@@ -36,6 +36,7 @@ import type {
   PropDef,
   RelatedNote,
   ReplaceRequest,
+  ReplaceScope,
   Replaced,
   TagSchema,
   TagView,
@@ -46,6 +47,7 @@ import type {
   VaultGraph,
   VaultRestore,
   VaultStatus,
+  WideReplace,
   VerifyReport,
 } from "../../../lib/vault/types";
 import { agentsIn } from "./agents-at-work";
@@ -56,7 +58,7 @@ import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
 import { MemoryMoves } from "./memory-moves";
-import { findUnderIn, planReplace } from "./memory-replace";
+import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
@@ -189,7 +191,28 @@ export class MemoryVault extends MemoryMoves implements VaultClient {
 
   /** Each page is written as its own version; there is no one commit to undo (`commit` is null). */
   async replaceUnder(request: ReplaceRequest): Promise<Replaced> {
-    const edits = planReplace(await this.list(), (path) => this.get(path), request);
+    return this.writtenOut(planReplace(await this.list(), (path) => this.get(path), request));
+  }
+
+  async findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes = 200): Promise<NoteMatches[]> {
+    return findAmong(await this.scoped(scope), (path) => this.get(path), spec, maxNotes);
+  }
+
+  async replaceWithin(request: WideReplace): Promise<Replaced> {
+    const paths = await this.scoped(request.scope);
+    return this.writtenOut(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
+  }
+
+  /** The notes a project, a list of pages or the vault holds, templates aside. */
+  private async scoped(scope: ReplaceScope): Promise<string[]> {
+    const notes = (await this.list()).filter((n) => n.kind !== "template");
+    if (scope.kind === "vault") return notes.map((n) => n.path);
+    if (scope.kind === "project") return notes.filter((n) => n.path.startsWith(`projects/${scope.slug}/`)).map((n) => n.path);
+    const among = new Set(scope.paths);
+    return notes.filter((n) => among.has(n.path)).map((n) => n.path);
+  }
+
+  private writtenOut(edits: { path: string; text: string; count: number }[]): Replaced {
     for (const edit of edits) this.put(edit.path, edit.text);
     return { commit: null, notes: edits.map((e): [string, number] => [e.path, e.count]), total: edits.reduce((sum, e) => sum + e.count, 0) };
   }

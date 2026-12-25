@@ -10,7 +10,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { Directory, fenceAfter, linkSpans, placeOf, type Fence } from "../links";
 import { newPageHome } from "../page/new-page-home";
 import { eolOf } from "./memory-notes";
-import { MemoryMarks } from "./memory-marks";
+import { MemorySearch } from "./memory-search";
 
 const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)/;
 const headingKey = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
@@ -62,7 +62,7 @@ export function cutLines(body: string, { from, to }: BlockLines, link: string): 
   return { left: `${start}${mark}[[${link}]]${eol}${gap}${rest}`, moved: text.endsWith("\n") ? text : text + eol };
 }
 
-export class MemoryMoves extends MemoryMarks implements MoveOps {
+export class MemoryMoves extends MemorySearch implements MoveOps {
   /** Sends the links to `names` on the page at `from` (or to all of it, with null) to the page at `to`; the paths written. */
   private async sendLinks(from: string, names: Set<string> | null, to: string, title: string | null): Promise<string[]> {
     const notes = await this.list();

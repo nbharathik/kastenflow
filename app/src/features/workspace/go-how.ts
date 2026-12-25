@@ -1,9 +1,12 @@
-// What `go` does for a way to open a place, once the settings are applied:
-// pages in new tabs, how views peek, and that a deck has no peek.
+// What `go` does for a way to open a place, once everything that has a say in
+// it is known. In order: a key held or a way picked from a menu; the peek that
+// is open; the page's own "Opens in", else that of the page or project it is
+// in; the view's or the link's own way; Settings.
 
 import type { PeekSide } from "../peek/store";
 import type { PeekMode } from "./prefs";
 import { isStandaloneView } from "./open-kind";
+import type { Opens } from "./opens";
 import type { OpenHow } from "./store-layout";
 import { focusedPane, opensOwnTab, samePlace, type Layout, type Place } from "./tabs";
 
@@ -21,6 +24,12 @@ export interface Situation {
   peekMode: PeekMode;
   /** The mode of the peek open now, if one is. */
   peekOpen: PeekSide | null;
+  /** The place is one of the rows of the list the open peek stands beside. */
+  beside?: boolean;
+  /** "Opens in", of the place or the nearest it is in (opens-in.ts). */
+  chosen?: Opens | null;
+  /** It is a project's own page, which opens in full. */
+  project?: boolean;
 }
 
 /** A deck, a diagram and a plugin's view have no peek: they open as a full tab. */
@@ -29,8 +38,18 @@ const fullTabOnly = (place: Place): boolean => Boolean(place.path) && isStandalo
 /** A peek shows a page, a whiteboard or a PDF: not a deck, a diagram, a view or a tag database. */
 const peekable = (place: Place): boolean => Boolean(place.path) && !fullTabOnly(place) && !place.path!.startsWith("#");
 
+/** A plain click on a page, or one in a view of many (`peek`), by what the place itself says. */
+function plainWay(asked: "here" | "peek", place: Place, now: Situation): OpenHow {
+  if (!peekable(place)) return asked;
+  // What was opened beside a list goes on there, and a link in a peek stays in it.
+  if (now.peekOpen && (asked === "peek" || now.beside)) return "peek";
+  if (now.chosen) return now.chosen;
+  return now.project ? "here" : asked;
+}
+
 export function wayToOpen(asked: OpenHow, place: Place, now: Situation): Way {
-  let how = asked;
+  let how: OpenHow = asked === "here" || asked === "peek" ? plainWay(asked, place, now) : asked;
+  if (how === "full") how = "here";
   if (how === "peek-side" || how === "peek-center") {
     if (peekable(place)) return { peek: how === "peek-side" ? "side" : "center" };
     // A deck opens as a full tab, the way it would if peeking were refused.
@@ -52,5 +71,5 @@ export function wayToOpen(asked: OpenHow, place: Place, now: Situation): Way {
     const open = focusedPane(now.layout).tabs.some((t) => samePlace(t.place, place));
     if (open || opensOwnTab(now.current, place)) how = "tab";
   }
-  return { how: how as Exclude<OpenHow, "peek" | "peek-side" | "peek-center"> };
+  return { how: how as Exclude<OpenHow, "full" | "peek" | "peek-side" | "peek-center"> };
 }

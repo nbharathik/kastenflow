@@ -413,6 +413,57 @@ impl Comments {
         Ok((read_back(item, id)?, changed))
     }
 
+    /// Puts the comments of `other` after these, each at the place `at` gives
+    /// it and with every key it had. One whose id is taken here gets a `fresh`
+    /// one. Returns how many there were.
+    pub fn take_in(
+        &mut self,
+        other: &Comments,
+        at: impl Fn(&Anchor) -> Anchor,
+        mut fresh: impl FnMut() -> String,
+    ) -> Result<usize> {
+        let items = other.doc.items();
+        if self.doc.items().len() + items.len() > MAX_COMMENTS {
+            return Err(Error::Invalid(format!(
+                "Together these pages have more than {MAX_COMMENTS} comments, the most one page keeps"
+            )));
+        }
+        let here: HashSet<String> = self
+            .doc
+            .items()
+            .iter()
+            .filter_map(Value::as_object)
+            .filter_map(|c| string(c, "id"))
+            .collect();
+        // Answers name their comment by its id, so they follow it to the new one.
+        let new: HashMap<String, String> = items
+            .iter()
+            .filter_map(Value::as_object)
+            .filter_map(|c| string(c, "id"))
+            .filter(|id| here.contains(id))
+            .map(|id| (id, fresh()))
+            .collect();
+        for item in items {
+            let mut item = item.clone();
+            if let Some(entry) = item.as_object_mut() {
+                let old = entry
+                    .get("anchor")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let anchor = anchor_value(&at(&anchor_of(entry)), old);
+                entry.insert("anchor".to_owned(), anchor);
+                for key in ["id", REPLY_TO] {
+                    if let Some(id) = string(entry, key).and_then(|id| new.get(&id)) {
+                        entry.insert(key.to_owned(), id.clone().into());
+                    }
+                }
+            }
+            self.doc.items_mut().push(item);
+        }
+        Ok(items.len())
+    }
+
     /// Gives comment `id` another place, its answers with it; for an answer,
     /// the comment it answers. Returns the comment and whether anything changed.
     pub fn reanchor(&mut self, id: &str, anchor: &Anchor) -> Result<(Comment, bool)> {

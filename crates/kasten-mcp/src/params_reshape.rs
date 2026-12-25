@@ -56,6 +56,10 @@ pub struct ProjectOutlineArgs {
     /// Leave the headings out and list only the pages.
     #[serde(default)]
     pub pages_only: bool,
+    /// Only this page and those below it: its id, title or path.
+    pub page: Option<String>,
+    /// Start at this page of the list: a long one says where the next part begins.
+    pub from: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

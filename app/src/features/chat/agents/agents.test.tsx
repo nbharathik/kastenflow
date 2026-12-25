@@ -174,11 +174,11 @@ describe("what an agent does shows as the chat's own answer", () => {
     await send(box, "Hello");
     expect(await screen.findByText(/OpenCode was not found on this computer/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open Agents settings" })));
-    expect(openAgents).toHaveBeenCalledOnce();
+    expect(openAgents).toHaveBeenCalledTimes(1);
     expect(useChat.getState().threads[id]?.messages.at(-1)).toMatchObject({ role: "assistant", status: "error" });
   });
 
-  it("shows no 'undo this chat' bar for an agent's thread: its changes are in a session of its own", async () => {
+  it("offers to undo what a coding agent changed in the chat, as for any other model", async () => {
     const { id, box } = await show([CLAUDE, CODE]);
     await pickAgent("Model: Claude, model-small", "Claude Code (CLI)");
     await send(box, "Add a card");
@@ -190,7 +190,7 @@ describe("what an agent does shows as the chat's own answer", () => {
     });
     await screen.findByRole("button", { name: "Made 1 page" });
     expect(useChat.getState().threads[id]?.changed).toBe(true);
-    expect(screen.queryByRole("region", { name: "This chat's changes" })).toBeNull();
+    expect(await screen.findByRole("region", { name: "This chat's changes" })).toBeTruthy();
   });
 });
 

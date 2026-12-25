@@ -37,7 +37,7 @@ export async function ask(request: Ask, onText: (text: string) => void): Promise
   const chat = useChat.getState();
   if (chat.providers === null) await chat.loadProviders();
   const pick = modelFor({ provider: null, model: null }, useChat.getState().providers);
-  if (!pick) throw new Error("Add an AI provider in Settings to write with AI.");
+  if (!pick) throw new Error("Set up an AI in Settings to write with AI.");
   const client = useChat.getState().ensure();
   const id = `write-latex-${Date.now().toString(36)}-${++runs}`;
   const nameOf = request.path.slice(request.path.lastIndexOf("/") + 1);

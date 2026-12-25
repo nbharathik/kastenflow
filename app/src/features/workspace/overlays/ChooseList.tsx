@@ -1,4 +1,5 @@
-import "./overlays.css";
+import "./palette/field.css";
+import "./palette/picker.css";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 

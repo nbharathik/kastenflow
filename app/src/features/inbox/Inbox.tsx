@@ -55,7 +55,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
             className="rounded-lg bg-accent px-3 py-1.5 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110"
             title="Sort the Inbox: one note at a time, with keys"
           >
-            Sort {queue.length}
+            Sort the inbox ({queue.length})
           </button>
         )}
       </div>

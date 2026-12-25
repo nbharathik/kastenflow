@@ -10,7 +10,6 @@ use std::collections::HashMap;
 use crate::note::NoteMeta;
 
 pub mod keep;
-pub(crate) mod labels;
 mod plain;
 pub(crate) mod redirect;
 pub(crate) mod relative;

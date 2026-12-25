@@ -1,0 +1,130 @@
+/* What the chat finds out for the person: the AI on this computer, and pages
+   an answer names that do not match. Plain rows and lines, no boxes. */
+
+.kasten-chat-empty .kasten-chat-found-looking {
+  margin-top: 16px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+}
+
+.kasten-chat-found {
+  width: 100%;
+  max-width: 400px;
+  margin: 18px 0 14px;
+  text-align: left;
+
+  & h3 {
+    margin: 0 0 4px;
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+    font-weight: 500;
+  }
+
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 32px;
+    padding: 8px 0;
+    border-top: 1px solid var(--notion-line-soft);
+  }
+}
+
+.kasten-chat-found-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-13);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+
+  & small {
+    display: block;
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+    font-weight: 400;
+  }
+}
+
+.kasten-chat-empty .kasten-chat-found-hint {
+  flex-basis: 100%;
+  max-width: none;
+  margin: 0;
+  color: var(--notion-text-2);
+  font-size: var(--text-12);
+  overflow-wrap: anywhere;
+
+  &.text-danger {
+    color: var(--color-danger);
+  }
+
+  & code {
+    font-family: var(--notion-font-code);
+  }
+}
+
+/* Under an answer: pages it names that are not there, or were not opened. */
+.kasten-chat-sources {
+  margin-top: 6px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  line-height: 1.45;
+
+  & ul {
+    margin: 2px 0 0;
+    padding: 0 0 0 18px;
+    list-style: none;
+  }
+
+  & li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    min-height: 24px;
+    color: var(--notion-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  & li button {
+    color: var(--notion-accent);
+    text-align: left;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  & small {
+    color: var(--notion-text-3);
+    font-size: var(--text-12);
+  }
+}
+
+.kasten-chat .kasten-chat-sources-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+
+  &:hover {
+    color: var(--notion-text);
+  }
+}
+
+/* The model's panel: what the chat used and what its model cannot do. */
+.kasten-chat-model-menu .kasten-chat-setting-fact {
+  margin: 4px 8px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  line-height: 1.45;
+}

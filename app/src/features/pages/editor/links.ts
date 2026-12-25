@@ -21,7 +21,7 @@ export interface PageLink {
  * right, the side stack, or a peek (as chosen, at the side or in the
  * centre). The editor asks for the first five, from the click's keys; a page
  * shown in a peek or a quick-glance card sends a plain click on. */
-export type LinkHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type LinkHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
 /** The way a click on a link asks to open it: Ctrl or Cmd for a tab, with Alt
  * for the pane to the right, Shift for the side stack, Alt for a split; the

@@ -114,7 +114,7 @@ fn a_second_401_is_an_error_that_says_to_sign_in_again() {
     let failure = ask(&model(&account, &format!("{base}/v1/responses")), "").unwrap_err();
     assert_eq!(
         failure.message,
-        "Test provider answered 401: Sign in with ChatGPT again in Settings, AI."
+        "Sign in with ChatGPT again in Settings, AI."
     );
     assert_eq!(server.join().unwrap().len(), 4, "one renewal, no more");
 }
@@ -133,7 +133,7 @@ fn a_plan_that_is_used_up_says_where_to_look() {
     assert!(
         failure
             .message
-            .starts_with("Test provider answered 429: Your ChatGPT plan's usage limit is reached")
+            .starts_with("Your ChatGPT plan is used up for now.")
             && failure.message.contains("ChatGPT, Settings, Usage"),
         "{}",
         failure.message

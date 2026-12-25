@@ -244,6 +244,7 @@ impl Account {
     }
 
     /// `token`, with just the words of a refusal.
+    #[cfg(test)]
     pub async fn access(&self, http: &reqwest::Client) -> Result<String, String> {
         self.token(http)
             .await
@@ -252,6 +253,7 @@ impl Account {
     }
 
     /// `token_after`, with just the words of a refusal.
+    #[cfg(test)]
     pub async fn after_rejection(
         &self,
         http: &reqwest::Client,

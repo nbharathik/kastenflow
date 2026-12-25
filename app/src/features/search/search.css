@@ -1,0 +1,159 @@
+/* Search: the field and its filters above, the list and the page of the chosen
+   hit beside it. Rows are all as high as one another. Tokens only. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-search {
+    height: 100%;
+  }
+  .kasten-search-top {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--gutter) var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .kasten-search-field.ui-search {
+    height: 40px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md);
+  }
+  .kasten-search-field.ui-search input {
+    font-size: var(--text-15);
+  }
+  .kasten-search-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kasten-search-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .kasten-search-old {
+    margin-left: auto;
+  }
+  .kasten-search-tick {
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid var(--color-faint);
+    border-radius: var(--radius-sm);
+  }
+  [aria-checked="true"] > .kasten-search-tick {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .kasten-search-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  .kasten-search-list {
+    min-width: 0;
+    flex: 1 1 0;
+    overflow-y: auto;
+    padding: var(--space-1) calc(var(--gutter) - var(--space-4)) var(--space-12);
+    transition: opacity var(--motion-base) var(--ease-standard);
+  }
+  .kasten-search-list[data-slow] {
+    opacity: 0.6;
+  }
+  .kasten-search-list:has(+ .kasten-search-reader) {
+    flex: 0 0 44%;
+  }
+
+  /* A page and its sentences read as one: the line is between pages. */
+  .kasten-search-list .ui-row {
+    border-bottom: 0;
+  }
+  .kasten-search-list .ui-row.kasten-search-page:not(:first-child) {
+    border-top: 1px solid var(--color-line);
+  }
+  .kasten-search-text .ui-row-main {
+    /* Under the page's title: its mark and the gap after it. */
+    padding-left: 26px;
+  }
+  .kasten-search-text .ui-row-title {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+  .kasten-search-text .ui-row-title mark {
+    color: var(--color-ink);
+  }
+  .kasten-search-list mark {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-warning) 22%, transparent);
+    color: inherit;
+  }
+  .kasten-search-line,
+  .kasten-search-meant {
+    padding: var(--space-3) var(--space-4) var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 500;
+  }
+  .kasten-search-meant {
+    font-size: var(--text-13);
+    font-weight: 400;
+  }
+  .kasten-search-meant button {
+    border-radius: var(--radius-sm);
+    color: var(--color-accent);
+  }
+  .kasten-search-meant button:hover {
+    text-decoration: underline;
+  }
+  .kasten-search-meant button:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .kasten-search-more {
+    margin: var(--space-4);
+  }
+  .kasten-search-ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .kasten-search-reader {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    flex-direction: column;
+    border-left: 1px solid var(--color-line);
+  }
+  .kasten-search-reader-head {
+    display: flex;
+    height: var(--bar-pane);
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 0 var(--space-3) 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .kasten-search-reader-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: var(--text-13);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-search-reader-body {
+    position: relative;
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+  }
+  .kasten-search-reader-body .kasten-page {
+    --page-gutter: 40px;
+  }
+}

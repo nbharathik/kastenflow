@@ -3,7 +3,8 @@
 //! `edit_page` changes them with steps that name blocks by id and hash. Steps
 //! are cut from the page's own bytes: the blocks a step does not touch keep
 //! every byte, and a step on a block that is no longer as it was read is
-//! refused, with nothing written.
+//! refused, with nothing written. Words that stand more than once on the page
+//! have a hash that says which of them it is, so a step never lands on another.
 //!
 //! The blocks come from a line scanner of CommonMark's block rules (`scan`),
 //! so the page is cut where the editor cuts it; toggles and columns are paired
@@ -16,7 +17,9 @@ mod check;
 mod cut_out;
 mod cuts;
 mod edits;
+mod find;
 mod items;
+mod labels;
 mod lines;
 mod markers;
 mod names;
@@ -39,7 +42,8 @@ pub use blocks::{Block, Kind, Page, TableSize};
 pub use check::{Changed, Findings, findings};
 pub(crate) use cut_out::{CutOut, starts_apart};
 pub use cuts::{Cut, MAX_CUTS, cuts};
-pub(crate) use cuts::{heading_key, headings_at, headings_in_order, top_level};
+pub(crate) use cuts::{heading_key, headings_at, headings_in_order, section_titles, top_level};
+pub(crate) use labels::{along, kept_apart};
 pub use names::{has_name, names_in, split_name};
 pub(crate) use names::{named, without_name};
 pub use steps::{BlockRef, PageStep, STEP_NAMES};

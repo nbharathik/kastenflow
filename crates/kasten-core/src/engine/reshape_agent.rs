@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::Kasten;
 use super::boards::project_of;
 use super::execute::note_ref;
+use super::merge_along::highlights_left;
 use super::move_blocks::{MoveTo, MoveWhat};
 use super::reshape::is_smart;
 use crate::agent::AgentOp;
@@ -250,12 +251,28 @@ impl Kasten {
         Ok(match op {
             AgentOp::MergeNotes { into, from } => {
                 let left = self.properties_left(from)?;
+                let highlights = from
+                    .iter()
+                    .map(|path| highlights_left(&self.vault, path))
+                    .sum::<Result<usize>>()?;
                 let merged = self.merge_notes(actor, into, from, now)?;
                 let mut told = json!({
                     "note": note_ref(&merged.note),
                     "trashed": merged.trashed,
                     "relinked": merged.relinked,
                 });
+                for (key, count) in [
+                    ("comments_moved", merged.comments),
+                    // They stay with the merged page, in the trash.
+                    ("highlights_not_moved", highlights),
+                ] {
+                    if count > 0 {
+                        told[key] = json!(count);
+                    }
+                }
+                if !merged.warnings.is_empty() {
+                    told["warnings"] = json!(merged.warnings);
+                }
                 if !left.is_empty() {
                     told["properties_not_moved"] = Value::Array(left);
                 }

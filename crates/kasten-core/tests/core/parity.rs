@@ -136,7 +136,17 @@ fn set_note_meta_sets_a_header_key_and_refuses_the_lock_the_title_and_bad_values
     assert!(why.contains("person only"), "{why}");
     assert!(refused(&k, &s, &set("title", Some("X"))).contains("rename_note"));
     assert!(refused(&k, &s, &set("font", Some("comic"))).contains("serif"));
-    assert!(refused(&k, &s, &set("opens", Some("tab"))).contains("icon, cover"));
+    assert!(refused(&k, &s, &set("parent", Some("tab"))).contains("icon, cover"));
+    done(k.agent_run(&s, &set("opens", Some("tab")), NOW).unwrap());
+    assert_eq!(
+        k.read(&p.meta.path).unwrap().meta.opens.as_deref(),
+        Some("tab")
+    );
+    let why = refused(&k, &s, &set("opens", Some("window")));
+    assert!(
+        why.contains("one of: here, tab, right, peek-side, peek-center, stack"),
+        "{why}"
+    );
     lock(&k, &p.meta.path);
     assert!(refused(&k, &s, &set("icon", Some("📗"))).contains("locked"));
 }

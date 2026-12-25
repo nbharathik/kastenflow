@@ -162,6 +162,9 @@ function reveal(view: EditorView, match: Match): void {
 /** What a project's tabs, and the find bar once it is here, cover at the top of the pane. */
 const COVERED = 96;
 
+/** How long what stands above a match may still grow after the page opened. */
+const SETTLE_MS = 400;
+
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
  * it and scrolls to it, without taking focus. Opening comes before the
  * selection, or a folded section's guard would move the caret out of it. */
@@ -173,8 +176,15 @@ function show(view: EditorView, tr: Transaction): void {
   reveal(view, match);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
+  bringIntoSight(view, match.from);
+  // Once more when a page that is just opening has settled, unless another match is shown by then.
+  const shown = findState(view.state);
+  setTimeout(() => !view.isDestroyed && findState(view.state) === shown && bringIntoSight(view, match.from), SETTLE_MS);
+}
+
+function bringIntoSight(view: EditorView, pos: number): void {
   if (bars.has(view)) showMatch(view);
-  else if (!view.hasFocus()) scrollTo(view, match.from);
+  else if (!view.hasFocus()) scrollTo(view, pos);
 }
 
 /** The editor only scrolls to its selection while it has the keyboard, and it may be elsewhere: a match out of sight comes to the middle. */

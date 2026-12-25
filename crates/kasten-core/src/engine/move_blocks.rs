@@ -19,11 +19,12 @@ use crate::error::{Error, Result};
 use crate::frontmatter::split;
 use crate::history::Actor;
 use crate::links::redirect::{Sides, redirect};
-use crate::links::{Directory, Place, labels, relative};
+use crate::links::{Directory, Place, relative};
 use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{Kind, NewNote, eol_of};
 use crate::pages::{
-    BlockRef, CutOut, Page, heading_key, headings_at, names_at, renamed, starts_apart,
+    BlockRef, CutOut, Page, along, heading_key, headings_at, kept_apart, names_at, renamed,
+    starts_apart,
 };
 use crate::rollback::Rollback;
 use crate::time::Instant;
@@ -223,8 +224,16 @@ impl Kasten {
         };
 
         // Footnotes whose words stay behind come along.
-        let text = labels::with_missing(&text, &[before, behind].concat(), eol);
-        let text = labels::apart(&followed(&text, here, goal), there);
+        let pieces = [
+            vec![cut.start..cut.end],
+            vec![0..cut.start, cut.end..body.len()],
+        ];
+        let notes = along(body, &pieces).come;
+        let text = match notes[0].as_str() {
+            "" => text,
+            notes => with_after(&text, &ended_as(notes, eol), eol),
+        };
+        let (text, _) = kept_apart(&followed(&text, here, goal), there);
         let text = relative::from_new_place(&text, path, &target.meta.path, &|file| {
             vault.root().join(file).exists()
         });
@@ -251,8 +260,8 @@ impl Kasten {
             eol,
         );
         // And those the page still needs stay there too.
-        let kept = labels::missing(&[before, behind].concat(), &body[cut.start..cut.end], eol);
-        if !kept.is_empty() {
+        if !notes[1].is_empty() {
+            let kept = ended_as(&notes[1], eol);
             left = with_after(&left, &followed(&kept, here, here), eol);
         }
 

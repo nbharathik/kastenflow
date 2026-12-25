@@ -223,6 +223,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn answers_follow_a_comment_whose_id_is_taken_on_the_page_it_is_merged_into() {
+        let text = r#"{"format":"kasten-comments","comments":[
+            {"id":"a","anchor":{"section":"","nth":1},"text":"1"},
+            {"id":"b","replyTo":"a","anchor":{"section":"","nth":1},"text":"2"}]}"#;
+        let from = Comments::parse(text).unwrap();
+        let mut to = from.clone();
+        let mut next = 0;
+        let fresh = || {
+            next += 1;
+            format!("new-{next}")
+        };
+        assert_eq!(to.take_in(&from, Clone::clone, fresh).unwrap(), 2);
+        let all = to.comments();
+        assert_eq!(all.len(), 4);
+        assert_eq!(all[1].reply_to.as_deref(), Some("a"));
+        assert_ne!(all[2].id, "a");
+        assert_eq!(all[3].reply_to.as_ref(), Some(&all[2].id));
+    }
+
+    #[test]
     fn a_comment_goes_with_its_words_and_its_answers() {
         let text = r#"{"format":"kasten-comments","comments":[
             {"id":"a","x-own":1,"anchor":{"section":"B","nth":1,"quote":"see the plan now","k":2},"text":"1"},

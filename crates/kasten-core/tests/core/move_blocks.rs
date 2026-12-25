@@ -124,7 +124,7 @@ fn the_end_of_another_page_gets_the_text_with_its_line_ends_names_files_and_foot
     let moved = shift(&k, FROM, (2, 2), &page(GOAL)).unwrap();
     assert_eq!(
         body(&t, GOAL),
-        format!("{goal}\r\n![p](../../../assets/x.png) said[^1-2] ^a-2\r\n\r\n[^1-2]: Ours\r\n")
+        format!("{goal}\r\n![p](../../../assets/x.png) said[^2] ^a-2\r\n\r\n[^2]: Ours\r\n")
     );
     assert_eq!(
         body(&t, FROM),
@@ -348,7 +348,7 @@ fn a_merge_keeps_files_footnotes_and_names_right_and_says_its_commit() {
         .merge_notes(&Actor::Human, GOAL, &[FROM.to_owned()], NOW)
         .unwrap();
     assert!(
-        body(&t, GOAL).ends_with("![](../../../assets/x.png)[^1-2] ^a-2\n\n[^1-2]: Ours\n"),
+        body(&t, GOAL).ends_with("![](../../../assets/x.png)[^2] ^a-2\n\n[^2]: Ours\n"),
         "{}",
         body(&t, GOAL)
     );

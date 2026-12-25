@@ -29,6 +29,7 @@ mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -52,6 +53,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
@@ -61,11 +63,13 @@ mod diagram_picture;
 mod diagrams;
 mod digest;
 mod duplicates;
+mod echoes;
 mod edit;
 mod empty_trash;
 mod execute;
 mod file_cache;
 mod file_edits;
+mod finding;
 mod formula_rows;
 mod generator_library;
 mod graph;
@@ -101,7 +105,9 @@ mod links;
 mod live_config;
 mod marks;
 mod math_macros;
+mod merge_along;
 mod move_blocks;
+mod old_text;
 mod ops;
 mod packing;
 mod page_edit;
@@ -158,6 +164,7 @@ mod source_links;
 mod source_marks;
 mod source_notes;
 mod sources;
+mod split_up;
 mod stage;
 mod studio;
 mod studio_agent;
@@ -214,6 +221,7 @@ pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use block_names::NamedBlock;
 pub use board_stats::NoteStats;
@@ -221,6 +229,7 @@ pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
 pub use captures::TakenIn;
 pub use commits::Tick;
+pub use deck_move::DeckMoved;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
@@ -241,7 +250,8 @@ pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT
 pub use push::BackupRecord;
 pub use references::MAX_BIB_BYTES;
 pub use replace::{
-    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
+    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
+    Replaced, WideReplace,
 };
 pub use reshape::Merged;
 pub use restore::VaultRestore;
@@ -259,6 +269,7 @@ pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
 pub use voice::{Voice, VoiceTake};
 
@@ -306,6 +317,8 @@ pub struct Kasten {
     syncing: std::sync::atomic::AtomicBool,
     /// Notes' vectors for search by meaning, opened on first use.
     pub(crate) vectors: crate::vectors::Vectors,
+    /// Text that was in a note once (engine/old_text.rs).
+    old_texts: crate::old_text::OldTexts,
     /// The vault's change counters (engine/revision.rs).
     revisions: Mutex<Revision>,
     /// Told of each change once the write lock is free.
@@ -315,6 +328,8 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// What the engine's own writes looked like (engine/echoes.rs).
+    echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
     /// (engine/graph.rs).
     graph_inputs: Mutex<Option<std::sync::Arc<graph::GraphInputs>>>,
@@ -389,6 +404,7 @@ impl Kasten {
         // Settings that do not read keep nobody from their notes.
         let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
+        let old_texts = crate::old_text::OldTexts::new(vault.root());
         let kasten = Kasten {
             lock,
             agents_lock: WriteLock::for_agents(vault.root()),
@@ -408,6 +424,7 @@ impl Kasten {
             sync_turn: Mutex::new(()),
             syncing: std::sync::atomic::AtomicBool::new(false),
             vectors: crate::vectors::Vectors::new(vectors),
+            old_texts,
             revisions: Mutex::new(Revision {
                 epoch: crate::time::Instant::now().millis,
                 ..Revision::default()
@@ -415,6 +432,7 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             wakes: wake::Wakes::default(),
@@ -509,7 +527,8 @@ impl Kasten {
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        [history, settings, index, import]
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, import, encoding]
             .into_iter()
             .flatten()
             .collect()
@@ -594,8 +613,9 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's.
-                if actor.is_agent() || op == "batch" {
+                // for a person's batch as for an agent's. So does a move of a
+                // deck: its undo gives back the bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);
@@ -617,6 +637,7 @@ impl Kasten {
             let mut underway = self.note_change(actor, op);
             let mut change =
                 run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
+            self.expect_echoes(&change.paths);
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.

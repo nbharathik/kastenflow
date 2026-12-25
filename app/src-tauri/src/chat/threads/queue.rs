@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::{Chats, now_ms};
 use crate::chat::errors::FailKind;
 use crate::chat::event::{ChatEvent, Events};
-use crate::chat::model::Message;
+use crate::chat::model::{Message, Used};
 use crate::chat::plan::PlanItem;
 use crate::chat::store::Status;
 use crate::chat::turn::{Ending, Link};
@@ -83,6 +83,19 @@ impl Chats {
             .get_mut(chat)
             .map(|thread| thread.queue.drain(..).collect())
             .unwrap_or_default()
+    }
+
+    /// Adds what a request took to the chat's sum, which is saved with the
+    /// next step, and gives the sum.
+    pub(in crate::chat) fn add_used(&self, chat: &str, used: Used) -> Used {
+        let mut inner = self.lock();
+        match inner.threads.get_mut(chat) {
+            Some(thread) => {
+                thread.used.add(used);
+                thread.used
+            }
+            None => used,
+        }
     }
 
     /// The thread's agent session.
@@ -190,6 +203,7 @@ impl Chats {
         }
         let ending = Ending::Error {
             message: String::new(),
+            detail: None,
             kind: FailKind::Other,
         };
         self.settle(chat, turn, None, &ending);
@@ -259,6 +273,10 @@ impl Link for Linked {
     fn checkpoint(&self, messages: &[Message], plan: &[PlanItem]) {
         self.chats
             .checkpoint(&self.chat, &self.turn, messages, plan);
+    }
+
+    fn used(&self, used: Used) -> Used {
+        self.chats.add_used(&self.chat, used)
     }
 
     fn take_queued(&self) -> Vec<Queued> {

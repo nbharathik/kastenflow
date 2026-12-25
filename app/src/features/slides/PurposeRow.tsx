@@ -6,7 +6,6 @@ import { type KeyboardEvent, memo, useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 import { DeckThumb } from "./DeckThumb";
-import { moveOf, nextIndex } from "./grid-keys";
 import { MINE, leaveTitleEmpty } from "./make-deck";
 import { deckFromTemplate } from "./templates";
 
@@ -33,10 +32,11 @@ export function PurposeRow({ value, onPick }: { value: string | undefined; onPic
   const choices: { name: string | undefined; label: string }[] = [{ name: undefined, label: "Blank" }, ...usePurposes()];
   const chosen = choices.findIndex((choice) => choice.name === value);
   const walk = (event: KeyboardEvent<HTMLDivElement>) => {
-    const move = moveOf(event.key);
-    if (!move || event.ctrlKey || event.metaKey || event.altKey) return;
+    const at = Math.max(chosen, 0);
+    const to = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: choices.length - 1 }[event.key];
+    if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    const to = nextIndex(move, Math.max(chosen, 0), choices.length, 1);
+    if (to < 0 || to >= choices.length) return;
     onPick(choices[to]?.name);
     event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
   };
@@ -50,7 +50,7 @@ export function PurposeRow({ value, onPick }: { value: string | undefined; onPic
           aria-checked={i === chosen}
           tabIndex={i === Math.max(chosen, 0) ? 0 : -1}
           onClick={() => onPick(choice.name)}
-          className={`h-8 rounded-lg border px-2.5 text-13 outline-none transition focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none ${i === chosen ? "border-accent bg-accent/10 text-ink" : "border-line text-muted hover:bg-hover hover:text-ink"}`}
+          className={`h-8 rounded-lg border px-2.5 text-13 outline-none transition focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none ${i === chosen ? "border-accent bg-accent/10 text-ink" : "border-line text-muted hover:bg-hover hover:text-ink"}`}
         >
           {choice.label}
         </button>

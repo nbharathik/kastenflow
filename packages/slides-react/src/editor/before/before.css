@@ -1,0 +1,180 @@
+/* The check before a talk: one line for each kind, its colour only in the icon that says how it stands. Editor tokens only, for light and dark. */
+.ks-bp {
+  padding: 8px 0 16px;
+  outline: none;
+  color: var(--ks-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ks-bp ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ks-bp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.ks-bp-summary {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ks-bp-state {
+  flex: none;
+  display: grid;
+  color: var(--ks-success);
+}
+.ks-bp-state.is-amber {
+  color: var(--ks-warning);
+}
+.ks-bp-state.is-red {
+  color: var(--ks-danger);
+}
+.ks-bp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+}
+.ks-bp-row > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ks-bp-row.is-ok {
+  box-sizing: border-box;
+  color: var(--ks-muted);
+}
+button.ks-bp-row:hover {
+  background: var(--ks-hover);
+}
+.ks-bp-row > svg {
+  flex: none;
+  color: var(--ks-muted);
+}
+.ks-bp-open {
+  padding: 0 4px 8px 30px;
+}
+.ks-bp-item {
+  padding: 4px 0;
+}
+.ks-bp-where {
+  display: flex;
+  gap: 6px;
+  padding: 0 6px;
+}
+.ks-bp-number {
+  flex: none;
+  color: var(--ks-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ks-bp-title,
+.ks-bp-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What it is, and in the same place what can be done about it: the row keeps its height. */
+.ks-bp-second {
+  display: grid;
+  align-items: center;
+  height: 24px;
+}
+.ks-bp-second > * {
+  grid-area: 1 / 1;
+}
+.ks-bp-detail {
+  padding: 0 6px;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-bp-actions {
+  display: flex;
+  opacity: 0;
+}
+.ks-bp-detail,
+.ks-bp-actions {
+  transition: opacity var(--ks-fast) var(--ks-ease);
+}
+.ks-bp-item:is(:hover, :focus-within) .ks-bp-actions {
+  opacity: 1;
+}
+.ks-bp-item:is(:hover, :focus-within) .ks-bp-detail {
+  opacity: 0;
+}
+@media (hover: none) {
+  .ks-bp-actions {
+    opacity: 1;
+  }
+  .ks-bp-detail {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-bp-detail,
+  .ks-bp-actions {
+    transition: none;
+  }
+}
+.ks-btn.ks-bp-word {
+  flex: none;
+  height: 24px;
+  padding: 0 6px;
+  color: var(--ks-accent);
+  font-size: 13px;
+}
+.ks-btn.ks-bp-word:hover:not(:disabled) {
+  background: var(--ks-hover);
+}
+.ks-btn.ks-bp-word:disabled {
+  color: var(--ks-faint);
+}
+.ks-bp-describe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px 0;
+}
+.ks-bp-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius);
+  background: var(--ks-canvas);
+  color: var(--ks-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.ks-bp-input:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 0;
+}
+.ks-bp-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--ks-muted);
+}
+.ks-bp-line > svg {
+  flex: none;
+}
+.ks-bp-line > span {
+  flex: 1;
+  min-width: 0;
+}

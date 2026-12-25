@@ -12,7 +12,8 @@ import { setPainted, type Painted } from "../../annotations/paint";
 import { findNamed } from "./blocks/block-names";
 import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
-import { findMatches } from "./find/find";
+import { findMatches, setQuery } from "./find/find";
+import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
@@ -52,8 +53,9 @@ export interface PageEditorHandle {
   /** The page's own words, one block to a line, for the counts. */
   pageWords(): string;
   /** Opens the find bar on the first of `queries` the page holds, marking
-   * every place it occurs. */
-  find(queries: readonly string[]): void;
+   * every place it occurs. `near` is the sentence to begin in; `quiet` only
+   * marks, without the bar and without taking the focus. */
+  find(queries: readonly string[], how?: { near?: string; quiet?: boolean }): void;
   /** The page's sections, cut at its dividers: each with its title, where it
    * is, and whether it is folded. A page with no divider is one section. */
   sections(): SectionInfo[];
@@ -186,10 +188,14 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     },
     outline: () => outlineOf(view.state.doc),
     pageWords: () => wordsOfPage(view.state.doc),
-    find: (queries) => {
-      const doc = view.state.doc;
-      const query = queries.find((q) => findMatches(doc, q).length > 0);
-      if (query) openFind(query);
+    find: (queries, { near, quiet } = {}) => {
+      const { state } = view;
+      const spot = near ? matchNear(state.doc, queries, near) : null;
+      const query = spot?.query ?? queries.find((q) => findMatches(state.doc, q).length > 0);
+      // Looking starts from the caret, so it is put at the words first.
+      if (spot) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, spot.from)));
+      if (quiet) setQuery(view, query ?? "");
+      else if (query) openFind(query);
     },
     sections: () => listSections(view.state),
     foldAll: (folded) => foldAll(view, folded),

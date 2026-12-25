@@ -179,6 +179,34 @@ pub(crate) fn headings_in_order(body: &str) -> Vec<(String, usize)> {
         .collect()
 }
 
+/// The titles of the sections `body` has between its dividers, as comments
+/// name them: the first heading, else the first six words.
+pub(crate) fn section_titles(body: &str) -> Vec<String> {
+    const WORDS: usize = 6;
+    let page = Page::parse(body);
+    let mut found: Vec<(String, bool)> = vec![(String::new(), false)];
+    for block in page.roots.iter().map(|at| &page.blocks[*at]) {
+        if block.kind == Kind::Divider {
+            found.push((String::new(), false));
+            continue;
+        }
+        let Some((title, headed)) = found.last_mut().filter(|(_, headed)| !headed) else {
+            continue;
+        };
+        if let (Kind::Heading, Some(words)) = (block.kind, block.heading_path.last()) {
+            *title = plain(words);
+            *headed = !title.is_empty();
+        } else if title.is_empty() {
+            let words: Vec<&str> = block.text.split_whitespace().collect();
+            *title = words[..words.len().min(WORDS)].join(" ");
+            if words.len() > WORDS {
+                title.push('…');
+            }
+        }
+    }
+    found.into_iter().map(|(title, _)| title).collect()
+}
+
 /// The level of the highest heading of `body`, if it has one.
 pub(crate) fn top_level(body: &str) -> Option<u8> {
     Page::parse(body)
@@ -216,6 +244,12 @@ mod tests {
         let missing = cuts(PAGE, &["Nope".into()], None).unwrap_err();
         assert!(missing.to_string().contains("“One”"), "{missing}");
         assert!(cuts("no headings", &[], None).is_err());
+        assert_eq!(
+            section_titles(
+                "Some words\n\n---\n\nmore\n\n## **Two**\n\n### Three\n\n***\n\n1 2 3 4 5 6 7\n"
+            ),
+            ["Some words", "Two", "1 2 3 4 5 6…"]
+        );
         // A `#` line in code is not a heading.
         assert!(cuts("```\n# no\n```\n", &[], None).is_err());
     }
