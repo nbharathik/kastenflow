@@ -10,7 +10,7 @@ import { Arrivals } from "../markdown/arrivals";
 import { rebaseSnapshot, saveMarkdown, type Loaded } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { SaveMemory } from "../markdown/memory";
-import { loadFolds } from "./blocks/folds";
+import { keepFolds, loadFolds, restoreFolds } from "./blocks/folds";
 import { rememberText } from "./columns/known-text";
 import { rememberColumns } from "./columns/write";
 import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
@@ -19,7 +19,7 @@ import { parsed } from "./parsed";
 import { wholePage } from "./paste-big";
 import { hearsPastes } from "./paste-note";
 import { quickWords } from "./quick-words";
-import { LOAD_META, TAKE_META } from "./sections/key";
+import { foldKeyCtx, LOAD_META, TAKE_META } from "./sections/key";
 import { shownBlocks, takeIn } from "./take-in";
 
 export interface OpenNote {
@@ -72,6 +72,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
     loadFolds(view);
     // Opening a page: the sections folded last time are folded again.
     view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
+    restoreFolds(view, () => ctx.get(foldKeyCtx.key));
   };
   const load = (text: string, loaded: Loaded<Node>) => {
     fill(Fragment.from(loaded.nodes));
@@ -102,6 +103,9 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
       const shown = shownBlocks(codec, view.state.doc);
       from(now, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
     },
-    leave: (key, last) => keepUndo(key, view.state, last, pasted),
+    leave: (key, last) => {
+      keepFolds(view, key);
+      keepUndo(key, view.state, last, pasted);
+    },
   };
 }

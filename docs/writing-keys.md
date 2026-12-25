@@ -98,6 +98,8 @@ and formulas.
 | **Backspace** at the start of the first line inside | Joins it to the title. Without a title, or in a quote, it takes the box off |
 
 Alt+click on the arrow of a toggle folds or unfolds every toggle beside it.
+What you fold stays folded when you come back to the page. It is remembered on
+this computer; the file does not change.
 
 A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
 its title, as in Obsidian, or with **Ctrl+Enter** inside it. Folding only changes how it looks: `+` and `-`
