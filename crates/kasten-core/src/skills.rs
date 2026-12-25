@@ -140,9 +140,14 @@ impl Skill {
             title: note.title.clone(),
             kind: text("Kind"),
             for_,
-            active: status
-                .as_deref()
-                .is_none_or(|s| s.eq_ignore_ascii_case("active")),
+            // A status that is no text (`Status: false`) is not `active`, as in the app.
+            active: match note.props.get("Status") {
+                None | Some(Value::Null) => true,
+                Some(Value::String(s)) => {
+                    s.trim().is_empty() || s.trim().eq_ignore_ascii_case("active")
+                }
+                Some(_) => false,
+            },
             status,
             about: when
                 .as_deref()
