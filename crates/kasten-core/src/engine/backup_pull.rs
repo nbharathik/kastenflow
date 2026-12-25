@@ -123,11 +123,13 @@ impl Kasten {
         {
             return held(why);
         }
+        let token = self.git_token();
+        let hide = |err: Error| redacted(err, token.as_ref());
+        self.join_after_new_start(&url, token.as_ref())
+            .map_err(hide)?;
         let Some(ours) = history.head() else {
             return held(Held::NoBackup);
         };
-        let token = self.git_token();
-        let hide = |err: Error| redacted(err, token.as_ref());
         // A cheap look first: nothing is fetched when the backup has nothing new.
         let there = history.remote_head(&url, token.as_ref()).map_err(hide)?;
         self.state().backup.last_checked = Some(now.millis);

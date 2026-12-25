@@ -7,15 +7,16 @@ import type { ActivityFacts } from "../../lib/vault/health-types";
 import { syncStateOf, type SyncState } from "../backup/sync-state";
 import type { SaveState } from "../workspace/page/page-session";
 
-export type ActivityState = "saved" | "saving" | "indexing" | "external" | "proposed" | "stale" | "off" | "failed";
+export type ActivityState = "saved" | "saving" | "indexing" | "external" | "look" | "proposed" | "stale" | "off" | "failed";
 
 /** Most urgent first. */
-export const ACTIVITY_ORDER = ["failed", "off", "external", "proposed", "saving", "indexing", "stale"] as const satisfies readonly ActivityState[];
+export const ACTIVITY_ORDER = ["failed", "off", "look", "external", "proposed", "saving", "indexing", "stale"] as const satisfies readonly ActivityState[];
 
 export const ACTIVITY_LABELS: Record<ActivityState, string> = {
   saved: "Saved",
   saving: "Saving…",
   indexing: "Indexing…",
+  look: "Needs a look",
   external: "External changes",
   proposed: "Proposed",
   stale: "Stale",
@@ -52,6 +53,7 @@ export interface Activity {
 
 const TARGETS: Record<ActivityState, ActivityTarget | null> = {
   failed: "history",
+  look: "history",
   external: "history",
   proposed: "review",
   stale: "history",
@@ -70,12 +72,17 @@ function conditionsOf({ saves, commitError, health }: ActivityInput): Condition[
   const failures: string[] = [];
   const unsaved = Object.keys(saves).find((path) => saves[path] === "failed");
   if (unsaved !== undefined) failures.push(`${unsaved} could not be saved. Your edits are still in the window.`);
-  if (commitError) failures.push(`History could not be updated: ${commitError}`);
+  const trouble = health?.historyTrouble ?? null;
   const sync = health ? syncOf(health) : null;
-  if (sync?.state === "attention" && sync.tone === "failing") failures.push(sync.detail);
+  // A history that is off says why itself.
+  if (commitError && !trouble) failures.push(`History could not be updated: ${commitError}`);
+  if (trouble?.off === false) failures.push(`Nothing is backed up: ${trouble.what}. New versions are kept on this computer only. Click to put it right.`);
+  else if (sync?.state === "attention" && sync.tone === "failing") failures.push(sync.detail);
   if (health?.backup.state !== "off" && health?.backupFile?.state === "failing") failures.push(`Backup file is failing: ${health.backupFile.lastError ?? "writing it failed"}`);
   if (failures.length > 0) found.push({ state: "failed", detail: failures.join(" ") });
-  if (health?.historyTrouble) found.push({ state: "off", detail: `History is off: ${health.historyTrouble.what}. Your pages open and save as always, but no version of them is kept. Click to put it right.` });
+  if (trouble && trouble.off !== false) found.push({ state: "off", detail: `History is off: ${trouble.what}. Your pages open and save as always, but no version of them is kept. Click to put it right.` });
+  const look = health ? toLookAt(health) : [];
+  if (look.length > 0) found.push({ state: "look", detail: `${look.join(" ")} Click to see it in Vault health.` });
   if (health && health.conflicts.length > 0) {
     found.push({ state: "external", detail: `${many(health.conflicts.length, "page has", "pages have")} a second version. Compare them and keep one.` });
   }
@@ -85,6 +92,17 @@ function conditionsOf({ saves, commitError, health }: ActivityInput): Condition[
   const old = staleDetail(health, sync);
   if (old) found.push({ state: "stale", detail: old });
   return found;
+}
+
+/** What works around a problem that lasts: a sentence for each, for as long as it does. */
+function toLookAt({ settings, unread = [], backup }: ActivityFacts): string[] {
+  // A folder somebody linked in or keeps as a repository of its own is out by choice.
+  const left = (backup.leftOut ?? []).filter((file) => !file.chosen).length;
+  return [
+    settings ? `${settings}.` : "",
+    unread.length > 0 ? `${many(unread.length, "folder", "folders")} could not be read, so nothing in ${unread.length === 1 ? "it" : "them"} shows here.` : "",
+    left > 0 ? `${many(left, "file is", "files are")} not in the history or the backup.` : "",
+  ].filter(Boolean);
 }
 
 /** How the sync stands (backup/sync-state.ts). One under way does not count: what went wrong before it is still so until it is through. */
