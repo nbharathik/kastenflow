@@ -32,6 +32,8 @@ export interface CommitInfo {
   merge?: boolean;
   /** The name a person or an agent gave a version: set on the entry that names it. */
   label?: string | null;
+  /** The entry whose version that name is for; none when it is for the file as it stood then. */
+  labelAt?: string | null;
 }
 
 /** `unconfirmed`: the vault names a remote no one confirmed on this
@@ -60,6 +62,8 @@ export interface BackupStatus {
   syncing?: boolean;
   /** When this computer and the backup last held the same. */
   lastSync?: number | null;
+  /** Saved changes the backup lacks. */
+  unpushed?: number;
   /** Files history could not take in, and why: they are in no backup until they can be read. */
   leftOut?: LeftOut[];
 }

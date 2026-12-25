@@ -8,7 +8,7 @@ import { useWorkspace } from "../../workspace/store";
 import { addNote } from "../actions";
 import { useNoteHome } from "../home";
 import { MadeContext } from "../use-membership";
-import { fillOf } from "./table/prefill";
+import { dayFill, fillOf } from "./table/prefill";
 import type { ViewProps } from "./types";
 
 export type NewPage = (title: string, props?: Record<string, unknown>, quiet?: boolean) => Promise<NoteMeta | null>;
@@ -20,7 +20,7 @@ export function useNewPage({ tag, schema, view, project = null, add }: Pick<View
   const told = useContext(MadeContext);
   return useMemo(
     () => async (title, props = {}, quiet = false) => {
-      const values = { ...fillOf({ filter: view.filter, filter_mode: view.filter_mode }, schema), ...props };
+      const values = { ...dayFill({ type: view.type, date: view.date, start: view.start }, schema), ...fillOf({ filter: view.filter, filter_mode: view.filter_mode }, schema), ...props };
       try {
         const made = add ? await add(title.trim(), values) : (await addNote(tag, title, values, { project: project ?? home.project, parent: home.parent }, quiet))?.meta;
         if (made) told(made.path);
@@ -30,6 +30,6 @@ export function useNewPage({ tag, schema, view, project = null, add }: Pick<View
         return null;
       }
     },
-    [tag, schema, view.filter, view.filter_mode, project, home.project, home.parent, add, told],
+    [tag, schema, view.type, view.date, view.start, view.filter, view.filter_mode, project, home.project, home.parent, add, told],
   );
 }

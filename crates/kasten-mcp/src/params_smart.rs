@@ -52,7 +52,7 @@ pub struct SmartCreateArgs {
     pub into: Option<String>,
     /// Where in that page: a heading or the text of a block; else its end.
     pub after: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -97,7 +97,7 @@ pub struct SmartEditArgs {
     pub base_hash: String,
     /// The steps, in order; all are made or none.
     pub steps: Vec<SmartStep>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -113,7 +113,7 @@ pub struct SmartWriteFileArgs {
     pub content: String,
     /// The `hash` from `smart_read`; left out only for a new file.
     pub base_hash: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -125,7 +125,7 @@ pub struct SmartDeleteFileArgs {
     pub page: String,
     /// The file, in the page's folder. It goes to the trash.
     pub file: String,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 

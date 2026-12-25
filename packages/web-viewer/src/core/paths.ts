@@ -3,12 +3,18 @@
 
 import type { FileKind } from "../render/index";
 
-const stemOf = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+/** What a page's file ends in. The app makes `.md`; a folder from somewhere else can hold the others. */
+const ENDING = /\.(?:md|markdown)$/i;
+
+/** `path` without the ending of a page. */
+export const withoutEnding = (path: string): string => path.replace(ENDING, "");
+
+const stemOf = (path: string) => withoutEnding(path.split("/").pop() ?? path);
 
 /** Whether the viewer may fetch and list `path` at all. Folders with a leading dot (`.kasten`, `.git`, `.trash`) are the app's own or hidden on purpose, and `<page>.smart` holds the code of a page. */
 export const isVisible = (path: string): boolean => !path.split("/").some((part) => part.startsWith(".") || part.endsWith(".smart") || part === "node_modules") && !path.startsWith("templates/");
 
-export const isNote = (path: string): boolean => /\.md$/i.test(path);
+export const isNote = (path: string): boolean => ENDING.test(path);
 
 export type NoteKind = "page" | "card" | "journal" | "project" | "chat" | "template" | (string & {});
 

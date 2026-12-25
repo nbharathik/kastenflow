@@ -1,13 +1,15 @@
 // What the browser preview keeps in its storage: notes, the trash, versions,
 // boards, slide decks, tag schemas, highlight sidecars and settings, as one JSON value.
 
-import type { VaultConfig } from "../../../lib/vault/types";
+import type { Proposal, VaultConfig } from "../../../lib/vault/types";
 
 export interface Version {
   id: string;
   time: number;
   summary: string;
   text: string | null;
+  /** The name a person gave it. */
+  label?: string;
   /** An agent's version: its session and client (agent-sessions.ts). */
   session?: string;
   client?: string;
@@ -41,6 +43,9 @@ export interface Stored {
   /** The person's own maths commands (`templates/macros.tex`). */
   maths?: string;
   config?: VaultConfig;
+  /** Agents' changes that wait for review, and the lists as they were before each decision, for its Undo (memory-proposals.ts). */
+  proposals?: Proposal[];
+  decisions?: Record<string, Proposal[]>;
 }
 
 export interface PreviewStorage {

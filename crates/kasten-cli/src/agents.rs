@@ -72,6 +72,12 @@ pub fn sessions(args: &Args) -> Outcome {
 pub fn undo_session(args: &Args) -> Outcome {
     let session = arg(args, "session")?;
     let kasten = open(args)?;
+    let known = kasten.sessions(usize::MAX).map_err(|e| e.to_string())?;
+    if !known.iter().any(|s| s.id == session) {
+        return Err(format!(
+            "No agent session {session} in this vault's history"
+        ));
+    }
     let undone = kasten
         .undo_session(session, Instant::now())
         .map_err(|e| e.to_string())?;

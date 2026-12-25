@@ -17,7 +17,7 @@ import { useWorkspace } from "../store";
 import { openSettingsAt } from "../views/settings/jump";
 
 /** The Slides editor's keys: a big package, so it is asked only from a deck, or once somebody searches all keys. */
-async function deckKeys(): Promise<SheetSection[]> {
+export async function deckKeys(): Promise<SheetSection[]> {
   const { shortcutGroups, presentingKeys } = await import("@kasten-slides/react");
   return [
     ...shortcutGroups().map(({ area, rows }) => ({ title: area, rows: rows.map((row) => ({ keys: row.combos.join(" or "), does: row.label })) })),

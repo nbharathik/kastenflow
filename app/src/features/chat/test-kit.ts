@@ -5,7 +5,7 @@ import type { NoteFile } from "../../lib/vault/types";
 import { DEFAULT_BUDGETS, DEFAULT_CHAT_LIMITS, type AttachKind, type Binding, type ChatBudgets, type ChatLimits, type ChatSnapshot, type ImportedBindings, type LoadedThread, type RequestOutcome, type Said, type ThreadSummary } from "./agent-types";
 import { forgetCapabilities, type ModelCapabilities } from "./capabilities";
 import type { ChatClient } from "./client";
-import { BUILT_IN_CATALOG } from "./preview/actions";
+import { BUILT_IN_ACTIONS } from "./preview/actions";
 import { useChat } from "./store";
 import type { ActionCatalog, ActionRun, ApplyResult, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderDraft, FoundHere, Recalculated, WriteRequest } from "./types";
 
@@ -129,7 +129,7 @@ export function scriptedChat(providers: ChatProvider[] = [CLAUDE]): Scripted {
     capabilityAsks: [],
     writes: [],
     runs: [],
-    catalog: BUILT_IN_CATALOG,
+    catalog: { actions: BUILT_IN_ACTIONS, problems: [] },
     answer: "A clearer sentence.",
     holdNext: () => void (hold = true),
     stops: [],

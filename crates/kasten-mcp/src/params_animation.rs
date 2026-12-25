@@ -49,6 +49,8 @@ pub struct AnimationArgs {
     pub deck: Option<String>,
     /// Id or number.
     pub slide: Option<String>,
+    /// Box, start, steps...: see help.
+    pub on_slide: Option<Map<String, Value>>,
     /// look: one step, from 1.
     pub step: Option<u32>,
     /// Seconds.

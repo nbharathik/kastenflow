@@ -151,7 +151,7 @@ fn its_versions_go_with_it_there_and_back() {
     let (_t, k, _s, path, text) = open();
     let first = k.log(Some(&path), 10).unwrap()[0].id.clone();
     let mine = k
-        .name_version(&ME, &path, "Before the committee", NOW)
+        .name_version(&ME, &path, "Before the committee", None, NOW)
         .unwrap();
     let moved = k.move_deck(&ME, &path, Some(PROJECT), NOW).unwrap().path;
     let later = text.replace("Intro", "Later");

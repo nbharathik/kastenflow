@@ -162,6 +162,26 @@ describe("the Import view", () => {
     expect(document.activeElement).toBe(folder());
   });
 
+  it.each(["the card", "the notice"])("shows how far taking it back is, and stops that too (from %s)", async (from) => {
+    await open();
+    fireEvent.change(folder(), { target: { value: "/notes" } });
+    await act(async () => fireEvent.click(look()));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: /^Import 8 pages/ })));
+    let fail: (why: Error) => void = () => {};
+    vault.undoCommit = () => new Promise((_, no) => (fail = no));
+    const notice = useWorkspace.getState().toasts.at(-1)!;
+    await act(async () => (from === "the card" ? fireEvent.click(screen.getByRole("button", { name: "Undo the import" })) : void notice.action!.run()));
+    act(() => vault.heard({ stage: "writing", done: 1200, total: 5000 }));
+    const work = screen.getByRole("region", { name: "Undoing the import" });
+    fireEvent.click(await within(work).findByRole("button", { name: "Cancel" }));
+    expect(work.textContent).toContain("1,200 of 5,000");
+    expect(vault.stops).toBe(1);
+    await act(async () => fail(new Error("The undo was stopped, and nothing was changed")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("region", { name: "Imported" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Stopped. Nothing was changed.");
+  });
+
   it.each([true, false])("goes on while another view is open, which shows it, and is still there afterwards (status bar: %s)", async (statusBar) => {
     await open();
     fireEvent.change(folder(), { target: { value: "/notes" } });

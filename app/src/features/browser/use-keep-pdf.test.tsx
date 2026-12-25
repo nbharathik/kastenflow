@@ -34,7 +34,7 @@ it("says why a PDF did not come, and offers it again", async () => {
   const { result } = renderHook(() => useKeepPdf("https://example.com/get?id=1"));
   expect(result.current.shown).toBe(false);
   await act(() => result.current.keep("https://example.com/get?id=1"));
-  expect(toast).toHaveBeenCalledWith("The PDF was not kept: It answered 403", "failed");
+  expect(toast).toHaveBeenCalledWith("The PDF was not kept: It answered 403", { failed: true, again: expect.any(Function) });
   expect(go).not.toHaveBeenCalled();
   expect(result.current).toMatchObject({ shown: true, busy: false });
 });

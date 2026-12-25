@@ -11,7 +11,7 @@ import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { addDays, monthTitle } from "./dates";
 import { dayLabel, periodTitle } from "./layout";
-import { cell, openCalendar as open, TASK_YAML, today, transfer } from "./test-kit";
+import { cell, dayCells, openCalendar as open, shownGrid, TASK_YAML, today, transfer } from "./test-kit";
 
 const tomorrow = addDays(today, 1);
 
@@ -45,15 +45,16 @@ describe("Calendar", () => {
   it("shows dated notes and dated to-dos on their days", async () => {
     await openCalendar();
     expect(within(cell(today)).getByRole("button", { name: "Ship" })).toBeTruthy();
-    expect(screen.getByText("1 dated note")).toBeTruthy();
+    expect(document.querySelector(".ui-panebar-count")?.textContent).toBe("1");
     // To-dos load after the notes; allow for a busy machine.
     const todo = await within(cell(tomorrow)).findByRole("button", { name: /Call the printer/ }, { timeout: 5000 });
     // Done to-dos and those without a day stay off the calendar.
     expect(screen.queryByText(/Old errand/)).toBeNull();
     expect(screen.queryByText(/Someday/)).toBeNull();
-    // To-dos are not dragged: no op changes a to-do line's day.
-    expect(todo.getAttribute("draggable")).toBe("false");
-    expect(todo.getAttribute("title")).toMatch(/can’t be dragged/);
+    // A to-do is dragged like a note, and has the mark that ticks it.
+    const line = todo.closest<HTMLElement>("[data-task]")!;
+    expect(line.getAttribute("draggable")).toBe("true");
+    expect(within(line).getByRole("button", { name: "To do. Tick it" })).toBeTruthy();
     // A click peeks at the page over the calendar.
     fireEvent.click(todo);
     expect(usePeek.getState().peek).toEqual({ path: "library/plan.md", mode: "center" });
@@ -181,7 +182,7 @@ describe("Calendar", () => {
     const day = cell(busy);
     expect(within(day).getAllByRole("button", { name: /^(Alpha|Bravo|Charlie|Delta)$/ }).map((b) => b.querySelector(".kasten-cal-chip-title")?.textContent)).toEqual(["Alpha", "Bravo"]);
     const more = within(day).getByRole("button", { name: `2 more on ${longDay(busy)}` });
-    expect(more.textContent).toBe("+2 more");
+    expect(more.textContent).toBe("2 more");
     fireEvent.click(more);
     const popover = screen.getByRole("dialog", { name: `Everything on ${longDay(busy)}` });
     expect(within(popover).getAllByRole("button", { name: /^(Alpha|Bravo|Charlie|Delta)$/ })).toHaveLength(4);
@@ -193,14 +194,14 @@ describe("Calendar", () => {
     await openCalendar();
     fireEvent.keyDown(window, { key: "w" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(periodTitle(today, "week"));
-    expect(screen.getAllByRole("group", { name: /\d{4}$/ })).toHaveLength(7);
+    expect(dayCells()).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "PageDown" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(periodTitle(addDays(today, 7), "week"));
     fireEvent.keyDown(window, { key: "t" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(periodTitle(today, "week"));
     fireEvent.click(screen.getByRole("button", { name: "Month" }));
-    expect(screen.getAllByRole("group", { name: /\d{4}$/ })).toHaveLength(42);
+    expect(dayCells()).toHaveLength(shownGrid().length * 7);
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     // monthTitle counts months from 0, so this month's number is next month's index.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(monthTitle(Number(today.slice(0, 4)), Number(today.slice(5, 7))));
@@ -308,9 +309,9 @@ describe("Calendar", () => {
     const monthDays = new Date(y, m, 0).getDate();
     // This month starts at today; the days before it are a click away.
     const before = Number(today.slice(8)) - 1;
-    expect(within(agenda).getAllByRole("group")).toHaveLength(monthDays - before);
+    expect(within(agenda).getAllByRole("gridcell")).toHaveLength(monthDays - before);
     if (before > 0) fireEvent.click(within(agenda).getByRole("button", { name: /before today/ }));
-    expect(within(agenda).getAllByRole("group")).toHaveLength(monthDays);
+    expect(within(agenda).getAllByRole("gridcell")).toHaveLength(monthDays);
     expect(within(cell(today)).getByRole("button", { name: "Ship" })).toBeTruthy();
     expect(within(cell(today)).getByRole("button", { name: `Journal page for ${longDay(today)}` })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(monthTitle(y, m - 1));

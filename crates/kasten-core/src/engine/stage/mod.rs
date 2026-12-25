@@ -19,7 +19,7 @@ mod plan_files;
 mod plan_notes;
 mod read;
 
-pub(super) use apply::renamed;
+pub(crate) use apply::renamed;
 
 use std::path::PathBuf;
 

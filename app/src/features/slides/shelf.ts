@@ -4,8 +4,8 @@
 /** No card is narrower, unless the pane is. */
 const CARD_MIN = 220;
 export const CARD_GAP = 20;
-/** The two lines under the picture (home.css draws them this high). */
-const CARD_TEXT = 52;
+/** The three lines under the picture (home.css draws them this high). */
+const CARD_TEXT = 68;
 
 export interface Shelf {
   columns: number;
@@ -21,11 +21,4 @@ export function shelfOf(width: number): Shelf {
   const card = (room - CARD_GAP * (columns - 1)) / columns;
   const picture = Math.round((card * 9) / 16);
   return { columns, picture, line: picture + CARD_TEXT + CARD_GAP };
-}
-
-/** The decks in lines of `columns`. */
-export function linesOf<T>(items: readonly T[], columns: number): T[][] {
-  const lines: T[][] = [];
-  for (let i = 0; i < items.length; i += columns) lines.push(items.slice(i, i + columns));
-  return lines;
 }
