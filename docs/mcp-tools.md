@@ -295,7 +295,8 @@ server offers them; each has its own description in the server's list.
   `search_assets`, `lint_deck`
 - **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
   elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes), `import_pptx`, and `slides_help` (the order of work)
+  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
+  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`
@@ -311,6 +312,11 @@ server offers them; each has its own description in the server's list.
   `transform_elements`, `delete_elements`, `reorder_elements`, `group_elements`,
   `ungroup_element`, `duplicate_elements`, `align_elements`, `distribute_elements`,
   `expand_composite`, `replace_all`, `set_logo`
+- **Decks made from a page:** `get_deck` says which slides are older than the page they were made
+  from, and which of its sections have no slide yet. The assistant brings the untouched ones up to date
+  and adds the new ones with one step of `update_elements`, `update_talk_slides`, which reads the page
+  itself. It cannot replace a slide you changed or take one out: you decide about those in the editor.
+  Of a page that cannot be read it is told only that it has changed or cannot be read
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
   PDF and HTML are File, Download in the editor), `trash_deck` (always waits for review)
