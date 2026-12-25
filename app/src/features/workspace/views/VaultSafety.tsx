@@ -14,7 +14,7 @@ import { RemoteRow } from "../../backup/RemoteRow";
 import { syncedWords } from "../../vaults/SyncedNote";
 import { useVaultStatus } from "../status";
 import { useWorkspace } from "../store";
-import { openSettingsAt } from "./settings/jump";
+import { openFromSettings, openSettingsAt } from "./settings/jump";
 
 const button = "ui-btn";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -29,7 +29,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
   const report = useHealth((s) => s.report);
   const notes = useWorkspace((s) => s.notes);
   const problems = useMemo(() => (report ? stillThere(report.problems, notes) : []), [report, notes]);
-  const { toast, openPath } = useWorkspace.getState();
+  const { toast } = useWorkspace.getState();
 
   useEffect(() => {
     if (client) void useVaultStatus.getState().refresh();
@@ -114,7 +114,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
       </Row>
       )}
       {history && report && (
-        <div className="py-3 text-13" role="status">
+        <div className="px-4 py-3 text-13" role="status">
           {problems.length === 0 ? (
             <p className="text-success">All {report.notes} notes look fine.</p>
           ) : (
@@ -124,10 +124,10 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
               </p>
               <ul className="mt-2 max-h-64 space-y-1 overflow-auto">
                 {problems.map((p, i) => (
-                  <li key={i} className="flex gap-2">
+                  <li key={i} className="flex items-start gap-2">
                     <span className="shrink-0 rounded bg-line/60 px-1.5 text-12 leading-5 text-muted">{kindWords(p.kind)}</span>
                     {p.path ? (
-                      <button type="button" className="truncate text-left hover:underline" onClick={() => openPath(p.path!)}>
+                      <button type="button" className="max-w-[45%] shrink-0 truncate text-left hover:underline" onClick={() => openFromSettings(p.path!)}>
                         {p.path}
                       </button>
                     ) : null}

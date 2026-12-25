@@ -15,6 +15,8 @@ it("leaves out a broken link once its page is there, and has it back when the pa
   const problems = [link("Reading plan"), link("reading plan"), link("Other"), { kind: "git", path: null, detail: "damaged" }];
   expect(stillThere(problems, [page("Reading plan", "library/reading-plan.md")]).map((p) => p.detail)).toEqual(["[[Other]] points to no note", "damaged"]);
   expect(stillThere(problems, [])).toHaveLength(4);
+  // The same link twice in one page.
+  expect(stillThere([link("Other"), link("Other")], [])).toHaveLength(1);
 });
 
 it("says every kind in words", () => {

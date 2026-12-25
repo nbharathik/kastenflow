@@ -46,9 +46,14 @@ export function missingTitle({ kind, detail }: Problem): string | null {
   return MISSING_NOTE.exec(detail)?.[1]?.split("#")[0]?.trim() || null;
 }
 
-/** The problems that are still there, going by the pages there are now. */
-export function stillThere(problems: readonly Problem[], notes: readonly NoteMeta[]): Problem[] {
-  if (!problems.some((problem) => missingTitle(problem) !== null)) return [...problems];
+/** The problems that are still there, going by the pages there are now. A link written twice in a page is told once. */
+export function stillThere(found: readonly Problem[], notes: readonly NoteMeta[]): Problem[] {
+  const told = new Set<string>();
+  const problems = found.filter(({ kind, path, detail }) => {
+    const said = JSON.stringify([kind, path, detail]);
+    return !told.has(said) && told.add(said);
+  });
+  if (!problems.some((problem) => missingTitle(problem) !== null)) return problems;
   const names = new Set(notes.flatMap(({ title, path }) => [title.trim().toLowerCase(), path.toLowerCase(), path.replace(/\.md$/, "").toLowerCase()]));
   return problems.filter((problem) => !names.has(missingTitle(problem)?.toLowerCase() ?? ""));
 }

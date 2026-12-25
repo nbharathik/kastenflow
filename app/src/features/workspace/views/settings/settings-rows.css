@@ -484,3 +484,10 @@
     justify-content: flex-start;
   }
 }
+
+/* The place a link leads to has the focus when nothing in it can: the mark that fades says where, not a frame. */
+.kasten-set-group:focus,
+.kasten-set-row:focus,
+.kasten-set-block:focus {
+  outline: none;
+}
