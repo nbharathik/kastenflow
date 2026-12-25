@@ -80,7 +80,8 @@ and "Add a journal line from the web".
   `api.github.com`, and show only its own pictures and ones out of its memory. It demands
   trusted types, so that no text can become HTML or a script by mistake. Pictures from other
   places on the web are named, not loaded: loading them would tell those places what is read.
-- `.kasten`, `trash` and `templates` are never fetched.
+- `.kasten`, `trash` and `templates` are never fetched, but for `templates/macros.tex`: the person's
+  own maths commands, for the formulas.
 
 ## One address shared with other pages
 

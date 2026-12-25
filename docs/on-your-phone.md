@@ -126,6 +126,7 @@ is then there without a connection.
 - Pictures from other websites are not loaded, because that would tell those websites what you
   read. You see their name instead.
 - The trash, templates, the history of a note and your settings are not shown and not fetched.
+  Only [your own maths commands](latex.md#your-own-maths-commands) are, for the formulas.
 
 ## Your privacy
 

@@ -17,10 +17,12 @@ import { SearchIndex, type Saved } from "../search/index";
 import { hasFilters, matches, parseQuery, snippet, titleBonus, type Piece } from "../search/query";
 import type { Change, Store } from "../store/store";
 
-/** Raised when notes are read in a new way: what is known of each is then read again from its text. */
-const READING = 2;
+/** Raised when notes are read in a new way, or other files are asked for: what is known of each is then read again from its text, and the whole list of files is asked for once more. */
+const READING = 3;
 /** The person's own maths commands, which the pages' formulas are drawn with. */
 const MATHS = "templates/macros.tex";
+/** The files taken from the branch. The maths commands lie among the templates, which are left out. */
+const isTaken = (path: string): boolean => isVisible(path) || path === MATHS;
 /** GitHub may answer with the branch as it was a moment ago; what was just sent stays shown this long. */
 const JUST_SENT = 120_000;
 /** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
@@ -120,6 +122,7 @@ export class Library {
   /** Reads every kept text anew. */
   private async readAgain(): Promise<void> {
     const changes: Change[] = [];
+    this.tree = { ...this.tree, etag: "" };
     for (const { path, sha, text } of await this.store.all<Kept>("texts")) {
       if (!isNote(path)) continue;
       const { info } = readNote(path, sha, text);
@@ -157,7 +160,7 @@ export class Library {
 
   /** Takes in the branch as it is now: forgets what is gone, and says what is new. */
   async setTree(entries: Entry[], etag: string): Promise<{ files: Entry[]; wanted: Entry[]; removed: string[]; etag: string }> {
-    const seen = entries.filter((entry) => isVisible(entry.path));
+    const seen = entries.filter((entry) => isTaken(entry.path));
     const there = new Set(seen.map((entry) => entry.path));
     const sent = this.tree.sent.filter(({ entry, at }) => !there.has(entry.path) && this.now() - at < JUST_SENT);
     const all = [...seen, ...sent.map(({ entry }) => entry)];
@@ -319,7 +322,7 @@ export class Library {
   }
 
   private files(): Entry[] {
-    return this.tree.entries.filter((entry) => !isNote(entry.path));
+    return this.tree.entries.filter((entry) => !isNote(entry.path) && isVisible(entry.path));
   }
 
   private async wanted(): Promise<Entry[]> {
