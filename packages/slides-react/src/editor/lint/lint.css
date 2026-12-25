@@ -164,15 +164,6 @@
   color: var(--ks-muted);
   font-size: 12px;
 }
-.ks-lint-rule {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--ks-faint);
-  box-shadow: inset 0 0 0 1px var(--ks-line);
-  font: 11px/16px var(--ks-mono);
-  white-space: nowrap;
-}
 .ks-lint-empty,
 .ks-lint-note {
   margin: 0;

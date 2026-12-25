@@ -1,7 +1,16 @@
 // What every view gets from what stands around it: a tag's database, one in a
 // page, a project's saved table, or a list of pages somebody picked.
 
+import type { ReactNode } from "react";
+
 import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
+
+/** More at the foot of a board's column that is not a page. */
+export interface ColumnFoot {
+  /** How many things it holds, added to the column's count. */
+  count: number;
+  node: ReactNode;
+}
 
 /** Where a view's pages come from, and what can be done with them as a set.
  * A tag gives only `tag`, `schema` and `notes`: its pages are those that carry
@@ -39,4 +48,6 @@ export interface ViewProps extends ViewSource {
   project?: string | null;
   /** Leaves out the view's own bar, for a view inside a dashboard. */
   bare?: boolean;
+  /** More at the foot of a board's columns that is not its pages (to-do lines), by the column's option. Keep it while nothing changed. */
+  foot?: ReadonlyMap<string, ColumnFoot>;
 }

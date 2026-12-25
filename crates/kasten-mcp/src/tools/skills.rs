@@ -21,6 +21,8 @@ fn invalid(message: impl Into<String>) -> Error {
 }
 
 pub(crate) fn skills(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value> {
+    // Whoever looks here need not be reminded that there are skills.
+    super::knows_skills(&s.id);
     match a.kind {
         SkillsKind::List => list(k, &a),
         SkillsKind::Read => read(k, &a),

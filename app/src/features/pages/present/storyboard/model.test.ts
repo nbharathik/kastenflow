@@ -1,7 +1,7 @@
 import type { StoryEntry } from "@kasten-slides/wasm";
 import { describe, expect, it } from "vitest";
 
-import { blocksBefore, edit, entriesOf, evidenceFromText, evidenceToText, leaveOut, merge, move, nameOf, rowsOf, split, tally } from "./model";
+import { edit, entriesOf, evidenceFromText, leaveOut, merge, move, nameOf, rowsOf, split, tally } from "./model";
 
 const source = (section: string) => ({ page: "library/plan.md", id: "n-1", title: "Plan", section, markdown: `## ${section}\n\n- x` });
 const entry = (title: string, extra: Partial<StoryEntry> = {}): StoryEntry => ({ title, evidence: [], media: false, sources: [source(title)], ...extra });
@@ -145,16 +145,22 @@ describe("what is made", () => {
     expect(made[1]?.media).toBe(true);
   });
 
+  it("leaves out the lines that were begun and never written, and spaces around the point and the notes, which stay while they are typed", () => {
+    const typing = edit(drafted(), 0, { point: "Go early ", notes: "Say it. ", evidence: ["- flights", "- ", "1. ", "- [ ] ", "", "- 5"] });
+    expect(typing[0]?.entry.point).toBe("Go early ");
+    expect(entriesOf(typing)[0]).toMatchObject({ point: "Go early", notes: "Say it.", evidence: ["- flights", "- 5"] });
+  });
+
   it("is counted: how many slides, how many are left out", () => {
     expect(tally(leaveOut(drafted(), 1))).toEqual({ slides: 2, leftOut: 1 });
   });
 });
 
-describe("evidence as text", () => {
-  it("writes list items one under the other and every other block apart, and reads it back", () => {
+describe("text as evidence", () => {
+  it("reads each kind of block as one, with what is in it as it is written", () => {
     const blocks = ["- flights", "  - morning", "- guesthouse", "![The bay](assets/bay.png)", "| a | b |\n| --- | --- |\n| 1 | 2 |", "```rs\nfn main() {}\n\nfn two() {}\n```", "$$\nx^2\n$$", "- last"];
-    const text = evidenceToText(blocks);
-    expect(text).toBe("- flights\n  - morning\n- guesthouse\n\n![The bay](assets/bay.png)\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n```rs\nfn main() {}\n\nfn two() {}\n```\n\n$$\nx^2\n$$\n\n- last");
+    const text =
+      "- flights\n  - morning\n- guesthouse\n\n![The bay](assets/bay.png)\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n```rs\nfn main() {}\n\nfn two() {}\n```\n\n$$\nx^2\n$$\n\n- last";
     expect(evidenceFromText(text)).toEqual(blocks);
   });
 
@@ -169,13 +175,7 @@ describe("evidence as text", () => {
     expect(evidenceFromText("```\nopen\n\nstill")).toEqual(["```\nopen\n\nstill"]);
   });
 
-  it("keeps a block formula whole and counts the blocks before a place in the text", () => {
+  it("keeps a block formula whole", () => {
     expect(evidenceFromText("$$\na\n\nb\n$$\n- x")).toEqual(["$$\na\n\nb\n$$", "- x"]);
-    const text = "- a\n- b\n\n![p](assets/p.png)\n- c";
-    expect(blocksBefore(text, 0)).toBe(0);
-    expect(blocksBefore(text, 4)).toBe(1);
-    expect(blocksBefore(text, text.indexOf("![p]"))).toBe(2);
-    expect(blocksBefore(text, text.indexOf("- c"))).toBe(3);
-    expect(blocksBefore(text, text.length)).toBe(4);
   });
 });

@@ -21,6 +21,7 @@ import type { Typing } from "../list/use-typing";
 import { Card, type CardLook } from "./Card";
 import { useBoard } from "./context";
 import { estimate } from "./heights";
+import type { ColumnFoot } from "../types";
 import { columnKey, takesCards } from "./model";
 import { useColumnWindow } from "./use-column-window";
 
@@ -34,6 +35,8 @@ interface ColumnProps {
   typing: Typing;
   menu: MenuEntry[];
   onNew(column: string): void;
+  /** More under its cards that is not a page. */
+  foot?: ColumnFoot;
 }
 
 /** Letters of a title in one line of a card, about. */
@@ -46,7 +49,7 @@ function Mark({ value, def, schema }: { value: string | null; def: PropDef; sche
   return <span aria-hidden="true" className="kasten-group-dot" style={value === null ? undefined : { background: optionSwatch(value, def.options).fg }} />;
 }
 
-export const BoardColumn = memo(function BoardColumn({ column: { value, label, notes }, def, schema, look, typing, menu, onNew }: ColumnProps) {
+export const BoardColumn = memo(function BoardColumn({ column: { value, label, notes }, def, schema, look, typing, menu, onNew, foot }: ColumnProps) {
   const { keys, press, redrawn, still } = useBoard();
   const list = useRef<HTMLDivElement>(null);
   const key = columnKey(value);
@@ -67,7 +70,7 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
     redrawn(key);
   });
   const takes = takesCards(value, def);
-  const count = notes.length;
+  const count = notes.length + (foot?.count ?? 0);
   return (
     <div
       role="rowgroup"
@@ -100,6 +103,11 @@ export const BoardColumn = memo(function BoardColumn({ column: { value, label, n
           <Card key={note.path} note={note} look={look} />
         ))}
         {below > 0 && <div aria-hidden="true" style={{ height: below }} />}
+        {foot && foot.count > 0 && (
+          <div role="row" className="kasten-kanban-lines">
+            <div role="gridcell">{foot.node}</div>
+          </div>
+        )}
         {takes && (
           <div className="kasten-kanban-foot" data-foot="" role="presentation">
             <NewLine head={key} group={label} typing={typing} keys={keys} onOpen={onNew} />

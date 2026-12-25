@@ -51,7 +51,8 @@ pub struct SaveProjectSetupArgs {
     /// out; a taken one gets a number.
     pub slug: Option<String>,
     /// The starting pages, each by title or vault path; left out: the pages
-    /// directly under the project's pages folder.
+    /// directly under the project's pages folder. A whiteboard, deck or
+    /// diagram is kept only when its vault path is here too.
     pub pages: Option<Vec<String>>,
 }
 

@@ -8,6 +8,7 @@ import { inline, pictureOf, plainText, wikiOf, type Reading } from "./inline";
 import { parseMarkdown, sourceOf, type Md } from "./markdown";
 import { columnsOf, togglesOf, viewsOf } from "./pairs";
 import type { Block, Footnote, Inline, Item, Page, Resolver } from "./tree";
+import { widgetBlocks } from "./widget";
 
 /** Blocks inside blocks deeper than this are shown as they are written: no page reads that deep, and drawing it would not end well. */
 const DEEPEST = 24;
@@ -136,7 +137,7 @@ function build(root: Md, src: string, ask: Resolver): Page {
         });
       }
       case "code":
-        return void out.push({ type: "code", lang: (node.lang ?? "").trim(), text: node.value ?? "" });
+        return void out.push(...((node.lang === "widget" && widgetBlocks(node.value ?? "")) || [{ type: "code" as const, lang: (node.lang ?? "").trim(), text: node.value ?? "" }]));
       case "math":
         page.math = true;
         return void out.push({ type: "math", tex: node.value ?? "" });

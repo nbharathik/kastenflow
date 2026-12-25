@@ -1,0 +1,18 @@
+/* A view of the page's project (project-view-embed.ts), live. */
+
+.kasten-page-editor .kasten-embed.kasten-project-embed {
+  border-left-width: 1px;
+  cursor: default;
+
+  & .kasten-embed-head {
+    box-sizing: border-box;
+    height: 36px;
+  }
+}
+
+.kasten-page-editor .kasten-project-embed-body {
+  min-height: 34px;
+  padding: 4px 10px 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+}

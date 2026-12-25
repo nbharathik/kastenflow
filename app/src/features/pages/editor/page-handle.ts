@@ -70,6 +70,8 @@ export interface PageEditorHandle {
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
+  /** The page's Markdown as it reads now, quickly: to draw from, never to save. */
+  words(): string;
   /** The page's words as plain text, cut into its sections: what comments
    * and highlights are placed in. */
   annotationText(): EditorText;
@@ -118,12 +120,13 @@ export function headingNumber(doc: ProseNode, pos: number): number {
 /** What the page's own side of the handle does. */
 export interface PageWays {
   flush(): void;
+  words(): string;
   show(body: string): boolean;
   openFind(query: string): void;
 }
 
 /** The handle of the page shown in `view`: of that view and no other, for its editor goes on to other pages. */
-export function handleFor(view: EditorView, { flush, show, openFind }: PageWays): PageEditorHandle {
+export function handleFor(view: EditorView, { flush, words, show, openFind }: PageWays): PageEditorHandle {
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
   view.dom.addEventListener("focus", () => (put = true));
@@ -180,6 +183,7 @@ export function handleFor(view: EditorView, { flush, show, openFind }: PageWays)
     insertView: (request) => insertPagesView(view, request),
     history: historyOf(view),
     flush,
+    words,
     show,
     annotationText: () => editorText(view.state.doc),
     selectedWords: (most) => {

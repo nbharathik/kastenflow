@@ -1,7 +1,7 @@
 //! Every project's counts and state in one read: what the Projects hub shows.
 //! Statuses default to Active, unknown values read as Other, templates and
 //! other projects' notes count for nothing, and a project's latest activity
-//! includes its boards and decks.
+//! includes its boards, decks and diagrams.
 
 use crate::common;
 use crate::deck_support::deck;
@@ -221,6 +221,24 @@ fn counts_tasks_by_status_and_to_dos_by_day_for_the_project_alone() {
 }
 
 #[test]
+fn diagrams_are_counted_and_can_be_the_newest_thing() {
+    let (t, k) = vault();
+    let path = k
+        .create_diagram(&Actor::Human, "Data flow", Some("alpha"), None, NOW)
+        .unwrap();
+    touch(&t, &path, 9_000);
+    let all = k.project_summaries(TODAY).unwrap();
+    let alpha = by_folder(&all, "alpha");
+    assert_eq!((alpha.diagrams, alpha.notes), (1, 6), "its picture is none");
+    let latest = alpha.latest.as_ref().unwrap();
+    assert_eq!(
+        (latest.kind.as_str(), latest.title.as_str(), &latest.path),
+        ("diagram", "Data flow", &path)
+    );
+    assert_eq!(by_folder(&all, "gamma").diagrams, 0);
+}
+
+#[test]
 fn a_page_with_no_status_is_active_and_an_unknown_one_is_other() {
     let (_t, k) = vault();
     let all = k.project_summaries(TODAY).unwrap();
@@ -402,6 +420,7 @@ fn serves_the_hub_in_the_shape_the_app_reads() {
         "notes",
         "boards",
         "decks",
+        "diagrams",
     ] {
         assert!(alpha.get(key).is_some(), "missing {key} in {alpha}");
     }

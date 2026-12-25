@@ -1,0 +1,53 @@
+/* The animations of a talk under the list of what was found (AnimationChecks.tsx, PlayOnce.tsx). */
+.ks-pf-animations {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  margin-top: 12px;
+}
+.ks-pf-trying {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ks-ink-2);
+  font-size: 12px;
+}
+.ks-pf-play {
+  /* The view takes its colours from the window it stands in. */
+  --color-ink: var(--ks-ink);
+  --color-muted: var(--ks-ink-2);
+  --color-accent: var(--ks-accent);
+  --color-canvas: var(--ks-canvas);
+  --color-line-strong: var(--ks-line-strong);
+  margin-top: 12px;
+}
+.ks-pf-play-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+.ks-pf-play-count {
+  color: var(--ks-ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ks-pf-play-view {
+  max-width: 440px;
+  min-height: 248px;
+  margin: 0 auto;
+}
+.ks-pf-play-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ks-pf-do {
+  align-self: flex-start;
+  margin-top: 4px;
+}

@@ -39,6 +39,20 @@ pub fn clicks_of(slide: &Slide) -> u32 {
     slide.steps.min(MOST_STEPS)
 }
 
+/// The number of each slide of the deck, as the show and a PDF count them: a hidden slide is not counted, and has the number it would
+/// have if it were shown.
+pub fn numbers(deck: &Deck) -> Vec<u32> {
+    let mut shown = 0;
+    deck.slides
+        .iter()
+        .map(|slide| {
+            let number = shown + 1;
+            shown += u32::from(!slide.hidden);
+            number
+        })
+        .collect()
+}
+
 /// The pages of the file, in order.
 pub fn pages(deck: &Deck, options: &Options) -> Vec<Page> {
     let mut out = Vec::new();

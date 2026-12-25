@@ -60,8 +60,9 @@ export async function run({ browser, previewBase, shots, check }) {
       page.waitForEvent("download", LONG),
       (async () => {
         await page.getByRole("menuitem", { name: "File", exact: true }).first().click();
-        await page.locator(".ks-popover").getByText("Download", { exact: true }).first().hover();
-        await page.locator(".ks-popover").getByText("Microsoft PowerPoint (.pptx)").click();
+        await page.locator(".ks-popover").getByText("Export…", { exact: true }).click();
+        await page.getByRole("radio", { name: "PowerPoint" }).click();
+        await page.getByRole("button", { name: "Export", exact: true }).click();
       })(),
     ]);
     const file = join(shots, download.suggestedFilename());

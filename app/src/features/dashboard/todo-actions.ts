@@ -57,7 +57,7 @@ export async function tickTask(row: TaskRow): Promise<void> {
 
 /** Writes the other state of the to-do `row`, wherever it stands by now, and gives it back as it is then, with the day of
  * the next one when ticking wrote it; null when it changed meanwhile. `still` keeps the lists as they are for a moment. */
-function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = false): Promise<{ now: TaskRow; next: string | null } | null> {
+export function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = false): Promise<{ now: TaskRow; next: string | null } | null> {
   const { client } = useWorkspace.getState();
   if (!client) return Promise.resolve(null);
   const written = useTaskRows.getState().expect(row, still);
@@ -84,13 +84,19 @@ function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = fa
 
 /** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
 export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
+  const put = await writeDay(row, day);
+  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put.back, again: put.again });
+}
+
+/** Writes the day, and gives the ways back and forth; null when nothing was changed. */
+export async function writeDay(row: TaskRow, day: string | null) {
   const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : withDay(text, day)));
-  if (changed === null) return;
+  if (changed === null) return null;
   const { line, before, after } = changed;
-  if (before === after) return;
+  if (before === after) return null;
   // Its words as they are in the text now, whether it was ticked since or not.
   const put = (was: string, is: string) => (say: Say) => rewrite(row.path, (_, texts) => (placeOf(texts, { line, done: row.done, text: was }) ?? placeOf(texts, { line, done: !row.done, text: was }))?.line ?? null, () => is, say);
-  remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put(after, before), again: put(before, after) });
+  return { back: put(after, before), again: put(before, after) };
 }
 
 /** Changes the text of the to-do that `find` picks, from the page's to-dos as the lists show them and as the text has

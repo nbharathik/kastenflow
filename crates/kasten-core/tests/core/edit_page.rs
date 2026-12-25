@@ -268,7 +268,7 @@ fn a_change_elsewhere_in_the_page_is_kept_when_the_blocks_named_are_as_they_were
 }
 
 #[test]
-fn a_block_added_above_since_the_read_moves_the_ids_and_refuses_the_edit() {
+fn a_block_added_above_since_the_read_moves_the_ids_and_the_block_is_still_found() {
     let (t, k, s) = open();
     let all = blocks(&k);
     let note = k.read(PAGE).unwrap();
@@ -283,9 +283,39 @@ fn a_block_added_above_since_the_read_moves_the_ids_and_refuses_the_edit() {
         NOW,
     )
     .unwrap();
+    let before = text(&t);
+    done(
+        k.agent_run(&s, &edit(vec![replace(&all[6], "Late.")]), NOW)
+            .unwrap(),
+    );
+    let body = |text: &str| kasten_core::frontmatter::split(text).body.to_owned();
+    assert_eq!(
+        body(&text(&t)),
+        body(&before).replace("Closing words.", "Late.")
+    );
+}
+
+#[test]
+fn a_block_whose_words_stand_twice_is_not_guessed_at() {
+    let (t, k, s) = open();
+    let all = blocks(&k);
+    let note = k.read(PAGE).unwrap();
+    let twice = format!(
+        "{}\n\n{}\n",
+        note.text
+            .replace("# Plan\n", "# Plan\n\nA new first paragraph.\n"),
+        all[1].text
+    );
+    let body = kasten_core::frontmatter::split(&twice).body;
+    k.save_body(&Actor::Human, PAGE, body, &note.hash, NOW)
+        .unwrap();
     let kept = text(&t);
-    let why = refused(k.agent_run(&s, &edit(vec![replace(&all[6], "Late.")]), NOW));
+    let why = refused(k.agent_run(&s, &edit(vec![replace(&all[1], "Late.")]), NOW));
     assert!(why.contains("changed since"), "{why}");
+    assert!(
+        why.contains("A new first paragraph."),
+        "what is there now: {why}"
+    );
     assert_eq!(text(&t), kept);
 }
 

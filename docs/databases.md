@@ -17,6 +17,7 @@ the app](guide.md#a-tour-of-the-app).
 - [Several pages as a view](#several-pages-as-a-view)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
 - [Rename, retype and undo](#rename-retype-and-undo)
+- [A project's views in a page](#a-projects-views-in-a-page)
 - [Formula properties](#formula-properties)
 
 ## The bar over a view
@@ -250,6 +251,23 @@ to an end date.
   the end; the arrow keys move between bars and Enter opens the page. Each gesture is
   one change with **Undo**.
 - When the tag has no date property, **Add Start and Due** makes the two, with **Undo**.
+
+## A project's views in a page
+
+On a page of a project, type `/` and choose **Project tasks**, **Project board**,
+**Project timeline**, **Project pages** or one of the project's own views. The view
+stands in the page and is live: what you change in it is changed in the project. The
+arrow in its corner opens it in the project. In the text it is one line,
+`![[Trip#view:Board]]`, which you can also write in a page of another project.
+
+**Change project layout** in the command palette (Ctrl+K) arranges a project's page:
+
+- **Board + notes**: the board, with your text beside it.
+- **Timeline + tasks**: the timeline on top, and the tasks beside your text.
+- **Sub-pages in two columns**: links to the project's pages that are not on the page yet.
+
+Your text is kept as it is. When it has columns of its own it stays below the views, as
+columns do not go inside columns. A layout is one change with **Undo**.
 
 ## Formula properties
 

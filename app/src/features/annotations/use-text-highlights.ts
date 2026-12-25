@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type RefObject } from "react
 
 import type { TextAnchor, TextHighlight, TextHighlightEdit } from "../../lib/vault/annotation-types";
 import type { VaultClient } from "../../lib/vault/types";
+import { useSettled } from "../../lib/use-settled";
 import type { PageEditorHandle } from "../pages/editor/page-handle";
 import { useStamp } from "../workspace/revision";
 import { useWorkspace } from "../workspace/store";
@@ -99,7 +100,9 @@ export function useTextHighlights({ client, path, editor, ready, body, enabled }
     [editor, enabled],
   );
 
-  const text = useMemo(() => (enabled ? (editor.current?.annotationText() ?? null) : null), [editor, enabled, ready, body]);
+  // The whole page is read for it: once the typing pauses, not with every save.
+  const settled = useSettled(body);
+  const text = useMemo(() => (enabled ? (editor.current?.annotationText() ?? null) : null), [editor, enabled, ready, settled]);
   const placed = useMemo(() => (list && text ? list.map((highlight) => ({ highlight, range: placeHighlight(highlight.anchor, text) })) : null), [list, text]);
 
   const replace = useCallback((changed: TextHighlight) => setList((was) => (was ? was.map((h) => (h.id === changed.id ? changed : h)) : was)), []);

@@ -36,6 +36,7 @@ import { useMoves } from "./use-moves";
 import { usePlacing, type NewOrder } from "./use-place";
 
 const valueIn = (columns: readonly Column[], key: string) => columns.find((c) => columnKey(c.value) === key);
+const footOf = (foot: ViewProps["foot"], { value }: Column) => (value === null ? undefined : foot?.get(value));
 const columnOf = (columns: readonly Column[], path: string) => columns.find((c) => c.notes.some((n) => n.path === path));
 
 /** The pages with what is on its way applied: values, and an order by hand. */
@@ -51,7 +52,7 @@ function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] 
 }
 
 export function Board(props: ViewProps & { def: PropDef }) {
-  const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label } = props;
+  const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label, foot } = props;
   const moves = useMoves();
   const { move } = moves;
   const placing = usePlacing({
@@ -75,9 +76,9 @@ export function Board(props: ViewProps & { def: PropDef }) {
   const hiding = hidesEmpty(view);
   // All of them where none has a card: an empty board is a place to begin.
   const drawn = useMemo(() => {
-    const full = columns.filter((c) => c.notes.length > 0 || columnKey(c.value) === typing.at);
+    const full = columns.filter((c) => c.notes.length > 0 || (footOf(foot, c)?.count ?? 0) > 0 || columnKey(c.value) === typing.at);
     return hiding && full.length > 0 ? full : columns;
-  }, [columns, hiding, typing.at]);
+  }, [columns, hiding, typing.at, foot]);
 
   const today = dayFrom(0);
   const known = useRef<CardLook | null>(null);
@@ -226,7 +227,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
             {drawn.map((column) => {
               const key = columnKey(column.value);
               const busy = typing.at === key || typing.waiting.some((line) => line.head === key);
-              return <BoardColumn key={key} column={column} def={def} schema={schema} look={look} typing={busy ? typing : resting} menu={menu} onNew={openField} />;
+              return <BoardColumn key={key} column={column} def={def} schema={schema} look={look} typing={busy ? typing : resting} menu={menu} onNew={openField} foot={footOf(foot, column)} />;
             })}
             {out > 0 && (
               <button type="button" className="kasten-kanban-out" onClick={() => onChange(withHideEmpty(view, false))}>

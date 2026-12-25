@@ -1,5 +1,6 @@
-import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { hasAnimations } from "../../animation/use.ts";
 import type { DialogProps } from "../dialogs/types.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
@@ -7,7 +8,11 @@ import { useEditorValue } from "../useEditor.ts";
 import { askOf, dropAsk } from "./gate.ts";
 import { PreflightPanel } from "./PreflightPanel.tsx";
 import { runPreflight } from "./preflight.ts";
+import { type Later, NOTHING_LATER, withLater } from "./later.ts";
 import type { PreflightIssue, PreflightReport } from "./types.ts";
+
+/** Playing and trying out animations: loaded for a talk that has some. */
+const AnimationChecks = lazy(() => import("./AnimationChecks.tsx").then((module) => ({ default: module.AnimationChecks })));
 
 /**
  * What the check found before an export or a presentation, with the way to go on anyway. Before an export it opens only when the check
@@ -21,6 +26,9 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
   const [report, setReport] = useState<PreflightReport | null>(!ask || ask.report instanceof Promise ? null : ask.report);
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // What is found, played or put right while the dialog is open.
+  const [later, setLater] = useState<Later>(NOTHING_LATER);
+  const shown = useMemo(() => (report ? withLater(report, later) : null), [report, later]);
   const live = useRef(true);
   /** Shows that a check goes on, and then what it found, or why it could not be made. */
   const follow = useCallback((check: Promise<PreflightReport>): void => {
@@ -55,13 +63,18 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
     if (issue.slide && issue.element) session.select([issue.element]);
     onClose();
   };
+  const takeSteps = async (issue: PreflightIssue): Promise<void> => {
+    const { takeNewSteps } = await import("./animations.ts");
+    if (await takeNewSteps(session, issue)) setLater((now) => ({ ...now, settled: [...now.settled, issue.id] }));
+    else session.host.notify?.("The new steps could not be read from the animation.", "failed");
+  };
   const go = (): void => {
     const proceed = ask.proceed;
     onClose();
     proceed();
   };
   const title = ask.verb === "Present" ? "Before you present" : "Before you export";
-  const found = report !== null && report.errors.length + report.warnings.length > 0;
+  const found = shown !== null && shown.errors.length + shown.warnings.length > 0;
   return (
     <Dialog
       title={title}
@@ -76,7 +89,20 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
         </>
       }
     >
-      <PreflightPanel deck={deck} report={report} checking={checking} failed={failed} onShow={show} onCheckWeb={() => follow(runPreflight(session, session.host, ask.format, { network: true }))} />
+      <PreflightPanel
+        deck={deck}
+        report={shown}
+        checking={checking}
+        failed={failed}
+        onShow={show}
+        onCheckWeb={() => follow(runPreflight(session, session.host, ask.format, { network: true, animations: true }))}
+        actionOf={(issue) => (issue.rule === "animation-steps" ? <TextButton className="ks-pf-do" onClick={() => void takeSteps(issue)}>Take the new steps</TextButton> : null)}
+      />
+      {ask.format === "present" && report && !checking && session.host.animations && hasAnimations(deck.slides) ? (
+        <Suspense fallback={null}>
+          <AnimationChecks session={session} report={report} later={later} onLater={setLater} />
+        </Suspense>
+      ) : null}
     </Dialog>
   );
 }

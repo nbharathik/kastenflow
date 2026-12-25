@@ -11,6 +11,7 @@ import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
 import { withoutBlankLines } from "./content";
+import { knownText, withKnownTexts } from "./columns/known-text";
 import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
@@ -98,13 +99,14 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     // A to-do's text never starts with a space on the page, as on the file (see task-space.ts), so what is
     // shown is what a save and a reopen give back.
     parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
-    serialize: write,
+    // A block that moved into a column, or out of one, is written as it was read.
+    serialize: (nodes) => withKnownTexts(nodes, write, (markdown) => topLevel(parser(markdown)), blank) ?? write(nodes),
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: blank,
     ends: (n) => ENDED.has(n.type.name),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // A block the editor changed keeps the bytes of what did not change in it.
-    refine: (change) => refine(change, write),
+    refine: (change) => (change.now.some((node) => knownText(node) !== null) ? null : refine(change, write)),
   };
 }

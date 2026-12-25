@@ -22,10 +22,12 @@ interface VersionViewProps {
   texts: Map<string, string | null>;
   showChanges: boolean;
   onShowChanges(show: boolean): void;
+  /** The page is back to this version, which is now its newest. */
+  onRestored: () => void;
   page: PanelPage;
 }
 
-export function VersionView({ version, path, current, texts, showChanges, onShowChanges, page }: VersionViewProps) {
+export function VersionView({ version, path, current, texts, showChanges, onShowChanges, onRestored, page }: VersionViewProps) {
   // undefined while loading; null when the version has no copy of this file.
   const [text, setText] = useState<string | null | undefined>(() => texts.get(version.id));
   const [confirming, setConfirming] = useState(false);
@@ -87,6 +89,9 @@ export function VersionView({ version, path, current, texts, showChanges, onShow
       useWorkspace.getState().noteChanged(restored.meta);
       onReload(restored, pageView(session));
       useWorkspace.getState().toast(`Restored the version from ${versionTime(version.time)}`);
+      setBusy(false);
+      setConfirming(false);
+      onRestored();
     } catch (err) {
       useWorkspace.getState().toast(errorText(err), "failed");
       setBusy(false);

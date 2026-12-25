@@ -8,7 +8,8 @@
 //! `{{slug}}` (its folder), `{{date}}`, `{{id:name}}` (a fresh id, the same
 //! wherever the name recurs) and `{{id8:name}}` (eight characters of it, for a
 //! deck's id). Applying is one commit that undo takes back; a file that is
-//! there already is never touched; an agent cannot apply one. What an apply
+//! there already is never touched; an agent starts only a project it is making
+//! from one, never adds one to a project that is there. What an apply
 //! would do is worked out in `setup_plan`. Setups a person saved from a
 //! project (`saved:<slug>`, kept in `templates/setups/`) are read by
 //! `setup_saved` into the same shape and applied the same way.
@@ -19,7 +20,7 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::setup_plan::{add_props, fill, plan_setup};
+use super::setup_plan::{EXTS, add_props, fill, plan_setup};
 use super::{Change, Kasten};
 use crate::atomic::create_atomic;
 use crate::error::{Error, Result};
@@ -261,7 +262,7 @@ impl Kasten {
                         continue;
                     }
                     let text = fill(raw, path, &planned, &mut ids, now);
-                    let file = vault.file_of(path, &[".md", ".yaml", ".canvas", ".deck"])?;
+                    let file = vault.file_of(path, &EXTS)?;
                     if let Some(dir) = file.parent() {
                         fs::create_dir_all(dir)?;
                     }
