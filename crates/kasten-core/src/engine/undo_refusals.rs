@@ -75,7 +75,7 @@ impl Kasten {
     }
 
     /// What is locked now of the things a commit changed, if anything is.
-    fn locked_now(&self, changed: &ChangedFile) -> Result<Option<String>> {
+    pub(super) fn locked_now(&self, changed: &ChangedFile) -> Result<Option<String>> {
         let path = changed.path.as_str();
         if path.ends_with(".canvas") {
             return self.locked_node_now(changed);

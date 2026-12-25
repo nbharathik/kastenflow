@@ -26,7 +26,7 @@ pub struct SkillsArgs {
     pub title: Option<String>,
     /// `list`: only this kind. `save`: its kind (an old skill keeps its own when left out). One of skill, style, memory.
     pub skill_kind: Option<String>,
-    /// What it is for, from pages, slides, boards, diagrams, any. `list`: skills for any of these (those for any come too). `save`: where it applies; an old skill keeps its own when left out, a new one is for any.
+    /// From pages, slides, boards, diagrams, any. `list`: skills for these. `save`: where it applies; left out, an old skill keeps its own and a new one is for any.
     #[serde(rename = "for")]
     pub for_: Option<Vec<String>>,
     /// Drafts are always left out.

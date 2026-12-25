@@ -5,6 +5,7 @@
 //! what it can show, and keeps the rest for review.
 
 use kasten_core::agent::{AgentOp, Session};
+use kasten_core::thought::{Reading, read};
 use kasten_core::{Instant, Kasten, Outcome, Result};
 use serde_json::{Value, json};
 
@@ -66,7 +67,18 @@ pub(crate) fn agent_in(
     }
 }
 
+/// One line is read as a person's is (`Call Ana tomorrow #work`), but for
+/// `>project`, which stays words: a capture always goes to the inbox. A longer
+/// text is Markdown a program wrote, and stays as it is.
 pub(crate) fn capture(_: &dyn Lookup, a: CaptureArgs) -> Result<AgentOp> {
+    let line = a.markdown.trim();
+    if !line.is_empty() && !line.contains('\n') {
+        let thought = read(line, &Reading::at(Instant::now()));
+        return Ok(AgentOp::Capture {
+            tags: thought.tags_with(&a.tags),
+            markdown: thought.markdown,
+        });
+    }
     Ok(AgentOp::Capture {
         markdown: a.markdown,
         tags: a.tags,

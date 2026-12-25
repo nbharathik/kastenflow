@@ -4,7 +4,7 @@
 // it, and nothing in the app imports it.
 
 import { isoDay } from "../../../lib/dates";
-import type { AgentMark, ChangedFile, CommitInfo, Proposal, SessionInfo, Undone } from "../../../lib/vault/types";
+import type { AgentMark, ChangedFile, CommitInfo, Proposal, SessionInfo, Undone, UndonePage } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { replaceSection } from "../../workspace/preview/memory-extras";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -53,6 +53,12 @@ export class DemoVault extends MemoryVault {
     const now = Date.now();
     this.pending = sampleProposals(seed, now);
     this.sampleHistory(now);
+    const minutes = 60_000;
+    this.atWork = [
+      { client: "claude-code", via: "mcp", session: SESSION_A, words: "Changing “Photo organiser roadmap”", path: ROADMAP, since: 55 * minutes, ago: 4_000 },
+      { client: "claude-desktop", via: "mcp", session: SESSION_B, words: "Reading “Photo organiser roadmap”", path: ROADMAP, since: 20 * minutes, ago: 9_000 },
+      { client: "codex", via: "mcp", session: null, words: null, path: null, since: 5 * minutes, ago: 70_000 },
+    ];
   }
 
   private commit(summary: string, time: number, who: Who, files: ChangedFile[] = []): CommitInfo {
@@ -170,7 +176,8 @@ export class DemoVault extends MemoryVault {
   }
 
   override async history(path: string | null, limit = 100): Promise<CommitInfo[]> {
-    if (path) return super.history(path, limit);
+    // A folder has the changes of every file in it, the sample ones too.
+    if (path) return [...(await super.history(path, limit)).filter((c) => !this.hidden.has(c.id)), ...this.log.filter((c) => (this.files.get(c.id) ?? []).some((f) => f.path.startsWith(`${path}/`)))].sort((x, y) => y.time - x.time).slice(0, limit);
     const own = (await super.history(null, limit)).filter((c) => !this.hidden.has(c.id));
     return [...own, ...this.log].sort((x, y) => y.time - x.time).slice(0, limit);
   }
@@ -191,14 +198,26 @@ export class DemoVault extends MemoryVault {
       s.undone &&= undone.has(c.id);
       by.set(c.session, s);
     }
-    return [...by.values()].sort((x, y) => y.last - x.last).slice(0, limit);
+    return [...by.values()].sort((x, y) => y.last - x.last).slice(0, limit).map((s) => this.withTrust(s));
   }
 
   /** Reverts newest first, as the core does, and stops at a clash. */
   override async undoSession(session?: string): Promise<Undone> {
+    return this.undoCommits(this.log.filter((c) => c.session === session));
+  }
+
+  /** One page of it: commits that changed other pages too stay, and are counted. */
+  override async undoSessionPage(session: string, path: string): Promise<UndonePage> {
+    const files = (c: CommitInfo) => this.files.get(c.id) ?? [];
+    const on = this.log.filter((c) => c.session === session && files(c).some((f) => f.path === path));
+    const alone = on.filter((c) => files(c).length === 1);
+    return { ...(await this.undoCommits(alone)), together: on.length - alone.length };
+  }
+
+  private async undoCommits(commits: CommitInfo[]): Promise<Undone> {
     await pause(400);
     const done = new Set(this.log.flatMap((c) => (c.undoes ? [c.undoes] : [])));
-    const own = this.log.filter((c) => c.session === session && !done.has(c.id)).sort((x, y) => y.time - x.time);
+    const own = commits.filter((c) => !done.has(c.id)).sort((x, y) => y.time - x.time);
     const reverted: string[] = [];
     for (const c of own) {
       const clash = this.clashes.get(c.id);
@@ -243,7 +262,8 @@ export class DemoVault extends MemoryVault {
     return marked;
   }
 
-  override async trustSession(): Promise<void> {
+  override async trustSession(session: string, minutes?: number): Promise<void> {
     await pause(200);
+    await super.trustSession(session, minutes);
   }
 }

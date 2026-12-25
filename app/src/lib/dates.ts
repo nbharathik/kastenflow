@@ -100,6 +100,14 @@ export function mentionDay(day: string, today = dayFrom()): string {
 /** What a `[[title|alias]]` reads as: its own words, else the day it names, else the title. */
 export const linkWords = (title: string, alias = "", today?: string): string => alias.trim() || (isDay(title.trim()) ? mentionDay(title.trim(), today) : title.trim());
 
+/** When a to-do in a list is due: "Today 14:30", "Tomorrow", else "Sat, Dec 26, 14:30",
+ * with the year when it is not `today`'s. `at` is its time, `HH:MM`, if it has one. */
+export function dueWords(day: string, today: string, at?: string | null): string {
+  const words = mentionDay(day, today);
+  if (!at) return words;
+  return Math.abs(daysBetween(today, day)) <= 1 ? `${words} ${at}` : `${words}, ${at}`;
+}
+
 /** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
 export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
   const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));

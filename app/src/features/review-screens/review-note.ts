@@ -4,13 +4,14 @@
 // new to-do and puts nothing on the calendar.
 
 import { isDay, longDay, shortDay } from "../../lib/dates";
+import { todoName } from "../../lib/repeat";
 import type { NoteFile, NoteMeta } from "../../lib/vault/types";
 import { linkFor } from "../workspace/links";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { withoutPageEnding } from "../../lib/vault/note-name";
-import { periodWords, todoText, type DueItem, type ReviewKind, type ReviewPeriod } from "./assemble";
+import { periodWords, type DueItem, type ReviewKind, type ReviewPeriod } from "./assemble";
 import { markDone } from "./review-prefs";
 import { countWords, handWords, inboxWords, type ReviewGroup, type ReviewRow } from "./rows";
 import { untouched } from "../workspace/undo";
@@ -92,7 +93,7 @@ function lineOf(row: ReviewRow, group: ReviewGroup["id"], { link, single }: { li
       const { todo } = source;
       const by = todo.agent && `by ${todo.agent}`;
       if (todo.task) return `Finished ${say(link(todo.path, todo.title || todo.text), by, on(todo.day))}`;
-      return `Ticked “${todoText(todo.text) || todo.text}” in ${say(link(todo.path, todo.title), by, on(todo.day))}`;
+      return `Ticked “${todoName(todo.text)}” in ${say(link(todo.path, todo.title), by, on(todo.day))}`;
     }
     case "project": {
       const { project } = source;

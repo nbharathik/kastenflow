@@ -41,7 +41,7 @@ export function DeckToolbar({
             aria-label="Show decks of"
             value={project ?? "*"}
             onChange={(e) => onProject(e.target.value === "*" ? null : e.target.value)}
-            className="h-8 max-w-[200px] rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent/60"
+            className="h-8 max-w-[200px] rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
           >
             <option value="*">All projects</option>
             <option value="">Not in a project</option>

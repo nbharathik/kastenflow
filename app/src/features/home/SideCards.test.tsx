@@ -135,7 +135,7 @@ describe("Home's Inbox", () => {
     expect(rows[0]!.querySelector(".kasten-dash-row-detail")?.textContent).toBe("now");
     expect(rows[1]!.querySelector(".kasten-dash-row-detail")?.textContent).toBe("5m");
     // Triage opens the Inbox in triage mode.
-    fireEvent.click(within(region).getByRole("button", { name: "Triage" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Sort" }));
     expect(go).toHaveBeenCalledWith({ view: "inbox", path: "triage" });
   });
 

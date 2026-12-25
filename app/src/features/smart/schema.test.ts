@@ -45,15 +45,17 @@ describe("a message from a frame", () => {
 describe("the frame's address", () => {
   const SECRET = "0123456789abcdef".repeat(4);
 
-  it("is the scheme's, the frame's secret, the page's id and a path whose every part is encoded alone", () => {
+  it("is the scheme's, the frame's secret, the door, the page's id and a path whose every part is encoded alone", () => {
     expect(frameBase()).toMatch(/^(smart:\/\/localhost|http:\/\/smart\.localhost)$/);
-    expect(frameUrl(SECRET, "01ABC")).toBe(`${frameBase()}/${SECRET}/01ABC/index.html`);
-    expect(frameUrl(SECRET, "01ABC", "data/venues.json")).toBe(`${frameBase()}/${SECRET}/01ABC/data/venues.json`);
-    expect(frameUrl(SECRET, "a b/c", "x y/z%.html")).toBe(`${frameBase()}/${SECRET}/a%20b%2Fc/x%20y/z%25.html`);
+    expect(frameUrl(SECRET, "01ABC")).toBe(`${frameBase()}/${SECRET}/door/01ABC/index.html`);
+    expect(frameUrl(SECRET, "01ABC", "views/a.html")).toBe(`${frameBase()}/${SECRET}/door/01ABC/views/a.html`);
+    expect(frameUrl(SECRET, "a b/c", "x y/z%.html")).toBe(`${frameBase()}/${SECRET}/door/a%20b%2Fc/x%20y/z%25.html`);
+    // Code pictures and animations come in a door of their own.
+    expect(frameUrl(SECRET, "generator", "runner.html")).toBe(`${frameBase()}/${SECRET}/generator/runner.html`);
   });
 
   it("keeps the secret as the first part of the path, so every relative address inside the page keeps it", () => {
-    const url = new URL(frameUrl(SECRET, "01ABC", "views/overview.html").replace(/^smart:/, "http:"));
+    const url = new URL(frameUrl(SECRET, "01ABC", "views/overview.html").replace(/^smart:/, "http:").replace("/door/", "/"));
     expect(url.pathname.split("/")[1]).toBe(SECRET);
     // A relative address and a one that climbs to the page's top stay inside the frame's own prefix.
     expect(new URL("app.js", url).pathname).toBe(`/${SECRET}/01ABC/views/app.js`);

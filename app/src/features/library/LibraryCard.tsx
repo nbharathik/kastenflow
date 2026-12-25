@@ -1,4 +1,4 @@
-import { memo, useId, type MouseEvent, type DragEvent } from "react";
+import { memo, type MouseEvent, type DragEvent } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
@@ -35,7 +35,6 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** One note as a card: icon and title, first lines, tags, and where and when. */
 export const LibraryCard = memo(function LibraryCard({ row, index, selected, selecting, current, stats, snippet, words, tagColors, marked, onClick, onCheck, onFocus, onDragStart }: CardProps) {
-  const titleId = useId();
   const text = snippet ? readable(snippet, true) : row.note.excerpt;
   const backlinks = stats?.backlinks ?? 0;
   const boards = stats?.boards ?? 0;
@@ -43,7 +42,8 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
     <div
       role="option"
       aria-selected={selected}
-      aria-labelledby={titleId}
+      // Said here, not pointed to: a card out of sight is not drawn, and would have no name.
+      aria-label={row.note.title || "Untitled"}
       tabIndex={current ? 0 : -1}
       data-index={index}
       data-library-item=""
@@ -55,7 +55,7 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
       // Shift+click extends the selection, not the text selection.
       onMouseDown={(event) => event.shiftKey && event.preventDefault()}
       onFocus={() => onFocus(index)}
-      className={`group relative flex min-h-[176px] cursor-pointer [contain-intrinsic-block-size:auto_176px] [content-visibility:auto] scroll-mb-24 scroll-mt-44 flex-col rounded-xl border p-4 text-left outline-none transition ease-standard focus-visible:ring-2 focus-visible:ring-accent/70 motion-reduce:transition-none ${
+      className={`group relative flex min-h-[176px] cursor-pointer [contain-intrinsic-block-size:auto_176px] [content-visibility:auto] scroll-mb-24 scroll-mt-44 flex-col rounded-xl border p-4 text-left outline-none transition ease-standard focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none ${
         selected
           ? "border-accent/60 bg-raised shadow-card ring-1 ring-accent/40"
           : "border-line bg-raised shadow-card hover:border-line-hover hover:shadow-hover"
@@ -80,7 +80,7 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
         <span className="-mt-[2px]">
           <KindTile kind={row.note.kind} icon={row.icon} />
         </span>
-        <h3 id={titleId} className="line-clamp-2 min-w-0 break-words text-14 font-semibold leading-[22px] text-ink">
+        <h3 className="line-clamp-2 min-w-0 break-words text-14 font-semibold leading-[22px] text-ink">
           <Marked text={row.title} words={words} />
         </h3>
         {marked && (
