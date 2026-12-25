@@ -10,6 +10,7 @@ import { MemoryVault } from "../preview/memory-vault";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { NotePage } from "./NotePage";
+import { firstValues } from "./PropertiesFold";
 import { FOLD_ABOVE, foldEveryPage, isFolded } from "./properties-fold";
 
 const MANY = "---\ntitle: Many\ntags: [paper, idea]\nprops:\n  a: one\n  b: two\n  c: three\n  d: four\n  e: five\n  f: six\n  g: seven\n---\nBody.\n";
@@ -41,7 +42,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the default rule", () => {
-  it("shows, folds, or folds past five properties", () => {
+  it("shows, folds, or folds past three properties", () => {
     expect(isFolded("shown", undefined, 20)).toBe(false);
     expect(isFolded("folded", undefined, 0)).toBe(true);
     expect(isFolded("auto", undefined, FOLD_ABOVE)).toBe(false);
@@ -54,24 +55,35 @@ describe("the default rule", () => {
   });
 });
 
+describe("the first values in the line", () => {
+  it("are two short ones in words, and a first and a last day are one", () => {
+    const year = new Date().getFullYear();
+    const line = (props: Record<string, unknown>) => firstValues(props).map((v) => [v.text, v.of]);
+    expect(line({ done: true, status: "In progress", start: `${year}-09-23`, end: `${year}-11-28`, who: "Ana" })).toEqual([["In progress", 1], ["Sep 23 to Nov 28", 2]]);
+    expect(line({ about: "x".repeat(60), map: { a: 1 }, page: "[[library/a|A page]]", people: ["Ana", "Ben"] })).toEqual([["A page", 1], ["Ana, Ben", 1]]);
+  });
+});
+
 describe("properties under the title", () => {
-  it("fold into one line past five properties, with the tags as links", async () => {
+  it("fold into one line past three properties, with the tags as links", async () => {
     await open("library/many.md");
     const line = within(props());
     expect(line.getByRole("button", { name: "Unfold properties" }).getAttribute("aria-expanded")).toBe("false");
-    expect(line.getByText("7 properties")).toBeTruthy();
+    expect(line.getByText("5 more properties")).toBeTruthy();
+    // The first values are in the line, in words.
+    expect(["one", "two"].every((value) => line.getByText(value))).toBe(true);
     expect(line.getByRole("button", { name: "#paper" })).toBeTruthy();
     expect(line.getByRole("button", { name: "#idea" })).toBeTruthy();
     expect(line.queryByLabelText("a")).toBeNull();
     expect(line.queryByRole("button", { name: /Add property/ })).toBeNull();
   });
 
-  it("show up to five, and a click folds them", async () => {
+  it("show up to three, and a click folds them", async () => {
     await open("library/few.md");
     expect(await within(props()).findByLabelText("mood")).toBeTruthy();
     await act(async () => fireEvent.click(within(props()).getByRole("button", { name: "Fold properties" })));
     expect(within(props()).queryByLabelText("mood")).toBeNull();
-    expect(within(props()).getByText("1 property")).toBeTruthy();
+    expect(within(props()).getByText("calm")).toBeTruthy();
   });
 
   it("unfold on a click and keep the page's choice", async () => {
