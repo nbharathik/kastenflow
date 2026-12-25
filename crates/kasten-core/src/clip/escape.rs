@@ -190,7 +190,7 @@ pub(super) fn line(text: &str) -> String {
     tildes(&chars, &mut live);
     equals(&chars, &mut live);
     let mut out = String::with_capacity(text.len() + 8);
-    for at in 0..chars.len() {
+    for (at, &live) in live.iter().enumerate() {
         let Some((c, words)) = sign(&chars, at) else {
             continue;
         };
@@ -209,7 +209,7 @@ pub(super) fn line(text: &str) -> String {
                     let ends = at + 1 + name.chars().count();
                     chars.get(ends) == Some(&';') && entity(&name).is_some()
                 }
-                _ => live[at],
+                _ => live,
             };
         if acts {
             out.push('\\');
