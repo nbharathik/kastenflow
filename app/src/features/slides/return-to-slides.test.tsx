@@ -69,7 +69,7 @@ describe("Go to Slides", () => {
 });
 
 describe("going on with a deck", () => {
-  const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
+  const cards = () => [...document.querySelectorAll<HTMLElement>(".sh-decks [data-row]")];
   const card = (path: string) => cards().find((each) => each.dataset.row === path)!;
 
   it("focuses the open tab, or opens the deck", () => {

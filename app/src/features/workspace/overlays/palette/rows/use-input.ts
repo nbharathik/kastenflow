@@ -26,7 +26,8 @@ import { useKeep } from "./keep";
 import { prefixOf } from "./prefixes";
 import { useFoundSlides } from "./slides";
 import { recentSearches } from "./searches";
-import { useThings } from "./things";
+import { useThings } from "../../../things";
+import { THINGS_ASKED } from "./things";
 
 const FOUND = 20;
 /** Longer than this is a passage somebody marked, not words to look for. */
@@ -102,7 +103,7 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
   const tasks = useTaskRows((s) => s.rows);
   const answer = useFound(q);
   const slides = useFoundSlides(useWorkspace((s) => s.client), q, asks(q));
-  const things = useThings(useWorkspace((s) => s.client), q);
+  const things = useThings(useWorkspace((s) => s.client), prefixOf(q) ? "" : q, THINGS_ASKED).hits;
   const keep = useKeep(query);
   // Commands of a plugin turned on or off, and keys changed, while the box is open.
   const plugins = usePluginsVersion();

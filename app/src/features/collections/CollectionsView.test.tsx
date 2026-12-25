@@ -151,6 +151,8 @@ describe("the collections place", () => {
     expect(dialog.getByRole("heading", { name: "New collection" })).toBeTruthy();
     const save = dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
+    // Enter in either field saves: a form with several fields needs a submit button for that.
+    expect(save.form).toBe(dialog.getByLabelText("Name").closest("form"));
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Everything" } });
     fireEvent.change(dialog.getByRole("textbox", { name: /^Search/ }), { target: { value: " tag:reading " } });
     fireEvent.click(save);

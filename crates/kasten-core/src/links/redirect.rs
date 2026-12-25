@@ -3,7 +3,7 @@
 //! where it is now, and every other link keeps going where it went.
 
 use super::keep::split_rest;
-use super::{Directory, Place, Resolution, scan};
+use super::{Directory, Place, Resolution, in_table_row, parts, scan};
 use crate::note::NoteMeta;
 
 /// Where a link to a note goes now: the note's path, and the heading in it.
@@ -30,8 +30,7 @@ pub(crate) fn redirect(
     let mut last = 0;
     for span in scan::link_spans(body) {
         // An alias needs a `|`, which would end a table's cell.
-        let line = body[..span.start].rfind('\n').map_or(0, |at| at + 1);
-        let in_table = body[line..].trim_start().starts_with('|');
+        let in_table = in_table_row(body, span.start);
         let embed = body[..span.start].ends_with("![[");
         let Some(text) = follow(
             &body[span.clone()],
@@ -64,9 +63,8 @@ fn follow(
     route: &dyn Fn(&NoteMeta, Option<&str>) -> Option<Goes>,
     bare: bool,
 ) -> Option<String> {
-    let cut = inner.find(['|', '#']).unwrap_or(inner.len());
-    let target = inner[..cut].trim();
-    let (heading, alias) = split_rest(&inner[cut..]);
+    let target = parts(inner).target;
+    let (heading, alias, bar) = split_rest(inner);
     // `[[#Heading]]` is a place on the page the link stands on.
     let own = target.is_empty();
     let note = if own {
@@ -103,7 +101,7 @@ fn follow(
         text.push_str(&heading);
     }
     if let Some(shown) = shown.filter(|s| !s.is_empty() && (alias.is_some() || !bare)) {
-        text.push('|');
+        text.push_str(bar);
         text.push_str(&shown);
     }
     (text != inner).then_some(text)

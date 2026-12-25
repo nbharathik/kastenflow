@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::slides::LONGEST_TRANSITION;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
-use crate::model::{CustomShow, Deck, Transition, TransitionKind};
+use crate::model::{CustomShow, Deck, TalkDay, Transition, TransitionKind};
 
 /// The longest a kiosk waits on a slide, in seconds.
 const LONGEST_AUTO_ADVANCE: f64 = 3600.0;
@@ -67,6 +67,11 @@ op_types! {
         /// The deck's custom shows, replacing the ones it has; an empty list takes them all away.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub shows: Option<Vec<CustomShow>>,
+        /// The day the deck is given as a talk, replacing the one it has; one whose `day` is empty takes it away.
+        /// A person says when their talk is, in the app; an assistant is not sent the shape of it with every session.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(skip)]
+        pub talk_day: Option<TalkDay>,
     }
 }
 
@@ -100,6 +105,19 @@ impl Op for SetPresent {
             .and_then(|shows| refuse_shows(cx.deck, shows))
         {
             return Err(Error::invalid(why));
+        }
+        let talk_day = self
+            .talk_day
+            .map(|given| (!given.day.is_empty()).then_some(given));
+        if let Some(why) = talk_day
+            .as_ref()
+            .and_then(|given| given.as_ref()?.problem())
+        {
+            return Err(Error::invalid(why));
+        }
+        if let Some(given) = talk_day {
+            let old = cx.deck.present.talk_day.take();
+            cx.deck.present.talk_day = given.map(|given| given.keeping(old.as_ref()));
         }
         if let Some(on) = self.looped {
             cx.deck.present.looped = on;
