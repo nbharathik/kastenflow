@@ -10,6 +10,7 @@ import { keymap, type PluginValue, ViewPlugin, type EditorView } from "@codemirr
 
 import { aiAsk, assist } from "./completion/binding";
 import { forFile, useDiagnostics } from "./diagnostics";
+import { plainly } from "./plain";
 import type { Diagnostic } from "./types";
 
 /** The marks for the diagnostics that name a line of `doc`. Lines past the end go to the last line; diagnostics with no line have no mark (the list under the editor still shows them). With `ask`, each mark offers "Fix this one" and "Explain" in its tooltip. */
@@ -17,6 +18,7 @@ export function toMarks(doc: Text, diagnostics: readonly Diagnostic[], ask?: (ki
   const marks: Mark[] = [];
   const seen = new Set<string>();
   for (const d of diagnostics) {
+    const plain = plainly(d);
     if (d.line === null || d.line < 1) continue;
     const line = doc.line(Math.min(d.line, doc.lines));
     const id = `${line.number}|${d.severity}|${d.message}`;
@@ -27,7 +29,7 @@ export function toMarks(doc: Text, diagnostics: readonly Diagnostic[], ask?: (ki
       from: Math.min(from, line.to),
       to: line.to,
       severity: d.severity,
-      message: d.message,
+      message: plain ? `${plain} (${d.message.replace(/\.$/, "")})` : d.message,
       source: "LaTeX",
       ...(ask
         ? {

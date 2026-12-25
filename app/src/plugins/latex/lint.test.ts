@@ -19,7 +19,7 @@ describe("marks from diagnostics", () => {
   it("puts a mark on the text of the line it names, with severity and message", () => {
     const marks = toMarks(doc, [d({ line: 4 }), d({ line: 2, severity: "warning", message: "Overfull box" }), d({ line: 1, severity: "info", message: "Note" })]);
     expect(marks.map((m) => [m.severity, m.message, doc.sliceString(m.from, m.to)])).toEqual([
-      ["error", "Undefined control sequence.", "\\foo"],
+      ["error", "LaTeX does not know a command on this line. Check its spelling, or load the package it comes from. (Undefined control sequence)", "\\foo"],
       ["warning", "Overfull box", "\\begin{document}"],
       ["info", "Note", "\\documentclass{article}"],
     ]);
