@@ -280,6 +280,7 @@ mod template_variables;
 mod templates;
 mod text_highlight_cards;
 mod text_highlights;
+mod thoughts;
 mod trailers;
 mod trash;
 mod trash_projects;
