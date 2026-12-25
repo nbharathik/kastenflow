@@ -1,6 +1,7 @@
 import { type JSX, useMemo, useRef } from "react";
 
 import { keysOf, runCommand } from "../commands/index.ts";
+import { useUiValue } from "../chrome/useUiValue.ts";
 import { ExportStatus } from "../exporting/ExportStatus.tsx";
 import { useKeptLibrary } from "../layouts/library-cache.ts";
 import { CollapsedMenu } from "../menus/CollapsedMenu.tsx";
@@ -12,7 +13,6 @@ import { IconButton } from "../ui/Button.tsx";
 import { useAiStatus } from "../panels/ai/useAiStatus.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useElementSize } from "../useElementSize.ts";
-import { useUiState } from "../useUi.ts";
 import { DeckTitle } from "./DeckTitle.tsx";
 import { ExportButton } from "./ExportButton.tsx";
 import { FavouriteStar } from "./FavouriteStar.tsx";
@@ -41,15 +41,17 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
   const conflict = status === "conflict";
   // A message that needs reading (saving paused, or failed) is too long to share the row with the menus.
   const stacked = conflict || status === "error";
-  const { dock, fullScreen } = useUiState(ui);
+  // One part at a time, so that a zoom or an opened panel does not draw the bar again.
+  const dock = useUiValue(ui, (state) => state.dock);
+  const fullScreen = useUiValue(ui, (state) => state.fullScreen);
   // What the assistant is doing for this deck shows on its button, so it is seen with the panel closed.
   const aiStatus = useAiStatus(session.host);
   const ctx = useMemo(() => ({ session, ui }), [session, ui]);
   // My layouts are read for as long as the editor is open, so the Layout menu can list them the moment it opens.
   useKeptLibrary(session);
 
-  // The host gives its actions to the editor after the first draw: setting them bumps `actionsRevision`, which `useUiState` follows,
-  // so the bar is drawn again with them.
+  // The host gives its actions to the editor after the first draw: setting them bumps this, so the bar is drawn again with them.
+  useUiValue(ui, (state) => state.actionsRevision);
   const bar = useRef<HTMLDivElement>(null);
   const { w } = useElementSize(bar);
   const folded = w > 0 && w < FOLD_MENUS_BELOW;

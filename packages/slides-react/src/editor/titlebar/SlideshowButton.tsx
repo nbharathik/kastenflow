@@ -1,4 +1,4 @@
-import { type JSX, useEffect, useMemo, useState } from "react";
+import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 
 import { MATTES, readMatte, writeMatte } from "../../present/matte.ts";
 import { readControls, readKeepInk, readPictureZoom, readToolbar, writeControls, writeKeepInk, writePictureZoom, writeToolbar } from "../../present/options.ts";
@@ -43,7 +43,12 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
       current = false;
     };
   }, [screens, opened]);
-  const deck = useEditorValue(session, (state) => state.deck);
+  // The deck is read while the menu is open: a closed one is not drawn again for every letter typed.
+  const kept = useRef(session.deck);
+  const deck = useEditorValue(session, (state) => (opened ? state.deck : kept.current));
+  useEffect(() => {
+    kept.current = deck;
+  }, [deck]);
   const lastRun = useLastRun(deck, rehearsalsOf(session.host), opened);
   return (
     <div className="ks-present">
