@@ -4,8 +4,8 @@
 import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
+import { MAX_PDF_BYTES } from "../../lib/vault/assets";
 import type { VaultClient } from "../../lib/vault/types";
-import { MAX_PDF_BYTES } from "../sources/import";
 import { openPdf } from "../sources/pdf/load";
 import { domSurface, type MakeSurface } from "../sources/reader/clip/crop";
 import { titleFor } from "./import-deck";
