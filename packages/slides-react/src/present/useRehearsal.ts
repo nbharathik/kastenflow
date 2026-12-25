@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeptTalk } from "./kept-talk.ts";
 import { type RehearsalRecord, type RunComparison, type Spot, type Timing, Rehearsal, compareRuns, lastRunFor, recordOf } from "./rehearsal.ts";
 import type { RehearsalStore } from "./rehearsal-store.ts";
+import { talkMinutes } from "./talk-length.ts";
 
 /** What the presenter's view is given to rehearse with. */
 export interface RehearsalSetup {
@@ -161,7 +162,8 @@ export function useRehearsal(deck: Deck, spot: Spot | null, setup: RehearsalSetu
     if (phaseNow.current !== "running" && phaseNow.current !== "paused") return;
     const { deck: shown, clock: time } = latest.current;
     const now = time();
-    const record = recordOf(shown, timer.current.summary(now), now);
+    const minutes = talkMinutes(shown.id);
+    const record = recordOf(shown, timer.current.summary(now), now, minutes === null ? undefined : minutes * 60_000);
     setFinished({ record, comparison: compareRuns(record, undefined, shown), saved: false, error: null });
     setPhase("summary");
     // The last run to set it beside is read from where runs are kept; the summary is up meanwhile.

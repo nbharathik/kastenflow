@@ -13,6 +13,7 @@ mod digest;
 mod extras;
 mod figure;
 mod finders;
+mod finding;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -20,8 +21,11 @@ mod latex_files;
 mod latex_more;
 mod lookup;
 mod notes_more;
+mod offer;
 mod pages;
+mod part;
 mod read;
+mod reshape;
 mod skills;
 mod smart;
 mod smart_check;
@@ -34,6 +38,7 @@ mod studio;
 mod studio_help;
 mod studio_lint;
 mod templates;
+mod told;
 mod widget;
 mod write;
 
@@ -58,6 +63,10 @@ pub(crate) use diagram_ai::{
 pub(crate) use digest::activity_digest;
 pub(crate) use extras::*;
 pub(crate) use figure::{diagram_to_latex_figure, export_png, get_selection};
+pub use finding::unwrapped;
+pub(crate) use finding::{
+    arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
+};
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -68,8 +77,11 @@ pub(crate) use latex_more::{latex_add_asset, latex_cite, latex_send_page};
 pub use lookup::Writes;
 pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
+pub use offer::{active_skills, offered, only_reads, told_arguments};
 pub(crate) use pages::{edit_page, read_page_blocks};
+pub(crate) use part::Wanted;
 pub(crate) use read::*;
+pub(crate) use reshape::*;
 pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
     request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
@@ -80,6 +92,7 @@ pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
 pub(crate) use studio::studio;
 pub(crate) use templates::*;
+pub use told::knows_skills;
 pub(crate) use widget::{widget, widget_op};
 pub(crate) use write::*;
 
@@ -211,6 +224,16 @@ pub fn call_full(
 ) -> Result<Called, String> {
     let k = kasten;
     let s = session;
+    if name == "use_tool" {
+        let (name, args) = asked_for(k, parse(args)?)?;
+        return call_full(k, s, writes, cancel, &name, Value::Object(args)).map_err(|why| {
+            if is_misread(&why) {
+                format!("{why}\n{}", arguments_words(&name))
+            } else {
+                why
+            }
+        });
+    }
     // A plugin's tools answer only while the plugin is on.
     if let Some(id) = crate::plugins::owner_of(name)
         && !crate::plugins::is_on(k, id)
@@ -376,6 +399,17 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| duplicate_diagram(l, a))
         }
+        "merge_notes" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| merge_notes(l, a))
+        }
+        "split_page" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| split_page(l, a))
+        }
+        "find_duplicates" => find_duplicates(k, parse(args)?),
+        "project_outline" => project_outline(k, parse(args)?),
+        "find_tools" => find_tools(k, parse(args)?),
         "undo_session" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| undo_session(l, a, &s.id))
@@ -485,7 +519,7 @@ pub fn call_full(
                 }
             });
         }
-        other => return Err(format!("tool not found: {other}")),
+        other => return Err(no_such(other)),
     };
     result.map(Called::plain).map_err(|e| e.to_string())
 }

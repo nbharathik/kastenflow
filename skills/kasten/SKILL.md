@@ -7,10 +7,20 @@ description: Work in the user's KastenFlow notes vault through the kasten MCP se
 
 KastenFlow keeps the user's notes as Markdown files in one folder: cards (short
 notes), pages (long ones), a journal (one page per day), projects, tags with
-properties, and whiteboards. You reach it only through the `kasten` MCP
-tools. Every change you make is a git commit in your session, so the user can
-see it and undo the whole session with one click. Work as a careful
-assistant in someone else's notebook.
+properties, and whiteboards. You reach it only through the `kasten` tools,
+over MCP or from a terminal (see "From a terminal"). Every change you make is a
+git commit in your session, so the user can see it and undo the whole session
+with one click. Work as a careful assistant in someone else's notebook.
+
+## Finding a tool
+
+You are sent the tools most requests need. For the others (slides, whiteboards,
+tables of notes, diagrams, LaTeX, smart pages, projects, templates, comments,
+history) call `find_tools`: with a few words for what you want to do ("merge two
+notes"), with a group's name (`slides`, `boards`, `tables`, `diagrams`, `latex`,
+`smart`, `projects`, `pages`, `days`, `review`, `notes`) for its tools and how
+they go together, or with tools' names for their arguments. Then call them with
+`use_tool` (`tool`, `arguments`), or by name where your app lets you.
 
 ## Conventions
 
@@ -30,22 +40,25 @@ assistant in someone else's notebook.
   `[[projects/trip/pages/plan|Plan]]`. Links are how the user finds related
   work again. Prefer linking an existing note over creating a
   near-duplicate. `[[2026-10-01]]` links a journal day.
-- **Edit the smallest part.** Add with `append`, or change one section
-  with `replace_section`, which touches only that heading's text. Never
-  rewrite a whole note when a section edit will do. `propose_edit` is for
-  real rewrites and always goes to the user's review queue.
+- **Edit the smallest part.** To change a paragraph or a few blocks, read them
+  with `read_page_blocks` (`heading` for one section, `whole` for their full
+  text) and change only those with `edit_page`. Change one section with
+  `replace_section`, which touches only that heading's text, and add with
+  `append`. `propose_edit` rewrites a whole note: it is the last resort and
+  always goes to the user's review queue.
 - **Many changes at once go in one `batch`** (tagging twenty notes, filing a
   pile of cards): see "Changing things safely" below for the rule and the
   tools a batch can hold.
 - **Read before you write.** `read_note` a page before editing it, so your
-  change fits its structure and headings. Keep the user's voice and
+  change fits its structure and headings. A long page comes in parts: each says
+  how to get the next (`from`), or read one section with `heading`. Keep the user's voice and
   formatting. Don't reformat text you were not asked to change.
-- **Lay a page out by its blocks.** To make columns, toggles, callouts,
-  tables, ticked tasks or embeds, read the page with `read_page_blocks` and
-  change it with `edit_page` (the recipe below). Each step names blocks by the
-  id and hash you were given, so the hash must match: if a block changed since
-  you read it (the tool says "changed since"), nothing was written; read the
-  page again and redo the steps with the new ids. Prefer it to rewriting a page.
+- **Lay a page out by its blocks.** Columns, toggles, callouts, tables, ticked
+  tasks and embeds are made with `edit_page` too (the recipe below). Each step
+  names blocks by the id and hash you were given, so the hash must match: if a
+  block changed since you read it (the tool says "changed since"), nothing was
+  written and you are told what the block holds now. The answer to a change
+  gives the changed blocks' new ids and hashes, and `warnings` to look at.
 - **Properties go through tags.** A note tagged `paper` has the
   properties in `tags/paper.yaml`. Look at `list_tags` or `query_tag` first,
   then set values with `update_props`: select options as spelled in the
@@ -74,26 +87,29 @@ assistant in someone else's notebook.
 
 ## Changing things safely
 
-- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `set_project_state`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
+- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `merge_notes`, `split_page`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
 - **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
 - **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` orders a page's sub-pages (those you leave out follow alphabetically; an empty list goes back to alphabetical); never rename pages to order them. A page cannot go inside, or be put in order inside, a locked page.
 - **Project state has its own tool.** `update_props` refuses `status`, `health`, `next_action`, `last_review` and `review_after` on a project's page, and says so. Use `set_project_state` for those. `create_project` can start from a setup (`research`, `writing` or `presentation`, or one the user saved: `list_setups` gives its id). `save_project_setup` saves a project as a setup new projects can start from, and always waits for the user.
 - **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change it on the way (a rename that rewrites its links). Read it if you need to; tell the user it is locked and do not work around it.
-- **Edit a page by its blocks, byte for byte.** `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written: read the page again and redo the steps. Never rewrite a whole page to move one block.
+- **Edit a page by its blocks, byte for byte.** To make one paragraph shorter, change that one block. `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written and you are told what it holds now. Never rewrite a whole page to change a part of it.
+- **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
+- **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links go along in both, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
 - **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user.
 
 ## Every tool, by area
 
-- Look and read: `search`, `read_note`, `list_notes`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
-- Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `trash_note`, `propose_edit`, `set_task`
+- Find and use the tools you were not sent: `find_tools`, `use_tool`
+- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
+- Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `merge_notes`, `trash_note`, `propose_edit`, `set_task`
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
 - Small live blocks in a page (counter, clock, countdown, progress, list of tasks, habit, chart, calculator): `widget` with an action of list, add, change, remove or help. Use help when not sure how one is written.
-- Sub-pages: `set_parent`, `reorder_children`
-- Projects: `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
+- Sub-pages: `set_parent`, `reorder_children`, `split_page`
+- Projects: `project_outline`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
 - Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
 - Comments, saved searches and references: `add_comment`, `resolve_comment`, `create_collection`, `update_collection`, `add_reference`
 - Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`
@@ -129,18 +145,34 @@ Before you write pages, slides or boards, call `skills` with kind `list` (give `
 
 **On a dashboard page.** A smart page can stand in a column beside a view, as an embed of its title, like any other view.
 
+## What a page can hold
+
+A page is Markdown, one block after another with a blank line between. Beside headings, lists, quotes, code and tables:
+
+- **Links:** `[[Title]]`, `[[Title#Heading]]`, `[[Title|other words]]`; `[[2026-10-02]]` is a day of the journal. When two notes share a title: `[[path/of/the/note|Title]]`.
+- **Embeds**, each on a line of its own: `![[Title]]` a note, `![[tags/projects.yaml#Board]]` a tag's view, `![[plan.canvas]]` a whiteboard, `![[flow.drawio]]` a diagram, `![[talk.deck]]` slides, `![](../assets/photo.png)` a picture.
+- **To-dos:** `- [ ] Call the bank @2026-10-02 14:30`; `- [ ] Water the plants every monday @2026-10-05` comes back when it is ticked.
+- **Callout:** `> [!tip] A title` with `> ` before each line. Kinds: note, tip, info, warning, danger, success, question, example, quote. `[!tip]-` starts folded.
+- **Toggle:** `<details><summary>Title</summary>`, a blank line, any blocks, a blank line, `</details>`.
+- **Columns:** `<!-- columns 40/60 -->`, blocks, `<!-- column -->`, blocks, `<!-- /columns -->`, each mark on its own line with blank lines around it.
+- **Tables:** `| :--- | :---: | ---: |` puts a column left, in the middle or right; `<br>` breaks a line in a cell. The steps `table_cells`, `table_rows` and `table_columns` change a table without sending it again.
+- **In a line:** `**bold**`, `==marked==`, `~~struck~~`, `$x^2$`, and `$$` lines around a formula of its own; `[@key, p. 4]` cites a reference.
+- **A sub-page** is a page made with `create_note` and `parent`; write its `[[Title]]` where the reader should find it.
+
+Do not write the page's title as a heading: the page shows it already. Go down one heading level at a time.
+
 ## Building a dashboard page
 
-Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written: read the page again and use the new ids and hashes.
+Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written, and you are told what it holds now. The answer lists the blocks that changed, with their new ids and hashes, so you need not read the page again.
 
 A dashboard shows live views, not copies:
 
 1. Add each view on a line of its own with an `insert` step, or an `embed` step after a block: `![[tags/projects.yaml#Board]]` for a tag's view, `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram, `![[library/talk.deck]]` for a deck.
 2. Put a short summary first: an `insert` step with two or three sentences and links, then a `callout` step around it (kind `tip` or `note`, with a title).
-3. Read the page again; the new blocks have ids now. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
+3. The answer gives the new blocks' ids. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
 4. Fold what the reader does not need first, such as long tables or notes, into a `toggle` step with a title.
 
-Read the page once more to check the order. `deck_from_note` turns a finished page into slides. In a chat that previews changes, the page shows as one change for the user to accept or reject.
+`deck_from_note` turns a finished page into slides. In a chat that previews changes, the page shows as one change for the user to accept or reject.
 
 ## LaTeX documents
 
@@ -236,6 +268,7 @@ and `trash_diagram` also exist.
 - A result with `"status": "pending_review"` means the change waits for the
   user as a proposal (id in `proposal`, the reason in `reason`). Tell the user
   briefly what is waiting and move on; don't retry the same change.
+- `merge_notes` counts each note it moves to the trash.
 - Reviews are triggered by removing more than 40% of a note, touching more
   than 25 notes in 10 minutes, more than 5 trashes in a session, full
   rewrites, tag schema changes and every template made or changed
@@ -262,10 +295,32 @@ and `trash_diagram` also exist.
 - Every write result carries your `session` id. If the user wants your work
   gone, they can run `kastenflow undo-session <id>` or use History in the app.
 
+## From a terminal
+
+An agent that has only a terminal uses the same tools through the `kasten`
+command (`kastenflow` is the same program), and the same rules hold: the mode,
+the limits, locked notes, review, and one session to undo.
+
+```sh
+kasten tools                          # the groups of tools
+kasten tools merge two notes          # the tools for a task, with their arguments
+kasten tool read_note note="Trip plan"
+kasten tool append note="Trip plan" markdown="- [ ] Book the ferry"
+kasten tool batch --json '{"ops": [...]}'   # or --json - to read it from the input
+```
+
+Say where the vault is with `--vault` or `KASTEN_VAULT`, and who you are with
+`KASTEN_AGENT` (coding agents such as Claude Code and Codex are known without
+it). Commands that decide for the user, such as `accept`, `trust` and `restore`,
+are refused to an agent: ask the user.
+
 ## Setup (for the user)
 
 The installed KastenFlow app is the MCP server (`kasten-app --mcp`). Settings →
-AI agents in the app copies these lines with its full path.
+AI agents in the app copies these lines with its full path. For Claude Desktop,
+Cursor and Codex, `kasten-app --mcp --vault ~/Notes --setup cursor --write`
+puts the entry into that app's own settings file and leaves the rest of it as
+it is; `--setup cursor --remove` takes it out again.
 
 ```sh
 # Claude Code, over stdio (the vault must keep history)

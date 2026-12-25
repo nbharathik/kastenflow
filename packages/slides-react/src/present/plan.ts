@@ -193,6 +193,8 @@ export interface RevealState {
   /** The black screen is up. */
   paused?: boolean | undefined;
   white?: boolean | undefined;
+  /** The talk is over: "End of show" is on the screen. The show's own too. */
+  ended?: boolean | undefined;
   overview?: boolean | undefined;
 }
 

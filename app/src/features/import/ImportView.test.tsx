@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ImportOptions, ImportProgress, ImportSummary, Imported, Undone } from "../../lib/vault/types";
+import { StatusBar } from "../../shell/StatusBar";
+import { Trouble } from "../../shell/StatusAway";
+import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { ImportStatus } from "./ImportStatus";
 import { ImportView } from "./ImportView";
 import { lookAt } from "./job";
 
@@ -160,7 +162,7 @@ describe("the Import view", () => {
     expect(document.activeElement).toBe(folder());
   });
 
-  it("goes on while another view is open, which shows it, and is still there afterwards", async () => {
+  it.each([true, false])("goes on while another view is open, which shows it, and is still there afterwards (status bar: %s)", async (statusBar) => {
     await open();
     fireEvent.change(folder(), { target: { value: "/notes" } });
     await act(async () => fireEvent.click(look()));
@@ -173,9 +175,10 @@ describe("the Import view", () => {
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: /^Import 8 pages/ })));
     cleanup();
     useWorkspace.getState().go({ view: "tasks" });
-    render(<ImportStatus />);
+    act(() => usePrefs.getState().set({ statusBar }));
+    render(statusBar ? <StatusBar /> : <Trouble />);
     act(() => vault.heard({ stage: "writing", done: 2100, total: 5000 }));
-    expect(screen.getByRole("group", { name: "Import" }).textContent).toBe("Writing to your vault 42%Cancel");
+    expect(screen.getByRole("group", { name: "Import" }).textContent).toBe("Writing to your vault42%Cancel");
     fireEvent.click(screen.getByRole("button", { name: /Open Import/ }));
     expect(useWorkspace.getState().place.view).toBe("import");
     expect(screen.queryByRole("group", { name: "Import" })).toBeNull();

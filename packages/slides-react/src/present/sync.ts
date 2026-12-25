@@ -25,6 +25,10 @@ export type PresentMessage =
   | { type: "click"; at: LaserAt }
   /** A picture of the slide is shown large (its element's id), or was put away (null): the other window does the same. */
   | { type: "zoom"; element: string | null }
+  /** A part of the slide is shown larger round this place, or all of it again (null): the other window does the same. */
+  | { type: "magnify"; at: LaserAt | null }
+  /** A question from the audience, with the slide it was asked at, for the show to keep; without `text`, the show asks the presenter's window to open its line for one. */
+  | { type: "question"; text?: string; slide?: string | null }
   /** Something was drawn, taken back or cleared. */
   | { type: "ink"; ink: InkEvent }
   /** The presenter's window has opened and wants the deck. */
@@ -91,7 +95,13 @@ export function readMessage(data: unknown): PresentMessage | null {
       const ink = readInk(message.ink);
       return ink ? { type: "ink", ink } : null;
     }
+    case "question": {
+      if (message.text === undefined) return { type: "question" };
+      if (typeof message.text !== "string" || message.text.trim() === "") return null;
+      return { type: "question", text: message.text, slide: typeof message.slide === "string" ? message.slide : null };
+    }
     case "pointer":
+    case "magnify":
     case "cursor": {
       const at = readPointer(message.at);
       return at === undefined ? null : { type: message.type, at };
@@ -144,6 +154,7 @@ function readState(value: unknown): RevealState | null {
     ...(isNumber(state.indexf) ? { indexf: state.indexf } : {}),
     ...(typeof state.paused === "boolean" ? { paused: state.paused } : {}),
     ...(typeof state.white === "boolean" ? { white: state.white } : {}),
+    ...(typeof state.ended === "boolean" ? { ended: state.ended } : {}),
     ...(typeof state.overview === "boolean" ? { overview: state.overview } : {}),
   };
 }

@@ -11,7 +11,9 @@ mod config_watch;
 pub mod decks;
 mod diagram_guide;
 pub mod diagram_words;
+mod groups;
 mod http;
+mod json_entry;
 mod latex_instructions;
 pub mod latex_words;
 mod mcp_board;
@@ -26,6 +28,7 @@ mod mcp_latex_more;
 mod mcp_pages;
 mod mcp_parity;
 mod mcp_read;
+mod mcp_reshape;
 mod mcp_resources;
 mod mcp_skills;
 mod mcp_smart;
@@ -42,6 +45,7 @@ mod params_latex_files;
 mod params_latex_more;
 mod params_pages;
 mod params_parity;
+mod params_reshape;
 mod params_skills;
 mod params_smart;
 mod params_structure;
@@ -51,7 +55,9 @@ pub mod parity_words;
 mod plugins;
 mod schema;
 mod server;
+mod session_id;
 mod setup;
+mod setup_files;
 mod slides_group;
 mod smart_instructions;
 pub mod smart_kit;
@@ -62,6 +68,10 @@ pub mod tools;
 pub mod widget_words;
 mod zone;
 
+/// The session an agent goes on in, or a fresh one.
+pub use session_id::{is_session_id, session_of};
+/// KastenFlow's entry in another app's JSON settings, and no other byte of them.
+pub use setup_files::json_with;
 /// The vault's token for MCP over HTTP, made on first use.
 pub use token::token as http_token;
 pub use zone::use_local_zone;
@@ -76,12 +86,16 @@ use std::sync::Arc;
 use kasten_core::Kasten;
 use rmcp::ServiceExt;
 
+use crate::groups::Sent;
 use crate::server::KastenServer;
-use crate::setup::{Server, Target};
+use crate::setup::{Server, TARGETS, Target};
+use crate::setup_files::{Doing, Places};
 
 const USAGE: &str = "Usage: kasten-mcp --vault <path> [--http [--port 7433]]
        kasten-mcp --vault <path> --check
-       kasten-mcp --vault <path> --setup claude-code|claude-desktop|codex|http
+       kasten-mcp --vault <path> --setup claude-code|claude-desktop|cursor|codex|http
+       kasten-mcp --vault <path> --setup claude-desktop|cursor|codex --write
+       kasten-mcp --setup claude-desktop|cursor|codex --remove
 
 Serves a KastenFlow vault to AI agents over MCP. Without --http it speaks
 stdio, for Claude Code and Claude Desktop. The vault is --vault, else
@@ -91,7 +105,14 @@ with `kastenflow start-history`), so every agent change can be undone.
 --check prints how the server is doing (the vault, its history, and whether
 slides can be drawn here: a browser, the page it draws with, its sandbox) and
 exits with 1 when something is wrong. --setup prints the lines that connect an
-agent to this vault, for this program.";
+agent to this vault, for this program. With --write it puts them into that app's
+settings file itself, and with --remove takes them out; nothing else in the file
+changes.
+
+An agent is sent the tools most requests need and finds the rest with
+find_tools. --tools all sends it every tool at once, for a client that cannot
+look for them. --session <id> (or KASTEN_SESSION) goes on with a session, so
+several runs are undone together.";
 
 struct Options {
     vault: PathBuf,
@@ -99,6 +120,10 @@ struct Options {
     port: u16,
     check: bool,
     setup: Option<Target>,
+    /// With `--setup`: the entry is written or removed, not printed.
+    doing: Option<Doing>,
+    sent: Sent,
+    session: Option<String>,
 }
 
 fn options(args: &[String]) -> Result<Option<Options>, String> {
@@ -107,6 +132,11 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
     let mut port = DEFAULT_PORT;
     let mut check = false;
     let mut setup = None;
+    let mut doing = None;
+    let mut sent = Sent::default();
+    let mut session = std::env::var("KASTEN_SESSION")
+        .ok()
+        .filter(|id| is_session_id(id));
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -124,12 +154,25 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
             "--setup" => {
                 let word = iter
                     .next()
-                    .ok_or("--setup needs claude-code, claude-desktop, codex or http")?;
-                setup = Some(Target::parse(word).ok_or_else(|| {
-                    format!(
-                        "Not something to set up: {word}. Use claude-code, claude-desktop, codex or http."
-                    )
-                })?);
+                    .ok_or_else(|| format!("--setup needs {TARGETS}"))?;
+                setup =
+                    Some(Target::parse(word).ok_or_else(|| {
+                        format!("Not something to set up: {word}. Use {TARGETS}.")
+                    })?);
+            }
+            "--write" => doing = Some(Doing::Write),
+            "--remove" => doing = Some(Doing::Remove),
+            "--tools" => {
+                let word = iter.next().ok_or("--tools needs few or all")?;
+                sent = Sent::parse(word)
+                    .ok_or_else(|| format!("--tools is few or all, not {word}"))?;
+            }
+            "--session" => {
+                let id = iter.next().ok_or("--session needs a session's id")?;
+                if !is_session_id(id) {
+                    return Err(format!("Not a session's id: {id}"));
+                }
+                session = Some(id.clone());
             }
             "--port" => {
                 let value = iter.next().ok_or("--port needs a number")?;
@@ -138,13 +181,28 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
             other => return Err(format!("Unknown argument {other}\n\n{USAGE}")),
         }
     }
-    let vault = vault.ok_or(format!("No vault given\n\n{USAGE}"))?;
+    if doing.is_some() && setup.is_none() {
+        return Err(format!("--write and --remove go with --setup\n\n{USAGE}"));
+    }
+    // Taking an entry out needs no vault: the folder may be gone.
+    let vault = match (vault, doing) {
+        (Some(vault), _) => vault,
+        (None, Some(Doing::Remove)) => PathBuf::new(),
+        (None, _) => {
+            return Err(format!(
+                "No vault given: say where your notes are with --vault <path>, or set KASTEN_VAULT\n\n{USAGE}"
+            ));
+        }
+    };
     Ok(Some(Options {
         vault,
         http,
         port,
         check,
         setup,
+        doing,
+        sent,
+        session,
     }))
 }
 
@@ -179,6 +237,7 @@ pub fn run_in_app(args: &[String]) -> ExitCode {
 /// `--setup`: the lines that connect an agent to the vault, for this program.
 fn print_setup(target: Target, options: &Options, app: bool) -> ExitCode {
     let vault = match std::fs::canonicalize(&options.vault) {
+        _ if options.doing == Some(Doing::Remove) => String::new(),
         Ok(path) => setup::plain(&path),
         Err(err) => {
             say(&format!(
@@ -197,6 +256,22 @@ fn print_setup(target: Target, options: &Options, app: bool) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if let Some(doing) = options.doing {
+        let Some(places) = Places::of_this_computer() else {
+            say("kasten-mcp: cannot tell where your settings are kept (HOME is not set)\n");
+            return ExitCode::from(2);
+        };
+        return match setup_files::run(&places, target, doing, &Server::of(&exe, app), &vault) {
+            Ok(said) => {
+                out(&format!("{said}.\n"));
+                ExitCode::SUCCESS
+            }
+            Err(why) => {
+                say(&format!("kasten-mcp: {why}\n"));
+                ExitCode::from(2)
+            }
+        };
+    }
     out(&setup::text(
         target,
         &Server::of(&exe, app),
@@ -208,7 +283,7 @@ fn print_setup(target: Target, options: &Options, app: bool) -> ExitCode {
 
 /// `--check`: how the server is doing, as JSON; exit 1 when something is wrong.
 fn print_check(kasten: &Kasten) -> ExitCode {
-    let (status, problems) = tools::health(kasten, None, "check");
+    let (status, problems) = tools::health(kasten, None, "check", None);
     out(&format!(
         "{}\n",
         serde_json::to_string_pretty(&status).unwrap_or_default()
@@ -277,9 +352,9 @@ fn serve(args: &[String], app: bool) -> ExitCode {
     };
     let result = runtime.block_on(async move {
         if options.http {
-            http::serve(kasten, options.port).await
+            http::serve(kasten, options.port, options.sent).await
         } else {
-            stdio(kasten).await
+            stdio(kasten, options.sent, options.session).await
         }
     });
     // A browser is not stopped by the program that started it ending.
@@ -296,8 +371,10 @@ fn serve(args: &[String], app: bool) -> ExitCode {
     }
 }
 
-async fn stdio(kasten: Arc<Kasten>) -> Result<(), String> {
-    let server = KastenServer::new(Arc::clone(&kasten));
+async fn stdio(kasten: Arc<Kasten>, sent: Sent, session: Option<String>) -> Result<(), String> {
+    let server = KastenServer::new(Arc::clone(&kasten))
+        .sending(sent)
+        .in_session(session);
     let running = server
         .serve(rmcp::transport::stdio())
         .await
@@ -306,6 +383,7 @@ async fn stdio(kasten: Arc<Kasten>) -> Result<(), String> {
     let watching = tokio::spawn(config_watch::watch(
         Arc::clone(&kasten),
         running.peer().clone(),
+        sent,
     ));
     let waited = running.waiting().await;
     watching.abort();

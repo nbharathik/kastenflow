@@ -511,7 +511,7 @@ describe("the toolbar", () => {
     expect(titles).toEqual([
       ["previous", "Previous slide (←)"],
       ["next", "Next slide (→)"],
-      ["overview", "Overview of all the slides (O)"],
+      ["overview", "All slides (G)"],
       ["laser", "Laser pointer (L)"],
       ["black", "Black screen (B)"],
       ["white", "White screen (W)"],

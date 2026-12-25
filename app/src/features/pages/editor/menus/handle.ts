@@ -96,7 +96,7 @@ class HandleView {
 
   update(view: EditorView, before: { doc: Node }): void {
     // The page changed under the handle: find the block again where the pointer is.
-    if (!view.state.doc.eq(before.doc) && this.active) this.schedule();
+    if (this.active && view.state.doc !== before.doc) this.schedule();
   }
 
   destroy(): void {
