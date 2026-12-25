@@ -274,3 +274,4 @@ mod view_order;
 mod view_order_stress;
 mod wake;
 mod walk_memo;
+mod widgets;

@@ -1,0 +1,11 @@
+{
+  "ask": "Compare three projects: Atlas, Beacon and Comet, by budget, weeks and risk",
+  "good": "```widget\ntable: Three projects\ncolumns: Project | Budget | Weeks | Risk\nrow: Atlas | 12000 | 8 | Low\nrow: Beacon | 30000 | 20 | High\nrow: Comet | 18000 | 12 | Medium\ntotal: | sum | average\n```",
+  "sloppy": "**Three projects compared**\n\n```widget\ntable: **Three projects**\nheaders: [Project, Budget, Weeks, Risk]\nrows:\n  - [Atlas, 12000, 8, Low]\n  - [Beacon, 30000, 20, High]\n  - [Comet, 18000, 12, Medium]\ntotals:\n  Budget: sum\n  Weeks: avg\n```",
+  "broken": "```widget\ntable: Three projects\ncolumns: Project | Budget | Weeks | Risk\nrow: Atlas | 12000 | 8 | Low\nrow: Beacon | 300",
+  "expect": {
+    "kinds": [
+      "table"
+    ]
+  }
+}

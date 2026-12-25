@@ -1,0 +1,832 @@
+{
+  "version": 1,
+  "limits": {
+    "bytes": 65536,
+    "parts": 200,
+    "depth": 6,
+    "rows": 500
+  },
+  "parts": {
+    "clock": {
+      "level": "widget",
+      "about": "The time, here or elsewhere",
+      "title": "What the clock is called",
+      "settings": {
+        "zone": {
+          "type": "zone",
+          "about": "A time zone, such as `Europe/Paris`; `Tokyo = Asia/Tokyo` gives it a name",
+          "repeat": true
+        },
+        "face": {
+          "type": "choice",
+          "about": "Figures or a dial",
+          "options": [
+            "figures",
+            "dial"
+          ],
+          "default": "figures"
+        },
+        "hours": {
+          "type": "choice",
+          "about": "12 or 24 hours; the computer's own way when left out",
+          "options": [
+            "12",
+            "24"
+          ]
+        },
+        "seconds": {
+          "type": "yesno",
+          "about": "Show the seconds",
+          "default": "no"
+        },
+        "date": {
+          "type": "yesno",
+          "about": "Show the day under the time",
+          "default": "yes"
+        }
+      },
+      "example": "clock: Office hours\nzone: Berlin = Europe/Berlin\nzone: New York = America/New_York"
+    },
+    "countdown": {
+      "level": "widget",
+      "about": "The days or hours to a date, or a timer to start",
+      "title": "What it counts to",
+      "settings": {
+        "to": {
+          "type": "moment",
+          "about": "The day it counts to, `2026-12-31` or `2026-12-31 18:00`"
+        },
+        "timer": {
+          "type": "duration",
+          "about": "A timer instead of a day, such as `25m`, `1h 30m` or `90s`"
+        },
+        "done": {
+          "type": "text",
+          "about": "What it says when the time has come"
+        }
+      },
+      "example": "countdown: Thesis\nto: 2027-03-01"
+    },
+    "counter": {
+      "level": "widget",
+      "about": "A number with minus and plus",
+      "title": "What is counted",
+      "settings": {
+        "value": {
+          "type": "number",
+          "about": "The number now",
+          "default": "0"
+        },
+        "step": {
+          "type": "number",
+          "about": "How much one click adds",
+          "default": "1"
+        },
+        "goal": {
+          "type": "number",
+          "about": "Shows how far it is to this number"
+        },
+        "min": {
+          "type": "number",
+          "about": "The smallest it can be"
+        },
+        "max": {
+          "type": "number",
+          "about": "The largest it can be"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the number"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      },
+      "example": "counter: Glasses of water\nvalue: 3\ngoal: 8"
+    },
+    "progress": {
+      "level": "widget",
+      "about": "A bar that fills up",
+      "title": "What it measures",
+      "settings": {
+        "value": {
+          "type": "number",
+          "about": "How far it is now",
+          "default": "0"
+        },
+        "goal": {
+          "type": "number",
+          "about": "The number that is all of it",
+          "default": "100"
+        },
+        "from": {
+          "type": "choice",
+          "about": "Work it out instead: from the to-dos of this page, or a project's",
+          "options": [
+            "page",
+            "project"
+          ]
+        },
+        "project": {
+          "type": "text",
+          "about": "The project, with `from: project`; `this` is the page's own"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the numbers"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      },
+      "example": "progress: Draft\nvalue: 12\ngoal: 40\nunit: pages"
+    },
+    "button": {
+      "level": "widget",
+      "about": "One click that does one thing",
+      "title": "What the button says",
+      "settings": {
+        "do": {
+          "type": "choice",
+          "about": "What it does",
+          "options": [
+            "add task",
+            "new page",
+            "journal line",
+            "tick list",
+            "untick list"
+          ],
+          "default": "add task"
+        },
+        "text": {
+          "type": "text",
+          "about": "The task, the page's title or the line; `{{date}}` is today, `{name}` a value of this widget"
+        },
+        "to": {
+          "type": "text",
+          "about": "The page it writes in, by title; this page when left out"
+        },
+        "under": {
+          "type": "text",
+          "about": "The heading it writes under, or the heading of the list it ticks"
+        },
+        "template": {
+          "type": "text",
+          "about": "The template of a new page"
+        },
+        "ask": {
+          "type": "yesno",
+          "about": "Ask for the words each time",
+          "default": "no"
+        }
+      },
+      "example": "button: Start today's list again\ndo: untick list\nunder: Every morning"
+    },
+    "list": {
+      "level": "widget",
+      "about": "Tasks or pages that fit, always up to date",
+      "title": "What the list is called",
+      "settings": {
+        "show": {
+          "type": "choice",
+          "about": "What to look at",
+          "options": [
+            "tasks",
+            "pages"
+          ],
+          "default": "tasks"
+        },
+        "state": {
+          "type": "choice",
+          "about": "Tasks: open, done or all",
+          "options": [
+            "open",
+            "done",
+            "all"
+          ],
+          "default": "open"
+        },
+        "when": {
+          "type": "choice",
+          "about": "A task's day, or the day a page last changed",
+          "options": [
+            "any",
+            "overdue",
+            "today",
+            "tomorrow",
+            "this week",
+            "next 7 days",
+            "this month",
+            "last 7 days",
+            "last 30 days",
+            "no day"
+          ],
+          "default": "any"
+        },
+        "tag": {
+          "type": "text",
+          "about": "Only pages with this tag, or tasks on them"
+        },
+        "project": {
+          "type": "text",
+          "about": "Only this project: its name, or `this` for the page's own"
+        },
+        "page": {
+          "type": "text",
+          "about": "Only this page: its title, or `this`"
+        },
+        "where": {
+          "type": "where",
+          "about": "A property and its value, such as `status = Doing`",
+          "repeat": true
+        },
+        "sort": {
+          "type": "text",
+          "about": "`day`, `title`, `updated`, `created` or a property"
+        },
+        "order": {
+          "type": "choice",
+          "about": "Which way",
+          "options": [
+            "up",
+            "down"
+          ]
+        },
+        "limit": {
+          "type": "number",
+          "about": "How many at most",
+          "default": "10",
+          "min": 1,
+          "max": 100
+        }
+      },
+      "example": "list: Due this week\nshow: tasks\nwhen: this week"
+    },
+    "number": {
+      "level": "widget",
+      "about": "One number worked out from tasks or pages",
+      "title": "What the number is",
+      "settings": {
+        "show": {
+          "type": "choice",
+          "about": "What to look at",
+          "options": [
+            "tasks",
+            "pages"
+          ],
+          "default": "tasks"
+        },
+        "state": {
+          "type": "choice",
+          "about": "Tasks: open, done or all",
+          "options": [
+            "open",
+            "done",
+            "all"
+          ],
+          "default": "open"
+        },
+        "when": {
+          "type": "choice",
+          "about": "A task's day, or the day a page last changed",
+          "options": [
+            "any",
+            "overdue",
+            "today",
+            "tomorrow",
+            "this week",
+            "next 7 days",
+            "this month",
+            "last 7 days",
+            "last 30 days",
+            "no day"
+          ],
+          "default": "any"
+        },
+        "tag": {
+          "type": "text",
+          "about": "Only pages with this tag, or tasks on them"
+        },
+        "project": {
+          "type": "text",
+          "about": "Only this project: its name, or `this` for the page's own"
+        },
+        "page": {
+          "type": "text",
+          "about": "Only this page: its title, or `this`"
+        },
+        "where": {
+          "type": "where",
+          "about": "A property and its value, such as `status = Doing`",
+          "repeat": true
+        },
+        "take": {
+          "type": "choice",
+          "about": "What to work out",
+          "options": [
+            "count",
+            "sum",
+            "average",
+            "smallest",
+            "largest"
+          ],
+          "default": "count"
+        },
+        "property": {
+          "type": "text",
+          "about": "The number property that is added up or averaged"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the number, such as `€`, `km` or `%`"
+        },
+        "decimals": {
+          "type": "number",
+          "about": "Digits after the point",
+          "min": 0,
+          "max": 6
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      },
+      "example": "number: Open tasks\nshow: tasks\nstate: open"
+    },
+    "habit": {
+      "level": "widget",
+      "about": "Days as small squares to tick",
+      "title": "The habit",
+      "settings": {
+        "done": {
+          "type": "days",
+          "about": "The days it was done: `2026-12-01, 2026-12-03..2026-12-06`"
+        },
+        "weeks": {
+          "type": "number",
+          "about": "How many weeks to show",
+          "default": "5",
+          "min": 1,
+          "max": 53
+        },
+        "goal": {
+          "type": "number",
+          "about": "Days a week to aim for",
+          "min": 1,
+          "max": 7
+        }
+      },
+      "example": "habit: Read\ngoal: 5\ndone: 2026-12-01..2026-12-04, 2026-12-07"
+    },
+    "chart": {
+      "level": "widget",
+      "about": "Bars, a line or a pie",
+      "title": "What it shows",
+      "settings": {
+        "as": {
+          "type": "choice",
+          "about": "How it is drawn",
+          "options": [
+            "bars",
+            "line",
+            "pie"
+          ],
+          "default": "bars"
+        },
+        "columns": {
+          "type": "cells",
+          "about": "The names of the columns, with | between them"
+        },
+        "row": {
+          "type": "cells",
+          "about": "One row, with | between its cells",
+          "repeat": true
+        },
+        "table": {
+          "type": "text",
+          "about": "Take the rows from a table in the page: the heading above it, or its number from 1"
+        },
+        "show": {
+          "type": "choice",
+          "about": "What to look at",
+          "options": [
+            "tasks",
+            "pages"
+          ],
+          "default": "tasks"
+        },
+        "state": {
+          "type": "choice",
+          "about": "Tasks: open, done or all",
+          "options": [
+            "open",
+            "done",
+            "all"
+          ],
+          "default": "open"
+        },
+        "when": {
+          "type": "choice",
+          "about": "A task's day, or the day a page last changed",
+          "options": [
+            "any",
+            "overdue",
+            "today",
+            "tomorrow",
+            "this week",
+            "next 7 days",
+            "this month",
+            "last 7 days",
+            "last 30 days",
+            "no day"
+          ],
+          "default": "any"
+        },
+        "tag": {
+          "type": "text",
+          "about": "Only pages with this tag, or tasks on them"
+        },
+        "project": {
+          "type": "text",
+          "about": "Only this project: its name, or `this` for the page's own"
+        },
+        "page": {
+          "type": "text",
+          "about": "Only this page: its title, or `this`"
+        },
+        "where": {
+          "type": "where",
+          "about": "A property and its value, such as `status = Doing`",
+          "repeat": true
+        },
+        "take": {
+          "type": "choice",
+          "about": "What to work out",
+          "options": [
+            "count",
+            "sum",
+            "average",
+            "smallest",
+            "largest"
+          ],
+          "default": "count"
+        },
+        "property": {
+          "type": "text",
+          "about": "The number property that is added up or averaged"
+        },
+        "by": {
+          "type": "text",
+          "about": "Group tasks or pages by `day`, `week`, `month`, `status`, `project`, `tag` or a property"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the values"
+        }
+      },
+      "example": "chart: Hours read\ncolumns: Month | Hours\nrow: October | 12\nrow: November | 18"
+    },
+    "box": {
+      "level": "box",
+      "about": "Parts under one another",
+      "title": "A heading, or none",
+      "children": [
+        "*"
+      ],
+      "settings": {}
+    },
+    "columns": {
+      "level": "box",
+      "about": "Parts side by side",
+      "title": "A heading, or none",
+      "children": [
+        "*"
+      ],
+      "settings": {
+        "widths": {
+          "type": "text",
+          "about": "How wide each is, such as `60/40`"
+        }
+      }
+    },
+    "tabs": {
+      "level": "box",
+      "about": "Parts one at a time; each part's title is its tab",
+      "title": "A heading, or none",
+      "children": [
+        "*"
+      ],
+      "settings": {
+        "open": {
+          "type": "number",
+          "about": "The tab shown first",
+          "default": "1",
+          "min": 1
+        }
+      }
+    },
+    "text": {
+      "level": "part",
+      "about": "Words; `{name}` shows a value of this widget",
+      "title": "The words",
+      "settings": {
+        "size": {
+          "type": "choice",
+          "about": "How big",
+          "options": [
+            "small",
+            "normal",
+            "large"
+          ],
+          "default": "normal"
+        },
+        "more": {
+          "type": "text",
+          "about": "Another paragraph",
+          "repeat": true
+        }
+      }
+    },
+    "table": {
+      "level": "part",
+      "about": "Rows and columns",
+      "title": "What the table is",
+      "settings": {
+        "columns": {
+          "type": "cells",
+          "about": "The names of the columns, with | between them"
+        },
+        "row": {
+          "type": "cells",
+          "about": "One row, with | between its cells",
+          "repeat": true
+        },
+        "table": {
+          "type": "text",
+          "about": "Take the rows from a table in the page: the heading above it, or its number from 1"
+        },
+        "show": {
+          "type": "choice",
+          "about": "What to look at",
+          "options": [
+            "tasks",
+            "pages"
+          ],
+          "default": "tasks"
+        },
+        "state": {
+          "type": "choice",
+          "about": "Tasks: open, done or all",
+          "options": [
+            "open",
+            "done",
+            "all"
+          ],
+          "default": "open"
+        },
+        "when": {
+          "type": "choice",
+          "about": "A task's day, or the day a page last changed",
+          "options": [
+            "any",
+            "overdue",
+            "today",
+            "tomorrow",
+            "this week",
+            "next 7 days",
+            "this month",
+            "last 7 days",
+            "last 30 days",
+            "no day"
+          ],
+          "default": "any"
+        },
+        "tag": {
+          "type": "text",
+          "about": "Only pages with this tag, or tasks on them"
+        },
+        "project": {
+          "type": "text",
+          "about": "Only this project: its name, or `this` for the page's own"
+        },
+        "page": {
+          "type": "text",
+          "about": "Only this page: its title, or `this`"
+        },
+        "where": {
+          "type": "where",
+          "about": "A property and its value, such as `status = Doing`",
+          "repeat": true
+        },
+        "calc": {
+          "type": "calc",
+          "about": "A column worked out from the others in its row, such as `Score = cost * 3 + speed`",
+          "repeat": true
+        },
+        "total": {
+          "type": "cells",
+          "about": "What stands under each column: `sum`, `average` or nothing, with | between them"
+        },
+        "sort": {
+          "type": "text",
+          "about": "The column the rows are in order of"
+        },
+        "order": {
+          "type": "choice",
+          "about": "Which way",
+          "options": [
+            "up",
+            "down"
+          ]
+        },
+        "edit": {
+          "type": "yesno",
+          "about": "The cells can be typed in, and rows added",
+          "default": "no"
+        },
+        "limit": {
+          "type": "number",
+          "about": "How many rows of tasks or pages at most",
+          "default": "20",
+          "min": 1,
+          "max": 100
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the numbers"
+        },
+        "decimals": {
+          "type": "number",
+          "about": "Digits after the point",
+          "min": 0,
+          "max": 6
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    },
+    "slider": {
+      "level": "part",
+      "about": "A number to drag",
+      "title": "What it sets",
+      "settings": {
+        "value": {
+          "type": "number",
+          "about": "Where it stands",
+          "default": "0"
+        },
+        "min": {
+          "type": "number",
+          "about": "The left end",
+          "default": "0"
+        },
+        "max": {
+          "type": "number",
+          "about": "The right end",
+          "default": "100"
+        },
+        "step": {
+          "type": "number",
+          "about": "The smallest move",
+          "default": "1"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the number, such as `€`, `km` or `%`"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    },
+    "choice": {
+      "level": "part",
+      "about": "One of a few",
+      "title": "What is picked",
+      "settings": {
+        "option": {
+          "type": "option",
+          "about": "One to pick; `Mile = 1.609` gives sums a number for it",
+          "repeat": true
+        },
+        "value": {
+          "type": "text",
+          "about": "The one picked"
+        },
+        "as": {
+          "type": "choice",
+          "about": "Buttons side by side, or a menu",
+          "options": [
+            "buttons",
+            "menu"
+          ]
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    },
+    "field": {
+      "level": "part",
+      "about": "A number, words or a day to type",
+      "title": "What is typed",
+      "settings": {
+        "value": {
+          "type": "text",
+          "about": "What is in it"
+        },
+        "type": {
+          "type": "choice",
+          "about": "What is typed",
+          "options": [
+            "number",
+            "text",
+            "day"
+          ],
+          "default": "number"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the number, such as `€`, `km` or `%`"
+        },
+        "hint": {
+          "type": "text",
+          "about": "Grey words while it is empty"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    },
+    "steps": {
+      "level": "part",
+      "about": "A list to tick off",
+      "title": "What the steps are for",
+      "settings": {
+        "step": {
+          "type": "text",
+          "about": "One step",
+          "repeat": true
+        },
+        "done": {
+          "type": "numbers",
+          "about": "The steps that are ticked, from 1: `1, 3`"
+        },
+        "numbered": {
+          "type": "yesno",
+          "about": "Show their numbers",
+          "default": "no"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    },
+    "sum": {
+      "level": "part",
+      "about": "A value worked out from the others",
+      "title": "What it is",
+      "settings": {
+        "formula": {
+          "type": "formula",
+          "about": "Such as `price * people / 2`"
+        },
+        "unit": {
+          "type": "text",
+          "about": "Shown with the number, such as `€`, `km` or `%`"
+        },
+        "decimals": {
+          "type": "number",
+          "about": "Digits after the point",
+          "min": 0,
+          "max": 6
+        },
+        "note": {
+          "type": "text",
+          "about": "A few small words under it"
+        },
+        "size": {
+          "type": "choice",
+          "about": "How big",
+          "options": [
+            "normal",
+            "large"
+          ],
+          "default": "normal"
+        },
+        "name": {
+          "type": "name",
+          "about": "What sums call it; the title in small letters when left out"
+        }
+      }
+    }
+  }
+}

@@ -96,6 +96,7 @@ mod trash;
 mod vault;
 pub mod vectors;
 pub mod watch;
+pub mod widget;
 
 pub use aside::keep_aside;
 pub use config::Config;
