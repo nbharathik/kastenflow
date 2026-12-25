@@ -65,9 +65,7 @@ import { preloadViews, SettingsWindow } from "./lazy-views";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
-import { useWindowTitle } from "./window-title";
-import { useActivityWatch } from "../features/health/activity-now";
-import { useBackupWatch } from "../features/backup/use-backup-status";
+import { Watchers } from "./Watchers";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
@@ -167,9 +165,6 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
   useGlobalShortcuts();
-  useActivityWatch();
-  useBackupWatch();
-  useWindowTitle();
   useWeeklyCheck();
   useFileDropGuard();
   useWebLinks();
@@ -234,6 +229,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
 
   return (
     <div className="flex h-full flex-col">
+      <Watchers />
       {/* The first Tab stop: past the sidebar and the tabs in one press. Out of sight until it has the focus. */}
       {ready && !choosing && !problem && (
         <button type="button" className="kasten-skip" onClick={goToPage}>

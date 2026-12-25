@@ -48,7 +48,7 @@ function useSaidWhenNotSaved(): void {
   }, [failed, wrong]);
 }
 
-/** Keeps the state fresh for as long as the window is open, whether or not it is shown. */
+/** Keeps the state fresh for as long as the window is open, whether or not it is shown. What calls it is drawn again with each change to the vault: something that draws nothing (shell/Watchers.tsx). */
 export function useActivityWatch(): void {
   const client = useWorkspace((s) => s.client);
   const stamp = useStamp("notes", "boards", "decks");
