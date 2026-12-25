@@ -82,8 +82,8 @@ sub-page), so the structure shows in the sidebar too.
 
 - **Group by:** **More** → *Group by* in the view bar (choose *No grouping* to undo
   it), or a column's menu → *Group by this column*. A table can be grouped by a select,
-  multi-select, checkbox, date or relation property. Rows without a value go in "No
-  value" at the end. A row with several values is grouped under its first.
+  multi-select, checkbox, date or relation property. Rows without a value come
+  last, under "No status" (or the name of that property). A row with several values is grouped under its first.
 - **Fold a group:** click its header, or Ctrl+Shift+Up for the group of the active row
   and Ctrl+Shift+Down to open all. Right-click a header for *Collapse all groups*.
   Sub-items stay in their parent's group.
@@ -124,7 +124,7 @@ sub-page), so the structure shows in the sidebar too.
 ## Select rows and change many at once
 
 - **Pick rows:** the checkbox in the title cell (it shows when you point at a row),
-  **Space** on the title cell, **Shift+click** for a run, **Shift+↑/↓** to extend with the
+  `X` on the title cell or `Ctrl+Space` on any, **Shift+click** for a run, **Shift+↑/↓** to extend with the
   keyboard, a group's checkbox for a whole group, **Pick all** on the bar, Escape to
   clear. With a filter on, a row the filter hides, or a greyed parent, is not picked
   by "Pick all".
@@ -168,8 +168,8 @@ click a cell in the table and press **Ctrl+V**. The pasted block lands from that
   value.
 - Rows past the end of the table become **new pages** with the tag, the values the
   view's filters imply, and the database's home. The first column is the title.
-- A value that does not fit is left empty and named in the notice ("3 values did not
-  fit…"). Formula, relation and built-in columns are skipped and named.
+- A value that does not fit is left out and named in the notice ("3 values did not
+  fit…"), and the cell keeps what it had. Formula, relation and built-in columns are skipped and named.
 - It is **one change** with **Undo**. A paste holds up to 1,000 rows, and at most 100
   changes at a time: if it does not fit, you are asked and **Paste the first 101** (or
   however many fit) does that part.
@@ -184,8 +184,9 @@ A plain table in a page can become a real database.
    heading above it.
 3. Press Enter. The table becomes a tag with one property for each column after the
    first, one page for each row (the first column is the title), and the table in the
-   page is replaced by the database view. Numbers, dates (`YYYY-MM-DD`) and
-   checkboxes are recognised from the cells; the rest are text.
+   page is replaced by the database view. Numbers, dates (`YYYY-MM-DD`),
+   checkboxes and web addresses are recognised from the cells; the rest are text, also
+   codes such as `007`. The address of a link stays with its words.
 
 A table can have up to 98 rows for this. It is one change in the vault, and **Undo** in
 the editor puts the table back. The same menu also adds, moves
@@ -242,7 +243,7 @@ to an end date.
 
 - It starts from the first two date properties the tag has; change them under **More**
   (*Starts at*, *Ends at*) and group rows into lanes with *Lanes by*. Choose a scale
-  (week, month or quarter); It opens where its pages are, and **Today** goes
+  (week, month or quarter). It opens where its pages are, and **Today** goes
   to now.
 - A note with only a start date is a marker. Notes without dates wait in a **No dates**
   list with a **Set dates** button.
