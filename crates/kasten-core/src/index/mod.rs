@@ -41,8 +41,8 @@ pub use narrow::{NoteFilter, TaskFilter};
 pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
-pub(crate) use slides::DeckWords;
 pub(crate) use search::{Asked, Match, hits, marks_in, notes};
+pub(crate) use slides::DeckWords;
 pub(crate) use usable::InUse;
 
 pub struct Index {
