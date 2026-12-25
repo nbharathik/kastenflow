@@ -6,7 +6,14 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { glideFold } from "../../../../lib/fold-glide";
 import { titleIn } from "./titles";
+
+/** Where a fold is on the page: its block, and what holds its title and lines. */
+interface FoldDom {
+  block: HTMLElement;
+  body: HTMLElement;
+}
 
 /** One toggle or callout as its view folds it. */
 export class Fold {
@@ -18,11 +25,12 @@ export class Fold {
     readonly position: () => number | undefined,
     private expanded: boolean,
     private readonly draw: () => void,
+    private readonly dom?: FoldDom,
   ) {}
 
   /** `open` is how the file says it starts; a block moved on the page keeps the fold it had. */
-  static of(node: Node, editor: EditorView, position: () => number | undefined, open: boolean, draw: () => void): Fold {
-    const fold = new Fold(node, editor, position, carried.get(node) ?? open, draw);
+  static of(node: Node, editor: EditorView, position: () => number | undefined, open: boolean, draw: () => void, dom?: FoldDom): Fold {
+    const fold = new Fold(node, editor, position, carried.get(node) ?? open, draw, dom);
     folds.add(fold);
     return fold;
   }
@@ -53,8 +61,12 @@ export class Fold {
     if (!expanded) this.leaveBody();
   }
 
+  /** Folds or unfolds it as the person asked: what is under it slides. */
   flip(): void {
-    this.set(!this.expanded);
+    const open = !this.expanded;
+    if (!this.dom) return this.set(open);
+    const { block, body } = this.dom;
+    glideFold(block, open, () => this.set(open), { head: block, body: () => [...body.children].slice(titleIn(this.node) ? 1 : 0) });
   }
 
   /** Remembers the fold for a view of the same node drawn next; returns the node. */
