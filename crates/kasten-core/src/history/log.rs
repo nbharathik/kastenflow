@@ -40,6 +40,8 @@ pub struct CommitInfo {
     pub merge: bool,
     /// The name a person or an agent gave a version, from `Kasten-Version`: set on the commit that names it.
     pub label: Option<String>,
+    /// The commit whose version that name is for, from `Kasten-Version-At`; none when it is for the file as it stood then.
+    pub label_at: Option<String>,
 }
 
 /// A commit message's trailer lines: its last paragraph, when it has more
@@ -90,6 +92,7 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
         undoes: trailer(&message, "Kasten-Undo:"),
         merge: commit.parent_count() > 1,
         label: trailer(&message, "Kasten-Version:").filter(|label| !label.is_empty()),
+        label_at: trailer(&message, "Kasten-Version-At:").filter(|id| !id.is_empty()),
         message,
         author,
         time: u64::try_from(commit.time().seconds())
@@ -192,6 +195,25 @@ impl History {
             }
         }
         Ok(found)
+    }
+
+    /// The entries that name a version of `path`, newest first, however long ago: only what each entry says is read,
+    /// not the files it holds.
+    pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(Vec::new());
+        }
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let mut out = Vec::new();
+        for id in walk {
+            let commit = repo.find_commit(id?)?;
+            if names_version_of(&commit, path) {
+                out.push(info(&commit));
+            }
+        }
+        Ok(out)
     }
 
     /// The commit that made the file or folder at `path` as it is now: its

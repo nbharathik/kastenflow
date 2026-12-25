@@ -96,6 +96,20 @@ describe("page peeks", () => {
     expect(localStorage.getItem("kasten.peek.width")).toBe(String(was + 16));
   });
 
+  it("gets its old width back with Escape while its edge is dragged, and stays open", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const edge = await screen.findByRole("separator", { name: "Resize the peek" });
+    const was = edge.getAttribute("aria-valuenow");
+    await act(async () => fireEvent.pointerDown(edge, { button: 0, clientX: 600, pointerId: 1 }));
+    await act(async () => fireEvent.pointerMove(window, { clientX: 540, pointerId: 1 }));
+    expect(edge.getAttribute("aria-valuenow")).not.toBe(was);
+    await act(async () => fireEvent.keyDown(document.body, { key: "Escape" }));
+    expect(edge.getAttribute("aria-valuenow")).toBe(was);
+    expect(document.body.classList.contains("kasten-resizing")).toBe(false);
+    expect(usePeek.getState().peek).not.toBeNull();
+  });
+
   it("opens the page in place when Settings asks for full pages", async () => {
     usePrefs.getState().set({ peekMode: "full" });
     await shell();

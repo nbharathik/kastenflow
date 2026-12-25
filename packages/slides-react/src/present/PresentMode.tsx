@@ -34,6 +34,7 @@ import { animateMorph, matchSlides } from "./runtime/morph.js";
 import { transitionListener } from "./runtime/transitions.js";
 import { ScrollView } from "./ScrollView.tsx";
 import { BEAT_MS, imagesOf } from "./show-images.ts";
+import { useReadyPictures } from "./ready-pictures.ts";
 import { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
 import { type ShowLook, applyLook } from "./show-look.ts";
@@ -62,12 +63,16 @@ export interface PresentModeProps {
   deck: Deck;
   /** Where to begin: the place of a slide among the deck's slides, hidden ones counted. */
   start: number;
+  /** How many of that slide's steps are up already; none when left out. */
+  step?: number;
   /** Turns an image path stored in the deck into a URL the page can load. Give a function that stays the same between renders. */
   imageUrl: ImageUrl;
   /** Called when the person leaves (Esc, or the button in the scroll view). */
   onExit(): void;
   /** Called with the id of the slide that comes on the screen. */
   onSlide?: (id: string) => void;
+  /** Called with each slide and step the audience is taken to, and with null when they see the end of the talk. */
+  onPlace?: (slide: string | null, step: number) => void;
   /** The link to the presenter's window, if one is open: the two follow each other. */
   sync?: PresentSync | null;
   /** What the S key does. */
@@ -114,15 +119,16 @@ export { BEAT_MS, imagesOf };
 /** The events of reveal.js that change where the person is. */
 const MOVES = ["ready", "slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "overviewhidden", "paused", "resumed"] as const;
 
-function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, voice, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages, animations: files, onTrouble }: PresentModeProps): JSX.Element {
+function SlideShow({ deck: given, start, step: from = 0, imageUrl, onExit, onSlide, onPlace, sync, onPresenter, rehearse, voice, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages, animations: files, onTrouble }: PresentModeProps): JSX.Element {
   // An animation nobody has decided about does not stand in front of an audience: the original does.
   const deck = useMemo(() => decidedDeck(given), [given]);
   const plan = useMemo(() => planOf(deck), [deck]);
   // One store for the whole show: an edit of the deck makes a new plan, and the show stays where it is (kept inside the new plan).
-  const [store] = useState(() => new PresentStore(startPosition(plan, start)));
+  const [store] = useState(() => new PresentStore(startPosition(plan, start, from)));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   // Slides near the one on the screen are drawn a moment after it, so that getting to a slide is never held up by them.
-  const around = useDeferredValue(snapshot.position.h);
+  const later = useDeferredValue(snapshot.position);
+  useReadyPictures(plan, later, imageUrl);
   const [reveal, setReveal] = useState<RevealApi | null>(null);
   const [started, setStarted] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -165,7 +171,9 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
   const chrome = useRef<Chrome | null>(null);
   const uncover = useCallback(() => chrome.current?.uncover() ?? false, []);
   const size = deck.size;
-  const here = spotAt(plan, snapshot.position)?.slide.id;
+  const spot = spotAt(plan, snapshot.position);
+  const here = spot?.slide.id;
+  const step = spot?.step ?? 0;
   const again = useMemo(() => playsAgain(deck.slides), [deck]);
   const tellEnded = useCallback(
     (on: boolean) => {
@@ -191,8 +199,11 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
   useEffect(() => {
     if (here !== undefined) onSlide?.(here);
   }, [here, onSlide]);
+  useEffect(() => {
+    if (here !== undefined) onPlace?.(ended ? null : here, step);
+  }, [here, step, ended, onPlace]);
   useLarger(stage, over, ink, here);
-  useTalkVoice(voice, sync, here, spotAt(plan, snapshot.position)?.step ?? 0);
+  useTalkVoice(voice, sync, here, step);
   const focusStage = useCallback(() => stage.current?.focus({ preventScroll: true }), []);
   const toPosition = useCallback(
     (at: Position) => {
@@ -370,7 +381,7 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
   const onBroken = useCallback((slide: string) => setBroken(`Slide ${latest.current.plan.numbers.get(slide) ?? ""} could not be drawn. The audience still sees the one before it.`), []);
 
   // The presenter's window: the deck when it comes, then where the talk is and what changed in the deck (useShowSync.ts).
-  useShowSync({ reveal, sync, deck, imageUrl, rehearse, note: broken ?? note, since, applying, media, ink, animations, over, onQuestion: asked, latest });
+  useShowSync({ reveal, sync, deck, imageUrl, rehearse, note: broken ?? note, since, applying, media, ink, animations, over, onQuestion: asked, pages, latest });
 
   // The slide is whole and centred at its own proportions whatever the screen is; what is left round it is the matte.
   const bars = useMemo(() => matteColor(deck, matte), [deck.theme, matte]);
@@ -389,7 +400,7 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
     >
       <PresentContext.Provider value={context}>
         <RevealDeck className="ks-show-reveal" config={config} onReady={ready}>
-          <DeckTree plan={plan} position={snapshot.position} before={snapshot.before} overview={snapshot.overview} around={around} imageUrl={imageUrl} onBroken={onBroken} />
+          <DeckTree plan={plan} position={snapshot.position} before={snapshot.before} overview={snapshot.overview} around={later.h} imageUrl={imageUrl} onBroken={onBroken} />
         </RevealDeck>
       </PresentContext.Provider>
       <div ref={tools} className="ks-show-chrome" />
@@ -400,7 +411,7 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
       {ended ? <EndScreen hints={!sync} onLeave={onExit} onBack={() => over.setEnded(false)} /> : null}
       {opened !== null || noted ? (
         <LaterPart on={[opened, noted]}>
-          <ShowOver over={over} deck={deck} plan={plan} spot={spotAt(plan, snapshot.position)} imageUrl={imageUrl} onGo={toPosition} onQuestion={ask} onClosed={focusStage} />
+          <ShowOver over={over} deck={deck} plan={plan} spot={spot} imageUrl={imageUrl} onGo={toPosition} onQuestion={ask} onClosed={focusStage} />
         </LaterPart>
       ) : null}
     </div>

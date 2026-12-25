@@ -135,14 +135,14 @@ export function slideNearest(plan: Plan, number: number): Position | null {
 
 /**
  * Where "present from this slide" begins: `index` counts the deck's slides, hidden ones too. A slide that is
- * skipped begins at the next one that is shown, or the last one when nothing after it is.
+ * skipped begins at the next one that is shown, or the last one when nothing after it is. `step` is how many of its steps are up.
  */
-export function startPosition(plan: Plan, index: number): Position {
+export function startPosition(plan: Plan, index: number, step = 0): Position {
   const slides = plan.deck.slides;
   const from = Math.min(Math.max(Math.trunc(index) || 0, 0), Math.max(slides.length - 1, 0));
   for (let i = from; i < slides.length; i++) {
     const slide = slides[i];
-    const found = slide ? positionOf(plan, slide.id) : null;
+    const found = slide ? positionOf(plan, slide.id, i === from ? step : 0) : null;
     if (found) return found;
   }
   return { h: Math.max(plan.columns.length - 1, 0), v: 0, f: -1 };

@@ -48,6 +48,10 @@ export interface Saved {
   title: string;
   /** Where it went, in words. */
   place: string;
+  /** It was added to a page as a quote, not made a card of its own. */
+  quoted?: boolean;
+  /** The commit it is, to undo a quote with; none when the vault keeps no history. */
+  commit?: string | null;
 }
 
 /** How the window reaches the browser: the app's commands, or a stand-in. */

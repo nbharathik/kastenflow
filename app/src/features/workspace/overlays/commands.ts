@@ -23,9 +23,10 @@ import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { openLibrary, searchLibrary } from "../../library/request";
+import { lettersAfterThis } from "../../letters/start";
 import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
-import { openMathsDialog } from "../../maths/commands";
+import { openMathsDialog } from "../../maths/dialog";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
@@ -192,6 +193,7 @@ export const COMMANDS: Command[] = [
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
   { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
+  { id: "letters", label: "Letters on everything that can be pressed", words: "keyboard hints vimium link hints press click without mouse accessibility", run: lettersAfterThis },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
   // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.

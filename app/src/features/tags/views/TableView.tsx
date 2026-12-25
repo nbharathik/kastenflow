@@ -24,6 +24,7 @@ import { PointMenu } from "../../../shell/PointMenu";
 import { PagesBar } from "../../pick/PagesBar";
 import { usePageActions } from "../../pick/use-page-actions";
 import { useWorkspace } from "../../workspace/store";
+import { useUnsent, useUnsentAt } from "../../workspace/unsent";
 import { useFrontActions } from "../in-front";
 import { MadeContext } from "../use-membership";
 import { addSubItem } from "./table/sub-moves";
@@ -207,11 +208,13 @@ function Table(props: ViewProps) {
   const cellDrag = useCellDrag(scroller, grid, range.fillTo);
 
   // The field of the last row: closed, open, or open for one group.
-  const [adding, setAdding] = useState<{ group: string | null; label: string } | true | null>(null);
+  const words = `row ${tag.toLowerCase()} ${view.name}`;
+  const [title, setTitle] = useUnsent(words);
+  const [adding, setAdding, back] = useUnsentAt<{ group: string | null; label: string } | true>(words, title);
   const newPage = useNewPage(props);
   const told = useContext(MadeContext);
   const canAdd = (id: string | null) => groupSpec !== null && groupValues(groupSpec, id, today()) !== null;
-  const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest]);
+  const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest, setAdding]);
   const onNew = (near: number | null) => {
     const id = grouped && near !== null ? grouped.groupOf[near] : undefined;
     if (id !== undefined && canAdd(id)) addTo(id);
@@ -321,7 +324,7 @@ function Table(props: ViewProps) {
         >
           <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} drag={columnDrag} />
           {itemCount === 0 ? (
-            <Empty filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
+            <Empty tag={tag} filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
           ) : (
             <Body
               notes={notes}
@@ -349,6 +352,9 @@ function Table(props: ViewProps) {
             />
           )}
           <NewRow
+            title={title}
+            setTitle={setTitle}
+            back={back}
             footRef={foot}
             into={add ? (label ?? tag) : `#${tag}`}
             tagged={!add}
@@ -373,7 +379,7 @@ function Table(props: ViewProps) {
             label="Options for the groups"
             onClose={() => setMenuAt(null)}
             items={[
-              { label: "Collapse all groups", hint: "Ctrl+Shift+↑", onSelect: () => grouped.setAll(true) },
+              { label: "Collapse all groups", onSelect: () => grouped.setAll(true) },
               { label: "Expand all groups", hint: "Ctrl+Shift+↓", onSelect: () => grouped.setAll(false) },
             ]}
           />

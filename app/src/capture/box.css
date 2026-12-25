@@ -1,6 +1,7 @@
 /* The box for a quick note: a text area over what was understood and a quiet
    line saying where it goes. */
-.kasten-capture {
+/* A name of its own: the field for a note in the Inbox and on Home is `.kasten-capture`, and is only as tall as its words. */
+.kasten-capture-box {
   display: flex;
   height: 100%;
   flex-direction: column;

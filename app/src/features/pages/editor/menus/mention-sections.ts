@@ -8,7 +8,7 @@ import { findLink, findPage, foundPage, type LinkProvider, type PageLink } from 
 import { dateItems } from "./mention-dates";
 import type { MenuItem, MenuSection } from "../ui/popover";
 
-export type Trigger = "link" | "mention" | "page" | "embed" | "board" | "database";
+export type Trigger = "link" | "mention" | "cite" | "page" | "embed" | "board" | "database";
 
 /** `value` is a link's text; `create` names a page to make first; `after`
  * is plain text that follows the link (a time). */
@@ -16,7 +16,7 @@ export type PickLink = (value: string, create?: string, after?: string) => void;
 
 export const MAX_PAGES = 8;
 /** Whiteboards, decks, tags and people beside the pages in `@`. */
-const MAX_OTHER = 4;
+export const MAX_OTHER = 4;
 
 /** Items whose titles hold `query`, those starting with it first; with `near`, those with a word that starts with it but for one letter. */
 function byTitle<T>(items: readonly T[], title: (item: T) => string, query: string, max: number, near = false): T[] {

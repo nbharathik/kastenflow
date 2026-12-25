@@ -4,10 +4,11 @@
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import { Selection } from "@milkdown/kit/prose/state";
+import { Selection, type Transaction } from "@milkdown/kit/prose/state";
 
 import { Arrivals } from "../markdown/arrivals";
-import { rebaseSnapshot, saveMarkdown, type Loaded } from "../markdown/lossless";
+import { blocksOf } from "../../changes/blocks";
+import { rebaseSnapshot, saveMarkdown, type Loaded, type Snapshot } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { SaveMemory } from "../markdown/memory";
 import { keepFolds, loadFolds, restoreFolds } from "./blocks/folds";
@@ -31,8 +32,12 @@ export interface OpenNote {
    * the editor's nodes for it. Agent marks come by line. Worked out when asked for. */
   readonly blocks: readonly LoadedBlock<Node>[];
   /** Shows `body`, which the file says now, by changing what differs: the caret and the page's undo stay. It is the page as
-   * loaded from then on. */
-  show(body: string): void;
+   * loaded from then on. `give` hands the change to the view, when it is not to be done just like that. */
+  show(body: string, give?: (tr: Transaction) => void): void;
+  /** The block the caret is in, as a stretch of the body as it would be written now; null in an empty line. */
+  caretBlock(): { from: number; to: number } | null;
+  /** The elements that show the blocks at these places of the body as it would be written now, each once. */
+  blocksAt(offsets: readonly number[]): HTMLElement[];
   /** Remembers what can be undone, for when the page `key` comes back; `body` is what was last saved of it. */
   leave(key: string | undefined, body: string): void;
 }
@@ -83,13 +88,19 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   if (left) fill(left.doc.content);
   if (left && giveUndo(view, left)) from(body, topLevel(view.state.doc), left.arrivals);
   else load(body, read(body));
+  const save = () => saveMarkdown(codec, pasted.snapshot, topLevel(wholePage(view)), memory);
+  /** The editor's blocks, each with its stretch of `text`, the page as it would be written now. */
+  const stretches = (text: string) => {
+    let at = 0;
+    return holding(read(text).snapshot, shownBlocks(codec, view.state.doc))?.units.map(({ gap, src, nodes }) => ({ from: at + gap.length, to: (at += gap.length + src.length), nodes }));
+  };
   return {
-    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(wholePage(view)), memory),
+    save,
     words: () => quick(pasted.snapshot, topLevel(view.state.doc)),
     get blocks() {
       return (blocks ??= loadedBlocks(rebaseSnapshot(codec, read(base.text).snapshot, base.shown)));
     },
-    show(now) {
+    show(now, give = (tr) => view.dispatch(tr)) {
       const loaded = read(now);
       const tr = takeIn(view.state, codec, loaded.nodes, view.hasFocus() ? view.state.selection.head : null);
       if (!tr) {
@@ -99,13 +110,43 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
         view.dispatch(back.setSelection(Selection.near(doc.resolve(Math.min(head, doc.content.size)))).setMeta("addToHistory", false));
         return;
       }
-      view.dispatch(tr.setMeta("addToHistory", false).setMeta(TAKE_META, true));
+      give(tr.setMeta("addToHistory", false).setMeta(TAKE_META, true));
       const shown = shownBlocks(codec, view.state.doc);
       from(now, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
+    },
+    caretBlock() {
+      const body = save();
+      const { $head } = view.state.selection;
+      const block = view.state.doc.maybeChild($head.index(0));
+      const own = block && stretches(body)?.find(({ nodes }) => nodes.includes(block));
+      if (!own) return null;
+      // In a list only the item counts: the others are not being written in.
+      const inside = blocksOf(body).filter((one) => one.start >= own.from && one.end <= own.to);
+      const item = $head.depth > 1 && inside.length === block.childCount ? inside[$head.index(1)] : undefined;
+      return item ? { from: item.start, to: item.end } : { from: own.from, to: own.to };
+    },
+    blocksAt(offsets) {
+      const all = stretches(save()) ?? [];
+      const wanted = new Set(offsets.flatMap((at) => all.find(({ to }) => at < to)?.nodes ?? []));
+      const found: HTMLElement[] = [];
+      view.state.doc.forEach((node, pos) => {
+        const element = wanted.has(node) ? view.nodeDOM(pos) : null;
+        if (element instanceof HTMLElement) found.push(element);
+      });
+      return found;
     },
     leave: (key, last) => {
       keepFolds(view, key);
       keepUndo(key, view.state, last, pasted);
     },
   };
+}
+
+/** `snapshot` with `shown`, the nodes the editor holds, for its blocks; null when they are not the
+ * same blocks. */
+function holding(snapshot: Snapshot<Node>, shown: readonly Node[]): Snapshot<Node> | null {
+  const read = snapshot.units.flatMap((unit) => unit.nodes);
+  if (read.length !== shown.length || read.some((node, i) => node.type !== shown[i]!.type)) return null;
+  let at = 0;
+  return { ...snapshot, units: snapshot.units.map((unit) => ({ ...unit, nodes: shown.slice(at, (at += unit.nodes.length)) })) };
 }

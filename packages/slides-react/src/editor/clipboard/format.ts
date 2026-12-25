@@ -5,7 +5,7 @@
 //   the words as plain text          (what any other program gets, so a paste into a note or a mail is the words, not JSON)
 // What the first versions wrote, `kasten-slides:` and JSON as plain text, is still read.
 
-import type { Element, Slide } from "@kasten-slides/wasm";
+import type { Element, Slide, Theme } from "@kasten-slides/wasm";
 
 import { readBlocks } from "../from-page/blocks.ts";
 import { pictureFiles } from "../gallery/drag.ts";
@@ -19,6 +19,16 @@ const ATTRIBUTE = "data-kasten-slides";
 /** What the first versions put in front of the JSON in the plain text of a copy. */
 const LEGACY = "kasten-slides:";
 
+/** The look of the deck a copy was made in, for a paste into a deck that looks otherwise. Absent in a copy made before it was kept. */
+export interface ClipLook {
+  /** The id of that deck. */
+  deck: string;
+  /** Its theme, with only the layouts the copied slides are on. */
+  theme: Theme;
+  /** For elements: the text style of the slot each filled, by element id. */
+  styles?: Record<string, string>;
+}
+
 /** Elements copied from a slide. */
 export interface ElementsClip {
   v: 2;
@@ -30,6 +40,7 @@ export interface ElementsClip {
   from: string;
   /** Cut, not copied: they are gone from there, so the first paste puts them back exactly where they were. */
   cut: boolean;
+  look?: ClipLook;
 }
 
 /** Slides copied from a deck. */
@@ -45,6 +56,7 @@ export interface SlidesClip {
   /** The size of the slides of the deck they were copied from: a deck of another size has them refitted when they are pasted. Absent in a copy made before sizes were kept. */
   size?: { w: number; h: number };
   cut: boolean;
+  look?: ClipLook;
 }
 
 export type Clip = ElementsClip | SlidesClip;
@@ -57,6 +69,8 @@ export interface ClipContents {
   html: string;
   /** The pictures: screenshots, copied images, files. */
   files: File[];
+  /** The language a code editor says its words are in (`plaintext` for none). */
+  mode?: string;
   /** Blocks copied from a page of the host, as only a paste event can carry them. */
   blocks?: PageBlocks;
 }
@@ -185,6 +199,16 @@ export function picturesOfHtml(html: string): File[] {
 
 // ---- reading and writing a clipboard event's data
 
+/** What VS Code and its kin say beside the words: the language of the file they are from. */
+function modeOf(data: DataLike): string | undefined {
+  try {
+    const found = JSON.parse(data.getData("vscode-editor-data") || "null") as { mode?: unknown } | null;
+    return typeof found?.mode === "string" ? found.mode.toLowerCase() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What a paste event carries. */
 export function contentsOf(data: DataLike | null | undefined): ClipContents {
   if (!data) return EMPTY;
@@ -192,7 +216,8 @@ export function contentsOf(data: DataLike | null | undefined): ClipContents {
   const text = data.getData("text/plain") ?? "";
   const clip = decode(data.getData(KASTEN_TYPE)) ?? fromHtml(html) ?? legacy(text);
   const blocks = clip ? null : readBlocks(data);
-  return { clip, text, html, files: pictureFiles(Array.from(data.files ?? [])), ...(blocks ? { blocks } : {}) };
+  const mode = modeOf(data);
+  return { clip, text, html, files: pictureFiles(Array.from(data.files ?? [])), ...(blocks ? { blocks } : {}), ...(mode ? { mode } : {}) };
 }
 
 /** Puts a copy on a copy or cut event's data: the three carriers, and `text/plain` for everyone else. */

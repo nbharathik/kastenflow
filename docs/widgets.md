@@ -1,6 +1,47 @@
-# Widgets and blocks in a page
+# Widgets
 
-A widget is a small block that the app draws from a few lines of text: a clock, a counter, a list of tasks, a loan calculator. It is a fenced block with the word `widget`, so it stands in the page's Markdown and reads as text in every other editor.
+A widget is a small live block in a page: a clock, a counter, a list of the to-dos that are due, a
+loan calculator. It needs no plugin and no AI.
+
+- [Put a widget in a page](#put-a-widget-in-a-page)
+- [Change a widget](#change-a-widget)
+- [Ask for a block](#ask-for-a-block)
+- [A widget as text](#a-widget-as-text)
+- [The lines](#the-lines)
+- [The parts](#the-parts)
+- [Sums](#sums)
+
+## Put a widget in a page
+
+Type `/widget` to see them all, or the name of one, such as `/counter`, and press Enter. Move it by
+its handle like any block, also into [columns](pages.md#columns).
+
+A **button** does one thing when you press it: add a to-do, make a page from a template, write a
+journal line, or tick or untick a whole list. It never presses itself, and the notice has **Undo**.
+
+## Change a widget
+
+- **Its values** change right in the page: plus and minus, a slider, a tick.
+- **Its settings** open when you click beside its controls, or pick the block and press Enter.
+  Every change shows at once.
+- **Its lines** are under **Edit as text**, at the foot of the settings.
+
+Ctrl+Z takes a change back. Quick changes one after the other, such as ten clicks on a counter, are
+one step.
+
+## Ask for a block
+
+Type `/ask for a block` and say what you need: "a calculator for my loan", "a chart of my tasks this
+month". The block shows as it is made, and **Add to page** keeps it. From then on it works without
+AI and without the internet. The sparkle on a widget changes it the same way ("make it monthly").
+
+An answer in the chat can hold a live block too, with **Add to page** under it. Settings → AI →
+**Live blocks in answers** has the choice: **Automatic**, **Fewer** or **Off**.
+
+## A widget as text
+
+The rest of this guide is for writing a widget by hand. A widget is a fenced block with the word
+`widget`, so it stands in the page's Markdown and reads as text in every other editor.
 
 ````markdown
 ```widget

@@ -37,6 +37,8 @@ pub struct Shared<'m> {
     /// Whether slide numbers are written as words. PowerPoint counts the pages of the file, so where those are not the deck's own
     /// numbers (a page for each step, a hidden slide on the way) a field would show another number than the slide has.
     pub plain_numbers: bool,
+    /// The day the file is written, for what shows today's date.
+    pub today: Option<crate::Day>,
 }
 
 impl<'m> Shared<'m> {
@@ -49,6 +51,7 @@ impl<'m> Shared<'m> {
             kept: Kept::default(),
             shape_tags: Vec::new(),
             plain_numbers: false,
+            today: None,
         }
     }
 }

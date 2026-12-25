@@ -14,7 +14,7 @@ import type { PropDef } from "../../../../lib/vault/types";
 import { tagFrom } from "../links";
 import type { Grid } from "./grid";
 
-export type ColumnKind = "text" | "number" | "date" | "checkbox";
+export type ColumnKind = "text" | "number" | "date" | "checkbox" | "url";
 
 /** The most rows one database is made from: one batch holds at most a hundred changes, and two of them are the tag's schema and the page. */
 export const MAX_ROWS = 98;
@@ -23,6 +23,8 @@ export interface PlannedNote {
   title: string;
   /** Property values by key; empty cells are left out. */
   props: Record<string, unknown>;
+  /** The first cell with the address of its link, where it has one: a title cannot hold it. */
+  body?: string;
 }
 
 export interface DatabasePlan {
@@ -37,7 +39,8 @@ export interface DatabasePlan {
 const YES = new Set(["yes", "true", "x", "✓", "✔", "[x]"]);
 const NO = new Set(["no", "false", "✗", "✘", "[ ]"]);
 
-const isNumber = (s: string) => /^[-+]?\d+(?:\.\d+)?$/.test(s);
+/** A number that is still the same one when it is written again: not "007", a phone number or a long id. */
+const isNumber = (s: string) => /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(s) && s.replace(/\D/g, "").length <= 15;
 function isDate(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return false;
@@ -51,6 +54,7 @@ export function guessKind(cells: readonly string[]): ColumnKind {
   if (filled.length === 0) return "text";
   if (filled.every(isNumber)) return "number";
   if (filled.every(isDate)) return "date";
+  if (filled.every((c) => /^https?:\/\/\S+$/i.test(c))) return "url";
   const flags = filled.map((c) => c.toLowerCase());
   if (flags.every((c) => YES.has(c) || NO.has(c))) return "checkbox";
   return "text";
@@ -77,8 +81,8 @@ function keysOf(header: readonly string[]): string[] {
   });
 }
 
-/** The plan for `grid` as a database called `name`, or a plain sentence saying why not. */
-export function planDatabase(grid: Pick<Grid, "header" | "rows">, name: string): DatabasePlan | { error: string } {
+/** The plan for `grid` as a database called `name`, or a plain sentence saying why not. `titles` are the first cells without the addresses of their links. */
+export function planDatabase(grid: Pick<Grid, "header" | "rows">, name: string, titles: readonly string[] = []): DatabasePlan | { error: string } {
   const tag = tagFrom(name);
   if (!tag) return { error: "Give the database a name with letters or numbers in it." };
   if (grid.header.length < 1 || grid.rows.length === 0) return { error: "This table has no rows to turn into notes." };
@@ -92,7 +96,9 @@ export function planDatabase(grid: Pick<Grid, "header" | "rows">, name: string):
       const value = valueOf(kinds[i]!, row[i + 1] ?? "");
       if (value !== undefined) props[key] = value;
     });
-    return { title: (row[0] ?? "").trim() || `Row ${r + 1}`, props };
+    const first = (row[0] ?? "").trim();
+    const title = (titles[r] ?? first).trim();
+    return { title: title || `Row ${r + 1}`, props, ...(first !== title ? { body: first } : {}) };
   });
   return { name: name.trim(), tag, properties, notes };
 }
@@ -122,7 +128,7 @@ export const FIRST_VIEW = "Table";
 
 /** A page's notes: one per row, tagged and carrying the cells as properties. */
 export function noteChanges(plan: DatabasePlan, home: NotesHome): BatchChange[] {
-  return plan.notes.map((note) => createPage({ title: note.title, tags: [plan.tag], props: note.props, ...("parent" in home ? { parent: home.parent } : { project: home.project }) }));
+  return plan.notes.map((note) => createPage({ title: note.title, tags: [plan.tag], props: note.props, body: note.body, ...("parent" in home ? { parent: home.parent } : { project: home.project }) }));
 }
 
 /**

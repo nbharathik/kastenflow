@@ -46,7 +46,16 @@ function start(): void {
   location.reload();
 }
 
-const worker = (name: string) => connect(new Worker(script(workerAddress), { type: "module", name }));
+const worker = (name: string) => {
+  const engine = new Worker(script(workerAddress), { type: "module", name });
+  return Object.assign(connect(engine), { end: () => engine.terminate() });
+};
+
+/** Signing out may have been cut short: without an account, no notes stay on the device. */
+async function sweep(): Promise<void> {
+  const there = await indexedDB.databases?.();
+  if (!there || there.some(({ name }) => name === DATABASES.notes)) await new DiskStore(DATABASES.notes, LIBRARY_TABLES).destroy();
+}
 
 export async function makeSession(): Promise<{ session: Session; own: Store; shared: Store; started: Promise<void> }> {
   if (isSample()) {
@@ -64,6 +73,7 @@ export async function makeSession(): Promise<{ session: Session; own: Store; sha
     shared,
     pictures: new DiskStore(DATABASES.notes, LIBRARY_TABLES),
     engine: () => worker("notes"),
+    sweep,
     github: connectTo,
     tell: (news) => channel?.postMessage(news),
   });

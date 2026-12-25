@@ -237,8 +237,9 @@ pub(super) fn vault(shared: &Shared) -> Result<std::sync::Arc<Kasten>, Reply> {
 }
 
 /// Where a capture can go: the inbox, the projects and the pages touched
-/// lately, by name and path only (never a word of a note's text).
-pub(super) fn targets(shared: &Shared) -> Reply {
+/// lately, by name and path only (never a word of a note's text). With
+/// `wanted`, the pages whose title has all of its words, or the one at that path.
+pub(super) fn targets(shared: &Shared, wanted: Option<&str>) -> Reply {
     let kasten = match vault(shared) {
         Ok(kasten) => kasten,
         Err(reply) => return reply,
@@ -259,6 +260,13 @@ pub(super) fn targets(shared: &Shared) -> Reply {
         .iter()
         .filter(|n| matches!(n.kind.as_str(), "page" | "card"))
         .collect();
+    if let Some(wanted) = wanted {
+        let words = wanted.to_lowercase();
+        pages.retain(|n| {
+            let title = n.title.to_lowercase();
+            n.path == wanted || words.split_whitespace().all(|word| title.contains(word))
+        });
+    }
     pages.sort_by(|a, b| {
         b.modified
             .cmp(&a.modified)

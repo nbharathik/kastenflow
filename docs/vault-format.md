@@ -119,7 +119,7 @@ A template in `templates/` fills these placeholders when a page starts from it: 
 
 `templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
 
-A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
+A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. `fields` may name what changes each time, such as `fields: [Topic]`: the body marks each with `{{Topic}}`, and the app asks for it before the action runs. Braces that `fields` does not name are plain words. **Save as action** in the chat writes such a file, numbered when its name is taken (`quiz-me-2.md`). KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
 
@@ -380,7 +380,8 @@ The words for days mean the same in filters, collections, the search box (`updat
 |---|---|
 | `today`, `yesterday`, `tomorrow` | That day |
 | `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
-| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `last-7-days`, `last-30-days` | 7 or 30 days, today the last of them |
+| `next-7-days` | Today and the 7 days after it |
 | `this-month`, `last-month`, `this-year` | The whole month or year |
 | `overdue` | Every day before today, for what is not done |
 

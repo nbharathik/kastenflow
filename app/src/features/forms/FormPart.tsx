@@ -1,16 +1,13 @@
 // A form as a part of a widget; its code loads with the first one shown.
 
-import { lazy, memo, Suspense } from "react";
+import { memo } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useWidget, type PartProps } from "../widgets/view/host";
 
-const FormBlock = lazy(() => import("./FormBlock").then((m) => ({ default: m.FormBlock })));
+const FormBlock = lazyNow(() => import("./FormBlock").then((m) => m.FormBlock));
 
 export const FormPart = memo(function FormPart({ part }: PartProps) {
   const { host } = useWidget();
-  return (
-    <Suspense fallback={<div className="kasten-widget-coming" aria-hidden="true" />}>
-      <FormBlock part={part} host={host} />
-    </Suspense>
-  );
+  return <FormBlock part={part} host={host} waiting={<div className="kasten-widget-coming" aria-hidden="true" />} />;
 });

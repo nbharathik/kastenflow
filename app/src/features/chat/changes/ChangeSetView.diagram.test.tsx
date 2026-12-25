@@ -1,6 +1,6 @@
 // A staged change to a diagram, looked at as two pictures: before and after, what changed in words, and the XML one button away.
 
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -50,9 +50,9 @@ describe("a staged diagram change", () => {
     const before = await within(pair).findByRole("img", { name: "Login flow, before the change" });
     const after = await within(pair).findByRole("img", { name: "Login flow, after the change" });
     expect(before.getAttribute("src")).not.toBe(after.getAttribute("src"));
-    // Each picture is a blob of SVG text for an `<img>`; the SVG itself is never put in the page.
-    const blobs = vi.mocked(URL.createObjectURL).mock.calls.map(([blob]) => blob as Blob);
-    expect(blobs.map((b) => b.type)).toEqual(["image/svg+xml", "image/svg+xml"]);
+    // Each picture is an address that holds the SVG for an `<img>`; the SVG itself is never put in the page.
+    const drawn = [before, after].map((image) => /^data:image\/svg\+xml;base64,(.+)$/.exec(image.getAttribute("src")!)![1]!);
+    expect(drawn.map(atob)).toEqual([svgOf("BEFORE"), svgOf("AFTER")]);
     expect(document.body.innerHTML).not.toContain("BEFORE");
     expect(document.body.innerHTML).not.toContain("alert(1)");
   });
@@ -99,11 +99,9 @@ describe("a staged diagram change", () => {
     expect(article.textContent).toContain("Drawn by KastenFlow as a draft");
   });
 
-  it("frees a picture's address when the view goes away", async () => {
-    const { unmount } = await show([diagram({ afterSvg: svgOf("A"), beforeSvg: svgOf("B") })]);
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
-    act(() => unmount());
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+  it("makes no address of the page's own for a picture", async () => {
+    await show([diagram({ afterSvg: svgOf("A"), beforeSvg: svgOf("B") })]);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it("draws a note as the page reads, with its text diff one press away", async () => {

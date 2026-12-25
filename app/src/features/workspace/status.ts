@@ -10,7 +10,7 @@ import { boardFilesChanged } from "../boards/events";
 import { assetFilesChanged, bibFilesChanged, deckFilesChanged, pageFilesChanged } from "../slides/events";
 import { useDecks } from "../slides/store";
 import { diagramFilesChanged, useDiagrams } from "../diagrams/store";
-import { sourceFilesChanged } from "../sources/events";
+import { openSourcesAgain, sourceFilesChanged } from "../sources/events";
 import { useBoards } from "../boards/store";
 import { forgetSchemas } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
@@ -60,6 +60,7 @@ export function startLive(client: VaultClient): () => void {
     forgetAhead();
     void reloadLists();
     checkOpenPages();
+    openSourcesAgain();
   };
   /** `said`: a page that changed under the reader says so; what the person saved in another window needs no word. */
   const changed = (paths: string[], said: boolean): void => {
