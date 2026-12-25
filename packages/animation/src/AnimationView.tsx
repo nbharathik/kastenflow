@@ -175,11 +175,13 @@ export function AnimationView(props: AnimationViewProps) {
   };
 
   const plain = useMemo(() => file && stillUrl(file, JSON.parse(look) as AnimationTheme), [file, look]);
-  const [lettered, setLettered] = useState<{ of: string; url: string } | null>(null);
+  // Paper is white: a dark page has the still in light colours with it, which only a print shows (animation.css).
+  const [lettered, setLettered] = useState<{ of: string; url: string; paper: string | null } | null>(null);
   useEffect(() => {
     if (!file || !plain) return;
     let gone = false;
-    void stillWithFonts(file, JSON.parse(look) as AnimationTheme).then((url) => !gone && setLettered({ of: plain, url }));
+    const colours = JSON.parse(look) as AnimationTheme;
+    void Promise.all([stillWithFonts(file, colours), colours.dark ? stillWithFonts(file, LIGHT) : null]).then(([url, paper]) => !gone && setLettered({ of: plain, url, paper }));
     return () => {
       gone = true;
     };
@@ -213,6 +215,7 @@ export function AnimationView(props: AnimationViewProps) {
       )}
       <div className="ka-picture" style={{ aspectRatio: `${file.width} / ${file.height}` }}>
         <img className="ka-still" src={lettered?.of === plain ? lettered?.url : plain!} alt="" draggable={false} hidden={live} />
+        {lettered?.of === plain && lettered?.paper && <img className="ka-paper" src={lettered.paper} alt="" />}
         <div ref={holder} className="ka-holder" data-live={live || undefined} />
         {!bare && !still && !live && state.phase !== "waking" && (
           <button type="button" className="ka-start" onClick={() => stage?.play()} aria-label={`Play ${title}`}>

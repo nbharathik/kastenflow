@@ -49,6 +49,7 @@ const steps = await stepsOf(file, { theme });                     // one picture
 const png = await pngOf(steps[0].svg, file, 1920);
 const kinds = await filmKinds();                                  // what this system can write: ["mp4", "webm", "gif"]
 const film = await filmOf(file, { kind: "mp4", theme, rate: 30, signal, onProgress });
+const picture = await withLetters(stillOnly(text));                // the file without its program, its letters in it: what leaves the vault
 const page = await standalonePage(file, { theme });               // one HTML text for <iframe sandbox="allow-scripts" srcdoc>
 ```
 

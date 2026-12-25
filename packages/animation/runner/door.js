@@ -39,10 +39,13 @@
     button.textContent = !now.resting ? job.words.play : last ? job.words.again : job.words.next;
   };
   button.onclick = () => give({ type: "play" });
+  // The page around it may have the still behind this frame, for a reader that runs nothing: it is covered once there is more to see.
+  const cover = (on) => (document.documentElement.style.background = on ? job.load.theme.background : "");
   const own = (message) => {
     if (message.type === "ready") give({ ...job.load, sharp: Math.min(4, Math.max(0.5, (innerWidth / job.load.width) * (devicePixelRatio || 1))) });
     if (message.type === "built") steps = message.steps;
     if (message.type === "state") now = message;
+    if (message.type === "state" || message.type === "error") cover(message.type === "state");
     if (message.type === "error") steps = [];
     if (message.type === "key") {
       if ([" ", "Enter", "ArrowRight", "PageDown"].includes(message.key)) give({ type: now.playing ? "pause" : "play" });
