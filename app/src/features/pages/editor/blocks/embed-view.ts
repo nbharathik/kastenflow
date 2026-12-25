@@ -7,18 +7,32 @@
 import { parserCtx, schemaCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, type Node as DocNode } from "@milkdown/kit/prose/model";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
 import { embedTool } from "./embed-tools";
 import { SmartEmbed } from "./smart-embed";
+import { embeddedBox } from "../web-pictures";
+import { PICTURES } from "../web-pictures/address";
 
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
 
+/** Draws the page's blocks, with a box in the place of a picture that is on the web. */
+function drawBlocks(ctx: Ctx, blocks: Fragment, view?: EditorView): HTMLElement | DocumentFragment {
+  const schema = ctx.get(schemaCtx);
+  const nodes = DOMSerializer.nodesFromSchema(schema);
+  for (const name of PICTURES) {
+    const own = nodes[name];
+    if (own && view) nodes[name] = (node) => embeddedBox(ctx, view, node) ?? own(node);
+  }
+  return new DOMSerializer(nodes, DOMSerializer.marksFromSchema(schema)).serializeFragment(blocks);
+}
+
 /** The embedded page's content as DOM, or a line saying why there is none. */
-export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Node {
+export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view?: EditorView): Node {
   const markdown = heading ? sectionOf(page.markdown, heading) : page.markdown;
   if (markdown === null) return el("p", "kasten-embed-note", { textContent: `“${page.title}” has no section “${heading}”.` });
   if (!markdown.trim()) return el("p", "kasten-embed-note", { textContent: "An empty page." });
@@ -31,7 +45,7 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string): Nod
   } catch {
     return el("p", "kasten-embed-note", { textContent: markdown.slice(0, 2000) });
   }
-  const dom = DOMSerializer.fromSchema(ctx.get(schemaCtx)).serializeFragment(blocks);
+  const dom = drawBlocks(ctx, blocks, view);
   // Pictures are linked relative to the embedded page, not this one.
   for (const img of dom.querySelectorAll("img")) img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
   // Links inside read as page names, not as `[[brackets]]`.
@@ -54,6 +68,8 @@ export class EmbedCard {
   constructor(
     private readonly dom: HTMLElement,
     private readonly ctx: Ctx,
+    /** The page it is shown in, which holds the web pictures shown for now. */
+    private readonly view?: EditorView,
   ) {}
 
   render(value: string): void {
@@ -104,7 +120,7 @@ export class EmbedCard {
       this.smart ??= new SmartEmbed(this.ctx);
       if (this.smart.mount(body, page, heading)) return;
     }
-    this.draw(label, page.icon, embedContent(this.ctx, page, heading));
+    this.draw(label, page.icon, embedContent(this.ctx, page, heading, this.view));
   }
 
   private draw(label: string, icon: string | undefined, content: Node): void {

@@ -46,6 +46,16 @@ export async function webTitle(url: string): Promise<string | null> {
   return invoke<string>("web_title", { url }).catch(() => null);
 }
 
+/** The bytes of the picture at `url`, fetched once by the desktop app, which
+ * keeps nothing; rejects with a sentence. The browser asks no site: it answers
+ * a drawing of its own, so that the look can be seen. */
+export async function webPicture(url: string): Promise<Uint8Array> {
+  if (!inTauri()) return new TextEncoder().encode(SAMPLE_PICTURE);
+  return new Uint8Array(await invoke<ArrayBuffer>("web_picture", { url }));
+}
+const SAMPLE_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#dfe7ea"/><circle cx="500" cy="96" r="38" fill="#f4d58d"/><path d="M0 360V270L170 130 300 250 410 170 640 330V360Z" fill="#7d9aa5"/></svg>';
+
 /** What the update check found. */
 export interface UpdateInfo {
   current: string;
