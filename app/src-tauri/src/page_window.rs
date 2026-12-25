@@ -206,7 +206,7 @@ fn place(app: &AppHandle, window: &WebviewWindow, already: usize) {
         })
         .collect();
     let (Some(main), Ok(size)) = (
-        app.get_webview_window(MAIN).as_ref().and_then(rect_of),
+        app.get_window(MAIN).as_ref().and_then(rect_of),
         window.outer_size(),
     ) else {
         return;

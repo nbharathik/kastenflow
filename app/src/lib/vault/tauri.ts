@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
@@ -100,11 +101,11 @@ import type {
 /** The runtime's events (app/src-tauri/src/runtime.rs). */
 function watchVault(events: VaultEvents): () => void {
   const stops: Promise<UnlistenFn>[] = [
-    listen<string[]>("vault-changed", (e) => events.changed(e.payload)),
-    listen("vault-committed", () => events.committed()),
-    listen<string>("vault-error", (e) => events.error(e.payload)),
-    listen<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
-    listen("vault-rescanned", () => events.rescanned?.()),
+    listenHere<string[]>("vault-changed", (e) => events.changed(e.payload)),
+    listenHere("vault-committed", () => events.committed()),
+    listenHere<string>("vault-error", (e) => events.error(e.payload)),
+    listenHere<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
+    listenHere("vault-rescanned", () => events.rescanned?.()),
   ];
   return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
 }
