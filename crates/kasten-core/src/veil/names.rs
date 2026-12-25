@@ -4,17 +4,32 @@
 //! is lost, and the name is never given away.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
 
 use crate::error::{Error, Result};
 
 /// What a stand-in starts with; its number follows.
 pub const STAND_IN: &str = "hidden page ";
 
-/// The names given out so far, while the program runs.
-#[derive(Debug, Default)]
+/// The names given out so far, while the program runs. The numbers begin
+/// somewhere else each time: one that an AI kept from before a restart is
+/// then unknown, and does not lead to another page.
+#[derive(Debug)]
 pub struct Names {
+    first: usize,
     numbers: HashMap<String, usize>,
     texts: Vec<String>,
+}
+
+impl Default for Names {
+    fn default() -> Names {
+        let chance = RandomState::new().hash_one(0) % 900_000;
+        Names {
+            first: 1_000 + usize::try_from(chance).unwrap_or(0),
+            numbers: HashMap::new(),
+            texts: Vec::new(),
+        }
+    }
 }
 
 impl Names {
@@ -23,9 +38,10 @@ impl Names {
         let number = match self.numbers.get(text) {
             Some(number) => *number,
             None => {
+                let number = self.first + self.texts.len();
                 self.texts.push(text.to_owned());
-                self.numbers.insert(text.to_owned(), self.texts.len());
-                self.texts.len()
+                self.numbers.insert(text.to_owned(), number);
+                number
             }
         };
         format!("{STAND_IN}{number}")
@@ -46,11 +62,13 @@ impl Names {
             let known = after[..digits]
                 .parse::<usize>()
                 .ok()
-                .and_then(|number| self.texts.get(number.checked_sub(1)?));
+                .and_then(|number| self.texts.get(number.checked_sub(self.first)?));
             out.push_str(&rest[..at]);
             match known {
                 Some(name) => out.push_str(name),
-                None if digits > 0 && rest[..at].ends_with("[[") => {
+                None if digits > 0
+                    && (rest[..at].ends_with("[[") || rest[..at].ends_with("](")) =>
+                {
                     return Err(Error::Invalid(format!(
                         "“{STAND_IN}{}” is not known any more. Read the page again, then write it with the links it shows now",
                         &after[..digits]

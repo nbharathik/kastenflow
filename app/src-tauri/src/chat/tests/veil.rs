@@ -15,10 +15,11 @@ use crate::chat::actions::catalog;
 use crate::chat::actions::context::{self as actions, Input};
 use crate::chat::context::{Excerpt, TextAttachment, expand, message_with};
 use crate::chat::model::{Message, Stop, complete};
+use crate::chat::prompt::{self, Blocks};
 use crate::chat::selection::{Selection, Source};
 use crate::chat::threads::{self, Chats};
 use crate::chat::veil;
-use crate::chat::write::{WriteAction, WriteRequest, write};
+use crate::chat::write::{WriteAction, WriteRequest, skills_for_pages, write, write_with};
 use crate::chat::{ContextChip, EventKind};
 
 pub(super) const CARD: &str = "projects/photo-organiser/cards/duplicate-score-for-photos.md";
@@ -180,12 +181,18 @@ fn a_hidden_deck_pdf_folder_and_attachment_are_not_sent() {
     assert_eq!(text.matches(veil::NOT_SENT).count(), 2, "{text}");
 }
 
+/// The link to the hidden card, as an AI reads it.
+fn stand_in(v: &Vault) -> String {
+    v.kasten.veil().clean_text(&format!("[[{TITLE}]]"), false)
+}
+
 #[test]
 fn the_model_reads_no_name_and_the_person_reads_them_all() {
     let v = with_words();
     hide(&v, CARD);
+    let link = stand_in(&v);
     let model = Fake::new(vec![Step::Reply(
-        "Look at [[hidden page 1]], then at hidden page 77.",
+        format!("Look at {link}, then at hidden page 77.").leak(),
         vec![],
         Stop::End,
     )]);
@@ -286,6 +293,7 @@ fn the_editor_sends_no_text_of_a_hidden_page_nor_text_that_does_not_say_where_it
             model,
             &v.kasten,
             request,
+            "",
             &piece,
             &AtomicBool::new(false),
         ));
@@ -294,8 +302,9 @@ fn the_editor_sends_no_text_of_a_hidden_page_nor_text_that_does_not_say_where_it
     // With nothing hidden, everything is as it was.
     assert!(ask(&write_request(&[]), &Fake::new(vec![])).is_ok());
     hide(&v, CARD);
+    let link = stand_in(&v);
     let model = Fake::new(vec![Step::Reply(
-        "It points at [[hidden page 1]].",
+        format!("It points at {link}.").leak(),
         vec![],
         Stop::End,
     )]);
@@ -315,6 +324,47 @@ fn the_editor_sends_no_text_of_a_hidden_page_nor_text_that_does_not_say_where_it
     silent(&format!("{:?}", model.sent()));
     assert_eq!(text, format!("It points at [[{TITLE}]]."));
     assert_eq!(streamed, text);
+}
+
+#[test]
+fn a_hidden_skill_is_not_followed_and_a_shown_one_names_no_hidden_page() {
+    let v = with_words();
+    let skill = |name: &str, title: &str, body: &str| {
+        let text = format!(
+            "---\nid: 01SK111{name}0000000000000000\ntype: page\ntitle: {title}\ntags: [skill]\ncreated: 2026-09-23\nstatus: active\n---\n{body}\n"
+        );
+        std::fs::write(v.dir.join(format!("library/skill-{name}.md")), text).unwrap();
+    };
+    skill("AAA", "Quiet manner", &format!("Write {WORDS} always."));
+    skill(
+        "BBB",
+        &format!("As in {TITLE}"),
+        &format!("Write as in [[{TITLE}]]."),
+    );
+    v.kasten.reindex().unwrap();
+    let all = skills_for_pages(&v.kasten);
+    assert!(all.contains(WORDS) && all.contains(TITLE), "{all}");
+    hide(&v, "library/skill-AAA.md");
+    hide(&v, CARD);
+    let skills = skills_for_pages(&v.kasten);
+    assert!(!skills.contains(WORDS), "{skills}");
+    let model = Fake::new(vec![]);
+    block_on(write_with(
+        &model,
+        &v.kasten,
+        &skills,
+        "Hello".to_owned(),
+        &|_| {},
+        &AtomicBool::new(false),
+    ))
+    .unwrap();
+    let sent = model.systems().concat();
+    silent(&sent);
+    assert!(sent.contains("Write as in [[hidden page "), "{sent}");
+    let prompt = prompt::system(&v.kasten, "2026-09-24", Blocks::default());
+    silent(&prompt);
+    assert!(!prompt.contains("Quiet manner"), "{prompt}");
+    assert!(prompt.contains("“As in hidden page"), "{prompt}");
 }
 
 #[test]
@@ -410,9 +460,9 @@ fn a_stand_in_split_over_pieces_reaches_the_person_whole() {
     let v = with_words();
     hide(&v, CARD);
     let now = v.kasten.veil();
-    let stand_in = now.clean_text(&format!("[[{TITLE}]]"), false);
+    let stand_in = stand_in(&v);
     // The word the core uses is the word this module looks for.
-    assert_eq!(stand_in, "[[hidden page 1]]");
+    assert!(stand_in.starts_with("[[hidden page "), "{stand_in}");
     let said = Mutex::new(String::new());
     let out = |piece: &str| said.lock().unwrap().push_str(piece);
     let shown = veil::Shown::new(&now, &out);

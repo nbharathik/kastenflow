@@ -50,7 +50,12 @@ const SKILLS_MOST: usize = 6_000;
 
 /// The user's active skills for pages, whole, as a request for a page's text
 /// takes them: it has no tools to read them with. Empty when there are none.
+/// One that is hidden from AI is not among them.
 pub fn skills_for_pages(kasten: &Kasten) -> String {
+    kasten.for_ai(|_| skills_whole(kasten))
+}
+
+fn skills_whole(kasten: &Kasten) -> String {
     let filter = SkillFilter {
         for_: Some("pages".to_owned()),
         active_only: true,

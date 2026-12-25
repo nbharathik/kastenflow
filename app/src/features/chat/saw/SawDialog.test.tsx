@@ -64,7 +64,7 @@ it("marks a chip whose page is hidden, in words", async () => {
   await vault.setHiddenFromAi("library/plan.md", true);
   await loadHidden();
   const id = start();
-  render(<ContextChips thread={useChat.getState().threads[id]!} page={null} />);
+  render(<ContextChips thread={useChat.getState().threads[id]!} />);
   expect(screen.getByRole("img", { name: "Hidden from AI, so it will not be sent" })).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("Hidden from AI, so it will not be sent");
 });

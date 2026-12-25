@@ -16,6 +16,7 @@ use std::path::Path;
 use common::{Client, TempDir, vault};
 use kasten_core::agent::Session;
 use kasten_core::history::Actor;
+use kasten_core::text_highlights::{NewTextHighlight, TextAnchor};
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{ToolSpec, call, specs};
 use serde_json::{Map, Value, json};
@@ -27,6 +28,7 @@ const CHILD: &str = "library/quokka-debts.md";
 const PAGE_ID: &str = "01QUOKKA000000000000000001";
 const PROJECT: &str = "projects/numbat-clinic";
 const RESULTS: &str = "projects/numbat-clinic/pages/numbat-results.md";
+const PAPER: &str = "sources/quokka-paper.pdf";
 const OPEN: &str = "library/open-page.md";
 
 /// The things made in a vault, by kind.
@@ -129,9 +131,28 @@ fn fill(v: &TempDir, trash_hides: bool) -> (Kasten, Session, Hidden) {
         "library/open-manner.md",
         "---\nid: 01OPENPAGE0000000000000002\ntype: page\ntitle: Open manner\ntags: [skill]\ncreated: 2026-09-23\nstatus: active\n---\nWrite plainly, not as in [[Quokka ledger]].\n",
     );
+    // A paper with a marked passage.
+    fs::copy(v.0.join("sources/zettelkasten-primer.pdf"), v.0.join(PAPER)).unwrap();
+    write(
+        v,
+        "sources/quokka-paper.highlights.json",
+        r#"{"title": "Quokka paper", "highlights": [{"id": "01QUOKKA00000000000000000H", "page": 1, "rects": [[72, 596, 499, 608]], "text": "Zanzibar passage", "color": "yellow", "comment": "Zanzibar thought", "created": "2026-09-20T09:12:00Z"}]}"#,
+    );
     let k = Kasten::open(&v.0).unwrap();
     k.reindex().unwrap();
     let now = Instant::now();
+    let marked = NewTextHighlight {
+        anchor: TextAnchor {
+            quote: "Zanzibar money".into(),
+            prefix: None,
+            suffix: None,
+            section: None,
+        },
+        color: "pink".into(),
+        comment: Some("Zanzibar mark".into()),
+    };
+    k.add_text_highlight(&Actor::Human, PAGE, &marked, now)
+        .unwrap();
     for plugin in ["smart", "latex", "diagrams"] {
         k.set_plugin_enabled(&Actor::Human, plugin, true, now)
             .unwrap();
@@ -254,7 +275,7 @@ fn fill(v: &TempDir, trash_hides: bool) -> (Kasten, Session, Hidden) {
 }
 
 fn hide(k: &Kasten, hidden: &Hidden) {
-    for path in [PAGE, PROJECT, &hidden.deck] {
+    for path in [PAGE, PROJECT, PAPER, &hidden.deck] {
         k.set_hidden_from_ai(&Actor::Human, path, Some(true), Instant::now())
             .unwrap();
     }
@@ -283,6 +304,7 @@ fn names(field: &str, h: &Hidden) -> Vec<String> {
         "diagram" => of(&[&h.diagram, "Numbat map"]),
         // A document is called by its folder's name.
         "doc" => of(&[&h.doc, h.doc.rsplit('/').next().unwrap_or(&h.doc)]),
+        "source" => of(&[PAPER, "Quokka paper", PAGE, "Quokka ledger"]),
         "query" => of(&["zanzibar", "Quokka ledger", "numbat"]),
         _ => Vec::new(),
     }
@@ -377,6 +399,11 @@ fn calls(spec: &ToolSpec, h: &Hidden) -> Vec<Value> {
         for args in &mut all {
             args["date"] = json!("2026-09-23");
         }
+    }
+    // What happened in those days, for the vault and for a project.
+    if fields.contains_key("happened") {
+        all.push(json!({"happened": "2026-09-01"}));
+        all.push(json!({"happened": "week", "project": "numbat-clinic"}));
     }
     if let Some(kinds) = fields.get("kind").and_then(|k| k["enum"].as_array()) {
         for kind in kinds {

@@ -27,6 +27,7 @@ give each project its own.
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
+| Reading, changing or moving what you hid from AI, and showing it again | Never | Never | Never |
 
 Waiting means the change appears in **Review** with a before-and-after. Accept it
 and it is made; reject it and nothing changes.

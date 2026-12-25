@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
 
 import { mapKey } from "../features/boards/map-key";
-import { useBoards } from "../features/boards/store";
+import { boardTitle, useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { useHiddenFromAi } from "../features/hidden-from-ai/store";
 import { hiddenItem } from "../features/hidden-from-ai/switch";

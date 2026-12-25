@@ -148,6 +148,7 @@ fn what_an_ai_writes_back_holds_the_persons_links_again() {
     assert_eq!(veil.restore(&shown).unwrap(), written);
     // One it was never given is refused, not written.
     assert!(veil.restore("[[hidden page 99]]").is_err());
+    assert!(veil.restore("[there](hidden page 99)").is_err());
     assert_eq!(
         veil.restore("a hidden page 99").unwrap(),
         "a hidden page 99"

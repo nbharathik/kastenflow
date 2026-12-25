@@ -76,17 +76,23 @@ pub(crate) async fn ask(
     cancel: &AtomicBool,
 ) -> Result<Reply, Failure> {
     let veil = look(kasten).await?;
-    let cleaned;
-    let messages = if veil.is_empty() {
-        call.messages
+    let (cleaned, instructions);
+    let (messages, system) = if veil.is_empty() {
+        (call.messages, call.system)
     } else {
         cleaned = outgoing(&veil, call.messages);
-        &cleaned
+        // The person's skills are in it, and they may name a hidden page.
+        instructions = veil.clean_text(call.system, false);
+        (cleaned.as_slice(), instructions.as_str())
     };
     let shown = Shown::new(&veil, text);
     let reply = model
         .reply(
-            &Call { messages, ..*call },
+            &Call {
+                messages,
+                system,
+                ..*call
+            },
             &|piece| shown.push(piece),
             cancel,
         )

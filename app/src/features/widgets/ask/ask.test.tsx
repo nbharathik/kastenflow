@@ -72,7 +72,7 @@ describe("asking for a block", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "What should it do?" }));
     await wish("Count my water");
     expect(chat.writes).toEqual([
-      { id: expect.any(String), provider: "Local server", model: "local-model", action: "block", instruction: "Count my water", title: "Day", selection: "", before: "Before.", after: "After." },
+      { id: expect.any(String), provider: "Local server", model: "local-model", action: "block", instruction: "Count my water", title: "Day", from: ["library/day.md"], selection: "", before: "Before.", after: "After." },
     ]);
     expect(taken).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter", ctrlKey: true });

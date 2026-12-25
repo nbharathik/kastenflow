@@ -21,6 +21,7 @@ use crate::sources::{
 };
 use crate::time::Instant;
 use crate::vault::Vault;
+use crate::veil::scope;
 
 const SIDECAR: [&str; 1] = [".highlights.json"];
 
@@ -62,6 +63,10 @@ pub(super) fn stem(path: &str) -> &str {
 
 /// The sidecar of `source`, if it has one.
 pub(super) fn read_sidecar(vault: &Vault, source: &str) -> Result<Option<Sidecar>> {
+    // Its marks quote the PDF: hidden with it from an AI.
+    if scope::hidden(source) {
+        return Err(Error::NotFound(source.to_owned()));
+    }
     let path = vault.file_of(&sidecar_of(source)?, &SIDECAR)?;
     match fs::read_to_string(path) {
         Ok(text) => Sidecar::parse(&text).map(Some),
@@ -235,6 +240,7 @@ impl Kasten {
     pub fn sources(&self) -> Result<Vec<SourceInfo>> {
         let mut found = Vec::new();
         walk_pdfs(&self.vault.root().join("sources"), "sources", &mut found)?;
+        scope::sift(&mut found, |(path, _)| path);
         let mut out = Vec::with_capacity(found.len());
         for (path, meta) in found {
             // A sidecar that cannot be read still leaves its PDF listed,
