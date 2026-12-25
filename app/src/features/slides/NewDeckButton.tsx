@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { Menu } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
+import { writeTalk } from "../talk/state";
 import { useImport } from "./ImportButton";
 import { startDeck } from "./make-deck";
 import { startFromOutline } from "./start-from";
@@ -38,6 +39,7 @@ export function NewDeckButton({ onDesigns, onPages }: { onDesigns(): void; onPag
           { label: "Blank deck", icon: icon("plus"), disabled: making, onSelect: () => void make(() => startDeck({ template: "Light", examples: false, size: SIZE })) },
           { label: "From a design…", icon: icon("template"), hint: "C", onSelect: onDesigns },
           { label: "From a page…", icon: icon("page"), onSelect: onPages },
+          { label: "Write a talk", icon: icon("compose"), disabled: making, onSelect: () => void make(writeTalk) },
           { label: "From an outline", icon: icon("list"), disabled: making, onSelect: () => void make(startFromOutline) },
           "divider",
           { label: "Import PowerPoint…", icon: icon("import"), disabled: busy, onSelect: choose },

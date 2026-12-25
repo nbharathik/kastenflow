@@ -24,7 +24,8 @@ vi.mock("@kasten-slides/react", async (original) => ({
   },
 }));
 vi.mock("./AiTab", () => ({ AiTab: () => null }));
-vi.mock("./events", () => ({
+vi.mock("./events", async (original) => ({
+  ...(await original<typeof import("./events")>()),
   onDeckFiles: (listener: (paths: string[]) => void) => {
     watchers.add(listener);
     return () => void watchers.delete(listener);

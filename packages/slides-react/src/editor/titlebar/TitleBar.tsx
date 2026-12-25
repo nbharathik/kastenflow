@@ -8,6 +8,7 @@ import { CollapsedMenu } from "../menus/CollapsedMenu.tsx";
 import { MenuBar } from "../menus/MenuBar.tsx";
 import { MenuSearch } from "../menus/MenuSearch.tsx";
 import type { EditorSession } from "../session/session.ts";
+import { PageNewsLine } from "../sources/PageNewsLine.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
 import { useAiStatus } from "../panels/ai/useAiStatus.ts";
@@ -77,6 +78,7 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
       {tight ? null : <MenuSearch session={session} ui={ui} />}
       {/* The bar's spare room, with the file that is being made at its end. */}
       <ExportStatus ui={ui} />
+      <PageNewsLine session={session} ui={ui} />
       {/* On, it says in words how to get out; it is turned on in the View menu, or with its keys. */}
       {fullScreen ? <IconButton icon="minimize" label="Exit full screen" keys={keysOf("view.full-screen")} on text="Exit full screen" className="ks-title-exit" onClick={() => void runCommand("view.full-screen", ctx)} /> : null}
       {tight ? (

@@ -5,7 +5,11 @@ import { type JSX, type KeyboardEvent, type PointerEvent, useCallback, useEffect
 import { EmbedControls, EmbedLayer } from "../../embed/EmbedLayer.tsx";
 import { useLinks } from "../../pages/useLinks.ts";
 import { LiveContext } from "../../render/live.ts";
+import { LivePicture } from "../../render/live-picture.ts";
 import { SlideView } from "../../render/index.ts";
+import { isAnimation } from "../../animation/use.ts";
+import { playInPlace } from "../animation/play/start.ts";
+import { usePlayInPlace } from "../animation/play/usePlayInPlace.ts";
 import { dispatchKey } from "../commands/index.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -78,6 +82,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // The canvas is drawn again when a gesture begins or ends, not for each step of the pointer: the steps are written to the page (`live.ts`).
   const gesture = useSyncExternalStore(controller.subscribeGesture, controller.getGesture, controller.getGesture);
   const live = useLive(session, controller, page, zoomRef);
+  // An animation that plays where it stands: the frame, its handles and the bars step aside for it.
+  const inPlace = usePlayInPlace(session);
   // The boxes of the composites a drag is resizing, which only the whole slide can draw again.
   const wide = useSyncExternalStore(live.subscribeWide, live.getWide, live.getWide);
   const pan = usePan(stage);
@@ -283,6 +289,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       event.preventDefault();
       const only = session.scope.find((e) => e.id === state.selection[0]);
       if (choosePicture(session, ui, only?.id)) return;
+      if (isAnimation(only) && session.host.animations) return void playInPlace(session, only);
       if (only && (only.type === "text" || only.type === "shape") && !only.locked) session.startEditing(only.id);
       // Enter on a group goes into it, as a double click does, and takes the first thing it holds.
       else if (only?.type === "group" && event.key === "Enter") session.enterGroup(only.id, only.children[0]?.id);
@@ -372,7 +379,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
         >
           <div ref={scaled} className="ks-page-scale" style={{ width: slideW, height: slideH, transform: `scale(${zoom})` }}>
             <LiveContext.Provider value={live}>
-              <SlideView deck={state.deck} slide={shown} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
+              <LivePicture.Provider value={inPlace.Live}>
+                <SlideView deck={state.deck} slide={shown} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
+              </LivePicture.Provider>
             </LiveContext.Provider>
             {gesture === null ? <EmbedLayer deck={state.deck} slide={shown} step={previewed} selection={state.selection} host={session.host} imageUrl={imageUrl} /> : null}
             {state.editing && editedCell ? (
@@ -381,14 +390,14 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
               <TextLayer key={state.editing} session={session} ui={ui} id={state.editing} />
             ) : null}
           </div>
-          <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />
+          {inPlace.playing ? null : <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />}
           <CellOutline session={session} zoom={zoom} />
           <CropLayer session={session} zoom={zoom} />
           {gesture === null && state.tool === "select" ? <TableEdges session={session} zoom={zoom} /> : null}
           <GuideLayer session={session} guides={state.deck.present.guides} zoom={zoom} width={slideW * zoom} height={slideH * zoom} />
           <GestureLayer session={session} controller={controller} zoom={zoom} />
           {alt && gesture === null && state.tool === "select" && hovered && !state.selection.includes(hovered.id) ? <DistanceLabels from={controller.selectionBox()} to={boundsOf(hovered)} zoom={zoom} /> : null}
-          {selected.length > 0 && state.tool === "select" && gesture === null ? <PickBar session={session} ui={ui} zoom={zoom} selected={selected} group={group} /> : null}
+          {selected.length > 0 && state.tool === "select" && gesture === null && !inPlace.playing ? <PickBar session={session} ui={ui} zoom={zoom} selected={selected} group={group} /> : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
           {slide.elements.length === 0 && state.tool === "select" && gesture === null && !ui.designing ? <LayoutOffer key={slide.id} session={session} width={slideW * zoom} /> : null}
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />

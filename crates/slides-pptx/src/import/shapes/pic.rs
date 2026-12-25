@@ -1,12 +1,14 @@
 //! `p:pic`: a picture, with its crop and mask. A picture a deck cannot hold
 //! (a metafile, a video) is kept as `raw`.
 
-use slides_core::{Crop, Element, Extra, ImageEl, Mask};
+use serde_json::Value;
+use slides_core::{ANIMATION_KEY, Crop, Element, Extra, ImageEl, Mask};
 
 use super::base::{Nv, base_of, nv_of};
 use super::frame::{self, Frame};
 use super::ph::{self, PhMatch};
 use super::{raw, style};
+use crate::film;
 use crate::import::cx::Cx;
 use crate::import::dom::{Child, Node};
 use crate::import::master::ph_element;
@@ -78,7 +80,9 @@ pub fn convert(cx: &mut Cx, pic: &Node, out: &mut Vec<Element>) {
     let blip_fill = pic.child("p:blipFill");
     let picture = load(cx, blip_fill);
 
-    if is_media {
+    let animation = props.and_then(|p| animation_of(cx, p));
+    // The film of an animation is a stand-in for it: its poster and the animation's file are what is kept.
+    if is_media && animation.is_none() {
         let preview = picture
             .as_ref()
             .and_then(|p| p.as_ref().ok())
@@ -86,6 +90,7 @@ pub fn convert(cx: &mut Cx, pic: &Node, out: &mut Vec<Element>) {
         raw::element(cx, pic, "pptx:media", &nv, Some(&frame), preview, out);
         return;
     }
+    let before = out.len();
     image(
         cx,
         pic,
@@ -97,6 +102,23 @@ pub fn convert(cx: &mut Cx, pic: &Node, out: &mut Vec<Element>) {
         picture,
         out,
     );
+    if let (Some((src, how)), Some(Element::Image(made))) = (animation, out.get_mut(before)) {
+        made.extra
+            .insert(film::FROM_KEY.to_owned(), Value::String(src));
+        if let Some(how) = how {
+            made.extra.insert(ANIMATION_KEY.to_owned(), how);
+        }
+    }
+}
+
+/// The animation a picture was made from, when an export of a deck left its name in the picture's tags.
+fn animation_of(cx: &mut Cx, props: &Node) -> Option<(String, Option<Value>)> {
+    let id = props
+        .at(&["p:custDataLst", "p:tags"])
+        .and_then(|tags| tags.attr("r:id"))?;
+    let rel = cx.part.rels.get(id)?.clone();
+    let part = cx.imp.pkg.target(&cx.part.name, &rel)?;
+    film::read(&cx.imp.pkg.dom(&part).ok()?.root)
 }
 
 /// A shape that is a picture cut to a shape, as some programs save a picture with rounded corners.

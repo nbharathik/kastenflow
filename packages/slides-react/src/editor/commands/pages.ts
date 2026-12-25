@@ -37,7 +37,13 @@ export const pageCommands: Command[] = [
     label: "Update all from their pages",
     icon: "refresh-cw",
     enabled: (_state, _ui, host) => host.readPage !== undefined,
-    run: async ({ session }) => reportUpdate(session, await updateFromPages(session)),
+    run: async ({ session, ui }) => {
+      const done = await updateFromPages(session);
+      // The slides of a talk are shown before they are made again: the review has the ones nobody changed ticked.
+      const talk = session.deck.slides.some((slide) => slide.talk != null);
+      if (!talk || done.updated + done.missing + done.same + (done.edited ?? 0) > 0) reportUpdate(session, done);
+      if (talk) ui.openDialog("review-sources");
+    },
   },
   {
     // The slides made from pages, looked at again once the pages have changed: updated, kept as they are, or replaced, as the person chooses.

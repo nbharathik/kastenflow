@@ -253,7 +253,7 @@ export function createPlayer(options: PlayerOptions): Player {
   fit();
 
   const ready = () => state.phase === "ready";
-  const goTo: Player["goTo"] = (step, time = 0, { play, carried, end: atEnd } = {}) => ready() && post({ type: "go", step, time, carried, end: atEnd, play });
+  const goTo: Player["goTo"] = (step, time = 0, { play, carried, end: atEnd, keep } = {}) => ready() && post({ type: "go", step, time, carried, end: atEnd, play, keep });
   return {
     get state() {
       return state;

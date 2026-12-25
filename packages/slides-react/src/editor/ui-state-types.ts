@@ -3,6 +3,7 @@
 
 import type { ExportOptions, TransitionKind } from "@kasten-slides/wasm";
 
+import type { AnimationsAs } from "../export/animation-pictures.ts";
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
 import type { Room } from "./chrome/room.ts";
@@ -71,6 +72,13 @@ export type DialogName =
   | "deck-scripts"
   // Insert → Code picture… and Edit code: the program kept inside a picture, its inputs, Run, and the library.
   | "code-picture"
+  // Insert → Animation…: the living animations of the vault and the ready examples.
+  | "animation"
+  // An animation of what is picked, written by the assistant.
+  | "animate-this"
+  // Edit the code and Save as a film… of a picked animation.
+  | "animation-code"
+  | "animation-film"
   | "header-footer"
   | "guides"
   // Sound for a slide, Mermaid text drawn as shapes, the deck's fonts, and the check of its spelling.
@@ -185,9 +193,9 @@ export interface EditorActions {
   present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; windowed?: boolean; show?: string }): void;
   /**
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
-   * `steps` is what a slide with steps becomes in PowerPoint.
+   * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"] }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */

@@ -66,7 +66,7 @@ pub fn folder(text: &str, old: &str, new: &str) -> String {
 }
 
 /// `text` with the whole path `old` written as `new`, plain and with percent codes.
-fn path(text: &str, old: &str, new: &str) -> String {
+pub(crate) fn path(text: &str, old: &str, new: &str) -> String {
     let plain = replace_paths(text, old, new, true);
     replace_paths(&plain, &link_path(old), &link_path(new), true)
 }

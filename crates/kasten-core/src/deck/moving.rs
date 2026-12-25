@@ -73,8 +73,8 @@ fn encoded(path: &str) -> String {
 fn readdressed(text: &str, old: &str, new: &str) -> String {
     let address = |path: &str| format!("kasten:deck/{path}");
     let to = address(&encoded(new));
-    let out = crate::bundle::rewrite::moved(text, &address(&encoded(old)), &to);
-    crate::bundle::rewrite::moved(&out, &address(old), &to)
+    let out = crate::bundle::rewrite::path(text, &address(&encoded(old)), &to);
+    crate::bundle::rewrite::path(&out, &address(old), &to)
 }
 
 /// Rewrites the `kasten:deck/` addresses in every page and board that named

@@ -69,7 +69,7 @@ describe("starting a presentation", () => {
     expect(screen.queryByRole("region", { name: "Start a new presentation" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New deck" }));
     const ways = within(screen.getByRole("menu", { name: "New deck" })).getAllByRole("menuitem").map((item) => item.textContent);
-    expect(ways).toEqual(["Blank deck", "From a design…C", "From a page…", "From an outline", "Import PowerPoint…"]);
+    expect(ways).toEqual(["Blank deck", "From a design…C", "From a page…", "Write a talk", "From an outline", "Import PowerPoint…"]);
   });
 
   it("makes a blank presentation, called Untitled, in one press, and opens it", async () => {

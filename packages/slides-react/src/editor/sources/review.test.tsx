@@ -86,8 +86,8 @@ describe("applying the choices", () => {
     pages.edit(PATH, CHANGED);
     const rows = await reviewSources(here.session);
     const before = JSON.stringify(here.session.deck);
-    const done = await applyReview(here.session, rows, new Set(rows.map((r) => r.key)), new Map());
-    expect(done).toEqual({ updated: 1, kept: 0, replaced: 0 });
+    const done = applyReview(here.session, rows, new Set(rows.map((r) => r.key)));
+    expect(done).toEqual({ updated: 1, replaced: 0, added: 0, removed: 0, kept: 0 });
     expect(wordsOf(here, slides[0]!)).toBe("Book late.\nflights\nguesthouse\ninsurance");
     act(() => here.session.undo());
     expect(JSON.stringify(here.session.deck)).toBe(before);
@@ -97,7 +97,7 @@ describe("applying the choices", () => {
     const { kit: here, slides } = await made();
     pages.edit(PATH, CHANGED);
     const rows = await reviewSources(here.session);
-    expect(await applyReview(here.session, rows, new Set(), new Map())).toEqual({ updated: 0, kept: 0, replaced: 0 });
+    expect(applyReview(here.session, rows, new Set())).toEqual({ updated: 0, replaced: 0, added: 0, removed: 0, kept: 0 });
     expect(wordsOf(here, slides[0]!)).toContain("Book early.");
   });
 
@@ -106,8 +106,8 @@ describe("applying the choices", () => {
     here.session.core.apply("set_text", { slide: slides[0]!, id: bodyOf(here, slides[0]!).id, markdown: "My own words." });
     pages.edit(PATH, CHANGED);
     const rows = await reviewSources(here.session);
-    const done = await applyReview(here.session, rows, new Set(), new Map([[rows[0]!.key, "keep" as const]]));
-    expect(done).toEqual({ updated: 0, kept: 1, replaced: 0 });
+    const done = applyReview(here.session, rows, new Set());
+    expect(done).toEqual({ updated: 0, replaced: 0, added: 0, removed: 0, kept: 1 });
     expect(wordsOf(here, slides[0]!)).toBe("My own words.");
     expect(await reviewSources(here.session)).toEqual([]);
     pages.edit(PATH, CHANGED.replace("insurance", "visas"));
@@ -119,8 +119,8 @@ describe("applying the choices", () => {
     here.session.core.apply("set_text", { slide: slides[0]!, id: bodyOf(here, slides[0]!).id, markdown: "My own words." });
     pages.edit(PATH, CHANGED);
     const rows = await reviewSources(here.session);
-    const done = await applyReview(here.session, rows, new Set(), new Map([[rows[0]!.key, "replace" as const]]));
-    expect(done).toEqual({ updated: 0, kept: 0, replaced: 1 });
+    const done = applyReview(here.session, rows, new Set([rows[0]!.key]));
+    expect(done).toEqual({ updated: 0, replaced: 1, added: 0, removed: 0, kept: 0 });
     expect(wordsOf(here, slides[0]!)).toBe("Book late.\nflights\nguesthouse\ninsurance");
     expect(await reviewSources(here.session)).toEqual([]);
   });
@@ -130,7 +130,7 @@ describe("applying the choices", () => {
     pages.remove(PATH);
     const rows = await reviewSources(here.session);
     const before = JSON.stringify(here.session.deck);
-    expect(await applyReview(here.session, rows, new Set(rows.map((r) => r.key)), new Map())).toEqual({ updated: 0, kept: 0, replaced: 0 });
+    expect(applyReview(here.session, rows, new Set(rows.map((r) => r.key)))).toEqual({ updated: 0, replaced: 0, added: 0, removed: 0, kept: 0 });
     expect(JSON.stringify(here.session.deck)).toBe(before);
   });
 });
@@ -153,7 +153,7 @@ describe("Update all from their pages", () => {
 });
 
 describe("the dialog", () => {
-  it("ticks what can be updated, asks about what was changed on both sides, and applies in one step", async () => {
+  it("ticks what can be updated, leaves what was changed on both sides unticked, and applies in one step", async () => {
     const { kit: here, slides } = await made();
     here.session.core.apply("set_text", { slide: slides[1]!, id: bodyOf(here, slides[1]!).id, markdown: "Mine." });
     pages.edit(PATH, CHANGED.replace("- bed: 40", "- bed: 45"));
@@ -161,12 +161,16 @@ describe("the dialog", () => {
     const box = await screen.findByRole("dialog", { name: "Review slides made from pages" });
     const list = await within(box).findByRole("list", { name: "Slides to review" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    const update = within(box).getByRole("checkbox", { name: "Update slide 2" }) as HTMLInputElement;
-    expect(update.checked).toBe(true);
-    // The slide that was changed on both sides defaults to being kept.
-    expect(within(box).getByRole("radio", { name: /Keep slide 3 as it is/ }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(box).getByRole("radio", { name: /Replace slide 3/ }));
-    fireEvent.click(within(box).getByRole("button", { name: "Apply to 2 slides" }));
+    const tick = (name: string): HTMLInputElement => within(box).getByRole("checkbox", { name });
+    expect([tick("Update slide 2").checked, tick("Update slide 3").checked]).toEqual([true, false]);
+    expect(within(box).getByText(/It stays as you have it/)).toBeTruthy();
+    // The slide before and after, each drawn small.
+    expect(box.querySelectorAll(".ks-thumb")).toHaveLength(4);
+    expect(box.textContent).toContain("insurance");
+    fireEvent.click(tick("Update slide 3"));
+    const main = within(box).getByRole("button", { name: "Update 2 slides" });
+    expect(document.activeElement).toBe(main);
+    fireEvent.click(main);
     await waitFor(() => expect(here.ui.state.dialog).toBeNull());
     expect(wordsOf(here, slides[0]!)).toContain("insurance");
     expect(wordsOf(here, slides[1]!)).toBe("bed: 45");
@@ -177,7 +181,8 @@ describe("the dialog", () => {
     const { kit: here } = await made();
     act(() => here.ui.openDialog("review-sources"));
     expect(await screen.findByText(/Nothing to review/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(here.ui.state.dialog).toBeNull();
   });
 
   it("is a command, in the Tools menu where the host has pages", async () => {

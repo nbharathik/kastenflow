@@ -9,6 +9,7 @@ import type { RehearsalStore } from "../present/rehearsal-store.ts";
 import type { ShowReport } from "../present/show-log.ts";
 import type { PresentSync } from "../present/sync.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
+import type { AnimationHost } from "./animation-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust } from "./code-picture/types.ts";
 import type { DecksHost } from "./decks-host.ts";
@@ -263,6 +264,8 @@ export interface SlidesHost {
   generatorTrust?: GeneratorTrust;
   /** The code pictures kept for every deck ("Save to library", and the library among the templates). Left out, the editor offers no library. */
   generatorLibrary?: GeneratorLibraryHost;
+  /** The living animations of the image store: opened, kept and changed. Left out, a deck shows their stills and the editor offers none. */
+  animations?: AnimationHost;
   /** The scripts saved beside the deck (File, Scripts…): read, saved, run in the host's sandbox, and applied to the deck. Left out, the editor offers no scripts. */
   scripts?: ScriptsHost;
   /**
