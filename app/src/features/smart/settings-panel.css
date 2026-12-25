@@ -36,7 +36,7 @@
   justify-self: start;
   width: 32px;
   height: 18px;
-  border-radius: 9px;
+  border-radius: var(--radius-full);
   appearance: none;
   background: var(--color-line-strong);
   cursor: pointer;
