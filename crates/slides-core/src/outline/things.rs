@@ -16,7 +16,7 @@ pub fn block_of(element: &Element) -> Option<String> {
         Element::Code(el) => Some(code(el)),
         Element::Math(el) => words(vec![Run {
             math: true,
-            ..Run::plain(&line(&el.latex))
+            ..Run::plain(line(&el.latex))
         }]),
         Element::Chat(el) => chat(el),
         Element::TokenProbs(el) => words(tokens(el)),
@@ -37,17 +37,17 @@ pub fn block_of(element: &Element) -> Option<String> {
             audio::link_of(el).map(str::to_owned),
         )]),
         Element::Chart(el) => numbers(el),
-        Element::Timer(el) => words(vec![Run::plain(&timer::alt_of(el))]),
+        Element::Timer(el) => words(vec![Run::plain(timer::alt_of(el))]),
         Element::Qr(el) => {
             let caption = el
                 .caption
                 .as_deref()
                 .map_or_else(String::new, |c| format!(" ({})", line(c)));
-            words(vec![Run::plain(&format!("{}{caption}", qr::alt_of(el)))])
+            words(vec![Run::plain(format!("{}{caption}", qr::alt_of(el)))])
         }
         Element::Raw(el) => {
             let said = el.base.alt.as_deref().or(el.base.name.as_deref())?;
-            words(vec![Run::plain(&line(said))])
+            words(vec![Run::plain(line(said))])
         }
         Element::Text(_)
         | Element::Line(_)
@@ -91,7 +91,7 @@ fn bold(text: &str) -> Run {
 fn linked(text: &str, link: Option<String>) -> Run {
     Run {
         link,
-        ..Run::plain(&line(text))
+        ..Run::plain(line(text))
     }
 }
 
@@ -121,7 +121,7 @@ fn chat(el: &ChatEl) -> Option<String> {
             ChatRole::ToolCall => "Tool call",
             ChatRole::ToolResult => "Tool result",
         };
-        let text = Run::plain(&format!(" {}", line(&message.text)));
+        let text = Run::plain(format!(" {}", line(&message.text)));
         paragraph(vec![bold(&format!("{who}:")), text])
     });
     block(said.collect())
@@ -134,10 +134,7 @@ fn tokens(el: &TokenProbsEl) -> Vec<Run> {
         .map(|n| format!("{} {:.0}%", line(&n.token), n.p * 100.0))
         .collect();
     let so_far = line(&el.tokens.join(" "));
-    vec![Run::plain(&format!(
-        "{so_far} \u{2192} {}",
-        next.join(", ")
-    ))]
+    vec![Run::plain(format!("{so_far} \u{2192} {}", next.join(", ")))]
 }
 
 fn cards(el: &CardGridEl) -> Option<String> {
@@ -145,7 +142,7 @@ fn cards(el: &CardGridEl) -> Option<String> {
         let body = card.body.as_deref().map(line).unwrap_or_default();
         paragraph(match body.is_empty() {
             true => vec![bold(&line(&card.title))],
-            false => vec![bold(&line(&card.title)), Run::plain(&format!(": {body}"))],
+            false => vec![bold(&line(&card.title)), Run::plain(format!(": {body}"))],
         })
     });
     block(cards.collect())
@@ -159,8 +156,8 @@ fn keys(el: &CitationEl) -> Option<String> {
 
 /// What the chart is, and its numbers as a table: a row for each category, a column for each series.
 fn numbers(el: &ChartEl) -> Option<String> {
-    let cell = |text: &str| cell_text(&Text::plain(&line(text)));
-    let about = words(vec![Run::plain(&line(&chart::alt_of(el)))]);
+    let cell = |text: &str| cell_text(&Text::plain(line(text)));
+    let about = words(vec![Run::plain(line(&chart::alt_of(el)))]);
     let points = el.series.iter().map(|s| s.values.len()).max().unwrap_or(0);
     let scattered = el.series.iter().any(|s| !s.x.is_empty());
     let mut head = vec![String::new()];
