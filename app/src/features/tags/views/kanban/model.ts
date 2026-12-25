@@ -8,6 +8,7 @@ import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vaul
 import { propOf } from "../../../panel/properties/values";
 import type { Column } from "../../model";
 import { addOption } from "../table/option-edit";
+import { sameNotes } from "../../steady";
 
 /** A move on its way: the property it sets and the value (null clears it). */
 export interface PendingMove {
@@ -85,8 +86,6 @@ export function withPending(notes: readonly NoteMeta[], pending: Pending): reado
     return copy;
   });
 }
-
-const sameNotes = (a: readonly NoteMeta[], b: readonly NoteMeta[]) => a.length === b.length && a.every((note, i) => note === b[i]);
 
 /** `next`, with every column that holds the same cards as before kept as the
  * very same object, so its memoised drawing is skipped. */

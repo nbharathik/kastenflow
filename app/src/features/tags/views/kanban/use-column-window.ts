@@ -12,7 +12,7 @@ import type { ListKeys } from "../../../../ui/useListKeys";
 import { offsets, rangeOf, type Range } from "./heights";
 
 /** Up to this many cards, a column draws them all. */
-export const WHOLE = 40;
+export const WHOLE = 20;
 /** Cards drawn beyond the view, above and below. */
 const MORE = 8;
 /** What a page that cannot be measured counts as. */
@@ -28,10 +28,21 @@ export interface ColumnWindow {
 export function useColumnWindow(scroller: RefObject<HTMLElement | null>, notes: readonly NoteMeta[], guess: (note: NoteMeta) => number, keys: ListKeys): ColumnWindow {
   const measured = useRef(new Map<string, number>());
   const [, measuredAgain] = useState(0);
-  const [range, setRange] = useState<Range>({ from: 0, to: WHOLE });
+  const [seenRange, setRange] = useState<Range | null>(null);
   const whole = notes.length <= WHOLE;
-  const guesses = useMemo(() => (whole ? [] : notes.map(guess)), [whole, notes, guess]);
+  // Reckoned once per card, not again for all when one comes or goes.
+  const reckoned = useMemo(() => {
+    const known = new WeakMap<NoteMeta, number>();
+    return (note: NoteMeta) => {
+      let height = known.get(note);
+      if (height === undefined) known.set(note, (height = guess(note)));
+      return height;
+    };
+  }, [guess]);
+  const guesses = useMemo(() => (whole ? [] : notes.map(reckoned)), [whole, notes, reckoned]);
   const tops = whole ? null : offsets(notes.map((n, i) => measured.current.get(n.path) ?? guesses[i]!));
+  // Until it was looked at, what fits on a screen by the reckoning.
+  const range = seenRange ?? (tops ? rangeOf(tops, 0, window.innerHeight || SCREEN, MORE) : { from: 0, to: WHOLE });
   const latest = useRef({ notes, tops, range });
   useLayoutEffect(() => {
     latest.current = { notes, tops, range };

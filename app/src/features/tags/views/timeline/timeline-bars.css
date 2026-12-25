@@ -17,6 +17,9 @@
   cursor: grab;
   font-size: var(--text-12);
   touch-action: none;
+  /* Here and not on the grid while it carries a bar, which would restyle everything in it. */
+  user-select: none;
+  -webkit-user-select: none;
   transition:
     background-color var(--motion-fast),
     box-shadow var(--motion-fast);

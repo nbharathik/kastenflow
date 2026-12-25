@@ -13,6 +13,7 @@ import { useViews } from "./bar/use-views";
 import { DatabaseViews } from "./DatabaseViews";
 import { NoteHomeContext } from "./home";
 import { notesWith, projectFolderOf, scoped } from "./model";
+import { useSteady } from "./steady";
 import { useTags } from "./store";
 
 const NO_PAGE = () => null;
@@ -43,7 +44,7 @@ function InPage({ tag, schema, initial, folder }: { tag: string; schema: TagSche
   const notes = useWorkspace((s) => s.notes);
   const views = useViews(tag, schema, initial);
   const { view } = views;
-  const carrying = useMemo(() => scoped(notesWith(notes, tag), view, folder), [notes, tag, view, folder]);
+  const carrying = useSteady(useMemo(() => scoped(notesWith(notes, tag), view, folder), [notes, tag, view, folder]));
   return (
     <div className="kasten-db-embed-inner">
       <DatabaseViews tag={tag} schema={schema} views={views} carrying={carrying} folder={folder} inPage />

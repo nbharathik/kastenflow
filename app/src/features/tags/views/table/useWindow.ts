@@ -2,12 +2,11 @@
 // so a tag with thousands of notes scrolls as lightly as one with ten. The
 // span changes once per row scrolled, not per pixel.
 
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { whenIdle } from "../../../../lib/idle";
 import { HEAD_HEIGHT, ROW_HEIGHT } from "./context";
-import { windowOf, type Span } from "./grid";
-
-const OVERSCAN = 8;
+import { BARELY, overscanFor, windowOf, type Span } from "./grid";
 
 const same = (a: Span, b: Span) => a.start === b.start && a.end === b.end;
 
@@ -52,21 +51,36 @@ export function useScrollEdges(scroller: RefObject<HTMLElement | null>): void {
   }, [scroller]);
 }
 
-/** The rows to draw in `scroller`, which holds the sticky header and then the rows. */
+/** The rows to draw in `scroller`, which holds the sticky header and then the
+ * rows. At first those in view; the ones around them once the window rests. */
 export function useWindow(scroller: RefObject<HTMLElement | null>, count: number, rowHeight: number = ROW_HEIGHT): Span {
-  const [span, setSpan] = useState(() => windowOf(0, 0, rowHeight, count, OVERSCAN));
+  const [span, setSpan] = useState(() => windowOf(0, 0, rowHeight, count, BARELY));
+  const last = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const update = () => {
-      const next = windowOf(el.scrollTop, el.clientHeight - HEAD_HEIGHT, rowHeight, count, OVERSCAN);
+    let height = el.clientHeight;
+    let stop = () => {};
+    const draw = (more: readonly [number, number]) => {
+      const next = windowOf(el.scrollTop, height - HEAD_HEIGHT, rowHeight, count, ...more);
+      last.current = el.scrollTop;
       setSpan((current) => (same(current, next) ? current : next));
+      // Drawn in a hurry: the rows around them once the window rests.
+      stop();
+      stop = more[0] === BARELY && more[1] === BARELY ? whenIdle(update) : () => {};
     };
-    update();
+    const update = () => draw(overscanFor(last.current ?? el.scrollTop, el.scrollTop, height));
+    draw([BARELY, BARELY]);
     el.addEventListener("scroll", update, { passive: true });
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      // It tells the size once as it begins, which is the one known.
+      if (el.clientHeight === height) return;
+      height = el.clientHeight;
+      update();
+    });
     observer.observe(el);
     return () => {
+      stop();
       el.removeEventListener("scroll", update);
       observer.disconnect();
     };
