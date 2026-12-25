@@ -13,6 +13,7 @@ mod backing;
 mod chart;
 mod color;
 mod cx;
+mod day;
 mod elements;
 mod error;
 mod film;
@@ -52,6 +53,7 @@ use package::Package;
 use rels::Rels;
 
 pub use cx::Warning;
+pub use day::Day;
 pub use error::Error;
 pub use media::Media;
 pub use steps::{Page, StepsMode, pages};
@@ -71,6 +73,9 @@ pub struct Options {
     pub markers: bool,
     /// Write this slide alone, by id, even when it is hidden: it keeps its number.
     pub only: Option<String>,
+    /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
+    /// one it says its format.
+    pub today: Option<Day>,
 }
 
 impl Options {
@@ -88,6 +93,7 @@ impl Default for Options {
             steps: StepsMode::Expand,
             markers: true,
             only: None,
+            today: None,
         }
     }
 }
@@ -165,6 +171,7 @@ pub fn export_with(
     let pages = pages(deck, options);
     let layouts = layouts_of(deck);
     let mut shared = Shared::new(media);
+    shared.today = options.today;
     let numbers = steps::numbers(deck, &pages);
     shared.plain_numbers = numbers
         .iter()

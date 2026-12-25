@@ -73,6 +73,7 @@ pub fn run(args: &Args) -> Result<(), Failure> {
     }
     let options = Options {
         steps: steps_mode(args)?,
+        today: Some(deckfile::today()),
         ..Options::default()
     };
     let out = out.unwrap_or_else(|| deck_path.with_extension("pptx"));

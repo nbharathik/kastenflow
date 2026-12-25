@@ -114,6 +114,7 @@ struct ExportOptions {
     include_hidden: Option<bool>,
     steps: Option<StepsOption>,
     only: Option<String>,
+    today: Option<String>,
 }
 
 /// An exported file and what could not be written exactly.
@@ -406,6 +407,7 @@ impl SlidesEngine {
                     None => defaults.steps,
                 },
                 only: options.only,
+                today: options.today.as_deref().and_then(slides_pptx::Day::read),
                 ..defaults
             },
             shared.as_deref(),

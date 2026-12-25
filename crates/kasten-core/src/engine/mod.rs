@@ -232,6 +232,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use asset_trash::{KeptAsset, TrashedAssets};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;

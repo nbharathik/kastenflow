@@ -65,7 +65,7 @@ export const PAGE_KINDS = {
   footnote: { label: "Footnotes", inline: ["footnote"], slash: [], probe: "Footnotewords", ways: all("itself", { copy: plain("their text at the end") }) },
   citation: { label: "Citations", inline: ["cite"], slash: ["citation"], probe: "Citedauthor", ways: all(["simpler", "(Author, year)"], { copy: ["itself", "its key"] }) },
   embed: { label: "A page shown in a page", blocks: ["embed"], slash: ["embed"], probe: "Embeddedwords", ways: all(plain("its text, as it is that day"), { phone: "itself", copy: "words" }) },
-  database: { label: "Views of a database", thing: "database", slash: ["table-view", "kanban-view", "list-view", "gallery-view", "calendar-view", "database"], probe: "Rowwords", ways: all(plain("a table of its rows"), { phone: "words", copy: "words", published: "left" }) },
+  database: { label: "Views of a database", thing: "database", slash: ["table-view", "kanban-view", "list-view", "gallery-view", "calendar-view", "chart-view", "database"], probe: "Rowwords", ways: all(plain("a table of its rows; a chart as a picture with its numbers"), { phone: "words", copy: "words", published: "left" }) },
   pages: { label: "Views of picked pages", slash: ["pages-view"], probe: "Pickedwords", ways: all(plain("a list of links to the pages")) },
   board: { label: "Whiteboards", thing: "board", slash: ["board"], probe: "Boardtitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },
   deck: { label: "Decks", thing: "deck", slash: ["deck"], probe: "Decktitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },

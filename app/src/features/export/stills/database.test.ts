@@ -24,6 +24,11 @@ views:
   - {name: Board, type: kanban, group_by: status}
   - {name: Few, type: list, columns: [points]}
   - {name: Days, type: calendar, date: due}
+  - {name: Shares, type: chart, group_by: status}
+  - {name: Months, type: chart, chart: line, group_by: due, color_by: status, measure: sum, value: points}
+  - {name: Ring, type: chart, chart: ring, group_by: status}
+  - {name: Lying, type: chart, chart: bar, group_by: status}
+  - {name: Total, type: chart, chart: number, measure: sum, value: points}
 `;
 
 const note = (id: string, title: string, props: string) => `---\nid: ${id}\ntitle: ${title}\ntags: [task]\nprops:\n${props}---\nWhat it is about.\n`;
@@ -99,5 +104,26 @@ describe("a view of a database on paper", () => {
 
   it("says when there is no such database", async () => {
     expect((await view("", "paper")).description).toBe("There is no database called “#paper”.");
+  });
+
+  it("draws a chart with its colours written out, and says its numbers", async () => {
+    const { picture, said, description } = await view("Shares");
+    expect(description).toBe("A chart of the 3 notes tagged #task.");
+    expect(said).toEqual([[["status", "Pages"], ["Todo", "1"], ["Done", "1"], ["No status", "1"]]]);
+    const svg = new TextDecoder().decode(picture!.bytes);
+    expect(svg).toContain("#0075de");
+    expect(svg).toContain(">Todo<");
+    expect(svg).not.toMatch(/class=|var\(|NaN/);
+    for (const name of ["Months", "Ring", "Lying"]) {
+      const other = new TextDecoder().decode((await view(name)).picture!.bytes);
+      expect(other).not.toMatch(/class=|var\(|NaN/);
+      expect(other).toContain("Done");
+    }
+  });
+
+  it("says a chart of one number in words", async () => {
+    const { picture, said } = await view("Total");
+    expect(picture).toBeUndefined();
+    expect(said).toEqual(["14 Sum of points"]);
   });
 });

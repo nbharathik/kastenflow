@@ -132,6 +132,7 @@ const RULES = {
   voiceSound: "pass",
   saveVoice: "pass",
   removeVoice: "pass",
+  saveAiAction: "pass",
   saveMathMacros: "pass",
   diagrams: "pass",
   diagram: "pass",

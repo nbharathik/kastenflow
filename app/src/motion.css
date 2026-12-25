@@ -87,7 +87,7 @@
 }
 
 /* While things glide beside a panel that opens or closes (lib/room-glide.ts): the panel is cut off at the edge of its room. */
-:is(.kasten-page, [data-window-room])[data-gliding] {
+:is(.kasten-page, [data-window-room], .kasten-search-body, .kg-body)[data-gliding] {
   overflow: clip;
 }
 

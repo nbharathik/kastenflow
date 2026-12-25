@@ -25,7 +25,8 @@ is being written.
 
 - **Ctrl+Shift+A** (Cmd+Shift+A on a Mac) opens the chat with the cursor in its
   box. Pressed in the box, it folds the chat. You can start typing at once, also
-  while the chat is still opening.
+  while the chat is still opening; pressing the key again before it is there
+  folds it, and your words wait for the next time.
 - **Esc** stops an answer that is being written; the next Esc folds the chat. A
   folded chat goes on with its answer.
 - **The button** shows a dot while an answer is written, and a number when chats

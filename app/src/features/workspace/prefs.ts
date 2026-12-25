@@ -7,6 +7,7 @@ import { create } from "zustand";
 
 import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
+import { aloudRate } from "../aloud/state";
 import { applyAgentTint } from "./agent-tint";
 import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-read";
 import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
@@ -118,6 +119,8 @@ interface Stored extends VaultLists, EasyRead {
   palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
   comeBack: boolean;
+  /** How fast a page is read aloud, 1 being the voice's own speed. */
+  aloudRate: number;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -237,6 +240,7 @@ const DEFAULTS: Stored = {
   exportChoices: null,
   palettePreview: true,
   comeBack: true,
+  aloudRate: 1,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -307,6 +311,7 @@ function load(): Stored {
       exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
       palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
+      aloudRate: aloudRate(saved.aloudRate),
     };
   } catch {
     return DEFAULTS;

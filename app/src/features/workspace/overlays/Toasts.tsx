@@ -3,7 +3,8 @@
 // or the keyboard is on the notices or the window is hidden; something that
 // went wrong stays until it is closed. What a screen reader hears is said
 // once as it comes (lib/say.ts). The last twenty stay in the status bar's list
-// (NoticeList.tsx).
+// (NoticeList.tsx). Reminders of to-dos stand among them, with their own
+// buttons (features/reminders).
 
 import "./overlays.css";
 
@@ -12,14 +13,18 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { boxOf } from "../../browser/bounds";
 import { useOccludes, useOcclusion } from "../../browser/occlusion";
 import { useShowing } from "../../browser/show";
+import { isReminding, useReminders } from "../../reminders/store";
 import { useNoticeLog } from "../notices";
 import { useWorkspace, type Toast } from "../store";
 import { useNoticeSpot } from "./use-notice-spot";
 import { useFlip } from "../../../lib/flip";
+import { laterPart } from "../../../lib/later";
 import { useLeaveGhost } from "../../../lib/presence";
 import { say } from "../../../lib/say";
 import { placeOf, returnTo, type Place } from "../../../ui/place";
 import { Icon } from "../../../ui/Icon";
+
+const ReminderPanel = laterPart(() => import("../../reminders/ReminderPanel").then((m) => m.ReminderPanel));
 
 /** How long a toast stays, and how long what is left of it takes to fade. */
 export const TOAST_MS = { plain: 5000, action: 12_000, leave: 140 };
@@ -46,6 +51,7 @@ function useHidden(): boolean {
 
 export function Toasts() {
   const toasts = useWorkspace((s) => s.toasts);
+  const reminding = useReminders(isReminding);
   // With a browser tab's page on show, the toasts keep to the bottom left,
   // which its native view does not cover (the page is drawn above them); where
   // one would still be under it, the page steps aside while they show.
@@ -57,7 +63,7 @@ export function Toasts() {
   const stack = useRef<HTMLDivElement>(null);
   const hidden = useHidden();
   const [held, setHeld] = useState(false);
-  useOccludes(toasts.length > 0 && !presenting && !reading, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
+  useOccludes((toasts.length > 0 || reminding) && !presenting && !reading, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
 
   // Each is said once, as it is shown.
   const heard = useRef(0);
@@ -68,7 +74,7 @@ export function Toasts() {
   }, [toasts, presenting]);
 
   // Nothing is held by a pointer or a focus that went with the last one.
-  const empty = toasts.length === 0 || presenting || reading;
+  const empty = (toasts.length === 0 && !reminding) || presenting || reading;
   useEffect(() => {
     if (empty) setHeld(false);
   }, [empty]);
@@ -112,6 +118,7 @@ export function Toasts() {
     >
       {empty ? null : (
         <>
+          {reminding && <ReminderPanel giveBack={giveBack} />}
           {behind.length > 0 && (
             <div className="kasten-toast is-failed" data-flip="more">
               <div className="kasten-toast-text">{behind.length === 1 ? "1 more thing went wrong" : `${behind.length} more things went wrong`}</div>
