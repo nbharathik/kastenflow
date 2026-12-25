@@ -279,10 +279,12 @@
   .side-tree:not([data-by-keys]) .side-row:hover .side-fold,
   .side-tree[data-by-keys]:focus-within .side-row[data-current] .side-fold {
     opacity: 1;
+    transition-duration: 0s;
   }
   .side-tree:not([data-by-keys]) .side-row:hover .side-lead:has(.side-fold) > .side-icon,
   .side-tree[data-by-keys]:focus-within .side-row[data-current] .side-lead:has(.side-fold) > .side-icon {
     opacity: 0;
+    transition-duration: 0s;
   }
 
   .side-actions {
@@ -321,6 +323,7 @@
   .side-tree:focus-within .side-row[data-current] .side-marks,
   .side-row:has(.side-actions [aria-expanded="true"]) .side-marks {
     opacity: 0;
+    transition-duration: 0s;
   }
   .side-dot {
     width: 6px;

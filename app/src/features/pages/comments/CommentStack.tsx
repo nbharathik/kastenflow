@@ -4,11 +4,13 @@
 
 import "./comments.css";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { brief } from "../../annotations/brief";
 import { versionTime } from "../../panel/history/versions";
+import { useUnsent } from "../../workspace/unsent";
 import { authorName, openIn, type PlacedComment } from "./comment-groups";
+import { Words } from "../../../ui/Words";
 
 function when(created: string | null): string | null {
   const time = created ? Date.parse(created) : Number.NaN;
@@ -33,7 +35,7 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
   const quote = comment.anchor.quote;
   const found = "range" in place && place.range !== null;
   return (
-    <li className={`kasten-comment${author.agent ? " is-agent" : ""}${resolved ? " is-resolved" : ""}`}>
+    <li data-flip={comment.id} className={`kasten-comment${author.agent ? " is-agent" : ""}${resolved ? " is-resolved" : ""}`}>
       <div className="kasten-comment-head">
         <span className={`kasten-comment-author${author.agent ? " is-agent" : ""}`} title={author.agent ? `Written by the agent ${author.name}` : undefined}>
           {author.agent ? `Agent · ${author.name}` : author.name}
@@ -70,9 +72,20 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
   );
 }
 
-/** A place to write a comment; `about` is the words it will be on. */
-export function AddComment({ label, about, onAbout, onAdd }: { label: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> }) {
-  const [text, setText] = useState("");
+interface AddProps {
+  label: string;
+  /** What the words begun here are kept under, until they are sent. */
+  unsent: string;
+  /** The words it will be on. */
+  about?: string | null;
+  onAbout?: () => void;
+  onAdd(text: string): Promise<boolean>;
+}
+
+/** A place to write a comment. */
+export function AddComment({ label, unsent, about, onAbout, onAdd }: AddProps) {
+  const row = useId();
+  const [text, setText] = useUnsent(unsent);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!text.trim() || busy) return;
@@ -83,6 +96,7 @@ export function AddComment({ label, about, onAbout, onAdd }: { label: string; ab
   };
   return (
     <form
+      data-flip={row}
       className="kasten-comment-add"
       onSubmit={(event) => {
         event.preventDefault();
@@ -116,7 +130,7 @@ export function AddComment({ label, about, onAbout, onAdd }: { label: string; ab
         }}
       />
       <button type="submit" className="kasten-comment-btn is-primary" disabled={!text.trim() || busy}>
-        {busy ? "Adding…" : "Comment"}
+        <Words room="Adding…">{busy ? "Adding…" : "Comment"}</Words>
       </button>
     </form>
   );
@@ -137,18 +151,19 @@ interface StackProps {
   onAttach?: (item: PlacedComment) => void;
   attachTitle?: string;
   /** A place to add a comment. */
-  add?: { label: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> };
+  add?: AddProps;
   /** A line under the title. */
   note?: string;
   className?: string;
 }
 
 export function CommentStack({ title, number, items, showResolved, onGo, onResolve, onShow, onAttach, attachTitle, add, note, className = "" }: StackProps) {
+  const head = useId();
   const open = openIn(items);
   const shown = showResolved ? items : items.filter((item) => !item.comment.resolved);
   return (
     <section className={`kasten-comment-stack${className ? ` ${className}` : ""}`} aria-label={typeof title === "string" ? `Comments: ${title}` : "Comments"}>
-      <h3 className="kasten-comment-stack-head">
+      <h3 data-flip={head} className="kasten-comment-stack-head">
         {number !== undefined && <span className="kasten-comment-stack-number">{number}</span>}
         {onGo ? (
           <button type="button" title="Go to this section" onClick={onGo}>
@@ -159,7 +174,7 @@ export function CommentStack({ title, number, items, showResolved, onGo, onResol
         )}
         {items.length > 0 && <span className="kasten-comment-stack-count">{open > 0 ? `${open} open` : "all resolved"}</span>}
       </h3>
-      {note && <p className="kasten-comment-note">{note}</p>}
+      {note && <p data-flip={`${head} note`} className="kasten-comment-note">{note}</p>}
       {shown.length > 0 && (
         <ul className="kasten-comment-list">
           {shown.map((item) => (
@@ -167,7 +182,7 @@ export function CommentStack({ title, number, items, showResolved, onGo, onResol
           ))}
         </ul>
       )}
-      {add && <AddComment {...add} />}
+      {add && <AddComment key={add.unsent} {...add} />}
     </section>
   );
 }

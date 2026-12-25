@@ -64,6 +64,8 @@ class WikiLinkView implements NodeView {
   private diagram: DiagramEmbed | null = null;
   private projectView: ProjectViewEmbed | null = null;
   private chooser: Popover | null = null;
+  /** What the mention shows now; null while it shows nothing, or something in place. */
+  private shown: string | null = null;
 
   constructor(
     private node: Node,
@@ -293,6 +295,7 @@ class WikiLinkView implements NodeView {
       this.card = null;
     }
     if (kind !== "mention") {
+      this.shown = null;
       this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
       this.dom.title = "";
       // What is shown in place has buttons and a name of its own.
@@ -339,14 +342,21 @@ class WikiLinkView implements NodeView {
     const shown = named ?? page?.title ?? choices?.[0]?.title ?? (file ? file.title : target.title);
     const label = target.alias || (target.heading ? `${shown} › ${target.heading}` : shown);
     const block = !embed && !file && this.alone();
-    this.dom.className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
-    this.dom.title = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    const className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
+    const tip = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
+    // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
+    const now = JSON.stringify([className, tip, value, glyph, label]);
+    if (now === this.shown) return;
+    this.shown = now;
+    this.dom.className = className;
+    this.dom.title = tip;
     this.dom.dataset.wikiLink = value;
       // Where it goes, for the open button that shows on it (shell/open-button).
       this.dom.dataset.linkPath = file?.path ?? page?.path ?? "";
       this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
     this.dom.setAttribute("aria-label", label);
-    const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
+    const icon = withGlyph(el("span", "kasten-mention-icon"), glyph, block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
     if (!block) return void this.dom.replaceChildren(icon, title);
     const hint = found || named ? [] : [el("span", "kasten-page-block-hint", { textContent: "New page" })];

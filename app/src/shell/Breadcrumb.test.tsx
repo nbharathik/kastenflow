@@ -8,6 +8,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
+import { fetchPutOff } from "../lib/later";
 import type { NoteMeta } from "../lib/vault/types";
 import { OpenMenuHost } from "./open-menu";
 import { usePaneBars } from "./pane-bar";
@@ -154,6 +155,7 @@ describe("the breadcrumb", () => {
 
 describe("the page menu", () => {
   it("opens the page in a side peek, and offers where it opens when clicked", async () => {
+    await fetchPutOff();
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
     // The entries load when the menu is first opened.

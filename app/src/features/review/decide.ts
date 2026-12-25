@@ -21,8 +21,8 @@ export interface CardState {
   failed?: { verb: Verb; reason: string };
 }
 
-/** How long a decided card takes to fold away (review.css `.kr-leave`). */
-export const LEAVE_MS = 220;
+/** How long a decided card is drawn while it fades (review.css `.kr-leave`: the base length, and a frame or two). */
+export const LEAVE_MS = 180;
 
 /** What can be accepted as it stands: a plan is looked through first. */
 export const withoutPlans = (proposals: readonly Proposal[]): Proposal[] => proposals.filter((p) => !isPlan(p));

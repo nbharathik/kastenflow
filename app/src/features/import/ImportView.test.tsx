@@ -178,7 +178,7 @@ describe("the Import view", () => {
     act(() => usePrefs.getState().set({ statusBar }));
     render(statusBar ? <StatusBar /> : <Trouble />);
     act(() => vault.heard({ stage: "writing", done: 2100, total: 5000 }));
-    expect(screen.getByRole("group", { name: "Import" }).textContent).toBe("Writing to your vault42%Cancel");
+    expect((await screen.findByRole("group", { name: "Import" })).textContent).toBe("Writing to your vault42%Cancel");
     fireEvent.click(screen.getByRole("button", { name: /Open Import/ }));
     expect(useWorkspace.getState().place.view).toBe("import");
     expect(screen.queryByRole("group", { name: "Import" })).toBeNull();

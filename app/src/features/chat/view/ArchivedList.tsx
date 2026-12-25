@@ -6,9 +6,11 @@
 
 import "../history.css";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { glideDetails } from "../../../lib/fold-glide";
 import { Menu, openRowMenu } from "../../../shell/Menu";
+import { useFlip } from "../../../lib/flip";
 import { Icon } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
@@ -33,6 +35,8 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ArchivedRow | null>(null);
   const said = useSaid(query);
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, rows.map((row) => row.id).join("\n"));
   if (rows.length === 0) return null;
   const shown = query.trim() ? rows.filter((row) => foundIn(row, query, said) !== null) : rows;
 
@@ -51,7 +55,7 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
 
   return (
     <details className="kasten-chat-archived">
-      <summary>
+      <summary onClick={glideDetails}>
         <Icon name="archive" className="size-3.5" />
         Archived ({rows.length})
       </summary>
@@ -78,9 +82,9 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
         )}
       </div>
       {shown.length === 0 && <p className="kasten-chat-archived-empty">No archived chat has those words.</p>}
-      <ul>
+      <ul ref={list}>
         {shown.map((row) => (
-          <li key={row.id} onContextMenu={openRowMenu}>
+          <li key={row.id} data-flip={row.id} onContextMenu={openRowMenu}>
             <button type="button" aria-label={row.title} aria-current={row.id === active ? "true" : undefined} onClick={() => onOpen(row.id)}>
               <span className="kasten-chat-thread-title">{row.title}</span>
             </button>
