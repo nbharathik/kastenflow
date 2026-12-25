@@ -472,6 +472,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         chat::sessions::chat_delete_archived,
         chat::sessions::chat_limits,
         chat::sessions::set_chat_limits,
+        chat::local::found::chat_found_here,
+        chat::local::start::chat_start_local,
         chat::commands::chat_rewind,
         chat::commands::chat_continue,
         chat::harness::chat_threads,

@@ -9,18 +9,18 @@
 //! of the try that worked, and the window is told to drop what the failed
 //! one had shown.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use super::HttpModel;
 use super::run::{Run, Trial};
+use super::{HttpModel, Kind};
+use crate::chat::chatgpt;
 use crate::chat::diagnostics::Stage;
-use crate::chat::errors::{FailKind, chain};
+use crate::chat::errors::{FailKind, Told, chain, classify};
 use crate::chat::http_wait::{Decoder, Waited, wait};
-use crate::chat::model::{Call, Failure, Model, Notice, Reply};
+use crate::chat::model::{Call, Failure, Model, Notice, Reply, Used};
 use crate::chat::odd_answer::Opening;
 use crate::chat::retry::{self, Again, LONGEST_ASKED};
-use crate::chat::sse::SseParser;
 
 /// The code of a notice that says a try is being repeated.
 pub const RETRY: &str = "retry";
@@ -63,19 +63,25 @@ impl HttpModel {
         self.report.record(outcome);
     }
 
+    /// Adds up what the provider says a try took.
+    fn count(&self, decoder: &Decoder) {
+        if let Some(took) = decoder.used()
+            && let Ok(mut used) = self.used.lock()
+        {
+            used.get_or_insert_default().add(took);
+        }
+    }
+
     /// A stream that failed after it began. A tool call that came whole is
     /// not asked for again: the model has decided something.
-    fn broke(
-        &self,
-        decoder: Decoder,
-        message: String,
-        kind: FailKind,
-        again: Again,
-        reason: &str,
-    ) -> Trial {
+    fn broke(&self, decoder: Decoder, told: Told, again: Again, reason: &str) -> Trial {
         let whole = decoder.call_done();
-        let failure = decoder.failed(message, kind);
+        self.count(&decoder);
+        let told = told.hiding(&[self.key.as_deref().unwrap_or_default()]);
+        let detail = told.detail;
+        let failure = decoder.failed(told.message, told.kind);
         let mut trial = Trial::new(failure.message, failure.kind, Stage::Stream)
+            .detailed(detail)
             .again(Again {
                 passes: again.passes && !whole,
                 ..again
@@ -83,6 +89,18 @@ impl HttpModel {
             .because(reason);
         trial.partial = failure.partial.map(Box::new);
         trial
+    }
+
+    /// A connection that went away in the middle of the answer.
+    fn lost(&self, why: &str) -> Told {
+        Told::new(
+            FailKind::Connection,
+            format!(
+                "The connection to {} was lost before the answer was complete. Try again in a moment.",
+                self.name
+            ),
+            why,
+        )
     }
 
     /// One try: the request, and the answer read to its end.
@@ -93,12 +111,12 @@ impl HttpModel {
         cancel: &AtomicBool,
         run: &mut Run,
     ) -> Result<Reply, Trial> {
-        let mut decoder = Decoder::of(self.kind);
+        let mut decoder = self.decoder();
         let Some(mut response) = self.open(call, cancel, run).await? else {
             return Ok(decoder.reply(true));
         };
         run.stage = Stage::Stream;
-        let mut sse = SseParser::default();
+        let mut sse = self.pieces();
         // How it began, until an event comes: an answer that brings none may be no stream at all.
         let mut opening = Opening::default();
         loop {
@@ -111,19 +129,13 @@ impl HttpModel {
                 }
                 Waited::Done(Ok(None)) => (sse.finish(), true),
                 Waited::Done(Err(err)) => {
-                    let message = format!("The connection to {} broke: {}", self.name, chain(&err));
+                    let told = self.lost(&chain(&err));
                     let again = Again {
                         passes: true,
                         stale: true,
                         ..Again::never()
                     };
-                    return Err(self.broke(
-                        decoder,
-                        message,
-                        FailKind::Connection,
-                        again,
-                        "closed",
-                    ));
+                    return Err(self.broke(decoder, told, again, "closed"));
                 }
                 Waited::Cancelled => return Ok(decoder.reply(true)),
                 Waited::TimedOut => {
@@ -133,40 +145,49 @@ impl HttpModel {
                         silent: true,
                         ..Again::never()
                     };
-                    let message = self.silent_words();
-                    return Err(self.broke(decoder, message, FailKind::Connection, again, "idle"));
+                    return Err(self.broke(decoder, self.silent_words(), again, "idle"));
                 }
             };
             if sse.overflowed() {
-                let message = format!("{} sent more in one piece than KastenFlow reads", self.name);
-                return Err(self.broke(
-                    decoder,
-                    message,
+                let told = Told::new(
                     FailKind::Other,
-                    Again::never(),
-                    "overflow",
-                ));
+                    format!(
+                        "{} sent an answer KastenFlow cannot read. Try again, or choose another model.",
+                        self.name
+                    ),
+                    "More in one piece than is read",
+                );
+                return Err(self.broke(decoder, told, Again::never(), "overflow"));
             }
             for event in &events {
                 match decoder.event(event) {
                     Ok(Some(piece)) => text(&piece),
                     Ok(None) => {}
                     Err(why) => {
-                        let message = format!("{} stopped with an error: {why}", self.name);
                         // The provider's own code says what kind of failure it was and
                         // whether it passes; a stream that says the chat is too long is
                         // that kind.
                         let found = decoder.stream_error();
                         let kind = found
                             .as_ref()
-                            .map_or_else(|| crate::chat::errors::classify(200, &why), |f| f.kind);
+                            .map_or_else(|| classify(200, &why), |f| f.kind);
                         let again = Again {
                             passes: found.as_ref().is_some_and(|f| f.passes),
                             ..Again::never()
                         };
                         let code = found.map(|f| f.code).filter(|c| !c.is_empty());
+                        let told = match self.kind {
+                            Kind::ChatGpt => chatgpt::words::stream_told(
+                                kind,
+                                &self.name,
+                                &self.model,
+                                code.as_deref().unwrap_or_default(),
+                                &why,
+                            ),
+                            _ => Told::of(kind, &self.name, Some(&self.model), &why),
+                        };
                         let reason = code.as_deref().unwrap_or("stream-error");
-                        return Err(self.broke(decoder, message, kind, again, reason));
+                        return Err(self.broke(decoder, told, again, reason));
                     }
                 }
             }
@@ -176,29 +197,37 @@ impl HttpModel {
         }
         if !decoder.complete() {
             if let Some(odd) = opening.odd(&self.name) {
-                return Err(Trial::new(odd.message, odd.kind, Stage::Stream)
+                let key = self.key.as_deref().unwrap_or_default();
+                let told = odd.told.asked_at(&self.url).hiding(&[key]);
+                return Err(Trial::told(told, Stage::Stream)
                     .again(Again {
                         passes: odd.passes,
                         ..Again::never()
                     })
                     .because("no-stream"));
             }
-            let message = format!(
-                "The connection to {} closed before the answer was complete",
-                self.name
-            );
+            let told = self.lost("The stream ended before it said the answer was over");
             let again = Again {
                 passes: true,
                 stale: true,
                 ..Again::never()
             };
-            return Err(self.broke(decoder, message, FailKind::Connection, again, "cut"));
+            return Err(self.broke(decoder, told, again, "cut"));
         }
+        self.count(&decoder);
         Ok(decoder.reply(false))
     }
 }
 
 impl Model for HttpModel {
+    fn takes_tools(&self) -> bool {
+        !self.no_tools.load(Ordering::SeqCst)
+    }
+
+    fn take_used(&self) -> Option<Used> {
+        self.used.lock().ok()?.take()
+    }
+
     fn take_notice(&self) -> Option<String> {
         let mut notices = self.notices.lock().ok()?;
         (!notices.is_empty()).then(|| notices.drain(..).collect::<Vec<_>>().join(" "))
@@ -245,7 +274,7 @@ impl Model for HttpModel {
                 run.rebuild(self);
             }
             if retry::pause(wait, cancel).await {
-                let stopped = Decoder::of(self.kind).reply(true);
+                let stopped = self.decoder().reply(true);
                 self.record(&run, Ok(&stopped));
                 return Ok(stopped);
             }

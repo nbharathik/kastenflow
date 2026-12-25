@@ -21,10 +21,12 @@ import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
 import { viewingEarlier } from "../thread-versions";
 import { AnswerActions } from "./AnswerActions";
-import { EmptyLine, FailureActions, PausedLine } from "./AnswerLines";
+import { EmptyLine, PausedLine } from "./AnswerLines";
 import { AttachmentStrip } from "./AttachmentStrip";
+import { Failure } from "./Failure";
 import { useChatLinks } from "./links";
 import { PartBoundary, plainWords } from "./PartBoundary";
+import { SourceCheck } from "./SourceCheck";
 import type { ToolPart } from "./step-words";
 import { stepNow, ToolRun } from "./ToolRun";
 import { clock, useElapsed } from "./use-elapsed";
@@ -221,14 +223,8 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
       {answer.status === "stopped" && <p className="kasten-chat-status">Stopped</p>}
       {answer.status === "paused" && <PausedLine answer={answer} thread={thread} />}
       {isEmptyAnswer(answer) && <EmptyLine answer={answer} thread={thread} />}
-      {answer.status === "error" && (
-        <>
-          <p className="kasten-chat-error" role="alert">
-            {answer.error}
-          </p>
-          <FailureActions answer={answer} thread={thread} />
-        </>
-      )}
+      {answer.status === "error" && <Failure answer={answer} thread={thread} />}
+      <SourceCheck answer={answer} thread={thread} />
       {!streaming && <AnswerActions answer={answer} thread={thread} />}
     </article>
   );
