@@ -43,7 +43,10 @@ function watchDay(see: (day: string) => void): () => void {
 
 export function useToday(): string {
   const [day, setDay] = useState(() => dayFrom(0));
-  useEffect(() => watchDay(setDay), []);
+  useEffect(() => {
+    const stop = watchDay(setDay);
+    return () => stop();
+  }, []);
   return day;
 }
 
