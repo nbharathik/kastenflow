@@ -43,17 +43,37 @@ impl Turned {
     }
 }
 
+/// A first line without the signs of a heading, a quote, a list or a to-do:
+/// each is one only with a space after it, so "-5 degrees" and "+49" stay
+/// whole. Also whether something else than a heading's sign was taken, and
+/// whether it was a to-do that is done.
+fn plain_line(line: &str) -> (&str, bool, bool) {
+    let mut left = line.trim();
+    let (mut cut, mut done) = (false, false);
+    loop {
+        let marks = left.len() - left.trim_start_matches('#').len();
+        if (1..=6).contains(&marks) && left[marks..].starts_with(' ') {
+            left = left[marks..].trim_start();
+            continue;
+        }
+        let Some(rest) = ["> ", "- ", "* ", "+ ", "[ ] ", "[x] ", "[X] "]
+            .iter()
+            .find_map(|sign| left.strip_prefix(sign))
+        else {
+            return (left, cut, done);
+        };
+        done |= left.starts_with("[x]") || left.starts_with("[X]");
+        cut = true;
+        left = rest.trim_start();
+    }
+}
+
 /// A sticky's words as a note: its title, and its text. The first line is the
 /// title when a title can say all of it; else it stays in the text as well.
 fn as_note(text: &str, todo: bool) -> (String, String) {
     let text = text.trim();
     let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
-    let plain = first
-        .trim()
-        .trim_start_matches(['#', '>', '-', '*', '+', ' '])
-        .trim_start_matches("[ ] ")
-        .trim_start_matches("[x] ")
-        .trim();
+    let (plain, cut, ticked) = plain_line(first);
     let named: String = plain.replace(['[', ']', '|'], "");
     let mut title: String = named.chars().take(LONGEST_TITLE).collect();
     if title.len() < named.len() {
@@ -69,8 +89,8 @@ fn as_note(text: &str, todo: bool) -> (String, String) {
     };
     let rest = rest.trim_matches(['\n', '\r']);
     let body = if todo {
-        format!("- [ ] {plain}\n\n{rest}")
-    } else if title == plain {
+        format!("- [{}] {plain}\n\n{rest}", if ticked { 'x' } else { ' ' })
+    } else if title == plain && !cut {
         rest.to_owned()
     } else {
         format!("{first}\n\n{rest}")
@@ -96,6 +116,9 @@ fn as_sticky(title: &str, text: &str) -> String {
         .is_some_and(|b| b.lines().next().unwrap_or("").trim() == title);
     if todo {
         return body["- [ ] ".len()..].to_owned();
+    }
+    if plain_line(body.lines().next().unwrap_or("")).0 == title {
+        return body.to_owned();
     }
     format!("{title}\n\n{body}")
 }
@@ -267,10 +290,30 @@ mod tests {
     }
 
     #[test]
+    fn a_sign_that_is_part_of_the_words_stays() {
+        let note = |text| as_note(text, false);
+        for words in [
+            "-5 degrees at night",
+            "+49 170 555",
+            "#tag first",
+            "*maybe*",
+        ] {
+            assert_eq!(note(words), (words.into(), "\n".into()));
+        }
+        // A list or a quote is one in the note too.
+        assert_eq!(note("- a\n- b"), ("a".into(), "- a\n\n- b\n".into()));
+        assert_eq!(
+            as_note("- [x] Buy clay", true),
+            ("Buy clay".into(), "- [x] Buy clay\n".into())
+        );
+    }
+
+    #[test]
     fn a_note_reads_as_a_sticky() {
         assert_eq!(as_sticky("Kiln", "---\nid: a\n---\nHot.\n"), "Kiln\n\nHot.");
         assert_eq!(as_sticky("Kiln", "# Kiln\n\nHot."), "# Kiln\n\nHot.");
         assert_eq!(as_sticky("Kiln", "- [ ] Kiln\n\nHot."), "Kiln\n\nHot.");
+        assert_eq!(as_sticky("a", "- a\n\n- b"), "- a\n\n- b");
         assert_eq!(as_sticky("Kiln", ""), "Kiln");
     }
 }

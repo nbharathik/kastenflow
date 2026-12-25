@@ -23,7 +23,8 @@ export function invert(before: BoardDoc, changes: readonly BoardChange[], made: 
   const back = steps.reverse().flat();
   for (const change of changes) {
     if (change.kind === "note" && turned) back.push({ kind: "swap", nodes: turned.nodes, made: turned.notes, ...(change.todo ? { todo: true } : {}) });
-    if (change.kind === "unnote" && turned) back.push({ kind: "swap", nodes: turned.nodes });
+    // Whatever it was, it is that again; a note that was renamed since is the card's as before.
+    if ((change.kind === "unnote" || (change.kind === "swap" && !change.made?.length)) && turned) back.push({ kind: "swap", nodes: turned.nodes });
   }
   if (!taken) return back;
   const inFile = new Map([...taken.nodes, ...taken.edges].map((item) => [item.id, item]));
@@ -138,7 +139,7 @@ function inverseOf(doc: BoardDoc, change: BoardChange, made: string | undefined)
       return [];
     case "swap": {
       const ids = change.nodes.map((n) => String(n.id));
-      return change.made?.length ? [{ kind: "note", ids, ...(change.todo ? { todo: true } : {}) }] : [{ kind: "unnote", ids }];
+      return change.made?.length ? [{ kind: "note", ids, ...(change.todo ? { todo: true } : {}) }] : [];
     }
     case "stack":
       return doc.nodes.some((n) => change.ids.includes(n.id)) ? [{ kind: "stack", ids: doc.nodes.map((n) => n.id), to: "order" }] : [];
