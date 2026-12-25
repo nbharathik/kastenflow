@@ -38,7 +38,7 @@ fn fits(filters: &Filters, under: Option<&[String]>, meta: &NoteMeta, removed: u
     let project = meta.project.as_ref().map(|p| p.to_lowercase());
     let kind = match &filters.kind {
         Some(kind) => meta.kind == *kind,
-        None => meta.kind != "template" && meta.kind != crate::note::AI_ACTION,
+        None => !crate::note::is_aside(&meta.kind),
     };
     kind && filters.tags.iter().all(has)
         && (filters.project.is_none() || filters.project == project)

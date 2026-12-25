@@ -11,6 +11,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { mark } from "../../../lib/trace";
 import type { AgentMark } from "../../../lib/vault/types";
 import { setAgentMarks } from "./blocks/agent-marks";
+import { settleCaptions } from "./blocks/picture-fields";
 import { openIn, type KastenCrepeOptions } from "./crepe";
 import { leaveView } from "./leaving";
 import { handleFor, type PageEditorHandle } from "./page-handle";
@@ -82,7 +83,9 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
 
   const flush = () => {
     // What is still to come of a large paste is written with it.
-    if (!left) send(view.state.doc);
+    if (left) return;
+    settleCaptions(view);
+    send(view.state.doc);
   };
   const show = (now: string, give?: (tr: Transaction) => void) => {
     if (left || bigPasteBusy(view)) return false;
