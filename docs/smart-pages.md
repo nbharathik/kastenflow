@@ -112,7 +112,8 @@ waits for the click.
 
 **Code from somewhere else** waits too, whoever its history names: a page in a project
 bundle, a page or a change that a sync brought (from another person, or from another
-computer of yours), and a file another program wrote. The card says "The code of this page is
+computer of yours), and a file another program wrote,
+also when you start a page from a template with such a file in it. The card says "The code of this page is
 not from this computer". A name in the history can be written by anybody who may push, so
 it proves nothing. You are asked once for each such change. Pages that were in your vault
 before KastenFlow 1.2.6 are taken as they are. In the same way a bundle or a sync can not

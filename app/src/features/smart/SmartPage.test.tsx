@@ -239,6 +239,16 @@ describe("pictures from the web", () => {
     await waitFor(() => expect(backend.webImagesSet).toEqual([true, false]));
   });
 
+  it("gives the leave for pictures to the code on screen and to no other", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { ...backend.trustOf, code: "a", stamp: "the-code-shown" };
+    const { container } = mount(backend);
+    await frameOf(container);
+    fireEvent.click(screen.getByRole("button", { name: /Page options/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow pictures from the web" }));
+    await waitFor(() => expect(backend.webImagesStamps).toEqual(["the-code-shown"]));
+  });
+
   it("says why when the choice could not be kept", async () => {
     const backend = new FakeBackend();
     backend.setWebImages = async () => {
