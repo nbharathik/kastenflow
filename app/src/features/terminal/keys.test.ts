@@ -49,4 +49,5 @@ it("finds web pages and the vault's own pages in a line", () => {
     { start: 37, text: "library/x.md", path: "library/x.md" },
   ]);
   expect(targetsIn("file:///etc/passwd javascript:alert(1) https://example.com/library/x.md", known)).toHaveLength(1);
+  expect(targetsIn("read a/Old.MD and b/older.markdown", () => true).map((t) => t.path)).toEqual(["a/Old.MD", "b/older.markdown"]);
 });
