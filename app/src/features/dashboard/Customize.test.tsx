@@ -39,7 +39,9 @@ function Host({ start = USUAL, onChange = () => {}, resetLabel }: { start?: Id[]
 }
 
 // The menu's code is here, as it is once the pointer reached the button.
-beforeAll(() => loadCustomize());
+beforeAll(async () => {
+  await loadCustomize();
+});
 
 const open = () => {
   fireEvent.click(screen.getByRole("button", { name: "Customize home" }));
