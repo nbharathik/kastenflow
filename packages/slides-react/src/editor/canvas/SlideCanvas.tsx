@@ -347,8 +347,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const hovered = hover && state.tool === "select" ? (itemsOf(session).find((i) => i.id === hover) ?? null) : null;
   // A text box under the pointer says it can be written in (a click does); a block that is selected, that it can be moved.
   const overText = hovered && !hovered.locked && findElement(slide.elements, hovered.id)?.type === "text";
+  // The brush of Paint format has a pointer of its own (toolbar.css).
   const cursor =
-    state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
+    view.paint ? undefined : state.tool !== "select" ? "crosshair" : gesture === "grab" ? "grabbing" : gesture === "move" ? "move" : overText ? "text" : hovered && state.selection.includes(hovered.id) ? "move" : undefined;
 
   return (
     <div
@@ -381,6 +382,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           ref={page}
           className="ks-page"
           data-tool={state.tool}
+          data-paint={view.paint ? "" : undefined}
           data-trying={tried ? (tried.moved ? "moved" : "look") : undefined}
           style={{ width: slideW * zoom, height: slideH * zoom, cursor }}
           onPointerDown={onPointerDown}
