@@ -37,7 +37,7 @@ export interface TabSet {
   project?: string;
 }
 
-const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "settings", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "web"]);
+const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "web"]);
 
 /** The most tabs one set keeps, so a stored set stays small. */
 export const MAX_SET_TABS = 60;
@@ -132,12 +132,13 @@ function readTab(raw: unknown): SetTab | null {
   return { place, pinned: Boolean(raw.pinned), ...(typeof raw.id === "string" && raw.id ? { id: raw.id } : {}) };
 }
 
-function readLayout(raw: unknown, count: number): SetLayout | undefined {
+/** An arrangement as stored. `places` says where each of the stored tabs is in the set now; one that was left out is nowhere. */
+function readLayout(raw: unknown, places: ReadonlyMap<number, number>): SetLayout | undefined {
   if (!isRecord(raw) || !Array.isArray(raw.panes)) return undefined;
   const panes: SetPane[] = [];
   for (const pane of raw.panes) {
     if (!isRecord(pane) || !Array.isArray(pane.tabs)) return undefined;
-    const held = [...new Set(pane.tabs.filter((i): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < count))];
+    const held = [...new Set(pane.tabs.flatMap((i) => places.get(i as number) ?? []))];
     if (held.length === 0) continue;
     panes.push({ tabs: held, ...(typeof pane.size === "number" && Number.isFinite(pane.size) && pane.size > 0 ? { size: pane.size } : {}) });
   }
@@ -158,10 +159,16 @@ export function readSets(value: unknown): TabSet[] {
   const out: TabSet[] = [];
   for (const item of value) {
     if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.tabs)) continue;
-    const tabs = item.tabs.map(readTab).filter((t): t is SetTab => t !== null).slice(0, MAX_SET_TABS);
-    if (tabs.length === 0) continue;
-    // Tab numbers in a layout count the tabs as stored: if one was dropped they no longer line up.
-    const layout = tabs.length === item.tabs.length ? readLayout(item.layout, tabs.length) : undefined;
+    // Settings was a tab once; it is a window of its own now and is left out, the arrangement of the others kept.
+    const stored = item.tabs.filter((raw) => !(isRecord(raw) && isRecord(raw.place) && raw.place.view === "settings"));
+    const read = item.tabs
+      .map((raw, number) => ({ number, tab: readTab(raw) }))
+      .filter((r): r is { number: number; tab: SetTab } => r.tab !== null)
+      .slice(0, MAX_SET_TABS);
+    if (read.length === 0) continue;
+    const tabs = read.map((r) => r.tab);
+    // Tab numbers in a layout count the tabs as stored: with one that could not be read they mean something else.
+    const layout = tabs.length === stored.length ? readLayout(item.layout, new Map(read.map((r, at) => [r.number, at]))) : undefined;
     const project = typeof item.project === "string" && /^[^/\\:.][^/\\:]*$/.test(item.project) ? item.project : undefined;
     out.push({ name: item.name, tabs, ...(layout ? { layout } : {}), ...(project ? { project } : {}) });
   }
