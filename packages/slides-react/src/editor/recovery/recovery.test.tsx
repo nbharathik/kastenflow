@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
+import { textBox } from "../factory.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
 import { hashText, indexedDbJournal, memoryJournal } from "./journal.ts";
@@ -289,11 +290,65 @@ describe("the offer on opening", () => {
     await screen.findByRole("dialog");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect((await journal.read("decks/talk.deck"))?.text).toBe(text);
+    expect((await detect(session, journal))?.entry.text).toBe(text);
     cleanup();
     const other = await setup("decks/other.deck");
     const view = render(<RecoveryHost session={other.session} />);
     await Promise.resolve();
     expect(view.container.innerHTML).toBe("");
+  });
+
+  it("goes on keeping new edits after Not now, and offers the put-off ones again when the deck is next opened", async () => {
+    const text = await editedText((s) => void s.slides.add({ layout: "blank" }));
+    const { session, journal } = await setup();
+    await journal.write("decks/talk.deck", { text, time: 1, base: hashText(session.core.save()) });
+    render(<RecoveryHost session={session} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Work done from here on is kept like any other.
+    act(() => session.elements.insert([textBox({ x: 0, y: 0, w: 100, h: 50 }, "typed after")]));
+    await waitFor(async () => expect((await journal.read(keyOf(session)))?.text).toContain("typed after"), { timeout: 3000 });
+    // The next opening finds the newest first, and what was put off once that is settled.
+    const next = await setup();
+    next.host.recovery = journal;
+    const first = await detect(next.session, journal);
+    expect(first?.entry.text).toContain("typed after");
+    recover(next.session, first!);
+    await journal.clear(keyOf(next.session));
+    expect((await detect(next.session, journal))?.entry.text).toBe(text);
+  });
+});
+
+describe("two vaults with a deck of the same path", () => {
+  it("keeps their edits apart", async () => {
+    const a = await setup();
+    a.host.recoveryName = "/notes/one";
+    const b = await setup();
+    b.host.recoveryName = "/notes/two";
+    expect(keyOf(a.session)).not.toBe(keyOf(b.session));
+  });
+
+  it("still finds what an older version kept without the name of the vault, for the deck it is of only", async () => {
+    const { session, host, journal } = await setup();
+    const opened = session.core.save();
+    const base = hashText(opened);
+    act(() => void session.slides.add({ layout: "blank" }));
+    const text = session.core.save();
+    act(() => session.undo());
+    host.recoveryName = "/notes/one";
+    await journal.write("decks/talk.deck", { text, time: 1, base });
+    const found = await detect(session, journal);
+    expect(found?.entry.text).toBe(text);
+    // It has moved under the vault's own name, so another vault is not asked about it.
+    expect(await journal.read("decks/talk.deck")).toBeNull();
+    expect((await journal.read(keyOf(session)))?.text).toBe(text);
+
+    const other = await setup();
+    other.host.recoveryName = "/notes/two";
+    other.host.recovery = journal;
+    const elsewhere = text.replaceAll(session.deck.id, "another-deck");
+    await journal.write("decks/talk.deck", { text: elsewhere, time: 1, base });
+    expect(await detect(other.session, journal)).toBeNull();
+    expect((await journal.read("decks/talk.deck"))?.text).toBe(elsewhere);
   });
 });

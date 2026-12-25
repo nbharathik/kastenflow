@@ -411,6 +411,8 @@ export interface SlidesHost {
    * the page's IndexedDB is used where there is one; a page without one keeps nothing and offers no recovery.
    */
   recovery?: RecoveryJournal;
+  /** Names the place `deckPath` is a path in (in Kasten, the folder of the vault), so that the unsaved edits of two decks with the same path in two places are kept apart. */
+  recoveryName?: string;
 }
 
 /**
