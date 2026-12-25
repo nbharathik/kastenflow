@@ -152,7 +152,7 @@ again on the new computer. More ways to back up are under
 - Every project page opens with its own home: a summary, a quick note, its pages, its whiteboards, to-dos and what changed lately. A kanban of its tasks and more sections are there to turn on.
 - Tasks gathers every to-do from every page, and every page tagged `#task`, in one list: **Today**, **Upcoming**, **All**, **By project** and **Done**. The display button groups **All** by status, day, project or page, or shows the task pages as a board; the filter button narrows the list by place and day, and `/` finds by words. Type the next one on the last line of a group (C goes there): it goes to that page, project or day, and "Call Anna friday 3pm" gets its day. Space ticks, → shows the task beside the list, X picks, and S, D, M and T change the status, day, place and tag of everything picked, with one Undo. **Move to today** beside Overdue moves all that is late. End a to-do with "every monday", "every 2 weeks" or "every month on the 1st" and ticking it writes the next one.
 - Wherever a day goes, type it as you would say it: "2 oct", "tomorrow", "next friday", "in 3 weeks", "24.12." or "24/12/2026" in the order you are used to. What was understood shows below before you press Enter, ↓ goes into the small calendar there, and Esc leaves everything as it was. Text that is no day is not saved: the field keeps it, marked in red, and says so. A day typed over one with a time keeps the time. In the date filters of **All notes** "1 sep" is the last 1 September, as they are about when a page was made.
-- The Calendar is your notes by day: each day's journal, dated notes and to-dos, and the pages that mention the day, as a month, a week or an agenda. Click a day to open its journal; its + adds a to-do, a task, a note or a page there. Drag a note to reschedule it. The week's **Hours** button (H) lays it out by the hour, with timed events and to-dos like `@14:00` on their hours.
+- The Calendar is your notes by day: each day's journal, dated notes and to-dos, and the pages that mention the day, as a month (M), a week (W) or an agenda (A). Click a day to open its journal; its + adds a to-do, a task, a note or a page there. A press on the ring ticks a to-do, and dragging a to-do or a note gives it another day. One that repeats shows its next times faintly. By keys: the arrows go from day to day, Page Up and Page Down turn the page, T is today, C adds a to-do. Enter goes into a day, ↑ and ↓ go through what is on it, Alt with an arrow moves it, Space ticks it, Backspace takes a to-do's day away, and Esc goes back to the day. The week's **Hours** button (H) lays it out by the hour, with timed events and to-dos like `@14:00` on their hours, and its **Plan** button (P) shows the to-dos without a day beside it, to be dragged onto one.
 - Subscribed calendars (the desktop app): Settings → Calendar → Subscribe… (or **Subscribe to a calendar…** in the palette) takes a Google, Outlook, iCloud or other calendar's `.ics` address (`webcal://` works too) and shows its events on the Calendar, in the journal's On this day and in Home's Today. They are read-only: nothing is written to your notes or sent back to the calendar. The address is a secret, since anyone who has it can read the calendar, so KastenFlow keeps it in your system's keychain. Click an event for its details; **Make meeting note** makes a page from your meeting template, with the event's link, only when you ask. Drag an event onto a day of the Calendar or of the journal (its list of days, its month, or its page) to make that note for that day, or press **Note for a day…** in the event's details: the notice has **Undo**, and the event itself never moves. The feeds are fetched through your computer's proxy settings, if it has any; a proxy that wants a sign-in or is down is said in words, without the address. A repeating event whose later runs were changed ("this and following events" in Google or Outlook) shows the new time from that day on.
 
 **Think visually.**
@@ -848,6 +848,21 @@ AI is optional, and you bring the model.
   ready, or a chat has an answer, has paused or could not finish, only
   while KastenFlow is in the background, and never show what a note or a
   chat says. They can be turned off in Settings → Quick note and notifications.
+- **Reminders** tell you when a to-do with an hour is due, such as
+  `- [ ] Call Anna @2026-12-28 14:00`. They are off until you ask for them:
+  KastenFlow asks once, when your vault has such a to-do, and **Remind me of
+  to-dos with an hour** in Settings → Quick note and notifications turns them on
+  or off. Choose there to hear at the time, or 5, 10 or 30 minutes before.
+  - KastenFlow has to be running; closed to the tray is enough. What came due
+    while the computer slept or KastenFlow was closed is said once.
+  - The notice only says that a to-do is due. Turn on **Show the to-do's name**
+    to see which one.
+  - In the window the to-do stands at the bottom right with **Done**, **In an
+    hour**, **Tomorrow** and **Another day**. Each changes the to-do's own line,
+    and Undo takes it back. After a notice, open KastenFlow to find it there.
+  - KastenFlow has no quiet hours of its own: your system's Do Not Disturb or
+    Focus decides when notices show. With **Notifications** off there are no
+    reminders at all.
 
 ## The browser tab
 

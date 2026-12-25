@@ -100,6 +100,13 @@ describe("the editor's own way of presenting", () => {
     }
   });
 
+  it("shows the words that were still being typed", async () => {
+    const commitOpen = vi.fn();
+    defaultActions(session("b", { commitOpen }), host()).present?.("current");
+    await until(ready);
+    expect(commitOpen).toHaveBeenCalled();
+  });
+
   it("starts at the first slide when asked to begin", async () => {
     defaultActions(session("c"), host()).present?.("start");
     await until(ready);

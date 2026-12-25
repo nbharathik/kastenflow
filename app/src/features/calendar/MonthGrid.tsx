@@ -1,8 +1,8 @@
-// Six weeks of days, Monday first. Each week row lays its ranges out as bars
-// in lanes under the day numbers; each cell then lists its first entries in
-// the lines the lanes leave and "+N more", takes drops, and adds from its
-// "+". A click on a cell's free space shows the day's journal. Cells show as
-// many lines as the pane's height leaves room for.
+// The weeks that hold a day of the month, sharing the height. Each week row
+// lays its ranges out as bars in lanes under the day numbers; each cell then
+// lists its first entries in the lines the lanes leave and "N more", takes
+// drops, and adds from its "+". A click on a cell's free space shows the
+// day's journal. Cells show as many lines as the height leaves room for.
 
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 
@@ -11,20 +11,21 @@ import { useCalendarActions, type AddKind, type Adding, type CalendarActions } f
 import { BarLayer } from "./Bar";
 import { EntryChip, entryKey } from "./Chip";
 import { weekdayNames, type DateItem } from "./dates";
-import { AddMenu, DayNumber, JournalLink, MorePopover, QuickAdd, dayNumber } from "./DayParts";
+import { AddMenu, DayNumber, DayPopover, JournalLink, QuickAdd, dayNumber } from "./DayParts";
+import { dayWords } from "./grid-keys";
 import { barsOver, fitBars, weekBars } from "./lanes";
 import type { EventPart } from "./external/types";
-import { dayEntries, fit, fullDay, itemId, type Entry } from "./layout";
+import { countDay, dayEntries, fit, fullDay, type Entry } from "./layout";
 import type { DateRange } from "./ranges";
 import { usePrefs } from "../workspace/prefs";
 
-/** Lines a month cell shows before "+N more", at the least and at most. */
+/** Lines a month cell shows before "N more" until its height is known, and at most. */
 export const MONTH_LINES = 3;
-const MAX_LINES = 8;
-/** A cell's own height besides its lines (number row, padding), and a line's (grid.css). */
-const CELL_CHROME = 41;
-const LINE = 25;
-/** The view's padding under the grid (calendar.css). */
+const MAX_LINES = 12;
+/** A cell's own height besides its lines (number row, padding, border), and a line's (grid.css). */
+const CELL_CHROME = 31;
+const LINE = 24;
+/** Under a tag database's calendar, whose page scrolls (calendar.css). */
 const BELOW = 32;
 
 export interface GridProps {
@@ -32,6 +33,8 @@ export interface GridProps {
   today: string;
   items: ReadonlyMap<string, DateItem[]>;
   tasks: ReadonlyMap<string, TaskRow[]>;
+  /** Repeating to-dos on the days they come back. */
+  ghosts: ReadonlyMap<string, TaskRow[]>;
   /** The ranges that touch the days shown, by start. */
   ranges: readonly DateRange[];
   journals: ReadonlyMap<string, NoteMeta>;
@@ -52,6 +55,8 @@ export interface GridProps {
   /** A tag database's calendar: its tag. Its days add a note with the tag,
    * and a click on one does not open the journal. */
   scopeTag: string | null;
+  /** The day the keys are on: the grid's one stop in the Tab order. */
+  current: string;
 }
 
 /** A click on a day's own free space, not on anything in it: shows the
@@ -75,71 +80,77 @@ export function litClass(lit: GridProps["lit"], week: readonly string[], col: nu
   return ` is-over${start ? " is-over-start" : ""}${end ? " is-over-end" : ""}`;
 }
 
-/** Lines a cell has room for, from the height the pane gives the grid
- * rather than the grid's own (which its lines would feed back into). */
-function useLines(grid: RefObject<HTMLDivElement | null>): number {
-  const [lines, setLines] = useState(MONTH_LINES);
+/** Lines a cell has room for. The window's own calendar has a height of its own, whatever is in it; in a tag database's page
+ * it is what the pane leaves under the grid's top. */
+function useLines(grid: RefObject<HTMLDivElement | null>, weeks: number, scoped: boolean): number {
+  const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
     const el = grid.current;
-    const scroller = el?.closest<HTMLElement>("[data-scroll-root]");
-    if (!el || !scroller || typeof ResizeObserver !== "function") return;
+    const box = scoped ? el?.closest<HTMLElement>("[data-scroll-root]") : el;
+    if (!el || !box || typeof ResizeObserver !== "function") return;
     const measure = () => {
-      const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      const above = scoped ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop + BELOW : 0;
       const head = (el.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
-      const row = (scroller.clientHeight - top - head - BELOW) / 6;
-      if (row > 0) setLines(Math.max(MONTH_LINES, Math.min(MAX_LINES, Math.floor((row - CELL_CHROME) / LINE))));
+      setHeight(box.clientHeight - above - head);
     };
     measure();
     const watch = new ResizeObserver(measure);
-    watch.observe(scroller);
+    watch.observe(box);
     return () => watch.disconnect();
-  }, [grid]);
-  return lines;
+  }, [grid, scoped]);
+  // Nothing is laid out yet (or ever, in a test).
+  if (height <= 0) return MONTH_LINES;
+  return Math.max(scoped ? MONTH_LINES : 2, Math.min(MAX_LINES, Math.floor((height / weeks - CELL_CHROME) / LINE)));
 }
 
 export function MonthGrid({ days, month, ...rest }: GridProps & { month: string }) {
   const weekStart = usePrefs((s) => s.weekStart);
   const names = useMemo(() => weekdayNames(weekStart), [weekStart]);
+  const long = useMemo(() => weekdayNames(weekStart, "long"), [weekStart]);
   const grid = useRef<HTMLDivElement>(null);
-  const lines = useLines(grid);
+  const lines = useLines(grid, days.length, rest.scopeTag !== null);
   return (
-    <div ref={grid} className="kasten-cal-month">
-      <div className="kasten-cal-weekdays" aria-hidden="true">
+    <div ref={grid} role="grid" aria-label="Month" className="kasten-cal-month" style={{ "--weeks": days.length } as CSSProperties}>
+      <div role="row" className="kasten-cal-weekdays">
         {names.map((name, i) => (
-          <span key={i}>{name}</span>
+          <span key={i} role="columnheader" aria-label={long[i]}>
+            {name}
+          </span>
         ))}
       </div>
       {days.map((week, row) => (
-        <MonthRow key={week[0]} week={week} row={row} lines={lines} month={month} {...rest} />
+        <MonthRow key={week[0]} week={week} up={row >= days.length / 2} lines={lines} month={month} {...rest} current={week.includes(rest.current) ? rest.current : ""} />
       ))}
     </div>
   );
 }
 
-type RowProps = Omit<GridProps, "days"> & { week: string[]; row: number; lines: number; month: string };
+type RowProps = Omit<GridProps, "days"> & { week: string[]; up: boolean; lines: number; month: string };
 
 /** One week: its bars in lanes, over cells that leave them room. */
-const MonthRow = memo(function MonthRow({ week, row, lines, month, today, items, tasks, ranges, journals, mentions, made, events, colors, lit, adding, expanded, dragging, pinned, scopeTag }: RowProps) {
+const MonthRow = memo(function MonthRow({ week, up, lines, month, today, items, tasks, ghosts, ranges, journals, mentions, made, events, colors, lit, adding, expanded, dragging, pinned, scopeTag, current }: RowProps) {
   const layout = useMemo(() => weekBars(ranges, week, pinned), [ranges, week, pinned]);
   // Each day's own entries, as a key that only changes when a count does.
-  const counts = week.map((day) => (items.get(day)?.length ?? 0) + (tasks.get(day)?.length ?? 0) + (mentions.get(day)?.length ?? 0) + (made.get(day)?.length ?? 0) + (events.get(day)?.length ?? 0)).join();
+  const counts = week.map((day) => [items, tasks, ghosts, mentions, made, events].reduce((n, by) => n + (by.get(day)?.length ?? 0), 0)).join();
   const fitted = useMemo(() => fitBars(layout, lines, counts.split(",").map(Number)), [layout, lines, counts]);
   const bars = useMemo(() => layout.bars.filter((bar) => bar.lane < fitted.shown), [layout, fitted.shown]);
   return (
-    <div className="kasten-cal-row">
+    <div role="row" className="kasten-cal-row">
       {week.map((day, col) => (
         <MonthCell
           key={day}
           day={day}
-          row={row}
+          up={up}
           col={col}
           lines={lines}
           lanes={fitted.days[col]!.lanes}
           hidden={fitted.days[col]!.hidden}
+          spans={barsOver(layout, col).length}
           other={day.slice(0, 7) !== month}
           today={day === today}
           items={items.get(day)}
           tasks={tasks.get(day)}
+          ghosts={ghosts.get(day)}
           mentions={mentions.get(day)}
           made={made.get(day)}
           events={events.get(day)}
@@ -152,6 +163,7 @@ const MonthRow = memo(function MonthRow({ week, row, lines, month, today, items,
           dragging={dragging}
           pinned={pinned}
           scopeTag={scopeTag}
+          current={current === day}
         />
       ))}
       <BarLayer bars={bars} week={week} colors={colors} dragging={dragging} />
@@ -164,6 +176,7 @@ export interface CellProps {
   today: boolean;
   items: readonly DateItem[] | undefined;
   tasks: readonly TaskRow[] | undefined;
+  ghosts: readonly TaskRow[] | undefined;
   mentions: readonly DayMention[] | undefined;
   made: readonly NoteMeta[] | undefined;
   events: readonly EventPart[] | undefined;
@@ -173,17 +186,17 @@ export interface CellProps {
   over: string;
   /** What its quick-add field adds, while one is open on it. */
   adding: AddKind | null;
-  expanded: boolean;
   dragging: string | null;
   pinned: string | null;
   scopeTag: string | null;
+  /** The keys are on this day. */
+  current: boolean;
+  /** How many ranges run over it. */
+  spans: number;
 }
 
-/** Keeps the chip `pinned` names in sight. */
-const pinnedTest = (pinned: string | null) => (pinned ? (entry: Entry) => entry.kind === "note" && itemId(entry.item) === pinned : undefined);
-
 type MonthCellProps = CellProps & {
-  row: number;
+  up: boolean;
   col: number;
   lines: number;
   /** Lines the bars over the day take, and its bars that did not fit. */
@@ -192,17 +205,20 @@ type MonthCellProps = CellProps & {
   /** Every range over the day, for its popover (only while it is open). */
   ranges: readonly DateRange[] | undefined;
   other: boolean;
+  expanded: boolean;
 };
 
-const MonthCell = memo(function MonthCell({ day, row, col, lines, lanes, hidden, ranges, other, today, items, tasks, mentions, made, events, journal, colors, over, adding, expanded, dragging, pinned, scopeTag }: MonthCellProps) {
+const MonthCell = memo(function MonthCell({ day, up, col, lines, lanes, hidden, spans, ranges, other, today, items, tasks, ghosts, mentions, made, events, journal, colors, over, adding, expanded, dragging, pinned, scopeTag, current }: MonthCellProps) {
   const actions = useCalendarActions();
-  const entries = useMemo(() => dayEntries(items, tasks, mentions, made, events), [items, tasks, mentions, made, events]);
-  // The lanes take their lines first, and the quick-add field one more.
-  const { shown, more } = fit(entries, lines - lanes - (adding ? 1 : 0), pinnedTest(pinned), hidden);
+  const entries = useMemo(() => dayEntries(items, tasks, mentions, made, events, ghosts), [items, tasks, mentions, made, events, ghosts]);
+  const words = useMemo(() => dayWords(day, today, countDay(entries, spans, journal !== undefined)), [day, today, entries, spans, journal]);
+  // The lanes take their lines first, and the quick-add field one more. A chip moved by keyboard stays in sight.
+  const { shown, more } = fit(entries, lines - lanes - (adding ? 1 : 0), pinned === null ? undefined : (entry: Entry) => entryKey(entry) === pinned, hidden);
   return (
     <div
-      role="group"
-      aria-label={fullDay(day)}
+      role="gridcell"
+      aria-label={words}
+      tabIndex={current ? 0 : -1}
       data-day={day}
       className={`kasten-cal-cell${other ? " is-other" : ""}${today ? " is-today" : ""}${scopeTag ? "" : " is-pickable"}${over}`}
       onDragEnter={(event) => actions.dragOver(day, event)}
@@ -215,8 +231,8 @@ const MonthCell = memo(function MonthCell({ day, row, col, lines, lanes, hidden,
       <div className="kasten-cal-cell-head">
         <DayNumber day={day} today={today} label={dayNumber(day)} className="kasten-cal-daynum" />
         <span className="flex-1" />
-        {journal && <JournalLink day={day} journal={journal} />}
         <AddMenu day={day} scopeTag={scopeTag} />
+        {journal && <JournalLink day={day} journal={journal} />}
       </div>
       {lanes > 0 && <div className="kasten-cal-lanes" style={{ "--lanes": lanes } as CSSProperties} aria-hidden="true" />}
       {adding && <QuickAdd day={day} kind={adding} scopeTag={scopeTag} />}
@@ -224,11 +240,23 @@ const MonthCell = memo(function MonthCell({ day, row, col, lines, lanes, hidden,
         <EntryChip key={entryKey(entry)} entry={entry} colors={colors} dragging={dragging} day={day} />
       ))}
       {more > 0 && (
-        <button type="button" className="kasten-cal-more" aria-label={`${more} more on ${fullDay(day)}`} onClick={() => actions.expand(day)}>
-          +{more} more
+        <button type="button" tabIndex={-1} className="kasten-cal-more" aria-label={`${more} more on ${fullDay(day)}`} onClick={() => actions.expand(day)}>
+          {more} more
         </button>
       )}
-      {expanded && <MorePopover day={day} entries={ranges?.length ? [...ranges.map((range): Entry => ({ kind: "range", range })), ...entries] : entries} colors={colors} dragging={dragging} up={row >= 3} end={col >= 5} />}
+      {expanded && (
+        <DayPopover
+          day={day}
+          today={today}
+          entries={ranges?.length ? [...ranges.map((range): Entry => ({ kind: "range", range })), ...entries] : entries}
+          colors={colors}
+          dragging={dragging}
+          pinned={pinned}
+          scopeTag={scopeTag}
+          up={up}
+          end={col >= 5}
+        />
+      )}
     </div>
   );
 });

@@ -160,6 +160,21 @@ export function withDay(text: string, day: string): string | null {
   return text.slice(0, at) + day + text.slice(at + old.length);
 }
 
+/** The to-do `text` on `day` at `at` (`HH:MM`), or with null at no hour: only the words of its day and hour change. A 📅
+ * day can have no hour, so with one it becomes an `@` day. Null for a day or an hour that is none. */
+export function withDayAndTime(text: string, day: string, at: string | null): string | null {
+  if (at !== null && timeAfter(` ${at}`) !== at) return null;
+  const moved = withDay(text, day);
+  if (moved === null) return null;
+  const mark = new RegExp(`(?<!\\\\)\\[\\[\\s*${day}\\s*(?:[#|][^\\[\\]]*)?\\]\\]`).exec(moved) ?? new RegExp(`@${day}`).exec(moved);
+  if (mark) {
+    const end = mark.index + mark[0].length;
+    const rest = moved.slice(end);
+    return `${moved.slice(0, end)}${at === null ? "" : ` ${at}`}${timeAfter(rest) === null ? rest : rest.replace(/^[ \t]+\d{1,2}:\d{2}/, "")}`;
+  }
+  return at === null ? moved : moved.replace(new RegExp(`📅 ?${day}`, "u"), `@${day} ${at}`);
+}
+
 /** The to-do `text` without the day it names, and without the time after it. */
 export function withoutDay(text: string): string {
   const old = dueAt(text)?.day;
