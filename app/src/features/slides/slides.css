@@ -31,11 +31,7 @@
 }
 
 /* Full screen: the editor is fixed over the whole window, above the sidebar, tabs and chat dock but under the palette, toasts and tooltips
-   (as a board that presents is). A pane contains its layout for its container queries, which would make it the frame for the fixed
-   editor and clip it to the pane; not while the deck is full screen. */
+   (as a board that presents is). The pane lets go of it for as long (`useOverWindow`). */
 .ks-host .ks-editor {
   --ks-fullscreen-z: 55;
-}
-.kasten-pane:has(.ks-editor.is-fullscreen) {
-  container-type: normal;
 }

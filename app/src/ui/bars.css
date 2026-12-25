@@ -257,8 +257,8 @@
   .ui-panebar-beside[aria-expanded="true"] {
     opacity: 1;
   }
-  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot:has(.ui-panebar-beside) > span,
-  .ui-panebar-slot:has([aria-expanded="true"]) > span {
+  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot[data-beside] > span,
+  .ui-panebar-slot[data-open] > span {
     opacity: 0;
     transition: none;
   }

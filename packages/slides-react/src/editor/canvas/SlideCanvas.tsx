@@ -348,6 +348,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           ref={page}
           className="ks-page"
           data-tool={state.tool}
+          data-paint={view.paint ? "" : undefined}
           style={{ width: slideW * zoom, height: slideH * zoom, cursor }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

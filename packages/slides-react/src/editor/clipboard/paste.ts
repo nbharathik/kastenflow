@@ -1,6 +1,7 @@
 // What a paste does with what the clipboard holds, whichever way it was read (a paste event, or the menu's asking the browser):
 //   blocks or slides Kasten copied    go on the slide, or after the slide, as a copy does
 //   a picture                         a picture on the slide, where the pointer is
+//   a table and nothing else        a table; Paste in place keeps the words
 //   words, or the words of HTML       a text box there, or the words of the empty slot that is picked
 //   one web address                   an embed there (a video's player for a video site); Paste in place keeps the words
 // With the pointer not over the slide they go where `placement.ts` finds a place: an empty slot that suits, else the free place.
@@ -13,7 +14,8 @@ import { insertComposite } from "../insert-composite.ts";
 import { type ClipContents, picturesOfHtml, wordsOfHtml } from "./format.ts";
 import { pasteWords } from "./paste-words.ts";
 import { placeFor } from "./place.ts";
-import { cellsFromContents } from "./table.ts";
+import { insertTable } from "../table/new-table.ts";
+import { cellsFromContents, newTableFrom } from "./table.ts";
 
 export interface PasteOptions {
   /** Keep the place the blocks were copied from (Paste in place), instead of stepping from it. */
@@ -48,6 +50,11 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);
   if (pictures.length > 0) {
     await insertImageFiles(context, pictures, { source: "pasted", ...(at ? { at } : {}) });
+    return;
+  }
+  const cells = options.inPlace ? null : newTableFrom(contents);
+  if (cells) {
+    insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at });
     return;
   }
   const words = contents.text.trim() || wordsOfHtml(contents.html);

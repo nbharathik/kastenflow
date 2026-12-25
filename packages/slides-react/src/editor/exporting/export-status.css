@@ -24,16 +24,18 @@
     display: none;
   }
 }
+/* The bar says that the button is there (`data-exporting`), rather than a rule that looks for it: such a rule is asked again for everything
+   that comes and goes on the slide. */
 /* A full bar has no room for the button. The search gives it exactly as much as it takes (its width and the gap before it), so that nothing
    moves under the pointer: the word beside its magnifier, or in a narrow editor, where that is all there is of it, its whole place. */
 @container ks-titlebar (max-width: 1440px) {
-  .ks-menu-search:has(~ .ks-export) > span {
+  .ks-titlebar[data-exporting] .ks-menu-search > span {
     margin-right: calc(-6px - var(--ks-control));
     visibility: hidden;
   }
 }
 @container ks-titlebar (max-width: 700px) {
-  .ks-menu-search:has(~ .ks-export) {
+  .ks-titlebar[data-exporting] .ks-menu-search {
     display: none;
   }
 }

@@ -33,13 +33,15 @@ afterEach(() => {
   resetDeckUi();
 });
 
+/** The editor's window as far as the deck's view goes. */
+const WINDOW = { state: { fullScreen: false }, subscribe: () => () => {} };
 /** A session as far as the deck's view goes: how saving stands, and the write. */
 const kept = (flush: () => Promise<void>) => ({ flush, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
 
 const open = async () => {
   render(<DeckView path={DECK} />);
   await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
-  return (session: unknown) => act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(session, session ? {} : null));
+  return (session: unknown) => act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(session, session ? WINDOW : null));
 };
 
 describe("the open deck when the open pages are written", () => {
@@ -67,7 +69,7 @@ describe("the open deck when the open pages are written", () => {
     const shown = render(tab("visible"));
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const flush = vi.fn(async () => {});
-    act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(kept(flush), {}));
+    act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(kept(flush), WINDOW));
     shown.rerender(tab("hidden"));
     await flushOpenPage();
     expect(flush).toHaveBeenCalledTimes(1);

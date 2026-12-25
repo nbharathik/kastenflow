@@ -8,6 +8,7 @@
 import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, useStoreApi, type Viewport } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
+import { useOverWindow } from "../../../lib/use-over-window";
 import { Kbd } from "../../../ui/Kbd";
 import { useBoardPrefs } from "../board-prefs";
 import { useMapSync } from "../map-live";
@@ -99,6 +100,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   useKeepInView(board, wrapper);
   useLinkedNode(board);
   useFocusPeek(wrapper, focus && !presenting);
+  useOverWindow(wrapper, presenting);
   // The palette acts on the whiteboard in front (a board inside a page is worked on from its own bars).
   useEffect(() => {
     if (embedded) return;
