@@ -404,7 +404,7 @@ fn saving_in_a_vault_without_the_database_sets_it_up_first() {
 
 #[test]
 fn a_skill_is_in_use_only_while_its_status_is_active_or_missing() {
-    let (_t, k, _s) = open();
+    let (t, k, _s) = open();
     k.add_skill(
         &Actor::Human,
         &input("Tone", "skill", &["pages"], "Warm. Then short."),
@@ -426,6 +426,18 @@ fn a_skill_is_in_use_only_while_its_status_is_active_or_missing() {
     assert!(active(json!("active")));
     assert!(!active(json!("draft")));
     assert!(active(json!(null)));
+    // What is written there by hand is a no when it is not a yes.
+    let file = t.vault.root().join(&path);
+    let as_saved = std::fs::read_to_string(&file).unwrap();
+    for no in ["false", "[draft]"] {
+        let by_hand = as_saved.replacen("props:\n", &format!("props:\n  Status: {no}\n"), 1);
+        assert_ne!(by_hand, as_saved);
+        std::fs::write(&file, by_hand).unwrap();
+        k.rescan(NOW.millis).unwrap();
+        assert!(!k.find_skill("Tone").unwrap().unwrap().active, "{no}");
+    }
+    std::fs::write(&file, as_saved).unwrap();
+    k.rescan(NOW.millis).unwrap();
     let skill = k.find_skill("Tone").unwrap().unwrap();
     assert_eq!(skill.about, "Warm.", "its first sentence");
     assert_eq!(skill.when, None);
