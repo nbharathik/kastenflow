@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 
 import { colorForKey, colorName, cssColor } from "../colors";
 import { ColorSwatches } from "./ColorSwatches";
+import { FloatingPanel } from "./FloatingPanel";
 import { closeOnEscape, focusBoard, moveAlong, useDismiss } from "./dismiss";
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
   mixed?: boolean;
   onPick: (color: string | null) => void;
   label?: string;
-  /** Which side of the dot the swatches open on. */
+  /** Which side of the dot the swatches open on when both have room. */
   placement?: "above" | "below";
 }
 
@@ -23,14 +24,15 @@ export function ColorDot({ value, mixed = false, onPick, label = "Colour", place
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, root, close);
+  useDismiss(open, root, close, panel);
 
   // Opened, the focus goes to the colour in use, so the arrows start there.
   useEffect(() => {
     if (!open) return;
-    const swatches = root.current?.querySelectorAll<HTMLElement>(".kasten-board-swatch");
-    (root.current?.querySelector<HTMLElement>("[aria-pressed='true']") ?? swatches?.[0])?.focus({ preventScroll: true });
+    const swatches = panel.current?.querySelectorAll<HTMLElement>(".kasten-board-swatch");
+    (panel.current?.querySelector<HTMLElement>("[aria-pressed='true']") ?? swatches?.[0])?.focus({ preventScroll: true });
   }, [open]);
 
   const choose = (color: string | null) => {
@@ -57,9 +59,9 @@ export function ColorDot({ value, mixed = false, onPick, label = "Colour", place
         <span className={`kasten-dot${value ? "" : " is-none"}${mixed ? " is-mixed" : ""}`} style={!mixed && value ? { background: cssColor(value) } : undefined} />
       </button>
       {open && (
-        <div className={`kasten-pop kasten-color-pop is-${placement}`} role="dialog" aria-label={label} onKeyDown={keys}>
+        <FloatingPanel anchor={root} side={placement} panel={panel} className="kasten-color-pop" role="dialog" aria-label={label} onKeyDown={keys}>
           <ColorSwatches value={mixed ? null : value} onPick={choose} />
-        </div>
+        </FloatingPanel>
       )}
     </span>
   );

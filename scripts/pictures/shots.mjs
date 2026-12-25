@@ -17,6 +17,8 @@ const find = async (page, words) => {
 };
 const boardReady = async (page) => {
   await page.locator(".react-flow").waitFor();
+  // Without the ring that shows where the keyboard is.
+  await page.evaluate(() => document.activeElement?.blur());
   await page.waitForTimeout(1000);
 };
 

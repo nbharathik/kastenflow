@@ -105,6 +105,7 @@ impl Kasten {
             AgentOp::Move { path, project } => {
                 note_ref(&self.move_note(actor, path, project.as_deref())?)
             }
+            AgentOp::ToInbox { path } => note_ref(&self.move_to_inbox(actor, path)?.note),
             AgentOp::JournalAppend {
                 date,
                 markdown,

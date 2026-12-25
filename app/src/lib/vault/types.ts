@@ -4,13 +4,14 @@
 
 import type { AgentModeOps } from "./agent-mode-types";
 import type { AgentsNowOps } from "./agents-now-types";
+import type { AutomationOps } from "./automation-types";
 import type { BatchOps } from "./batch-types";
 import type { TaskOps } from "./task-types";
 import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
-import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
+import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardTemplate, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
 import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
@@ -27,6 +28,7 @@ import type {
   Backlink,
   DayMention,
   Hit,
+  ThingHit,
   MetaField,
   NewNote,
   NoteFile,
@@ -49,13 +51,13 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 
 // Tags, their schemas and views, starter kits: see tag-types.ts.
-export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
+export type { AddedKit, ChartInterval, ChartKind, ChartMeasure, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
 
 // Sources and highlights: see source-types.ts.
 export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceChapter, SourceHighlights, SourceInfo, SourceNotes, SourceOps, SourceRenamed } from "./source-types";
@@ -99,7 +101,7 @@ export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, TableFile, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
-export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
+export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardTemplate, BoardView, LineStyle, MadeNote, RawItems, ShapeKind, SourceBranch } from "./board-types";
 
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,
@@ -113,6 +115,7 @@ export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan,
 export { BUNDLE_MANIFEST } from "./bundle-types";
 export type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "./search-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
+export type { AutomationOps } from "./automation-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
 /** What the core tells the window while it runs. */
@@ -152,6 +155,7 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    AutomationOps,
     RescueOps,
     AgentModeOps,
     AgentsNowOps,
@@ -216,6 +220,8 @@ export interface VaultClient
   journal(date: string, project?: string | null): Promise<NoteFile>;
   applyTemplate(path: string, template: string, date: string): Promise<NoteFile>;
   search(query: string, limit?: number): Promise<Hit[]>;
+  /** The things on boards and in diagrams whose words match, best first. */
+  searchThings(query: string, limit?: number): Promise<ThingHit[]>;
   /** Notes whose links go to the note at `path`. */
   backlinks(path: string): Promise<Backlink[]>;
   listTrash(): Promise<Trashed[]>;
@@ -291,6 +297,12 @@ export interface VaultClient
   moveBoard(path: string, project: string | null): Promise<BoardMoved>;
   /** Copies a board beside itself; resolves to the copy's path. */
   duplicateBoard(path: string): Promise<string>;
+  /** The templates a new board can start from: the app's, then the person's own. */
+  boardTemplates(): Promise<BoardTemplate[]>;
+  /** `createBoard`, starting from a template's id. */
+  createBoardFrom(title: string, project: string | null, template: string): Promise<string>;
+  /** Keeps a board as a template in `templates/boards/`; resolves to its path. */
+  saveBoardTemplate(path: string, title: string): Promise<string>;
   /** `layout`: grid or cluster_by_tag; `positions` places each note instead. */
   addToBoard(board: string, notes: string[], layout?: "grid" | "cluster_by_tag", positions?: [number, number][]): Promise<BoardAdded>;
   addSticky(board: string, text: string, at?: [number, number]): Promise<string>;

@@ -9,6 +9,7 @@ import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
 import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
+import { AUTOMATION_RULES } from "../../lib/vault/automation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
 import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
 import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
@@ -59,6 +60,7 @@ const RULES = {
   journal: "pass",
   applyTemplate: "own",
   search: "pass",
+  searchThings: "pass",
   backlinks: none,
   listTrash: "pass",
   readTrashed: "pass",
@@ -98,6 +100,9 @@ const RULES = {
   boards: "pass",
   board: "pass",
   createBoard: "pass",
+  createBoardFrom: "pass",
+  boardTemplates: "pass",
+  saveBoardTemplate: "pass",
   renameBoard: "pass",
   moveBoard: "pass",
   duplicateBoard: "pass",
@@ -210,6 +215,7 @@ const RULES = {
   ...REFERENCE_RULES,
   ...BUNDLE_RULES,
   ...HEALTH_RULES,
+  ...AUTOMATION_RULES,
   ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,

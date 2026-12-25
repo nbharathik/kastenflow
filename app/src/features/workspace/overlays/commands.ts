@@ -19,6 +19,7 @@ import { startNewDeck } from "../../slides/store";
 import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
+import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { openLibrary, searchLibrary } from "../../library/request";
@@ -106,6 +107,8 @@ export const COMMANDS: Command[] = [
   { id: "new-tag", label: "New tag…", words: "create tag database table properties", run: () => newTag() },
   { id: "new-studio", label: "New Studio…", words: "create project agent writes web page app", when: inTauri, run: () => askNewStudio(true) },
   { id: "new-collection", label: "New collection…", words: "save search saved filter smart list query create", run: () => newCollection() },
+  { id: "automations", label: "Go to Automations", words: "workflow routine schedule by itself automatic trigger agent run every week", run: () => workspace().go({ view: "automations" }) },
+  { id: "new-automation", label: "New automation…", words: "workflow routine schedule automatic trigger create make agent every week", run: () => newAutomation() },
   { id: "calendar", label: "Go to Calendar", words: "month week dates due schedule", run: () => workspace().go({ view: "calendar" }) },
   { id: "boards", label: "Go to Whiteboards", words: "board canvas map spatial heptabase", run: () => workspace().go({ view: "boards" }) },
   { id: "new-board", label: "New whiteboard", words: "board canvas map brainstorm create", run: () => startNewBoard() },

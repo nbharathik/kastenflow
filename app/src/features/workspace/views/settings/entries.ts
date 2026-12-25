@@ -123,7 +123,7 @@ export const ENTRIES: SettingEntry[] = [
       "tools strip left edge canvas hide",
     ],
     ["minimap", "Show the minimap", "A small map of the board in a corner, for large boards. M turns it on and off on a board.", "overview map corner large"],
-    ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. The + menu on a board sets it too.", "card sticky note create empty"],
+    ["doubleClick", "Double-click on empty space makes", "What a double-click on an empty part of a board makes. More, on a board, sets it too.", "card sticky note create empty"],
   ]),
   ...make("ai", [
     ["providers", "Providers", "What answers your chats: Anthropic, OpenAI, OpenRouter, a server on this computer such as Ollama, or your ChatGPT plan, each with the model new chats start with. Keys are kept in this computer's keychain.", "anthropic claude openai gpt openrouter api key model vllm ollama lm studio local server compatible address base url add ai service test remove", { jump: true }],

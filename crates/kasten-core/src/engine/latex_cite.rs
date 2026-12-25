@@ -7,11 +7,13 @@
 
 use std::fs;
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::review::Preview;
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, Target};
+use crate::atomic::{create_atomic, write_atomic};
 use crate::bib::{BibEntry, edit, style};
 use crate::diff::unified;
 use crate::error::{Error, Result};
@@ -29,6 +31,20 @@ fn invalid(why: impl Into<String>) -> Error {
 
 fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+/// A list of references, as an article or a report has it.
+pub(super) const LIST: &str = "\\bibliographystyle{plain}\n\\bibliography{references}";
+/// The same on slides, which print only what stands in a frame.
+pub(super) const FRAME_LIST: &str = "\\begin{frame}[allowframebreaks]{References}\n  \\bibliographystyle{plain}\n  \\bibliography{references}\n\\end{frame}";
+
+/// What keeping the entries of cited References did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KeptReferences {
+    /// The `.bib` file entries were added to.
+    pub added: Option<String>,
+    /// The document loads a bibliography, so a citation shows in the PDF.
+    pub loads: bool,
 }
 
 /// Where the Reference was found.
@@ -108,23 +124,46 @@ impl Kasten {
         )))
     }
 
-    /// The document's `references.bib` with the entry added.
-    fn bib_with(&self, doc: &LatexDoc, entry: &BibEntry) -> Result<BibChange> {
-        let path = format!("{}/{LOCAL_BIB}", doc.folder);
+    /// The `.bib` file new entries go to: `references.bib`, or, when the root
+    /// file loads others and not that one, the first of them that is there.
+    fn bib_home(&self, doc: &LatexDoc) -> String {
+        let own = format!("{}/{LOCAL_BIB}", doc.folder);
+        let loaded = self
+            .source_text(&doc.main_path)
+            .map(|root| loaded_bibs(&root))
+            .unwrap_or_default();
+        if loaded.iter().any(|name| name == LOCAL_BIB) {
+            return own;
+        }
+        loaded
+            .iter()
+            .filter(|name| !name.contains("..") && !name.starts_with('/'))
+            .map(|name| format!("{}/{name}", doc.folder))
+            .find(|path| self.source_text(path).is_ok())
+            .unwrap_or(own)
+    }
+
+    /// The document's bibliography with the entries added.
+    fn bib_with(&self, doc: &LatexDoc, entries: &[BibEntry]) -> Result<BibChange> {
+        let path = self.bib_home(doc);
         let before = match self.source_text(&path) {
             Ok(text) => Some(text),
             Err(Error::NotFound(_)) => None,
             Err(other) => return Err(other),
         };
         let eol = before.as_deref().map_or("\n", style::eol_of);
-        let text = latex::bib_entry(&entry.kind, &entry.key, &entry.fields, eol)?;
-        let after = match &before {
-            Some(held) => edit::append(held, &text),
-            None => text,
-        };
+        let mut after = before.clone().unwrap_or_default();
+        for entry in entries {
+            let text = latex::bib_entry(&entry.kind, &entry.key, &entry.fields, eol)?;
+            after = match after.is_empty() {
+                true => text,
+                false => edit::append(&after, &text),
+            };
+        }
         if after.len() > MAX_SOURCE_BYTES {
             return Err(invalid(format!(
-                "{LOCAL_BIB} would be over {} KB with this entry",
+                "{} would be over {} KB with this entry",
+                name_of(&path),
                 MAX_SOURCE_BYTES / 1024
             )));
         }
@@ -158,7 +197,10 @@ impl Kasten {
         let found = self.find_reference(&doc, key.trim())?;
         let (key, bib) = match found {
             Found::InDocument(key) | Found::InVault(key) => (key, None),
-            Found::Reference(entry) => (entry.key.clone(), Some(self.bib_with(&doc, &entry)?)),
+            Found::Reference(entry) => (
+                entry.key.clone(),
+                Some(self.bib_with(&doc, std::slice::from_ref(&entry))?),
+            ),
         };
         let cited = latex::cite_into(&tex_before, at.as_deref(), &key, name_of(file))?;
         Ok(CitePlan {
@@ -168,6 +210,84 @@ impl Kasten {
             key,
             bib,
             root: doc.main_path,
+        })
+    }
+
+    /// Whether a file of the document loads a bibliography.
+    fn doc_loads_bibliography(&self, doc: &LatexDoc) -> bool {
+        self.latex_files(doc).is_ok_and(|files| {
+            files
+                .iter()
+                .filter(|file| file.ends_with(".tex"))
+                .any(|file| {
+                    self.source_text(&format!("{}/{file}", doc.folder))
+                        .is_ok_and(|text| loads_bibliography(&text))
+                })
+        })
+    }
+
+    /// Whether one of the keys is a Reference of the vault.
+    pub(super) fn cites_references(&self, cites: &[String]) -> Result<bool> {
+        if cites.is_empty() {
+            return Ok(false);
+        }
+        let held = self.bibliography()?;
+        Ok(std::iter::once(&held.managed)
+            .chain(&held.external)
+            .flat_map(|file| &file.entries)
+            .any(|entry| cites.iter().any(|key| key.eq_ignore_ascii_case(&entry.key))))
+    }
+
+    /// Keeps the entries of the References a person cited in the document in
+    /// `folder` in its own bibliography, each once, as one commit. A key that
+    /// is there already, or in no Reference, changes nothing.
+    pub fn keep_references(
+        &self,
+        actor: &Actor,
+        folder: &str,
+        keys: &[String],
+        now: Instant,
+    ) -> Result<KeptReferences> {
+        if actor.is_agent() {
+            return Err(invalid("Agents cite through the guarded citation"));
+        }
+        let doc = self.doc_in_folder(folder)?;
+        let mut entries: Vec<BibEntry> = Vec::new();
+        for key in keys.iter().map(|key| key.trim()) {
+            if style::check_key(key).is_err() || entries.iter().any(|entry| entry.key == key) {
+                continue;
+            }
+            match self.find_reference(&doc, key) {
+                Ok(Found::Reference(entry)) => entries.push(entry),
+                Ok(_) | Err(Error::Invalid(_)) => {}
+                Err(other) => return Err(other),
+            }
+        }
+        let loads = self.doc_loads_bibliography(&doc);
+        if entries.is_empty() {
+            return Ok(KeptReferences { added: None, loads });
+        }
+        let bib = self.bib_with(&doc, &entries)?;
+        let file = self.vault.file_of(&bib.path, &[".bib"])?;
+        self.apply(actor, "cite_reference", false, now.millis, |_| {
+            if fs::read_to_string(&file).ok() != bib.before {
+                return Err(invalid(
+                    "The bibliography changed while the reference was added. Try again",
+                ));
+            }
+            match &bib.before {
+                Some(_) => write_atomic(&file, bib.after.as_bytes())?,
+                None => create_atomic(&file, bib.after.as_bytes())?,
+            }
+            Ok(Change {
+                message: format!("cite: {} for {}", entries[0].key, doc.title),
+                paths: vec![bib.path.clone()],
+                value: (),
+            })
+        })?;
+        Ok(KeptReferences {
+            added: Some(bib.path),
+            loads,
         })
     }
 
@@ -292,4 +412,32 @@ fn loads_bibliography(root: &str) -> bool {
             || code.contains("\\printbibliography")
             || code.contains("thebibliography")
     })
+}
+
+/// The `.bib` files a root file names, in order, each with its ending.
+fn loaded_bibs(root: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in root.lines() {
+        let code = line.split('%').next().unwrap_or("");
+        for command in ["\\bibliography{", "\\addbibresource"] {
+            let Some((_, rest)) = code.split_once(command) else {
+                continue;
+            };
+            // `\addbibresource` may have options before its braces.
+            let inside = match command.ends_with('{') {
+                true => Some(rest),
+                false => rest.split_once('{').map(|(_, inside)| inside),
+            };
+            let Some((list, _)) = inside.and_then(|inside| inside.split_once('}')) else {
+                continue;
+            };
+            for name in list.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                names.push(match name.ends_with(".bib") {
+                    true => name.to_owned(),
+                    false => format!("{name}.bib"),
+                });
+            }
+        }
+    }
+    names
 }

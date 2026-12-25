@@ -250,6 +250,18 @@
     stroke-linejoin: round;
     stroke-width: 2;
   }
+  .kasten-w-chart-plot.opens :is(svg, li) {
+    cursor: pointer;
+  }
+  .kasten-w-chart-plot .kasten-w-chart-whole {
+    fill: var(--color-ink);
+    font-size: var(--text-20);
+    font-weight: 600;
+  }
+  .kasten-w-chart-area {
+    fill: var(--mark);
+    fill-opacity: 0.22;
+  }
   .kasten-w-chart-dot {
     fill: var(--mark);
     stroke: var(--color-canvas);
