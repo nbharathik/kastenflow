@@ -80,7 +80,7 @@ describe("a view of a database on paper", () => {
 
   it("writes groups with their counts and calculations", async () => {
     expect((await view("Grouped")).said).toEqual([
-      [["Title", "points"], ["Todo (1)", "Sum 3"], ["Write intro", "3"], ["Done (1)", "Sum 10"], ["Book flights", "10"], ["No value (1)", "Sum 1"], ["Loose end", "1"], ["", "Sum 14"]],
+      [["Title", "points"], ["Todo (1)", "Sum 3"], ["Write intro", "3"], ["Done (1)", "Sum 10"], ["Book flights", "10"], ["No status (1)", "Sum 1"], ["Loose end", "1"], ["", "Sum 14"]],
     ]);
   });
 
