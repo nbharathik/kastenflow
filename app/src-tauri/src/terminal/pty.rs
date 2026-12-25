@@ -22,7 +22,7 @@ pub use super::flow::Out;
 use super::tree;
 use crate::plugins::latex::proc::end_left_running;
 
-/// How long the last output is waited for once the program has ended.
+/// How long it must be quiet, once the program has ended, for its last output to be over.
 const DRAIN: Duration = Duration::from_millis(1500);
 /// How long what an agent left running has to end by itself.
 const LEFT: Duration = Duration::from_secs(2);

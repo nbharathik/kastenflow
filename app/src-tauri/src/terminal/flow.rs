@@ -18,6 +18,8 @@ const AHEAD: usize = 2 * PIECE;
 /// What is still taken of a program that is over: something it left running
 /// may print for ever.
 const LATE: usize = 1024 * 1024;
+/// How often the last output of a program may keep coming.
+const TURNS: usize = 8;
 
 /// What the page gets, in this order: output, then the end, once.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,13 +146,24 @@ impl Flow {
         self.change(|s| s.winding_up = true);
     }
 
-    /// The program ended with `code`. Its last output has `most` to come: what
-    /// it left running may keep the terminal open for ever.
-    pub fn ended(&self, code: Option<i32>, most: Duration) {
+    /// The program ended with `code`. Its last output is waited for while some
+    /// comes at least every `quiet`, so that a busy computer loses none of it,
+    /// and `TURNS` times that long at most: what the program left running may
+    /// keep the terminal open for ever.
+    pub fn ended(&self, code: Option<i32>, quiet: Duration) {
         self.change(|s| s.winding_up = true);
-        if !self.wait_for(most, |s| s.drained) {
-            self.change(|s| s.gave_up = true);
+        for _ in 0..TURNS {
+            let late = self.held().late;
+            self.wait_for(quiet, |s| s.drained || s.late > late);
+            let state = self.held();
+            if state.drained || state.late == late {
+                break;
+            }
+            drop(state);
+            // The rest of this turn: output that comes byte by byte takes no turn each.
+            self.wait_for(quiet, |s| s.drained);
         }
+        self.change(|s| s.gave_up = !s.drained);
         self.change(|s| s.code = Some(code));
     }
 

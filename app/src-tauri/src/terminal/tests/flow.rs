@@ -66,3 +66,33 @@ fn once_it_is_over_nothing_waits_and_only_so_much_is_still_taken() {
     }
     assert_eq!(sent, BEHIND);
 }
+
+#[test]
+fn the_last_output_is_waited_for_while_it_still_comes_and_not_for_ever() {
+    let quiet = Duration::from_millis(60);
+    // A slow reader: more comes each 40 ms, for longer than one quiet time.
+    for (pieces, comes_to_an_end) in [(6, true), (200, false)] {
+        let flow = Arc::new(Flow::default());
+        let fill = Arc::clone(&flow);
+        flow.wind_up();
+        let reader = std::thread::spawn(move || {
+            for _ in 0..pieces {
+                if !fill.put(b"line") {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            fill.drained();
+        });
+        flow.ended(Some(0), quiet);
+        let mut sent = 0;
+        loop {
+            match flow.next() {
+                Out::Exit(code) => break assert_eq!(code, Some(0)),
+                out => sent += size(&out),
+            }
+        }
+        reader.join().unwrap();
+        assert_eq!(sent == 4 * pieces, comes_to_an_end, "{sent} of {pieces}");
+    }
+}

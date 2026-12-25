@@ -69,7 +69,7 @@ describe("the deck's window state", () => {
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const goTo = vi.fn();
     const open = (ids: string[]) =>
-      act(() => (last().onSession as (s: unknown, u: unknown) => void)({ goTo, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, deck: { slides: ids.map((id) => ({ id })) }, subscribe: () => () => {} }, { state: { fullScreen: false }, subscribe: () => () => {} }));
+      act(() => (last().onSession as (s: unknown, u: unknown) => void)({ goTo, flush: async () => {}, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, deck: { slides: ids.map((id) => ({ id })) }, subscribe: () => () => {} }, { state: { fullScreen: false }, subscribe: () => () => {} }));
     open(["s1", "s3"]);
     expect(goTo).not.toHaveBeenCalled();
     open(["s1", "s2"]);
@@ -88,7 +88,7 @@ describe("the deck's window state", () => {
     render(shown());
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const openDock = vi.fn();
-    act(() => (last().onSession as (s: unknown, u: unknown) => void)({ state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} }, { openDock, state: { fullScreen: false }, subscribe: () => () => {} }));
+    act(() => (last().onSession as (s: unknown, u: unknown) => void)({ flush: async () => {}, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} }, { openDock, state: { fullScreen: false }, subscribe: () => () => {} }));
     wantAssistant(DECK);
     expect(openDock).toHaveBeenCalledWith("ai");
   });
