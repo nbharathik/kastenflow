@@ -14,6 +14,7 @@ import type { Pane, Place, Tab } from "../features/workspace/tabs";
 import { noteAt } from "../features/workspace/tree";
 import { whereIfShared } from "../features/workspace/where";
 import type { BoardInfo, DeckInfo, NoteMeta, SourceInfo } from "../lib/vault/types";
+import { withoutPageEnding } from "../lib/vault/note-name";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { lineIcon } from "../ui/glyph";
@@ -43,7 +44,7 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   if (place.view === "page") {
     if (isDraft(place.path)) return draftSpec(place.path)?.kind === "card" ? { icon: lineIcon("card"), title: "Quick note" } : { icon: lineIcon("page"), title: "New page" };
     const note = place.path ? noteAt(notes, place.path) : undefined;
-    if (!note) return { icon: lineIcon("page"), title: place.path?.split("/").pop()?.replace(/\.md$/, "") ?? "Page" };
+    if (!note) return { icon: lineIcon("page"), title: withoutPageEnding(place.path?.split("/").pop() ?? "") || "Page" };
     // Pages that share a title say where they live, on hover.
     const where = whereIfShared(note, notes);
     return { icon: iconOf(note), title: titleOf(note), ...(where ? { where } : {}) };

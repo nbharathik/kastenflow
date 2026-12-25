@@ -11,6 +11,7 @@ import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useKeyLabel, withKey } from "../features/shortcuts/store";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
+import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { startBackupLook } from "../features/backup/look";
@@ -87,6 +88,7 @@ const loadPalette = () => import("../features/workspace/overlays/Palette").then(
 const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
+const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -137,6 +139,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const settingUpBackup = useBackupWizard((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
+  const rescuing = useRescue((s) => s.asking !== null);
   useGlobalShortcuts();
   useWindowTitle();
   useWeeklyCheck();
@@ -175,6 +178,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
           stopLook = startBackupLook();
+          void askAboutMove(connection.client);
         }
         if (!cancelled) {
           preloadEditor();
@@ -320,6 +324,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {lookingAtKept && (
         <Suspense fallback={null}>
           <KeptWords />
+        </Suspense>
+      )}
+      {rescuing && (
+        <Suspense fallback={null}>
+          <RescueOverlays />
         </Suspense>
       )}
       {leaving && (

@@ -7,6 +7,7 @@
 import type { NoteMeta } from "../../lib/vault/types";
 import { names, readSaved, type Saved } from "./saved";
 import { readSets, type TabSet } from "./tab-sets";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** The settings that belong to a vault. They are read and changed with the others, through `usePrefs`. */
 export interface VaultLists {
@@ -102,13 +103,13 @@ export function ownShare(notes: readonly NoteMeta[]): Partial<VaultLists> | null
   const lists = readLists(sharedLists() as Saved);
   const paths = new Set(notes.map((n) => n.path));
   const ids = new Set(notes.map((n) => n.id));
-  const has = (path: string) => !path.endsWith(".md") || paths.has(path);
+  const has = (path: string) => !isPagePath(path) || paths.has(path);
   const share = {
     ...lists,
     favourites: lists.favourites.filter(has),
     pinnedPages: lists.pinnedPages.filter(has),
     tabSets: lists.tabSets.filter(({ tabs }) => {
-      const pages = tabs.filter((tab) => tab.place.path?.endsWith(".md"));
+      const pages = tabs.filter((tab) => isPagePath(tab.place.path ?? ""));
       return pages.length === 0 || pages.some((tab) => (tab.id ? ids.has(tab.id) : paths.has(tab.place.path!)));
     }),
   };

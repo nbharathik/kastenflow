@@ -27,6 +27,7 @@ import { useGraphPrefs, type ScopeChoice } from "./graph-prefs";
 import { useFullScreen } from "./use-full-screen";
 import { useLayout } from "./use-layout";
 import { useVaultGraph } from "./use-graph";
+import { isPagePath } from "../../lib/vault/note-name";
 
 export interface GraphViewProps {
   /** A page to show the graph around, or a project page to show its project. */
@@ -48,7 +49,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const [prefs, patch] = useGraphPrefs();
 
   const [choice, setChoice] = useState<ScopeChoice>(() => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
-  const [anchor, setAnchor] = useState<string | null>(() => (path && !isProjectPage(path) ? path : (recent.find((p) => p.endsWith(".md") && noteAt(notes, p)) ?? null)));
+  const [anchor, setAnchor] = useState<string | null>(() => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
   const [pickedProject, setPickedProject] = useState<string | null>(() => (path && isProjectPage(path) ? projectFolder(path) : null));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [round, setRound] = useState(0);

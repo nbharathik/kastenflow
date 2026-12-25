@@ -26,6 +26,7 @@ const DOT: Record<ActivityState, string> = {
   external: "bg-warning",
   proposed: "bg-warning",
   stale: "bg-warning",
+  off: "bg-warning",
   failed: "bg-danger",
 };
 
@@ -53,7 +54,7 @@ export function ActivityStatus() {
     if (!client) return;
     const timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [client, stamp, status?.pending, commitError]);
+  }, [client, stamp, status, commitError]);
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
 
   const activity = useMemo(() => activityOf({ saves, commitError, health }), [saves, commitError, health]);

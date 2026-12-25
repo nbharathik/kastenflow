@@ -15,6 +15,7 @@ import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { HealthOps } from "./health-types";
+import type { RescueOps } from "./rescue-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
 import type {
@@ -138,6 +139,7 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    RescueOps,
     AgentModeOps,
     BatchOps,
     JournalOps,

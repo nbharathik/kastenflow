@@ -10,6 +10,7 @@ import { useWorkspace } from "../../store";
 import { titleOf } from "../../names";
 import { templates } from "../../tree";
 import { Group, Row } from "./parts";
+import { withoutPageEnding } from "../../../../lib/vault/note-name";
 
 export function TemplateSettings() {
   const client = useWorkspace((s) => s.client);
@@ -33,7 +34,7 @@ export function TemplateSettings() {
       useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
-  const choices = templates(notes).map((t) => ({ name: t.path.replace(/^templates\//, "").replace(/\.md$/, ""), label: titleOf(t) }));
+  const choices = templates(notes).map((t) => ({ name: withoutPageEnding(t.path.replace(/^templates\//, "")), label: titleOf(t) }));
 
   useEffect(() => {
     client?.missingTemplates().then(setMissing, () => {});

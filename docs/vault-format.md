@@ -106,7 +106,8 @@ My notes/
     imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
-  .gitignore                     ignores .kasten/cache/ and write.lock
+  .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -569,9 +570,34 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 - Deleting a note moves it to `.trash/<time>/`, under its old path, until the trash is emptied. A page's sub-pages go with it into the same folder, and restoring the page brings them back.
 - A project goes whole. Trashing `projects/<name>/_project.md` moves the folder `projects/<name>/` to `.trash/<time>/projects/<name>/`, with every file in it, and the pages below its own that are filed elsewhere go into the same `.trash/<time>/`. Restoring the page puts all of it back: as it was when the folder is free; into a folder that is there without a `_project.md`, each file in its place or beside what has it, under a free name; and when another project has the folder, into a free one (`projects/<name>-2/`), with the paths in its own notes, boards and decks following. Nothing that is there is replaced.
 
+- History takes in every file of the vault, also one in a folder with a `.git` of its own. A file that cannot be read (another program holds it, or your account may not open it) is left out of that entry and named in Settings → Vault health; the rest goes in, and the file is tried again every ten minutes.
+- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays. Packing stops as soon as anything is written, and can be cut off at any point.
+
+## When something in a vault is damaged
+
+A vault opens even when a part of it cannot be used. The app then works without that part, says so in the status bar, and offers the way out in Settings → Vault health. Nothing is deleted on the way.
+
+- **The history.** A `.git` that cannot be used stays as it is until you choose: start a new history, or bring it back from the backup repository or a backup file. The damaged folder is moved to `.git-damaged-<time>` in the vault first, and never deleted. Small damage (git's own list of files, its settings, the name of the newest entry) is mended by itself, and the damaged file is kept beside the new one.
+- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
+- **The index.** It is made again from the files.
+- **A folder that may not be read.** It is skipped and named; the rest of the vault shows as always.
+
 ## Editing outside KastenFlow
 
-The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
+The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. Changes made while KastenFlow was closed are found when the vault opens and become one entry of their own; the app says how many files it was, and **Compare** shows them, with Undo. Where a folder cannot be watched (some network drives), KastenFlow looks for changes every five minutes, and Vault health says so.
+
+**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
+
+| Left by | Name |
+|---|---|
+| KastenFlow, when a file changed while you typed | `Plan (conflict 2026-12-24 14-05).md` |
+| Get latest | `Plan (from other computer 2026-12-24 14-05).md` |
+| Dropbox | `Plan (Mia's conflicted copy 2026-12-24).md`, also in other languages |
+| Nextcloud | `Plan (conflicted copy 2026-12-24 140500).md` |
+| Syncthing | `Plan.sync-conflict-20261224-140500-ABCDEFG.md` |
+| OneDrive | `Plan-LAPTOP-7QK2M9XA.md`, when `Plan.md` is there too |
+
+The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
 
 ## Other folders
 
@@ -581,6 +607,8 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 - the sidebar shows every folder outside KastenFlow's own as a folder, under "Folders";
 - notes at the top of the folder are pages;
 - links, embeds and frontmatter `tags` work as they do in a KastenFlow vault; other frontmatter keys, such as Obsidian's properties, are kept as they are.
+
+Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
 
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 

@@ -14,9 +14,11 @@ export interface HealthInput {
   conflicts: string[];
   /** The preview's notes, for the index line. */
   indexed: number;
+  /** Every path of a page. */
+  held?: ReadonlySet<string>;
 }
 
-export function previewHealth({ revision, counts, trash, conflicts, indexed }: HealthInput): Health {
+export function previewHealth({ revision, counts, trash, conflicts, indexed, held = new Set() }: HealthInput): Health {
   return {
     revision,
     counts,
@@ -27,11 +29,15 @@ export function previewHealth({ revision, counts, trash, conflicts, indexed }: H
     proposals: 0,
     trash: { items: trash, bytes: 0 },
     conflicts,
+    copies: conflicts.map((path) => ({ path, original: held.has(originalOf(path)) ? originalOf(path) : null, by: "KastenFlow" })),
     lastCheck: null,
     synced: null,
     format: 1,
   };
 }
+
+/** The page a copy was made from. */
+export const originalOf = (copy: string): string => copy.replace(/ \(conflict [^)]*\)(?=(\.[^./]+)+$)/, "");
 
 /** A copy a conflicting save made: `name (conflict 2026-10-11 09-30).md`. */
 export const isConflictCopy = (path: string) => /\(conflict [^)]*\)(\.[^./]+)+$/.test(path);

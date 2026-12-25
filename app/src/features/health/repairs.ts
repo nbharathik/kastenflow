@@ -4,7 +4,10 @@
 // drawing a diagram's picture again. Planning reads nothing and writes nothing.
 
 import { drawAgainLater, useDiagramHost } from "../diagrams/host-store";
+import type { VaultClient } from "../../lib/vault/types";
+import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
+import { useHealth } from "./health-store";
 import type { Repair } from "./health-sections";
 import { untouched } from "../workspace/undo";
 
@@ -22,8 +25,10 @@ export interface RepairPlan {
   undo: string;
   /** Why it cannot be done now; null when it can. */
   blocked: string | null;
-  /** Does it. Resolves to a sentence about what was done; throws the reason when it is blocked or fails. */
-  apply(): Promise<string>;
+  /** What has to be typed first, and where it is said how. */
+  ask?: { label: string; placeholder: string };
+  /** Does it, with what was typed. Resolves to a sentence about what was done; throws the reason when it is blocked or fails. */
+  apply(typed?: string): Promise<string>;
 }
 
 function trashCopy(copy: string, original: string | null): RepairPlan {
@@ -73,6 +78,65 @@ function redrawPicture(diagram: string, title: string, { editorInstalled }: Repa
   };
 }
 
+/** What was set aside, to read after a repair. */
+const asideAt = (name: string | null) => (name ? ` The damaged one is in “${name}” in the vault’s folder.` : "");
+
+/** Runs a call that makes a history, and has the window look at it again. */
+async function renewed(done: string, make: (client: VaultClient) => Promise<string | null>): Promise<string> {
+  const { client, toast } = useWorkspace.getState();
+  if (!client) throw new Error("No vault is open.");
+  const said = `${done}${asideAt(await make(client))}`;
+  toast(said);
+  void useVaultStatus.getState().refresh();
+  void useHealth.getState().refreshActivity();
+  return said;
+}
+
+const NOTHING_DELETED = "No page changes, and nothing is deleted. The damaged history stays in the vault’s folder under another name.";
+
+function startHistory(): RepairPlan {
+  return {
+    will: ["Set the damaged history aside.", "Start a new one with every page as it is now."],
+    leaves: `${NOTHING_DELETED} Versions from before are not in the new history.`,
+    undo: "The history that was set aside can be put back by hand: it is the folder “.git” under its new name.",
+    blocked: null,
+    apply: () => renewed("History is on again.", (client) => client.startHistoryAgain()),
+  };
+}
+
+function fetchHistory(from: "backup" | "file"): RepairPlan {
+  const where = from === "backup" ? "the backup" : "the backup file";
+  return {
+    will: [`Read ${where} and bring back every version it holds.`, "Set the damaged history aside.", "Add what changed since that backup as the next entry."],
+    leaves: NOTHING_DELETED,
+    undo: "The history that was set aside can be put back by hand: it is the folder “.git” under its new name.",
+    blocked: null,
+    ...(from === "file" ? { ask: { label: "Backup file", placeholder: "~/OneDrive/Notes.bundle" } } : {}),
+    async apply(typed = "") {
+      const file = typed.trim();
+      if (from === "file" && !file) throw new Error("Type where the backup file is.");
+      return renewed(`History is back from ${where}.`, (client) => client.historyFromBackup(from === "file" ? file : null));
+    },
+  };
+}
+
+function writeSettings(): RepairPlan {
+  return {
+    will: ["Write the settings in force now to the vault’s settings file."],
+    leaves: "What the damaged file held is kept beside it under another name. No page changes.",
+    undo: "The file that was set aside can be put back by hand.",
+    blocked: null,
+    async apply() {
+      const { client, toast } = useWorkspace.getState();
+      if (!client) throw new Error("No vault is open.");
+      await client.writeSettingsAgain();
+      const said = "The settings file is written again.";
+      toast(said);
+      return said;
+    },
+  };
+}
+
 /** What `repair` would do. */
 export function planRepair(repair: Repair, context: RepairContext): RepairPlan {
   switch (repair.kind) {
@@ -82,5 +146,13 @@ export function planRepair(repair: Repair, context: RepairContext): RepairPlan {
       return createPage(repair.title, repair.project);
     case "redraw-picture":
       return redrawPicture(repair.diagram, repair.title, context);
+    case "start-history":
+      return startHistory();
+    case "history-from-backup":
+      return fetchHistory("backup");
+    case "history-from-file":
+      return fetchHistory("file");
+    case "write-settings":
+      return writeSettings();
   }
 }

@@ -480,6 +480,12 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::health::vault_health,
         commands::health::vault_activity,
         commands::health::vault_rescan,
+        commands::rescue::history_start_again,
+        commands::rescue::history_from_backup,
+        commands::rescue::write_settings_again,
+        commands::rescue::keep_copy,
+        commands::rescue::vault_moved,
+        commands::rescue::answer_vault_moved,
         // --- rehearsals (1.2)
         rehearsals::rehearsals,
         rehearsals::add_rehearsal,

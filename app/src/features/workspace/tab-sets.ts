@@ -6,6 +6,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./tabs";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** A tab in a set: where it was, whether it was pinned and, for a page, its id (so it is found if it moves). */
 export interface SetTab {
@@ -48,7 +49,7 @@ const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
 
 /** The id of the page `place` shows, as the notes say. */
 function idOf(place: Place, notes: readonly NoteMeta[]): string | undefined {
-  if (!place.path?.endsWith(".md")) return undefined;
+  if (!isPagePath(place.path ?? "")) return undefined;
   return notes.find((n) => n.path === place.path)?.id ?? undefined;
 }
 
