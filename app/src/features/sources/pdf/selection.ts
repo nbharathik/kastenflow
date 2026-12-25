@@ -27,10 +27,11 @@ type Spot = readonly [node: number, offset: number];
 
 const PAGE = ".kasten-pdf-page[data-page]";
 
-/** Where a text stands in the window; nothing when it is turned or not laid out. */
-function placeOf(node: Text): Piece["at"] {
+/** Where a text stands in the window; nothing when it is not laid out, or runs another way than from left to right once its page is turned
+ * by `turned` degrees. */
+function placeOf(node: Text, turned: number): Piece["at"] {
   const el = node.parentElement;
-  if (!el || el.style.getPropertyValue("--rotate")) return undefined;
+  if (!el || ((Number.parseFloat(el.style.getPropertyValue("--rotate")) || 0) + turned) % 360 !== 0) return undefined;
   const r = el.getBoundingClientRect();
   return r.width && r.height ? { start: r.left, end: r.right, base: r.bottom, size: r.height, turn: 0 } : undefined;
 }
@@ -43,11 +44,12 @@ function textOf(layer: Element): LayerText {
   if (kept && kept.first === layer.firstChild && kept.last === layer.lastChild) return kept;
   const nodes: Text[] = [];
   const pieces: Piece[] = [];
+  const turned = Number(layer.getAttribute("data-main-rotation")) || 0;
   const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node instanceof Text) {
       nodes.push(node);
-      pieces.push({ str: node.data, eol: false, at: placeOf(node), rtl: node.parentElement?.dir === "rtl" || undefined });
+      pieces.push({ str: node.data, eol: false, at: placeOf(node, turned), rtl: node.parentElement?.dir === "rtl" || undefined });
     } else if ((node as Element).tagName === "BR" && pieces.length > 0) pieces[pieces.length - 1]!.eol = true;
   }
   const read = { nodes, joined: joinPieces(pieces), first: layer.firstChild, last: layer.lastChild };
