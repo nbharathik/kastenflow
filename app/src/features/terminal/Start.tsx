@@ -1,7 +1,7 @@
 // Where a terminal begins: Claude Code, Codex or a shell, one under the
 // other. What is missing says so and how to get it.
 
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import { openUrl } from "../../lib/api";
 import { focusIsFree } from "../../lib/focus";
@@ -17,8 +17,11 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { canStart, launch, openWith } from "./actions";
 import { terminalBackend } from "./backend";
+import { leftToSee } from "./guard/words";
 import { useTerminalPrefs } from "./prefs";
-import type { TerminalAgent, TerminalInfo, TerminalKind } from "./types";
+import type { GuardSession, TerminalAgent, TerminalInfo, TerminalKind } from "./types";
+
+const LatelyRows = lazy(() => import("./guard/Lately").then((m) => ({ default: m.LatelyRows })));
 
 interface Props {
   /** The terminal that starts here. */
@@ -105,7 +108,35 @@ function Choices({ id, before, problem, info, onChanged }: Props & { info: Termi
         <NoHistory onChanged={onChanged} />
       )}
       {get && <Get agent={get} />}
+      <LeftToSee />
     </div>
+  );
+}
+
+/** What an agent left that nobody has seen: the app went while it worked, or its copy waits. */
+function LeftToSee() {
+  const [sessions, setSessions] = useState<GuardSession[]>([]);
+  useEffect(() => {
+    let live = true;
+    terminalBackend()
+      .sessions()
+      .then(
+        (all) => live && setSessions(leftToSee(all)),
+        // Only an offer: Settings and History have them too.
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (sessions.length === 0) return null;
+  return (
+    <section className="kasten-term-lately" aria-label="From before">
+      <h3>From before</h3>
+      <Suspense fallback={null}>
+        <LatelyRows sessions={sessions} />
+      </Suspense>
+    </section>
   );
 }
 

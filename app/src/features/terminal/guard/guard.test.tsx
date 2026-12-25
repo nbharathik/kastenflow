@@ -8,7 +8,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { setTerminalBackend, type TerminalBackend } from "../backend";
 import { DEMO_COPY, DEMO_SESSION, guardDemo, type GuardDemo } from "../demo/guard";
-import type { GuardReport } from "../types";
+import type { GuardReport, GuardSession } from "../types";
 import { openAgree } from "./agree";
 import { ChangesPanel } from "./ChangesPanel";
 import { CopyReview } from "./CopyReview";
@@ -16,7 +16,7 @@ import { GuardFrame } from "./GuardFrame";
 import { setPanel } from "./report";
 import { GuardSettings } from "./Settings";
 import { SessionBar } from "./SessionBar";
-import { barWords } from "./words";
+import { barWords, leftToSee } from "./words";
 
 let app: GuardDemo;
 
@@ -79,6 +79,22 @@ describe("the bar", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Changes" })).toBeNull();
     expect(document.activeElement).toBe(show);
+  });
+});
+
+describe("what is left from before", () => {
+  const session = (id: string, over: Partial<GuardSession>): GuardSession => ({
+    id, client: "claude-code", started: 1, ended: 2, cutShort: false, before: "a", after: "b", copy: null, copySettled: false, kept: [], historyMended: 0, ...over,
+  });
+  const ids = (...all: GuardSession[]) => leftToSee(all).map((s) => s.id);
+
+  it("is the newest one when the app went while it worked, and every copy that waits", () => {
+    expect(ids(session("done", {}))).toEqual([]);
+    expect(ids(session("cut", { started: 5, cutShort: true }), session("done", {}))).toEqual(["cut"]);
+    expect(ids(session("cut", { cutShort: true }), session("later", { started: 5 }))).toEqual([]);
+    expect(ids(session("copy", { copy: "/copies/1" }), session("later", { started: 5 }))).toEqual(["copy"]);
+    expect(ids(session("runs", { copy: "/copies/1", ended: null }))).toEqual([]);
+    expect(ids(session("settled", { copy: "/copies/1", copySettled: true }))).toEqual([]);
   });
 });
 
