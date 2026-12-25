@@ -12,8 +12,8 @@ import { isImageFile } from "../../../../lib/vault/assets";
 import { filesOf } from "../files";
 import { insertFiles } from "../paste-files";
 import { composing } from "../ui/ime";
-import { webAddress } from "../web-picture/address";
-import { webPicturesOf } from "../web-picture/keep";
+import { webAddress } from "../web-pictures/address";
+import { keepPictures } from "../web-pictures/state";
 
 const PICTURE_FILE = /^[^\s<>"]+\.(?:png|jpe?g|gif|webp|svg|avif)$/i;
 
@@ -42,7 +42,7 @@ function fill(view: EditorView, ctx: Ctx, pos: number, data: DataTransfer | null
   if (!address && !PICTURE_FILE.test(text)) return false;
   view.dispatch(state.tr.setNodeAttribute(pos, "src", address ?? text));
   // Given by hand, so it is a picture asked for: kept at once, as from the block's own field.
-  if (address && provider?.keepWeb) void webPicturesOf(view).keep([address], provider);
+  if (address && provider?.web) void keepPictures(view, provider.web, [address]);
   return true;
 }
 
