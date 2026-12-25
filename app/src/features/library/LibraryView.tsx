@@ -150,7 +150,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
     setPrefs({ filters: NO_FILTERS });
   };
 
-  // Ctrl+Shift+F, tags and the palette open the Library on a query.
+  // Tags and the palette open the Library on a query.
   useLibraryRequests((text) => {
     setQuery(text);
     search.current?.focus();
