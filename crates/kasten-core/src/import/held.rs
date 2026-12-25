@@ -7,6 +7,8 @@ use super::walk::{SourceFile, stem_of};
 
 const START: &str = "data:image/";
 const MARK: &str = ";base64,";
+/// The longest kind of picture (`svg+xml`), with room to spare, in bytes.
+const LONGEST_KIND: usize = 11;
 
 fn extension(kind: &str) -> &str {
     match kind {
@@ -28,9 +30,11 @@ pub(crate) fn pictures(file: &SourceFile, text: String) -> (String, Vec<Attachme
     while let Some(found) = text[from..].find(START) {
         let at = from + found;
         let after = &text[at + START.len()..];
-        let head = after.find(MARK).filter(|&end| {
+        // The kind is a short word: the rest of a long text is not looked through for each start.
+        let near = &after[..after.floor_char_boundary(LONGEST_KIND + MARK.len())];
+        let head = near.find(MARK).filter(|&end| {
             let kind = &after[..end];
-            end < 12 && kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '+')
+            kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '+')
         });
         let Some(head) = head else {
             out.push_str(&text[from..at + START.len()]);
@@ -87,5 +91,19 @@ mod tests {
         };
         assert_eq!((held(0), held(1)), ("AAAA", "BB\n=="));
         assert_eq!(files[0].rel, "Trips/Lake (1) 1.jpg");
+    }
+
+    #[test]
+    fn many_starts_of_pictures_that_are_none_are_passed_over_quickly() {
+        let text = "data:image/".repeat(40_000);
+        let file = SourceFile {
+            rel: "a.md".into(),
+            size: text.len() as u64,
+            ..SourceFile::default()
+        };
+        let started = std::time::Instant::now();
+        let (out, files) = pictures(&file, text.clone());
+        assert!(out == text && files.is_empty());
+        assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
     }
 }

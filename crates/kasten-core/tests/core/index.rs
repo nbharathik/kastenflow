@@ -104,6 +104,35 @@ fn filters_by_tag_project_type_and_date() {
 }
 
 #[test]
+fn templates_never_crowd_a_note_out_of_the_results() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    for n in 0..40 {
+        let text = format!("---\ntitle: T{n}\ntype: template\n---\nquokka quokka quokka\n");
+        fs::write(root.join(format!("templates/t{n}.md")), text).unwrap();
+    }
+    let long = "word ".repeat(400);
+    let text = format!("---\ntitle: Field trip\n---\n{long} quokka {long}\n");
+    fs::write(root.join("inbox/trip.md"), text).unwrap();
+    let hits = index_of(&t).search("quokka", 5).unwrap();
+    let paths: Vec<&str> = hits.iter().map(|h| h.path.as_str()).collect();
+    assert_eq!(paths, ["inbox/trip.md"]);
+    assert!(hits[0].snippet.contains("quokka"), "{}", hits[0].snippet);
+}
+
+#[test]
+fn a_project_is_found_by_its_title_too() {
+    let t = dev_vault();
+    let index = index_of(&t);
+    let by_folder = index.search("project:photo-organiser", 50).unwrap();
+    assert!(!by_folder.is_empty());
+    assert_eq!(
+        index.search("project:\"Photo Organiser\"", 50).unwrap(),
+        by_folder
+    );
+}
+
+#[test]
 fn finds_linked_and_unlinked_mentions() {
     let t = dev_vault();
     let root = t.vault.root().to_owned();

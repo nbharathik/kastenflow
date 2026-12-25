@@ -146,8 +146,21 @@ impl Kasten {
     ) -> Result<Option<SyncAnswer>> {
         let token = self.git_token();
         let hide = |err: Error| redacted(err, token.as_ref());
+        let sent = self.sent_to(url);
+        // A backup that no longer holds what was sent to it was rewritten:
+        // nothing goes in or out until the person has chosen.
+        let lost = |tip: &str| sent.as_ref().is_some_and(|sent| !history.holds(tip, sent));
+        let stop = || {
+            self.stop_for_lost_history(now.millis);
+            Ok(Some(SyncAnswer::Held {
+                why: Held::LostHistory,
+            }))
+        };
         // A cheap look first: nothing is fetched when there is nothing new.
         let Some(there) = history.remote_head(url, token.as_ref()).map_err(hide)? else {
+            if let Some(sent) = &sent {
+                self.forget_sent(url, sent);
+            }
             return Ok(None);
         };
         let Some(before) = history.head() else {
@@ -156,12 +169,18 @@ impl Kasten {
             ));
         };
         if history.holds(&before, &there) {
+            if lost(&there) {
+                return stop();
+            }
             self.note_fetched(url, &there);
             return Ok(None);
         }
         let Some(theirs) = history.fetch_latest(url, token.as_ref()).map_err(hide)? else {
             return Ok(None);
         };
+        if lost(&theirs) {
+            return stop();
+        }
         if !history.related(&before, &theirs)? {
             return Ok(Some(SyncAnswer::Held {
                 why: Held::Unrelated,

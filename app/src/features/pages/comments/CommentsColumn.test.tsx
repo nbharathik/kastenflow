@@ -50,6 +50,10 @@ const select = (picked: Words | null) => {
 async function open() {
   vault = new MemoryVault({ ...SEED });
   await useWorkspace.getState().connect({ client: vault });
+  await show();
+}
+
+async function show() {
   render(<CommentsColumn client={vault} path={PATH} editor={editor} ready={1} body="x" />);
   await screen.findByRole("region", { name: "Comments: Whole page" });
 }
@@ -103,6 +107,20 @@ describe("the comments column", () => {
     expect((await vault.comments(PATH))[0]!.anchor).toEqual({ section: "", nth: 1 });
   });
 
+  it("keeps words that were not sent while another tab is looked at", async () => {
+    await open();
+    const box = () => screen.getByRole("textbox", { name: "Comment on the whole page" }) as HTMLTextAreaElement;
+    fireEvent.change(box(), { target: { value: "Half a thought" } });
+    cleanup();
+    await show();
+    expect(box().value).toBe("Half a thought");
+    await type(box(), "Half a thought, now whole");
+    await waitFor(() => expect(box().value).toBe(""));
+    cleanup();
+    await show();
+    expect(box().value).toBe("");
+  });
+
   it("will not send an empty comment", async () => {
     await open();
     const box = within(stack("Plan")).getByRole("textbox", { name: "Comment on section 2, Plan" });
@@ -123,6 +141,16 @@ describe("the comments column", () => {
     // Clicking the quote shows the words in the page.
     fireEvent.click(quote);
     expect(showWords).toHaveBeenCalledWith({ from: text.full.indexOf("guesthouse"), to: text.full.indexOf("guesthouse") + "guesthouse".length }, "guesthouse");
+  });
+
+  it("takes the last letters picked, though the editor hears of them later", async () => {
+    await open();
+    select(words("Book the guesthous"));
+    const add = within(stack("Plan"));
+    expect(add.getByText("“Book the guesthous”")).toBeTruthy();
+    act(() => void document.dispatchEvent(new Event("selectionchange")));
+    selected = words("Book the guesthouse");
+    expect(await add.findByText("“Book the guesthouse”")).toBeTruthy();
   });
 
   it("resolves a comment, hides it until asked, and reopens it", async () => {

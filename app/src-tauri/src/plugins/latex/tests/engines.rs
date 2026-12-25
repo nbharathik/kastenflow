@@ -267,3 +267,32 @@ fn the_downloaded_tectonic_counts_only_when_whole_and_of_the_pinned_version() {
     std::fs::write(version.join("VERSION"), "0.14.0").unwrap();
     assert_eq!(payload_program(&root, "0.15.0"), None);
 }
+
+#[test]
+fn lualatex_builds_only_what_the_person_chose_it_for_on_this_computer() {
+    use crate::plugins::latex::lua_choice::{FILE, allow, checked};
+    let dir = Dir::new("lua");
+    let (file, vault) = (dir.join(FILE), dir.join("vault"));
+    let named = |id| choose(Some(id), &found(true, true)).unwrap();
+    let ask = |id, folder| checked(named(id), &file, &vault, folder);
+    let why = ask("latexmk-lua", "library/paper").unwrap_err();
+    assert_eq!((why.kind, why.next), ("no-engine", Some("allow-lua")));
+    // The others need no choice.
+    for id in ["tectonic", "latexmk-pdf", "latexmk-xe"] {
+        assert!(ask(id, "library/paper").is_ok(), "{id}");
+    }
+    allow(&file, &vault, "library/paper").unwrap();
+    assert!(ask("latexmk-lua", "library/paper").is_ok());
+    // Not for another document, nor for one of the same name in another vault.
+    assert!(ask("latexmk-lua", "library/other").is_err());
+    let other = checked(
+        named("latexmk-lua"),
+        &file,
+        &dir.join("two"),
+        "library/paper",
+    );
+    assert!(other.is_err());
+    // A file that cannot be read allows nothing.
+    std::fs::write(&file, "?").unwrap();
+    assert!(ask("latexmk-lua", "library/paper").is_err());
+}

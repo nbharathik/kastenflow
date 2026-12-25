@@ -237,4 +237,12 @@ export class MemoryProjects extends MemoryAnimations {
   }
 
   async answerVaultMoved(): Promise<void> {}
+
+  async vaultId(): Promise<null> {
+    return null;
+  }
+
+  async joinDesk(): Promise<null> {
+    return null;
+  }
 }
