@@ -13,6 +13,12 @@
   --ks-pv-good: #46c088;
   --ks-pv-warn: #e0a54c;
   --ks-pv-fill: #0075de;
+  /* The parts that take the page's colours (an animation's buttons) have the view's here, in a window with a theme and in one without. */
+  --color-ink: var(--ks-pv-fg);
+  --color-muted: var(--ks-pv-dim);
+  --color-canvas: var(--ks-pv-panel);
+  --color-line-strong: var(--ks-pv-line);
+  --color-accent: var(--ks-pv-accent);
   color: var(--ks-pv-fg);
   font: 14px/1.4 var(--ks-font, "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
 }
@@ -27,6 +33,12 @@
   overflow: auto;
   background: var(--ks-pv-bg);
   outline: none;
+}
+
+/* Keyboard focus is always visible; what has a ring of its own keeps it. */
+:where(.ks-presenter :is(button, a, select, input)):focus-visible {
+  outline: 2px solid var(--ks-pv-accent);
+  outline-offset: 1px;
 }
 
 .ks-presenter *,

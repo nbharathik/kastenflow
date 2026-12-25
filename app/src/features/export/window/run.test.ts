@@ -36,7 +36,7 @@ describe("an export under way", () => {
   it("saves the file, and offers to open it and to show it in its folder", async () => {
     expect(await runExport(await order())).toBeNull();
     expect(vault.saved).toEqual(["Plan.md"]);
-    expect(toasts()).toMatchObject([{ text: "Saved Plan.md", action: { label: "Open" }, also: { label: "Show in folder" } }]);
+    expect(toasts()).toMatchObject([{ text: "Saved Plan.md", also: { label: "Open" }, action: { label: "Show in folder" } }]);
     expect(useExportRun.getState().run).toBeNull();
   });
 

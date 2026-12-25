@@ -191,7 +191,7 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
           Open
         </button>
       )}
-      {[toast.action, toast.also].map(
+      {[toast.also, toast.action].map(
         (action) =>
           action && (
             <button

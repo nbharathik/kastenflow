@@ -1,6 +1,8 @@
 //! What is prose in Markdown, and what is code: blocks between fences, `$$`
 //! blocks and `code` in a line, which an import never changes.
 
+use std::collections::HashSet;
+
 /// A code block (``` or ~~~, three or more) or a `$$` one that is open.
 #[derive(Clone, Copy)]
 struct Fence {
@@ -90,6 +92,8 @@ pub(crate) fn lines(body: &str) -> Vec<(&str, bool)> {
 pub(super) fn code_spans(line: &str) -> Vec<(usize, usize)> {
     let bytes = line.as_bytes();
     let mut spans = Vec::new();
+    // How many ticks no later run closes: they are not looked for again.
+    let mut never = HashSet::new();
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] != b'`' || (i > 0 && bytes[i - 1] == b'\\') {
@@ -99,7 +103,7 @@ pub(super) fn code_spans(line: &str) -> Vec<(usize, usize)> {
         let run = bytes[i..].iter().take_while(|&&b| b == b'`').count();
         let mut j = i + run;
         let mut end = None;
-        while j < bytes.len() {
+        while j < bytes.len() && !never.contains(&run) {
             if bytes[j] == b'`' {
                 let close = bytes[j..].iter().take_while(|&&b| b == b'`').count();
                 if close == run {
@@ -116,7 +120,10 @@ pub(super) fn code_spans(line: &str) -> Vec<(usize, usize)> {
                 spans.push((i, end));
                 i = end;
             }
-            None => i += run,
+            None => {
+                never.insert(run);
+                i += run;
+            }
         }
     }
     spans
@@ -157,7 +164,7 @@ fn near(text: &str) -> &str {
 fn whole_from(line: &str, i: usize) -> Option<usize> {
     let rest = &line[i..];
     if rest.starts_with("](") {
-        return balanced(&rest[1..]).map(|len| i + 1 + len);
+        return balanced(near(&rest[1..])).map(|len| i + 1 + len);
     }
     if rest.starts_with("[[") {
         return near(rest).find("]]").map(|at| i + at + 2);
@@ -213,6 +220,9 @@ fn maths(text: &str) -> Option<usize> {
     None
 }
 
+/// The longest name a web address starts with, in bytes.
+const LONGEST_SCHEME: usize = 64;
+
 /// Where the web address that starts at `i` ends (`https://…`, `obsidian://…`).
 /// Marks and full stops at its very end are the sentence's.
 fn address(line: &str, i: usize) -> Option<usize> {
@@ -222,7 +232,8 @@ fn address(line: &str, i: usize) -> Option<usize> {
     {
         return None;
     }
-    let scheme = rest.find(|c: char| !c.is_ascii_alphanumeric() && !"+.-".contains(c))?;
+    let name = &rest[..rest.floor_char_boundary(LONGEST_SCHEME)];
+    let scheme = name.find(|c: char| !c.is_ascii_alphanumeric() && !"+.-".contains(c))?;
     if scheme < 2 || !rest[scheme..].starts_with("://") {
         return None;
     }

@@ -2,9 +2,10 @@
 // occupies, and the slide it came from. The system clipboard is written and read by `clipboard/` (the copy, cut and paste events,
 // and the menus); this is what a copy holds and what a paste does to the slide: one operation, so one step of undo.
 
-import type { Element, Theme } from "@kasten-slides/wasm";
+import type { Element, Paragraph, Theme } from "@kasten-slides/wasm";
 
 import { type ElementsClip, legacy, newStamp } from "../clipboard/format.ts";
+import { lookForElements, styledElements } from "../clipboard/own-look.ts";
 import { countPaste, latest, recall, remember } from "../clipboard/store.ts";
 import { wordsOf } from "../clipboard/words.ts";
 import { clickBox } from "../factory.ts";
@@ -57,7 +58,7 @@ export class Clipboard {
       const { placeholder: _slot, ...rest } = element;
       return structuredClone(box ? ({ ...rest, ...box } as Element) : (rest as Element));
     });
-    const clip: ElementsClip = { v: 2, kind: "elements", stamp: newStamp(), elements, from: this.s.state.slideId, cut: options.cut === true };
+    const clip: ElementsClip = { v: 2, kind: "elements", stamp: newStamp(), elements, from: this.s.state.slideId, cut: options.cut === true, look: lookForElements(this.s.deck, this.s.slide.layout, picked) };
     remember(clip, wordsOf(clip));
     return clip;
   }
@@ -72,14 +73,16 @@ export class Clipboard {
   /**
    * Puts the elements of a copy on the slide shown, on top, and selects them. A paste on the slide they came from is 16 units down and
    * right of them, and each further paste of the same copy 16 more; on another slide, or in another deck, they land where they were
-   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. A table, a chart or the like takes the
-   * place of an empty slot it lies on, whose prompt would show round it. Resolves to the new ids.
+   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. With `ownLook` they keep the look
+   * of the deck they come from. A table, a chart or the like takes the place of an empty slot it lies on, whose prompt would show round
+   * it. Resolves to the new ids.
    */
-  pasteElements(clip: ElementsClip, options: { inPlace?: boolean } = {}): string[] {
+  pasteElements(clip: ElementsClip, options: { inPlace?: boolean; ownLook?: boolean } = {}): string[] {
     const slide = this.s.state.slideId;
     const before = countPaste(clip.stamp, slide);
     const steps = options.inPlace ? 0 : before + (clip.from === slide && !clip.cut ? 1 : 0);
     const offset = STEP * steps;
+    const kept = options.ownLook && clip.look ? { elements: styledElements(clip.elements, clip.look), ownLook: clip.look.theme } : { elements: structuredClone(clip.elements) };
     const on = shownSlide(this.s);
     const covered = new Set(
       clip.elements.flatMap((element) => {
@@ -87,7 +90,7 @@ export class Clipboard {
         return box ? promptsUnder(on, { ...box, x: box.x + offset, y: box.y + offset }).map((slot) => slot.id) : [];
       }),
     );
-    const operations: Parameters<EditorSession["core"]["applyBatch"]>[0] = [["paste_elements", { slide, elements: structuredClone(clip.elements), dx: offset, dy: offset }]];
+    const operations: Parameters<EditorSession["core"]["applyBatch"]>[0] = [["paste_elements", { slide, ...kept, dx: offset, dy: offset }]];
     if (covered.size > 0) operations.push(["delete_elements", { slide, ids: [...covered] }]);
     const done = this.s.run(() => this.s.core.applyBatch(operations));
     const ids = (done?.[0]?.output as { ids?: string[] } | undefined)?.ids;
@@ -97,14 +100,14 @@ export class Clipboard {
     return ids;
   }
 
-  /** A text box with these words, its middle at `at` and kept on the slide, or in the free place without it. Resolves to its id. */
-  pasteText(words: string, at?: { x: number; y: number }): string[] {
+  /** A text box with these words (set as `paragraphs` when they are a list), its middle at `at` and kept on the slide, or in the free place without it. Resolves to its id. */
+  pasteText(words: string, at?: { x: number; y: number }, paragraphs?: readonly Paragraph[] | null): string[] {
     const lines = words.replace(/\r\n?/g, "\n").split("\n");
     const room = this.s.deck.size;
     const size = sizeFor(lines, room, this.s.deck.theme);
     const box = at ? clickBox(at, size) : freeBox(this.s, size);
     const kept: Box = { ...box, x: Math.min(Math.max(box.x, 0), Math.max(room.w - box.w, 0)), y: Math.min(Math.max(box.y, 0), Math.max(room.h - box.h, 0)) };
-    const text = { paragraphs: lines.map((line) => ({ runs: [{ t: line }] })), fit: "resize" as const };
+    const text = { paragraphs: paragraphs ?? lines.map((line) => ({ runs: [{ t: line }] })), fit: "resize" as const };
     return this.s.elements.insert([{ type: "text", id: "", ...kept, text } as Element]);
   }
 

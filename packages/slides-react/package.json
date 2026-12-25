@@ -16,6 +16,7 @@
     "./presenter-entry": "./src/presenter-entry.ts",
     "./frame-address": "./src/present/live-url.ts",
     "./slide-view": "./src/slide-view.ts",
+    "./slides-clip": "./src/editor/session/slides-clip.ts",
     "./text-prefs": "./src/text/prefs.ts",
     "./voice": "./src/voice/voice.ts",
     "./use-kept": "./src/use-kept.ts",

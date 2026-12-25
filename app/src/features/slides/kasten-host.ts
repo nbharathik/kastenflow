@@ -13,6 +13,8 @@ import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
 import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPicture, watchDiagrams } from "../diagrams/slides";
+import { useInsertSlides } from "./find/insert-slides";
+import { keepHost } from "./find/keep-host";
 import { ensureMathCommands } from "../maths/commands";
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
@@ -98,6 +100,7 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     ...aloudHost(path),
     // Diagrams: Insert → Diagram… and Edit diagram, on the vault's diagrams; and, for a picture whose diagram changed since it was drawn,
     // the diagram's version now, a fresh picture without opening its editor, and hearing that a diagram changed.
+    insertSlides: (after) => useInsertSlides.getState().ask({ path, after }),
     pickDiagram: () => pickDiagramPicture(client, path),
     editDiagram: (source) => editDiagramPicture(client, source),
     diagramRevision: (source) => diagramRevision(client, source),
@@ -119,6 +122,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     },
     // Deck → History…: the versions of the deck's file are the vault's own history (a restore is a new version the editor saves).
     history: deckHistory(client, path),
+    // Copy to…, slides kept for use again, and the versions that were given.
+    keep: keepHost(client, path),
     get baseHash() {
       return base;
     },

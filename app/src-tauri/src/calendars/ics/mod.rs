@@ -2,6 +2,7 @@
 //! the parser, dates and durations, repeating events, and time zones
 //! (through `jiff`, with Outlook's Windows names mapped to the IANA ones).
 
+mod budget;
 pub mod civil;
 pub mod expand;
 mod future;

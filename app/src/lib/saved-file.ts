@@ -16,7 +16,7 @@ export function saySaved(where: string, name: string, more: { details?: string; 
   if (where === name) return toast(`${name} downloaded${note}`, { details: more.details });
   toast(`Saved ${lastPart(where)}${note}`, {
     details: more.details,
-    action: { label: "Open", run: () => invoke("open_download", { path: where }).catch(said(`Could not open ${lastPart(where)}`)) },
-    also: { label: "Show in folder", run: () => invoke("show_download", { path: where }).catch(said("Could not open the folder")) },
+    also: { label: "Open", run: () => invoke("open_download", { path: where }).catch(said(`Could not open ${lastPart(where)}`)) },
+    action: { label: "Show in folder", run: () => invoke("show_download", { path: where }).catch(said("Could not open the folder")) },
   });
 }

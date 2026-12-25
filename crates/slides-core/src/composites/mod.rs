@@ -32,7 +32,7 @@ mod video;
 pub(crate) use build::insets;
 pub use build::{Parts, plain_text};
 pub use chart::{ChartLook, chart_look};
-pub use code::{warm_up, warm_up_step};
+pub use code::{guess_language, warm_up, warm_up_step};
 pub use embed::provider::provider_of;
 pub use guide::guidance;
 pub use math::math_image_path;
