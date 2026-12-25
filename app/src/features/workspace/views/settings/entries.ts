@@ -146,6 +146,12 @@ export const ENTRIES: SettingEntry[] = [
         "switch tabs page chat bound per page new chat follow conversation separate",
       ],
       [
+        "liveBlocks",
+        "Live blocks in answers",
+        "A small block you can use, such as a calculator or a checklist, drawn in the answer and ready to add to a page. Automatic: when it helps. Fewer: only when you ask for one. Off: answers are text, and AI makes no blocks.",
+        "widget widgets block interactive calculator chart checklist ask for a block",
+      ],
+      [
         "assistantLinks",
         "Links from the assistant open",
         "Where a page, board or file named in a deck’s assistant opens when you click it. Beside the deck: in the pane to its right, so the deck stays where it is. In a new tab: a tab of its own. In the deck’s tab: replaces the deck there (Back brings it back). Ctrl, Shift and Alt still choose.",

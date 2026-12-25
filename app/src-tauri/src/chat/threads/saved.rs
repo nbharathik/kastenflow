@@ -12,6 +12,7 @@ use crate::chat::capabilities::GenerationSettings;
 use crate::chat::event::ChatEvent;
 #[cfg(test)]
 use crate::chat::plan::PlanItem;
+use crate::chat::prompt::Blocks;
 use crate::chat::store::{Status, ThreadSummary};
 
 /// What `chat_usage` answers: how much room the saved chats of the vault
@@ -45,6 +46,8 @@ pub struct Resume {
     pub model: String,
     pub settings: Option<GenerationSettings>,
     pub writes: WriteMode,
+    /// Whether its answers may hold live blocks, as its prompt says.
+    pub blocks: Blocks,
     pub status: Status,
     /// The conversation holds something to go on from.
     pub started: bool,
@@ -99,6 +102,7 @@ impl Chats {
             model: thread.model.clone(),
             settings: thread.settings.clone(),
             writes: thread.writes,
+            blocks: Blocks::told_in(&thread.system).unwrap_or_default(),
             status: thread.status,
             started: !thread.messages.is_empty(),
         })

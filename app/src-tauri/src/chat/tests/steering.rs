@@ -10,6 +10,7 @@ use super::turns::{request, results, turn};
 use super::{Fake, Seen, Step, block_on, vault};
 use crate::chat::event::EventKind;
 use crate::chat::model::{Message, Stop};
+use crate::chat::prompt::Blocks;
 use crate::chat::store::Status;
 use crate::chat::threads::{self, Chats, Queued};
 use crate::chat::{ChatRequest, Events};
@@ -281,4 +282,46 @@ fn the_prompt_names_the_day_it_is_even_in_a_chat_kept_for_days() {
         "the same day, the same prompt, byte for byte"
     );
     assert!(systems[2].contains("Today is 2026-09-25.") && !systems[2].contains("2026-09-24"));
+}
+
+#[test]
+fn the_prompt_says_whether_an_answer_may_hold_a_live_block() {
+    // What the window sends; a request that says nothing gets them where they help.
+    let read = |more: &str| -> ChatRequest {
+        serde_json::from_str(&format!(
+            r#"{{"chat":"c1","provider":"p","text":"Hi","date":"2026-09-24"{more}}}"#
+        ))
+        .unwrap()
+    };
+    assert_eq!(read("").blocks, Blocks::Automatic);
+    let v = vault();
+    let chats = Chats::default();
+    let model = Fake::new(vec![]);
+    let seen = Seen::new();
+    for more in [
+        "",
+        r#","blocks":"automatic""#,
+        r#","blocks":"off""#,
+        r#","blocks":"fewer""#,
+    ] {
+        turn(&chats, &v, &model, &seen, read(more));
+    }
+    let systems = model.systems();
+    assert_eq!(systems[0], systems[1], "the same choice, the same prompt");
+    for (system, blocks) in [
+        (&systems[1], Blocks::Automatic),
+        (&systems[2], Blocks::Off),
+        (&systems[3], Blocks::Fewer),
+    ] {
+        assert_eq!(Blocks::told_in(system), Some(blocks));
+        assert_eq!(system.matches("```widget").count(), 1, "one line of it");
+        // How to write one is a tool's answer, never part of every prompt.
+        assert!(!system.contains(kasten_core::widget::HELP));
+    }
+    // A chat that goes on keeps the choice.
+    let kasten = kasten_core::Kasten::open(&v.0).unwrap();
+    assert_eq!(
+        chats.resume_facts("c1", &kasten).unwrap().blocks,
+        Blocks::Fewer
+    );
 }
