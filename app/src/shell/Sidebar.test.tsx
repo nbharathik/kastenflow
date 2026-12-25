@@ -146,7 +146,7 @@ describe("pinned pages", () => {
 });
 
 describe("the filter", () => {
-  const field = () => screen.getByRole("textbox", { name: "Filter pages" }) as HTMLInputElement;
+  const field = () => screen.getByRole("combobox", { name: "Filter pages" }) as HTMLInputElement;
   const type = (value: string) => act(async () => void fireEvent.change(field(), { target: { value } }));
   const open = async () => {
     mount();
@@ -166,12 +166,14 @@ describe("the filter", () => {
     expect(state().place.path).toBe("projects/big/pages/Page 10.md");
   });
 
-  it("closes on Escape with the whole tree back, and says when nothing matches", async () => {
+  it("clears and then closes on Escape, with the whole tree back, and says when nothing matches", async () => {
     await open();
     await type("zzz");
     expect(within(sidebar()).getByText(/No page is called/)).toBeTruthy();
+    await act(async () => void fireEvent.keyDown(field(), { key: "Escape" }));
+    expect(field().value).toBe("");
     fireEvent.keyDown(field(), { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: "Filter pages" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Filter pages" })).toBeNull();
     expect(row("Big project")).toBeTruthy();
   });
 
@@ -277,7 +279,7 @@ describe("the views list", () => {
     useWorkspace.setState({ notes: [...vault(), note("inbox/idea.md")] });
     mount();
     // The Inbox is not pinned, but has one to sort.
-    expect(names()).toEqual(["Home", "Inbox", "Tasks"]);
+    expect(names()).toEqual(["Home", "Tasks", "Inbox"]);
     expect(view("Inbox").textContent).toContain("1");
     act(() => state().go({ view: "journal" }));
     expect(view("Journal").getAttribute("aria-current")).toBe("page");
@@ -303,14 +305,15 @@ describe("the views list", () => {
     const menu = screen.getByRole("menu", { name: "Journal options" });
     const labels = within(menu).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels).toEqual(["Open", "Open in new tab", "Open to the right", "Unpin from the sidebar", "Move up", "Move down"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move up" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /^Move up/ }));
     expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "slides"]);
     fireEvent.contextMenu(view("Journal"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Unpin from the sidebar" }));
-    expect(names()).toEqual(["Home", "Inbox", "Tasks", "Calendar"]);
+    expect(names()).toEqual(["Home", "Inbox", "Tasks", "Calendar", "Slides"]);
   });
 
   it("is one stop for Tab: the arrows go through it and on into the tree, and back", async () => {
+    usePrefs.setState({ navPinned: ["inbox", "journal", "tasks", "calendar"] });
     mount();
     expect([...views().querySelectorAll("button")].filter((b) => b.tabIndex === 0)).toHaveLength(1);
     act(() => view("Tasks").focus());
@@ -322,7 +325,7 @@ describe("the views list", () => {
     fireEvent.keyDown(view("Calendar"), { key: "End" });
     await act(async () => void fireEvent.keyDown(view("Tasks"), { key: "ArrowDown" }));
     expect(document.activeElement).toBe(screen.getByRole("tree"));
-    await key("ArrowUp");
+    expect(current()).toBe("Big project");
     await key("ArrowUp");
     expect(document.activeElement).toBe(view("Tasks"));
   });
@@ -330,7 +333,7 @@ describe("the views list", () => {
 
 describe("All views", () => {
   const open = () => fireEvent.click(within(sidebar()).getByRole("button", { name: "All views" }));
-  const field = () => screen.getByRole("textbox", { name: "Find a view" });
+  const field = () => screen.getByRole("combobox", { name: "Find a view" });
   const listed = () => within(screen.getByRole("dialog", { name: "All views" })).getAllByRole("row").map((el) => el.querySelector(".ui-row-title")?.textContent);
 
   it("lists every view by group with the field to find one, and the Trash last", () => {
@@ -341,7 +344,7 @@ describe("All views", () => {
     expect(listed()).toEqual(expect.arrayContaining(["Inbox", "Whiteboards", "Slides", "Card Library"]));
     expect(listed().at(-1)).toBe("Trash");
     // The pages stayed where they were.
-    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar"]);
+    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
   });
 
   it("finds a view by name, and Enter opens the first one found", () => {
@@ -360,11 +363,11 @@ describe("All views", () => {
   it("pins and unpins a view, at once and for good", () => {
     mount();
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Pin Slides to the sidebar" }));
-    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).navPinned).toContain("slides");
+    fireEvent.click(screen.getByRole("button", { name: "Pin Whiteboards to the sidebar" }));
+    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides", "Whiteboards"]);
+    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).navPinned).toContain("boards");
     fireEvent.click(screen.getByRole("button", { name: "Unpin Journal from the sidebar" }));
-    expect(names()).toEqual(["Home", "Inbox", "Tasks", "Calendar", "Slides"]);
+    expect(names()).toEqual(["Home", "Inbox", "Tasks", "Calendar", "Slides", "Whiteboards"]);
   });
 });
 
@@ -381,12 +384,12 @@ describe("Customize sidebar", () => {
     expect(titles("Recent")).toEqual(["Loose beta"]);
     fireEvent.keyDown(screen.getByRole("switch", { name: "Pages" }), { key: "ArrowUp", altKey: true });
     expect(sections().indexOf("Pages")).toBeLessThan(sections().indexOf("Projects"));
-    fireEvent.click(screen.getByRole("switch", { name: "Projects" }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Sections in the sidebar" })).getByRole("switch", { name: "Projects" }));
     expect(sections()).not.toContain("Projects");
-    fireEvent.click(screen.getByRole("switch", { name: "Slides" }));
-    expect(names()).toContain("Slides");
+    fireEvent.click(screen.getByRole("switch", { name: "Whiteboards" }));
+    expect(names()).toContain("Whiteboards");
     fireEvent.click(screen.getByRole("button", { name: "Reset to the usual" }));
     expect(sections()).toEqual(["Projects", "Pages"]);
-    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar"]);
+    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
   });
 });

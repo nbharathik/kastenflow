@@ -21,7 +21,7 @@ export const SECTIONS: readonly SectionInfo[] = [
   { id: "Projects", icon: "folder", hint: "Your projects" },
   { id: "Studios", icon: "sparkle", hint: "Projects an agent writes" },
   { id: "Pages", icon: "page", hint: "Pages in no project" },
-  { id: "Folders", icon: "folder-open", hint: "Notes in folders of your own" },
+  { id: "Folders", icon: "folder-open", hint: "Your own folders" },
 ];
 
 /** Not shown until asked for. */

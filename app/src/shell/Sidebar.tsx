@@ -25,10 +25,8 @@ export function Sidebar() {
   const [arranging, setArranging] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
   // The arrows go on from the views into the tree, and back.
-  const below = useCallback(() => {
-    const tree = nav.current?.querySelector<HTMLElement>('[role="tree"]');
-    tree?.focus();
-  }, []);
+  const enter = useRef<() => void>(null);
+  const below = useCallback(() => enter.current?.(), []);
   const above = useCallback(() => [...(nav.current?.querySelectorAll<HTMLElement>("[data-nav-main]") ?? [])].at(-1)?.focus(), []);
 
   return (
@@ -44,6 +42,7 @@ export function Sidebar() {
       <ViewList onBelow={below} />
       <SideTree
         onAbove={above}
+        enter={enter}
         after={(drawn) => <CustomizeLine line={line} open={arranging} drawn={drawn} onPress={() => setArranging((o) => !o)} />}
       />
       <SideFoot />

@@ -40,7 +40,7 @@ function useOverPage(open: boolean, edge: boolean) {
     };
     wait(look, LEAVE_MS);
   }, [wait]);
-  useEffect(() => stay, [stay]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   // Shown for good, or no longer to be had here: it is not over the page.
   useEffect(() => {
     if (open || !edge) setOver(false);

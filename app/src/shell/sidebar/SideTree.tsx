@@ -2,7 +2,7 @@
 // and screen readers, drawing only the rows in view. The rows are plain
 // (SideRow.tsx); what a click, a key, a drag or a menu does is here, once.
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { usePrefs } from "../../features/workspace/prefs";
@@ -24,7 +24,7 @@ import { addPage, hasMenu, rowMenu } from "./row-menu";
 import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
 import { SideRow } from "./SideRow";
-import { setFilter, useTreeState } from "./tree-state";
+import { setFilter, showRow, useTreeState } from "./tree-state";
 import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
 import { howFromPage } from "../../features/workspace/open-how";
@@ -43,7 +43,7 @@ function TreeFilter({ keys, value, none }: { keys: ListKeys; value: string; none
     setFilter(null);
     keys.focus();
   };
-  useEffect(() => box.current?.querySelector("input")?.focus(), []);
+  useEffect(() => void box.current?.querySelector("input")?.focus(), []);
   return (
     <div ref={box} className="side-filter">
       <div className="flex items-center gap-1">
@@ -82,11 +82,13 @@ interface MenuAt {
 interface Props {
   /** ↑ from the first row. */
   onAbove(): void;
+  /** Takes the keys to the first row, from what stands above the tree. */
+  enter: RefObject<(() => void) | null>;
   /** What stands under the last row and scrolls with the tree; it is given what is drawn, to glide along as that changes. */
   after?: (drawn: unknown) => ReactNode;
 }
 
-export function SideTree({ onAbove, after }: Props) {
+export function SideTree({ onAbove, enter, after }: Props) {
   const sections = useSideRows();
   const tree = useTree(sections);
   const filter = useTreeState((s) => s.filter);
@@ -124,12 +126,22 @@ export function SideTree({ onAbove, after }: Props) {
     above: onAbove,
   });
 
+  useImperativeHandle(enter, () => () => void (keys.press({ type: "go", to: "first" }), keys.focus()), [keys]);
+
   // What is typed goes to the first page it finds, so that Enter opens that.
   useLayoutEffect(() => {
     if (!typed) return;
     const found = sections.flatMap((s) => (s.folded ? [] : s.rows)).find((r) => r.path !== null && r.title.toLowerCase().includes(typed));
     if (found) keys.adopt({ current: found.id, place: keys.shape.at.get(found.id) ?? 0, run: null });
   }, [keys, sections, typed]);
+
+  const arriving = useTreeState((s) => s.arriving);
+  useLayoutEffect(() => {
+    const row = arriving === null ? undefined : sections.flatMap((s) => (s.folded ? [] : s.rows)).find((r) => r.path === arriving);
+    if (!row) return;
+    keys.goTo(row.id, false);
+    showRow(null);
+  }, [keys, sections, arriving]);
 
   const latest = useRef(tree);
   useLayoutEffect(() => {

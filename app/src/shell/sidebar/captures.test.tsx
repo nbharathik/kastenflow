@@ -54,7 +54,7 @@ describe("no Captures entry in the sidebar", () => {
   it("is not listed with captures in the vault", () => {
     useWorkspace.setState({ notes: [note("library/plain.md"), note("inbox/clip.md", ["capture"])] });
     render(<Sidebar />);
-    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar"]);
+    expect(names()).toEqual(["Home", "Inbox", "Journal", "Tasks", "Calendar", "Slides"]);
   });
 
   it("is not listed while the extension or the browser is on", () => {
