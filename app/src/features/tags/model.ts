@@ -3,17 +3,18 @@
 // filters, sorts and columns do. Pure functions, unit tested.
 
 import type { NoteMeta, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "../../lib/vault/types";
+import { isShown, VIEW_KINDS } from "../../lib/vault/unshown-views";
+import { dayOf, readableDate } from "../../lib/dates";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { passes, viewNow, type ViewNow } from "./match";
 import { sortRows } from "./sort";
 import { NO_TITLES, titlesOf, type Titles } from "./titles";
+import { carrying } from "./unread";
 import { lower, valueOf } from "./values";
 import { firstColumns } from "./views/shown";
 
-export { passes, valueOf, type ViewNow };
-
-export const VIEW_KINDS: readonly TagViewKind[] = ["table", "kanban", "list", "gallery", "calendar", "timeline"];
+export { passes, valueOf, VIEW_KINDS, type ViewNow };
 
 /** What a new view of each kind is called. */
 export const KIND_NAMES: Record<TagViewKind, string> = { table: "Table", kanban: "Board", list: "List", calendar: "Calendar", gallery: "Gallery", timeline: "Timeline" };
@@ -70,17 +71,22 @@ function readSort(raw: unknown): { key: string; dir: "asc" | "desc" } | null {
 }
 
 /** A saved view as the app shows it, or null for one it cannot. Keys the
- * app does not know are kept, so saving the view keeps them too; settings
- * in a shape it cannot use (a filter that is not a list) are left out. */
+ * app does not know are kept, so saving the view keeps them too; what is in
+ * a shape it cannot use (a filter that is not a list) is left out, and goes
+ * along unseen until the view is saved (unread.ts). */
 export function readView(raw: unknown): TagView | null {
-  if (!isRecord(raw)) return null;
-  const name = typeof raw.name === "string" ? raw.name.trim() : "";
-  if (!name || !VIEW_KINDS.includes(raw.type as TagViewKind)) return null;
-  const view: TagView = { ...raw, name, type: raw.type as TagViewKind };
-  const known = <T>(list: (T | null)[]) => list.filter((item): item is T => item !== null);
-  if ("filter" in raw) view.filter = known(listOf(raw.filter).map(readFilter));
-  if ("sort" in raw) view.sort = known(listOf(raw.sort).map(readSort));
-  if ("columns" in raw) view.columns = known(listOf(raw.columns).map(keyOf));
+  if (!isShown(raw)) return null;
+  const view: TagView = { ...raw, name: (raw.name as string).trim(), type: raw.type };
+  const left: Record<string, [number, unknown][]> = {};
+  const known = <T>(key: string, read: (item: unknown) => T | null): T[] =>
+    listOf(raw[key]).flatMap((item, at) => {
+      const one = read(item);
+      if (one === null) (left[key] ??= []).push([at, item]);
+      return one === null ? [] : [one];
+    });
+  if ("filter" in raw) view.filter = known("filter", readFilter);
+  if ("sort" in raw) view.sort = known("sort", readSort);
+  if ("columns" in raw) view.columns = known("columns", keyOf);
   for (const key of ["group_by", "date", "start", "end"] as const) {
     const value = keyOf(raw[key]);
     if (value) view[key] = value;
@@ -97,7 +103,7 @@ export function readView(raw: unknown): TagView | null {
     if (raw.scope === "project" || raw.scope === "vault") view.scope = raw.scope;
     else delete view.scope;
   }
-  return view;
+  return carrying(view, raw, left);
 }
 
 /** The views a tag shows: its own, else one table of everything. */
@@ -169,12 +175,31 @@ export function scoped(notes: readonly NoteMeta[], view: TagView, folder: string
 /** The project folder a page lives in, from its path (`projects/trip/pages/plan.md` is `trip`); null for a page that is in no project. */
 export const projectFolderOf = (path: string | null | undefined): string | null => /^projects\/([^/]+)\//.exec(path ?? "")?.[1] ?? null;
 
+/** How values are written in a view, kept as many rows share them. */
+const written = new Map<string | number, string>();
+
+function writtenAs(value: string | number): string {
+  let text = written.get(value);
+  if (text === undefined) {
+    text = typeof value === "number" ? value.toLocaleString() : dayOf(value) ? readableDate(value).toLowerCase() : "";
+    if (written.size > 5000) written.clear();
+    written.set(value, text);
+  }
+  return text;
+}
+
 /** The notes whose title or a property's value holds `query`, ignoring
- * case: the view's quick find, which is not saved with it. */
+ * case, as the file has it or as the view writes it ("2026-10-02", "Oct 2"):
+ * the view's quick find, which is not saved with it. */
 export function findInView(notes: readonly NoteMeta[], query: string): NoteMeta[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...notes];
-  const holds = (value: unknown): boolean => (Array.isArray(value) ? value.some(holds) : value !== null && value !== undefined && String(value).toLowerCase().includes(q));
+  const holds = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(holds);
+    if (value === null || value === undefined) return false;
+    if (String(value).toLowerCase().includes(q)) return true;
+    return (typeof value === "number" || typeof value === "string") && writtenAs(value).includes(q);
+  };
   return notes.filter((n) => titleOf(n).toLowerCase().includes(q) || Object.values(n.props).some(holds));
 }
 
