@@ -61,6 +61,16 @@ describe("what it shows", () => {
 });
 
 describe("writing", () => {
+  it("reaches the deck while somebody types on without a pause", async () => {
+    const { session, ids } = await setup();
+    for (let i = 1; i <= 30; i++) {
+      type("a".repeat(i));
+      wait(100);
+    }
+    expect(notesOf(session, ids[0]!)?.length).toBeGreaterThanOrEqual(20);
+    expect(value()).toBe("a".repeat(30));
+  });
+
   it("keeps what is typed to itself until a moment after the last key, then writes it as one step", async () => {
     const { session, ids } = await setup();
     const before = session.deck;
