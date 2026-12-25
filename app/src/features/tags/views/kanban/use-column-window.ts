@@ -12,7 +12,7 @@ import type { ListKeys } from "../../../../ui/useListKeys";
 import { offsets, rangeOf, type Range } from "./heights";
 
 /** Up to this many cards, a column draws them all. */
-export const WHOLE = 40;
+export const WHOLE = 20;
 /** Cards drawn beyond the view, above and below. */
 const MORE = 8;
 /** What a page that cannot be measured counts as. */
