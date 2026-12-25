@@ -3,7 +3,7 @@
 // of the view, where it covers nothing.
 
 import type { BoardNode } from "../../../../lib/vault/types";
-import { CARD, GAP, bottom, bounds, overlaps, rectOf, right, shownRect, type Rect } from "./geometry";
+import { CARD, GAP, bottom, bounds, rectOf, right, shownRect, type Rect } from "./geometry";
 
 export interface Point {
   x: number;
@@ -32,16 +32,27 @@ const AIR = 12;
 /** How far the search goes out, in steps of GAP. */
 const RINGS = 60;
 
+/** Whether a box of `size` covers none of `there`, asked for corners a number of GAPs from `start`. Each thing marks the
+ * corners it is in the way of once, so that a crowded board is not gone through for each of thousands of places. */
+function freeIn(there: readonly Rect[], size: { width: number; height: number }, start: Point): (dx: number, dy: number) => boolean {
+  const taken = new Set<number>();
+  const span = 2 * RINGS + 1;
+  const steps = (low: number, high: number) => [Math.max(-RINGS, Math.floor(low / GAP) + 1), Math.min(RINGS, Math.ceil(high / GAP) - 1)] as const;
+  for (const r of there) {
+    const [left, last] = steps(r.x - size.width - start.x, right(r) - start.x);
+    const [top, low] = steps(r.y - size.height - start.y, bottom(r) - start.y);
+    for (let x = left; x <= last; x++) for (let y = top; y <= low; y++) taken.add((x + RINGS) * span + y + RINGS);
+  }
+  return (dx, dy) => !taken.has((dx + RINGS) * span + dy + RINGS);
+}
+
 /** The corner nearest to `box` where it covers none of `there`: the box's own
  * place when that is free, else out from it on a grid, in `view` when there is
  * room in it. A board full all around gets it under everything. */
 export function freeSpot(there: readonly Rect[], box: Rect, view?: Rect | null): Point {
   const start = { x: Math.round(box.x), y: Math.round(box.y) };
-  const free = (at: Point) => {
-    const wanted = { x: at.x - AIR, y: at.y - AIR, width: box.width + 2 * AIR, height: box.height + 2 * AIR };
-    return !there.some((r) => overlaps(wanted, r));
-  };
-  if (free(start)) return start;
+  const free = freeIn(there, { width: box.width + 2 * AIR, height: box.height + 2 * AIR }, { x: start.x - AIR, y: start.y - AIR });
+  if (free(0, 0)) return start;
   const inView = (at: Point) => Boolean(view) && at.x >= view!.x && at.y >= view!.y && at.x + box.width <= right(view!) && at.y + box.height <= bottom(view!);
   const reach = view ? Math.max(view.width, view.height) : 0;
   let seen: { at: Point; far: number } | null = null;
@@ -56,7 +67,7 @@ export function freeSpot(there: readonly Rect[], box: Rect, view?: Rect | null):
         const at = { x: start.x + dx * GAP, y: start.y + dy * GAP };
         const far = Math.hypot(dx, dy) * GAP;
         const shown = inView(at);
-        if (far >= ((shown ? seen : any)?.far ?? Infinity) || !free(at)) continue;
+        if (far >= ((shown ? seen : any)?.far ?? Infinity) || !free(dx, dy)) continue;
         if (shown) seen = { at, far };
         if (!any || far < any.far) any = { at, far };
       }

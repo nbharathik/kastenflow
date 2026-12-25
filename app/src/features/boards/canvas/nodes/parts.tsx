@@ -58,8 +58,9 @@ interface ResizerProps {
 /** Resize handles on a node selected on its own; letting go is one batch. */
 export function Resizer({ id, minWidth = 80, minHeight = 40, widthOnly = false }: ResizerProps) {
   const board = useBoard();
-  const multi = useBoardState((s) => s.multi);
-  if (multi) return null;
+  // By its own id, not "one thing is selected": letting go of 500 would draw handles on each of them for a moment.
+  const alone = useBoardState((s) => s.alone === id);
+  if (!alone) return null;
   return (
     <NodeResizer
       minWidth={minWidth}
