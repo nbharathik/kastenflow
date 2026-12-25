@@ -144,6 +144,11 @@
   border-top: 1px solid var(--color-line);
 }
 
+/* Nothing above it to part from (several stickies have no page to open). */
+.kasten-board-menu > .kasten-board-menu-divider:first-child {
+  display: none;
+}
+
 .kasten-board-menu-swatches {
   padding: 6px 6px 4px;
 }

@@ -34,6 +34,12 @@ export function shapeBox(kind: ShapeKind, from: Point, to: Point): { x: number; 
   return { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.max(width, 12), height: Math.max(height, 12) };
 }
 
+/** Points no further than `step` apart on the way from `from` to `to`, that one among them. */
+export function pointsBetween(from: Point, to: Point, step: number): Point[] {
+  const count = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / step));
+  return Array.from({ length: count }, (_, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / count, y: from.y + ((to.y - from.y) * (i + 1)) / count }));
+}
+
 /** The bars and menus over the board, which a tool never draws through. */
 export const CHROME = ".kasten-chrome, .kasten-toolbar, .kasten-board-menu, .kasten-pop, .react-flow__minimap, [role='dialog']";
 
@@ -49,11 +55,13 @@ export function usePointerTools(board: BoardController, wrapper: RefObject<HTMLD
     return { x: event.clientX - (box?.left ?? 0), y: event.clientY - (box?.top ?? 0) };
   };
 
-  const erase = (at: Point, erased: Set<string>) => {
+  /** Erases along the way from `from` to `to`: a quick pointer is far from where it was a moment ago. */
+  const erase = (from: Point, to: Point, erased: Set<string>) => {
     // A few screen pixels of slack, whatever the zoom.
     const tolerance = 6 / flow.getZoom();
+    const way = pointsBetween(from, to, tolerance);
     for (const node of board.doc.nodes) {
-      if (erased.has(node.id) || !strokeHit(node, at, tolerance)) continue;
+      if (!node.draw || erased.has(node.id) || !way.some((at) => strokeHit(node, at, tolerance))) continue;
       erased.add(node.id);
       wrapper.current?.querySelector(`.react-flow__node[data-id="${CSS.escape(node.id)}"]`)?.classList.add("is-erasing");
     }
@@ -79,7 +87,7 @@ export function usePointerTools(board: BoardController, wrapper: RefObject<HTMLD
     window.addEventListener("blur", onBlur);
     const current = { screen: [local(event.nativeEvent)], points: [point], erased: new Set<string>(), frame: 0, unwatch: () => window.removeEventListener("blur", onBlur) };
     live.current = current;
-    if (tool === "erase") erase(point, current.erased);
+    if (tool === "erase") erase(point, point, current.erased);
     setSketch({ tool, points: current.screen.slice() });
     return true;
   };
@@ -94,8 +102,8 @@ export function usePointerTools(board: BoardController, wrapper: RefObject<HTMLD
     for (const move of moves.length ? moves : [event.nativeEvent]) {
       const point = flow.screenToFlowPosition({ x: move.clientX, y: move.clientY });
       current.screen.push(local(move));
+      if (tool === "erase") erase(current.points.at(-1) ?? point, point, current.erased);
       current.points.push(point);
-      if (tool === "erase") erase(point, current.erased);
     }
     // One redraw of the overlay per frame.
     if (!current.frame) {
