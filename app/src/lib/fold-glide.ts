@@ -55,6 +55,8 @@ interface FoldParts {
   body?: (() => Iterable<Element>) | undefined;
   /** Its rows slide by themselves (`useFlip`), also when the page could not hold the header. */
   flips?: boolean | undefined;
+  /** Only the one half: to hold the header, or to slide what is round the fold. */
+  only?: "hold" | "slide" | undefined;
 }
 
 /** The same, counting what is round it. */
@@ -120,16 +122,16 @@ const clamp = (n: number) => Math.max(-FAR, Math.min(FAR, n));
 
 /** Slides everything round the fold from where `readFold` saw it to where it stands now, and fades in what it opened.
  * All of it is read first and moved after: on a long page each turn from one to the other costs the browser a look at every block. */
-export function glide(box: HTMLElement, before: Before, open: boolean, { body, flips = false }: Omit<FoldParts, "head"> = {}): void {
+export function glide(box: HTMLElement, before: Before, open: boolean, { body, flips = false, only }: Omit<FoldParts, "head"> = {}): void {
   const { seen, sliding, beyond } = before;
   // Slides that still run end first, so that every place is read as it will be.
   if (seen) for (const el of seen.keys()) stopSlide(el);
   // Drawn anew, or in a tab that is not shown.
   const place = before.head.isConnected ? before.head.getBoundingClientRect() : null;
   if (!box.isConnected || !place || (place.width === 0 && place.height === 0)) return;
-  const left = holdHead(before);
+  const left = only === "slide" ? 0 : holdHead(before);
   const how = motionKind();
-  if (!how) return;
+  if (!how || only === "hold") return;
   const parts = open ? opened(box, body) : [];
   const moves = how === "slide" && seen ? movesOf() : null;
   for (const part of parts) slide(part, how === "fade" ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: "0 -4px" }, { opacity: 1, translate: "0 0" }], how);
@@ -201,7 +203,7 @@ export function glideDetails(event: { currentTarget: HTMLElement; preventDefault
 }
 
 /** Lets what is under `box` slide whenever `open` changes, or `stage` (what it holds was read, say). `head` is what stays under the pointer. */
-export function useFoldGlide(box: RefObject<HTMLElement | null>, open: boolean, { stage, head, flips }: { stage?: unknown; head?: "box" | undefined; flips?: boolean } = {}): void {
+export function useFoldGlide(box: RefObject<HTMLElement | null>, open: boolean, { stage, head, flips, only }: { stage?: unknown; head?: "box" | undefined; flips?: boolean; only?: FoldParts["only"] } = {}): void {
   const last = useRef<{ open: boolean; stage: unknown; opens: boolean; before: Before | null }>({ open, stage, opens: false, before: null });
   // While drawing, the page still shows things as they were.
   if (last.current.open !== open || last.current.stage !== stage) {
@@ -211,6 +213,6 @@ export function useFoldGlide(box: RefObject<HTMLElement | null>, open: boolean, 
   useLayoutEffect(() => {
     const { before } = last.current;
     last.current.before = null;
-    if (box.current && before) glide(box.current, before, open, { flips, body: last.current.opens ? undefined : () => [] });
-  }, [box, open, stage, flips]);
+    if (box.current && before) glide(box.current, before, open, { flips, only, body: last.current.opens ? undefined : () => [] });
+  }, [box, open, stage, flips, only]);
 }
