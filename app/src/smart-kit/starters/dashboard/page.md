@@ -9,4 +9,4 @@ Tag a note `#tracked` and give it the properties `status` (for example `todo`,
 `doing`, `done`) and, if it has a deadline, `due` (a date such as `2027-03-01`).
 The dashboard updates by itself.
 
-To follow another tag, change `TAG` at the top of `app.js`.
+The tag, the title and the colour are in the block's settings.

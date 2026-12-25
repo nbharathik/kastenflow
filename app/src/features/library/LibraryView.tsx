@@ -228,7 +228,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <button
               type="button"
               onClick={() => setSaving(true)}
-              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-7 rounded-md border border-line bg-raised px-2.5 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Save as collection
             </button>
@@ -282,7 +282,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             <button
               type="button"
               onClick={() => setPaging({ view, limit: limit + PAGE })}
-              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium shadow-card outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
             >
               Show {Math.min(PAGE, shown.length - visible.length)} more
             </button>
@@ -310,9 +310,9 @@ function EmptyVault() {
       </div>
       <h2 className="mt-3 text-16 font-semibold">Your library is empty</h2>
       <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Every note you make shows up here as a card. Catch a first thought with Quick capture: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
+        Every note you make shows up here. Start with a quick note: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
       </p>
-      <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2">
+      <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
         New quick note
       </button>
     </div>
@@ -326,7 +326,7 @@ function NoMatch({ onClear }: { onClear(): void }) {
         <Icon name="search" className="size-7" />
       </div>
       <p className="mt-3 text-16 font-medium">No cards match. Try fewer filters.</p>
-      <button type="button" onClick={onClear} className="mt-4 h-9 rounded-lg border border-line px-4 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50">
+      <button type="button" onClick={onClear} className="mt-4 h-9 rounded-lg border border-line px-4 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent">
         Clear filters
       </button>
     </div>

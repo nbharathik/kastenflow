@@ -179,7 +179,7 @@
 
   &.is-late {
     background: var(--notion-red-bg);
-    color: var(--notion-red);
+    color: var(--color-danger);
   }
 
   &.is-more {

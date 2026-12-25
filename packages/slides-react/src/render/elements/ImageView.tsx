@@ -1,7 +1,7 @@
 import type { Mask } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, useContext, useState } from "react";
 
-import { isAnimationPath } from "../../animation/use.ts";
+import { isAnimationPath } from "../../animation/find.ts";
 import { colorOf, fontStack, placeholderOf } from "../../theme/index.ts";
 import { useStill } from "../animation-still.ts";
 import type { ViewProps } from "../context.ts";

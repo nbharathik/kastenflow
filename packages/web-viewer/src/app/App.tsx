@@ -15,7 +15,7 @@ import { usePageUpdate } from "./update";
 import { connectTo, showSample } from "./world";
 
 const TAB_LOOKS: Record<Tab, { name: string; icon: IconName }> = {
-  capture: { name: "Capture", icon: "compose" },
+  capture: { name: "Quick note", icon: "compose" },
   notes: { name: "Notes", icon: "page" },
   journal: { name: "Journal", icon: "journal" },
   tasks: { name: "Tasks", icon: "tasks" },

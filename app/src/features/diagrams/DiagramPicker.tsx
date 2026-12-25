@@ -58,7 +58,7 @@ export function DiagramPicker() {
   return (
     <Modal label="Choose a diagram" onClose={() => answer(null)} className="w-[min(560px,94vw)] p-5">
       <h2 className="text-16 font-semibold">Choose a diagram</h2>
-      <label className="mt-3 flex h-9 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent/60">
+      <label className="mt-3 flex h-9 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted focus-within:border-accent">
         <Icon name="search" />
         <input autoFocus type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
       </label>

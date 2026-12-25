@@ -1,10 +1,10 @@
 // The popup once paired: what to send (the selection, the page or only its
-// link), where it goes (Captures, a project or a page), tags, and Send. Kasten
-// is asked for the places when it opens, so a Kasten that is closed is said at
+// link), where it goes (Captures, a project or a page), a note, tags, and Send.
+// Kasten is asked for the places when it opens, so a Kasten that is closed is said at
 // once; what is sent then waits in the browser.
 
 import { NO_AREA } from "./background.js";
-import { build, buildPaper, parseTags, readInTime, type Built, type What } from "./capture.js";
+import { build, buildPaper, MAX_NOTE, parseTags, readInTime, type Built, type What } from "./capture.js";
 import { Kasten } from "./client.js";
 import { sendClip, waitsText, type Outcome } from "./deliver.js";
 import { fill, h } from "./dom.js";
@@ -86,22 +86,26 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
   const where = h(
     "select",
     { id: "where", name: "where" },
-    option("inbox", `${places.inbox.name} (a card in your inbox)`),
-    places.projects.length > 0 ? h("optgroup", { label: "A card in a project" }, ...places.projects.map((p) => option(`project:${p.id}`, p.name))) : null,
+    option("inbox", `${places.inbox.name} (a note in your Inbox)`),
+    places.projects.length > 0 ? h("optgroup", { label: "A note in a project" }, ...places.projects.map((p) => option(`project:${p.id}`, p.name))) : null,
     places.pages.length > 0 ? h("optgroup", { label: "A quote in a page" }, ...places.pages.map((p) => option(`page:${p.path}`, p.title || p.path))) : null,
   );
   const tags = h("input", { id: "tags", name: "tags", placeholder: "reading, rust", autocomplete: "off", spellcheck: "false" });
+  const note = h("textarea", { id: "note", name: "note", rows: 2, placeholder: "Why you keep it, or a to-do" });
   const summary = h("p", { class: "hint", "aria-live": "polite" });
   const result = h("p", { role: "status", class: "notice", hidden: true });
   const send = h("button", { type: "submit", class: "primary", disabled: !web });
-  /** A PDF has no place to pick and no tags. */
-  const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, h("label", { for: "tags" }, "Tags"), tags);
+  /** A PDF has no place to pick, no note and no tags. */
+  const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, h("label", { for: "note" }, "Note"), note, h("label", { for: "tags" }, "Tags"), tags);
 
   const what = (): What => (root.querySelector<HTMLInputElement>("input[name=what]:checked")?.value as What | undefined) ?? first;
   const built = (): Built | string => {
     const parsed = parseTags(tags.value);
     if (parsed.bad.length > 0) return `These cannot be tags: ${parsed.bad.join(", ")}. Use letters, digits, dashes and slashes.`;
-    return build({ url, title: titleField.value, read, what: what(), target: decode(where.value), tags: parsed.tags });
+    // Said instead of cut: these are the person's own words.
+    const over = note.value.trim().length - MAX_NOTE;
+    if (over > 0) return `The note is ${over} ${over === 1 ? "character" : "characters"} too long. Up to ${MAX_NOTE} fit.`;
+    return build({ url, title: titleField.value, read, what: what(), target: decode(where.value), tags: parsed.tags, note: note.value });
   };
   function summarise(): void {
     const made = built();
@@ -141,7 +145,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     if (outcome.kind === "saved" || outcome.kind === "refused") await dropClip(env.storage, clip.id);
     return outcome;
   };
-  /** `snapshot` keeps the page although Kasten said it is saved: a second card that points back at the first. */
+  /** `snapshot` keeps the page although Kasten said it is saved: a second note that points back at the first. */
   const submit = async (snapshot = false) => {
     const made = built();
     if (typeof made === "string") return say(made, true);
@@ -159,7 +163,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     }
     send.disabled = !web;
     if (outcome.kind === "refused") return say(outcome.text, true);
-    // Told, not saved: a second card is made only when asked for.
+    // Told, not saved: a second note is made only when asked for.
     say(`${outcome.text}. Nothing was sent.`, false);
     another.hidden = false;
     another.focus();
@@ -167,6 +171,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
   /** "Save as paper": the page's own tags go to KastenFlow, which shows a form to check; nothing is kept until it is added there. */
   const submitPaper = async () => {
     if (!read?.paper) return;
+    if (note.value.trim()) return say("A paper goes without a note. Send the page to keep your note, or empty the field first.", true);
     paper.disabled = true;
     say("Sending…", false);
     try {
@@ -188,7 +193,16 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
   };
   const area = h("button", { type: "button", hidden: !web || tabId === undefined || pdf, title: "Draw a box in the page: a picture of it goes to where your last capture went", onclick: () => void drawArea() }, "Picture of an area");
   const another = h("button", { type: "button", hidden: true, onclick: () => void submit(true) }, "Save another snapshot");
-  const retry = h("button", { type: "button", hidden: there, onclick: () => void again(null) }, "Try again");
+  /** Shows the form afresh, with the note that was typed unless it is kept already. */
+  const tryAgain = async () => {
+    const typed = done.hidden ? note.value : "";
+    await again(null);
+    const next = document.querySelector<HTMLTextAreaElement>("textarea#note");
+    if (!next || !typed) return;
+    next.value = typed;
+    next.dispatchEvent(new Event("input"));
+  };
+  const retry = h("button", { type: "button", hidden: there, onclick: () => void tryAgain() }, "Try again");
   const done = h("button", { type: "button", class: "primary", hidden: true, onclick: () => env.close() }, "Done");
   const unpair = h("button", { type: "button", class: "quiet", onclick: () => void forgetPairing(env.storage).then(() => again({ text: "Unpaired here. Revoke it in KastenFlow's Settings, under Browser, too.", bad: false })) }, "Unpair this browser");
 
@@ -213,7 +227,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     ),
     h("p", { class: "hint" }, `${there ? "Connected to" : "Paired with"} ${places.vault || "KastenFlow"}. `, unpair),
   );
-  for (const field of [titleField, tags]) field.addEventListener("input", summarise);
+  for (const field of [titleField, note, tags]) field.addEventListener("input", summarise);
   where.addEventListener("change", summarise);
   summarise();
   send.focus();

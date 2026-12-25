@@ -1,17 +1,18 @@
 // Blocks as Notion sees them: the list item, quote or text block around the
 // caret. Esc selects it, the arrow keys step between selected blocks, and
-// Ctrl+Shift+Up/Down move it among its siblings.
+// Ctrl+Shift+Up/Down move it among its siblings and out of what holds them.
 
-import type { Node } from "@milkdown/kit/prose/model";
-import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
+import { Fragment, type Node } from "@milkdown/kit/prose/model";
+import { NodeSelection, TextSelection, type Command, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 
 import { carryFolds } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
-import { isHidden } from "../sections/api";
-import { pastNext, putRiders, ridersOf } from "../talk/riders";
+import { pastNext } from "../talk/riders";
 import { extendedBlocks, pickedBlocks } from "./block-range";
+import { blockBeside, isLoneLink } from "./block-walk";
 import { moveBlocksTo } from "./move-blocks";
 import { tableDepth } from "./places";
+import { placeOutside } from "./step-out";
 
 export interface BlockAt {
   pos: number;
@@ -45,22 +46,16 @@ export const selectCurrentBlock: Command = (state, dispatch) => {
   return true;
 };
 
-/** With a block or several selected, selects the sibling before (-1) or after (1) them. */
+/** With a block or several selected, selects the one seen above (-1) or below (1) them: into a list or an open
+ * toggle and out of it again, never into what is folded. */
 export function stepBlockSelection(dir: -1 | 1): Command {
-  return (state, dispatch) => {
+  return (state, dispatch, view) => {
     const picked = pickedBlocks(state.selection);
     if (!picked) return false;
-    const $pos = state.doc.resolve(picked.from);
-    const index = $pos.index();
-    const parent = $pos.parent;
-    // Past a range is the block after its last; a folded section's blocks are not stepped on.
-    let target = dir > 0 ? index + picked.count : index - 1;
-    while (target >= 0 && target < parent.childCount && isHidden(state, $pos.posAtIndex(target) + 1)) target += dir;
-    if (target < 0 || target >= parent.childCount) return true;
-    const pos = $pos.posAtIndex(target);
-    if (NodeSelection.isSelectable(parent.child(target))) {
-      dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, pos)).scrollIntoView());
-    }
+    const next = blockBeside(state, view, picked, dir);
+    if (next) dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, next.pos)).scrollIntoView());
+    // Code takes the keys when it is picked; the arrows go on from it as from any block.
+    if (next && dispatch && view && !view.isDestroyed) view.focus();
     return true;
   };
 }
@@ -80,50 +75,56 @@ export const editSelectedBlock: Command = (state, dispatch) => {
   const { selection } = state;
   const picked = pickedBlocks(selection);
   if (!picked) return false;
+  // Beside an embed there is nothing to write.
+  if (selection instanceof NodeSelection && isLoneLink(selection.node) && selection.node.firstChild!.attrs.embed === true) return false;
   const target = TextSelection.findFrom(state.doc.resolve(picked.to), -1, true);
   if (!target || target.from < picked.from) return false;
   dispatch?.(state.tr.setSelection(target));
   return true;
 };
 
-/** Moves the current block, or the several selected, above the sibling before (-1) or below the one after (1). */
+/** Puts the selection of before on the blocks from `from` to `to`, moved to where `tr` selects them. */
+function keepSelection(state: EditorState, tr: Transaction, from: number, to: number): Transaction {
+  const moved = tr.selection;
+  if (pickedBlocks(state.selection) || !(moved instanceof NodeSelection)) return tr;
+  // A line that became a list's item is one step deeper in it.
+  const start = moved.from + (moved.node.nodeSize === to - from ? 0 : 1);
+  const inside = (pos: number) => tr.doc.resolve(start + Math.min(Math.max(pos - from, 0), to - from));
+  return tr.setSelection(TextSelection.between(inside(state.selection.from), inside(state.selection.to)));
+}
+
+/** Whether what holds the blocks from `start` to `end` allows them on the other side of the one beside them. */
+function canSwap(parent: Node, start: number, end: number, dir: -1 | 1): boolean {
+  const beside = parent.maybeChild(dir < 0 ? start - 1 : end);
+  if (!beside || isTitle(beside)) return false;
+  const all: Node[] = [];
+  parent.forEach((child) => void all.push(child));
+  const moved = all.splice(start, end - start);
+  all.splice(start + dir, 0, ...moved);
+  return parent.type.validContent(Fragment.from(all));
+}
+
+/** Moves the current block, or the several selected, above the one before (-1) or below the one after (1); at the
+ * first or last place, out of the list, toggle or columns they are in. */
 export function moveBlock(dir: -1 | 1): Command {
   return (state, dispatch, view) => {
-    const picked = pickedBlocks(state.selection);
-    if (picked && picked.count > 1) {
-      const $pos = state.doc.resolve(picked.from);
-      const sibling = $pos.parent.maybeChild(dir < 0 ? $pos.index() - 1 : $pos.index() + picked.count);
-      if (!sibling || isTitle(sibling)) return true;
-      const to = pastNext(state.doc, picked.from, picked.to, dir);
-      const tr = to === null ? null : moveBlocksTo(state, picked, to);
-      if (tr && dispatch && view) carryFolds(view, picked.from, picked.to);
-      if (tr) dispatch?.(tr.scrollIntoView());
-      return true;
-    }
     const block = currentBlock(state);
-    if (!block) return false;
-    const $pos = state.doc.resolve(block.pos);
-    const index = $pos.index();
-    const sibling = $pos.parent.maybeChild(index + dir);
-    if (!sibling || isTitle(sibling)) return true;
-    const size = block.node.nodeSize;
-    const target = pastNext(state.doc, block.pos, block.pos + size, dir);
-    if (target === null) return true;
-    const { from, to } = state.selection;
-    const wasNode = state.selection instanceof NodeSelection;
-    // A talk's comments go with the block they are for.
-    const riders = ridersOf(state.doc, block.pos, block.pos + size);
-    const tr = state.tr.delete(riders.from, riders.to);
-    const place = tr.mapping.map(target);
-    tr.insert(place, block.node);
-    const at = place + putRiders(tr, riders, place, place + size);
-    // The block moved whole, so the caret keeps its place inside it; of a
-    // selection reaching past it, the part inside it stays selected.
-    const inside = (pos: number) => tr.doc.resolve(at + Math.min(Math.max(pos - block.pos, 0), size));
-    const selection = wasNode ? NodeSelection.create(tr.doc, at) : TextSelection.between(inside(from), inside(to));
+    const range = pickedBlocks(state.selection) ?? (block && { from: block.pos, to: block.pos + block.node.nodeSize, count: 1 });
+    if (!range) return false;
+    const $from = state.doc.resolve(range.from);
+    const start = $from.index();
+    const end = start + range.count;
+    const beside = canSwap($from.parent, start, end, dir) ? $from.parent.child(dir < 0 ? start - 1 : end) : null;
+    let target: number | null;
+    // On the page itself a talk's comments, which are not seen, are passed with their block.
+    if ($from.depth === 0) target = pastNext(state.doc, range.from, range.to, dir);
+    else if (beside) target = dir < 0 ? range.from - beside.nodeSize : range.to + beside.nodeSize;
+    else target = placeOutside(state.doc, range.from, dir);
+    const tr = target === null ? null : moveBlocksTo(state, range, target);
+    if (!tr || !dispatch) return true;
     // An open toggle stays open as it moves.
-    if (dispatch && view) carryFolds(view, block.pos, block.pos + size);
-    dispatch?.(tr.setSelection(selection).scrollIntoView());
+    if (view) carryFolds(view, range.from, range.to);
+    dispatch(keepSelection(state, tr, range.from, range.to).scrollIntoView());
     return true;
   };
 }

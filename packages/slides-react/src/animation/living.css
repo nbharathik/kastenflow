@@ -1,0 +1,23 @@
+/* The living animation over its still: whole and centred in the picture's box, or filling it where the picture does. The slide's own
+   order, crop and mask hold for it. */
+.ks-slide .ks-image-live {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+.ks-slide .ks-image-live .ka {
+  width: min(100cqw, 100cqh * var(--ka-ratio));
+}
+
+.ks-slide .ks-image-live[data-cover] .ka {
+  width: max(100cqw, 100cqh * var(--ka-ratio));
+}
+
+/* The still steps aside while the living one stands in its place, so that nothing of it shines through. */
+.ks-slide .ks-image[data-live] > .ks-image-pic,
+.ks-slide .ks-image[data-live] .ka-still {
+  visibility: hidden;
+}

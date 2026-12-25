@@ -14,6 +14,7 @@ mod capture_schema;
 mod dedupe;
 mod escape;
 mod html;
+mod own_words;
 mod pictures;
 mod writer;
 
@@ -23,6 +24,7 @@ pub use area::AreaPicture;
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
 pub(crate) use html::{Element, Node, decode, parse};
+pub use own_words::{MAX_NOTE, OwnWords};
 pub(crate) use pictures::with_addresses;
 pub use pictures::{WebPicture, picture_of, web_pictures, worth_keeping};
 pub(crate) use writer::Writer;

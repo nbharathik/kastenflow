@@ -16,6 +16,7 @@
   gap: 4px;
   width: min(440px, 100%);
   height: max-content;
+  margin-top: 8px;
   padding: 4px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);

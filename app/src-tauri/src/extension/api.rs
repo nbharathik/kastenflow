@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 use hyper::StatusCode;
-use kasten_core::clip::{Existing, Target, WebCapture};
+use kasten_core::clip::{Existing, OwnWords, Target, WebCapture};
 use kasten_core::history::Actor;
 use kasten_core::{Kasten, NoteFile};
 use serde::Deserialize;
@@ -110,6 +110,12 @@ struct CaptureBody {
     target: Option<TargetBody>,
     #[serde(default)]
     tags: Vec<String>,
+    /// The person's own words, from the popup's field and never from the page.
+    #[serde(default)]
+    note: Option<String>,
+    /// When they were written, on this computer's clock (`2026-12-25T10:00`).
+    #[serde(default)]
+    noted: Option<String>,
     /// Keep a card even though the page is already saved: it is then a new
     /// card that points back at the first (a snapshot).
     #[serde(default)]
@@ -395,6 +401,10 @@ pub(super) fn keep(shared: &Shared, body: &[u8]) -> Reply {
         Err(reply) => return reply,
     };
     if let Some(paper) = request.paper {
+        // Nothing would be kept of the note, so it is not dropped in silence.
+        if request.note.is_some() {
+            return bad("A paper is sent without a note");
+        }
         return hand_over(shared, &request.url, &request.title, paper);
     }
     let target = match target_of(request.target) {
@@ -413,6 +423,10 @@ pub(super) fn keep(shared: &Shared, body: &[u8]) -> Reply {
         via: VIA.to_owned(),
         tags: request.tags,
         snapshot_of: None,
+        note: request.note.map(|text| OwnWords {
+            text,
+            written: request.noted,
+        }),
     };
     // A page that is already saved is told, not saved again, unless the
     // person chose a snapshot. (A quote added to a page is not a copy.)

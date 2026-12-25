@@ -3,15 +3,17 @@
 // (a toggle's title took the dragged text) and felt different in every
 // webview. A press on the grip that travels a few pixels lifts the block: it
 // dims, a copy follows the pointer, and a line shows the gap it will land
-// in, between blocks, or upright at a block's edge to put it beside (in columns).
-// The page scrolls near its edges, letting go moves
-// the block in one step (move-block.ts), and Escape puts it back.
+// in, between blocks (drop-place.ts), or upright at a block's edge to put it
+// beside (in columns). A folded toggle held under the pointer opens. The page
+// scrolls near its edges, letting go moves the block in one step
+// (move-block.ts), and Escape puts it back.
 
+import type { Node } from "@milkdown/kit/prose/model";
 import type { Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
-import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
-import { carryFolds } from "../blocks/folds";
+import { framePace, nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
+import { carryFolds, foldAt } from "../blocks/folds";
 import { placeBeside, tidyColumn } from "../columns/edit";
 import { columnProbe } from "../columns/probe";
 import { sideAt } from "../columns/side-drop";
@@ -19,9 +21,10 @@ import { el } from "../ui/dom";
 import { blocksGone, blocksOver, dropBlocks, type PageBlocks } from "../../../workspace/page-blocks";
 import { blocksOf } from "../clipboard/carry";
 import { blocksIn, type BlocksAt } from "./block-range";
+import { dropPlace, isFolded, levelOf, lineOf } from "./drop-place";
 import { moveBlockTo } from "./move-block";
 import { moveBlocksTo } from "./move-blocks";
-import { blockNear, dropGap, type BlockAt } from "./units";
+import { blockNear, type BlockAt } from "./units";
 
 /** Attributes the copy must not carry: it is only a picture. */
 const PICTURE_ONLY = ["id", "contenteditable", "draggable", "tabindex", "role", "aria-label", "data-testid"];
@@ -45,13 +48,8 @@ function picture(blocks: readonly HTMLElement[], width: number): HTMLElement {
   return ghost;
 }
 
-/** Where a unit's insides start, across the page: a list item's text, past its bullet. */
-function levelOf(view: EditorView, at: BlockAt): number {
-  const dom = view.nodeDOM(at.pos);
-  if (!(dom instanceof HTMLElement)) return 0;
-  const text = at.node.type.name === "list_item" ? dom.querySelector<HTMLElement>(".children") : null;
-  return (text ?? dom).getBoundingClientRect().left;
-}
+/** How long a folded toggle's title is held under the pointer before it opens. */
+const OPENS_AFTER = 600;
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
@@ -98,6 +96,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     // A column that gave its last block goes.
     return tr && tidyColumn(tr, state.doc, carriedRange);
   };
+  const items = (several ? blocksIn(view.state.doc, several) : [source.node]).every((node) => node.type.name === "list_item");
   const x0 = event.clientX;
   const y0 = event.clientY;
   let x = x0;
@@ -110,36 +109,70 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   // The blocks as another place beside the page takes them (a slide), and whether the pointer is over one that would.
   let blocks: PageBlocks | null = null;
   let taken = false;
-  /** What letting go does, or null where the block cannot land. */
-  let drop: (() => Transaction | null) | null = null;
+  /** What letting go does, and the place between blocks it goes `into`, if it is one; null where the block cannot land. */
+  let target: { into: number | null; drop(): Transaction | null } | null = null;
   let frame = 0;
   let done = false;
+  const pace = framePace();
+  /** The folded toggle under the pointer, waiting to open, and those opened on the way. */
+  let waiting: { pos: number; timer: number } | null = null;
+  const opened: number[] = [];
+  /** What each place would do, for the page as it is: asked again on every frame. */
+  let checked: { doc: Node; lands: Map<number, boolean> } | null = null;
+
+  /** Whether the block can go to `pos` and the page would be another one then. */
+  const lands = (pos: number): boolean => {
+    const { doc } = view.state;
+    if (checked?.doc !== doc) checked = { doc, lands: new Map() };
+    let can = checked.lands.get(pos);
+    if (can === undefined) {
+      const tr = moveTo(view.state, pos);
+      can = tr !== null && !tr.doc.eq(doc);
+      checked.lands.set(pos, can);
+    }
+    return can;
+  };
+
+  /** Opens a folded toggle once the pointer has rested on it. */
+  const waitOver = (unit: BlockAt | null) => {
+    const pos = unit && isFolded(view, unit) ? unit.pos : null;
+    if (pos === (waiting?.pos ?? null)) return;
+    if (waiting) clearTimeout(waiting.timer);
+    waiting = null;
+    if (pos === null) return;
+    const open = () => {
+      waiting = null;
+      foldAt(pos, view)?.set(true);
+      opened.push(pos);
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    waiting = { pos, timer: window.setTimeout(open, OPENS_AFTER) };
+  };
 
   /** The gap under the pointer and where its line goes, or null where the block cannot land. */
   const gapAt = () => {
-    const unit = unitAt(view, y, x);
-    if (!unit) return null;
+    const area = (scroller ?? root.closest(".kasten-page-main"))?.getBoundingClientRect();
+    // Over another pane or the sidebar it lands nowhere; above or below the page, at the edge that shows.
+    const beside = area && (x < area.left || x > area.right);
+    const height = area ? clamp(y, area.top + 1, area.bottom - 1) : y;
+    const found = beside ? null : unitAt(view, height, x);
     // Over the blocks themselves, or inside them: they stay where they are.
-    if (unit.pos >= start && unit.pos < end) return null;
-    const { doc } = view.state;
-    const box = view.dom.getBoundingClientRect();
-    const rect = unit.el.getBoundingClientRect();
-    const held = level + (x - x0);
-    const gap = dropGap(doc, unit, y > rect.top + rect.height / 2, (at) => levelOf(view, at) - held);
-    const beside = view.nodeDOM(gap.at.pos);
-    if (!(beside instanceof HTMLElement) || !moveTo(view.state, gap.pos)) return null;
-    const edge = beside.getBoundingClientRect();
-    // In a column the line is as wide as the column, not the page.
-    const right = beside.closest(".kasten-column") ? edge.right : Math.max(edge.right, box.right);
-    const left = levelOf(view, gap.at);
-    return { drop: () => moveTo(view.state, gap.pos), left, top: (gap.after ? edge.bottom : edge.top) - 1, width: right - left, height: null };
+    const unit = found && (found.pos < start || found.pos >= end) ? found : null;
+    waitOver(unit);
+    if (!unit) return null;
+    const { pos, ...place } = dropPlace(view, unit, height, level + (x - x0), items);
+    const at = lands(pos) ? lineOf(view, { pos, ...place }) : null;
+    return at && { into: pos, drop: () => moveTo(view.state, pos), left: at.left, top: at.y - 1, width: at.right - at.left, height: null };
   };
 
   /** The place beside a block or in a new column, at the pointer. */
-  const beside = () => {
+  const besideAt = () => {
+    const area = (scroller ?? root.closest(".kasten-page-main"))?.getBoundingClientRect();
+    if (area && (x < area.left || x > area.right)) return null;
     const side = sideAt(view, x, y);
     if (!side || !placeBeside(view.state, carriedRange, side.beside)) return null;
-    return { drop: () => placeBeside(view.state, carriedRange, side.beside), left: side.x - 1, top: side.top, width: 3, height: side.bottom - side.top };
+    waitOver(null);
+    return { into: null, drop: () => placeBeside(view.state, carriedRange, side.beside), left: side.x - 1, top: side.top, width: 3, height: side.bottom - side.top };
   };
 
   const draw = () => {
@@ -147,18 +180,21 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     const box = root.getBoundingClientRect();
     ghost.style.transform = `translate3d(${Math.round(x - grab.x - box.left)}px, ${Math.round(y - grab.y - box.top)}px, 0)`;
     taken = blocks !== null && blocksOver(blocks, x, y);
-    const gap = taken ? null : (beside() ?? gapAt());
-    drop = gap?.drop ?? null;
-    line.dataset.show = String(gap !== null);
+    // Away from the page no toggle is waited on.
+    if (taken) waitOver(null);
+    const gap = taken ? null : (besideAt() ?? gapAt());
+    target = gap;
+    // It appears where it belongs, and glides only from one place to the next.
+    line.dataset.show = gap === null ? "false" : line.dataset.show === "false" ? "first" : "true";
     if (!gap) return;
     line.style.width = `${Math.round(gap.width)}px`;
     line.style.height = gap.height === null ? "" : `${Math.round(gap.height)}px`;
     line.style.transform = `translate3d(${Math.round(gap.left - box.left)}px, ${Math.round(gap.top - box.top)}px, 0)`;
   };
 
-  const tick = () => {
+  const tick = (now: number) => {
     frame = 0;
-    const scrolled = scroller ? nudge(scroller, "y", y) : false;
+    const scrolled = scroller ? nudge(scroller, "y", y, pace(now)) : false;
     draw();
     if (scrolled) frame = requestAnimationFrame(tick);
   };
@@ -197,6 +233,10 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     e.preventDefault();
     if (!frame) frame = requestAnimationFrame(tick);
   };
+  // The wheel moves the page under a pointer that rests.
+  const onScroll = () => {
+    if (ghost && !frame) frame = requestAnimationFrame(tick);
+  };
   const onUp = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
     x = e.clientX;
@@ -219,6 +259,8 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     if (done) return;
     done = true;
     if (frame) cancelAnimationFrame(frame);
+    if (waiting) clearTimeout(waiting.timer);
+    window.removeEventListener("scroll", onScroll, true);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
@@ -235,17 +277,27 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     if (ghost && !quiet) {
       onLift(null);
       const away = land && taken && blocks !== null && dropBlocks(blocks, x, y);
-      const tr = land && !away && drop ? drop() : null;
+      const place = land && !away ? target : null;
+      const into = place?.into ?? null;
+      // Toggles opened on the way close again, but for the one it lands in.
+      for (const pos of opened) {
+        const node = view.state.doc.nodeAt(pos);
+        if (node && (into === null || into <= pos || into >= pos + node.nodeSize)) foldAt(pos, view)?.set(false);
+      }
+      const tr = place?.drop() ?? null;
       if (tr) {
         // An open toggle stays open where it lands.
         carryFolds(view, start, end);
         view.dispatch(tr);
+        // The arrows and Ctrl+Z go on from the block, which stays picked.
+        view.focus();
       }
     }
     onEnd();
   }
 
   window.addEventListener("pointermove", onMove);
+  window.addEventListener("scroll", onScroll, true);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   window.addEventListener("keydown", onKey, true);
