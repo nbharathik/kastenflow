@@ -11,8 +11,10 @@ use crate::note::NoteMeta;
 
 mod files;
 pub mod keep;
+mod plain;
 pub(crate) mod redirect;
 pub(crate) mod relations;
+pub(crate) mod relative;
 pub(crate) mod scan;
 
 #[cfg(test)]

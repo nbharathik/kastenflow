@@ -1,5 +1,5 @@
-// The block menu Notion opens from a block's grip: Turn into, Colour,
-// Duplicate and Delete.
+// The block menu Notion opens from a block's grip: Turn into, Move to page,
+// Colour, Duplicate and Delete.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection, type Transaction } from "@milkdown/kit/prose/state";
@@ -22,7 +22,9 @@ import { headingNumber } from "../page-handle";
 import { turnIntoLinks } from "../pages-view/ops";
 import { tableMenuItems } from "../tables";
 import { blockAskerFor, spotOf } from "./block-ask";
+import { blockLinkAt } from "./block-link";
 import { locationCopierFor } from "./location-link";
+import { moverFor } from "../move-out/mover";
 import { canGroup, colorBlockRange, deleteBlocks, duplicateBlocks, groupIntoToggle } from "./range-ops";
 import { chain, turnInto, unwrapContainer } from "./transform";
 import { turnBlocksInto } from "./turn-blocks";
@@ -111,6 +113,18 @@ function columnItems(view: EditorView, range: BlocksAt): MenuItem[] {
   return [{ key: "columns", label: "Columns", icon: "icon:split", submenu: () => [{ items }] }];
 }
 
+/** "Turn into" with its choices, and "Move to page…"; a page of its own is the last thing blocks turn into. */
+function turnAndMove(view: EditorView, range: BlocksAt, kinds: MenuItem[]): MenuItem[] {
+  const mover = moverFor(view, range);
+  const items = [...kinds];
+  // A line across the page or a picture alone gives a page no title.
+  if (mover?.hasWords) items.push({ key: "page", label: "Page", icon: "icon:page-plus", boxed: true, onPick: () => mover.move("new") });
+  const rows: MenuItem[] = [];
+  if (items.length > 0) rows.push({ key: "turn-into", label: "Turn into", icon: "icon:refresh", submenu: () => [{ items }] });
+  if (mover) rows.push({ key: "move-to-page", label: "Move to page…", icon: "icon:move-to", onPick: () => mover.move("choose") });
+  return rows;
+}
+
 /** The menu for several selected blocks: turn them all into something, colour
  * them, group them into a toggle, duplicate or delete them. */
 function rangeSections(view: EditorView, range: BlocksAt): MenuSection[] {
@@ -119,7 +133,7 @@ function rangeSections(view: EditorView, range: BlocksAt): MenuSection[] {
     const choice = BLOCK_CHOICES.find((c) => c.key === kind)!;
     return { key: kind, label: choice.label, icon: choice.icon, boxed: true, onPick: () => turnBlocks(view, range, kind) };
   });
-  const first: MenuItem[] = [{ key: "turn-into", label: "Turn into", icon: "icon:refresh", submenu: () => [{ items: turnItems }] }, ...columnItems(view, range)];
+  const first: MenuItem[] = [...turnAndMove(view, range, turnItems), ...columnItems(view, range)];
   if (blocksIn(state.doc, range).some(hasText)) {
     first.push({ key: "color", label: "Colour", icon: "icon:palette", submenu: () => colorSections((mark, color) => colorBlockRange(view, range, mark, color)) });
   }
@@ -146,14 +160,15 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
     const choice = BLOCK_CHOICES.find((c) => c.key === kind)!;
     return { key: kind, label: choice.label, icon: choice.icon, boxed: true, active: kind === current, onPick: () => turnBlockInto(view, pos, kind) };
   });
-  const first: MenuItem[] = viewItem(view, pos, false);
-  if (current !== null) first.push({ key: "turn-into", label: "Turn into", icon: "icon:refresh", submenu: () => [{ items: turnItems }] });
-  first.push(...columnItems(view, { from: pos, to: pos + node.nodeSize, count: 1 }));
+  const own = { from: pos, to: pos + node.nodeSize, count: 1 };
+  const first: MenuItem[] = [...viewItem(view, pos, false), ...turnAndMove(view, own, current !== null ? turnItems : []), ...columnItems(view, own)];
   const copy = locationCopierFor(view);
   if (copy && node.type.name === "heading" && node.textContent.trim() !== "") {
     first.push({ key: "copy-location", label: "Copy link to this location", icon: "icon:link", onPick: () => copy({ text: node.textContent.trim(), nth: headingNumber(view.state.doc, pos) }) });
   }
   if (node.type.name === "pages_view") first.push({ key: "plain-links", label: "Turn into a list of links", icon: "icon:list", onPick: () => turnIntoLinks(view, pos) });
+  const copyBlock = node.type.name === "heading" ? null : blockLinkAt(view, pos);
+  if (copyBlock) first.push({ key: "copy-block-link", label: "Copy link to this block", icon: "icon:link", hint: "Ctrl+Alt+K", keys: ["Mod-Alt-k"], onPick: copyBlock });
   if (hasCaption(node) && view.editable) {
     first.unshift({ key: "caption", label: node.attrs.caption ? "Edit the caption" : "Add a caption", icon: "icon:text", onPick: () => writeCaption(view, pos) });
   }

@@ -122,6 +122,8 @@ pub struct AddCommentArgs {
     pub nth: Option<u32>,
     /// The words in that section the comment is about.
     pub quote: Option<String>,
+    /// The comment this answers.
+    pub reply_to: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

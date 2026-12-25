@@ -26,6 +26,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: focus mode",
     words: "whiteboard hide bars toolbar chrome minimal quiet distraction free canvas only",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/focus")).toggleFocus(board)),
   },
   {
@@ -33,6 +34,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: present its sections",
     words: "whiteboard slides talk fullscreen show slideshow",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/present")).present(board)),
   },
   {
@@ -40,6 +42,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: rename…",
     words: "whiteboard title name change",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard((board) => askBoardTitle(board.path, board.title)),
   },
   {
@@ -47,6 +50,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: duplicate",
     words: "whiteboard copy clone",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./actions")).duplicateBoard(board.path, true)),
   },
   {
@@ -54,6 +58,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: connect what is chosen to…",
     words: "whiteboard connection line arrow join link",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/by-keys")).joinByName(board)),
   },
   {
@@ -61,6 +66,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Whiteboard: copy as an outline",
     words: "whiteboard export markdown text clipboard sections list",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/export")).copyOutline(board)),
   },
   {

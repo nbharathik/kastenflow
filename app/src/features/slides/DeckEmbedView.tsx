@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
 import { IconButton } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import type { DeckSlide } from "../pages/editor/links";
 import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
@@ -20,7 +22,7 @@ const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 type Loaded = { status: "loading" } | { status: "failed"; message: string } | { status: "ready"; deck: Deck };
 
 /** The deck at `path`, read again when its file changes. */
-function useDeck(path: string): Loaded {
+function useDeck(path: string, round: number): Loaded {
   const client = useWorkspace((s) => s.client);
   // The decks list is read again whenever a deck file changes.
   const modified = useDecks((s) => s.list.find((d) => d.path === path)?.modified);
@@ -42,7 +44,7 @@ function useDeck(path: string): Loaded {
     return () => {
       live = false;
     };
-  }, [client, path, modified]);
+  }, [client, path, modified, round]);
   return loaded;
 }
 
@@ -72,13 +74,14 @@ function useReferences(path: string, cites: boolean): void {
 }
 
 export function DeckEmbedView({ path, slide }: { path: string; slide?: DeckSlide }) {
-  const loaded = useDeck(path);
+  const [round, setRound] = useState(0);
+  const loaded = useDeck(path, round);
   // Where the person has gone; until then it is the slide the page names, wherever that is in the deck by now.
   const [gone, setIndex] = useState<number | null>(null);
   const [chosen, setChosen] = useState(slide?.id ?? null);
   useReferences(path, loaded.status === "ready" && citesWorks(loaded.deck));
-  if (loaded.status === "loading") return <p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>;
-  if (loaded.status === "failed") return <p className="px-3 py-6 text-center text-13 text-muted">{loaded.message}</p>;
+  if (loaded.status === "loading") return <Wait className="py-6 text-center" label="Opening the deck" />;
+  if (loaded.status === "failed") return <ErrorLine className="px-3 py-6" message={loaded.message} onRetry={() => setRound((n) => n + 1)} />;
   const { deck } = loaded;
   const count = deck.slides.length;
   if (count === 0) return <p className="px-3 py-6 text-center text-13 text-muted">An empty deck.</p>;
