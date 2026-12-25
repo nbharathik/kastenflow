@@ -16,7 +16,7 @@ import "./table/subitems.css";
 import "./table/group.css";
 import "./table/selection.css";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
 import { isoDay } from "../../../lib/dates";
 import type { NoteMeta, PropDef, TagView } from "../../../lib/vault/types";
@@ -25,6 +25,7 @@ import { PagesBar } from "../../pick/PagesBar";
 import { usePageActions } from "../../pick/use-page-actions";
 import { useWorkspace } from "../../workspace/store";
 import { useFrontActions } from "../in-front";
+import { MadeContext } from "../use-membership";
 import { addSubItem } from "./table/sub-moves";
 import { openBeside } from "./beside";
 import { useNewPage } from "./new-page";
@@ -39,7 +40,7 @@ import { groupId, groupValues, inheritedIds } from "./table/group";
 import { Header } from "./table/Header";
 import { canOrder } from "./table/manual-order";
 import { NewRow, useFresh } from "./table/NewRow";
-import { prefill } from "./table/prefill";
+import { fillOf } from "./table/prefill";
 import { ORDER_TYPE, RowToolsContext, type RowTools } from "./table/row-tools";
 import { groupState, type GroupState } from "./table/rows-select";
 import { cellId } from "./table/Row";
@@ -61,8 +62,6 @@ import type { ViewProps } from "./types";
 
 const NO_PROPERTIES: PropDef[] = [];
 const today = () => isoDay(new Date());
-/** With "match any" no one filter is implied, so a new row takes no values from them. */
-const implied = (view: TagView, schema: ViewProps["schema"]) => (view.filter_mode === "any" ? {} : prefill(view.filter, schema));
 
 export function TableView(props: ViewProps) {
   // Another view of the tag is another table: its own active cell and place.
@@ -208,6 +207,7 @@ function Table(props: ViewProps) {
   // The field of the last row: closed, open, or open for one group.
   const [adding, setAdding] = useState<{ group: string | null; label: string } | true | null>(null);
   const newPage = useNewPage(props);
+  const told = useContext(MadeContext);
   const canAdd = (id: string | null) => groupSpec !== null && groupValues(groupSpec, id, today()) !== null;
   const addTo = useCallback((id: string | null) => setAdding({ group: id, label: headsLatest.current.get(id) ?? "" }), [headsLatest]);
   const onNew = (near: number | null) => {
@@ -218,10 +218,12 @@ function Table(props: ViewProps) {
   const make = async (title: string): Promise<string | null> => {
     if (sub.under) {
       const { under } = sub;
-      return addSubItem(tag, under, title, add ? {} : implied(view, schema), add).catch((err: unknown) => {
+      const made = await addSubItem(tag, under, title, add ? {} : fillOf(view, schema), add).catch((err: unknown) => {
         useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
         return null;
       });
+      if (made) told(made);
+      return made;
     }
     const into = adding !== true && adding && groupSpec ? (groupValues(groupSpec, adding.group, today()) ?? {}) : {};
     return (await newPage(title, into))?.path ?? null;

@@ -8,20 +8,21 @@ import "./bar/bar.css";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
-import type { PropDef, TagSchema, TagView } from "../../lib/vault/types";
+import type { NoteMeta, PropDef, TagSchema, TagView } from "../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../shell/Menu";
 import { isShown } from "../../shell/visible-dom";
 import { Button, IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { SearchField } from "../../ui/SearchField";
 import { usePrefs } from "../workspace/prefs";
-import { useWorkspace } from "../workspace/store";
 import { Chips } from "./bar/Chips";
-import { fieldsOf, withoutFilters } from "./bar/fields";
+import { withoutFilters } from "./bar/fields";
 import { FilterPanel } from "./bar/FilterPanel";
 import { canSort, freeGroup, freeGroups, groupItems, moreItems, sortItems } from "./bar/more-items";
 import { PropertiesPanel, showsProperties } from "./bar/PropertiesPanel";
 import { useToolbar } from "./bar/use-toolbar";
+import { fieldsOf } from "./filter/conditions";
+import { useFilterProblems } from "./filter/problems";
 import { useFrontActions } from "./in-front";
 import type { SubItems } from "./sub-items";
 import { groupChoices, withGroup } from "./views/table/group";
@@ -34,7 +35,10 @@ export interface ViewBarProps {
   schema: TagSchema | null;
   shown: number;
   total: number;
-  onChange(next: TagView): void;
+  /** The notes the filters choose among, so one that can never match says why. */
+  rows?: readonly NoteMeta[];
+  /** `notice` is said with an Undo; without it the change is only remembered for Ctrl+Z. */
+  onChange(next: TagView, notice?: string): void;
   /** A quick find over the view's notes, kept out of the saved view. */
   find?: { query: string; onQuery(query: string): void };
   /** The "Sub-items" menu's data (useSubItems); without it the bar has no such menu. */
@@ -50,11 +54,13 @@ export interface ViewBarProps {
   onSaveProperties?(properties: PropDef[]): Promise<boolean>;
   /** Opens the editor of all properties. */
   onEditProperties?(): void;
+  /** Renames the tag, or merges it with another. */
+  onRenameTag?(): void;
 }
 
 type Open = "filter" | "add" | "properties" | null;
 
-export function ViewBar({ view, schema, shown, total, onChange, find, subItems, tabs, inPage = false, onNew, onAddExisting, onSaveProperties, onEditProperties }: ViewBarProps) {
+export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onAddExisting, onSaveProperties, onEditProperties, onRenameTag }: ViewBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const propertiesButton = useRef<HTMLButtonElement>(null);
@@ -64,6 +70,9 @@ export function ViewBar({ view, schema, shown, total, onChange, find, subItems, 
   const toolbar = useToolbar(root);
 
   const fields = fieldsOf(schema, view);
+  const problems = useFilterProblems(view, schema, rows);
+  // Nothing is shown and one filter alone sees to that: it is said where the rows would be.
+  const never = shown === 0 ? (problems.find(Boolean) ?? null) : null;
   const filters = view.filter ?? [];
   const sorted = canSort(view);
   const sorts = sorted ? (view.sort ?? []) : [];
@@ -89,25 +98,12 @@ export function ViewBar({ view, schema, shown, total, onChange, find, subItems, 
     ...(free.length > 0 && !group ? [{ label: "Group by", icon: <Icon name="group" className="size-4" />, submenu: groupItems(view, schema, onChange) }] : []),
   ];
 
-  const latest = useRef({ view, onChange });
-  latest.current = { view, onChange };
   /** Takes off all that is on, and offers it back. */
   const clear = () => {
-    const before = view;
     let next = withoutFilters(view);
     if (sorted) delete next.sort;
     if (group) next = withGroup(next, null);
-    onChange(next);
-    useWorkspace.getState().toast(`Cleared what was set in “${view.name}”`, {
-      label: "Undo",
-      run: () => {
-        const now = latest.current;
-        const back: TagView = { ...now.view };
-        for (const key of ["filter", "filter_mode", "sort", "group_by"] as const) if (before[key] !== undefined) Object.assign(back, { [key]: before[key] });
-        now.onChange(back);
-        return true;
-      },
-    });
+    onChange(next, `Cleared what was set in “${view.name}”`);
   };
 
   // What the palette can do to this view (see commands.ts).
@@ -170,7 +166,7 @@ export function ViewBar({ view, schema, shown, total, onChange, find, subItems, 
             onClick={() => setOpen(open === "properties" ? null : "properties")}
           />
         )}
-        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting })}>
+        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onRenameTag })}>
           <Icon name="more" className="size-[17px]" />
         </Menu>
         {onNew && (
@@ -179,7 +175,12 @@ export function ViewBar({ view, schema, shown, total, onChange, find, subItems, 
           </Button>
         )}
       </div>
-      {chips && <Chips view={view} fields={fields} group={group} sorted={sorted} more={more} plus={plus} count={count} onChange={onChange} onClear={clear} />}
+      {chips && <Chips view={view} fields={fields} problems={problems} group={group} sorted={sorted} more={more} plus={plus} count={count} onChange={onChange} onClear={clear} />}
+      {never && (
+        <p className="kasten-bar-note" role="status">
+          {never}
+        </p>
+      )}
       {(open === "filter" || open === "add") && (
         <FilterPanel
           anchor={open === "add" && plus.current ? plus : filterButton}

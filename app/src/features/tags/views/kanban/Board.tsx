@@ -17,6 +17,7 @@ import { titleOf } from "../../../workspace/names";
 import { howFromView, useWorkspace } from "../../../workspace/store";
 import { inFront } from "../../in-front";
 import { applyView, columnsOf, notesWith, type Column } from "../../model";
+import { withRevealed } from "../../use-membership";
 import { openBeside, useBeside } from "../beside";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
@@ -43,7 +44,9 @@ function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] 
   const moved = withPending(notes, pending);
   // An order of the source's own is the one it gave, which the view does not know.
   const kept = order ?? (reorder && !view.sort?.length ? notes.map((n) => n.path) : null);
-  const passing = applyView(moved, view, schema);
+  // Cards shown although the filters hide them stay in sight.
+  const held = new Set(applyView(notes, view, schema).map((n) => n.path));
+  const passing = withRevealed(applyView(moved, view, schema), moved, notes.filter((n) => !held.has(n.path)).map((n) => n.path));
   return kept ? inOrder(passing, kept) : passing;
 }
 

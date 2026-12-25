@@ -11,11 +11,12 @@ import { FilteredEmpty } from "./bar/FilteredEmpty";
 import type { Views } from "./bar/use-views";
 import { FormulaProblems, useFormulaRows } from "./formula/use-formula-rows";
 import { applyView, findInView } from "./model";
+import { askToRename } from "./rename/request";
 import { SchemaEditor } from "./SchemaEditor";
 import { useTags } from "./store";
 import { ParentTitlesProvider, useSubItems } from "./sub-items";
 import { TagDropZone } from "./TagDropZone";
-import { RevealedLine, useTagMembership, withRevealed } from "./use-membership";
+import { MadeContext, RevealedLine, useTagMembership, withRevealed } from "./use-membership";
 import { ViewBar } from "./ViewBar";
 import { ViewBody } from "./ViewBody";
 import { ViewTabs } from "./ViewTabs";
@@ -37,7 +38,7 @@ interface Props {
 const keepsShape = (view: TagView) => view.type !== "list" && view.type !== "gallery";
 
 export function DatabaseViews({ tag, schema, views: state, carrying, folder = null, inPage = false }: Props) {
-  const { views, index, view, select, save, change, remove } = state;
+  const { views, index, view, select, save, change } = state;
   // Calculated cells are worked out by the core and laid over the rows.
   const calculated = useFormulaRows(tag, schema, carrying);
   const tagged = calculated.notes;
@@ -60,7 +61,9 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
     making.current = true;
     const made = await make("", {}, true);
     making.current = false;
-    if (made) openBeside(made.path);
+    if (!made) return;
+    membership.made(made.path);
+    openBeside(made.path);
   };
 
   // Such a view shows what is filed in the project of the page it sits in.
@@ -78,15 +81,17 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
         schema={schema}
         shown={shown.length}
         total={tagged.length}
+        rows={tagged}
         onChange={change}
         find={{ query, onQuery: setQuery }}
         subItems={{ menu: sub.menu, present: sub.chips !== null }}
         inPage={inPage}
-        tabs={<ViewTabs views={views} active={index} schema={schema} onSelect={(i) => select(views[i]!.name)} onSave={save} onRemove={remove} />}
+        tabs={<ViewTabs views={views} active={index} schema={schema} onSelect={(i) => select(views[i]!.name)} onSave={save} />}
         onNew={homeless ? undefined : () => void newPage()}
         onAddExisting={() => membership.setPicking(true)}
         onSaveProperties={(properties) => useTags.getState().saveProperties(tag, properties)}
         onEditProperties={() => setEditing(true)}
+        onRenameTag={inPage ? undefined : () => askToRename(tag)}
       />
       {nothing && keepsShape(view) && <FilteredEmpty line onClear={clear} />}
       <TagDropZone tag={tag} onDrop={membership.add} className={inPage ? "" : "kasten-tagdb-body"}>
@@ -94,12 +99,14 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
           <p className="kasten-tag-empty">This view lists the notes filed in one project. In a project&rsquo;s page, type /database and pick it from the list.</p>
         ) : (
           <>
-            <RevealedLine count={listed.length - shown.length} onHide={membership.hideRevealed} />
+            <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={membership.hideRevealed} />
             {nothing && !keepsShape(view) && <FilteredEmpty onClear={clear} />}
             {(!nothing || keepsShape(view)) && (
               <FormulaProblems value={calculated.problems}>
                 <ParentTitlesProvider value={sub.chips}>
-                  <ViewBody tag={tag} schema={schema} view={view} notes={sub.notes} pool={sub.pool} onChange={change} />
+                  <MadeContext.Provider value={membership.made}>
+                    <ViewBody tag={tag} schema={schema} view={view} notes={sub.notes} pool={sub.pool} onChange={change} />
+                  </MadeContext.Provider>
                 </ParentTitlesProvider>
               </FormulaProblems>
             )}

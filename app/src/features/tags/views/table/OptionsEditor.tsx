@@ -1,11 +1,11 @@
 // The options of a select or multi-select column: rename, put in order, take
-// off. It changes the tag's schema only; values already in notes stay as they
-// are. An option's colour comes from its place in the list, so putting it
-// elsewhere gives it another colour.
+// off. A new name follows into every note that has the option; one taken off
+// stays in the notes that have it. Each can be taken back. An option's colour
+// comes from its place in the list, so putting it elsewhere gives it another.
 
 import { useContext, useRef, type RefObject } from "react";
 
-import type { TagSchema } from "../../../../lib/vault/types";
+import type { PropDef, TagSchema } from "../../../../lib/vault/types";
 import { chipStyle, optionSwatch } from "../../../panel/properties/schemas";
 import type { Column } from "./columns";
 import { Floating } from "./Floating";
@@ -24,9 +24,12 @@ interface OptionsEditorProps {
 export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditorProps) {
   const panel = useRef<HTMLDivElement>(null);
   const options = schema.properties.find((p) => p.key === column.key)?.options ?? [];
-  const { save } = useContext(SchemaToolsContext);
-  const run = (next: ReturnType<typeof moveOption>) => {
-    if (next) void save?.(next);
+  const { change } = useContext(SchemaToolsContext);
+  const run = (properties: PropDef[] | null, renamed?: { from: string; to: string }) => {
+    if (!properties) return;
+    // Where an option stands is seen at once and needs no notice; Ctrl+Z puts it back.
+    const moved = !renamed && properties.every((p, i) => p.options.length === schema.properties[i]?.options.length);
+    void change(schema, { properties, options: renamed ? [{ key: column.key, ...renamed }] : [] }, moved);
   };
   return (
     <Floating anchor={anchor} label={`Options of ${column.label}`} onClose={() => onClose(false)} minWidth={280}>
@@ -58,7 +61,7 @@ export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditor
                   }}
                   onBlur={(e) => {
                     const next = renameOption(schema.properties, column.key, option, e.target.value);
-                    if (next) run(next);
+                    if (next) run(next, { from: option, to: e.target.value.trim() });
                     else e.target.value = option;
                   }}
                 />
@@ -75,7 +78,7 @@ export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditor
             ))}
           </ul>
         )}
-        <p className="kasten-table-pop-note kasten-table-options-hint">Changes the list only: notes keep the values they have. An option&rsquo;s colour follows its place in the list.</p>
+        <p className="kasten-table-pop-note kasten-table-options-hint">A new name follows into every note that has the option. Taking one off leaves it in those notes. The colour follows the place in the list.</p>
       </div>
     </Floating>
   );

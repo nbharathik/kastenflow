@@ -6,7 +6,8 @@
 
 import { createContext, useMemo } from "react";
 
-import type { PropDef, TagSchema } from "../../../../lib/vault/types";
+import type { PropDef, PropertyChange, TagSchema } from "../../../../lib/vault/types";
+import { applyChange } from "../../property-changes";
 import { useTags } from "../../store";
 import { useLatest } from "./context";
 import { addOption } from "./option-edit";
@@ -16,9 +17,11 @@ export interface SchemaTools {
   addOption(key: string, option: string): Promise<boolean>;
   /** Saves the properties; null where there is nowhere to keep them. */
   save: ((defs: readonly PropDef[]) => Promise<boolean>) | null;
+  /** Changes the properties, new names of options followed into the pages; `quiet` says nothing and is only for Ctrl+Z. */
+  change(before: TagSchema, change: PropertyChange, quiet?: boolean): Promise<boolean>;
 }
 
-export const NO_SCHEMA_TOOLS: SchemaTools = { addOption: async () => false, save: null };
+export const NO_SCHEMA_TOOLS: SchemaTools = { addOption: async () => false, save: null, change: async () => false };
 
 export const SchemaToolsContext = createContext<SchemaTools>(NO_SCHEMA_TOOLS);
 
@@ -37,6 +40,8 @@ export function useSchemaTools(schema: TagSchema | null, tag: string | null = nu
     };
     return {
       save: can ? save : null,
+      // A source that keeps its own properties has no pages to follow them into.
+      change: (before, change, quiet) => (latest.current.own ? save(change.properties) : applyChange(before, change, quiet)),
       async addOption(key, option) {
         const { schema } = latest.current;
         if (!schema) return false;

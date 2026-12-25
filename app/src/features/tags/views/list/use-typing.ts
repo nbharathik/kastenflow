@@ -4,13 +4,14 @@
 // stand where they were typed, beside the field, until it is closed; then they
 // go to their places. A refusal gives the words back.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { say } from "../../../../lib/say";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { applyView } from "../../model";
+import { MadeContext, NOT_KEPT } from "../../use-membership";
 import { useNewPage } from "../new-page";
 import type { ViewProps } from "../types";
 
@@ -62,13 +63,15 @@ function tellHidden(made: NoteMeta[], { view, schema }: ViewProps): string {
 
 export function useTyping(props: ViewProps, valuesOf: (head: string) => Record<string, unknown>): Typing {
   const make = useNewPage(props);
+  // A database keeps such a page in sight and says why; elsewhere it is told here.
+  const kept = useContext(MadeContext) !== NOT_KEPT;
   const [at, setAt] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState<readonly Waiting[]>([]);
   const [fresh, setFresh] = useState<readonly string[]>(NONE);
-  const latest = useRef({ make, valuesOf, props, text, at });
+  const latest = useRef({ make, valuesOf, props, text, at, kept });
   useLayoutEffect(() => {
-    latest.current = { make, valuesOf, props, text, at };
+    latest.current = { make, valuesOf, props, text, at, kept };
   });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -103,7 +106,7 @@ export function useTyping(props: ViewProps, valuesOf: (head: string) => Record<s
       queue.current = queue.current.then(() => {
         if (made.length === 0) return;
         const { toast, openPath } = useWorkspace.getState();
-        const hidden = tellHidden(made, latest.current.props);
+        const hidden = latest.current.kept ? "" : tellHidden(made, latest.current.props);
         const said = made.length === 1 ? `Added “${titleOf(made[0]!)}”` : `Added ${made.length.toLocaleString()} pages`;
         if (hidden && made.length === 1) toast(`${said}. ${hidden}`, { label: "Open", run: () => openPath(made[0]!.path) });
         else if (hidden || made.length > 1) toast(hidden ? `${said}. ${hidden}` : said);

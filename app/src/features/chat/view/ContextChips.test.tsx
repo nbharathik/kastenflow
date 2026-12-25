@@ -31,7 +31,7 @@ async function showPanel() {
 
 const chipLabels = (chips: HTMLElement) => [...chips.querySelectorAll(".kasten-chat-chip-label")].map((c) => c.textContent);
 const add = (item: RegExp) => {
-  fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add context" }));
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 };
 
@@ -56,7 +56,7 @@ describe("Context chips", () => {
     add(/This page/);
     expect(chipLabels(chips)).toEqual(["Plan"]);
     // Added once only.
-    fireEvent.click(screen.getByRole("button", { name: "+ Context" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add context" }));
     expect((screen.getByRole("menuitem", { name: /This page/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();

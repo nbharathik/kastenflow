@@ -11,7 +11,7 @@ import type { NoteMeta } from "../../../../lib/vault/types";
 import type { ListKeys } from "../../../../ui/useListKeys";
 import { dragNotes, draggedNotes } from "../../../workspace/drag";
 import { useWorkspace } from "../../../workspace/store";
-import { setCell } from "../../actions";
+import { setCell } from "../../save-value";
 import { runAndTell } from "../table/bulk-run";
 import { sameValue } from "../table/format";
 import type { GroupSpec } from "../table/group";

@@ -17,7 +17,7 @@ import { runAndTell } from "./bulk-run";
 import { useLatest } from "./context";
 import { parsePasted } from "./paste-parse";
 import { addQuestion, ASK_ABOVE_NEW, cutQuestion, MAX_PASTE_ROWS, pasteNotice, planPaste, type PastePlan } from "./paste-plan";
-import { prefill } from "./prefill";
+import { fillOf } from "./prefill";
 import { isRange, type Box } from "./ranges";
 
 interface Args {
@@ -68,7 +68,7 @@ export function usePaste(args: Args): (event: ClipboardEvent<HTMLElement>) => vo
       if (!box) return toast("Click the cell where the pasted cells should start, then paste.");
       if (isRange(box) && grid.length === 1 && grid[0]!.length === 1) return void fillRange(grid[0]![0]!, box, { tag, columns, rows, home });
       const at = { row: box.top, col: box.left };
-      const fill = view.filter_mode === "any" || add ? {} : prefill(view.filter, schema);
+      const fill = add ? {} : fillOf(view, schema);
       const plan = planPaste({ grid, at, columns, notes: rows, tag, fill, home, canAdd: !add });
       if (plan.refused) return toast(plan.refused);
       if (plan.changes.length === 0) return toast(pasteNotice(plan));

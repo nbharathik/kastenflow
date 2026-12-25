@@ -11,30 +11,13 @@ import type { TagViewKind } from "../../lib/vault/types";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { schemaOf } from "../panel/properties/schemas";
 import { useWorkspace } from "../workspace/store";
+import { loadActive, saveActive } from "./active-view";
 import { useViews } from "./bar/use-views";
 import { DatabaseViews } from "./DatabaseViews";
 import { notesWith } from "./model";
 import { useTags } from "./store";
 
 export { ViewBody } from "./ViewBody";
-
-const ACTIVE = (tag: string) => `kasten.tagview.${tag.toLowerCase()}`;
-
-function loadActive(tag: string): string | null {
-  try {
-    return localStorage.getItem(ACTIVE(tag));
-  } catch {
-    return null;
-  }
-}
-
-function saveActive(tag: string, name: string): void {
-  try {
-    localStorage.setItem(ACTIVE(tag), name);
-  } catch {
-    // The first view shows next time.
-  }
-}
 
 /** Views that use all the width there is; a list and a gallery stay easy to read across. */
 const WIDE: readonly TagViewKind[] = ["table", "kanban", "timeline", "calendar"];

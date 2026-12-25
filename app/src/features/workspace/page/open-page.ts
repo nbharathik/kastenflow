@@ -11,7 +11,7 @@ import type { PageHistory } from "../../pages/editor/page-history";
 import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
-import { keepUnsaved } from "./unsaved";
+import { keepUnsaved, keepWords } from "./unsaved";
 
 /** Where the reader was in a page, to come back to. */
 export interface PageView extends PageSpot {
@@ -35,6 +35,8 @@ interface OpenPage {
   history: PageHistory | null;
   /** Puts a view of pages in its text, while it has an editor. */
   insertView: ((request: NewPagesView) => boolean) | null;
+  /** Shows a text in its editor by changing only what differs, while it has one that can. */
+  show: ((body: string) => boolean) | null;
 }
 
 const open = new Set<OpenPage>();
@@ -43,7 +45,7 @@ const leaving = new Set<PageSession>();
 
 /** Registers an open page; returns how to forget it. */
 export function registerPage(session: PageSession, reload: () => void, check: () => void): () => void {
-  const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null, insertView: null };
+  const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null, insertView: null, show: null };
   open.add(entry);
   return () => {
     if (open.delete(entry) && session.unsaved) leaving.add(session);
@@ -109,6 +111,8 @@ interface Holder {
   failed(): boolean;
 }
 
+const notOpen = (one: Holder): Holder => ({ ...one, file: () => ({ ...one.file(), closed: true }) });
+
 const ofPage = (session: PageSession, pass: (() => void) | null): Holder => ({
   file: () => ({ path: session.path, title: session.called }),
   pass: () => pass?.(),
@@ -130,14 +134,16 @@ function holders(paths: readonly string[] | null): Holder[] {
   for (const writer of closing) if (!writer.unsaved()) closing.delete(writer);
   const all = [
     ...[...open].map((e) => ofPage(e.session, e.pass)),
-    ...[...leaving].map((session) => ofPage(session, null)),
-    ...[...writers, ...closing].map(ofWriter),
+    ...[...writers].map(ofWriter),
+    // Said of a file only when nothing has it open: these are last in the list, and the first of a file counts.
+    ...[...leaving].map((session) => ofPage(session, null)).map(notOpen),
+    ...[...closing].map(ofWriter).map(notOpen),
   ];
   return paths ? all.filter((one) => among(one.file().path, paths)) : all;
 }
 
 /** Each file once, however many panes show it. */
-const filesOf = (these: readonly Holder[]): NotSaved[] => [...new Map(these.map((one) => [one.file().path, one.file()])).values()];
+const filesOf = (these: readonly Holder[]): NotSaved[] => [...new Map(these.map((one) => [one.file().path, one.file()] as const).reverse()).values()].reverse();
 
 /** Typing can go on while it is being saved: how often what came in meanwhile is saved too. */
 const ROUNDS = 5;
@@ -192,6 +198,9 @@ export function registerLastWrite(write: () => Promise<void>): () => void {
   return () => void lastWrites.delete(write);
 }
 
+/** How often it is looked again for writes that came after those waited for: something that writes without end does not hold the app. */
+const MOST_TURNS = 20;
+
 /**
  * Saves everything open and whatever else waits, and waits for each write
  * already sent, such as a picture being saved: the app is about to close,
@@ -199,8 +208,13 @@ export function registerLastWrite(write: () => Promise<void>): () => void {
  * of them does not cut the others short.
  */
 export async function flushBeforeLeaving(): Promise<NotSaved[]> {
-  await Promise.allSettled([flushOpenPage(), ...[...lastWrites].map((write) => write())]);
-  await Promise.all([...underWay]);
+  for (let round = 0; round < MOST_TURNS; round++) {
+    await Promise.allSettled([flushOpenPage(), ...[...lastWrites].map((write) => write())]);
+    await Promise.all([...underWay]);
+    // What a field starts as it is left (a value, a tick) can start another write once the first is answered.
+    await new Promise((turn) => setTimeout(turn, 0));
+    if (underWay.size === 0) break;
+  }
   return unsavedNow();
 }
 
@@ -215,7 +229,7 @@ export function keepNotSaved(): void {
     const body = writer.unsaved() ? (writer.words?.() ?? null) : null;
     if (body === null) continue;
     const { path, title } = writer.file();
-    keepUnsaved(path, { body, base: "", id: null, title, words: true, at: Date.now() });
+    keepWords(path, { body, base: "", id: null, title, words: true, at: Date.now() });
     keptWords.add(path);
   }
 }
@@ -228,6 +242,12 @@ export const heldOpen = (path: string, mine: PageSession | null = null): boolean
 
 /** The files something open has edits for that are not in them now. */
 export const unsavedNow = (): NotSaved[] => filesOf(holders(null).filter((one) => one.unsaved()));
+
+/** The pages of `path` that are open, or were just closed with something that is not in the file. */
+export const sessionsOn = (path: string): PageSession[] => [...[...open].map((e) => e.session), ...leaving].filter((session) => among(session.path, [path]));
+
+/** The page of `path` that was closed with something its file did not take, if any. */
+export const leftOn = (path: string): PageSession | undefined => [...leaving].find((session) => session.unsaved && among(session.path, [path]));
 
 /** Registers how to hand a page's latest typing to its session. */
 export function setPagePass(session: PageSession, pass: (() => void) | null): void {
@@ -300,6 +320,14 @@ export function setPageInsert(session: PageSession, insertView: OpenPage["insert
 
 /** What puts a view of pages in the page open on `path`; null when none is. */
 export const pageInsert = (path: string): OpenPage["insertView"] => [...open].find((e) => e.insertView !== null && among(e.session.path, [path]))?.insertView ?? null;
+/** Registers how a page's editor shows a text by changing only what differs. */
+export function setPageShow(session: PageSession, show: ((body: string) => boolean) | null): void {
+  const entry = entryOf(session);
+  if (entry) entry.show = show;
+}
+
+/** Shows `body` in the running editor of the page for `session`; false when it has none that can. */
+export const showInPage = (session: PageSession, body: string): boolean => entryOf(session)?.show?.(body) ?? false;
 
 /** The undo of the page open on `path`, if it has one. */
 export const pageHistory = (path: string): PageHistory | null => [...open].find((e) => e.history !== null && among(e.session.path, [path]))?.history ?? null;

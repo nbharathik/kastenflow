@@ -3,14 +3,19 @@
 //! trash whose bytes are exactly what history holds leaves the folder, in
 //! one commit that `undo_commit` takes back. A file history does not hold
 //! as it is stays, so does one another program has open, and a link is never
-//! followed.
+//! followed. The page that a file which stays belongs to stays with it: the
+//! trash lists pages, so without it nobody would see the file or could put it
+//! back where it was.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
 
 use super::{Change, Kasten};
+use crate::companions;
+use crate::deck::SCRIPTS_SUFFIX;
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
 use crate::in_use::Patience;
@@ -23,7 +28,8 @@ pub struct Emptied {
     /// How many files left the trash.
     pub removed: usize,
     /// Files left in the trash: history does not hold them as they are, so
-    /// removing them would lose them, or another program has them open.
+    /// removing them would lose them, or another program has them open. The
+    /// pages that stay with them are not named.
     pub kept: Vec<String>,
     /// The commit, which undo takes back.
     pub commit: Option<String>,
@@ -45,6 +51,46 @@ fn files(dir: &Path, rel: &str, found: &mut Vec<String>, skipped: &mut Vec<Strin
         }
     }
     Ok(())
+}
+
+/// What a system leaves in a folder by itself: nobody misses it, so it keeps no
+/// page in the trash.
+const LEFT_BY_SYSTEMS: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+
+/// The pages that the file at `path`, `.trash/<time>/<path>`, belongs to: the
+/// one whose comments, code or scripts it is, and that of its project.
+fn owners(path: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    out.extend(companions::note_of(path));
+    out.extend(companions::page_of_member(path));
+    if let Some((deck, _)) = path.split_once(&format!("{SCRIPTS_SUFFIX}/")) {
+        out.push(format!("{deck}.deck"));
+    }
+    let mut parts = path.splitn(5, '/');
+    if let (Some(trash), Some(when), Some("projects"), Some(name), Some(_)) = (
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+        parts.next(),
+    ) {
+        out.push(format!("{trash}/{when}/projects/{name}/_project.md"));
+    }
+    out.retain(|owner| owner != path);
+    out
+}
+
+/// `found` with the pages other files belong to at the end, the projects' own
+/// last: whether they go depends on what became of those files.
+fn owners_last(found: Vec<String>) -> Vec<String> {
+    let owning: HashSet<String> = found.iter().flat_map(|path| owners(path)).collect();
+    let mut out = found;
+    out.sort_by_key(|path| match owning.contains(path) {
+        false => 0,
+        true if !path.ends_with("/_project.md") => 1,
+        true => 2,
+    });
+    out
 }
 
 /// Removes the folders under `dir` left empty, deepest first; `dir` stays.
@@ -88,7 +134,12 @@ impl Kasten {
                 }
                 let mut removed = Vec::new();
                 let mut patience = Patience::for_many();
-                for path in found {
+                // The pages that stay for the sake of a file that does.
+                let mut needed = HashSet::new();
+                for path in owners_last(found) {
+                    if needed.contains(&path) {
+                        continue;
+                    }
                     let file = vault.root().join(&path);
                     // History holds these very bytes; undo writes them back.
                     let held = history.blob_at("HEAD", &path)?;
@@ -98,6 +149,9 @@ impl Kasten {
                     {
                         removed.push(path);
                     } else {
+                        if !LEFT_BY_SYSTEMS.iter().any(|name| path.ends_with(name)) {
+                            needed.extend(owners(&path));
+                        }
                         kept.push(path);
                     }
                 }

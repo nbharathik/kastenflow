@@ -135,20 +135,18 @@ fn same_yaml(a: &str, b: &str) -> bool {
 /// The same rules for any file whose keys are all `known`: values compare as
 /// YAML, and every new key is kept.
 pub(crate) fn merge_yaml(old: &str, new: &str, known: &[&str]) -> String {
-    merge_with(
-        old,
-        new,
-        &Rules {
-            known,
-            same: &|_, a, b| same_yaml(a, b),
-            adds_nothing: &|_, _| false,
-        },
-    )
+    let rules = Rules {
+        known,
+        same: &|_, a, b| same_yaml(a, b),
+        adds_nothing: &|_, _| false,
+    };
+    merge_with(old, new, &rules).unwrap_or_else(|| new.to_owned())
 }
 
 /// `new` (the config as YAML) with the old file's comments, unknown keys and
-/// key order put back wherever the value did not change.
-pub(crate) fn merge(old: &str, new: &str) -> String {
+/// key order put back wherever the value did not change. None when the old file
+/// is not written in a way this can take apart.
+pub(crate) fn merge(old: &str, new: &str) -> Option<String> {
     merge_with(
         old,
         new,
@@ -172,16 +170,20 @@ pub(crate) fn merge(old: &str, new: &str) -> String {
     )
 }
 
-pub(crate) fn merge_with(old: &str, new: &str, rules: &Rules) -> String {
+/// The mark some Windows editors put at the start of a text file.
+const BYTE_ORDER_MARK: &str = "\u{feff}";
+
+fn merge_with(old: &str, new: &str, rules: &Rules) -> Option<String> {
+    if let Some(rest) = old.strip_prefix(BYTE_ORDER_MARK) {
+        return merge_with(rest, new, rules).map(|out| format!("{BYTE_ORDER_MARK}{out}"));
+    }
     let crlf = old.contains("\r\n");
     let new = if crlf && !new.contains('\r') {
         new.replace('\n', "\r\n")
     } else {
         new.to_owned()
     };
-    let (Some(old_parts), Some(new_parts)) = (split(old), split(&new)) else {
-        return new;
-    };
+    let (old_parts, new_parts) = (split(old)?, split(&new)?);
     let mut fresh: BTreeMap<&str, &Block> = new_parts
         .blocks
         .iter()
@@ -214,7 +216,7 @@ pub(crate) fn merge_with(old: &str, new: &str, rules: &Rules) -> String {
         }
     }
     out.push_str(&old_parts.tail);
-    if out.trim().is_empty() { new } else { out }
+    Some(if out.trim().is_empty() { new } else { out })
 }
 
 #[cfg(test)]
@@ -230,7 +232,7 @@ mod tests {
     #[test]
     fn an_unchanged_config_is_written_back_byte_for_byte() {
         let new = serde_saphyr::to_string(&config()).unwrap();
-        assert_eq!(merge(OLD, &new), OLD);
+        assert_eq!(merge(OLD, &new).unwrap(), OLD);
     }
 
     #[test]
@@ -238,7 +240,7 @@ mod tests {
         let mut c = config();
         c.git.push_delay_seconds = 30;
         let new = serde_saphyr::to_string(&c).unwrap();
-        let out = merge(OLD, &new);
+        let out = merge(OLD, &new).unwrap();
         assert!(out.starts_with("# My vault\nname: Notes\n"), "{out}");
         assert!(out.contains("push_delay_seconds: 30"), "{out}");
         assert!(!out.contains("two minutes"), "{out}");
@@ -252,7 +254,7 @@ mod tests {
     #[test]
     fn a_known_key_that_is_no_longer_set_goes_and_an_unknown_one_stays() {
         let old = "name: A\nplugins:\n  latex: true\nfuture: 1\n";
-        let out = merge(old, &serde_saphyr::to_string(&Config::default()).unwrap());
+        let out = merge(old, &serde_saphyr::to_string(&Config::default()).unwrap()).unwrap();
         assert!(!out.contains("plugins") && !out.contains("latex"), "{out}");
         assert!(out.contains("future: 1\n"), "{out}");
     }
@@ -261,7 +263,7 @@ mod tests {
     fn new_keys_are_added_after_the_old_ones() {
         let mut c = config();
         c.journal_template = Some("daily".into());
-        let out = merge(OLD, &serde_saphyr::to_string(&c).unwrap());
+        let out = merge(OLD, &serde_saphyr::to_string(&c).unwrap()).unwrap();
         assert!(out.contains("journal_template: daily"), "{out}");
         assert!(out.find("format: 1").unwrap() < out.find("journal_template").unwrap());
         assert!(out.ends_with("# end\n"), "{out}");
@@ -279,11 +281,26 @@ mod tests {
     }
 
     #[test]
+    fn a_byte_order_mark_stays_at_the_start_and_costs_nothing_after_it() {
+        let old = format!("\u{feff}{OLD}");
+        let mut c = config();
+        c.journal_template = Some("daily".into());
+        let out = merge(&old, &serde_saphyr::to_string(&c).unwrap()).unwrap();
+        assert!(
+            out.starts_with("\u{feff}# My vault\nname: Notes\n"),
+            "{out:?}"
+        );
+        assert!(out.contains("# keep this one small\ngit:"), "{out}");
+        assert!(out.contains("future_key:\n  - a\n  - b # why\n"), "{out}");
+        assert_eq!(out.matches('\u{feff}').count(), 1);
+    }
+
+    #[test]
     fn a_crlf_file_stays_crlf() {
         let old = "# c\r\nname: Notes\r\nformat: 1\r\n";
         let mut c = config();
         c.name = "Other".into();
-        let out = merge(old, &serde_saphyr::to_string(&c).unwrap());
+        let out = merge(old, &serde_saphyr::to_string(&c).unwrap()).unwrap();
         assert!(
             out.contains("# c\r\n") && out.contains("name: Other\r\n"),
             "{out:?}"
@@ -292,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn a_file_it_cannot_split_is_replaced_by_the_new_text() {
+    fn a_file_it_cannot_split_is_said_to_be_one() {
         let new = serde_saphyr::to_string(&config()).unwrap();
         for old in [
             "{name: A}\n",
@@ -300,13 +317,13 @@ mod tests {
             "name: A\nname: B\n",
             "- a\n",
         ] {
-            assert_eq!(merge(old, &new), new, "{old:?}");
+            assert_eq!(merge(old, &new), None, "{old:?}");
         }
         // An empty or comment-only file gets the keys that differ from the
         // defaults, after its comments.
-        let empty = merge("", &new);
+        let empty = merge("", &new).unwrap();
         assert_eq!(serde_saphyr::from_str::<Config>(&empty).unwrap(), config());
-        let noted = merge("# only a comment\n", &new);
+        let noted = merge("# only a comment\n", &new).unwrap();
         assert!(
             noted.starts_with("# only a comment\nname: Notes\n"),
             "{noted}"
@@ -334,7 +351,8 @@ mod tests {
         let out = merge(
             "name: 2024\nformat: 1\n",
             &serde_saphyr::to_string(&c).unwrap(),
-        );
+        )
+        .unwrap();
         let back: Config = serde_saphyr::from_str(&out).unwrap();
         assert_eq!(back.name, "2024");
     }

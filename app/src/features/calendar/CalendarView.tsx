@@ -7,7 +7,7 @@ import "./days.css";
 import "./external/external.css";
 import "./external/hours.css";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
@@ -15,6 +15,7 @@ import { freeKey, inFocusedPane } from "../../lib/keys";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useNoteHome } from "../tags/home";
 import { notesWith } from "../tags/model";
+import { MadeContext } from "../tags/use-membership";
 import { usePlaceState } from "../workspace/place-state";
 import { CALENDAR_SHOW, usePrefs } from "../workspace/prefs";
 import { howFromView, useWorkspace } from "../workspace/store";
@@ -59,6 +60,8 @@ export interface CalendarScope {
   /** The notes its view shows, its filters applied; else every note
    * carrying the tag. */
   notes?: readonly NoteMeta[];
+  /** What its view's filters ask of a new note. */
+  fill?: Record<string, unknown>;
 }
 
 const MODES: readonly Mode[] = ["month", "week", "agenda"];
@@ -105,6 +108,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const journals = show.journal ? allJournals : NO_JOURNALS;
   const moves = useMoves();
   const home = useNoteHome();
+  const madeHere = useContext(MadeContext);
   // Moves on at midnight, and after a sleep or a clock change.
   const today = useToday();
 
@@ -173,9 +177,9 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   }, [scopeTag]);
 
   // Handlers read the latest state from here, so `actions` never changes.
-  const latest = useRef({ shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home });
+  const latest = useRef({ shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere });
   useLayoutEffect(() => {
-    latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home };
+    latest.current = { shown, shownRanges, days, schemas, move: moves.move, mode, scope, journals: allJournals, home, made: madeHere };
   });
 
   // Going to another period or view; a field or popover left open belongs to the old one.
@@ -253,7 +257,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
       },
       add: async (day, kind, title) => {
         const { scope: within, schemas: known, home: where } = latest.current;
-        const added = await addOnDay(kind, day, title, { scope: within, schemas: known, home: where });
+        const added = await addOnDay(kind, day, title, { scope: within, schemas: known, home: where, made: latest.current.made });
         // A page opens to be written in; its field has done its work.
         if (added && kind === "page" && !within) setAdding(null);
         return added;

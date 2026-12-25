@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutE
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
+import { laterPart } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import { IconButton } from "../../ui/Button";
 import { RowList } from "../../ui/RowList";
@@ -29,8 +30,8 @@ import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
 import { howFromPage } from "../../features/workspace/open-how";
 
+const PickedBar = laterPart(() => import("./PickedBar").then((m) => m.PickedBar));
 /** The new-Studio dialog loads when it is first opened. */
-const PickedBar = lazy(() => import("./PickedBar").then((m) => ({ default: m.PickedBar })));
 const NewStudioDialog = lazy(() => import("../../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
 
 /** The rows' height, as `--row-nav` has it (styles.css). */
@@ -239,9 +240,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
         {after?.(sections)}
       </div>
       {picking && (
-        <Suspense fallback={null}>
-          <PickedBar keys={keys} asking={asking} ask={setAsking} />
-        </Suspense>
+        <PickedBar keys={keys} asking={asking} ask={setAsking} />
       )}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (

@@ -26,6 +26,17 @@
   font-size: var(--text-13);
 }
 
+/* What a change cannot keep, and what follows a tag's new name. */
+.kasten-schema-losses,
+.kasten-tag-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  font-size: var(--text-13);
+  list-style: disc;
+}
+
 .kasten-schema-list {
   display: flex;
   flex-direction: column;

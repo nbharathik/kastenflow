@@ -7,6 +7,7 @@ import { readable, titleOf } from "../workspace/names";
 import { noteAt } from "../workspace/tree";
 import { answerText, type Answer, type Part, type Thread } from "./thread";
 import type { ContextChip } from "./types";
+import { isPagePath } from "../../lib/vault/note-name";
 
 export interface Names {
   notes: readonly NoteMeta[];
@@ -15,7 +16,7 @@ export interface Names {
 
 /** A note by its current title, as a wiki link; a board or other file by its name. */
 function linkTo(path: string, names: Names): string {
-  const note = path.endsWith(".md") ? noteAt(names.notes, path) : undefined;
+  const note = isPagePath(path) ? noteAt(names.notes, path) : undefined;
   if (note) return linkFor(note, names.notes);
   const board = names.boards.find((b) => b.path === path);
   return board ? `board “${board.title}”` : `\`${path}\``;
@@ -125,7 +126,7 @@ export function cardFrom(answer: Answer): { title: string; body: string } {
 
 /** A path's name for a row: the note's title or the board's, else its file name. */
 export function nameOf(path: string, names: Names): string {
-  const note = path.endsWith(".md") ? noteAt(names.notes, path) : undefined;
+  const note = isPagePath(path) ? noteAt(names.notes, path) : undefined;
   if (note) return titleOf(note);
   return names.boards.find((b) => b.path === path)?.title ?? path.slice(path.lastIndexOf("/") + 1).replace(/\.(md|canvas|deck)$/, "");
 }

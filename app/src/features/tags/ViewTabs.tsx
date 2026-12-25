@@ -17,6 +17,7 @@ import { useReorder } from "./bar/use-reorder";
 import { KIND_NAMES, VIEW_KINDS, freshName, newView } from "./model";
 import { altMove, moveSort } from "./sort-order";
 import { useTags } from "./store";
+import type { Told } from "./view-undo";
 
 export const KIND_ICONS: Record<TagViewKind, IconName> = { table: "table", kanban: "kanban", list: "list", calendar: "calendar", gallery: "gallery", timeline: "calendar-days" };
 
@@ -28,15 +29,13 @@ interface ViewTabsProps {
   schema: TagSchema | null;
   onSelect(index: number): void;
   /** Saves the views, then shows `selected` when given. */
-  onSave(next: TagView[], selected?: string): void;
-  /** Takes a view away and offers it back; without it the view is only taken off the list. */
-  onRemove?(index: number): void;
+  onSave(next: TagView[], selected: string | undefined, told: Told): void;
 }
 
-export function ViewTabs({ views, active, schema, onSelect, onSave, onRemove }: ViewTabsProps) {
+export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsProps) {
   const [renaming, setRenaming] = useState<number | null>(null);
   const undated = !(schema?.properties ?? []).some((p) => p.type === "date");
-  const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name);
+  const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name, { text: `Moved the view “${views[from]!.name}”` });
   const { list, onPointerDown } = useReorder<HTMLDivElement>("x", reorder);
 
   // The chosen tab is in sight, also when there are more than fit.
@@ -58,14 +57,15 @@ export function ViewTabs({ views, active, schema, onSelect, onSave, onRemove }: 
   const add = (kind: TagViewKind) =>
     void dated(kind, (now) => {
       const view = newView(kind, now, views);
-      onSave([...views, view], view.name);
+      onSave([...views, view], view.name, { text: `Added the view “${view.name}”`, back: () => onSelect(active) });
     });
   const turn = (i: number, kind: TagViewKind) =>
     void dated(kind, (now) => {
       const next = asKind(views[i]!, kind, now, views);
-      onSave(views.map((v, j) => (j === i ? next : v)), next.name);
+      onSave(views.map((v, j) => (j === i ? next : v)), next.name, { text: `Changed the view “${views[i]!.name}”`, back: () => onSelect(i) });
     });
-  const remove = (i: number) => (onRemove ? onRemove(i) : onSave(views.filter((_, j) => j !== i), views[i === 0 ? 1 : i - 1]!.name));
+  // It goes at once; its notice brings it back as it was, and in front again.
+  const remove = (i: number) => onSave(views.filter((_, j) => j !== i), views[i === 0 ? 1 : i - 1]!.name, { text: `Deleted the view “${views[i]!.name}”`, notice: true, back: () => onSelect(i) });
   const kinds = (pick: (kind: TagViewKind) => void, now?: TagViewKind): MenuEntry[] =>
     VIEW_KINDS.map((kind) => ({
       label: KIND_NAMES[kind],
@@ -81,7 +81,7 @@ export function ViewTabs({ views, active, schema, onSelect, onSave, onRemove }: 
       icon: small("copy"),
       onSelect: () => {
         const copy = { ...view, name: freshName(views, view.name) };
-        onSave([...views.slice(0, i + 1), copy, ...views.slice(i + 1)], copy.name);
+        onSave([...views.slice(0, i + 1), copy, ...views.slice(i + 1)], copy.name, { text: `Duplicated the view “${view.name}”`, back: () => onSelect(i) });
       },
     },
     { label: "Show as", icon: small(KIND_ICONS[view.type]), submenu: kinds((kind) => turn(i, kind), view.type) },
@@ -122,7 +122,7 @@ export function ViewTabs({ views, active, schema, onSelect, onSave, onRemove }: 
               taken={views.filter((_, j) => j !== i).map((v) => v.name.toLowerCase())}
               onDone={(name) => {
                 setRenaming(null);
-                if (name && name !== view.name) onSave(views.map((v, j) => (j === i ? { ...v, name } : v)), name);
+                if (name && name !== view.name) onSave(views.map((v, j) => (j === i ? { ...v, name } : v)), name, { text: `Renamed the view “${view.name}” to “${name}”`, back: () => onSelect(i) });
               }}
             />
           ) : (

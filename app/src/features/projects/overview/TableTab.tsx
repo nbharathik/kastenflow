@@ -5,14 +5,16 @@
 
 import "../../tags/tags.css";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
 import { IconButton } from "../../../ui/Button";
 import { findInView } from "../../tags/model";
+import { MadeContext, RevealedLine, withRevealed } from "../../tags/use-membership";
 import { TableView } from "../../tags/views/TableView";
 import { ViewBar } from "../../tags/ViewBar";
 import { usePlaceState } from "../../workspace/place-state";
+import { useWorkspace } from "../../workspace/store";
 import { makeProjectPage } from "./overview-actions";
 import { tableNotes } from "./overview";
 
@@ -32,8 +34,24 @@ export function TableTab({ table, folder, projectTitle, notes, onChange, onDupli
   const [renaming, setRenaming] = useState(false);
   const covered = useMemo(() => tableNotes(notes, table, folder), [notes, table, folder]);
   const shown = useMemo(() => findInView(covered, query), [covered, query]);
-  const add = useMemo(() => (title: string) => makeProjectPage(folder, title), [folder]);
-  const total = useMemo(() => tableNotes(notes, { ...table, filter: [] }, folder).length, [notes, table, folder]);
+  // A page made here that the filters would hide stays until the table is left.
+  const [revealed, reveal] = useState<readonly string[]>([]);
+  const made = useCallback(
+    (path: string) => {
+      const listed = tableNotes(useWorkspace.getState().notes, table, folder).some((n) => n.path === path);
+      if (!listed) reveal((was) => [...was, path]);
+    },
+    [table, folder],
+  );
+  const add = useMemo(() => (title: string) => makeProjectPage(folder, title, table), [folder, table]);
+  const all = useMemo(() => tableNotes(notes, { ...table, filter: [] }, folder), [notes, table, folder]);
+
+  const listed = useMemo(() => withRevealed(shown, all, revealed), [shown, all, revealed]);
+
+  const change = (next: TagView, notice?: string) => {
+    onChange(next);
+    if (notice) useWorkspace.getState().toast(notice, { label: "Undo", run: () => (onChange(table), true) });
+  };
 
   const rename = (name: string | null) => {
     setRenaming(false);
@@ -52,9 +70,12 @@ export function TableTab({ table, folder, projectTitle, notes, onChange, onDupli
         <IconButton icon="copy" label={`Duplicate ${table.name}`} size="sm" onClick={onDuplicate} />
         <IconButton icon="trash" label={`Delete the table ${table.name}`} size="sm" onClick={onDelete} />
       </header>
-      <ViewBar view={table} schema={null} shown={shown.length} total={total} onChange={onChange} find={{ query, onQuery: setQuery }} />
+      <ViewBar view={table} schema={null} shown={shown.length} total={all.length} rows={all} onChange={change} find={{ query, onQuery: setQuery }} />
       <div className="kasten-tagdb-body">
-        <TableView tag={`${folder}/${table.name}`} schema={null} view={table} notes={shown} onChange={onChange} add={add} label={`${table.name} in ${projectTitle}`} />
+        <RevealedLine notes={listed.slice(shown.length)} view={table} schema={null} onHide={() => reveal([])} />
+        <MadeContext.Provider value={made}>
+          <TableView tag={`${folder}/${table.name}`} schema={null} view={table} notes={listed} onChange={onChange} add={add} label={`${table.name} in ${projectTitle}`} />
+        </MadeContext.Provider>
       </div>
     </div>
   );

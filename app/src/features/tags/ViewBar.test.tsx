@@ -107,7 +107,7 @@ describe("the bar over a view", () => {
     const onChange = bar({ name: "v", type: "table", group_by: "status", filter: [{ key: "status", op: "is", value: "todo" }], sort: [{ key: "due", dir: "asc" }] });
     expect(screen.getByRole("button", { name: /^Grouped by status/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(onChange).toHaveBeenCalledWith({ name: "v", type: "table" });
+    expect(onChange).toHaveBeenCalledWith({ name: "v", type: "table" }, "Cleared what was set in “v”");
   });
 });
 

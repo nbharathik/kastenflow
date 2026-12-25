@@ -7,6 +7,7 @@ import { Fragment, type Node, type Schema } from "@milkdown/kit/prose/model";
 import { NodeSelection, type EditorState, type Selection, type Transaction } from "@milkdown/kit/prose/state";
 
 import { isBlankBody, titleIn } from "../blocks/titles";
+import { isTalkComment } from "../talk/model";
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { sourceText } from "./source-text";
@@ -19,6 +20,7 @@ type Piece = { text: Fragment } | { keep: Node };
 /** The pieces `node` turns into: its text, and its insides' text. */
 function pieces(node: Node, out: Piece[]): void {
   const { schema } = node.type;
+  if (isTalkComment(node)) return void out.push({ keep: node });
   const text = (value: string) => (value ? Fragment.from(schema.text(value)) : Fragment.empty);
   switch (node.type.name) {
     case "paragraph":
@@ -96,6 +98,8 @@ function build(schema: Schema, kind: BlockKind, items: readonly Piece[]): Node[]
   };
   for (const item of items) {
     if ("keep" in item) {
+      // What becomes one block has one say, the one before its first.
+      if (GROUPED.has(kind) && isTalkComment(item.keep)) continue;
       flush();
       out.push(item.keep);
     } else if (GROUPED.has(kind)) run.push(item.text);

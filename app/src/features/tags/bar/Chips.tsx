@@ -12,7 +12,8 @@ import { Segmented } from "../../../ui/Segmented";
 import { Dropdown } from "../../library/Dropdown";
 import { keyLabel } from "../model";
 import { altMove, moveSort } from "../sort-order";
-import { describe, type Field } from "./fields";
+import { describe, fieldOf, type Field } from "../filter/conditions";
+import { useWorkspace } from "../../workspace/store";
 import { FilterPanel } from "./FilterPanel";
 import { Panel } from "./Panel";
 
@@ -21,6 +22,8 @@ type Sort = NonNullable<TagView["sort"]>[number];
 interface Props {
   view: TagView;
   fields: readonly Field[];
+  /** For each filter, why it lets nothing through. */
+  problems: readonly (string | null)[];
   /** What the view is grouped by, where grouping can be taken away. */
   group: { label: string; items: MenuEntry[]; onRemove(): void } | null;
   /** Whether the view puts its pages in an order at all. */
@@ -34,7 +37,8 @@ interface Props {
   onClear(): void;
 }
 
-export function Chips({ view, fields, group, sorted, more, plus, count, onChange, onClear }: Props) {
+export function Chips({ view, fields, problems, group, sorted, more, plus, count, onChange, onClear }: Props) {
+  const notes = useWorkspace((s) => s.notes);
   const filters = view.filter ?? [];
   const sorts = sorted ? (view.sort ?? []) : [];
   const set = (patch: Partial<TagView>) => onChange({ ...view, ...patch });
@@ -67,11 +71,13 @@ export function Chips({ view, fields, group, sorted, more, plus, count, onChange
         </span>
       ))}
       {filters.map((filter, i) => (
-        <span key={`f${i}`} className="kasten-bar-chip">
+        <span key={`f${i}`} className={`kasten-bar-chip${problems[i] ? " is-off" : ""}`}>
           <FilterChip
-            text={describe(view, filter)}
+            text={describe(fieldOf(fields, view, filter.key), filter, notes)}
             filter={filter}
-            fields={fields}
+            problem={problems[i] ?? null}
+            // One the database does not describe is still there to be changed.
+            fields={fields.some((f) => f.key === filter.key) ? fields : [fieldOf(fields, view, filter.key), ...fields]}
             onFilter={(next) => set({ filter: filters.map((f, j) => (j === i ? next : f)) })}
             onRemove={() => set({ filter: filters.filter((_, j) => j !== i) })}
           />
@@ -123,22 +129,24 @@ function TakeOff({ label, onPress }: { label: string; onPress(): void }) {
 interface FilterChipProps {
   text: string;
   filter: ViewFilter;
+  problem: string | null;
   fields: readonly Field[];
   onFilter(next: ViewFilter): void;
   onRemove(): void;
 }
 
-function FilterChip({ text, filter, fields, onFilter, onRemove }: FilterChipProps) {
+function FilterChip({ text, filter, problem, fields, onFilter, onRemove }: FilterChipProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={button} type="button" className="kasten-bar-chip-main kasten-bar-tool" title={text} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="filter" className="size-3.5" />
+      <button ref={button} type="button" className="kasten-bar-chip-main kasten-bar-tool" title={problem ?? text} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={problem ? "alert" : "filter"} className="size-3.5" />
         <span className="truncate">{text}</span>
+        {problem && <span className="sr-only">. {problem}</span>}
       </button>
       <TakeOff label={`Remove the filter ${text}`} onPress={onRemove} />
-      {open && <FilterPanel anchor={button} fields={fields} filter={filter} onFilter={onFilter} onRemove={onRemove} onClose={() => setOpen(false)} />}
+      {open && <FilterPanel anchor={button} fields={fields} filter={filter} problem={problem} onFilter={onFilter} onRemove={onRemove} onClose={() => setOpen(false)} />}
     </>
   );
 }

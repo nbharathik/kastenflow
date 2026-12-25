@@ -38,7 +38,7 @@ export type Inline =
   | { type: "break" }
   | { type: "link"; target: Target; title?: string; children: Inline[] }
   /** A `[[link]]`: `label` is what it reads. */
-  | { type: "mention"; target: Target; label: string }
+  | { type: "mention"; target: Target; label: string; /** Written `![[…]]`, in the middle of a text. */ embed?: true }
   | { type: "picture"; picture: Picture; alt: string; title?: string }
   | { type: "footnote"; id: string; n: number }
   /** A citation: `label` is "(Vaswani et al., 2017)", `works` what each key is. */

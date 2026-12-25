@@ -45,14 +45,14 @@ function useSaidWhenNotSaved({ state, detail }: Activity): void {
 export function useActivityWatch(): void {
   const client = useWorkspace((s) => s.client);
   const commitError = useVaultStatus((s) => s.error);
-  const pending = useVaultStatus((s) => s.status?.pending);
+  const status = useVaultStatus((s) => s.status);
   const stamp = useStamp("notes", "boards", "decks");
   // Read after a change to the vault has settled, after a commit, and on a slow beat for what happens outside (proposals, copies). Only the light look: the whole report is read where it is shown.
   useEffect(() => {
     if (!client) return;
     const timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [client, stamp, pending, commitError]);
+  }, [client, stamp, status, commitError]);
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
   useSaidWhenNotSaved(useActivity());
 }

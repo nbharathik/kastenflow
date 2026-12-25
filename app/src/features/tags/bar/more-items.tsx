@@ -16,7 +16,7 @@ import { collapseAll, expandAll } from "../views/table/open-rows";
 import { listSpec } from "../views/list/groups";
 import { dateDefs, keysOf, laneDef } from "../views/timeline/items";
 import { SCALES, SCALE_LABELS, scaleOf } from "../views/timeline/layout";
-import type { Field } from "./fields";
+import type { Field } from "../filter/conditions";
 
 type Change = (next: TagView) => void;
 
@@ -169,9 +169,10 @@ interface Source {
   sub?: { menu: SubItems["menu"]; present: boolean };
   onChange: Change;
   onAddExisting?(): void;
+  onRenameTag?(): void;
 }
 
-export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting }: Source): MenuEntry[] {
+export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onRenameTag }: Source): MenuEntry[] {
   const kind: MenuEntry[] =
     view.type === "kanban"
       ? boardItems(view, schema, onChange)
@@ -189,7 +190,9 @@ export function moreItems({ view, schema, fields, total, sub, onChange, onAddExi
     ...(freeGroups(view, schema).length > 0 ? [{ label: "Group by", icon: icon("group"), submenu: groupItems(view, schema, onChange) }] : []),
     ...kind,
     ...subItems(view, sub, onChange),
-    ...(onAddExisting ? ["divider" as const, { label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
+    ...(onAddExisting || onRenameTag ? ["divider" as const] : []),
+    ...(onAddExisting ? [{ label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
+    ...(onRenameTag ? [{ label: "Rename or merge this tag…", icon: icon("edit"), onSelect: onRenameTag }] : []),
     { heading: `${total.toLocaleString()} ${total === 1 ? "page" : "pages"}` },
   ];
 }

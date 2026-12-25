@@ -28,7 +28,9 @@ export const DAY_KEY = "date";
 
 interface Context {
   /** A tag database's calendar: its tag, and the date property it shows. */
-  scope?: Pick<CalendarScope, "tag" | "date" | "add">;
+  scope?: Pick<CalendarScope, "tag" | "date" | "add" | "fill">;
+  /** Told the note made in a tag database's calendar. */
+  made?(path: string): void;
   schemas: readonly TagSchema[] | null;
   /** Where a tag database's notes go (tags/home.ts). */
   home?: NoteHome;
@@ -37,17 +39,19 @@ interface Context {
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Adds `title` as a `kind` on `day` and says so; false when it was refused. */
-export async function addOnDay(kind: AddKind, day: string, title: string, { scope, schemas, home }: Context): Promise<boolean> {
+export async function addOnDay(kind: AddKind, day: string, title: string, { scope, schemas, home, made }: Context): Promise<boolean> {
   const ws = useWorkspace.getState();
   const when = dayLabel(day, dayFrom(0));
   if (scope || kind === "task") {
     const tag = scope?.tag ?? "task";
     const schema = schemas?.find((s) => s.name.toLowerCase() === tag.toLowerCase());
     const dateKey = scope?.date ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
-    const props = scope ? { [dateKey]: day } : newTaskProps(schema, day);
+    // Its view's filters give the other values, so it shows up here.
+    const props = scope ? { ...scope.fill, [dateKey]: day } : newTaskProps(schema, day);
     // One commit: the page carries its tag and its day from the start.
     const page = scope?.add ? await scope.add(title, props) : (await ws.create({ kind: "page", title, tags: [tag], props, project: scope ? (home?.project ?? null) : null, parent: scope ? (home?.parent ?? null) : null }, false))?.meta;
     if (!page) return false;
+    if (scope) made?.(page.path);
     ws.toast(`Added “${titleOf(page)}” on ${when}`, { label: "Open", run: () => ws.openPath(page.path) });
     return true;
   }

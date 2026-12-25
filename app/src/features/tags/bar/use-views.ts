@@ -7,10 +7,9 @@ import { useMemo, useState } from "react";
 
 import type { TagSchema, TagView } from "../../../lib/vault/types";
 import { schemaOf } from "../../panel/properties/schemas";
-import { useWorkspace } from "../../workspace/store";
-import { freshName, viewsOf } from "../model";
+import { viewsOf } from "../model";
 import { useTags } from "../store";
-import { taken } from "./kinds";
+import { changeWords, saveViews, type Told } from "../view-undo";
 
 const viewsNow = (tag: string): TagView[] => viewsOf(schemaOf(useTags.getState().schemas, tag) ?? null);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -20,12 +19,10 @@ export interface Views {
   index: number;
   view: TagView;
   select(name: string): void;
-  /** Saves the views, then shows `selected` when given. */
-  save(next: TagView[], selected?: string): void;
-  /** Saves the view in front as changed. */
-  change(next: TagView): void;
-  /** Takes the view away, and offers it back. */
-  remove(index: number): void;
+  /** Saves the views, then shows `selected` when given; `told` is how it can be taken back. */
+  save(next: TagView[], selected: string | undefined, told: Told | null): void;
+  /** Saves the view in front as changed, a step for Ctrl+Z; `notice` is said with an Undo too. */
+  change(next: TagView, notice?: string): void;
 }
 
 /** `initial` is the view shown first; `onSelect` hears of the one chosen, to remember it. */
@@ -42,37 +39,19 @@ export function useViews(tag: string, schema: TagSchema | null, initial: string 
     setActive(name);
     onSelect?.(name);
   };
-  const save = (next: TagView[], selected?: string) => {
-    void useTags.getState().saveViews(tag, next);
+  const save = (next: TagView[], selected: string | undefined, told: Told | null) => {
+    void saveViews(tag, next, told);
     if (selected !== undefined) select(selected);
   };
-  const change = (next: TagView) => {
+  const change = (next: TagView, notice?: string) => {
     const now = viewsNow(tag);
     if (!now.some((v) => same(v.name, view.name))) return;
+    const text = notice ?? changeWords(view, next);
     save(
       now.map((v) => (same(v.name, view.name) ? next : v)),
       next.name === view.name ? undefined : next.name,
+      text === null ? null : { text, notice: notice !== undefined },
     );
   };
-  const remove = (at: number) => {
-    const gone = views[at];
-    if (!gone || views.length < 2) return;
-    save(
-      views.filter((_, i) => i !== at),
-      at === index ? views[at === 0 ? 1 : at - 1]!.name : view.name,
-    );
-    useWorkspace.getState().toast(`Deleted the view “${gone.name}”`, {
-      label: "Undo",
-      fits: () => useTags.getState().schemas !== null,
-      run: async () => {
-        const now = viewsNow(tag);
-        const back = taken(now, gone.name) ? { ...gone, name: freshName(now, gone.name) } : gone;
-        await useTags.getState().saveViews(tag, [...now.slice(0, at), back, ...now.slice(at)]);
-        if (!taken(viewsNow(tag), back.name)) return false;
-        select(back.name);
-        return true;
-      },
-    });
-  };
-  return { views, index, view, select, save, change, remove };
+  return { views, index, view, select, save, change };
 }
