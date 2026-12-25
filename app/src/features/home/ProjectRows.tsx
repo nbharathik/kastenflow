@@ -10,7 +10,7 @@ import { openMenuHandlers } from "../../shell/open-menu";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { useSummaries } from "../projects/hub/use-summaries";
 import { tick } from "../tasks/act";
-import { listEntries } from "../tasks/entries";
+import { entriesOf } from "../tasks/entries";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
@@ -23,7 +23,7 @@ const KEPT = { name: "home-projects", idOf, read: readLine };
 /** Ticks the next step; it is a task page, changed as the Tasks view changes it. */
 function finish(path: string): void {
   const note = noteAt(useWorkspace.getState().notes, path);
-  const entry = note && listEntries([], [note])[0];
+  const entry = note && entriesOf([], [note])[0];
   if (entry) void tick([entry]);
 }
 

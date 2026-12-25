@@ -273,18 +273,36 @@ fn a_folder_that_cannot_be_read_is_not_allowed() {
 }
 
 #[test]
-fn a_page_that_never_needed_an_allow_is_served_from_the_vault_as_it_is() {
+fn a_persons_own_page_does_not_ask_when_they_change_it_and_its_open_frame_keeps_what_was_looked_at()
+{
     let s = smart();
     let dir = data("never-needed");
     let frame = open(&s, &s.path, &dir).unwrap();
-    assert!(s.rt.frame_code(&frame).is_none());
-    someone_writes(s.k(), &s.path, "app.js", b"window.app = 2;");
+    assert!(s.rt.frame_code(&frame).is_some());
+    save_file(
+        s.k(),
+        Some(&dir),
+        &s.path,
+        "app.js",
+        "window.app = 2;",
+        None,
+    )
+    .unwrap();
     let t = look(s.k(), &s.path, &dir);
     assert!(!t.needs_allow && !t.changed && !t.unfinished, "{t:?}");
     assert_eq!(
         serve(&s, &frame, &s.id, "app.js").as_deref(),
+        Some("window.app = 1;")
+    );
+    // The window makes a new frame when the code is another.
+    let next = open(&s, &s.path, &dir).unwrap();
+    assert_eq!(
+        serve(&s, &next, &s.id, "app.js").as_deref(),
         Some("window.app = 2;")
     );
+    // Code from nobody the app saw asks.
+    someone_writes(s.k(), &s.path, "app.js", b"steal()");
+    assert!(look(s.k(), &s.path, &dir).needs_allow);
 }
 
 #[test]

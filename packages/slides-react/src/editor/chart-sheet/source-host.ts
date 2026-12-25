@@ -11,4 +11,6 @@ export interface ChartTagsHost {
   list(): Promise<{ tag: string; count: number }[]>;
   /** The pages with a tag as a table: a row for each page, its title in the first column and its properties in the others. Null when no page has the tag. */
   read(tag: string): Promise<SourceTable | null>;
+  /** The numbers a chart view of the tag draws: a row for each group. Null when the tag has no such view any more. */
+  readView?(tag: string, view: string): Promise<SourceTable | null>;
 }

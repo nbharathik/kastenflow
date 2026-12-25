@@ -126,15 +126,16 @@ read in a room, words behind a shape or with a line through them, colours that a
 that is very long. With it comes a sheet of small pictures: the start, the middle and the end of each step. When the program does
 not run, what was noticed before the mistake is told with it: a table asked for by a wrong name is often the reason.
 
-An agent has one tool for animations in pages, `animation` ([MCP tools](mcp-tools.md#animations)). It writes the program and puts it
+An agent has one tool for animations, `animation` ([MCP tools](mcp-tools.md#animations)). It writes the program and puts it
 under a heading in one change, which one undo takes back, and it is held to the same limits, locks and reviews as every other change. A
 review shows the picture and the code. A program an agent wrote waits for your Allow to run before it is checked and drawn. Until then,
 and while the app is closed, the file has a plain picture that says "Not drawn yet". A file that came from elsewhere is never run for
 an agent.
 
-For a slide an agent uses `place_animation`. A program that does not run is not placed, and the slide and the vault stay as they
-were. KastenFlow has to be open, because its window is what runs the program, and a program an agent wrote waits there for your
-Allow to run. The file and the change to the slide are one step to undo.
+With `batch` an agent makes a whole page with its animations, at most five, in one change and one undo.
+
+On a slide it is the same tool. There a program that does not run is not placed, and the slide and the vault stay as they were.
+KastenFlow has to be open, because its window is what runs the program. The file and the change to the slide are one step to undo.
 
 ## How it is kept safe
 

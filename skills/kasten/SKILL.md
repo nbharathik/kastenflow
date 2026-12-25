@@ -70,6 +70,12 @@ they go together, or with tools' names for their arguments. Then call them with
   and a kanban view comes with its columns and counts. Moving a card to
   another column is `update_props` on its select property, such as
   `{"status": "Done"}`.
+- **A chart is a view too.** `set_tag_views` with
+  `{"name": "Spent", "type": "chart", "chart": "column", "group_by": "day",
+  "interval": "month", "measure": "sum", "value": "price", "color_by": "kind"}`:
+  `chart` is column, bar, line, area, pie, ring or number; without `measure` it
+  counts pages. `![[tags/expense.yaml#Spent]]` shows it in a page. Send all the
+  tag's views, the ones it has included.
 - **Brainstorm on boards.** For ideas, plans and comparisons, make cards
   (`create_note`, type `card`), then put them on a whiteboard:
   `create_board`, then `add_to_board` with `layout: "grid"` or
@@ -87,7 +93,7 @@ they go together, or with tools' names for their arguments. Then call them with
 
 ## Changing things safely
 
-- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `merge_notes`, `split_page`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
+- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `widget`, `set_parent`, `merge_notes`, `split_page`, `reorder_children`, `set_tag_views`, `set_view_order`, `set_note_meta`, `set_task`, `set_project_state`, `add_comment`, `resolve_comment`, `update_tag_schema`, `animation`. Everything else (`trash_note`, `create_project`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
 - **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
@@ -160,6 +166,11 @@ A page is Markdown, one block after another with a blank line between. Beside he
 - **A sub-page** is a page made with `create_note` and `parent`; write its `[[Title]]` where the reader should find it.
 
 Do not write the page's title as a heading: the page shows it already. Go down one heading level at a time.
+
+**A form for a tag** (a reading log, expenses, contacts) is a page with a `widget` of the kind `form`:
+first `form`, then `tag: reading-log`, an `ask: author` line for each property in order
+(`ask: author (required)`), `help:` with one line of help, and `body: yes` to ask for the text too. The
+person fills it in. To add entries yourself, create the pages with the tag and its properties.
 
 ## Building a dashboard page
 

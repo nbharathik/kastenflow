@@ -17,10 +17,13 @@ use crate::animation::{self, AnimationEdit};
 use crate::bib::{MANAGED, edit};
 use crate::cite;
 use crate::deck;
+use crate::engine::SMART_PROJECT_KEY;
 use crate::error::{Error, Result};
+use crate::frontmatter::{join, read_map, set_key, split};
 use crate::import::unfinished::{self, Coming, Mark};
 use crate::import::watch::{ImportStage, Watch};
 use crate::note::content_hash;
+use crate::ops::eol_of;
 use crate::rollback::Rollback;
 use crate::trash::naming::Places;
 use crate::vault::Vault;
@@ -65,8 +68,14 @@ fn places(prepared: &Prepared) -> Places {
 
 /// The text of a file with what the import settled written in it. A skill arrives switched off: what another person
 /// wrote instructs an assistant only once this one has switched it on.
+/// A project's own word on smart pages stays behind too: whether pages run code here is for the person here to say.
 fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
     let out = settled(prepared, file, bytes);
+    let out = if file.to == format!("projects/{}/_project.md", prepared.slug) {
+        without_smart_switch(out)
+    } else {
+        out
+    };
     if !crate::note_name::is_note(&file.to) {
         return out;
     }
@@ -77,6 +86,24 @@ fn rewritten(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
         }
         None => out,
     }
+}
+
+/// A project page without the key that turns smart pages on or off for it; every other byte stays.
+fn without_smart_switch(bytes: Vec<u8>) -> Vec<u8> {
+    let Some((text, _)) = crate::note_text::decode(bytes.clone()) else {
+        return bytes;
+    };
+    let parts = split(&text);
+    if !read_map(parts.prefix).is_ok_and(|keys| keys.contains_key(SMART_PROJECT_KEY)) {
+        return bytes;
+    }
+    let eol = eol_of(&text);
+    join(
+        &set_key(parts.prefix, SMART_PROJECT_KEY, None, eol),
+        parts.body,
+        eol,
+    )
+    .into_bytes()
 }
 
 fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
