@@ -94,7 +94,7 @@ pub fn wanted(switched_on: bool, in_front: bool) -> bool {
 }
 
 fn in_front(app: &AppHandle) -> bool {
-    app.get_webview_window(MAIN)
+    app.get_window(MAIN)
         .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
 }
 

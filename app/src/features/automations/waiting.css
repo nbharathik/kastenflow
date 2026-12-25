@@ -18,3 +18,9 @@
     text-decoration: underline;
   }
 }
+
+/* In the Inbox it stands in the list's column, in line with the rows. */
+.inbox-list > .kasten-auto-waiting {
+  margin-top: 0;
+  padding: var(--space-1) var(--space-4);
+}

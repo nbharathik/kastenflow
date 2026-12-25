@@ -1,11 +1,14 @@
-// Home's field for a quick note: the one control Home leads with. Enter keeps
-// what you typed in the Inbox, Shift+Enter starts a new line, and
+// Home's one line to write something down. Enter keeps what you typed in the
+// Inbox, or, behind "[]", as a to-do in today's journal; what is understood of
+// it shows below. Shift+Enter starts a new line, and
 // Ctrl+Enter keeps it and opens it, to go on writing. A web address is clipped
-// as a page. A "/" at the start lists the things Home can start instead.
+// as a page. A "/" at the start lists the things Home can start instead, and ↓
+// goes on into the lists.
 
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ThoughtRow } from "../../capture/ThoughtRow";
+import { INBOX, JOURNAL } from "../../capture/targets";
 import { useThought } from "../../capture/use-thought";
 import { isAddress } from "../../lib/address";
 import { Icon } from "../../ui/Icon";
@@ -16,6 +19,7 @@ import { useReading } from "../workspace/reading";
 import { useWorkspace } from "../workspace/store";
 import { useUnsent } from "../workspace/unsent";
 import { matchingActions, slashActions, type HomeAction } from "./actions";
+import { intoLists } from "./roving";
 
 /** The most lines the field grows to before it scrolls. */
 const MAX_ROWS = 6;
@@ -32,6 +36,7 @@ export function CaptureBar() {
   const options = useMemo(() => (slash === null ? [] : matchingActions(slashActions(), slash)), [slash]);
   const reading = useReading();
   const field = useThought({ text, setText, box, reading });
+  const todo = field.thought?.todo ?? false;
   const current = Math.max(0, Math.min(asked, options.length - 1));
 
   // The field grows with its text, up to MAX_ROWS lines.
@@ -48,7 +53,7 @@ export function CaptureBar() {
     if (!markdown || busy) return;
     setBusy(true);
     void Promise.all([import("../workspace/keep-thought"), field.read()])
-      .then(([{ keepRead }, thought]) => keepRead(thought, { open }))
+      .then(([{ keepRead }, thought]) => keepRead(thought, { open, target: thought.todo ? JOURNAL : INBOX }))
       .then((kept) => {
         // A note not kept stays in the field to try again (the notice says why).
         if (!kept) return;
@@ -76,7 +81,7 @@ export function CaptureBar() {
           save(false);
         }}
       >
-        <Icon name="bulb" className="kasten-home-capture-icon size-4" />
+        <Icon name={todo ? "todo" : "compose"} className="kasten-home-capture-icon size-4" />
         <textarea
           ref={box}
           rows={1}
@@ -103,11 +108,17 @@ export function CaptureBar() {
               }
               return;
             }
-            if (field.onKeyDown(event) || event.key !== "Enter" || event.shiftKey) return;
+            // The places it offers and then the lines below come first; on the last line ↓ goes on into the lists.
+            if (field.onKeyDown(event)) return;
+            if (event.key === "ArrowDown" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !text.slice(event.currentTarget.selectionEnd).includes("\n")) {
+              if (intoLists(event.currentTarget)) event.preventDefault();
+              return;
+            }
+            if (event.key !== "Enter" || event.shiftKey) return;
             event.preventDefault();
             save(event.ctrlKey || event.metaKey);
           }}
-          placeholder="Write a note, or / for actions"
+          placeholder="Write something down. [] makes a to-do, / lists actions"
           aria-label="Quick note"
           aria-autocomplete="list"
           aria-controls={options.length > 0 ? list : undefined}
@@ -123,10 +134,12 @@ export function CaptureBar() {
         ) : (
           text.trim() !== "" &&
           options.length === 0 && (
-            <span className="kasten-home-capture-hint" aria-hidden="true">
-              <Kbd keys="Enter" /> save
-              <Kbd keys={editorKeys("Ctrl+Enter")} /> open
-            </span>
+              <span className="kasten-home-capture-hint" aria-hidden="true">
+                <Kbd keys="Enter" /> {todo ? "to-do for today's journal" : "to the Inbox"}
+                <span className="kasten-home-capture-open">
+                  <Kbd keys={editorKeys("Ctrl+Enter")} /> and open
+                </span>
+              </span>
           )
         )}
       </form>

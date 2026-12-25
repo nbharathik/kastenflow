@@ -64,3 +64,33 @@ fn a_column_of_figures_is_known_by_what_is_under_its_header() {
     ]);
     assert_eq!(figure_columns(&t), [false, true, true, false]);
 }
+
+#[test]
+fn a_row_without_words_keeps_room_for_a_line() {
+    let theme = crate::themes::light();
+    let long = "Words that go on for a good while and take several lines in a narrow column, and then \
+                a few more words that make it taller than the whole of the box it stands in";
+    let t = table(&[&["Name", "What"], &["", long], &["", ""], &["", ""]]);
+    let drawn = rows(&theme, &t, 300.0, 176.0);
+    assert!(drawn[2] >= 20.0 && drawn[3] >= 20.0, "{drawn:?}");
+    let past = past_the_box(&theme, &t, 300.0, 176.0).expect("it needs more than its box");
+    assert_eq!(past, drawn);
+    assert!(past_the_box(&theme, &t, 900.0, 900.0).is_none());
+}
+
+#[test]
+fn a_new_table_with_many_rows_is_set_smaller_until_it_fits() {
+    let theme = crate::themes::light();
+    let line: &[&str] = &["Something to buy", "2", "150"];
+    let mut few = vec![Element::Table(table(&[line; 3]))];
+    let before = few.clone();
+    shrink_words(&theme, &mut few);
+    assert_eq!(few, before, "one that fits stays as it is");
+    let mut many = vec![Element::Table(table(&[line; 6]))];
+    shrink_words(&theme, &mut many);
+    let Element::Table(t) = &many[0] else {
+        unreachable!()
+    };
+    assert!(past_the_box(&theme, t, 600.0, 200.0).is_none());
+    assert!(t.rows[0].cells[0].text.paragraphs[0].runs[0].size >= Some(LEAST_POINTS));
+}

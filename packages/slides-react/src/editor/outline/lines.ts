@@ -4,6 +4,8 @@
 // item in and out a level. Every other key, and every other place, is left to
 // the text field, which also keeps Tab free to leave the field.
 
+import type { ListKind } from "@kasten-slides/wasm";
+
 /** The text of a field after an edit, and where the caret (or the selection) is. */
 export interface LineEdit {
   value: string;
@@ -22,6 +24,8 @@ export interface KeyInfo {
 /** Indent, marker (`-`, `+`, `*`, `1.` or `1)`), the space after it, and the words. */
 const ITEM = /^( *)([-+*]|\d+[.)])( +)(.*)$/;
 const LEVEL = "  ";
+/** A line that Markdown reads as more than words: a heading, a quotation, a table, code or a formula. */
+const NOT_WORDS = /^\s*([#>|`~$]|$)/;
 
 /** The start and end of the line that holds `at`. */
 function lineAt(value: string, at: number): { from: number; to: number } {
@@ -36,8 +40,18 @@ function markerAfter(marker: string): string {
   return number ? `${Number(number[1]) + 1}${number[2]}` : marker;
 }
 
-function carryOn(value: string, start: number, end: number): LineEdit | null {
+/** The first line of an empty list, typed without a marker, is its first item: it gets the marker it is shown with later, and the list goes on. */
+function beginList(value: string, start: number, list: ListKind): LineEdit | null {
+  if (start !== value.length || value.includes("\n") || NOT_WORDS.test(value) || ITEM.test(value)) return null;
+  const [first, second] = list === "number" ? ["1. ", "2. "] : ["- ", "- "];
+  const next = `${first}${value}\n${second}`;
+  return { value: next, start: next.length, end: next.length };
+}
+
+function carryOn(value: string, start: number, end: number, list: ListKind | null): LineEdit | null {
   if (start !== end) return null;
+  const begun = list && beginList(value, start, list);
+  if (begun) return begun;
   const { from, to } = lineAt(value, start);
   const item = ITEM.exec(value.slice(from, to));
   if (!item) return null;
@@ -73,11 +87,12 @@ function moveItem(value: string, start: number, end: number, out: boolean): Line
 /**
  * What a key does to the lines of a body: the new text and caret, or null
  * when the key is not one of these (or has nothing to do here) and the field
- * should treat it as it usually does.
+ * should treat it as it usually does. `list` is what words typed in the body
+ * become, when its layout makes a list of them.
  */
-export function bodyLineEdit(key: KeyInfo, value: string, start: number, end: number): LineEdit | null {
+export function bodyLineEdit(key: KeyInfo, value: string, start: number, end: number, list: ListKind | null = null): LineEdit | null {
   if (key.ctrlKey || key.metaKey || key.altKey) return null;
-  if (key.key === "Enter" && !key.shiftKey) return carryOn(value, start, end);
+  if (key.key === "Enter" && !key.shiftKey) return carryOn(value, start, end, list);
   if (key.key === "Tab") return moveItem(value, start, end, key.shiftKey);
   return null;
 }

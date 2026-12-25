@@ -33,6 +33,7 @@ import type {
   Placed,
   NoteStats,
   PageBlocks,
+  PageChange,
   PropDef,
   RelatedNote,
   ReplaceRequest,
@@ -41,6 +42,8 @@ import type {
   TagSchema,
   TagView,
   TaskRow,
+  TasksChanged,
+  TodoChange,
   Undone,
   VaultClient,
   VaultConfig,
@@ -66,6 +69,7 @@ import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
+import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
 import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
@@ -207,6 +211,10 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
       return { reverted: [commit], conflict: null };
     }
     throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
+  }
+
+  async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
+    return changeTasksIn(this, todos, pages, isoDay(new Date(this.now())));
   }
 
   // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.

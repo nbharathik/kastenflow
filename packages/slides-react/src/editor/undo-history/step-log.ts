@@ -15,7 +15,7 @@ export interface LoggedStep {
   label: string;
 }
 
-/** A place in the list as a row shows it: the state after `position` steps. Position 0 is the deck as it was opened. */
+/** A place in the list as a row shows it: the state after `position` steps. Position 0 is the deck as it was opened, or before the oldest step still listed. */
 export interface HistoryRow {
   position: number;
   label: string;
@@ -32,6 +32,8 @@ export class StepLog {
   private steps: LoggedStep[] = [];
   private done = 0;
   private counter = 0;
+  /** Steps from the beginning have left the list: its last row is no longer the deck as it was opened. */
+  private dropped = false;
 
   /** Steps that are done now; the deck stands after this many. */
   get position(): number {
@@ -59,7 +61,10 @@ export class StepLog {
     this.steps.length = this.done;
     this.counter += 1;
     this.steps.push({ id: this.counter, operation, label: stepName(operation) ?? operation });
-    if (this.steps.length > MOST_STEPS) this.steps.shift();
+    if (this.steps.length > MOST_STEPS) {
+      this.steps.shift();
+      this.dropped = true;
+    }
     this.done = this.steps.length;
   }
 
@@ -67,6 +72,7 @@ export class StepLog {
   reset(): void {
     this.steps = [];
     this.done = 0;
+    this.dropped = false;
   }
 
   /** The rows, newest first: the steps that were undone on top, then the one the deck stands on, then the steps before it. */
@@ -75,7 +81,7 @@ export class StepLog {
     for (let position = this.steps.length; position >= 1; position--) {
       rows.push({ position, label: this.steps[position - 1]?.label ?? "", current: position === this.done, undone: position > this.done });
     }
-    rows.push({ position: 0, label: "Opened", current: this.done === 0, undone: false });
+    rows.push({ position: 0, label: this.dropped ? "Before these steps" : "Opened", current: this.done === 0, undone: false });
     return rows;
   }
 

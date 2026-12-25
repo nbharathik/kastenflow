@@ -105,6 +105,19 @@ describe("trying a look on the slide", () => {
     expect(tried(kit)).toBeNull();
   });
 
+  it("shows what was picked, not the option that came under a pointer that did not move", async () => {
+    const kit = await panel();
+    fireEvent.pointerEnter(card("Classic"), { clientX: 40, clientY: 40 });
+    wait(REST_MS);
+    edit(() => kit.session.slides.setTitle("The deck changed under the pointer"));
+    fireEvent.pointerEnter(card("Bold"), { clientX: 40, clientY: 40 });
+    wait(REST_MS);
+    expect(tried(kit)).toBeNull();
+    fireEvent.pointerEnter(card("Bold"), { clientX: 41, clientY: 40 });
+    wait(REST_MS);
+    expect(tried(kit)?.theme.name).toBe("Bold");
+  });
+
   it("tries nothing over an open text box", async () => {
     const kit = await panel();
     edit(() => kit.session.startEditing(kit.session.slide.elements[0]!.id));
