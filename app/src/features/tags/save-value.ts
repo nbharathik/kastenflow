@@ -42,9 +42,12 @@ const defsOf = (note: NoteMeta, key: string): PropDef[] => {
   return note.tags.flatMap((tag) => schemaOf(schemas, tag)?.properties.filter((p) => p.key === key) ?? []);
 };
 
+/** A value in a notice's words. */
+export const wordsOf = (value: unknown): string => (Array.isArray(value) ? value.join(", ") : String(value));
+
 /** Sets the value as one commit that can go back whole, for a value that cannot be set again. Null when there is no
  * history to take it back from (also in the browser preview). */
-async function setInOneCommit(path: string, key: string, value: unknown): Promise<string | null> {
+export async function setInOneCommit(path: string, key: string, value: unknown): Promise<string | null> {
   const { client, filesChanged } = useWorkspace.getState();
   try {
     await flushPath(path);
@@ -77,7 +80,7 @@ export async function saveValue(note: NoteMeta, key: string, value: unknown): Pr
   if (JSON.stringify(now) === JSON.stringify(before)) return true;
   // Without history nothing can write it again, so the notice says what it was.
   if (stray) {
-    toast(`${isEmpty(now) ? gone : `Changed ${key} of “${title}”`}. It was “${Array.isArray(before) ? before.join(", ") : String(before)}”`);
+    toast(`${isEmpty(now) ? gone : `Changed ${key} of “${title}”`}. It was “${wordsOf(before)}”`);
     return true;
   }
   const undo = undoValues(saved.meta, { [key]: before }, async (values, say) => (await setValue(note.path, key, values[key], say)) !== null);
