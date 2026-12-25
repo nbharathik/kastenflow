@@ -17,7 +17,6 @@ use crate::smart::code::Reading;
 use crate::smart::commands::restore_version;
 use crate::smart::protocol::{Serving, live_frame, respond};
 use crate::smart::runtime::Runtime;
-use crate::smart::settings;
 use crate::smart::trust::{Touched, Trust, allow_run, open_frame, renote_after, trust};
 
 /// A page an agent made, with its code in it, that waits for a person; and an empty data folder.
@@ -253,7 +252,7 @@ fn an_allow_of_an_older_version_stands_and_is_for_the_code_it_is_first_seen_with
 fn a_folder_that_cannot_be_read_is_not_allowed() {
     let (s, path, id, dir) = waiting("unread");
     let k = s.k();
-    settings::set_allowed(&dir, &id).unwrap();
+    crate::smart::settings::set_allowed(&dir, &id).unwrap();
     let folder = k
         .root()
         .join(kasten_core::smart::sidecar_dir(&path).unwrap());

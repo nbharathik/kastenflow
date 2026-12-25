@@ -79,7 +79,10 @@ describe("outline, problems and sync in an open document", () => {
     fake.disk[INTRO] = "first\nsecond\nthird\n";
     const view = await open();
     await withPdf(view, [{ file: "sections/intro.tex", line: 3, severity: "error", message: "Missing $ inserted." }]);
-    fireEvent.click(await screen.findByRole("button", { name: /Missing \$ inserted/ }));
+    // The row says it in plain words and keeps TeX's own words as its title.
+    const problem = await screen.findByRole("button", { name: /Maths outside/ });
+    expect(problem.querySelector("[title]")?.getAttribute("title")).toMatch(/Missing \$ inserted/);
+    fireEvent.click(problem);
     await waitFor(() => expect(cm(view.container).state.doc.toString()).toBe("first\nsecond\nthird\n"));
     await waitFor(() => expect(caretLine(view.container)).toBe(3));
     // The marks follow the file that is open.

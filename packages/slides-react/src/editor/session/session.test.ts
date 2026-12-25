@@ -1,3 +1,4 @@
+import { DeckEngine } from "@kasten-slides/wasm";
 import { describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
@@ -60,7 +61,6 @@ describe("slides", () => {
     expect(session.state.slideId).toBe(first);
   });
 
-  it("shows what undo and redo changed", async () => {
   it("goes back to the slide it was on when a new slide or a copy is undone", async () => {
     const { session } = await open(2);
     const [, b] = ids(session) as [string, string, string];
@@ -73,6 +73,7 @@ describe("slides", () => {
     expect(session.state.slideId).toBe(b);
   });
 
+  it("shows what undo and redo changed", async () => {
     const { session } = await open(2);
     const [a, b, c] = ids(session) as [string, string, string];
     session.goTo(a);
@@ -357,5 +358,62 @@ describe("saving", () => {
     session.load(other.save());
     expect(session.state.saving.status).toBe("saved");
     expect(session.deck.title).toBe("Changed again");
+  });
+
+  it("sets words still being typed beside a change made outside, and loses neither", async () => {
+    const { session } = await open();
+    const outside = await newDeck("Other");
+    // An open box or field hands its words over when it is asked.
+    session.registerOpenWriter(() => session.slides.setNotes("typed a moment ago"));
+    const theirs = outside.save();
+    session.receive(theirs);
+    expect(session.state.saving).toEqual({ status: "conflict", theirs });
+    expect(session.slide.notes).toBe("typed a moment ago");
+  });
+
+  it("takes their version after a conflict as one step, and undo brings the person's own back", async () => {
+    const { session, host } = await open();
+    session.slides.setNotes("mine");
+    const theirs = (await newDeck("Their talk")).save();
+    session.receive(theirs);
+    session.takeTheirs(theirs);
+    expect(session.deck.title).toBe("Their talk");
+    expect(session.state.saving.status).toBe("saved");
+    session.undo();
+    expect(session.deck.title).toBe("Talk");
+    expect(session.slide.notes).toBe("mine");
+    await session.flush();
+    expect(host.saved.at(-1)).toContain('"notes": "mine"');
+  });
+
+  it("takes a change made outside as one step of undo, and keeps the steps before it", async () => {
+    const { session, engine } = await open();
+    session.slides.setNotes("mine");
+    await session.flush();
+    const copy = DeckEngine.open(engine.save());
+    copy.apply("set_title", { title: "By the assistant" });
+    session.receive(copy.save());
+    expect(session.state.saving.status).toBe("saved");
+    expect(session.unsaved).toBe(false);
+    session.undo();
+    expect(session.deck.title).toBe("Talk");
+    expect(session.slide.notes).toBe("mine");
+    session.undo();
+    expect(session.slide.notes ?? "").toBe("");
+  });
+
+  it("keeps the box open that a change made outside left as it was", async () => {
+    const { session, engine } = await open();
+    const box = session.elements.insert([textBox({ x: 10, y: 10, w: 200, h: 80 }, "Words")])![0]!;
+    await session.flush();
+    session.startEditing(box);
+    const copy = DeckEngine.open(engine.save());
+    copy.apply("set_title", { title: "Changed elsewhere" });
+    session.receive(copy.save());
+    expect(session.deck.title).toBe("Changed elsewhere");
+    expect(session.state.editing).toBe(box);
+    copy.apply("set_rich_text", { slide: session.slide.id, id: box, text: { paragraphs: [{ runs: [{ t: "Other words" }] }] } });
+    session.receive(copy.save());
+    expect(session.state.editing).toBeNull();
   });
 });
