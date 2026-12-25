@@ -202,27 +202,32 @@ pub(super) fn pairs_of(text: &str) -> String {
     out
 }
 
-/// The question that finds the folded `word` in the table of pairs.
+/// The question that finds the folded `word` in the table of pairs. Which
+/// letters stand beside which is not kept there, so of a longer word it finds
+/// a little too much.
 pub(super) fn pairs_query(word: &str) -> String {
     let parts = parts(word);
-    let mut out = String::new();
+    let mut pieces = String::new();
     let mut open = false;
     for (i, (run, part)) in parts.iter().enumerate() {
         let last = i + 1 == parts.len();
         let one = part.chars().nth(1).is_none();
         if *run {
-            push_pairs(part, &mut out);
+            push_pairs(part, &mut pieces);
             if !last || one {
-                out.extend(part.chars().last());
-                out.push(' ');
+                pieces.extend(part.chars().last());
             }
         } else {
-            out.push_str(part);
-            out.push(' ');
+            pieces.push_str(part);
         }
+        pieces.push(' ');
         open = !run || one;
     }
-    format!("\"{}\"{}", out.trim_end(), if open { "*" } else { "" })
+    let pieces: Vec<String> = pieces
+        .split_whitespace()
+        .map(|piece| format!("\"{piece}\""))
+        .collect();
+    format!("{}{}", pieces.join(" AND "), if open { "*" } else { "" })
 }
 
 #[cfg(test)]
@@ -250,7 +255,7 @@ mod tests {
         assert_eq!(pairs_of("用KastenFlow写"), "用 kastenflow 写 ");
         assert_eq!(pairs_query("项目"), "\"项目\"");
         assert_eq!(pairs_query("项"), "\"项\"*");
-        assert_eq!(pairs_query("使用flow"), "\"使用 用 flow\"*");
+        assert_eq!(pairs_query("使用flow"), "\"使用\" AND \"用\" AND \"flow\"*");
         assert_eq!(pairs_query("flow"), "\"flow\"*");
     }
 }

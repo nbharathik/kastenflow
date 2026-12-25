@@ -157,7 +157,7 @@ impl Index {
                 || word.runs_on()
                 || part.bytes().any(|b| b.is_ascii_digit())
                 || part.chars().nth(3).is_none()
-                || !self.notes_with(part, &[])?.is_empty()
+                || self.known(part)?
             {
                 continue;
             }

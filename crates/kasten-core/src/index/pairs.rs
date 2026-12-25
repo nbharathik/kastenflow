@@ -18,6 +18,9 @@ use crate::error::Result;
 
 /// How long one step may take; an edit waits no longer than this.
 const STEP: Duration = Duration::from_millis(30);
+/// How long the pairs may hold up making the whole index anew: a vault all in
+/// Chinese takes longer, and the rest of it is read in steps.
+pub(super) const REBUILD: Duration = Duration::from_secs(2);
 /// Notes looked for at once.
 const AT_ONCE: i64 = 200;
 
@@ -25,11 +28,13 @@ const AT_ONCE: i64 = 200;
 const FITS: &str =
     "d.num = n.num AND d.modified = n.modified AND d.size = n.size AND d.path = n.path";
 
-/// Adds the tables to an index that has none.
+/// Adds the tables to an index that has none. The pairs are kept without
+/// their places, which halves them: what they find is looked at again when it
+/// is put in order (rank.rs).
 pub(super) fn set_up(conn: &Connection) -> Result<()> {
     Ok(conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS pairs_read (num INTEGER PRIMARY KEY, path TEXT NOT NULL, modified INTEGER NOT NULL, size INTEGER NOT NULL, held INTEGER NOT NULL);
-         CREATE VIRTUAL TABLE IF NOT EXISTS pairs USING fts5(text, content = '', contentless_delete = 1, tokenize = 'ascii');",
+         CREATE VIRTUAL TABLE IF NOT EXISTS pairs USING fts5(text, content = '', contentless_delete = 1, detail = none, tokenize = 'ascii');",
     )?)
 }
 

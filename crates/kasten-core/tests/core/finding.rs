@@ -126,6 +126,8 @@ fn finds_words_in_scripts_without_spaces() {
     assert_eq!(lit(&zh.snippet, &zh.snippet_marks), ["项目"]);
     // Letters that stand apart are not a word.
     assert!(names(&find(&k, "项计")).is_empty());
+    // Nor are pairs of letters that are all there, but not beside each other.
+    assert!(names(&find(&k, "目计划项目")).is_empty());
 }
 
 #[test]

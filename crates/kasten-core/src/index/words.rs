@@ -227,7 +227,7 @@ impl Words {
         };
         let open = open && wanted.len() >= 6;
         let mask = letters_of(typed);
-        let mut best: Option<((usize, bool, bool, Reverse<u32>), &str)> = None;
+        let mut best: Option<(Farness, &str)> = None;
         let mut look = |word, notes, letters: u64| {
             // Each mistake changes at most one letter, so most words are out at once.
             if (mask & !letters).count_ones() as usize > most
@@ -253,6 +253,11 @@ impl Words {
         best.map(|(_, word)| word)
     }
 }
+
+/// How far a word is from what was typed, the nearest first: its mistakes,
+/// whether only its beginning was compared, whether its first letter is
+/// another, and how many notes hold it.
+type Farness = (usize, bool, bool, Reverse<u32>);
 
 /// Which letters a word has, one bit for each (rarer ones share theirs).
 fn letters_of(word: &str) -> u64 {

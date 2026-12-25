@@ -289,16 +289,23 @@ fn look(
     let inside = inside_of(&[&title, &folded], words);
     let spots = spots(&folded, words, &inside);
     let all = words.len();
+    let seen = || {
+        let named = super::look::spots(&title, words, &inside);
+        let both: Vec<Spot> = named.into_iter().chain(spots.iter().copied()).collect();
+        held(&both, all)
+    };
     let holds = match candidate.held {
-        Some(count) => count,
-        None => {
-            let named = super::look::spots(&title, words, &inside);
-            let both: Vec<Spot> = named.into_iter().chain(spots.iter().copied()).collect();
-            if held(&both, all) < all {
+        // The pairs of a longer word may stand apart in a note.
+        Some(count) if !row.cut && words.iter().any(Word::runs_on) => {
+            let seen = seen();
+            if seen < count {
                 return None;
             }
-            all
+            count
         }
+        Some(count) => count,
+        None if seen() < all => return None,
+        None => all,
     };
     let exact = title == typed;
     let near = holds < all && !exact;

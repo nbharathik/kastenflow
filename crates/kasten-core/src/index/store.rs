@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
@@ -43,13 +43,15 @@ fn remove(tx: &Transaction, path: &str) -> Result<Option<String>> {
     Ok(project)
 }
 
-/// Indexes the note at `path`; the project it is in, if it is in one.
+/// Indexes the note at `path`; the project it is in, if it is in one. Its
+/// pairs of letters are left for later when `spare` time for them is used up.
 fn insert(
     tx: &Transaction,
     path: &str,
     text: &str,
     modified: u64,
     size: u64,
+    spare: &mut Duration,
 ) -> Result<Option<String>> {
     // One note the parser trips on is listed by its name alone, and the
     // rest of the vault still opens.
@@ -123,17 +125,21 @@ fn insert(
         "INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![num, meta.title, split(text).body],
     )?;
-    pairs::insert(
-        tx,
-        &pairs::Read {
-            num,
-            path: &meta.path,
-            modified: modified as i64,
-            size: size as i64,
-            title: &meta.title,
-            body: split(text).body,
-        },
-    )?;
+    if !spare.is_zero() {
+        let started = std::time::Instant::now();
+        pairs::insert(
+            tx,
+            &pairs::Read {
+                num,
+                path: &meta.path,
+                modified: modified as i64,
+                size: size as i64,
+                title: &meta.title,
+                body: split(text).body,
+            },
+        )?;
+        *spare = spare.saturating_sub(started.elapsed());
+    }
     Ok(meta.project)
 }
 
@@ -202,17 +208,19 @@ impl Index {
         pairs::clear(&tx)?;
         // Written in one go, the search index starts out tidy.
         tx.execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;
+        let mut spare = pairs::REBUILD;
         let mut count = 0;
         for file in files
             .iter()
             .filter(|f| f.size <= crate::vault::MOST_NOTE_BYTES)
         {
             if let Ok(text) = crate::note_text::read(&vault.root().join(&file.path)) {
-                insert(&tx, &file.path, &text, file.modified, file.size)?;
+                insert(&tx, &file.path, &text, file.modified, file.size, &mut spare)?;
                 count += 1;
             }
         }
         tx.commit()?;
+        self.filled = None;
         self.touched.all = true;
         Ok(count)
     }
@@ -232,6 +240,8 @@ impl Index {
                 [paths.len() as i64],
             )?;
         }
+        // The pairs of a few notes are never left for later.
+        let mut always = Duration::MAX;
         // The projects the notes were in and are in now.
         let mut projects: Vec<String> = Vec::new();
         for path in &paths {
@@ -249,7 +259,14 @@ impl Index {
                 && meta.len() <= crate::vault::MOST_NOTE_BYTES
                 && let Ok(text) = crate::note_text::read(&full)
             {
-                projects.extend(insert(&tx, path, &text, millis(&meta), meta.len())?);
+                projects.extend(insert(
+                    &tx,
+                    path,
+                    &text,
+                    millis(&meta),
+                    meta.len(),
+                    &mut always,
+                )?);
             }
         }
         tx.commit()?;

@@ -2,7 +2,7 @@
 //! notes, from their titles, their text, the words inside their words, and at
 //! last those that hold only most of what was asked.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use rusqlite::ToSql;
 
@@ -92,6 +92,18 @@ fn prefix_upper(prefix: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// The numbers in both lists, which are in order; `one` alone when there was
+/// no list before it.
+fn both(before: Option<Vec<i64>>, one: Vec<i64>) -> Vec<i64> {
+    match before {
+        Some(mut before) => {
+            before.retain(|num| one.binary_search(num).is_ok());
+            before
+        }
+        None => one,
+    }
 }
 
 impl Index {
@@ -252,19 +264,38 @@ impl Index {
     }
 
     /// The numbers of the notes with a word that begins with `part`, is one of
-    /// `inside`, or stands in a run without spaces.
-    pub(super) fn notes_with(&self, part: &str, inside: &[&str]) -> Result<Vec<i64>> {
+    /// `inside`, or stands in a run without spaces. In order, each once.
+    fn notes_with(&self, part: &str, inside: &[&str]) -> Result<Vec<i64>> {
         let mut expression = format!("\"{part}\"*");
         for word in inside {
             expression.push_str(&format!(" OR \"{word}\""));
         }
+        let mut out = self.holding(&expression)?;
+        let beside = pairs::found(&self.conn, &pairs_query(part))?;
+        if !beside.is_empty() {
+            out.extend(beside);
+            out.sort_unstable();
+            out.dedup();
+        }
+        Ok(out)
+    }
+
+    /// The numbers of the notes `expression` finds, in order.
+    fn holding(&self, expression: &str) -> Result<Vec<i64>> {
         let mut stmt = self
             .conn
-            .prepare_cached("SELECT rowid FROM fts WHERE fts MATCH ?1")?;
+            .prepare_cached("SELECT rowid FROM fts WHERE fts MATCH ?1 ORDER BY rowid")?;
         let rows = stmt.query_map([expression], |r| r.get(0))?;
-        let mut out: Vec<i64> = rows.collect::<std::result::Result<_, _>>()?;
-        out.extend(pairs::found(&self.conn, &pairs_query(part))?);
-        Ok(out)
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Whether any note has a word that begins with `part`.
+    pub(super) fn known(&self, part: &str) -> Result<bool> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT 1 FROM fts WHERE fts MATCH ?1 LIMIT 1")?;
+        Ok(stmt.exists([format!("\"{part}\"*")])?
+            || !pairs::found(&self.conn, &pairs_query(part))?.is_empty())
     }
 
     /// Adds notes that hold the words inside others, and when that is still
@@ -277,48 +308,23 @@ impl Index {
         known: &Words,
         out: &mut Candidates,
     ) -> Result<()> {
-        let mut held: HashMap<i64, usize> = HashMap::new();
-        let mut quoted: Option<HashSet<i64>> = None;
+        let mut held: Vec<i64> = Vec::new();
+        let mut quoted: Option<Vec<i64>> = None;
         for word in words {
-            let mut with: Option<HashSet<i64>> = None;
-            if word.quoted && !word.runs_on() {
-                let mut stmt = self
-                    .conn
-                    .prepare_cached("SELECT rowid FROM fts WHERE fts MATCH ?1")?;
-                let one = match_expression(std::slice::from_ref(word));
-                let rows = stmt.query_map([one], |r| r.get(0))?;
-                with = Some(rows.collect::<std::result::Result<_, _>>()?);
-            } else {
-                for part in &word.parts {
-                    let inside = if word.goes_inside() {
-                        known.inside(part)
-                    } else {
-                        Vec::new()
-                    };
-                    let nums: HashSet<i64> = self.notes_with(part, &inside)?.into_iter().collect();
-                    with = Some(match with {
-                        Some(before) => &before & &nums,
-                        None => nums,
-                    });
-                }
-            }
-            let with = with.unwrap_or_default();
-            for num in &with {
-                *held.entry(*num).or_default() += 1;
-            }
+            let with = self.with_word(word, known)?;
+            held.extend(&with);
             if word.quoted {
-                quoted = Some(match quoted {
-                    Some(before) => &before & &with,
-                    None => with,
-                });
+                quoted = Some(both(quoted, with));
             }
         }
+        held.sort_unstable();
         let most = limit.max(POOL);
         let with = |count: usize, out: &mut Candidates| -> Result<()> {
             let nums: Vec<i64> = held
-                .iter()
-                .filter(|(num, n)| **n == count && quoted.as_ref().is_none_or(|q| q.contains(num)))
-                .map(|(num, _)| *num)
+                .chunk_by(|a, b| a == b)
+                .filter(|same| same.len() == count)
+                .map(|same| same[0])
+                .filter(|num| quoted.as_ref().is_none_or(|q| q.binary_search(num).is_ok()))
                 .collect();
             if !nums.is_empty() {
                 out.add(self.newest(&nums, filters, most)?, Some(count), false);
@@ -333,6 +339,24 @@ impl Index {
             }
         }
         Ok(())
+    }
+
+    /// The numbers of the notes that hold `word`, inside others too unless it
+    /// was quoted. In order, each once.
+    fn with_word(&self, word: &Word, known: &Words) -> Result<Vec<i64>> {
+        if word.quoted && !word.runs_on() {
+            return self.holding(&match_expression(std::slice::from_ref(word)));
+        }
+        let mut with: Option<Vec<i64>> = None;
+        for part in &word.parts {
+            let inside = if word.goes_inside() {
+                known.inside(part)
+            } else {
+                Vec::new()
+            };
+            with = Some(both(with, self.notes_with(part, &inside)?));
+        }
+        Ok(with.unwrap_or_default())
     }
 
     /// Those of `nums` that pass the filters, the last changed first.
