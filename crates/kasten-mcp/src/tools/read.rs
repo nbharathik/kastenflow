@@ -8,7 +8,7 @@ use kasten_core::{Error, Kasten, NoteMeta, Result};
 use serde_json::{Value, json};
 
 use super::part::{Wanted, part, without_empty};
-use super::{as_json, today};
+use super::{as_json, happened, today};
 use crate::params::*;
 
 /// A note's metadata as agents see it in lists; with its id and an excerpt when they are asked for.
@@ -219,6 +219,9 @@ pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
 }
 
 pub(crate) fn get_journal(k: &Kasten, args: JournalArgs) -> Result<Value> {
+    if let Some(happened) = happened::asked(k, &args) {
+        return happened;
+    }
     let date = args.date.unwrap_or_else(today);
     let project = args.project.as_deref().filter(|p| !p.trim().is_empty());
     let path = kasten_core::journal_path_in(k.vault(), project, &date)?;

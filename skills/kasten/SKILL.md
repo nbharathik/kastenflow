@@ -98,12 +98,12 @@ they go together, or with tools' names for their arguments. Then call them with
 - **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
 - **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links go along in both, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
-- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user.
+- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user; `get_journal`, asked what happened, says what the user did too.
 
 ## Every tool, by area
 
 - Find and use the tools you were not sent: `find_tools`, `use_tool`
-- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
+- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_highlights`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
 - Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `merge_notes`, `trash_note`, `propose_edit`, `set_task`
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
@@ -112,7 +112,7 @@ they go together, or with tools' names for their arguments. Then call them with
 - Projects: `project_outline`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
 - Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
 - Comments, saved searches and references: `add_comment`, `resolve_comment`, `create_collection`, `update_collection`, `add_reference`
-- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`
+- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`, `rename_board`, `move_board`, `duplicate_board`
 - Diagrams: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `trash_diagram`, `diagram_describe`, `diagram_find_shapes`, `diagram_lint`, `diagram_preview`, `diagram_new`, `diagram_edit`, `diagram_export`, `rename_diagram`, `move_diagram`, `duplicate_diagram`
 - LaTeX (when the plugin is on): `latex_list`, `latex_read`, `latex_edit`, `latex_build`, `latex_create_document`, `latex_write_file`, `latex_append`, `latex_delete_file`, `latex_add_asset`, `latex_cite`, `latex_send_page`, `latex_export_pdf`, and with the Diagrams plugin on too `diagram_to_latex_figure`
 - Smart pages (when the plugin is on; while it is off only `request_smart_pages` is listed, and it asks the user): `smart_create`, `smart_read`, `smart_edit`, `smart_write_file`, `smart_delete_file`, `smart_check`, `smart_render`, `request_smart_pages`

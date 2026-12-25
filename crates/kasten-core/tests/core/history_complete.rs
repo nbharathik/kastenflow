@@ -7,9 +7,11 @@ use crate::common;
 use std::fs;
 
 use common::{NOW, TempVault, dev_vault};
+#[cfg(unix)]
+use kasten_core::Instant;
 use kasten_core::backup::BackUpNow;
 use kasten_core::history::Actor;
-use kasten_core::{Instant, Kasten, QUIET_MS, WhileAway};
+use kasten_core::{Kasten, QUIET_MS, WhileAway};
 
 const PAGE: &str = "library/zettelkasten-method.md";
 

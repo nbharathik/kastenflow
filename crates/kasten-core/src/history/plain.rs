@@ -71,13 +71,13 @@ pub(crate) fn unreachable(err: &Error) -> bool {
 
 fn signed_out(server: &str) -> String {
     format!(
-        "{server} no longer takes the sign-in saved on this computer. Sign in again, or paste a new token, in Settings, Backup."
+        "{server} no longer takes the sign-in saved on this computer. Sign in again, or paste a new token, in Settings, Backup and sync."
     )
 }
 
 fn not_found(server: &str) -> String {
     format!(
-        "{server} shows no such repository to this sign-in. It may have been renamed or deleted, or the token may not cover it. Choose it again, or sign in again, in Settings, Backup."
+        "{server} shows no such repository to this sign-in. It may have been renamed or deleted, or the token may not cover it. Choose it again, or sign in again, in Settings, Backup and sync."
     )
 }
 
@@ -91,7 +91,7 @@ fn from_server(err: &git2::Error, server: &str) -> String {
     }
     if text.contains(NO_TOKEN) || has(&["failed to acquire username/password"]) {
         return format!(
-            "Nobody is signed in to {server} on this computer. Sign in, or paste a token, in Settings, Backup."
+            "Nobody is signed in to {server} on this computer. Sign in, or paste a token, in Settings, Backup and sync."
         );
     }
     if ssh && has(&["hostkey", "host key"]) {
@@ -123,7 +123,7 @@ fn from_server(err: &git2::Error, server: &str) -> String {
     }
     if err.code() == ErrorCode::Auth || has(&["authentication"]) {
         return format!(
-            "{server} did not take the sign-in that git has for it on this computer. Sign in, or paste a token, in Settings, Backup."
+            "{server} did not take the sign-in that git has for it on this computer. Sign in, or paste a token, in Settings, Backup and sync."
         );
     }
     if has(&[
@@ -152,14 +152,14 @@ fn from_status(status: u16, server: &str) -> String {
     match status {
         401 => signed_out(server),
         403 => format!(
-            "{server} did not let this sign-in use the repository. A token needs access to it, with Contents set to read and write. Sign in again, or paste a new token, in Settings, Backup."
+            "{server} did not let this sign-in use the repository. A token needs access to it, with Contents set to read and write. Sign in again, or paste a new token, in Settings, Backup and sync."
         ),
         404 | 410 => not_found(server),
         407 => format!(
             "The network's proxy wants a sign-in before {server} can be reached. Ask whoever runs this network, or try another one."
         ),
         413 => format!(
-            "{server} does not take this much at once. Ask whoever runs it to allow more, or keep backup files in a folder instead, in Settings, Backup."
+            "{server} does not take this much at once. Ask whoever runs it to allow more, or keep backup files in a folder instead, in Settings, Backup and sync."
         ),
         429 => format!("{server} asks KastenFlow to slow down. Try again in a few minutes."),
         500.. => {
@@ -180,14 +180,14 @@ fn from_folder(err: &git2::Error, folder: &str) -> String {
     }
     if has(&["permission denied", "read-only", "access is denied"]) {
         return format!(
-            "KastenFlow may not write to the backup at {folder}. Allow it for that folder, or choose another place in Settings, Backup."
+            "KastenFlow may not write to the backup at {folder}. Allow it for that folder, or choose another place in Settings, Backup and sync."
         );
     }
     if err.code() == ErrorCode::NotFound
         || has(&["could not find repository", "failed to resolve path"])
     {
         return format!(
-            "There is no backup at {folder} now. If it is on a disk of its own, connect the disk and try again, or choose another place in Settings, Backup."
+            "There is no backup at {folder} now. If it is on a disk of its own, connect the disk and try again, or choose another place in Settings, Backup and sync."
         );
     }
     format!("The backup at {folder} could not be used. Git said: {text}")
@@ -232,12 +232,12 @@ pub(super) fn refused(why: &str, told: &str, url: &str) -> Error {
     }
     if let Some((file, size)) = too_large(told) {
         return Error::Backup(format!(
-            "{file} is {size}, and {server} takes no file over 100 MB. It is in this vault's history already, so this history cannot go there: use another Git host, or keep backup files in a folder, in Settings, Backup."
+            "{file} is {size}, and {server} takes no file over 100 MB. It is in this vault's history already, so this history cannot go there: use another Git host, or keep backup files in a folder, in Settings, Backup and sync."
         ));
     }
     if all.contains("maximum allowed size") || all.contains("maximum pack size") {
         return Error::Backup(format!(
-            "This is more than {server} takes in one push. Keep backup files in a folder instead, in Settings, Backup."
+            "This is more than {server} takes in one push. Keep backup files in a folder instead, in Settings, Backup and sync."
         ));
     }
     if ["protected branch", "rule violations", "GH006", "GH013"]

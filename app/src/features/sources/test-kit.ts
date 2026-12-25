@@ -18,7 +18,7 @@ export const PDF_BYTES = new TextEncoder().encode("%PDF-1.7\n%%EOF\n");
 export async function sampleVault(seed: Record<string, string> = {}): Promise<MemoryVault> {
   const vault = new MemoryVault({ "sources/zettelkasten-primer.highlights.json": SIDECAR, ...seed });
   vault.addSampleSource(PRIMER, async () => PDF_BYTES);
-  useSources.setState({ list: null, highlights: {} });
+  useSources.setState({ list: null, highlights: {}, problems: {}, pages: null });
   useWorkspace.setState({ toasts: [], stack: [], stackOpen: false });
   await useWorkspace.getState().connect({ client: vault });
   return vault;

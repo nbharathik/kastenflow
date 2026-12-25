@@ -43,8 +43,19 @@ export interface KeptFile {
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** `text` with every path of a kept file, and the bare name of a kept board, deck or diagram in a link, leading to its copy. */
+/** Code and web addresses, which may only look like a path of the vault. */
+const STAYS = /(^(?:```|~~~)[\s\S]*?(?:^(?:```|~~~)|$(?![\s\S]))|`[^`\n]+`|https?:\/\/[^\s)\]>"']+)/m;
+
+/** `text` with every path of a kept file, and the bare name of a kept board, deck or diagram in a link, leading to its copy; not in code or a web address. */
 export function followKept(text: string, kept: readonly KeptFile[]): string {
+  // Every second piece is one that stays.
+  return text
+    .split(STAYS)
+    .map((piece, i) => (i % 2 === 1 ? piece : follow(piece, kept)))
+    .join("");
+}
+
+function follow(text: string, kept: readonly KeptFile[]): string {
   let out = text;
   // A page or a slide may show a diagram by its picture, which goes along.
   const all = kept.flatMap((k) => (k.path.endsWith(".drawio") ? [{ path: `${k.path}.svg`, rel: `${k.rel}.svg` }, k] : [k]));
@@ -64,6 +75,7 @@ export function followKept(text: string, kept: readonly KeptFile[]): string {
 }
 
 const WORDS = new Set(["text", "t", "title", "label", "notes"]);
+const CODE = new Set(["code", "script", "html", "css"]);
 
 /** `{{project}}` for the project's name in what a person reads, never in a path, an id or a setting. */
 function untitled(value: unknown, project: string): unknown {
@@ -72,9 +84,17 @@ function untitled(value: unknown, project: string): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, typeof v === "string" ? (WORDS.has(key) ? v.split(project).join("{{project}}") : v) : untitled(v, project)]));
 }
 
+/** The strings of a board or a deck with their links followed; the code in it stays. */
+function followed(value: unknown, kept: readonly KeptFile[], key = ""): unknown {
+  if (typeof value === "string") return CODE.has(key) ? value : followKept(value, kept);
+  if (Array.isArray(value)) return value.map((v) => followed(v, kept, key));
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, followed(v, kept, k)]));
+}
+
 /** A board's or a deck's text as a setup holds it; `nth` tells one deck's id from another's. */
 export function heldJson(text: string, path: string, nth: number, project: string, kept: readonly KeptFile[]): string {
-  const doc: unknown = JSON.parse(followKept(text, kept));
+  const doc: unknown = followed(JSON.parse(text), kept);
   const out = ([...project].length >= 3 ? untitled(doc, project) : doc) as Record<string, unknown>;
   if (path.endsWith(".deck") && typeof out.id === "string") out.id = `d-{{id8:k${nth}}}`;
   return `${JSON.stringify(out, null, 2)}\n`;

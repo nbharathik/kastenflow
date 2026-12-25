@@ -616,6 +616,60 @@ fn the_tool_lists_draft_and_storyboard() {
     assert!(tool.description.contains("draft: true"));
 }
 
+#[test]
+fn each_section_is_shown_as_what_it_is() {
+    let (v, k, s) = open();
+    let note = "---
+title: Lanes
+---
+## How a lane is made
+
+1. Count the riders
+2. Draw the lane
+3. Paint it
+
+## Less is more
+
+> Less is more. \u{2014} Mies
+
+## What it costs
+
+Most of it is kerbs.
+
+| Part | Cost |
+|---|---|
+| Kerbs | 400 |
+| Paint | 90 |
+
+## The wheel
+
+The wheel.
+";
+    fs::write(v.0.join("library/lanes.md"), note).unwrap();
+    let k2 = Kasten::open(&v.0).unwrap();
+    drop(k);
+    let made = call(&k2, &s, "deck_from_note", json!({"note": "Lanes"})).unwrap();
+    let done = &made["result"];
+    let deck = deck_at(&v, done["deck"].as_str().unwrap());
+    let layouts: Vec<&str> = deck.slides.iter().map(|s| s.layout.as_str()).collect();
+    assert_eq!(
+        layouts,
+        ["title", "title-only", "quote", "table", "section"]
+    );
+    let table = deck.slides[3]
+        .elements
+        .iter()
+        .find_map(|e| match e {
+            Element::Table(t) => Some(t),
+            _ => None,
+        })
+        .expect("a table");
+    assert_eq!(table.rows.len(), 3);
+    assert_eq!(table.rows[1].cells[0].text.plain_text(), "Kerbs");
+    assert_eq!(deck.slides[3].notes, "Most of it is kerbs.");
+    assert_eq!(done["lint"]["errors"], json!(0), "{}", done["lint"]);
+}
+
 // ---- several notes
 
 /// The commits of the vault, to see that nothing was written.

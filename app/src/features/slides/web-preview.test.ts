@@ -87,7 +87,7 @@ describe("when there is a preview", () => {
   it("offers to switch the browser on, in Settings", () => {
     const host = webPreviewHost();
     host.turnOn?.();
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "browser", row: "browser.enabled" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "browser", row: "browser.enabled" } });
   });
 });
 

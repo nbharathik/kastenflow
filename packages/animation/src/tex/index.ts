@@ -25,6 +25,7 @@ import size3 from "katex/dist/fonts/KaTeX_Size3-Regular.ttf?url";
 import size4 from "katex/dist/fonts/KaTeX_Size4-Regular.ttf?url";
 import mono from "katex/dist/fonts/KaTeX_Typewriter-Regular.ttf?url";
 
+import { hasMathMacros, mathMacros } from "../maths";
 import { type Font, readFont } from "./ttf";
 
 /** A formula as outlines, in thousandths of an em, from its top left corner. */
@@ -96,11 +97,16 @@ async function drawFormula(tex: string): Promise<Formula | null> {
   holder.style.width = "0";
   holder.style.height = "0";
   holder.appendChild(inner);
-  try {
-    katex.render(tex, inner, { displayMode: true, throwOnError: true, output: "html", strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 });
-  } catch {
-    return null;
-  }
+  const draw = (macros: Record<string, string>): boolean => {
+    try {
+      katex.render(tex, inner, { displayMode: true, throwOnError: true, output: "html", strict: "ignore", trust: false, maxSize: 50, maxExpand: 500, macros });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // A formula that defines for itself what the person's commands define too is drawn without them.
+  if (!draw(mathMacros()) && !(hasMathMacros() && draw({}))) return null;
   // KaTeX sets its own size (1.21 em) and a margin round a formula that stands alone: here an em is an em.
   for (const node of inner.querySelectorAll<HTMLElement>(".katex, .katex-display")) node.style.cssText += ";font-size:1em;margin:0;text-align:left";
   document.body.appendChild(holder);

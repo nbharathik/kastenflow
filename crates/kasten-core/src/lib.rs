@@ -112,6 +112,7 @@ pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
+pub use engine::SourceRenamed;
 pub use engine::TakenIn;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
@@ -131,6 +132,7 @@ pub use engine::{Digest, DigestSession};
 pub use engine::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
 };
+pub use engine::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,
@@ -143,8 +145,11 @@ pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
+pub use engine::{PaperFile, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
+pub use engine::{SourceChapter, SourceNotes};
+pub use engine::{Voice, VoiceTake};
 pub use error::{Error, Result};
 pub use history::{HistorySource, LeftOut, Packed};
 pub use id::ulid_at;
