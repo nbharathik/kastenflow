@@ -1,20 +1,10 @@
 // The palette's commands for making and changing smart pages. Their code is
 // loaded when one is used, so nothing here costs anything at start-up.
 
-import type { NoteMeta } from "../../../lib/vault/types";
 import { smartAvailable } from "../availability";
 import { showSmartSide, toggleSmartPage } from "../../pages/present/actions";
-import { pageFor } from "../../workspace/page/open-page";
-import { usePageLayouts } from "../../workspace/page/page-layout";
-import { openNote } from "../../workspace/overlays/page-commands";
+import { openNote, smartNote } from "../../workspace/overlays/page-commands";
 import type { Command } from "../../workspace/overlays/commands";
-
-/** Whether the page open in the focused pane is a smart page. */
-function smartNote(): NoteMeta | undefined {
-  const note = openNote();
-  const session = note ? pageFor(note.path) : undefined;
-  return note && session && usePageLayouts.getState().of.get(session)?.layout === "smart" ? note : undefined;
-}
 
 const flows = () => import("./flows");
 const picker = () => import("./starter-picker");

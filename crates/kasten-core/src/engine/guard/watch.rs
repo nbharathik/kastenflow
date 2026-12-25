@@ -86,9 +86,16 @@ impl Kasten {
     /// With several, none of them is blamed: the commit names them all. What
     /// is typed in a plain shell is the person's own, and only noted.
     pub(in crate::engine) fn who_outside(&self) -> OutsideBy {
-        let here = self.guards_here();
+        // One that works in a copy can still reach the vault by its whole path.
+        let here: Vec<GuardSession> = self
+            .all_guards()
+            .into_iter()
+            .filter(GuardSession::live)
+            .collect();
         let agents: Vec<&GuardSession> = here.iter().filter(|s| s.is_agent()).collect();
-        if let [one] = agents.as_slice() {
+        if let [one] = agents.as_slice()
+            && one.copy.is_none()
+        {
             return OutsideBy {
                 actor: one.as_session().actor(),
                 op: OUTSIDE,
@@ -139,7 +146,7 @@ impl Kasten {
             let outside = commit.op.as_deref() == Some(OUTSIDE)
                 || commit.summary.starts_with("external:")
                 || by_git.contains(&commit.id);
-            if outside && !commit.merge {
+            if outside && (!commit.merge || by_git.contains(&commit.id)) {
                 self.put_back_one(
                     history,
                     &commit.id,

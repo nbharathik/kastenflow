@@ -36,6 +36,18 @@ describe("[[ links", () => {
     expect(editor.save()).toBe("See [[Photo organiser roadmap]]\n");
   });
 
+  it.each([
+    [" so far", "See [[Photo organiser roadmap]] so far\n"],
+    [", so far", "See [[Photo organiser roadmap]], so far\n"],
+    ["so far", "See [[Photo organiser roadmap]] so far\n"],
+  ])("go on with one space, whether it is typed or not: %j", (typed, saved) => {
+    editor.open("See\n").caret("See", true);
+    editor.type(" [[road");
+    editor.press("Enter");
+    editor.type(typed);
+    expect(editor.save()).toBe(saved);
+  });
+
   it("find a page with one letter wrong", () => {
     editor.open("x\n").caret("x", true);
     editor.type(" [[orgniser");

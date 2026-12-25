@@ -91,6 +91,11 @@ describe("links", () => {
 });
 
 describe("blocks Markdown has no words for", () => {
+  it("keeps every word of a callout's long first line", () => {
+    const block = first(`> [!note] ${"word ".repeat(600)}[[Plan]] **end**`);
+    expect(block.type === "callout" && plainText(block.title)).toBe(`${"word ".repeat(600)}Plan end`);
+  });
+
   it("reads callouts, with and without a title, folded or not", () => {
     const blocks = page(body("10-callouts.md")).blocks;
     expect(blocks.map((b) => (b.type === "callout" ? [b.callout.label, plainText(b.title), b.fold] : b.type))).toEqual([

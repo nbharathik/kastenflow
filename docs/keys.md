@@ -77,7 +77,7 @@ This list is made from the app's own.
 | `G then W` | Go to Whiteboards |
 | `G then S` | Go to Slides |
 | `G then L` | Go to All notes |
-| `G then D` | Go to Tag Database |
+| `G then D` | Go to Tags |
 | `G then G` | Open graph |
 | `G then R` | Go to References |
 | `G then K` | Go to Collections |
@@ -91,6 +91,9 @@ This list is made from the app's own.
 | --- | --- |
 | `Ctrl+O` | Import a PDF… |
 | `Ctrl+Alt+P` | Fold or unfold this page's properties |
+| `Ctrl+Alt+M` | Comment on this |
+| `F8` | Next comment |
+| `Shift+F8` | Previous comment |
 
 ### Agents
 
@@ -136,6 +139,7 @@ This list is made from the app's own.
 | `Esc, then Shift+↑ / ↓` | Select several blocks |
 | `Ctrl+Alt+T` | Group blocks into a toggle |
 | `Ctrl+Shift+M` | In a talk: say the block, or show it |
+| `Ctrl+Alt+K` | Copy link to the block |
 | `Alt+Shift+← / →` | Put the block into the column on the left / right, or beside the block above |
 | `Ctrl+/` | Turn into, colour, delete |
 

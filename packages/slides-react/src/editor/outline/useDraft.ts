@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { EditorSession } from "../session/session.ts";
+import { TypingRest } from "../typing-rest.ts";
 
 /** How long after the last key what was typed is written to the deck. */
 export const WRITE_DELAY = 500;
@@ -16,7 +17,8 @@ export interface Draft {
 
 /**
  * Words typed into a field are the field's own until they are written: after
- * a pause in typing, when the focus leaves, and when the field goes away.
+ * a pause in typing, now and then while somebody types on, when the focus
+ * leaves, and when the field goes away.
  *
  * Until the first key the field shows what the deck holds, so a change made
  * elsewhere appears in it. After typing it keeps showing what was typed until
@@ -35,6 +37,7 @@ export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, sto
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const [rest] = useState(() => new TypingRest());
   const echo = useRef(false);
   const seen = useRef(stored);
   const latest = useRef({ write, read });
@@ -45,6 +48,7 @@ export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, sto
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    rest.over();
     const text = pending.current;
     if (text === null) return;
     pending.current = null;
@@ -52,7 +56,7 @@ export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, sto
     latest.current.write(text);
     // When the deck now says something else, it will show that back to the field: not a change from elsewhere.
     echo.current = latest.current.read() !== before;
-  }, []);
+  }, [rest]);
 
   // The field going away, such as the outline giving way to the slide, still writes.
   useLayoutEffect(() => flush, [flush]);
@@ -71,7 +75,7 @@ export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, sto
       pending.current = text;
       setDraft(text);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, WRITE_DELAY);
+      timer.current = window.setTimeout(flush, rest.wait(WRITE_DELAY));
     },
     onBlur() {
       flush();

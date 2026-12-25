@@ -363,6 +363,7 @@ impl Kasten {
             self.comment_problems(),
             self.collection_problems(),
             self.kasten_link_problems(),
+            self.block_link_problems(),
             self.bibliography_problems(),
         ] {
             report.problems.extend(found?);

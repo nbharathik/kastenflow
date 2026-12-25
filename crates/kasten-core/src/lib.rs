@@ -117,6 +117,7 @@ pub use engine::DiagramPicture;
 pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
+pub use engine::NamedBlock;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
@@ -149,6 +150,7 @@ pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,
 };
+pub use engine::{KeptAsset, TrashedAssets};
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,
@@ -156,6 +158,7 @@ pub use engine::{
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+pub use engine::{Merged, MoveTo, MoveWhat, MovedBlocks};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};

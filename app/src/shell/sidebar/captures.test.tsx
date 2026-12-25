@@ -72,13 +72,13 @@ describe("no Captures entry in the sidebar", () => {
     useWorkspace.setState({ notes: [note("inbox/clip.md", ["capture"])] });
     render(<Sidebar />);
     fireEvent.click(screen.getByRole("button", { name: "All views" }));
-    expect(screen.getByRole("button", { name: "Pin Tag Database to the sidebar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pin Tags to the sidebar" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pin Captures to the sidebar" })).toBeNull();
   });
 
   it("keeps the Tag Database in sight while the Captures database is open, so it has a place to land", () => {
     render(<Sidebar />);
     act(() => useWorkspace.getState().go(capturesPlace));
-    expect(names()).toContain("Tag Database");
+    expect(names()).toContain("Tags");
   });
 });

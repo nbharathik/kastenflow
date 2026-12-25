@@ -5,7 +5,8 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
-import { mapPage } from "../../../shell/page-menu";
+import type { NoteMeta } from "../../../lib/vault/types";
+import { mapPage, mergePage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { canReadAloud } from "../../aloud/local-voices";
 import { readAloud } from "../../aloud/registry";
@@ -20,6 +21,7 @@ import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
+import { commentHere, goToComment } from "../../pages/comments/comment-registry";
 import { openComments } from "../../panel/panel-store";
 import { linkHere } from "../../pages/editor/blocks/link-here";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
@@ -27,7 +29,9 @@ import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
 import { smartSideOf } from "../../smart/use-smart-side";
 import { linkFor } from "../links";
+import { pageFor } from "../page/open-page";
 import { copyAsMarkdown, showInFolder } from "../page/page-file";
+import { usePageLayouts } from "../page/page-layout";
 import { setLocked } from "../page/page-lock";
 import { foldEveryPage, foldProperties } from "../page/properties-fold";
 import { usePrefs } from "../prefs";
@@ -51,6 +55,13 @@ const PROJECT_SMART = [
 export { openNote };
 
 export const SMART_OFF = "Smart pages are off here. Settings → Plugins turns them on";
+
+/** The page open in the focused pane when it is a smart page. */
+export function smartNote(): NoteMeta | undefined {
+  const note = openNote();
+  const session = note ? pageFor(note.path) : undefined;
+  return note && session && usePageLayouts.getState().of.get(session)?.layout === "smart" ? note : undefined;
+}
 
 /** Puts the caret in the focused page's title, selected, to type a new one. */
 function renameOpenPage(): void {
@@ -210,8 +221,8 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: switch between the smart view and the notes",
     words: "smart page notes markdown view flip",
     needs: "page",
-    when: () => smartAvailable(openNote()?.project),
-    why: SMART_OFF,
+    when: () => smartNote() !== undefined && smartAvailable(openNote()?.project),
+    why: "Only a smart page has this",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, smartSideOf(pageKeyOf(note)) === "notes" ? "smart" : "notes");
@@ -222,8 +233,8 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: history of its code",
     words: "smart page versions restore earlier code diff changes",
     needs: "page",
-    when: () => smartAvailable(openNote()?.project),
-    why: SMART_OFF,
+    when: () => smartNote() !== undefined && smartAvailable(openNote()?.project),
+    why: "Only a smart page has this",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, "history");
@@ -273,6 +284,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note && movable(note)) void saveAsTemplate(note.path, titleOf(note)).then((name) => name && useShell.getState().openGallery({ select: name }));
+    },
+  },
+  {
+    id: "merge-page",
+    label: "Merge this page into…",
+    words: "join combine append put together another page",
+    needs: "movable",
+    run: () => {
+      const note = openNote();
+      if (note) void mergePage(note);
     },
   },
   {
@@ -418,6 +439,9 @@ export const PAGE_COMMANDS: Command[] = [
       if (openNote()) outOfFocusMode(openComments);
     },
   },
+  { id: "comment-here", label: "Comment on this", words: "comment selected words note remark annotate", needs: "page", run: commentHere },
+  { id: "next-comment", label: "Next comment", words: "comment go jump after open", needs: "page", run: () => goToComment(1) },
+  { id: "prev-comment", label: "Previous comment", words: "comment go jump before open", needs: "page", run: () => goToComment(-1) },
   {
     id: "highlight-selection",
     label: "Highlight the selected words",

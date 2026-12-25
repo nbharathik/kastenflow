@@ -261,6 +261,16 @@
   color: var(--ks-muted);
   font-size: 12px;
 }
+.ks-gal-unused {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ks-gal-all {
+  flex: none;
+  padding: 0 12px 8px;
+}
 .ks-gal-used ul {
   display: flex;
   flex-direction: column;

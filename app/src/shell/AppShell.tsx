@@ -11,6 +11,7 @@ import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
 import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
+import { usePageChoice } from "../features/workspace/overlays/page-choice";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
@@ -109,9 +110,9 @@ const AllowGenerator = laterPart(() => import("../features/slides/generator/Allo
 const ResearchOverlays = laterPart(() => import("../features/references/ResearchOverlays").then((m) => m.default), WHEN_ASKED);
 // "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
 const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then((m) => m.default), WHEN_ASKED);
-// "Export a project" (a bundle in a folder) loads when it is asked for.
+// The export window (a page or a project as a PDF, a Word file, a web page, Markdown, a bundle) loads when it is asked for.
+const ExportWindow = laterPart(() => import("../features/export/window/ExportWindow").then((m) => m.default), WHEN_ASKED);
 const ProjectBackDialog = laterPart(() => import("../features/projects/back/ProjectBackDialog").then((m) => m.default), WHEN_ASKED);
-const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
 // "Tidy this project" and the look at an agent's plan, with its two trees.
@@ -144,6 +145,7 @@ const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").the
 const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
 const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
 const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
+const PageChooser = laterPart(() => import("../features/workspace/overlays/PageChooser").then((m) => m.default), WHEN_ASKED);
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 /** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
  * editor, so the first page opens at once instead of waiting for the editor's code. */
@@ -178,6 +180,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
+  const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
@@ -345,6 +348,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         <ShortcutsHelp />
       )}
       {moving && <MovePicker path={moving} />}
+      {choosingPage && (
+        <PageChooser />
+      )}
       {gallery && (
         <TemplateGallery />
       )}
@@ -374,7 +380,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         <MathsDialog />
       )}
       {exporting && (
-        <ExportProject />
+        <ExportWindow />
       )}
       {takingBack && (
         <ProjectBackDialog />

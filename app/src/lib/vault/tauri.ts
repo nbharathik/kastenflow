@@ -8,7 +8,7 @@ import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
-import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import type { AddedAsset, AssetInfo, AssetUsage, TableFile, TrashedAssets } from "./asset-types";
 import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
@@ -22,6 +22,7 @@ import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriMoves } from "./moves-tauri";
 import { tauriPlans } from "./plans-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
@@ -198,6 +199,8 @@ export function tauriVault(label: string): VaultClient {
     },
     assetUsage: (path) => invoke<AssetUsage>("asset_usage", { path }),
     assetsUsage: () => invoke<Record<string, AssetUsage>>("assets_usage"),
+    trashAssets: (paths) => invoke<TrashedAssets>("trash_assets", { paths }),
+    restoreAssets: (trashed) => invoke<string[]>("restore_assets", { trashed }),
     importSource: (name, bytes) => invoke<string>("import_source", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
     readSource: async (path) => new Uint8Array(await invoke<ArrayBuffer>("read_source", { path })),
     sources: () => invoke<SourceInfo[]>("list_sources"),
@@ -218,6 +221,7 @@ export function tauriVault(label: string): VaultClient {
     updateProps: (path, props) => invoke<NoteFile>("update_props", { path, props }),
     setTags: (path, add, remove) => invoke<NoteFile>("set_tags", { path, add, remove }),
     replaceSection: (path, heading, markdown) => invoke<NoteFile>("replace_section", { path, heading, markdown }),
+    nameBlock: (path, base, line) => invoke<{ name: string; note: NoteFile }>("name_block", { path, base, line }),
     append: (path, markdown, heading) => invoke<NoteFile>("append_note", { path, markdown, heading: heading ?? null }),
     boards: () => invoke<BoardInfo[]>("list_boards"),
     board: (path) => invoke<BoardView>("read_board", { path }),
@@ -302,6 +306,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriPlans,
     ...tauriTagChanges,
     ...tauriJournals,
+    ...tauriMoves,
     ...tauriRevisions,
     watch: watchVault,
   };

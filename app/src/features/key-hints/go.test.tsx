@@ -70,7 +70,7 @@ describe("G, then a letter", () => {
     act(() => vi.advanceTimersByTime(CARD_AFTER_MS - 1));
     expect(card()).toBeNull();
     await act(async () => vi.advanceTimersByTime(1));
-    expect(card()?.textContent).toContain("Tag Database");
+    expect(card()?.textContent).toContain("Tags");
     expect(document.activeElement).toBe(document.body);
     press("h");
     expect(card()).toBeNull();

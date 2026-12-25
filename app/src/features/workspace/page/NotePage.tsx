@@ -18,6 +18,7 @@ import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
+import { PageComments } from "../../pages/comments/PageComments";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
 import { PageHeader } from "../../pages/page/PageHeader";
@@ -31,6 +32,7 @@ import { useTags } from "../../tags/store";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
 import { titleOf } from "../names";
+import { useVaultLanguage } from "../language/vault-language";
 import { usePrefs, type PageFont } from "../prefs";
 import { useWorkspace } from "../store";
 import { usePaneId, useTabId } from "../pane-context";
@@ -185,6 +187,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const opened = useMemo(() => readLayout(loaded.prefix), [loaded.prefix]);
   const own = usePageLayouts((s) => s.of.get(session)) ?? opened;
   const layout = shownLayout(own, defaults);
+  // What the page is written in, for the spelling and the voice that reads it.
+  const vaultLanguage = useVaultLanguage();
+  const language = own.language ?? vaultLanguage ?? undefined;
   useEffect(() => {
     takeLayout(session, opened);
   }, [session, opened]);
@@ -282,7 +287,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   }
 
   return (
-    <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style} lang={own.language}>
+    <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style} lang={language}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
         {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
@@ -344,6 +349,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
+        {!compact && !session.path.startsWith("templates/") && <PageComments client={client} path={session.path} pageKey={pageKey} editor={editor} ready={editorReady} />}
         {suggested && (
           <SuggestionBar path={session.path} editor={editor} ready={editorReady} typed={typed} />
         )}

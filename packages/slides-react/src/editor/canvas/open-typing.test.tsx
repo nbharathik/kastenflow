@@ -13,7 +13,7 @@ import { table, textBox } from "../factory.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { addTextBoxNow } from "../quick-add/add.ts";
 import { memoryJournal } from "../recovery/journal.ts";
-import { JOURNAL_DELAY, detect, follow, recover } from "../recovery/recovery.ts";
+import { JOURNAL_DELAY, detect, follow, keyOf, recover } from "../recovery/recovery.ts";
 import { findElement } from "../session/scope.ts";
 import { EditorSession } from "../session/session.ts";
 import { WRITE_DELAY } from "../text-ui/open-words.ts";
@@ -164,6 +164,25 @@ describe("words typed in a box that stays open", () => {
     expect(words()).toBe("One");
     act(() => session.redo());
     expect(words()).toBe("One two three four five");
+  });
+
+  it("are in the deck and in the journal while somebody types on without a pause, still as one step", async () => {
+    const { session, editor, type, words } = await openBox();
+    const journal = memoryJournal();
+    const stop = follow(session, journal);
+    const steps = session.stepLog.length;
+    for (let i = 0; i < 50; i++) {
+      type("a");
+      wait(100);
+    }
+    // Five seconds on: all but the last moments are in both, and nothing moved under the caret.
+    expect(words().length).toBeGreaterThan("One".length + 25);
+    expect((await journal.read(keyOf(session)))?.text).toContain("a".repeat(25));
+    expect(document.activeElement).toBe(editor().dom);
+    act(() => session.stopEditing());
+    expect(words()).toBe(`One${"a".repeat(50)}`);
+    expect(session.stepLog.length).toBe(steps + 1);
+    stop();
   });
 
   it("are left alone while an input method is in the middle of a word", async () => {

@@ -100,10 +100,10 @@ describe("the capture field", () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it("keeps it and opens it with Ctrl+Shift+Enter", async () => {
+  it("keeps it and opens it with Ctrl+Enter", async () => {
     const box = setup();
     type(box, "Plan the week");
-    await act(async () => void fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, shiftKey: true }));
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter", ctrlKey: true }));
     await waitFor(() => expect(useWorkspace.getState().place).toEqual({ view: "page", path: "inbox/plan-the-week.md" }));
   });
 
@@ -174,10 +174,10 @@ describe("finding and asking", () => {
     expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
   });
 
-  it("asks the assistant with Ctrl+Enter, and keeps nothing", async () => {
+  it("asks the assistant with Ctrl+Shift+Enter, and keeps nothing", async () => {
     const box = setup();
     type(box, "What did I plan for May?");
-    await act(async () => void fireEvent.keyDown(box, { key: "Enter", ctrlKey: true }));
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter", ctrlKey: true, shiftKey: true }));
     expect(box.value).toBe("");
     await waitFor(() => expect(askAssistant).toHaveBeenCalledWith("What did I plan for May?"));
     expect(capture).not.toHaveBeenCalled();
