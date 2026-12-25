@@ -12,6 +12,7 @@ import type { TagViewKind } from "../../../../lib/vault/types";
 import { linksOf, retarget } from "../links";
 import { databaseLabel, databaseSections } from "./database-menu";
 import { markSpot, takeSpot } from "./embed-spot";
+import { withLinkSpace } from "./link-space";
 import { whenLeft, withoutMark } from "./own-mark";
 import { boardSections, headingSections, sections, type Trigger } from "./mention-sections";
 import { composing } from "../ui/ime";
@@ -166,7 +167,7 @@ class MentionMenuView {
     if (whole) {
       const below = tr.mapping.map($from.after());
       tr.insert(below, state.schema.nodes.paragraph!.create()).setSelection(TextSelection.create(tr.doc, below + 1));
-    } else tr.insertText(`${after} `);
+    } else withLinkSpace(tr.insertText(`${after} `));
     this.view.dispatch(tr.scrollIntoView());
     this.view.focus();
   }

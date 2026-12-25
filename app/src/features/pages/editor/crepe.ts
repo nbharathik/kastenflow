@@ -66,6 +66,7 @@ import { notionKeymap } from "./menus/keymap";
 import { embedSpots } from "./menus/embed-spot";
 import { setBlockAsker } from "./menus/block-ask";
 import { setLocationCopier } from "./menus/location-link";
+import { linkSpace } from "./menus/link-space";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
@@ -273,7 +274,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
-    .use([keepFocus, typeAfterPicked])
+    .use([keepFocus, linkSpace, typeAfterPicked])
     .use(clipboardPlugin)
     .use(carryBlocks)
     .use(fileLinks)

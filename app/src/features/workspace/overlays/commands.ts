@@ -290,6 +290,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Alt+F10 (text selected)", "Go to the text's buttons"],
       ["Ctrl+Shift+H", "Highlight with the last colour"],
       ["[[ or @", "Link a page or a day"],
+      ["Alt+Enter", "Open the link at the cursor"],
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
