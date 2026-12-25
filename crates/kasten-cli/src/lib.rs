@@ -170,7 +170,7 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
     }
     let agent = match agent::calling(&args) {
         Ok(agent) => agent,
-        Err(why) => return finished(Err(why)),
+        Err(why) => return finished(Err(why), json),
     };
     if let Some(outcome) = agent
         .as_deref()

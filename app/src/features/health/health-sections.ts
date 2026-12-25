@@ -304,7 +304,7 @@ function linked({ diagrams }: HealthInput): Section {
 function meaning({ health }: HealthInput): Section {
   const m = health.meaning;
   if (!m || !m.provider) return { id: "meaning", title: "Search by meaning", level: "info", summary: "Search by meaning is off. Searching still finds the words you type.", issues: [] };
-  const covered = `${m.done} of ${m.total} notes have a vector${m.running ? " (running)" : ""}.`;
+  const covered = `${m.done} of ${m.total} notes are prepared${m.running ? " (running)" : ""}.`;
   return { id: "meaning", title: "Search by meaning", level: m.done < m.total ? "info" : "ok", summary: covered, issues: [] };
 }
 

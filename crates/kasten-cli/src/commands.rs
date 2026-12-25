@@ -198,9 +198,9 @@ pub fn verify(args: &Args) -> Outcome {
             n => format!(", {n} decks"),
         };
         say!(
-            "Checked {} notes, {} boards{decks} and {} git objects.",
-            report.notes,
-            report.boards,
+            "Checked {}, {}{decks} and {} git objects.",
+            counted(report.notes, "note"),
+            counted(report.boards, "board"),
             report.git_objects
         );
         for p in &report.problems {
@@ -350,6 +350,10 @@ pub fn reindex(args: &Args) -> Outcome {
         say!("Indexed {count} notes in {ms} ms.");
     }
     Ok(0)
+}
+
+fn counted(n: usize, what: &str) -> String {
+    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
 /// `kasten dev-generate DIR [--notes N] [--boards N]`: the big vault for

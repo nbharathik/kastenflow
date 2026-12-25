@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use super::{Kasten, QUIET_MS};
+use super::Kasten;
 use crate::error::Result;
 use crate::history::{Actor, History};
 

@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
+use super::Kasten;
 use super::backup_file::{DAY, IDLE};
-use super::{Kasten, QUIET_MS};
 
 /// How often the clock looks after the history while an agent works.
 const GUARD_LOOK_MS: u64 = 5_000;
