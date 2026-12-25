@@ -7,6 +7,7 @@ import { dayOf } from "../core/dates";
 import { useApp, useSession } from "./context";
 import { Button, Go, Icon, Row, Segmented, Unsent } from "./parts";
 import { Screen, StatusLine } from "./Screen";
+import { SharedWithYou } from "./SharedWithYou";
 
 /** Captures made since the page was opened that are still worth a look. */
 const RECENT = 6;
@@ -23,7 +24,7 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
     setDraft(next);
     prefs.setDraft(next);
   };
-  // Another app may share something while the page is open.
+  // Something shared by another app, or taken back from what waits, is put in from elsewhere.
   useEffect(() => prefs.subscribe(() => setDraft(prefs.getDraft())), [prefs]);
   useEffect(() => {
     if (shown) field.current?.focus({ preventScroll: true });
@@ -76,6 +77,7 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
         </Go>
       }
     >
+      <SharedWithYou />
       <form
         onSubmit={(event) => {
           event.preventDefault();
