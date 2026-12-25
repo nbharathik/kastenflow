@@ -139,8 +139,9 @@
   gap: 6px;
   font-size: var(--text-13);
 
-  &[hidden] {
-    display: none;
+  /* It takes the keys when it comes; Tab goes on to Cancel. */
+  &:focus {
+    outline: none;
   }
 }
 
@@ -192,6 +193,7 @@
   gap: 14px;
   padding-top: var(--space-6);
   border-top: 1px solid var(--color-line);
+  scroll-margin-top: 12px;
 
   /* It takes the keys when it comes; there is nothing to press on the card itself. */
   &:focus {

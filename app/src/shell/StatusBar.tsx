@@ -1,5 +1,6 @@
 import { BackupStatusButton } from "../features/backup/StatusButton";
 import { ActivityStatus } from "../features/health/ActivityStatus";
+import { ImportStatus } from "../features/import/ImportStatus";
 import { type Tone } from "../features/workspace/status";
 import { NoticesButton } from "../features/workspace/overlays/NoticeList";
 import { useWorkspace } from "../features/workspace/store";
@@ -15,7 +16,8 @@ export const DOT: Record<Tone, string> = {
 
 /** Where the notes live, how many there are, one indicator for how things
  * stand (saved, saving, indexing, outside changes, proposals, stale or
- * failed, with the backup beside "Saved") and a newer Kasten when one is
+ * failed, with the backup beside "Saved"), an import that goes on while
+ * another view is open, and a newer Kasten when one is
  * out: quiet, in the faint text, until something needs a look. The versions
  * are in Settings → About. */
 export function StatusBar() {
@@ -29,6 +31,7 @@ export function StatusBar() {
       </span>
       <span aria-hidden="true" className="ml-auto" />
       {client && <span className="shrink-0">{count} {count === 1 ? "note" : "notes"}</span>}
+      <ImportStatus />
       <ActivityStatus />
       <BackupStatusButton />
       <UpdatePill />
