@@ -47,8 +47,9 @@ history. Type, and let the shortcuts do the formatting.
 
 ## Bring what you have
 
-- **Import** (the sidebar's bottom bar) brings in an Obsidian vault, a Notion
-  export or a Heptabase backup, as one step you can undo.
+- **Import** (in **All views**, at the foot of the sidebar) brings in notes from
+  Obsidian, Notion, Heptabase, Logseq, Roam, Evernote, Bear and Apple Notes, as
+  one step you can undo.
 - **Ctrl+O** imports a PDF. Highlight it in five colours and make any
   highlight a card that links back to the spot.
 

@@ -4,6 +4,7 @@ KastenFlow is a desktop app for notes, whiteboards and a journal. Everything it
 keeps is a plain file in one folder you choose, the *vault*, and every
 change is saved in the vault's history.
 
+- [The first five minutes](#the-first-five-minutes)
 - [Back up to GitHub](#back-up-to-github)
 - [Use on another computer](#use-on-another-computer)
 - [Your vault](#your-vault)
@@ -38,6 +39,22 @@ Longer guides, one for each bigger feature:
 - [Presenting](presenting.md): full screen, two displays, links, the presenter view
 - [Smart pages](smart-pages.md): pages that draw themselves from your notes
 - [MCP tools](mcp-tools.md): everything agents can do
+
+## The first five minutes
+
+The first time, KastenFlow asks one thing: where your notes should be.
+
+- **Make a new folder for my notes** makes a vault, with a starter kit if you like.
+- **Open one I have** takes a KastenFlow vault, an Obsidian or Logseq folder, or
+  any folder of Markdown notes. It says what the folder holds before it opens it.
+- **Look around first** opens an example in memory. Nothing you do there is
+  kept. **Make my own**, in the line at the top, goes back to the choice.
+
+A new vault has **Start here** on Home: write a page, link two, catch a quick
+note, start a project, make a slide, ask the assistant. Each step ticks itself
+when you have done it, and **Show me** points at the place. Nothing is written
+into your pages. The ✕ closes the list for good; the Welcome page stays under
+**Help → Take the tour**, at the foot of the sidebar.
 
 ## Back up to GitHub
 
@@ -152,10 +169,10 @@ again on the new computer. More ways to back up are under
 - Click a page in the sidebar to open it, and the arrow that takes its icon's place under the pointer to unfold it. A project unfolds to its saved tables and its pages, pinned ones first. **+** on a row adds a page inside it, **•••** has the rest, and a double-click or `F2` renames it (Enter or a click elsewhere keeps the new name, Escape the old one). `/` in the list, or the small filter button beside the first heading, narrows it to what you type.
 - Drag a page onto another to put it inside, or to a line between two sub-pages to put it there. A closed row opens when you rest on it, the list scrolls at its edges, and Escape lets go.
 - Hide the sidebar with `Ctrl+\` for more room. Rest the pointer at the left edge of the window and it comes out over the page until the pointer leaves it. Drag its right edge to set its width.
-- To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them inside a page, moves them to a project, gives them a tag, adds them to a whiteboard or moves them to the trash, all with one **Undo**. Escape stops picking.
+- To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them in a view (a list, a table, a gallery or a board in a page) or inside a page, moves them to a project (`M`), adds or takes off a tag (`T`), adds them to a whiteboard or moves them to the trash (`Del`), all with one **Undo**. Escape stops picking.
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options. A new name goes into every page that has the option, as one change with **Undo**. A page that holds a removed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
-- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
+- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
@@ -178,6 +195,8 @@ again on the new computer. More ways to back up are under
 
 **From the keyboard.**
 - Ctrl+K finds any page or command; it lists only what can be done where you are. Start with `>` to list commands alone. Start with `+` to keep a quick note without leaving where you are: `+ Call Ana tomorrow 14:00 #work` and Enter puts it in the Inbox, or in the project it names (`>project`); **Add a to-do** below it puts a to-do on that project's page, or else in today's journal. Each row shows the day, tags and project it understood. Ctrl+Enter keeps it and opens it; if it cannot be saved, the words stay in the field. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
+- Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` Card Library, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
+- When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
@@ -193,6 +212,29 @@ again on the new computer. More ways to back up are under
 - A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help; of several, the latest shows, and **Show** brings the others. The last twenty can be read again with **Show the last notices** in the palette, or from the small ⓘ in the status bar.
 - Settings → Privacy and safety has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes outside the app (second versions of a page: **Compare** shows both and keeps the one you choose), pages and folders that are in no list and why, proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, drawing a diagram's picture again, or bringing a damaged history back; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
+
+### Keys in lists
+
+The same keys work in every list, table, gallery and board of pages. They act once the list has the focus: click in it, or press Tab until you are there.
+
+| Key | What it does |
+| --- | --- |
+| `↑` `↓`, or `K` `J` | Move (also `←` `→` in a gallery or a board) |
+| `Enter` | Open; with `Ctrl` in a tab |
+| `Space` | Open beside the list, and the page follows as you move. Held down, it is only a glance. In a list of to-dos it ticks |
+| `→` `←` | Open beside and close; on a group's header, unfold and fold |
+| `X`, `Ctrl+Space` | Pick, or let go of, one |
+| `Shift+↑` `Shift+↓` | Pick a run |
+| `Ctrl+A` | Pick all in sight |
+| `Esc` | Let go of what is picked, then close the page beside |
+| `C` | Make a new one |
+| `/` | Filter |
+| `S` `D` `M` `T` `Del` | Status, date, move, tag, and move to trash: for what is picked, or for the row you are on |
+| `Ctrl+K` | Everything that can be done with it |
+
+A key does nothing where the list has no use for it, such as `S` where the pages have no status. In a table, the arrows move from cell to cell, and the letters and `Space` act on a row only in the title column: in any other cell, typing changes the value, and `Ctrl+Space` picks the row.
+
+To keep letters from doing things by accident, turn off **Single-letter keys in lists** in Settings, under the shortcuts. A letter then jumps to a name that starts with it. The arrows, `Enter`, `Space` and `Esc` always work.
 
 ### When something cannot be saved
 

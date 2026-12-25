@@ -133,10 +133,10 @@ describe("formula values in the other views", () => {
     expect(screen.getByRole("note").textContent).toContain("is not a date");
   });
 
-  it("shows them on board cards as a chip", async () => {
+  it("shows them on board cards", async () => {
     await open("{name: Board, type: kanban, group_by: status}");
-    await waitFor(() => expect(screen.getByText("left 100")).toBeTruthy());
-    expect(screen.getByText("left 9").getAttribute("title")).toMatch(/calculated/);
+    await waitFor(() => expect(screen.getByText("100")).toBeTruthy());
+    expect(screen.getByText("9").getAttribute("title")).toMatch(/left: Calculated/);
     expect(screen.getByRole("note").textContent).toContain("is not a date");
   });
 });

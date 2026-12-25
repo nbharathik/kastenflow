@@ -55,6 +55,45 @@ export function togglesOf(nodes: readonly Md[]): Toggle[] {
   return out;
 }
 
+// ---- Views of pages ------------------------------------------------------
+
+const VIEW = /^<!--[ \t]*view[ \t]+(?:list|table|gallery|kanban|board)(?:[ \t]+(\{.*\}))?[ \t]*-->$/i;
+const VIEW_END = /^<!--[ \t]*\/view[ \t]*-->$/i;
+
+export interface PagesView extends Pair {
+  /** "" for one without a name. */
+  name: string;
+}
+
+/** The views of pages among sibling blocks: two comments with one list of links, or nothing, between them. */
+export function viewsOf(nodes: readonly Md[]): PagesView[] {
+  const out: PagesView[] = [];
+  const html = (node: Md | undefined) => (node?.type === "html" ? (node.value ?? "").trim() : "");
+  for (let i = 0; i < nodes.length; i++) {
+    const opener = VIEW.exec(html(nodes[i]));
+    if (!opener) continue;
+    const list = nodes[i + 1];
+    const linked = list?.type === "list" && !list.ordered && (list.children ?? []).every((item) => item.children?.[0]?.children?.[0]?.type === "wikiLink");
+    const end = linked ? i + 2 : i + 1;
+    if (!VIEW_END.test(html(nodes[end]))) continue;
+    const name = nameIn(opener[1]);
+    // Settings that cannot be read make no view: the comments show as they are written.
+    if (name === null) continue;
+    out.push({ start: i, end, name });
+    i = end;
+  }
+  return out;
+}
+
+function nameIn(settings: string | undefined): string | null {
+  try {
+    const { name } = JSON.parse(settings ?? "{}") as { name?: unknown };
+    return typeof name === "string" ? name.trim() : "";
+  } catch {
+    return null;
+  }
+}
+
 // ---- Columns -------------------------------------------------------------
 
 const COLUMNS = /^<!--\s*columns(?:\s+(\d+(?:\s*\/\s*\d+)*))?\s*-->$/i;

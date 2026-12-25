@@ -111,7 +111,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
     // One page goes the way its own menu sends it; several, by the bar.
     move: (ids) => {
       const row = tree.row(ids[0]!);
-      if (keys.state.picked.size > 0) setAsking("project");
+      if (keys.state.picked.size > 0) setAsking("move");
       else if (row?.note && row.kind === "note") useShell.getState().setMoving(row.path);
     },
     tag: (ids) => {
@@ -239,7 +239,9 @@ export function SideTree({ onAbove, enter, after }: Props) {
         </div>
         {after?.(sections)}
       </div>
-      {picking && <PickedBar keys={keys} asking={asking} ask={setAsking} />}
+      {picking && (
+        <PickedBar keys={keys} asking={asking} ask={setAsking} />
+      )}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
         <Suspense fallback={null}>
