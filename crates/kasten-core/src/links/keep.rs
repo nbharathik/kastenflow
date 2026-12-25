@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Directory, Place, Resolution, scan, title_key};
+use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
 use crate::frontmatter::{join, split};
 use crate::note::NoteMeta;
@@ -29,7 +29,8 @@ pub fn keep_links(
     let mut last = 0;
     for span in scan::link_spans(body) {
         let inner = &body[span.clone()];
-        let Some(kept) = kept(inner, before, after, moved, from_before, from_after) else {
+        let table = in_table_row(body, span.start);
+        let Some(kept) = kept(inner, table, before, after, moved, from_before, from_after) else {
             continue;
         };
         out.push_str(&body[last..span.start]);
@@ -43,17 +44,18 @@ pub fn keep_links(
     Some(out)
 }
 
-/// The link's new inner text, when it has to change.
+/// The link's new inner text, when it has to change. `table` says that it
+/// stands in a table's row.
 fn kept(
     inner: &str,
+    table: bool,
     before: &Directory,
     after: &Directory,
     moved: &HashMap<String, String>,
     from_before: Place,
     from_after: Place,
 ) -> Option<String> {
-    let cut = inner.find(['|', '#']).unwrap_or(inner.len());
-    let target = inner[..cut].trim();
+    let target = parts(inner).target;
     let Resolution::Note(was) = before.resolve(target, from_before) else {
         return None;
     };
@@ -62,7 +64,7 @@ fn kept(
             .get(&was.path)
             .map_or(was.path.as_str(), String::as_str),
     )?;
-    let (heading, alias) = split_rest(&inner[cut..]);
+    let (heading, alias, bar) = split_rest(inner);
     // An alias that only repeated the title follows the title.
     let alias_was_title = alias.is_some_and(|a| title_key(a) == title_key(&was.title));
     let goes =
@@ -81,21 +83,24 @@ fn kept(
         text.push_str(heading);
     }
     if let Some(alias) = alias {
-        text.push('|');
+        text.push_str(if table { "\\|" } else { bar });
         text.push_str(&alias);
     }
     (text != inner).then_some(text)
 }
 
-/// The raw `#heading` and `|alias` after a link's target.
-pub(super) fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
-    match rest.strip_prefix('#') {
-        Some(after) => match after.split_once('|') {
-            Some((heading, alias)) => (Some(heading), Some(alias)),
-            None => (Some(after), None),
-        },
-        None => (None, rest.strip_prefix('|')),
-    }
+/// The raw `#heading` and `|alias` of a link's inner text, and the bar before
+/// the alias as it was written: `\|` in a table.
+pub(super) fn split_rest(inner: &str) -> (Option<&str>, Option<&str>, &'static str) {
+    let (head, alias) = match inner.split_once('|') {
+        Some((head, alias)) => (head, Some(alias)),
+        None => (inner, None),
+    };
+    let (head, bar) = match head.strip_suffix('\\').filter(|_| alias.is_some()) {
+        Some(head) => (head, "\\|"),
+        None => (head, "|"),
+    };
+    (head.split_once('#').map(|(_, heading)| heading), alias, bar)
 }
 
 /// Runs `keep_links` over the notes at `paths` (as they are after the op),

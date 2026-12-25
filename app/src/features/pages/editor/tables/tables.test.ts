@@ -76,6 +76,18 @@ const tablePos = () => {
 /** The text of the cell the selection is in. */
 const cellNow = () => view().state.selection.$from.parent.textContent;
 
+describe("page links in a cell", () => {
+  it("writes the bar before the words shown so that it does not end the cell", () => {
+    const text = PAGE.replace("green", "[[library/pear\\|Pear]]");
+    const note = openNote(crepe, text);
+    caretAt(view(), "red");
+    const { state } = view();
+    const { $from } = state.selection;
+    view().dispatch(state.tr.replaceWith($from.start(), $from.end(), state.schema.nodes.wiki_link!.create({ value: "library/plan#Now|Plan" })));
+    expect(note.save()).toBe(text.replace(" red  ", " [[library/plan#Now\\|Plan]]  "));
+  });
+});
+
 describe("alignment", () => {
   it("writes the delimiter cell and no other byte", () => {
     const note = openNote(crepe, PAGE);
