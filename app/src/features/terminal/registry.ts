@@ -15,7 +15,7 @@ import { isMac } from "../shortcuts/keymap";
 import { terminalBackend } from "./backend";
 import { wholeText } from "./find";
 import { Acks, Typed } from "./flow";
-import { keyFor, pasteAsks, type KeyAct } from "./keys";
+import { keyFor, pasteable, pasteAsks, type KeyAct } from "./keys";
 import { markedLinks, writtenLinks } from "./links";
 import { stepFont, useTerminalPrefs } from "./prefs";
 import { isLive, kindName, terminalState, useTerminals } from "./store";
@@ -340,9 +340,10 @@ export async function copyOutput(id: string): Promise<boolean> {
 }
 
 /** Pastes `text`, after a question where each line would run as it comes. `sure`: the person said yes. */
-export function paste(id: string, text: string, sure = false): void {
+export function paste(id: string, copied: string, sure = false): void {
   const live = lives.get(id);
-  if (!live?.term || !isLive(terminalState(id))) return;
+  const text = pasteable(copied);
+  if (!text || !live?.term || !isLive(terminalState(id))) return;
   if (!sure && live.shown && pasteAsks(text, live.term.modes.bracketedPasteMode)) live.shown.askPaste(text);
   else live.term.paste(text);
 }
@@ -357,7 +358,7 @@ export async function pasteClipboard(id: string): Promise<void> {
 }
 
 /** Types into a terminal as the person would, without Enter. */
-export const typeInto = (id: string, text: string): void => lives.get(id)?.term?.paste(text);
+export const typeInto = (id: string, text: string): void => lives.get(id)?.term?.paste(pasteable(text));
 
 export function clear(id: string): void {
   termOf(id)?.clear();

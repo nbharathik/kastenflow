@@ -33,3 +33,11 @@ export function lineWith(texts: readonly string[], query: string): string | null
   }
   return null;
 }
+
+/** A found line as it reads: without the marks an answer is written with, which the cut may have left halves of. */
+export function plainLine(line: string): string {
+  return line
+    .replace(/^…\*+/, "…")
+    .replace(/\*{2,3}|`+|\[\[|\]\]/g, "")
+    .replace(/(^|\s)#{1,6}\s+/g, "$1");
+}
