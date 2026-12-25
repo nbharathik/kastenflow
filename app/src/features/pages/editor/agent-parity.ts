@@ -70,6 +70,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   "live-number": WIDGET,
   chart: WIDGET,
   calculator: WIDGET,
+  form: WIDGET,
   colour: "tool exists: edit_page; the same span the editor writes around the words",
 };
 
