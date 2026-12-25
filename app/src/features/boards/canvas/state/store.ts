@@ -50,6 +50,8 @@ export interface BoardState {
   viewMoving: boolean;
   /** Notes on the board with agent writing not yet edited or accepted. */
   marked: ReadonlySet<string>;
+  /** What is on the board with words that its file did not take. */
+  unsaved: ReadonlySet<string>;
   /** What the pointer does (tools.ts), and the pen it draws with (pen.ts). */
   tool: Tool;
   pen: Pen;
@@ -80,6 +82,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     linking: null,
     viewMoving: false,
     marked: new Set(),
+    unsaved: new Set(),
     tool: "select",
     pen: savedPen(),
     presenting: null,

@@ -9,6 +9,7 @@ import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { versionTime } from "../panel/history/versions";
 import { diffLines, type DiffLine } from "./diff";
 import { splitSummary } from "./words";
+import { isPagePath } from "../../lib/vault/note-name";
 
 export interface ChangeWords {
   /** What happened: "Edited", "Moved to trash"; null for a summary in no known form. */
@@ -168,7 +169,7 @@ const inside = (prefix: string) => prefix.replace(/^\ufeff?---[ \t]*\r?\n/, "").
 
 /** What changed in a file: a note's text, and the frontmatter keys by name; other files whole. */
 export function noteDiff(path: string, before: string | null, after: string | null): { lines: DiffLine[]; details: string[] } {
-  if (!path.endsWith(".md")) return { lines: diffLines(before, after), details: [] };
+  if (!isPagePath(path)) return { lines: diffLines(before, after), details: [] };
   const a = before === null ? null : splitFrontmatter(before);
   const b = after === null ? null : splitFrontmatter(after);
   return {

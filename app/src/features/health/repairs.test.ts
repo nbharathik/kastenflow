@@ -101,4 +101,29 @@ describe("applying a repair", () => {
     await expect(plan.apply()).rejects.toThrow("Install the diagram editor");
     expect(useDiagramHost.getState().queue).toEqual([]);
   });
+
+  it("brings the history back or starts a new one, and names where the damaged one went", async () => {
+    const start = vi.spyOn(vault, "startHistoryAgain").mockResolvedValue(".git-damaged-20261224-1405");
+    const bring = vi.spyOn(vault, "historyFromBackup").mockResolvedValue(null);
+    const ctx = { editorInstalled: true };
+    const again = planRepair({ kind: "start-history" }, ctx);
+    expect(again.leaves).toContain("nothing is deleted");
+    expect(await again.apply()).toContain(".git-damaged-20261224-1405");
+    expect(start).toHaveBeenCalledOnce();
+    await planRepair({ kind: "history-from-backup" }, ctx).apply();
+    expect(bring).toHaveBeenLastCalledWith(null);
+    const file = planRepair({ kind: "history-from-file" }, ctx);
+    expect(file.ask?.label).toBe("Backup file");
+    await expect(file.apply(" ")).rejects.toThrow("Type where");
+    await file.apply(" ~/a.bundle ");
+    expect(bring).toHaveBeenLastCalledWith("~/a.bundle");
+  });
+
+  it("writes the settings file again and says where the damaged one is", async () => {
+    const write = vi.spyOn(vault, "writeSettingsAgain").mockResolvedValue();
+    const plan = planRepair({ kind: "write-settings" }, { editorInstalled: true });
+    expect(plan.leaves).toContain("kept beside it");
+    await plan.apply();
+    expect(write).toHaveBeenCalledOnce();
+  });
 });

@@ -69,6 +69,24 @@ function pathOf(at: string): string | null {
   return vaultKey(rest.slice(0, cut)) === vaultKey(fileRoot()) ? rest.slice(cut + 1) : null;
 }
 
+/** When this run started: tells what it keeps beside other words from what an earlier run did. */
+let run = Date.now();
+/** How many are kept beside the typing of each path. */
+const beside = new Map<string, number>();
+
+/** Keeps what else is typed in the same file and cannot be joined with that: another pane shows it, and both changed the same words.
+ * Each is a line of its own in what was left, should the app end now. */
+export function keepBeside(path: string, others: readonly Unsaved[]): void {
+  const last = beside.get(key(path)) ?? 0;
+  for (let i = 0; i < Math.max(last, others.length); i++) {
+    const at = `${key(path)}${ASIDE}${run}.${i}`;
+    waiting.set(at, others[i] ?? null);
+    if (others[i]) inHand.add(at);
+    else inHand.delete(at);
+  }
+  beside.set(key(path), others.length);
+}
+
 /** Keeps the typing waiting for `path`, or forgets it with null. */
 export function keepUnsaved(path: string, unsaved: Unsaved | null): void {
   waiting.set(key(path), unsaved);
@@ -97,6 +115,13 @@ export function setAside(path: string, unsaved: Unsaved): boolean {
   keepUnsaved(path, null);
   writeUnsavedNow();
   return true;
+}
+
+/** Keeps the words of what has an editor of its own. What an earlier run left there goes aside first: nobody has looked at it yet. */
+export function keepWords(path: string, words: Unsaved): void {
+  const before = inHand.has(key(path)) ? null : unsavedFor(path);
+  if (before) setAside(path, before);
+  keepUnsaved(path, words);
 }
 
 const quota = (err: unknown) => err instanceof DOMException && (err.name === "QuotaExceededError" || err.code === 22 || err.name === "NS_ERROR_DOM_QUOTA_REACHED");
@@ -239,7 +264,7 @@ export function leftUnsaved(now = Date.now()): Left[] {
   const left: Left[] = [];
   for (const at of storedKeys()) {
     const path = at && pathOf(at);
-    if (!path || (inHand.has(key(path)) && !at.includes(ASIDE)) || waiting.has(at)) continue;
+    if (!path || inHand.has(at.includes(ASIDE) ? at : key(path)) || waiting.has(at)) continue;
     try {
       const unsaved = read(at, now);
       if (unsaved) left.push({ ...unsaved, key: at, path });
@@ -266,9 +291,14 @@ export function shownLeft(left: readonly Left[], now = Date.now()): void {
 
 export const forgetLeft = (left: Left): void => remove(left.key);
 
+/** Whether what is kept for `path` was typed since the app started. */
+export const typedNow = (path: string): boolean => inHand.has(key(path));
+
 /** The app starts again, as far as this file knows: nothing is in hand yet. */
 export function nextRun(): void {
   inHand.clear();
+  beside.clear();
+  run = Math.max(Date.now(), run + 1);
 }
 
 /** What to do with typing kept for a note as it opens: put it back when it

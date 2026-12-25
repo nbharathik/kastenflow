@@ -146,7 +146,7 @@ describe("saved tables", () => {
     expect(tab("Cards").getAttribute("aria-selected")).toBe("true");
     const panel = screen.getByRole("tabpanel");
     expect(await within(panel).findByRole("grid", { name: "Cards in Trip" })).toBeTruthy();
-    expect(within(panel).getByText("Type is card")).toBeTruthy();
+    expect(within(panel).getByText("Type is Card")).toBeTruthy();
     await waitFor(async () => expect(await projectText()).toContain("overview:"));
     const saved = await vault.read(PROJECT);
     const tables = readOverview(saved.meta.props).tables;
