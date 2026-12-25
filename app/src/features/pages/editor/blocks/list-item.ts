@@ -82,3 +82,30 @@ export function keepEmptyItemApart(left: MdNode, right: MdNode): number | undefi
   const line = first.children?.[0];
   return !line || (line.type === "paragraph" && !line.children?.length) ? 1 : undefined;
 }
+
+/** Blocks that end by themselves or with their line, and blocks that begin one whatever stands above them. */
+const ENDS = new Set(["paragraph", "heading", "code", "thematicBreak", "math"]);
+const BEGINS = new Set(["heading", "code", "blockquote", "math"]);
+
+/** The blocks of an item stand close together, but not where one would take in the next: a line under a quote or a nested list goes on
+ * with it, a table or a divider under a line of text is part of that line, and a table takes any line for a row. */
+export function keepApartInItem(left: MdNode, right: MdNode, parent: MdNode): number | undefined {
+  // A callout's first line and what is in it are one (blocks/callout.ts).
+  if (parent.type !== "listItem" || left.type === "calloutHeader") return undefined;
+  const line = left.type === "paragraph";
+  // HTML goes on until an empty line.
+  const ends = ENDS.has(left.type) && !(line && left.children?.[0]?.type === "html");
+  if (right.type === "list") return left.type === "list" || (ends && (!line || interrupts(right))) ? undefined : 1;
+  if (right.type === "paragraph" || right.type === "thematicBreak") return ends && !line ? undefined : 1;
+  return BEGINS.has(right.type) && (ends || left.type === "list") ? undefined : 1;
+}
+
+/** Whether a list begins right under a line of text: one with numbers does only from 1 on. */
+const interrupts = (list: List) => !list.ordered || (list.start ?? 1) === 1;
+
+/** A callout's body stands right under its first line, but for what would be read as part of that line, or as less than it is. */
+export function keepUnderHeader(left: MdNode, right: MdNode): number | undefined {
+  if (left.type !== "calloutHeader") return undefined;
+  const picture = right.type === "paragraph" && right.children?.length === 1 && right.children[0]!.type === "image";
+  return picture || right.type === "thematicBreak" || (right.type === "list" && !interrupts(right)) ? 1 : 0;
+}
