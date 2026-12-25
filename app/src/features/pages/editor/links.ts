@@ -124,6 +124,14 @@ export interface LinkProvider {
   /** The name of `tag`'s first view of kind `view`, one added when it has
    * none; null when that was refused. */
   viewOf?(tag: string, view: TagViewKind): Promise<string | null>;
+  /** The views of the project this page is in; none for a page in no project. */
+  projectViews?(): ProjectViewLink[];
+  /** Draws the view called `name` into `host`, live, of the project that the link target `project` means ("" for the page's own); returns how to take it away. */
+  mountProjectView?(host: HTMLElement, project: string, name: string): () => void;
+  /** Opens that view in its project. */
+  openProjectView?(project: string, name: string, how?: LinkHow): void;
+  /** Columns were made in this page: the page may offer them more room. */
+  madeColumns?(): void;
   /** Copies `text` to the clipboard and tells the person `done` ("Copied the table as CSV"). */
   copyText?(text: string, done: string): void;
   /** Turns a table into a tag database: the tag with its properties, a note per
@@ -134,6 +142,16 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+}
+
+/** A view of a project a page can show (`![[Trip#view:Board]]`), as the slash menu offers it. */
+export interface ProjectViewLink {
+  /** The inside of the link to it from this page. */
+  value: string;
+  label: string;
+  icon: string;
+  description: string;
+  keywords: string[];
 }
 
 export interface DatabaseLink {

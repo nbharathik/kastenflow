@@ -40,9 +40,11 @@ export interface Body {
 /** A columns block's own source, taken apart. */
 export interface OriginalColumns {
   opener: string;
-  separators: string[];
+  /** Undefined where a column was added or taken away. */
+  separators: (string | undefined)[];
   closer: string;
-  bodies: Body[];
+  /** Undefined for a column that was added. */
+  bodies: (Body | undefined)[];
   ratio: string;
 }
 

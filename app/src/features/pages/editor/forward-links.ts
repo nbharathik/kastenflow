@@ -41,6 +41,10 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     mountDatabase: (host, tag, view) => current()?.mountDatabase?.(host, tag, view) ?? (() => {}),
     openDatabase: (tag, how) => current()?.openDatabase?.(tag, how),
     createDatabase: (name, view) => current()?.createDatabase?.(name, view) ?? Promise.resolve(null),
+    madeColumns: () => current()?.madeColumns?.(),
+    projectViews: () => current()?.projectViews?.() ?? [],
+    mountProjectView: (host, project, name) => current()?.mountProjectView?.(host, project, name) ?? (() => {}),
+    openProjectView: (project, name, how) => current()?.openProjectView?.(project, name, how),
     viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),
     // Offered only when the page has them: without one the menu shows no such item.
     ...(now?.copyLocation ? { copyLocation: (heading: { text: string; nth: number }) => current()?.copyLocation?.(heading) } : {}),

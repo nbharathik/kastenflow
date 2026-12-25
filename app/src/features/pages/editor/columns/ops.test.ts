@@ -75,13 +75,16 @@ describe("moving a block across columns", () => {
     expect(note.save()).toBe(text);
   });
 
-  it("does nothing at the last or first column, or outside columns", () => {
+  it("gives a block its own column past the last or first one, and does nothing for the page's first block", () => {
     openNote(h.crepe, fixture("01-two-columns.md"));
     caretAt(h.view(), "Left column text");
-    expect(altArrow("ArrowLeft")).toBe(false);
+    expect(altArrow("ArrowLeft")).toBe(true);
     caretAt(h.view(), "Right column text");
-    expect(altArrow("ArrowRight")).toBe(false);
+    expect(altArrow("ArrowRight")).toBe(true);
+    expect(columnsBlocks(h.view().state.doc)[0]!.node.childCount).toBe(4);
     caretAt(h.view(), "After the columns");
+    expect(altArrow("ArrowLeft")).toBe(false);
+    caretAt(h.view(), "Plan");
     expect(altArrow("ArrowRight")).toBe(false);
   });
 

@@ -10,6 +10,8 @@ import { Arrivals } from "../markdown/arrivals";
 import { loadMarkdown, rebaseSnapshot, saveMarkdown } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { loadFolds } from "./blocks/folds";
+import { rememberText } from "./columns/known-text";
+import { rememberColumns } from "./columns/write";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { LOAD_META } from "./sections/key";
 
@@ -36,6 +38,7 @@ export function openNote(crepe: Crepe, body: string): OpenNote {
   // Opening a page: the sections folded last time are folded again.
   view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
   const snapshot = rebaseSnapshot(codec, loaded.snapshot, topLevel(view.state.doc));
+  for (const { nodes, src } of snapshot.units) if (nodes.length === 1) (nodes[0]!.type.name === "columns" ? rememberColumns(ctx, nodes[0]!) : rememberText(nodes[0]!, src));
   const pasted = new Arrivals(codec, snapshot);
   arrivals.set(view, pasted);
   return {

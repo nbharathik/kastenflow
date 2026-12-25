@@ -27,7 +27,9 @@ import { smartLinks } from "./smart-links";
 import { clicksOpen, linkedNote, pageLink, pageLinks } from "./page-links";
 import type { PageSession } from "./page-session";
 import { peopleLinks } from "./people-links";
+import { projectLinks } from "./project-links";
 import { tableDatabaseLinks } from "./table-database";
+import { offerWidePage } from "./wide-offer";
 
 /** `linksOpen` is where a plain click on the page's links opens. */
 export function usePageLinks(client: VaultClient, session: PageSession, linksOpen: LinkHow): LinkProvider {
@@ -64,6 +66,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         // The panel's code loads when it is first opened; this adds only the call.
         openAiPanel({ path: session.path, ...(note?.id ? { id: note.id } : {}) }, block);
       },
+      madeColumns: () => offerWidePage(session),
       copyText: (text, done) => {
         const { toast } = useWorkspace.getState();
         void navigator.clipboard?.writeText(text).then(
@@ -82,6 +85,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         return true;
       },
       ...databaseLinks(() => (HOLDS_PAGES.has(noteAt(useWorkspace.getState().notes, session.path)?.kind ?? "") ? session.path : null)),
+      ...projectLinks(() => session.path),
       ...tableDatabaseLinks(client, session, () => noteAt(useWorkspace.getState().notes, session.path)),
       embed: (target) => {
         const note = linkedNote(session.path, target);

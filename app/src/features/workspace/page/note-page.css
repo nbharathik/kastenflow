@@ -61,6 +61,12 @@
   cursor: text;
 }
 
+/* The room of a project's tabs while their code loads, so the title does not move. */
+.kasten-project-tabs-wait {
+  height: 40px;
+  border-bottom: 1px solid var(--color-line);
+}
+
 /* A page that is shorter than its pane keeps its footer at the bottom of the
    pane: the body takes what the header leaves, and the footer takes the
    space left over by its auto margin. A longer page scrolls, with the
