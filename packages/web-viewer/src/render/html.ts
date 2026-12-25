@@ -1,7 +1,8 @@
 // A page's tree as an HTML string, for pages that are published as plain
 // files. Every text and every attribute is escaped here and nowhere else, no
-// attribute can hold a script, and no style is written into the page: classes
-// say what a thing is and the page's own style sheet draws it.
+// attribute can hold a script, and no style is written into the page unless
+// the caller asks for the widths of columns: classes say what a thing is and
+// the page's own style sheet draws it.
 
 import type { Block, Footnote, Inline, Page, Picture, Target } from "./tree";
 
@@ -14,6 +15,18 @@ export interface HtmlOptions {
   embed?(target: Target, heading: string): string | null;
   /** A formula as HTML from a maths renderer the caller trusts; without it, the TeX is shown. */
   math?(tex: string, display: boolean): string;
+  /** Code with its colours, as HTML the caller made from escaped text; null leaves it plain. */
+  code?(lang: string, text: string): string | null;
+  /** A picture's size in CSS pixels at the width of the text, written as its `width` and `height`; `scale` is the page's own choice of size. */
+  size?(picture: Picture, scale: number): { width: number; height: number } | null;
+  /** Put in front of every `id`, so that several pages can stand in one document. */
+  ids?: string;
+  /** Every toggle and folded callout stands open, for paper. */
+  unfolded?: boolean;
+  /** Read pictures at once instead of when they come into view, for paper. */
+  eager?: boolean;
+  /** Write the widths a page gives its columns as styles. Leave it out where the page's policy takes no styles in the text. */
+  styled?: boolean;
   /** Leave out HTML comments and tags the app does not draw. They are shown as text otherwise. */
   dropRaw?: boolean;
 }
@@ -31,12 +44,17 @@ function address(value: string | null | undefined): string | null {
   return /^(?:[a-z][a-z0-9+.-]*:|[\\/]{2})/i.test(seen) ? null : value;
 }
 
+/** An address fit for a picture: one of the above, or the picture itself, which only the caller's own `src` can have given. */
+const pictureAddress = (value: string | null | undefined): string | null => (value && /^(?:data:image\/[a-z0-9.+-]+[;,]|blob:)/i.test(value) ? value : address(value));
+
 const attribute = (name: string, value: string | null | undefined): string => (value ? ` ${name}="${escapeHtml(value)}"` : "");
 
 const webHref = (target: Target) => (target.to === "web" ? target.href : null);
 
 export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
   const headings = new Map<string, string>();
+  const ids = escapeHtml(options.ids ?? "");
+  const lazy = options.eager ? "" : ' loading="lazy"';
   gather(page.blocks);
   const notes = page.footnotes.length > 0 ? `<section class="footnotes"><ol>${page.footnotes.map(footnote).join("")}</ol></section>` : "";
   return blocks(page.blocks) + notes;
@@ -53,7 +71,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
   function hrefOf(target: Target): string | null {
     if (target.to === "heading") {
       const id = headings.get(target.heading.trim().toLowerCase());
-      return id ? `#${id}` : null;
+      return id ? `#${options.ids ?? ""}${id}` : null;
     }
     return address(options.href ? options.href(target) : webHref(target));
   }
@@ -65,9 +83,13 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
     return `<a${attribute("class", className)} href="${escapeHtml(href)}"${attribute("title", title)}${away}>${inner}</a>`;
   }
 
-  function image(picture: Picture, alt: string, title?: string): string {
-    const src = address(options.src?.(picture));
-    if (src) return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)} loading="lazy">`;
+  function image(picture: Picture, alt: string, title?: string, scale = 1): string {
+    const src = pictureAddress(options.src?.(picture));
+    if (src) {
+      const size = options.size?.(picture, scale);
+      const sized = size ? ` width="${Math.round(size.width)}" height="${Math.round(size.height)}"` : "";
+      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)}${sized}${lazy}>`;
+    }
     const label = escapeHtml(alt || title || "Picture");
     return picture.from === "web" ? anchor({ to: "web", href: picture.href }, label, "picture") : `<span class="picture">${label}</span>`;
   }
@@ -100,7 +122,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "picture":
         return image(node.picture, node.alt, node.title);
       case "footnote":
-        return `<sup class="footnote"><a href="#fn-${node.n}">${node.n}</a></sup>`;
+        return `<sup class="footnote"><a href="#${ids}fn-${node.n}">${node.n}</a></sup>`;
       case "cite":
         return `<span class="cite"${attribute("title", node.works.map((w) => w.title ?? w.key).join("; "))}>${escapeHtml(node.label)}</span>`;
       case "raw":
@@ -122,7 +144,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "paragraph":
         return `<p>${node.children.length > 0 ? text(node.children) : "<br>"}</p>`;
       case "heading":
-        return `<h${node.level} id="${node.id}">${text(node.children)}</h${node.level}>`;
+        return `<h${node.level} id="${ids}${node.id}">${text(node.children)}</h${node.level}>`;
       case "list": {
         const tag = node.ordered ? "ol" : "ul";
         const start = node.ordered && node.start !== 1 ? ` start="${Math.trunc(node.start)}"` : "";
@@ -142,14 +164,14 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
         const head = `<span class="callout-icon">${escapeHtml(node.callout.icon)}</span> ${title}`;
         const name = `callout callout-${node.callout.tone}`;
         if (!node.fold) return `<div class="${name}"><p class="callout-title">${head}</p>${blocks(node.children)}</div>`;
-        return `<details class="${name}"${node.fold === "open" ? " open" : ""}><summary class="callout-title">${head}</summary>${blocks(node.children)}</details>`;
+        return `<details class="${name}"${node.fold === "open" || options.unfolded ? " open" : ""}><summary class="callout-title">${head}</summary>${blocks(node.children)}</details>`;
       }
       case "toggle":
-        return `<details class="toggle"${node.open ? " open" : ""}><summary>${text(node.summary)}</summary>${blocks(node.children)}</details>`;
+        return `<details class="toggle"${node.open || options.unfolded ? " open" : ""}><summary>${text(node.summary)}</summary>${blocks(node.children)}</details>`;
       case "columns":
-        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column) => `<div class="column">${blocks(column)}</div>`).join("")}</div>`;
+        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column, i) => `<div class="column"${options.styled && node.widths[i] ? ` style="flex-grow:${Number(node.widths[i].toFixed(2))}"` : ""}>${blocks(column)}</div>`).join("")}</div>`;
       case "code":
-        return `<pre${attribute("data-lang", node.lang)}><code>${escapeHtml(node.text)}</code></pre>`;
+        return `<pre${attribute("data-lang", node.lang)}><code>${options.code?.(node.lang, node.text) ?? escapeHtml(node.text)}</code></pre>`;
       case "math":
         return formula(node.tex, true);
       case "rule":
@@ -166,13 +188,14 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "bookmark":
         return `<p class="bookmark">${anchor({ to: "web", href: node.href }, `${escapeHtml(node.title)} <span class="site">${escapeHtml(node.site)}</span>`)}</p>`;
       case "figure":
-        return `<figure>${image(node.picture, node.alt || node.caption)}${node.caption ? `<figcaption>${escapeHtml(node.caption)}</figcaption>` : ""}</figure>`;
+        return `<figure>${image(node.picture, node.alt || node.caption, undefined, node.scale)}${node.caption ? `<figcaption>${escapeHtml(node.caption)}</figcaption>` : ""}</figure>`;
       case "raw":
-        return options.dropRaw ? "" : `<pre class="raw">${escapeHtml(node.text)}</pre>`;
+        // What is no HTML is words of the page, whatever kept them from being read.
+        return options.dropRaw && /^\s*</.test(node.text) ? "" : `<pre class="raw">${escapeHtml(node.text)}</pre>`;
     }
   }
 
   function footnote(note: Footnote): string {
-    return `<li id="fn-${note.n}" value="${note.n}">${blocks(note.children)}</li>`;
+    return `<li id="${ids}fn-${note.n}" value="${note.n}">${blocks(note.children)}</li>`;
   }
 }

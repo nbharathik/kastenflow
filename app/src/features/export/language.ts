@@ -11,3 +11,12 @@ export function languageOf(prefix: string): string | null {
   const found = /^language:[ \t]*(["']?)([^"'#\r\n]*)\1[ \t]*(?:#.*)?$/im.exec(prefix)?.[2]?.trim() ?? "";
   return found && isLanguage(found) ? found : null;
 }
+
+/** What a language is called: in English, or in the language `named`. The tag itself when it has no name. */
+export function languageName(tag: string, named = "en"): string {
+  try {
+    return new Intl.DisplayNames([named, "en"], { type: "language" }).of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}

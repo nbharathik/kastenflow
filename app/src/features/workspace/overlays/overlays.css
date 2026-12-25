@@ -18,6 +18,7 @@
 }
 
 .kasten-palette-input {
+  flex: none;
   height: 52px;
   padding: 0 18px;
   border: none;

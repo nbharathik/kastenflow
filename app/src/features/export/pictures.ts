@@ -20,7 +20,7 @@ const LONGEST = 3200;
 const PATIENCE = 20_000;
 
 /** Reads a picture with the browser; null when it cannot be drawn. The address is let go of by the caller's `use`. */
-async function withImage<T>(asset: Pick<Asset, "bytes" | "type">, use: (image: HTMLImageElement) => Promise<T> | T): Promise<T | null> {
+export async function withImage<T>(asset: Pick<Asset, "bytes" | "type">, use: (image: HTMLImageElement) => Promise<T> | T): Promise<T | null> {
   if (typeof document === "undefined" || typeof Image === "undefined") return null;
   // An SVG goes in as text: a canvas may refuse to be read after one that came from an object address.
   const address = asset.type === "image/svg+xml" ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new TextDecoder().decode(asset.bytes))}` : URL.createObjectURL(new Blob([asset.bytes as BlobPart], { type: asset.type }));
@@ -86,8 +86,17 @@ export async function measured(asset: Asset): Promise<Asset> {
   return size && size.width > 0 && size.height > 0 ? { ...asset, ...size } : asset;
 }
 
-/** `asset` drawn as a PNG (or a JPEG on white), `scale` pixels to a CSS pixel; null when this browser cannot draw it. */
-export async function redrawn(asset: Asset, type: "image/png" | "image/jpeg" = "image/png", scale = asset.type === "image/svg+xml" ? 2 : 1): Promise<Asset | null> {
+/** A hairline round the picture of a page or a slide, `by` pixels to a CSS pixel: white on white paper, nobody sees where it ends. */
+export function edge(context: CanvasRenderingContext2D, by: number): void {
+  const { width, height } = context.canvas;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.strokeStyle = "rgba(55, 53, 47, 0.25)";
+  context.lineWidth = by;
+  context.strokeRect(by / 2, by / 2, width - by, height - by);
+}
+
+/** `asset` drawn as a PNG (or a JPEG on white), `scale` pixels to a CSS pixel; with an `edge` when asked; null when this browser cannot draw it. */
+export async function redrawn(asset: Asset, type: "image/png" | "image/jpeg" = "image/png", scale = asset.type === "image/svg+xml" ? 2 : 1, edged = false): Promise<Asset | null> {
   return withImage(asset, async (image) => {
     const width = asset.width ?? image.naturalWidth;
     const height = asset.height ?? image.naturalHeight;
@@ -104,6 +113,7 @@ export async function redrawn(asset: Asset, type: "image/png" | "image/jpeg" = "
         context.fillRect(0, 0, canvas.width, canvas.height);
       }
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      if (edged) edge(context, by);
       const blob = await new Promise<Blob | null>((resolve) => {
         try {
           canvas.toBlob(resolve, type, 0.9);

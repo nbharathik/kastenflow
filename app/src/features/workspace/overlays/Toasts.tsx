@@ -27,7 +27,7 @@ const LONGEST_MS = 14_000;
 
 /** How long a notice stays by itself; null for one that waits to be closed. */
 export function staysFor(toast: Toast): number | null {
-  if (toast.failed) return null;
+  if (toast.failed || toast.busy) return null;
   return Math.max(toast.action ? TOAST_MS.action : TOAST_MS.plain, Math.min(LONGEST_MS, toast.text.length * PER_LETTER_MS));
 }
 
@@ -164,18 +164,22 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
           Details
         </button>
       )}
-      {toast.action && (
-        <button
-          type="button"
-          className="kasten-toast-action"
-          onClick={() => {
-            giveBack();
-            dismiss(toast.id);
-            void toast.action!.run();
-          }}
-        >
-          {toast.action.label}
-        </button>
+      {[toast.action, toast.also].map(
+        (action) =>
+          action && (
+            <button
+              key={action.label}
+              type="button"
+              className="kasten-toast-action"
+              onClick={() => {
+                giveBack();
+                dismiss(toast.id);
+                void action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ),
       )}
       <button type="button" aria-label="Dismiss" className="kasten-toast-close" onClick={close}>
         <Icon name="close" className="size-3" />

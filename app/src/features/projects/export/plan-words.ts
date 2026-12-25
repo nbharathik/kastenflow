@@ -1,7 +1,7 @@
 // What exporting a project would put in its bundle, in words: counts by kind of
 // file, the size, what is left out, and the name of the bundle's folder.
 
-import type { BundleFile, BundlePlan } from "../../../lib/vault/bundle-types";
+import type { BundleFile, BundlePlan, UnlinkedFile } from "../../../lib/vault/bundle-types";
 
 /** What never goes in a bundle, whatever is exported. Said in the dialog before anything is written. */
 export const NOT_INCLUDED = "Not in the bundle: credentials and API keys, the vault's history, chats and the trash.";
@@ -64,12 +64,20 @@ export interface PlanWords {
   missing: string | null;
 }
 
-export function planWords(plan: BundlePlan): PlanWords {
+/** The tick box for the files that no page links to: "Take along 3 files that no page links to (1.2 MB)". */
+export function unlinkedWords(files: readonly UnlinkedFile[]): string {
+  const size = megabytes(files.reduce((sum, file) => sum + file.bytes, 0));
+  return `Take along ${files.length === 1 ? "1 file" : `${files.length} files`} that no page links to (${size})`;
+}
+
+/** The plan in words; `unlinked` counts the files in that no page links to. */
+export function planWords(plan: BundlePlan, unlinked = false): PlanWords {
   const groups = groupsOf(plan);
-  const parts = groups.map(phrase);
+  const more = unlinked ? plan.unlinked : [];
+  const parts = [...groups.map(phrase), ...(more.length > 0 ? [`${more.length} ${more.length === 1 ? "file" : "files"} that no page links to`] : [])];
   const listed = parts.length <= 1 ? (parts[0] ?? "nothing") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
   return {
-    summary: `${listed} · ${megabytes(plan.bytes)}`,
+    summary: `${listed} · ${megabytes(more.reduce((sum, file) => sum + file.bytes, plan.bytes))}`,
     groups,
     outside: plan.outside,
     missing: plan.missingReferences.length > 0 ? `Cited in the project but in no bibliography file, so they go without an entry: ${plan.missingReferences.join(", ")}.` : null,

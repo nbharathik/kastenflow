@@ -12,14 +12,29 @@ import { PointMenu } from "./PointMenu";
 import { isShown } from "./visible-dom";
 
 const ASK = "kasten:page-opens";
+const ASK_LANGUAGE = "kasten:page-language";
 
 /** Asks the menu of the page at `path` (the one shown) to open: the palette's way to it. */
 export function askPageOpens(path: string): void {
   window.dispatchEvent(new CustomEvent(ASK, { detail: path }));
 }
 
+/** The same for the languages of the page at `path`. */
+export function askPageLanguage(path: string): void {
+  window.dispatchEvent(new CustomEvent(ASK_LANGUAGE, { detail: path }));
+}
+
 /** Opens the menu (`open`) when the palette asks for this page's, if its buttons (`anchor`) are shown. */
 export function useAskedPageOpens(path: string, anchor: RefObject<HTMLElement | null>, open: () => void): void {
+  useAsked(ASK, path, anchor, open);
+}
+
+/** The same for the page's languages. */
+export function useAskedPageLanguage(path: string, anchor: RefObject<HTMLElement | null>, open: () => void): void {
+  useAsked(ASK_LANGUAGE, path, anchor, open);
+}
+
+function useAsked(what: string, path: string, anchor: RefObject<HTMLElement | null>, open: () => void): void {
   useEffect(() => {
     const on = (event: Event) => {
       const el = anchor.current;
@@ -27,9 +42,9 @@ export function useAskedPageOpens(path: string, anchor: RefObject<HTMLElement | 
       // With the page in two panes, the focused one answers.
       if ((event as CustomEvent<string>).detail === path && el && isShown(el) && (!pane || pane.classList.contains("is-focused"))) open();
     };
-    window.addEventListener(ASK, on);
-    return () => window.removeEventListener(ASK, on);
-  }, [path, anchor, open]);
+    window.addEventListener(what, on);
+    return () => window.removeEventListener(what, on);
+  }, [what, path, anchor, open]);
 }
 
 /** The menu of choices, under the button it belongs to (`anchor`), ticking the

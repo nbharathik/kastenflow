@@ -6,7 +6,7 @@
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { mapPage } from "../../../shell/page-menu";
-import { askPageOpens } from "../../../shell/PageOpens";
+import { askPageLanguage, askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
@@ -244,6 +244,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) askPageOpens(note.path);
+    },
+  },
+  {
+    id: "page-language",
+    label: "Language of this page…",
+    words: "danish english spelling spell check reads aloud screen reader sprog",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note) askPageLanguage(note.path);
     },
   },
   {

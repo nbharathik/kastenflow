@@ -16,7 +16,7 @@ import type { StillContext } from "../stills/registry";
 import type { ExportComment, ExportDoc, ExportJob, ExportSet } from "../types";
 import { Assets } from "./assets";
 import { expandPage } from "./expand";
-import { resolverFor, type CiteName, type VaultFiles } from "./resolver";
+import { iconOf, resolverFor, type CiteName, type VaultFiles } from "./resolver";
 
 export interface CollectOptions extends ExportJob {
   theme: "light" | "dark";
@@ -121,10 +121,16 @@ export async function collectPages(client: VaultClient, notes: readonly NoteMeta
         return { body: parts.body, resolver: resolverFor(meta, notes, files, cite), ...smart };
       },
     });
+    // A smart page's text is only its notes: what its view shows goes around them.
+    if (note.id && readLayout(prefix).layout === "smart") {
+      const view = await (await import("../stills/smart")).viewOf(path, ctx);
+      page.blocks = [...view.before, ...page.blocks, ...view.after];
+      page.math ||= view.after.some((block) => block.type === "math");
+    }
     docs.push({
       path,
       title: titleOf(note),
-      icon: note.icon && !/^icon:/.test(note.icon) ? note.icon : null,
+      icon: iconOf(note),
       lang: languageOf(prefix) ?? options.lang ?? null,
       depth,
       facts: options.facts ? factsOf(note) : [],

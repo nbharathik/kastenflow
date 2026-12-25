@@ -9,6 +9,7 @@ import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
+import { usePageLanguage } from "../features/workspace/language/page-language";
 import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
@@ -23,10 +24,11 @@ import type { PaneAction } from "../ui/PaneBar";
 import { useAfter } from "../ui/Wait";
 import type { MenuEntry } from "./menu-types";
 import { pageMenuEntries } from "./page-menu";
-import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
+import { PageOpensMenu, useAskedPageLanguage, useAskedPageOpens } from "./PageOpens";
 
 /** Loaded when they are first asked for, not with the window. */
 const MapChip = lazy(() => import("../features/boards/MapChip").then((m) => ({ default: m.MapChip })));
+const PageLanguage = lazy(() => import("../features/workspace/language/PageLanguage"));
 const ProjectJournalPeek = lazy(() => import("../features/journal/project/ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
 
 export interface BarParts {
@@ -76,11 +78,14 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const smartPage = useSmartPage(path);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
-  /** What is open: the list of where links open, or the project's journal, for the page it was asked for. */
-  const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
+  const language = usePageLanguage(path);
+  /** What is open: the list of where links open, the languages, or the project's journal, for the page it was asked for. */
+  const [open, setOpen] = useState<{ what: "opens" | "language" | "journal"; path: string } | null>(null);
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
+  const chooseLanguage = useCallback(() => setOpen({ what: "language", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
+  useAskedPageLanguage(path, bar, chooseLanguage);
   if (!note) return NONE;
 
   const shell = useShell.getState();
@@ -96,11 +101,16 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }),
+    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose, language: language && { said: language.said, choose: chooseLanguage } }),
     moreLabel: "Page options",
     opened: (
       <>
         {opened === "opens" && <PageOpensMenu path={path} anchor={bar} onClose={close} />}
+        {opened === "language" && (
+          <Suspense fallback={null}>
+            <PageLanguage path={path} onClose={close} />
+          </Suspense>
+        )}
         {opened === "journal" && project && client && (
           <Suspense fallback={null}>
             <ProjectJournalPeek client={client} project={project} onClose={close} />

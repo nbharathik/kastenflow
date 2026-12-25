@@ -9,7 +9,7 @@ import type { MenuEntry } from "./menu-types";
 import { PALETTE_IDS, pageMenuEntries } from "./page-menu";
 
 const note = (extra: Partial<NoteMeta>) => ({ path: "library/a.md", id: "a", title: "A", kind: "page", locked: false, tags: [], props: {}, ...extra }) as NoteMeta;
-const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
+const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false, chooseOpens: () => {}, language: { said: "Danish", choose: () => {} } });
 
 /** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows, "= x" a row that stays at the foot. */
 function outline(list: MenuEntry[], depth = ""): string[] {
@@ -44,6 +44,7 @@ describe("the page menu's structure", () => {
       "  Open links from this page in…",
       "-",
       "[style]",
+      "Language",
       "Duplicate",
       "Move to…",
       "Save as template",
@@ -61,6 +62,7 @@ describe("the page menu's structure", () => {
       "  Present this page",
       "  Turn sections into a deck",
       "  Copy as Markdown",
+      "  Export…",
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",

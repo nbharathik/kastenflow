@@ -114,5 +114,6 @@ width), then what you do with the page (duplicate, move, save as a template, loc
 agents), then submenus: **View** (fold sections, the sections layout, folding properties,
 turning a page into a smart page) and **Present & export** (present, turn sections into a
 deck, Send to LaTeX, export a smart page as HTML, and so on), and **Ask AI about this
-page**. **Move to Trash** stays in view at the foot of the menu while the rest scrolls.
+page**. **Export…** makes a PDF, a Word file, a web page or a Markdown file of the page and
+prints it ([What each export keeps](exports.md)). **Move to Trash** stays in view at the foot of the menu while the rest scrolls.
 Every action is also in the command palette.

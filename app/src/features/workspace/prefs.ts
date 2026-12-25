@@ -96,6 +96,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** What was last chosen in the export window, read by `export/window/choices.ts`; null before the first export. */
+  exportChoices: Readonly<Record<string, unknown>> | null;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -198,6 +200,7 @@ const DEFAULTS: Stored = {
   hideSidebarInDecks: true,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  exportChoices: null,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -257,6 +260,7 @@ function load(): Stored {
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
     };
   } catch {
     return DEFAULTS;

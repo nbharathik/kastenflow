@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BundleFile, BundlePlan } from "../../../lib/vault/bundle-types";
-import { NOT_INCLUDED, bundleName, groupsOf, joinPath, megabytes, planWords } from "./plan-words";
+import { NOT_INCLUDED, bundleName, groupsOf, joinPath, megabytes, planWords, unlinkedWords } from "./plan-words";
 
 const file = (path: string, kind: BundleFile["kind"], bytes = 100): BundleFile => ({ path, kind, bytes });
 
@@ -30,6 +30,10 @@ const PLAN: BundlePlan = {
   references: ["vaswani2017attention", "lecun2015deep"],
   missingReferences: ["nobody2020"],
   outside: ["3 links lead to notes outside the project", "1 board card points to a note outside the project"],
+  unlinked: [
+    { path: "assets/trip/old-map.png", bytes: 1024 },
+    { path: "sources/trip/ferry.pdf", bytes: 1024 },
+  ],
 };
 
 describe("what a bundle holds, counted", () => {
@@ -86,5 +90,14 @@ describe("the sizes and the folder", () => {
     expect(joinPath("/home/ada/Documents/", "trip-bundle")).toBe("/home/ada/Documents/trip-bundle");
     expect(joinPath("C:\\Users\\ada\\Documents", "trip-bundle")).toBe("C:\\Users\\ada\\Documents\\trip-bundle");
     expect(joinPath("C:\\", "trip-bundle")).toBe("C:\\trip-bundle");
+  });
+});
+
+describe("files that no page links to", () => {
+  it("are offered with their size, and counted in once they are taken along", () => {
+    expect(unlinkedWords(PLAN.unlinked)).toBe("Take along 2 files that no page links to (2.0 KB)");
+    expect(unlinkedWords(PLAN.unlinked.slice(1))).toBe("Take along 1 file that no page links to (1.0 KB)");
+    expect(planWords(PLAN).summary).not.toContain("no page links to");
+    expect(planWords(PLAN, true).summary).toContain("and 2 files that no page links to · ");
   });
 });

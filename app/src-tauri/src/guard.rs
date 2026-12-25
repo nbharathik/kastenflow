@@ -196,9 +196,12 @@ pub(crate) fn may_navigate(window: &str, url: &Url, embeds: Option<&Embeds>) -> 
     // same holds for a smart page's sandboxed frame (the `smart` scheme).
     // The presenter's window shows the same embeds live (muted) beside the notes, so it may load the origins the show named; it gets no
     // other frame, and no more commands.
+    // The main window writes the preview of an export into a sandboxed frame that runs no scripts (`srcdoc`).
     own_page(url)
         || (window == MAIN
-            && (diagrams_page_on(url, cfg!(windows)) || crate::smart::guard::smart_page(url)))
+            && (diagrams_page_on(url, cfg!(windows))
+                || crate::smart::guard::smart_page(url)
+                || url.as_str() == "about:srcdoc"))
         || (matches!(window, MAIN | PRESENTER) && embeds.is_some_and(|embeds| embeds.allows(url)))
 }
 
@@ -413,6 +416,16 @@ mod tests {
         };
         assert!(may_navigate(MAIN, &page, None));
         for window in [CAPTURE, PRESENTER, "unknown", "diagrams"] {
+            assert!(!may_navigate(window, &page, None), "{window}");
+        }
+    }
+
+    #[test]
+    fn a_page_written_into_a_frame_loads_in_the_main_window_alone() {
+        let page = Url::parse("about:srcdoc").unwrap();
+        assert!(!own_page(&page), "it calls no command");
+        assert!(may_navigate(MAIN, &page, None));
+        for window in [CAPTURE, PRESENTER, "unknown", "web-1"] {
             assert!(!may_navigate(window, &page, None), "{window}");
         }
     }

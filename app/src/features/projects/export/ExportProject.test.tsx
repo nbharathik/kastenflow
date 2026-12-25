@@ -6,10 +6,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BundleExported, BundlePlan } from "../../../lib/vault/bundle-types";
+import type { BundleExported, BundlePlan, ExportOptions } from "../../../lib/vault/bundle-types";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { ExportProject } from "./ExportProject";
+import ExportWindow from "../../export/window/ExportWindow";
 import { useExportRequest } from "./request";
 
 const PLAN: BundlePlan = {
@@ -25,10 +25,14 @@ const PLAN: BundlePlan = {
   references: ["lecun2015deep"],
   missingReferences: ["nobody2020"],
   outside: ["3 links lead to notes outside the project"],
+  unlinked: [
+    { path: "assets/trip/old-map.png", bytes: 1_000_000 },
+    { path: "sources/trip/ferry.pdf", bytes: 500_000 },
+  ],
 };
 
 class Bundling extends MemoryVault {
-  exported: { project: string; dest: string }[] = [];
+  exported: { project: string; dest: string; unlinked?: boolean }[] = [];
   planAsked: string[] = [];
   failExport: string | null = null;
 
@@ -38,8 +42,8 @@ class Bundling extends MemoryVault {
     return { ...PLAN, project: { ...PLAN.project, folder: project } };
   }
 
-  override async exportProject(project: string, dest: string): Promise<BundleExported> {
-    this.exported.push({ project, dest });
+  override async exportProject(project: string, dest: string, options?: ExportOptions): Promise<BundleExported> {
+    this.exported.push({ project, dest, ...options });
     if (this.failExport) throw new Error(this.failExport);
     return { dest, files: 5, bytes: 2_001_800, references: 1, outside: PLAN.outside };
   }
@@ -54,8 +58,8 @@ let vault: Bundling;
 
 async function open(project: string | null, client: MemoryVault = vault) {
   await useWorkspace.getState().connect({ client });
-  useExportRequest.setState({ request: { project } });
-  render(<ExportProject />);
+  useExportRequest.setState({ request: { project, as: "bundle" } });
+  render(<ExportWindow />);
 }
 
 beforeEach(() => {
@@ -88,7 +92,7 @@ describe("the export dialog", () => {
     fireEvent.change(dest(), { target: { value: "D:/Exports/seaside" } });
     expect(exportButton().disabled).toBe(false);
     await act(async () => fireEvent.click(exportButton()));
-    expect(vault.exported).toEqual([{ project: "trip", dest: "D:/Exports/seaside" }]);
+    expect(vault.exported).toEqual([{ project: "trip", dest: "D:/Exports/seaside", unlinked: false }]);
     const done = await screen.findByRole("status", { name: "Exported" });
     expect(done.textContent).toContain("5 files");
     expect(done.textContent).toContain("1.9 MB");
@@ -97,6 +101,15 @@ describe("the export dialog", () => {
     expect(within(dialog()).queryByRole("button", { name: /Undo/ })).toBeNull();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
     expect(useExportRequest.getState().request).toBeNull();
+  });
+
+  it("takes along the files that no page links to when it is asked", async () => {
+    await open("trip");
+    fireEvent.click(await within(dialog()).findByRole("checkbox", { name: "Take along 2 files that no page links to (1.4 MB)" }));
+    expect(within(dialog()).getByText(/bibliography entry and 2 files that no page links to · 3\.3 MB/)).toBeTruthy();
+    fireEvent.change(dest(), { target: { value: "/elsewhere/bundle" } });
+    await act(async () => fireEvent.click(exportButton()));
+    expect(vault.exported).toEqual([{ project: "trip", dest: "/elsewhere/bundle", unlinked: true }]);
   });
 
   it("says why an export stopped, and stays open to try another folder", async () => {

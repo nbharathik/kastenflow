@@ -148,6 +148,7 @@ pub fn run() {
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
+        .manage(downloads::Downloads::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)

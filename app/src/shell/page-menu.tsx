@@ -8,6 +8,7 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { askToExportPage } from "../features/projects/export/request";
 import { homeItem, saveSetupItem, smartProjectItems, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
 import { smartAvailable } from "../features/smart/availability";
@@ -43,6 +44,8 @@ export interface PageMenuState {
   sourceOpen: boolean;
   /** Opens "Open links from this page in…". */
   chooseOpens: () => void;
+  /** What the page is written in, in words, and what opens the languages; none while the page is not open. */
+  language?: { said: string; choose: () => void };
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -54,6 +57,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Split view": "split",
   "Side peek": "peek-page",
   "Open links from this page in…": "page-opens",
+  Language: "page-language",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Save as template": "save-template",
@@ -80,6 +84,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Present this page": "present-page",
   "Turn sections into a deck": "sections-deck",
   "Copy as Markdown": "copy-markdown",
+  "Export…": "export-page",
   "Print or save as PDF": "print",
   "Show in folder": "reveal-page",
   "Template for new pages…": "project-template",
@@ -145,7 +150,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, language, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -184,7 +189,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     // Plugins (Send to LaTeX, ...) add their rows here when they are on.
     ...pageMenuItems(),
     { label: "Copy as Markdown", icon: icon("copy"), onSelect: () => void copyAsMarkdown(note) },
-    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => window.print() },
+    { label: "Export…", icon: icon("upload"), onSelect: () => askToExportPage(note.path) },
+    { label: "Print or save as PDF", icon: icon("print"), onSelect: () => askToExportPage(note.path, "pdf") },
     ...(smartPage && smartOn ? [{ label: "Export as HTML file", icon: icon("download"), onSelect: () => void smartFlows().then((m) => m.exportSmartHtml(note.path, note.title)) }] : []),
     ...(inTauri() ? [{ label: "Show in folder", icon: icon("folder"), onSelect: () => void showInFolder(note.path) }] : []),
   ];
@@ -213,6 +219,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "Open in", icon: icon("open"), submenu: opens },
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
+    ...(language ? [{ label: "Language", icon: icon("globe"), hint: language.said, onSelect: language.choose }] : []),
     ...pageRows,
     "divider",
     { label: "View", icon: icon("code"), submenu: view },

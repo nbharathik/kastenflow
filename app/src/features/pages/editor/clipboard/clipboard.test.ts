@@ -119,6 +119,15 @@ describe("copying", () => {
     expect(paste("^", { html: copy, text })).toBe(PAGE.trimEnd().replace("| - | - |", "| --- | --- |"));
   });
 
+  it("gives links to others as the words they show, and to a page as links", () => {
+    const page = "see [[Page]], [[Page#Part|my words]] and [[sources/paper.pdf]]";
+    editor.open(`${page}\n`);
+    const { dom, text } = copied();
+    expect(dom.textContent).toBe("see Page, my words and paper.pdf");
+    const html = dom.innerHTML;
+    expect(paste("^", { html, text })).toBe(page);
+  });
+
   it("keeps the number of a picked item, in the text and pasted back", () => {
     editor.open("1. one\n2. two\n   1. under\n").caret("two");
     editor.press("Escape");

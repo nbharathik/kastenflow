@@ -76,8 +76,8 @@ const SlidesOverlays = lazy(() => import("../features/slides/SlidesOverlays"));
 const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDialog"));
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
-// "Export a project" (a bundle in a folder) loads when it is asked for.
-const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+// The export window (a page or a project as a PDF, a Word file, a web page, Markdown, a bundle) loads when it is asked for.
+const ExportWindow = lazy(() => import("../features/export/window/ExportWindow"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
@@ -320,7 +320,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {exporting && (
         <Suspense fallback={null}>
-          <ExportProject />
+          <ExportWindow />
         </Suspense>
       )}
       {trashing && (

@@ -1,13 +1,20 @@
 // What a copy gives to other apps. As HTML: lists without extra paragraphs, a
-// box for each to-do, formulas with their TeX. As text: the Markdown that the
-// page would write to its file.
+// box for each to-do, formulas with their TeX, links as the words they show.
+// As text: the Markdown that the page would write to its file.
 
 import { schemaCtx, serializerCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Schema } from "@milkdown/kit/prose/model";
 
 import { withoutBlankLines } from "../content";
+import { isFileTarget, parseWikiTarget } from "../links";
 import { withoutTaskSpace } from "../task-space";
+
+/** What a link says to someone who has no brackets to click: its own words, the page, or the file without its folder. */
+function linkWords(value: string): string {
+  const { title, heading, alias } = parseWikiTarget(value);
+  return alias || (isFileTarget(title) ? title.slice(title.lastIndexOf("/") + 1) : title) || heading || value;
+}
 
 function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {
   for (const li of root.querySelectorAll("li")) {
@@ -24,6 +31,8 @@ function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {
     const marks = "$".repeat(Number(math.dataset.dollars) || 1);
     math.textContent = marks + math.dataset.math! + marks;
   }
+  // The page reads a link back from its attributes, so the words are free for others.
+  for (const link of root.querySelectorAll<HTMLElement>("[data-wiki-link]")) link.textContent = linkWords(link.dataset.wikiLink!);
   for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) heading.removeAttribute("id");
 }
 

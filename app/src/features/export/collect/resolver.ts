@@ -5,6 +5,7 @@ import type { FileKind, Picture, Resolver, Target } from "@kastenflow/web-viewer
 import { parseKastenLink } from "../../../lib/kasten-links";
 import { resolveLink } from "../../../lib/vault/assets";
 import type { NoteMeta } from "../../../lib/vault/types";
+import { iconGlyph } from "../../pages/page/emoji";
 import { directoryOf, placeOf } from "../../workspace/links";
 import { titleOf } from "../../workspace/names";
 import { extensionOf, pictureType } from "../pictures";
@@ -15,6 +16,12 @@ export interface VaultFiles {
   boards: readonly { path: string; title: string }[];
   diagrams: readonly { path: string; title: string }[];
   databases: readonly { name: string; path: string }[];
+}
+
+/** A page's icon as a character: one chosen by name is its emoji, and a line icon, which is a drawing of the app's, is none. */
+export function iconOf(note: NoteMeta): string | null {
+  const glyph = note.icon ? iconGlyph(note.icon) : "";
+  return glyph && !glyph.startsWith("icon:") ? glyph : null;
 }
 
 export type CiteName = (key: string) => { who: string; year: string; title: string } | null;
@@ -38,7 +45,10 @@ export function resolverFor(note: NoteMeta, notes: readonly NoteMeta[], files: V
   const dir = directoryOf(notes);
   const place = placeOf(note);
 
-  const noteTarget = (to: NoteMeta, heading: string): Target => ({ to: "note", path: to.path, title: titleOf(to), ...(to.icon ? { icon: to.icon } : {}), ...(heading ? { heading } : {}) });
+  const noteTarget = (to: NoteMeta, heading: string): Target => {
+    const icon = iconOf(to);
+    return { to: "note", path: to.path, title: titleOf(to), ...(icon ? { icon } : {}), ...(heading ? { heading } : {}) };
+  };
 
   function fileTarget(path: string): Target {
     const kind = kindOfFile(path);

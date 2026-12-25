@@ -108,4 +108,6 @@ export interface Still {
   blocks?: Block[];
   /** A sharp picture of it. */
   picture?: Asset;
+  /** Pictures its blocks show that were drawn for this export, by the path the blocks name them with. Any other path is a file of the vault. */
+  drawn?: ReadonlyMap<string, Asset>;
 }
