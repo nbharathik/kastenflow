@@ -88,10 +88,15 @@ fn listed_in(index: &Path) -> io::Result<Vec<Oid>> {
         .map(u32::from_be_bytes)
         .ok_or_else(wrong)? as usize;
     let ids = bytes.get(IDS..IDS + count * 20).ok_or_else(wrong)?;
-    ids.chunks_exact(20)
+    ids.as_chunks::<20>()
+        .0
+        .iter()
         .map(|id| Oid::from_bytes(id).map_err(|_| wrong()))
         .collect()
 }
+
+/// Runs a step with the vault's write lock.
+type Locked<'a> = &'a dyn Fn(&mut dyn FnMut() -> Result<()>) -> Result<()>;
 
 /// Every object the packs in `objects` hold.
 fn in_packs(objects: &Path) -> HashSet<Oid> {
@@ -156,7 +161,7 @@ impl History {
     /// lock; `stop` is asked often, and ends the run where it is.
     pub(crate) fn pack(
         &self,
-        locked: &dyn Fn(&mut dyn FnMut() -> Result<()>) -> Result<()>,
+        locked: Locked<'_>,
         stop: &dyn Fn() -> bool,
     ) -> Result<Packed> {
         super::folder::has_git_folder(&self.root)?;
@@ -274,7 +279,7 @@ impl History {
     /// prune-packed` does.
     fn clear_small_files(
         &self,
-        locked: &dyn Fn(&mut dyn FnMut() -> Result<()>) -> Result<()>,
+        locked: Locked<'_>,
         stop: &dyn Fn() -> bool,
     ) -> Result<usize> {
         let held = in_packs(&self.objects());
