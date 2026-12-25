@@ -21,6 +21,12 @@ export type KeyAction =
   | "timer"
   | "restart"
   | "auto"
+  | "magnify"
+  | "notes"
+  | "question"
+  | "scroll"
+  | "larger"
+  | "smaller"
   | "reload";
 
 /** The actions that take the talk to another step or slide. */
@@ -44,7 +50,7 @@ export type KeyRow = readonly [keys: string, what: string];
 
 /** The keys of a presentation. The show's `?` list, the editor's shortcuts dialog and its "Presenting" card all read this one list. */
 export const SHOW_KEYS: readonly KeyRow[];
-/** P, H and E, listed when the show can draw on the slide. */
+/** The pen, a part shown larger, the notes and a question: listed in the app's show. */
 export const INK_KEYS: readonly KeyRow[];
 /** S, listed when the presenter's view can be opened. */
 export const PRESENTER_KEY: KeyRow;

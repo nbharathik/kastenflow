@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Progress } from "../../export/job.ts";
 import { newDeck } from "../../test/engine.ts";
 import { MemoryHost } from "../memory-host.ts";
+import { installDomShims } from "../../text/test-support.ts";
 import { EditorSession } from "./session.ts";
+
+installDomShims();
 
 // jsdom cannot draw an SVG into a canvas, so the browser's part is a stand-in that hands back three bytes.
 vi.mock("../../export/raster.ts", async (original) => ({
@@ -91,7 +94,7 @@ describe("exporting slides as a PDF", () => {
   it("has a page for each slide, and says how far it is", async () => {
     const session = await sessionOf("Tool use", 3);
     const told: Progress[] = [];
-    const { file } = await session.exports.pdf({ steps: "final" }, { progress: (now) => told.push(now) });
+    const { file } = await session.exports.pdf({ steps: "final", notes: false }, { progress: (now) => told.push(now) });
     expect(file.name).toBe("Tool use.pdf");
     expect(new TextDecoder("latin1").decode(file.bytes).match(/\/Type \/Page /g)).toHaveLength(3);
     expect(told.filter((now) => now.total > 0)).toEqual([1, 2, 3].map((done) => ({ doing: "Drawing the slides", done, total: 3 })));

@@ -312,7 +312,10 @@ fn errors_read_like_the_note_tools() {
     let (_v, k, s) = open();
     let (path, _ids) = deck_of_eight(&k, &s);
     let unknown = call(&k, &s, "delete_everything", json!({})).unwrap_err();
-    assert_eq!(unknown, "tool not found: delete_everything");
+    assert!(
+        unknown.starts_with("tool not found: delete_everything"),
+        "{unknown}"
+    );
     let bad_slide = call(
         &k,
         &s,

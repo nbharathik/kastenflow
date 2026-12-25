@@ -60,6 +60,9 @@ export function wordsIn(text: string | undefined): number {
   return (text ?? "").split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
+/** How much of a talk a slide is: something for being there, and more for each word there is to say on it. */
+export const weightOf = (slide: Pick<Deck["slides"][number], "notes">): number => BASE_WEIGHT + wordsIn(slide.notes);
+
 const tempoOf = (wpm: number): Tempo => (wpm > FAST_WPM ? "fast" : wpm < SLOW_WPM ? "slow" : "steady");
 
 /** How the run went against the plan, for the slides it timed in the deck's order. */
@@ -67,7 +70,7 @@ export function paceOf(deck: Pick<Deck, "slides">, record: Pick<RehearsalRecord,
   const timed = new Map(record.slides.map((slide) => [slide.id, slide.ms]));
   const slides = deck.slides.filter((slide) => timed.has(slide.id));
   const target = record.targetMs !== undefined && record.targetMs > 0 ? record.targetMs : undefined;
-  const weights = slides.map((slide) => BASE_WEIGHT + wordsIn(slide.notes));
+  const weights = slides.map(weightOf);
   const sum = weights.reduce((a, b) => a + b, 0);
   const rows = slides.map((slide, i): PaceRow => {
     const ms = timed.get(slide.id) ?? 0;
