@@ -29,9 +29,10 @@ export function ChangeSetBar({ thread }: { thread: Thread }) {
     const done = await applyChanges(thread.id);
     setBusy(null);
     if (!done.ok) return setProblem(done.error);
-    if (done.value.status === "stale") {
+    if (done.value.status === "applied") setOpen(false);
+    else {
       setOpen(true);
-      setProblem("Some files changed since the chat staged its changes, so nothing was written. Recalculate them below, or discard the changes.");
+      setProblem("Some files changed since the chat staged its changes, so nothing was written. Recalculate them above, or discard the changes.");
     }
   };
   const discard = async () => {
@@ -39,12 +40,13 @@ export function ChangeSetBar({ thread }: { thread: Thread }) {
     const done = await discardChanges(thread.id);
     setBusy(null);
     setAsking(false);
-    if (!done.ok) setProblem(done.error);
+    setProblem(done.ok ? null : done.error);
+    if (done.ok) setOpen(false);
   };
 
   return (
     <section className="kasten-changes" aria-label="This chat's staged changes">
-      {open && <ChangeSetView thread={thread} />}
+      {open && <ChangeSetView thread={thread} onSettled={() => setProblem(null)} />}
       {problem && (
         <Callout tone="bad" icon="alert" role="alert">
           {problem}

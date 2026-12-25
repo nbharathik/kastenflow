@@ -27,15 +27,15 @@ const DeckVersions = lazy(() => import("../../review/deck/DeckChange").then((m) 
 
 const kb = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : bytes < 1_048_576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`);
 
-export function ChangeSetView({ thread }: { thread: Thread }) {
+/** `onSettled`: the changes were planned again, so what was said of the old ones is over. */
+export function ChangeSetView({ thread, onSettled }: { thread: Thread; onSettled?: () => void }) {
   const [view, setView] = useState<ChangesView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dropped, setDropped] = useState<Recalculated["dropped"]>([]);
   const [busy, setBusy] = useState(false);
   const id = thread.id;
-  const marker = `${thread.changes?.id ?? ""}:${thread.changes?.count ?? 0}`;
 
-  // Read when opened, and again when the chat stages more or the set is replaced.
+  // Read when opened, and again whenever the chat stages something: a second change to the same file leaves the count as it was.
   useEffect(() => {
     let live = true;
     loadChanges(id).then(
@@ -45,7 +45,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     return () => {
       live = false;
     };
-  }, [id, marker]);
+  }, [id, thread.changes]);
 
   const stale = useMemo(() => (view ? staleOf(view) : []), [view]);
   const files = useMemo(() => (view ? ordered(view.files) : []), [view]);
@@ -55,8 +55,10 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     const done = await recalcChanges(id);
     setBusy(false);
     if (done.ok) {
+      setView(done.value.view);
       setDropped(done.value.dropped);
       setProblem(null);
+      onSettled?.();
     } else setProblem(done.error);
   };
 
