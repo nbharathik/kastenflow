@@ -13,11 +13,11 @@ const SESSIONS = 50;
 /** Changes a chat may undo at once. More than this are asked about first, with their count. */
 export const ASK_OVER = 5;
 
-/** How many changes undoing the session would revert. */
+/** How many changes undoing the session would revert; without end when the session is too long ago to count. */
 export async function changesInSession(client: VaultClient, session: string): Promise<number> {
   const [sessions, commits] = await Promise.all([client.sessions(SESSIONS), client.history(null, LOOK_BACK)]);
   const found = sessions.find((s) => s.id === session);
-  return found ? changesLeft(found, commits) : 0;
+  return found ? changesLeft(found, commits) : Number.POSITIVE_INFINITY;
 }
 
 /** Takes single changes back, the newest first, each as a new commit. Stops, and
@@ -37,7 +37,8 @@ export async function undoChanges(client: VaultClient, newestFirst: readonly str
  * where, at a change made since that it would overwrite. */
 export async function undoTheUndo(client: VaultClient, reverted: readonly string[]): Promise<Undone> {
   const wanted = new Set(reverted);
-  const log = await client.history(null, LOOK_BACK);
+  // Each change taken back is a commit of its own, so a long undo is looked for as far back as it goes.
+  const log = await client.history(null, LOOK_BACK + 2 * reverted.length);
   const redone: string[] = [];
   // An undo that was itself taken back earlier has nothing left to take back.
   const gone = undoneIds(log);

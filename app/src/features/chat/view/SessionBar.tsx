@@ -18,19 +18,19 @@ import { UndoOutcome, type Outcome } from "../../review/UndoOutcome";
 import { ASK_OVER, changesInSession, undoTheUndo } from "../../review/session-undo";
 import { useReview } from "../../review/store";
 import { ConfirmBar } from "../../review/ui";
-import { deckFilesChanged } from "../../slides/events";
 import { useWorkspace } from "../../workspace/store";
 import { isAgentProvider } from "../agents/names";
 import { useChat } from "../store";
+import { touched } from "../store-events";
 import type { Thread } from "../thread";
 import { useChatLinks } from "./links";
 import { changedLabel, lastChange, useSessionUi } from "./session-ui";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** The decks the thread's tools changed, so an open one takes the undo in (the browser preview has no file watcher to tell it). */
-const decksOf = (thread: Thread): string[] => [
-  ...new Set(thread.messages.flatMap((m) => (m.role === "assistant" ? m.parts.flatMap((p) => (p.kind === "tool" && p.result?.ok ? p.result.paths : [])) : [])).filter((p) => p.endsWith(".deck"))),
+/** What the thread's tools changed, so an open page, board, deck or diagram takes the undo in (the browser preview has no file watcher to tell it). */
+const pathsOf = (thread: Thread): string[] => [
+  ...new Set(thread.messages.flatMap((m) => (m.role === "assistant" ? m.parts.flatMap((p) => (p.kind === "tool" && p.result?.ok ? p.result.paths : [])) : []))),
 ];
 
 export function SessionBar({ thread }: { thread: Thread }) {
@@ -49,6 +49,8 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
   const { key, notes } = lastChange(thread);
   const hidden = useSessionUi((s) => s.dismissed[thread.id] === key);
   const asked = useSessionUi((s) => s.undoAsked[thread.id] ?? 0);
+  const undid = useSessionUi((s) => s.undid[thread.id]);
+  const { tookBack } = useSessionUi.getState();
   const handled = useRef(asked);
   // A new answer while asking puts the question away: the chat may change
   // more, and the undo would not take that in.
@@ -67,7 +69,7 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
       setOutcome({ error: message(err) });
     }
     setBusy(false);
-    deckFilesChanged(decksOf(thread));
+    touched(pathsOf(thread));
     await refresh();
     void useReview.getState().refresh();
   };
@@ -75,7 +77,11 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
   const undo = () =>
     run(
       (client) => client.undoSession(session),
-      () => useChat.getState().undone(thread.id),
+      (undone) => {
+        tookBack(thread.id, undone.reverted);
+        setOutcome(null);
+        useChat.getState().undone(thread.id);
+      },
     );
 
   // A few changes are undone at once, with a way back; many are counted first.
@@ -97,6 +103,7 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
       (client) => undoTheUndo(client, reverted),
       () => {
         useChat.getState().undone(thread.id, false);
+        tookBack(thread.id, []);
         setOutcome(null);
         useWorkspace.getState().toast("Put this chat's changes back");
       },
@@ -110,16 +117,15 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
     // `start` reads the store and `session`, which a new ask finds as they are.
   }, [asked]);
 
-  const reverted = outcome && !("error" in outcome) && !outcome.conflict && thread.undone ? outcome.reverted : null;
-  const back = reverted && reverted.length > 0 ? reverted : null;
+  const back = !outcome && thread.undone && undid && undid.length > 0 ? undid : null;
   // The way back from an undo stays in sight, also where the line was put away before.
   const chip = !thread.streaming && asking === null && (!hidden || back !== null);
-  if (!(outcome && !reverted) && asking === null && !chip) return null;
+  if (!outcome && asking === null && !chip) return null;
 
   return (
     <section className="kasten-chat-session" aria-label="This chat's changes">
       {/* An undo that worked is said by the line itself, with the way back; one that did not needs its words. */}
-      {outcome && !reverted && <UndoOutcome outcome={outcome} />}
+      {outcome && <UndoOutcome outcome={outcome} />}
       {asking !== null && (
         <ConfirmBar
           title={asking > 0 ? `Undo ${asking} changes from this chat?` : "Undo this chat's changes?"}
@@ -150,6 +156,7 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
           </button>
           <button type="button" className="kasten-chat-session-icon" aria-label="Hide this" title="Hide this until the chat changes something new" onClick={() => {
               setOutcome(null);
+              tookBack(thread.id, []);
               useSessionUi.getState().dismiss(thread.id, key);
             }}>
             <Icon name="close" className="size-3.5" />
