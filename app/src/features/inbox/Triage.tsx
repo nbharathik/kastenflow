@@ -16,6 +16,7 @@ import { TriageContext } from "./TriageContext";
 import { archiveCard, deferCard, makeTask, setReading } from "./triage-actions";
 import { HELP, actOf, helpText, type TriageAct } from "./triage-keys";
 import { undoLast } from "../workspace/undo";
+import { usePlaceState } from "../workspace/place-state";
 
 /** Triage: the cards waiting to be dealt with, one at a time, with the list
  * around it in view. Every action has a key (the help line under the buttons
@@ -26,8 +27,8 @@ import { undoLast } from "../workspace/undo";
  * reading states leave the card in front of you. */
 export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => void }) {
   const today = dayFrom(0);
-  const [weekOnly, setWeekOnly] = useState(false);
-  const [at, setAt] = useState(0);
+  const [weekOnly, setWeekOnly] = usePlaceState("triage week", false);
+  const [at, setAt] = usePlaceState("triage at", 0);
   const [picking, setPicking] = useState<Picking | null>(null);
   const root = useRef<HTMLElement>(null);
   const moving = useShell((s) => s.moving);

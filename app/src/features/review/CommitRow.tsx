@@ -10,6 +10,7 @@ import { lazyNow } from "../../lib/lazy-now";
 import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
@@ -23,6 +24,7 @@ import { message } from "./store";
 import { ClientBadge, Pill, QUIET } from "./ui";
 import { clientOf, count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
+import { usePlaceState } from "../workspace/place-state";
 import { isPagePath } from "../../lib/vault/note-name";
 
 /** Most files drawn at first for a commit that touched many. */
@@ -46,7 +48,7 @@ function remember(client: VaultClient, id: string, files: ChangedFile[]): void {
 
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
   return (
     <li className="rounded-md">
@@ -107,7 +109,7 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
   return (
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
       <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-        {busy ? "Undoing…" : "Undo this change"}
+        <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
       </button>
       {!commit.merge && <RestoreVault commit={commit} />}
       {problem && (

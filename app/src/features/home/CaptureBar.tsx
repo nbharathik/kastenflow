@@ -8,17 +8,19 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isAddress } from "../../lib/address";
 import { Icon } from "../../ui/Icon";
 import { Kbd } from "../../ui/Kbd";
+import { Words } from "../../ui/Words";
 import { editorKeys } from "../shortcuts/editor-keys";
 import { captureThought } from "../workspace/capture";
 import { useWorkspace } from "../workspace/store";
 import { clipOrKeep } from "../workspace/views/clip";
+import { useUnsent } from "../workspace/unsent";
 import { matchingActions, slashActions, type HomeAction } from "./actions";
 
 /** The most lines the field grows to before it scrolls. */
 const MAX_ROWS = 6;
 
 export function CaptureBar() {
-  const [text, setText] = useState("");
+  const [text, setText] = useUnsent("capture home");
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -109,7 +111,7 @@ export function CaptureBar() {
         />
         {clip ? (
           <button type="submit" disabled={busy} className="ui-btn is-primary is-sm">
-            {busy ? "Clipping…" : "Clip the page"}
+            <Words room="Clip the page">{busy ? "Clipping…" : "Clip the page"}</Words>
           </button>
         ) : (
           text.trim() !== "" &&
