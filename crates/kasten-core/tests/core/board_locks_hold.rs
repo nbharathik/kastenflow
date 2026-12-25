@@ -290,3 +290,53 @@ fn an_agent_still_works_around_a_locked_node() {
     );
     assert_eq!(node(&t, &board, &keep), before);
 }
+
+/// A page with a locked card on a board, and a second page.
+fn carded(k: &Kasten) -> (String, String) {
+    let me = &Actor::Human;
+    let page = |title: &str| {
+        let new = kasten_core::NewNote {
+            kind: kasten_core::Kind::Page,
+            title: title.into(),
+            date: "2026-09-24".into(),
+            project: None,
+            parent: None,
+            template: None,
+            icon: None,
+        };
+        k.create(me, &new, NOW).unwrap().meta.path
+    };
+    let (shown, other) = (page("Shown"), page("Other"));
+    let board = k.create_board(me, "Cards", None, NOW).unwrap();
+    let card = C::Card {
+        path: shown.clone(),
+        x: 0,
+        y: 0,
+        width: None,
+        height: None,
+    };
+    let made = k.board_apply(me, &board, &[card], NOW).unwrap().made;
+    set_lock(k, &board, &made[0], true);
+    (shown, other)
+}
+
+#[test]
+fn the_page_of_a_locked_card_is_not_taken_from_under_it() {
+    let (t, k, s) = open();
+    let (shown, other) = carded(&k);
+    let trash = |path: &str| AgentOp::Trash {
+        path: path.into(),
+        reason: None,
+    };
+    let merge = AgentOp::MergeNotes {
+        into: other.clone(),
+        from: vec![shown.clone()],
+    };
+    for op in [trash(&shown), merge] {
+        let why = refused(&k, &s, &op);
+        assert!(why.contains("locked card"), "{why}");
+        assert!(t.vault.root().join(&shown).exists());
+    }
+    done(k.agent_run(&s, &trash(&other), NOW).unwrap());
+    k.trash(&Actor::Human, &shown, NOW).unwrap();
+}

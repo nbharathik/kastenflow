@@ -394,7 +394,12 @@ body {
 /* Keyboard focus is always visible, in the accent colour. */
 :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+}
+/* In a layer, so that a row in a box that cuts what stands out can draw its ring inside. */
+@layer base {
+  :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
+    outline-offset: var(--focus-offset);
+  }
 }
 
 /* A whole part of the window that F6 went to (shell/parts.ts): the arrows scroll it. */

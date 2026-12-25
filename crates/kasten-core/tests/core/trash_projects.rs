@@ -270,6 +270,36 @@ fn a_project_goes_whole_in_one_change_and_comes_back_byte_for_byte() {
 }
 
 #[test]
+fn archiving_a_project_and_bringing_it_back_touches_nothing_but_its_page() {
+    let (t, k) = open();
+    let root = t.vault.root();
+    let before = snapshot(root);
+    let set = |value: serde_json::Value, at: Instant| {
+        let props = serde_json::Map::from_iter([("archived".to_owned(), value)]);
+        k.update_props(&H, PAGE, &props, at).unwrap()
+    };
+
+    assert!(set(true.into(), NOW).text.contains("archived: true"));
+    let mut away = snapshot(root);
+    assert!(k.list().unwrap().iter().any(|n| n.path == PLAN));
+    set(serde_json::Value::Null, later(1));
+    let mut back = snapshot(root);
+
+    // The page says when it last changed; all else of it is as it was.
+    let undated = |bytes: &[u8]| {
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        text.split_inclusive('\n')
+            .filter(|line| !line.starts_with("updated:"))
+            .collect::<String>()
+    };
+    assert_eq!(undated(&back[PAGE]), undated(&before[PAGE]));
+    for now in [&mut away, &mut back] {
+        now.insert(PAGE.to_owned(), before[PAGE].clone());
+        assert_same(now, &before);
+    }
+}
+
+#[test]
 fn undo_in_history_brings_back_what_history_never_held() {
     let (t, k) = open();
     let root = t.vault.root();

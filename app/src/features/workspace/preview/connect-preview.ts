@@ -71,13 +71,15 @@ export async function connectPreview(): Promise<Connection> {
   const week = dev && new URLSearchParams(location.search).has("week") ? await import("./demo-week") : null;
   const clock = week && new week.SetClock();
   const animations = await loadAnimations();
-  const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
-  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(tagged ? withDatabase(bigVault(big), big, tagged) : big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage).datedAsWritten();
+  // Projects with weeks of life in them, but not where a week of its own or a vault of another size is shown.
+  const life = big || board || blocks || week || inDemo() ? { files: {}, times: {}, lately: [] } : (await import("./samples-projects")).projectSamples();
+  const samples = { ...(dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples()), ...life.files };
+  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(tagged ? withDatabase(bigVault(big), big, tagged) : big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now, life.times) : new MemoryVault(samples, browserStorage, undefined, life.times).datedAsWritten();
   if (tagged) answerFormulas(client);
   client.atWork = standInsFor(samples);
   if (!dev) void leaveDeck();
   // Only the vault that is gone on a reload gets changes nobody made.
-  if (dev) client.addVersions(sampleWork(samples, Date.now()));
+  if (dev) client.addVersions(sampleWork(samples, Date.now(), life.lately));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
   // In a development build the console can have an agent propose a change: `kastenPropose("library/a.md", { after: "New text\n" })`.
   if (import.meta.env.DEV) proposeFromConsole(client);

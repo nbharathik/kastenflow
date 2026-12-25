@@ -137,6 +137,9 @@ async function slides(): Promise<void> {
 /** The views that are fetched ahead, in the usual order: most used first. */
 const AHEAD = ["home", "inbox", "journal", "library", "search", "tasks", "calendar", "boards", "tags", "chat", "highlights", "review", "history", "trash"];
 
+/** The tabs of each project and where was written last are remembered once the window is at rest. */
+const leftTabs = () => import("../features/projects/hub/page/remember").then((m) => m.startRemembering());
+
 /** What is preloaded: first what a press in the window itself opens (its menus and small panels), then the views this person used last,
  * then the usual ones. */
 function preloaded(): (() => Promise<unknown>)[] {
@@ -147,7 +150,7 @@ function preloaded(): (() => Promise<unknown>)[] {
     // A view this person uses comes with what its files open in.
     return code ? [code.home, ...(code.file && (used.includes(view) || view === "tags") ? [code.file] : [])] : [];
   });
-  return [fetchPutOff, projectHome, slides, ...loads.map((code) => code.load), loadSettings];
+  return [fetchPutOff, projectHome, leftTabs, slides, ...loads.map((code) => code.load), loadSettings];
 }
 
 /** Fetches the lazy views' code in idle time, one view per idle spell.

@@ -68,8 +68,11 @@ export class FakeBackend implements SmartBackend {
     return { id: "01PAGE", path, title: "Tracker", ready: true, height: 300, maxHeight: 500, problems: [], webImages: false, views: [], ...this.pageInfo };
   }
   webImagesSet: boolean[] = [];
-  async setWebImages(_page: string, allow: boolean): Promise<void> {
+  /** The stamp each choice about pictures was made for. */
+  webImagesStamps: (string | undefined)[] = [];
+  async setWebImages(_page: string, allow: boolean, stamp?: string): Promise<void> {
     this.webImagesSet.push(allow);
+    this.webImagesStamps.push(stamp);
   }
   /** Who made the page; a test changes it. */
   trustOf: Trust = { madeBy: null, needsAllow: false, allowed: false };

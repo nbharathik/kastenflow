@@ -61,6 +61,7 @@ pub fn describe(ops: &[AgentOp]) -> String {
             "set_note_meta" => ("page setting", "page settings"),
             "set_task" => ("to-do ticked or unticked", "to-dos ticked or unticked"),
             "set_project_state" => ("project state", "project states"),
+            "project_standing" => ("project's standing", "projects' standings"),
             "add_comment" => ("comment", "comments"),
             "resolve_comment" => ("comment resolved", "comments resolved"),
             "update_tag_schema" => ("tag schema", "tag schemas"),

@@ -26,6 +26,7 @@ mod again;
 mod apply;
 mod base64;
 mod canvas;
+mod compose;
 mod csv;
 mod days;
 mod enml;

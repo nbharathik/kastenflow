@@ -69,11 +69,21 @@ export const pictureOf = (path: string) => `${path}.svg`;
 
 export const isDiagramPath = (path: string) => path.endsWith(DIAGRAM_EXT);
 
+/** The embed that shows the diagram at `path` in a page: named by its file, or by its whole path where another of `paths` has the same file name. */
+export function embedOf(path: string, paths: readonly string[] = []): string {
+  const name = fileName(path);
+  const same = paths.some((other) => other !== path && fileName(other).toLowerCase() === name.toLowerCase());
+  return `![[${same ? path : name}]]`;
+}
+
 /** Whether a link or a card names a diagram's picture, which shows the diagram too. */
 export const isPicturePath = (path: string) => path.endsWith(PICTURE_EXT);
 
 /** The source's path for either of a diagram's two files. */
 export const sourceOf = (path: string) => (isPicturePath(path) ? path.slice(0, -4) : path);
+
+/** The folder of the project a diagram is in, null outside projects. */
+export const projectOfPath = (path: string): string | null => /^projects\/([^/]+)\//.exec(path)?.[1] ?? null;
 
 /** The text of a title that may name a diagram: no [ ] | or control characters (kasten-core `checked_title`). */
 export const validTitle = (title: string) => title.trim() !== "" && !/[[\]|]/.test(title) && !/\p{Cc}/u.test(title);

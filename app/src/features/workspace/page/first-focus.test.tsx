@@ -1,5 +1,5 @@
 // Where the cursor is as a page opens: in the title of a new page, in the text
-// of an empty journal day, and never taken from a field the person went on to.
+// of an empty page or journal day, and never taken from a field the person went on to.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -11,12 +11,13 @@ import { initialLayout } from "../tabs";
 import { NotePage } from "./NotePage";
 
 const DAY = "journal/2026-03-04.md";
+const EMPTY = "pages/Empty.md";
 let vault: MemoryVault;
 let late: () => void;
 
 beforeEach(async () => {
   localStorage.clear();
-  vault = new MemoryVault({ [DAY]: "---\ntitle: 2026-03-04\n---\n" });
+  vault = new MemoryVault({ [DAY]: "---\ntitle: 2026-03-04\n---\n", [EMPTY]: "---\ntitle: Empty\n---\n" });
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
   // Reads wait until they are let go: what the person does meanwhile comes first.
@@ -93,4 +94,20 @@ it("an empty journal day in a pane that is not in use takes no focus", async () 
   await editorReady();
   await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
   expect(inText()).toBe(false);
+});
+
+it.each([false, true])("an empty page in a tab starts in its text, unless the person is elsewhere (%s)", async (busy) => {
+  const { TabContext } = await import("../pane-context");
+  render(
+    <TabContext.Provider value="a-tab">
+      <input aria-label="Elsewhere" />
+      <NotePage client={useWorkspace.getState().client!} path={EMPTY} />
+    </TabContext.Provider>,
+  );
+  if (busy) elsewhere().focus();
+  await act(async () => late());
+  await editorReady();
+  if (!busy) return expect.poll(inText, { timeout: 5000 }).toBe(true);
+  await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+  expect(document.activeElement).toBe(elsewhere());
 });

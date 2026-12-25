@@ -48,6 +48,7 @@ function everyCall(): Required<LinkProvider> {
     mountAskBlock: vi.fn(),
     openMenu: vi.fn(() => true),
     webTitle: vi.fn(),
+    placeName: vi.fn(() => null),
     people: vi.fn(() => []),
     weekStart: vi.fn(() => 1),
     databases: vi.fn(() => []),

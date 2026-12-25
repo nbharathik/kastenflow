@@ -3,7 +3,7 @@
 //! one agent op for the core to refuse, run or keep for review.
 
 use kasten_core::agent::AgentOp;
-use kasten_core::{Error, ProjectState, Result, slugify};
+use kasten_core::{Error, ProjectState, Result, StandingInput, slugify, today};
 use serde_json::{Map, Value};
 
 use super::lookup::Lookup;
@@ -34,10 +34,28 @@ pub(crate) fn reorder_children(k: &dyn Lookup, a: ReorderChildrenArgs) -> Result
     Ok(AgentOp::ReorderChildren { parent, ids })
 }
 
-pub(crate) fn create_project(_: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+pub(crate) fn create_project(k: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+    let setup = a.setup.map(|given| setup_id(k, given)).transpose()?;
     Ok(AgentOp::CreateProject {
         title: a.title,
-        setup: a.setup,
+        setup,
+    })
+}
+
+/// The id of a setup that is named by what it is called, when one setup is
+/// called so; everything else stays as it was given.
+fn setup_id(k: &dyn Lookup, given: String) -> Result<String> {
+    let setups = k.kasten().list_setups()?;
+    let named = given.trim();
+    if setups.iter().any(|setup| setup.id == named) {
+        return Ok(given);
+    }
+    let mut called = setups
+        .into_iter()
+        .filter(|setup| setup.name.to_lowercase() == named.to_lowercase());
+    Ok(match (called.next(), called.next()) {
+        (Some(setup), None) => setup.id,
+        _ => given,
     })
 }
 
@@ -78,7 +96,7 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
         .map(|folder| Some(folder.to_owned()))
         .ok_or_else(|| {
             Error::Invalid(format!(
-                "No project called {name}; list_projects names them"
+                "No project called {name}; list_projects names them. One that waits for review is not there yet"
             ))
         })
 }
@@ -111,9 +129,35 @@ pub(crate) fn save_project_setup(k: &dyn Lookup, a: SaveProjectSetupArgs) -> Res
 }
 
 pub(crate) fn set_project_state(k: &dyn Lookup, a: SetProjectStateArgs) -> Result<AgentOp> {
+    if let Some(standing) = standing_of(&a.change)? {
+        return Ok(AgentOp::ProjectStanding {
+            path: project_page(k, &a.project)?,
+            standing,
+            day: today(),
+        });
+    }
     Ok(AgentOp::SetProjectState {
         path: project_page(k, &a.project)?,
         state: state_of(a.change)?,
+    })
+}
+
+/// The sentence in `standing`, when the change is one. It waits for the
+/// person's yes, so it comes alone: the other keys are written at once.
+fn standing_of(change: &Value) -> Result<Option<StandingInput>> {
+    let Some(given) = change.get("standing") else {
+        return Ok(None);
+    };
+    if change.as_object().is_some_and(|keys| keys.len() > 1) {
+        return Err(Error::Invalid(
+            "standing goes alone: it waits for the person's yes and sets the health itself. Change the rest in another call".to_owned(),
+        ));
+    }
+    serde_json::from_value(given.clone()).map(Some).map_err(|_| {
+        Error::Invalid(
+            "standing is an object such as {\"state\": \"At risk\", \"text\": \"The venue is late\"}"
+                .to_owned(),
+        )
     })
 }
 
@@ -134,9 +178,11 @@ fn state_of(change: Value) -> Result<ProjectState> {
             "nextAction" | "next_action" => "nextAction",
             "reviewed" | "lastReview" | "last_review" => "reviewed",
             "reviewAfter" | "review_after" => "reviewAfter",
+            "pausedUntil" | "paused_until" => "pausedUntil",
+            "pausedFor" | "paused_for" => "pausedFor",
             other => {
                 return Err(Error::Invalid(format!(
-                    "“{other}” is not part of a project's state. The keys are status, health, nextAction, reviewed and reviewAfter"
+                    "“{other}” is not part of a project's state. The keys are status, health, nextAction, reviewed, reviewAfter, pausedUntil, pausedFor and standing"
                 )));
             }
         };

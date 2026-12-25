@@ -58,7 +58,7 @@ function withoutLast(text: string): string | null {
 }
 
 /** Versions that say the last paragraph of some sample pages is the stand-ins' work. The pages stay as they are. */
-export function sampleWork(files: Readonly<Record<string, string>>, now: number): Record<string, Version[]> {
+export function sampleWork(files: Readonly<Record<string, string>>, now: number, more: readonly (readonly [path: string, by: { session: string; client: string }, minutes: number])[] = []): Record<string, Version[]> {
   const out: Record<string, Version[]> = {};
   const wrote = (path: string, by: { session: string; client: string }, minutes: number) => {
     const text = files[path];
@@ -75,6 +75,7 @@ export function sampleWork(files: Readonly<Record<string, string>>, now: number)
   wrote(ROADMAP, { session: "preview-claude-code", client: "claude-code" }, 9);
   wrote(DRAFT, { session: "preview-claude-code", client: "claude-code" }, 6);
   wrote(RELATED, { session: "preview-codex", client: "codex" }, 4);
+  for (const [path, by, minutes] of more) wrote(path, by, minutes);
   return out;
 }
 

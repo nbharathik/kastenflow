@@ -226,7 +226,7 @@ impl Kasten {
                 self.no_locked_links(&title, path, "rename it")?;
             }
             // Sub-pages go to the trash along with their page, a board's locked
-            // nodes with their board, and with a project all that is in its
+            // nodes with their board, a locked card's page from under it, and with a project all that is in its
             // folder.
             AgentOp::Trash { path, .. } => {
                 let going = self.going_with(path)?;
@@ -238,6 +238,7 @@ impl Kasten {
                 }
                 for each in self.trash_touches(path)? {
                     self.no_locked_nodes(&each)?;
+                    self.no_locked_cards(&each, "put it in the trash")?;
                 }
             }
             AgentOp::BoardChanges { board, changes, .. } => {
@@ -300,6 +301,7 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
+            | AgentOp::ProjectStanding { .. }
             | AgentOp::SetTagViews { .. }
             | AgentOp::RenameTag { .. }
             | AgentOp::UpdateProps { .. } => self.structure_refusals(op, staged_new)?,

@@ -12,15 +12,28 @@ use super::merging::trashed_from;
 use crate::error::Result;
 use crate::studio::page_of_folder;
 
-/// A note this computer put in the trash while the other computer edited
-/// it: git follows the move into `.trash/` with the edit, and here the
-/// note comes back out, edit and all, since an edit wins over a delete.
+/// A note one computer put in the trash while the other edited it: git
+/// follows the move into `.trash/` with the edit, and here the note comes back
+/// out, edit and all, since an edit wins over a delete. It is the same
+/// whichever of the two joins them.
 pub(super) fn untrash_edited(
     repo: &Repository,
     index: &mut Index,
     (base, ours, theirs): (&Tree<'_>, &Tree<'_>, &Tree<'_>),
 ) -> Result<()> {
-    let diff = repo.diff_tree_to_tree(Some(base), Some(theirs), None)?;
+    out_with_the_edits(repo, index, base, theirs, ours)?;
+    out_with_the_edits(repo, index, base, ours, theirs)
+}
+
+/// Brings out what `editor` edited since `base` and `trasher` has no more.
+fn out_with_the_edits(
+    repo: &Repository,
+    index: &mut Index,
+    base: &Tree<'_>,
+    editor: &Tree<'_>,
+    trasher: &Tree<'_>,
+) -> Result<()> {
+    let diff = repo.diff_tree_to_tree(Some(base), Some(editor), None)?;
     let edited: Vec<String> = diff
         .deltas()
         .filter(|d| d.status() == git2::Delta::Modified)
@@ -29,7 +42,8 @@ pub(super) fn untrash_edited(
         .filter(|p| !p.starts_with(".trash/"))
         .collect();
     for path in edited {
-        if index.get_path(Path::new(&path), 0).is_some() || ours.get_path(Path::new(&path)).is_ok()
+        if index.get_path(Path::new(&path), 0).is_some()
+            || trasher.get_path(Path::new(&path)).is_ok()
         {
             continue;
         }

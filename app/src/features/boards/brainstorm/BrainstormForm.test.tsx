@@ -69,9 +69,26 @@ describe("brainstorm on a board", () => {
     expect(session).toMatchObject({ client: "kasten-brainstorm", commits: 10 });
 
     const toast = useWorkspace.getState().toasts.at(-1)!;
-    expect(toast.text).toBe("Placed 4 ideas on the board. Undo them all from History.");
+    expect(toast.text).toBe("Placed 4 ideas on the board");
     act(() => toast.action!.run());
     expect(useWorkspace.getState().place).toEqual({ view: "history" });
+  });
+
+  it("goes back as one step with Ctrl+Z on the board, notes and all, before what was done earlier", async () => {
+    useChat.getState().connect(previewChat(() => vault, { pace: 0 }));
+    const board = (await vault.board(BOARD)).nodes;
+    const notes = (await vault.list()).map((n) => n.path);
+    const { view, form } = await openForm();
+    fireEvent.click(await within(form).findByRole("radio", { name: "4" }));
+    await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Brainstorm" })));
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(6));
+    const canvas = view.getByLabelText(/^Whiteboard:/);
+    // The form is gone, and the keys are the board's.
+    await waitFor(() => expect(document.activeElement).toBe(canvas));
+    await act(async () => void fireEvent.keyDown(canvas, { key: "z", ctrlKey: true }));
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__node")).toHaveLength(1));
+    expect((await vault.board(BOARD)).nodes).toEqual(board);
+    expect((await vault.list()).map((n) => n.path)).toEqual(notes);
   });
 
   it("asks the chosen provider for the chosen number of ideas, and remembers the model", async () => {

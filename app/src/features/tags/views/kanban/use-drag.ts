@@ -114,8 +114,8 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
       const from = event.currentTarget.dataset.column;
       const target = event.target as HTMLElement;
       const card = target.closest<HTMLElement>("[data-card]");
-      // Modifier clicks open the card elsewhere; they never drag. Nor does a card's own button.
-      if (!card || from === undefined || target.closest("button, a, input, [data-pick]") || active.current) return;
+      // Modifier clicks open the card elsewhere; they never drag. Nor does a card's own button (`data-hit` is the card itself as one).
+      if (!card || from === undefined || target.closest("button:not([data-hit]), a, input, [data-pick]") || active.current) return;
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       settling.current?.drop();
       const path = card.dataset.card!;

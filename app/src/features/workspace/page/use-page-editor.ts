@@ -178,8 +178,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         // Only the pane the person is in takes the focus, and only when nothing else has it.
         const focus = Boolean(keep.focused) && focusIsFree() && useWorkspace.getState().layout.focus === paneId;
         if (!jumping(session.path)) handle.placeCaret(keep.caret, focus);
-      } else if (journal && !compact && !headless && !loaded.body.trim()) {
-        // An empty journal day is there to be written in, unless the person went on elsewhere while it loaded.
+      } else if ((journal || (tab !== null && loaded.note.meta.kind !== "project")) && !compact && !headless && !loaded.body.trim()) {
+        // An empty page or journal day is there to be written in, unless the person went on elsewhere while it loaded.
         if (focusIsFree() && useWorkspace.getState().layout.focus === paneId) handle.focusStart();
       } else if (journal && tab !== null && loaded.note.meta.title === isoDay(new Date()) && focusIsFree() && useWorkspace.getState().layout.focus === paneId) {
         // Today goes on where it ends, also when it began with a template: the page is opened to write in.

@@ -13,6 +13,19 @@ use crate::error::Result;
 /// parent: this many in a row from before the first moment end the walk.
 const OLDER: usize = 64;
 
+/// Ops that rewrite the links in other pages along with what they are about:
+/// a page they only touched was not worked on.
+pub(crate) const LINK_FOLLOWING_OPS: [&str; 8] = [
+    "rename_note",
+    "rename_tag",
+    "rename_diagram",
+    "move_note",
+    "move_diagram",
+    "nest_note",
+    "convert_note",
+    "trash_note",
+];
+
 /// A file a commit changed. A rename is one change, with both paths.
 pub(crate) struct SpanChange {
     pub path: String,
@@ -58,6 +71,51 @@ impl History {
         }
         out.reverse();
         Ok(out)
+    }
+
+    /// The newest commits, at most `most`, newest first.
+    pub(crate) fn newest_ids(&self, most: usize) -> Result<Vec<String>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(Vec::new());
+        }
+        // Commits of the same second need their parents too for the order.
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let ids = walk
+            .take(most)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(ids.iter().map(Oid::to_string).collect())
+    }
+
+    /// The commits made since `rev`, newest first; none when `rev` is not in
+    /// this history any more or there are more than `most`.
+    pub(crate) fn ids_since(&self, rev: &str, most: usize) -> Result<Option<Vec<String>>> {
+        let repo = self.repo();
+        let (Ok(old), Some(head)) = (
+            Oid::from_str(rev),
+            repo.head().ok().and_then(|h| h.target()),
+        ) else {
+            return Ok(None);
+        };
+        if repo.find_commit(old).is_err() || !repo.graph_descendant_of(head, old)? {
+            return Ok(None);
+        }
+        let mut walk = repo.revwalk()?;
+        walk.push(head)?;
+        walk.hide(old)?;
+        // Commits of the same second need their parents too for the order.
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let ids = walk
+            .take(most + 1)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok((ids.len() <= most).then(|| ids.iter().map(Oid::to_string).collect()))
+    }
+
+    /// What the commit `id` changed, when it changed something in `folder`
+    /// and is no merge.
+    pub(crate) fn commit_under(&self, id: &str, folder: &str) -> Result<Option<SpanCommit>> {
+        self.span_commit(Oid::from_str(id)?, Some(folder))
     }
 
     /// Newest first.

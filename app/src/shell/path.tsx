@@ -20,6 +20,7 @@ import { longDay } from "../lib/dates";
 import { useToday } from "../lib/use-today";
 import { withoutPageEnding } from "../lib/vault/note-name";
 import type { NoteMeta } from "../lib/vault/types";
+import { faceWithout } from "../plugins/off";
 import { lineIcon } from "../ui/glyph";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import type { PaneCrumb } from "../ui/PaneBar";
@@ -40,7 +41,7 @@ const siblings = (name: string, items: () => Beside[], current: string) =>
 
 /** Views with a name of their own that the sidebar does not list. */
 const NAMES: Partial<Record<string, string>> = { home: "Home", overview: "Projects", web: "Browser" };
-export const viewName = (view: string): string => NAMES[view] ?? findNav(view as ViewId)?.label ?? "";
+export const viewName = (view: string): string => NAMES[view] ?? findNav(view as ViewId)?.label ?? faceWithout(view)?.title ?? "";
 
 /** A view as a part of the path. */
 function viewCrumb(view: ViewId): PaneCrumb {
@@ -49,7 +50,7 @@ function viewCrumb(view: ViewId): PaneCrumb {
   return {
     id: `view:${view}`,
     label,
-    icon: <IconOrEmoji icon={lineIcon(view === "home" ? "home" : (findNav(nav as ViewId)?.icon ?? "page"))} />,
+    icon: <IconOrEmoji icon={lineIcon(view === "home" ? "home" : (findNav(nav as ViewId)?.icon ?? faceWithout(view)?.icon ?? "page"))} />,
     onOpen: (event) => useWorkspace.getState().go({ view: nav as ViewId }, howFrom(event)),
     siblings: siblings(label, viewsBeside, nav),
   };
@@ -120,6 +121,9 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, titleAway
     return [journal!, { ...day!, away: !titleAway }];
   }
   if (parts?.path?.length) return [top, ...parts.path];
+  // While a plugin is off, or still loading, a file of it is named by itself.
+  const without = path ? faceWithout(view, path) : null;
+  if (without) return here(without.title, lineIcon(without.icon));
   if (path && boards) {
     const folder = boards.find((b) => b.path === path)?.project ?? (path.startsWith("projects/") ? path.split("/")[1] : undefined);
     const project = folder ? projects(notes).find((p) => p.project === folder) : undefined;

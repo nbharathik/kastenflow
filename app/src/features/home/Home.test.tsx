@@ -105,6 +105,19 @@ describe("Home", () => {
     act(() => usePeek.setState({ peek: null }));
   });
 
+  it("goes to the line with C, also where the focus is on the part of the window around Home", async () => {
+    await home(TEMPLATES);
+    const pane = screen.getByRole("region", { name: "Pane" });
+    const line = await within(pane).findByRole("textbox", { name: "Quick note" });
+    // Where G and then H leave it.
+    const around = line.closest<HTMLElement>("[data-scroll-root]")!;
+    around.tabIndex = -1;
+    around.focus();
+    expect(document.activeElement).toBe(around);
+    fireEvent.keyDown(around, { key: "c" });
+    expect(document.activeElement).toBe(line);
+  });
+
   it("puts a card away with “Not now”, and Undo brings it back", async () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n", "library/other.md": "---\ntitle: Another\n---\nText.\n" });
     act(() => workedOn("library/other.md", "wrote"));

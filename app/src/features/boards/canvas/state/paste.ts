@@ -19,7 +19,7 @@ async function addWords(board: BoardController, texts: readonly string[], at: Po
   const sizes = texts.map(stickySize);
   const { box } = inRows(sizes, at);
   const others = instead ? board.doc.nodes.filter((n) => n.id !== instead) : board.doc.nodes;
-  const corner = clearCorner(others, instead ? box : { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 });
+  const corner = clearCorner(others, instead ? box : { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 }, board.view());
   const { spots } = inRows(sizes, corner);
   const nodes = texts.map((text, i) => ({ id: newId(), type: "text", text, ...spots[i]!, ...sizes[i]! }));
   const applied = await board.commit([...(instead ? [{ kind: "remove" as const, ids: [instead] }] : []), { kind: "restore", nodes, edges: [] }]);
@@ -56,7 +56,7 @@ async function addTargets(board: BoardController, targets: readonly Target[], at
   }
   const sizes = wanted.map(() => CARD);
   const { box } = inRows(sizes, at);
-  const { spots } = inRows(sizes, clearCorner(board.doc.nodes, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 }));
+  const { spots } = inRows(sizes, clearCorner(board.doc.nodes, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 }, board.view()));
   const applied = await board.commit(wanted.map((target, i) => ("path" in target ? { kind: "card", path: target.path, ...spots[i]! } : { kind: "link", url: target.url, ...spots[i]! })));
   if (applied) select(board.store, applied.made);
 }

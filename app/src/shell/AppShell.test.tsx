@@ -414,11 +414,12 @@ describe("AppShell", () => {
     await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
     expect(row("Pages").getAttribute("aria-expanded")).toBe("true");
-    await click("Pages");
+    const arrow = () => fireEvent.click(row("Pages").querySelector(".side-head-fold")!);
+    act(arrow);
     expect(row("Pages").getAttribute("aria-expanded")).toBe("false");
     expect(noRow("Welcome")).toBe(true);
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).foldedSections).toEqual(["Pages"]);
-    await click("Pages");
+    act(arrow);
     expect(row("Welcome")).toBeTruthy();
   });
 });

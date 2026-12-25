@@ -4,7 +4,7 @@
 use std::io::Read;
 use std::path::PathBuf;
 
-use kasten_core::guard::{Verdict, check_call_in};
+use kasten_core::guard::{COPY_OF_ENV, Verdict, check_call_in, check_call_in_copy};
 
 use crate::args::Args;
 use crate::commands::Outcome;
@@ -36,7 +36,13 @@ pub fn check(args: &Args) -> Outcome {
         return Ok(0);
     };
     let copy = std::env::var(COPY).is_ok_and(|value| value == "1");
-    match check_call_in(&root, &String::from_utf8_lossy(&call), copy) {
+    let call = String::from_utf8_lossy(&call);
+    let original = std::env::var_os(COPY_OF_ENV).filter(|path| copy && !path.is_empty());
+    let says = match original {
+        Some(original) => check_call_in_copy(&root, &PathBuf::from(original), &call),
+        None => check_call_in(&root, &call, copy),
+    };
+    match says {
         Verdict::Pass => Ok(0),
         Verdict::Deny(why) => {
             say_err!("{why}");

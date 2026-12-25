@@ -89,7 +89,7 @@ fn a_weekly_review_makes_the_page_the_app_makes() {
     put(
         &d,
         "library/taken.md",
-        &format!("title: Weekly review {today}\ntype: page"),
+        &format!("title: {today} Weekly review\ntype: page"),
         "Mine.",
     );
     d.kasten.reindex().unwrap();
@@ -103,7 +103,7 @@ fn a_weekly_review_makes_the_page_the_app_makes() {
     else {
         panic!("{ops:?}")
     };
-    assert_eq!(title, &format!("Weekly review {today} (2)"));
+    assert_eq!(title, &format!("{today} Weekly review (2)"));
     assert_eq!(tags, &["review"]);
     assert_eq!(props["review"], "weekly");
     assert_eq!(props["date"], today.as_str());

@@ -15,6 +15,7 @@ import { takeAhead } from "../state/by-keys";
 import { setCardSize } from "../state/gestures";
 import { openBeside } from "../state/making";
 import { select } from "../state/store";
+import { handBack } from "../toolbar/dismiss";
 
 /** Puts the caret end of the note's text. */
 function caretAtEnd(editor: HTMLElement): void {
@@ -78,7 +79,7 @@ export function ExpandedCard({ id, path, active }: { id: string; path: string; a
   }, [leave]);
   const scrolls = active || focused;
   return (
-    <div className="kasten-card-expanded">
+    <div ref={handBack} className="kasten-card-expanded">
       <div className="kasten-card-bar" title="Drag to move">
         <span className="kasten-card-grip" aria-hidden="true" />
         <span className="flex-1" />

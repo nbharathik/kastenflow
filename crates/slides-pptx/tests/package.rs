@@ -42,7 +42,12 @@ fn everything() -> &'static [Sample] {
 }
 
 fn exported(deck: &Deck, files: &Files) -> Exported {
-    export(deck, files, &Options::default()).unwrap_or_else(|e| panic!("{}: {e}", deck.title))
+    // The hidden slides too: every slide of a deck is looked at.
+    let whole = Options {
+        include_hidden: true,
+        ..Options::default()
+    };
+    export(deck, files, &whole).unwrap_or_else(|e| panic!("{}: {e}", deck.title))
 }
 
 #[test]
