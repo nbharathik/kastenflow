@@ -6,7 +6,7 @@
 import type { AttachKind, Binding, Paused, PlanItem } from "./agent-types";
 import type { Approval } from "./agents/types";
 import type { Fork } from "./thread-versions";
-import type { ChangesInfo, ContextChip, FailKind, GenerationSettings, ToolCall, ToolResult } from "./types";
+import type { ChangesInfo, ContextChip, FailKind, GenerationSettings, ToolCall, ToolResult, Used } from "./types";
 
 /** Why a chip is on a thread: "auto" follows the page being looked at and is
  * swapped when that changes; "pinned" was an auto chip kept; "added" was
@@ -67,11 +67,15 @@ export interface Answer {
   turn: string | null;
   provider: string;
   model: string;
+  /** The model was the provider's own, not one picked for the chat: asked again, the question takes what is set there by then. */
+  byDefault?: boolean;
   parts: Part[];
   status: AnswerStatus;
   error: string | null;
   /** What kind of failure the error is, so the message can offer a way on. */
   errorKind?: FailKind;
+  /** The technical text behind the error, shown folded. */
+  errorDetail?: string;
   /** Something the person should know about how it was asked, such as a
    * setting the model did not take. */
   notice?: string;
@@ -123,6 +127,10 @@ export interface Thread {
   /** "Auto": small writes to the page in front are applied when the turn ends,
    * larger ones wait as staged changes (changes/auto.ts). Off unless set. */
   auto?: boolean;
+  /** "Look only": the model is given no tool that writes. Off unless set. */
+  look?: boolean;
+  /** What the whole chat has used, as its providers report it; absent while none has said. */
+  used?: Used;
   /** What it answers with, set in the Advanced popover; unset takes what was
    * last used with its model (prefs.ts). */
   settings?: GenerationSettings;
@@ -173,9 +181,9 @@ export const following = (thread: Pick<Thread, "follow">): boolean => thread.fol
 
 /** What the message box and its bar read of a thread: nothing that changes
  * per streamed frame, so they draw only when one of these does. */
-export type ComposerThread = Pick<Thread, "id" | "provider" | "model" | "settings" | "context" | "follow" | "allowImages" | "streaming" | "stopping" | "direct" | "auto">;
+export type ComposerThread = Pick<Thread, "id" | "provider" | "model" | "settings" | "context" | "follow" | "allowImages" | "streaming" | "stopping" | "direct" | "auto" | "look">;
 
-const COMPOSER_KEYS = ["id", "provider", "model", "settings", "context", "follow", "allowImages", "streaming", "stopping", "direct", "auto"] as const;
+const COMPOSER_KEYS = ["id", "provider", "model", "settings", "context", "follow", "allowImages", "streaming", "stopping", "direct", "auto", "look"] as const;
 
 /** The thread's `ComposerThread`: a new object each time, to be compared field by field (`useShallow`). */
 export function composerOf(thread: Thread | undefined): ComposerThread | undefined {

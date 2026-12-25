@@ -1,8 +1,12 @@
 import { type Theme, fontPairs } from "@kasten-slides/wasm";
 import type { JSX } from "react";
 
+import { fontStack } from "../../theme/fonts.ts";
 import { TextField } from "../panels/format/controls.tsx";
+import { stopAt, walkOptions } from "../panels/format/roving.ts";
 import type { EditorSession } from "../session/session.ts";
+import { fontsLook } from "../try-look/looks.ts";
+import { useTryLook } from "../try-look/useTryLook.tsx";
 import { editTheme } from "./theme-edit.ts";
 
 /** Typefaces that suit slides and travel well: the ones the editor bundles, the ones PowerPoint has, and a few open ones. */
@@ -37,31 +41,33 @@ export function ThemeFonts({ session, theme }: { session: EditorSession; theme: 
     if (name !== "" && name !== theme.fonts[role].family) editTheme(session, { fonts: { [role]: { family: name } } });
   };
   const pairs = fontPairs();
-  const pair = pairs.find(({ fonts }) => fonts.heading.family === theme.fonts.heading.family && fonts.body.family === theme.fonts.body.family);
+  const chosen = pairs.findIndex(({ fonts }) => fonts.heading.family === theme.fonts.heading.family && fonts.body.family === theme.fonts.body.family);
+  const tries = useTryLook(session, (name) => {
+    const pair = pairs.find((p, i) => p.name === name && i !== chosen);
+    return pair ? fontsLook(name, pair.fonts) : null;
+  });
   return (
     <div className="ks-dg-fonts">
-      <div className="ks-dg-font">
-        <span className="ks-sp-label">Pair</span>
-        {/* Headings and text at once, in typefaces that go together. */}
-        <select
-          className="ks-select"
-          aria-label="Font pair"
-          value={pair?.name ?? ""}
-          onChange={(event) => {
-            const chosen = pairs.find(({ name }) => name === event.target.value);
-            if (chosen) editTheme(session, { fonts: { heading: chosen.fonts.heading, body: chosen.fonts.body } });
-          }}
-        >
-          <option value="" disabled>
-            Choose…
-          </option>
-          {pairs.map(({ name }) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+      {/* Headings and text at once, in typefaces that go together, each named in its own. */}
+      <div className="ks-dg-pairs" role="listbox" aria-label="Font pair" {...tries.list((event) => walkOptions(event, 2))}>
+        {pairs.map(({ name, fonts }, i) => (
+          <button
+            key={name}
+            type="button"
+            role="option"
+            aria-selected={i === chosen}
+            title={name}
+            tabIndex={stopAt(i, chosen)}
+            className={`ks-btn ks-dg-pair${i === chosen ? " is-on" : ""}`}
+            style={{ fontFamily: fontStack({ ...theme, fonts }, "heading") }}
+            {...tries.option(name)}
+            onClick={() => i !== chosen && editTheme(session, { fonts: { heading: fonts.heading, body: fonts.body } })}
+          >
+            {name}
+          </button>
+        ))}
       </div>
+      {tries.said}
       {ROLES.map(([role, label]) => {
         const family = theme.fonts[role].family;
         return (

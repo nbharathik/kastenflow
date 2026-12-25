@@ -1,11 +1,11 @@
 // The typed way into slides-core in the browser. The generated glue in
 // ../pkg (built by scripts/build-wasm.mjs) is imported here and in references.ts, and nowhere else.
 
-import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm } from "../pkg/slides_wasm.js";
+import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm, warmUpStep as warmStep } from "../pkg/slides_wasm.js";
 import { applyChanges } from "./changes.ts";
 import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
-import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, Probe, Report, Slide, TalkChange, Theme } from "./generated/index.ts";
+import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, PartItems, Probe, Report, Slide, TalkChange, Theme } from "./generated/index.ts";
 import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
@@ -67,9 +67,24 @@ export interface NewDeckOptions {
   size?: { w: number; h: number };
   /** Start with the example slides, a short talk that uses the theme's layouts, instead of a title slide alone. */
   examples?: boolean;
+  /** Start with the empty slides of a talk for this purpose (a name of `deckPurposes`) instead; `examples` is not read then. */
+  purpose?: string;
 }
 
 const randomSeed = (): number => Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+
+/** The deck just made, with the slides of a talk for `purpose` when there is one. */
+function startedFor(purpose: string | undefined, seed: number, raw: SlidesEngine): SlidesEngine {
+  if (purpose) {
+    try {
+      guard(() => raw.startFor(purpose, seed));
+    } catch (error) {
+      raw.free();
+      throw error;
+    }
+  }
+  return raw;
+}
 
 /** The operations that put words on a slide, or make the box they are in. */
 const WRITES: ReadonlySet<OpName> = new Set<OpName>(["set_text", "set_rich_text", "add_elements", "set_layout"]);
@@ -82,6 +97,8 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
+  /** What was worked out about each part: a change makes a new object of the element it changes. */
+  private readonly parts = new WeakMap<Element, { theme: Theme; items: PartItems | null }>();
   /** A slide on which writing makes steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
   openSlide: string | null = null;
 
@@ -93,8 +110,8 @@ export class DeckEngine {
   /** A new deck with a title slide, or with the theme's example slides and a page size of its own when `options` say so. Call `loadSlides` first. */
   static create(title: string, theme = "Light", seed = randomSeed(), options?: NewDeckOptions): DeckEngine {
     if (!options) return new DeckEngine(guard(() => SlidesEngine.create(title, theme, seed)));
-    const given = { title, theme, width: options.size?.w, height: options.size?.h, examples: options.examples === true };
-    return new DeckEngine(guard(() => SlidesEngine.createWith(JSON.stringify(given), seed)));
+    const given = { title, theme, width: options.size?.w, height: options.size?.h, examples: options.examples === true && !options.purpose };
+    return new DeckEngine(startedFor(options.purpose, seed, guard(() => SlidesEngine.createWith(JSON.stringify(given), seed))));
   }
 
   /** Opens the text of a `.deck` file. Call `loadSlides` first. */
@@ -104,10 +121,10 @@ export class DeckEngine {
 
   /**
    * A new deck from a template (the text of a `.deck` file whose look is the point): its theme and page size under a new id and
-   * `title`, with the template's slides when `examples`, or one title slide that says the title. Call `loadSlides` first.
+   * `title`, with the template's slides when `examples`, one title slide that says the title, or the empty slides of a talk for `purpose`. Call `loadSlides` first.
    */
-  static fromTemplate(template: string, title: string, examples = true, seed = randomSeed()): DeckEngine {
-    return new DeckEngine(guard(() => SlidesEngine.createFromTemplate(template, title, examples, seed)));
+  static fromTemplate(template: string, title: string, examples = true, seed = randomSeed(), purpose?: string): DeckEngine {
+    return new DeckEngine(startedFor(purpose, seed, guard(() => SlidesEngine.createFromTemplate(template, title, examples && !purpose, seed))));
   }
 
   /**
@@ -131,6 +148,20 @@ export class DeckEngine {
   /** The other looks the slide could have, best first, each with the slide as it would be. `rearrange_slide` gives it one. */
   ideas(slide: string): SlideIdea[] {
     return JSON.parse(guard(() => this.raw.ideas(slide))) as SlideIdea[];
+  }
+
+  /**
+   * The items of a ready-made part or a card grid, and where the next one would begin; null for anything else, and for a part whose items no
+   * longer stand evenly. Worked out once for an element as it is, in a theme, so a view may ask each time it draws.
+   */
+  partItems(slide: string, element: Element): PartItems | null {
+    if (element.type !== "group" && element.type !== "card-grid") return null;
+    const { theme } = this.current;
+    const known = this.parts.get(element);
+    if (known?.theme === theme) return known.items;
+    const items = JSON.parse(guard(() => this.raw.partItems(slide, element.id))) as PartItems | null;
+    this.parts.set(element, { theme, items });
+    return items;
   }
 
   /**
@@ -390,6 +421,11 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
  */
 export function warmUp(): void {
   guard(() => warm());
+}
+
+/** A small part of `warmUp`, so that a page can do it in many idle moments instead of one long one. Answers whether there is more to do. */
+export function warmUpStep(): boolean {
+  return guard(() => warmStep());
 }
 
 function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

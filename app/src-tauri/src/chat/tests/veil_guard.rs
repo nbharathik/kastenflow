@@ -11,14 +11,14 @@ const WAYS_OUT: [(&str, &str, usize); 14] = [
     // The one place that asks a model.
     ("chat/veil/mod.rs", ".reply(", 1),
     // "Test connection" asks for one word and sends nothing of the vault.
-    ("chat/check.rs", ".reply(", 1),
+    ("chat/check.rs", ".reply(", 2),
     // An answer put together from what came in: nothing goes out.
     ("chat/http/reply.rs", ".reply(", 4),
-    ("chat/http_wait.rs", ".reply(", 4),
+    ("chat/http_wait.rs", ".reply(", 5),
     // The one place that says what may leave (texts, and words for an agent).
     ("chat/veil/mod.rs", "Sendable(", 3),
     // The provider's request (what `.reply(` came with), signing in to ChatGPT, embeddings, GitHub.
-    ("chat/http.rs", ".post(", 4),
+    ("chat/http.rs", ".post(", 6),
     ("chat/chatgpt/oauth.rs", ".post(", 1),
     ("meaning/mod.rs", ".post(", 1),
     ("git_host/github.rs", ".post(", 1),
@@ -26,6 +26,9 @@ const WAYS_OUT: [(&str, &str, usize); 14] = [
     ("meaning/mod.rs", ".embed(", 2),
     // An agent's program: asked its version (detect), and sent what `for_agent` gives.
     ("chat/cli/detect.rs", "Process::start(", 1),
+    // Asks a local server about a model; only the model's name goes.
+    ("chat/local/ask.rs", ".post(", 1),
+    ("chat/local/found.rs", ".post(", 1),
     ("chat/threads/cli_run.rs", "Process::start(", 1),
     ("chat/threads/cli_run.rs", "veil::for_agent(", 1),
     // Chips become text in one place, which looks first whether they are hidden.

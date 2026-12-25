@@ -15,7 +15,7 @@ name: My notes
 format: 1
 git:
   remote: null
-  push_delay_seconds: 120
+  push_delay_seconds: 30
   push_interval_minutes: 60
 guardrails:
   max_removed_fraction: 0.4
@@ -78,6 +78,7 @@ ai:
 ```
 My notes/
   inbox/                         quick notes, one file each
+    web/                         what the web viewer sent, see Captures from the web viewer
   journal/2026/2026-09-25.md     one page per day, made when you write in it
   projects/
     photo-organiser/
@@ -181,6 +182,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
 | ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
@@ -229,6 +231,27 @@ Third column.
 - `<!-- columns -->` opens the block, `<!-- column -->` starts the next column and `<!-- /columns -->` closes it. An opener may carry a ratio, `columns 30/70`, as whole numbers that give the widths in percent; without one the columns are equal. A ratio that is not whole numbers separated by slashes (for example `wide` or `0.4/0.6`) does not make columns.
 - Markers are recognised only when they stand alone at the top level of the page. Inside a code block, a list, a quote, a larger HTML block, or inside another columns block they are plain comments and show as written. A block with a missing closer and a stray marker are not columns.
 - The spacing, capital letters and trailing spaces you write in a marker are kept. When a column is edited, only that column's text is rewritten.
+
+### Views of pages
+
+A fixed list of pages can be shown as a list, a table, a gallery or a board. In the file it is an ordinary list of links between two HTML comments, so any other Markdown program shows the list:
+
+```markdown
+<!-- view gallery {"name":"Reading","card_size":"large"} -->
+
+- [[Page one]]
+- [[projects/trip/pages/plan.md|Plan]] words beside a link are kept
+
+<!-- /view -->
+```
+
+- The word after `view` is the kind: `list`, `table`, `gallery` or `kanban` (`board` is read as `kanban`). Any other word is a plain comment.
+- The settings are one JSON object after the kind, on the same line, and are left out when there are none. They have the keys of a tag's view (`columns`, `sort`, `filter`, `group_by`, `widths`, `card_preview` and so on), a `name` that is only a heading, and `properties` for choices kept with the view, written as in a tag's file: `"properties":[{"key":"status","type":"select","options":["Todo","Doing","Done"]}]`. Keys the app does not know are kept.
+- Characters that would end the comment or read as a link are written as JSON escapes: `--` as `\u002d\u002d`, `>` as `\u003e`, `[[` as `\u005b[`.
+- Between the comments stands one bullet list (`-`, `*` or `+`) whose items each begin with a `[[link]]`, or nothing. With anything else in it, the comments and the list are ordinary blocks. Lines indented under an item belong to it.
+- The order of the links is the order of the pages, unless the view has a `sort`. The links follow a rename or a move like any other link. A link whose page is in the trash stays, and its page shows again when it is restored.
+- A view stands at the top level of a page, or in a column, a toggle or a callout. In a list, a quote or a code block it is not a view.
+- The pages themselves say nothing of it: no tag, no property. Changing a view rewrites only the settings or the links that changed; every other byte stays.
 
 ## Tags and properties
 
@@ -349,6 +372,21 @@ A to-do repeats when its line ends in plain words for it: `every day`, `every 3 
 Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. When the same to-do already stands under it, open or on that day, ticking writes no second one. This is the same on a page, in Tasks and for agents. Nothing else is written, so another editor shows ordinary to-dos.
 
 `every month` and `every year` keep the day of the month the to-do is on. When the next month is too short for that day, the to-do comes back on its last day, and the line says from then on which day is meant: `Report every month @2027-01-31` is followed by `Report every month on the 31st @2027-02-28`, and that one by 31 March.
+
+### Captures from the web viewer
+
+The [web viewer](../packages/web-viewer/README.md#what-a-capture-looks-like) adds what is written on a phone as new files in `inbox/web/`, named `<date>-<time>-<id>.md`. Each is a card with two keys of its own:
+
+| Key | Meaning |
+|---|---|
+| `capture: web` | The viewer made this file. |
+| `journal: <day>` | The text is a line for the journal page of that day (`YYYY-MM-DD`), not a note for the inbox. |
+
+Without `journal`, or with a day that is not on the calendar, the file is a note in the inbox like any other. With it, KastenFlow puts the text at the end of that day's page and moves the file to the trash. The page is made if it is not there yet, from the journal template, and what it already holds stays byte for byte. Several captures for one day go in by `created`, the oldest first. All that wait are taken in as one change, so one undo takes them back.
+
+The commit of that change names the captures by their ids, apart by spaces, in the trailer `Kasten-Captures: <id> <id>`. A capture named there is never put into a page again. If its file is in the trash, one that arrives again goes there too. If it is not, the change was undone, and the capture stays in the inbox.
+
+A capture that is empty, larger than 1 MB, unreadable or a link stays where it is. The two keys mean this only together, in a file directly in `inbox/web/`: in any other note they are your own.
 
 ## Projects
 

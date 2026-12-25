@@ -118,6 +118,7 @@ const NAMES = {
   at: "at-sign",
   globe: "globe",
   plug: "plug",
+  terminal: "square-terminal",
   bulb: "lightbulb",
   bookmark: "bookmark",
   circle: "circle",

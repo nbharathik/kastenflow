@@ -290,7 +290,7 @@ function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nex
         </span>
       )}
       {!last && (
-        <span className="ui-panebar-slot">
+        <span data-beside={siblings ? "" : undefined} data-open={siblings && open ? "" : undefined} className="ui-panebar-slot">
           <span aria-hidden="true" className="ui-panebar-stroke" data-away={nextAway || undefined}>
             /
           </span>

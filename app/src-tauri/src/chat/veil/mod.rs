@@ -123,6 +123,7 @@ pub(crate) async fn look(kasten: &Arc<Kasten>) -> Result<Arc<Veil>, Failure> {
         .map_err(|_| Failure {
             message: "KastenFlow could not tell what is hidden from AI, so nothing was sent"
                 .to_owned(),
+            detail: None,
             partial: None,
             kind: FailKind::Other,
         })

@@ -18,7 +18,13 @@ const MOST: u32 = 400_000;
 /// Tokens the model reads at once.
 pub fn context_window(route: Route, family: &str) -> u32 {
     let tokens = match route {
-        Route::AnthropicMessages => 200_000,
+        // Every Claude model since 4.6 reads a million; Haiku 4.5 and the 4.5
+        // family, and a name nothing is known about, 200,000.
+        Route::AnthropicMessages => match family {
+            "unknown" => 200_000,
+            _ if family.ends_with("-4.5") => 200_000,
+            _ => 1_000_000,
+        },
         Route::ChatGptResponses => match family {
             "gpt-6" | "gpt-5" | "o-series" => 200_000,
             _ => DEFAULT_WINDOW,
@@ -36,6 +42,11 @@ pub fn context_window(route: Route, family: &str) -> u32 {
         Route::ChatCompletions { official: false } => DEFAULT_WINDOW,
     };
     tokens.min(MOST)
+}
+
+/// Whether that is the model's own size, not a guess that fits most.
+pub fn known(route: Route, family: &str) -> bool {
+    !matches!(route, Route::ChatCompletions { official: false }) && family != "unknown"
 }
 
 /// Whether the model reads pictures, and whether that is known.
@@ -66,8 +77,14 @@ mod tests {
     fn a_window_is_known_by_family_and_never_past_the_most() {
         assert_eq!(
             lookup(Route::AnthropicMessages, "claude-sonnet-5").context_window,
-            200_000
+            400_000
         );
+        for small in ["claude-haiku-4-5", "claude-nobody-knows"] {
+            assert_eq!(
+                lookup(Route::AnthropicMessages, small).context_window,
+                200_000
+            );
+        }
         assert_eq!(lookup(OPENAI, "gpt-4.1-mini").context_window, 400_000);
         assert_eq!(lookup(OPENAI, "gpt-4").context_window, 8_192);
         assert_eq!(lookup(OPENAI, "gpt-4o-mini").context_window, 128_000);

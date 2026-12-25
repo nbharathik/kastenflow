@@ -8,12 +8,16 @@ import { type ElementsClip, legacy, newStamp } from "../clipboard/format.ts";
 import { countPaste, latest, recall, remember } from "../clipboard/store.ts";
 import { wordsOf } from "../clipboard/words.ts";
 import { clickBox } from "../factory.ts";
-import { freeBox } from "../insert-composite.ts";
+import { freeBox, shownSlide } from "../insert-composite.ts";
+import { promptsUnder } from "../placement.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
 
 /** Slide units a copy lands down and right of what it was copied from, and each paste after the first of the same copy further. */
 export const STEP = 16;
+
+/** What lies on a slide freely: it is not what a slot was waiting for. */
+const LOOSE: ReadonlySet<string> = new Set(["text", "shape", "line", "connector", "group", "raw", "citation", "step-label", "timer", "audio", "math"]);
 
 /** The widest a text box made from pasted words is, and the room left round it. */
 const WIDEST = 640;
@@ -62,18 +66,29 @@ export class Clipboard {
   /**
    * Puts the elements of a copy on the slide shown, on top, and selects them. A paste on the slide they came from is 16 units down and
    * right of them, and each further paste of the same copy 16 more; on another slide, or in another deck, they land where they were
-   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. Resolves to the new ids.
+   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. A table, a chart or the like takes the
+   * place of an empty slot it lies on, whose prompt would show round it. Resolves to the new ids.
    */
   pasteElements(clip: ElementsClip, options: { inPlace?: boolean } = {}): string[] {
     const slide = this.s.state.slideId;
     const before = countPaste(clip.stamp, slide);
     const steps = options.inPlace ? 0 : before + (clip.from === slide && !clip.cut ? 1 : 0);
     const offset = STEP * steps;
-    const done = this.s.run(() => this.s.core.apply("paste_elements", { slide, elements: structuredClone(clip.elements), dx: offset, dy: offset }));
-    if (!done) return [];
+    const on = shownSlide(this.s);
+    const covered = new Set(
+      clip.elements.flatMap((element) => {
+        const box = LOOSE.has(element.type) ? null : this.s.elements.boxOf(element);
+        return box ? promptsUnder(on, { ...box, x: box.x + offset, y: box.y + offset }).map((slot) => slot.id) : [];
+      }),
+    );
+    const operations: Parameters<EditorSession["core"]["applyBatch"]>[0] = [["paste_elements", { slide, elements: structuredClone(clip.elements), dx: offset, dy: offset }]];
+    if (covered.size > 0) operations.push(["delete_elements", { slide, ids: [...covered] }]);
+    const done = this.s.run(() => this.s.core.applyBatch(operations));
+    const ids = (done?.[0]?.output as { ids?: string[] } | undefined)?.ids;
+    if (!ids) return [];
     this.s.setTool("select");
-    this.s.select(done.output.ids);
-    return done.output.ids;
+    this.s.select(ids);
+    return ids;
   }
 
   /** A text box with these words, its middle at `at` and kept on the slide, or in the free place without it. Resolves to its id. */

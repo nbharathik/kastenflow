@@ -55,6 +55,11 @@ impl Kasten {
         self.walk_memo.on.store(true, Ordering::Relaxed);
     }
 
+    /// Whether the engine is told of changes made outside it (`memo_walks`).
+    pub(super) fn keeps_walks(&self) -> bool {
+        self.walk_memo.on.load(Ordering::Relaxed)
+    }
+
     /// How many walks of the vault for files have been made (tests and benches).
     #[doc(hidden)]
     pub fn vault_walks(&self) -> usize {

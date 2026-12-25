@@ -101,6 +101,96 @@ pub fn claude_args_for(config: &str, session: Option<&str>, closed: bool) -> Vec
     args
 }
 
+/// What an agent is told of a chat that only looks.
+const LOOK_NOTE: &str = "The user set this chat to Look only: read and answer, and change nothing. Say in words what you would change.";
+
+/// The names of KastenFlow's tools that read (or, with `reads` false, of
+/// every other one).
+fn own_tools(reads: bool) -> Vec<String> {
+    kasten_mcp::tools::specs()
+        .into_iter()
+        .filter(|tool| tool.read_only == reads)
+        .map(|tool| tool.name)
+        .collect()
+}
+
+/// `args` for a chat that only looks: KastenFlow's tools that read are
+/// pre-approved by name, the others are taken away with the CLI's own that
+/// write or run commands; `closed` takes away those that read files too.
+pub fn claude_looks(mut args: Vec<String>, closed: bool) -> Vec<String> {
+    let named = |tools: Vec<String>| {
+        tools
+            .into_iter()
+            .map(|name| format!("mcp__{SERVER}__{name}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let mut set = |option: &str, value: String| {
+        if let Some(at) = args.iter().position(|arg| arg == option)
+            && let Some(old) = args.get_mut(at + 1)
+        {
+            *old = value;
+        }
+    };
+    set("--allowedTools", named(own_tools(true)));
+    set(
+        "--disallowedTools",
+        format!(
+            "{CLAUDE_FILE_TOOLS},{},{}",
+            if closed {
+                CLAUDE_READ_TOOLS
+            } else {
+                "Bash,PowerShell"
+            },
+            named(own_tools(false))
+        ),
+    );
+    set(
+        "--append-system-prompt",
+        format!(
+            "{} {LOOK_NOTE}",
+            if closed {
+                CLAUDE_NOTE_CLOSED
+            } else {
+                CLAUDE_NOTE
+            }
+        ),
+    );
+    args
+}
+
+/// OpenCode's rules for a chat that only looks: whatever is not named here
+/// is denied, not asked. `closed` names no tool that reads files.
+fn opencode_look_permission(closed: bool) -> Value {
+    let mut rules = serde_json::Map::new();
+    rules.insert("*".to_owned(), json!("deny"));
+    if !closed {
+        for tool in ["read", "glob", "grep", "list"] {
+            rules.insert(tool.to_owned(), json!("allow"));
+        }
+    }
+    rules.insert("todowrite".to_owned(), json!("allow"));
+    for name in own_tools(true) {
+        rules.insert(format!("{SERVER}_{name}"), json!("allow"));
+    }
+    Value::Object(rules)
+}
+
+/// What the app sets in OpenCode's environment for a chat that only looks.
+pub fn opencode_looks(server: &McpServer, closed: bool) -> Vec<(String, String)> {
+    let mut config = opencode_config(server);
+    config["permission"] = opencode_look_permission(closed);
+    let mut env = opencode_env_for(server, closed);
+    for (name, value) in &mut env {
+        match name.as_str() {
+            "OPENCODE_CONFIG_CONTENT" => *value = config.to_string(),
+            "OPENCODE_PERMISSION" => *value = opencode_look_permission(closed).to_string(),
+            _ => {}
+        }
+    }
+    env
+}
+
 /// `args` with `line` said after what the CLI is told besides its own prompt.
 pub fn told_too(mut args: Vec<String>, line: &str) -> Vec<String> {
     let note = args.iter().position(|a| a == "--append-system-prompt");

@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 import { openUrl } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
+import type { SignedIn } from "../../../lib/vault/backup-types";
 import { call, sentence } from "./api";
+import { chooseRepo } from "./choose";
+import { useBackupWizard } from "./state";
 import { signedInAs } from "./use-sign-in";
 
 export function SignInOther({ open }: { open: boolean }) {
@@ -27,11 +30,16 @@ export function SignInOther({ open }: { open: boolean }) {
     };
   }, []);
 
-  const attempt = async (job: () => Promise<{ login: string }>) => {
+  const attempt = async (job: () => Promise<SignedIn>) => {
     setBusy(true);
     setProblem(null);
     try {
-      signedInAs((await job()).login);
+      const { login, repo: named } = await job();
+      signedInAs(login);
+      if (!named) return;
+      // The token is for this repository: look at it now, and use it when it is a private one.
+      const said = await chooseRepo(named);
+      if (said) useBackupWizard.getState().patch({ cannotCreate: true, problem: said });
     } catch (err) {
       setProblem(sentence(err));
       setBusy(false);
@@ -48,7 +56,7 @@ export function SignInOther({ open }: { open: boolean }) {
         }}
       >
         <p className="kasten-wiz-note">
-          Make a fine-grained token that can read and write contents. GitHub's page opens with the name and the permission filled in.
+          A token is a password for this one use. GitHub's page opens with the name and the permission filled in; pick the repository there, make the token and paste it here.
         </p>
         <div className="kasten-wiz-row">
           <Button onClick={() => void call("github_token_page").then((url) => openUrl(url), (err) => setProblem(sentence(err)))}>Open GitHub's token page</Button>

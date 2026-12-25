@@ -4,6 +4,7 @@
 //! tree, and a program that goes quiet for too long is ended. The program
 //! itself is behind `Transport`, so the whole turn is tested with a script.
 
+use crate::chat::model::Used;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -12,11 +13,11 @@ use serde_json::Value;
 
 use super::approvals::Approvals;
 use super::claude::{self, ClaudeParser};
-use super::items::{Ask, Finish, Item, Problem, classify};
+use super::items::{Ask, Finish, Item, Problem, classify, readable};
 use super::opencode::OpenCodeParser;
 use super::process::{Recv, Transport};
 use super::{Agent, tools};
-use crate::chat::errors::FailKind;
+use crate::chat::errors::{FailKind, Told};
 use crate::chat::event::{Approval, ApprovalState, ChatEvent, EventKind, Events};
 use crate::chat::summary::{Described, only_reads};
 use crate::chat::turn::Ending;
@@ -69,6 +70,8 @@ pub struct Outcome {
     pub text: String,
     /// The CLI's id of the conversation, to go on with next time.
     pub session: Option<String>,
+    /// Tokens it says the turn took.
+    pub used: Option<Used>,
     pub ending: Ending,
 }
 
@@ -113,6 +116,7 @@ pub(super) struct Run<'a> {
     /// Lines to send at the next look: refusals that were not the person's to make.
     pub(super) outbox: Vec<String>,
     errors: Vec<String>,
+    used: Option<Used>,
 }
 
 impl Run<'_> {
@@ -200,6 +204,7 @@ impl Run<'_> {
                 e.text = Some(text);
                 e.code = code;
             }),
+            Item::Used(used) => self.used.get_or_insert_default().add(used),
             Item::Finished(done) => {
                 // Nothing came as partial text (an older CLI): the closing words are the answer.
                 if done.ok && self.text.is_empty() && !done.text.is_empty() {
@@ -281,18 +286,52 @@ fn span(time: Duration) -> String {
     }
 }
 
-/// The CLI's own words, then what to do about it.
+/// What went wrong in plain words, and what to do about it. The CLI's own
+/// words are the message when they are plain themselves (they may say when a
+/// limit resets), else they go behind it.
 fn failure(agent: Agent, text: &str, problem: Problem) -> Ending {
-    let mut message = text.trim().to_owned();
-    if message.is_empty() {
-        message = format!("{} stopped without saying why.", agent.label());
-    }
-    if problem == Problem::SignIn {
-        message = format!("{message}\n\n{}", agent.sign_in_hint());
-    }
+    let (text, label) = (text.trim(), agent.label());
+    let (message, detail) = match problem {
+        Problem::SignIn => (
+            format!("{}\n\n{}", problem.plain(label), agent.sign_in_hint()),
+            text,
+        ),
+        _ if text.is_empty() => (
+            format!("{label} stopped without saying why. Send the message again to go on."),
+            "",
+        ),
+        _ if readable(text) => (text.to_owned(), ""),
+        _ => (problem.plain(label), text),
+    };
+    ending(Told::new(problem.kind(), message, detail))
+}
+
+/// The program ended by itself before it said how the turn went: `tail` is
+/// what it printed as errors.
+fn crashed(agent: Agent, code: Option<i32>, tail: &str) -> Ending {
+    let label = agent.label();
+    let how = match code {
+        Some(n) => format!("Exit code {n}"),
+        None => "Ended by a signal".to_owned(),
+    };
+    let words: String = tail.split_whitespace().collect::<Vec<_>>().join(" ");
+    let said: String = words.chars().take(400).collect();
+    let problem = classify(None, tail);
+    let message = match problem {
+        Problem::Other => {
+            format!("{label} stopped unexpectedly. Send the message again to go on.")
+        }
+        Problem::SignIn => format!("{}\n\n{}", problem.plain(label), agent.sign_in_hint()),
+        _ => problem.plain(label),
+    };
+    ending(Told::new(problem.kind(), message, how).and(&said))
+}
+
+fn ending(told: Told) -> Ending {
     Ending::Error {
-        message,
-        kind: problem.kind(),
+        message: told.message,
+        detail: told.detail,
+        kind: told.kind,
     }
 }
 
@@ -313,6 +352,7 @@ pub fn drive(t: &mut dyn Transport, start: &[String], d: &Drive<'_>) -> Outcome 
         asks: Vec::new(),
         outbox: Vec::new(),
         errors: Vec::new(),
+        used: None,
     };
     let began = Instant::now();
     let mut last = Instant::now();
@@ -387,6 +427,7 @@ pub fn drive(t: &mut dyn Transport, start: &[String], d: &Drive<'_>) -> Outcome 
                 d.agent.label(),
                 span(d.limits.quiet)
             ),
+            detail: None,
             kind: FailKind::Connection,
         },
         (Some(Killed::Long), _) => Ending::Error {
@@ -395,31 +436,18 @@ pub fn drive(t: &mut dyn Transport, start: &[String], d: &Drive<'_>) -> Outcome 
                 d.agent.label(),
                 span(d.limits.total)
             ),
+            detail: None,
             kind: FailKind::Other,
         },
         (_, Some(done)) if done.ok => Ending::Done { stopped: false },
         (_, Some(done)) => failure(d.agent, &done.text, done.problem),
         (_, None) if code == Some(0) => Ending::Done { stopped: false },
-        (_, None) => {
-            let tail = run.tail();
-            let how = match code {
-                Some(n) => format!("{} stopped unexpectedly (exit code {n}).", d.agent.label()),
-                None => format!("{} was ended unexpectedly.", d.agent.label()),
-            };
-            let problem = classify(None, &tail);
-            let words: String = tail.split_whitespace().collect::<Vec<_>>().join(" ");
-            let said: String = words.chars().take(400).collect();
-            let said = if said.is_empty() {
-                how
-            } else {
-                format!("{how} It said: {said}")
-            };
-            failure(d.agent, &said, problem)
-        }
+        (_, None) => crashed(d.agent, code, &run.tail()),
     };
     Outcome {
         text: run.text,
         session: run.session,
+        used: run.used,
         ending,
     }
 }

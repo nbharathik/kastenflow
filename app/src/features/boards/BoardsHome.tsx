@@ -75,7 +75,7 @@ export function BoardsHome() {
       {creating && <NewBoard key={draftProject ?? ""} />}
 
       {loaded && list.length === 0 && !creating && (
-        <EmptyState icon="board" title="No whiteboards yet" text="A whiteboard is an open space for your cards: drag notes onto it, group them into sections and draw connections between ideas. One card can sit on many boards." action={{ label: "Make your first whiteboard", run: start }} />
+        <EmptyState icon="board" title="No whiteboards yet. A whiteboard is an open space to lay out notes and connect them." action={{ label: "Make your first whiteboard", run: start }} />
       )}
 
       {words && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No whiteboard is called “{query.trim()}”.</p>}

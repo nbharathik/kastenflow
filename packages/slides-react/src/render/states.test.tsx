@@ -36,6 +36,23 @@ describe("an empty placeholder", () => {
     }
   });
 
+  it("asks for what its own hint says, in an editor alone and only while it is empty", async () => {
+    const hint = "What changed since last week";
+    const slots: Element[] = [
+      { type: "text", id: "t", placeholder: "title", hint, text: words("") },
+      { type: "image", id: "i", ...box(0, 200, 300, 200), src: "", hint },
+    ];
+    const { deck, slide } = await scene("title-only", slots);
+    for (const mode of MODES) {
+      const page = draw(<SlideView deck={deck} slide={slide} mode={mode} />);
+      expect(blocks(page).find((b) => b.el === "t")?.emptyPrompt, mode).toBe(mode === "edit" ? hint : undefined);
+      expect((page.body.textContent ?? "").includes(hint), mode).toBe(mode === "edit");
+      const typed = { ...slide, elements: [{ ...slots[0], text: words("Typed") } as Element] };
+      const [block] = blocks(draw(<SlideView deck={deck} slide={typed} mode={mode} />));
+      expect(block?.emptyPrompt, mode).toBeUndefined();
+    }
+  });
+
   it("is drawn once it has words, with no prompt in any mode", async () => {
     for (const mode of MODES) {
       const { deck, slide } = await scene("title-only", [{ type: "text", id: "t", placeholder: "title", text: words("Hello") }]);

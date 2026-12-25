@@ -1,70 +1,140 @@
-// Looking at the backup for changes other computers made, on a timer, and
-// telling the person what came of it. The engine decides when a look is due
-// (every `backup.fetch_interval` minutes, 15 by default) and whether taking
-// the changes in is safe; this side ticks each minute, and says whether any
-// open page has unsaved edits, because only the window knows. Nothing is taken
-// in while one does. A merge is never done: the person is asked.
+// Syncing with the backup by itself, and when asked: what other computers and
+// the phone sent comes in, joined with what was written here, and the result
+// goes out. The engine decides when a sync is due (every few minutes, and at
+// once after a push somebody was quicker than); this side ticks each minute
+// and says whether any open page has unsaved edits, because only the window
+// knows. Nothing is brought in under them: it is tried again a moment later.
 
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 import { useShell } from "../../lib/store";
 import { startInterval } from "../../lib/use-interval";
-import type { AutoPull, BackupStatus, LookDue } from "../../lib/vault/backup-types";
+import type { BackupStatus, HeldWhy, LookDue } from "../../lib/vault/backup-types";
+import type { SyncAnswer } from "../../lib/vault/sync-types";
+import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { unsavedNow } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
+import { undoCommitted } from "../workspace/undo";
 import { canBackUp } from "./api";
-import { runGetLatest } from "./latest";
+import { tellNotDone } from "./not-done";
 import { pausedAsPublic } from "./popover-model";
 import { showBackup } from "./popover-state";
 import { useBackupStatus } from "./use-backup-status";
 
 /** Wait after opening, so the first look never slows the first screen. */
 const FIRST_MS = 4_000;
-/** How often the window asks the engine whether a look is due. */
+/** How often the window asks the engine whether a sync is due. */
 const TICK_MS = 60_000;
+/** How long the last words of a page that was left have to reach their file. */
+const LEFT_MS = 1_500;
+/** How soon after unsaved typing held a sync back it is tried again. */
+const AGAIN_MS = 5_000;
 
 /** Whether anything open has edits that are not saved yet (waiting, being written, or failed). */
 export function hasUnsavedEdits(): boolean {
   return Object.values(useShell.getState().saveStates).some((state) => state !== "saved") || unsavedNow().length > 0;
 }
 
-const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** Says what a look came to; nothing for the quiet answers. */
-export function tellLook(answer: AutoPull, told: { available: boolean }): void {
-  const { toast, go, refresh } = useWorkspace.getState();
-  if (answer.result === "brought") {
+type Synced = Extract<SyncAnswer, { result: "synced" }>;
+
+/** What came in with a sync, in a sentence; null when nothing did. */
+export function describeSync({ brought, copies, captured }: Synced): string | null {
+  if (copies.length > 0) return `${many(copies.length, "page")} changed in the same place on two computers. Both versions are kept`;
+  const phone = captured.notes + captured.lines;
+  if (phone > 0) return `${phone} captured on the go`;
+  return brought > 0 ? `Brought in ${many(brought, "change")} from another computer` : null;
+}
+
+const HELD: Record<HeldWhy, string> = {
+  noBackup: "Sync is not set up on this computer yet",
+  manual: "Sync is set to by hand",
+  lostHistory: "The backup on GitHub is missing some of your history, so nothing was sent. Choose what to do first",
+  unfinished: "The last sync stopped part way. Try again",
+  unsavedEdits: "A page is still being saved. Try again in a moment",
+  waitingHere: "Something here is still being saved. Try again in a moment",
+  unrelated: "The backup is a different vault: its history shares nothing with this one, so nothing was changed",
+};
+
+function showWhatCame(answer: Synced): { label: string; run: () => void } {
+  const { go } = useWorkspace.getState();
+  if (answer.copies.length > 0) return { label: "Choose", run: () => void import("../clashes/open").then((m) => m.openClash(answer.copies[0])) };
+  if (answer.captured.notes > 0) return { label: "Open inbox", run: () => go({ view: "inbox" }) };
+  return { label: "See changes", run: () => go({ view: "history" }) };
+}
+
+/** Says what came in, with the way to it, or with Undo where all of it is lines for the journal. */
+function tellCame(said: string, answer: Synced): void {
+  const { toast } = useWorkspace.getState();
+  const { captured, copies } = answer;
+  const undo = copies.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
+  if (undo) toast(said, undo);
+  else toast(said, showWhatCame(answer));
+}
+
+/** Says what a sync came to; nothing for the quiet answers. */
+export function tellLook(answer: SyncAnswer, told: { available: boolean }): void {
+  const { toast, refresh } = useWorkspace.getState();
+  if (answer.result === "synced") {
+    told.available = false;
+    const said = describeSync(answer);
+    if (!said) return;
     void refresh();
-    toast(`Brought in ${changes(answer.changes)} from another computer`, { label: "See changes", run: () => go({ view: "history" }) });
+    tellCame(said, answer);
   } else if (answer.result === "available") {
     if (told.available) return;
     told.available = true;
-    toast(answer.merge ? "The backup has changes from another computer, and so do you. Get latest keeps both" : "The backup has changes from another computer", {
-      label: "Get latest",
-      run: () => void runGetLatest(),
-    });
-  } else if (answer.result === "upToDate") {
-    told.available = false;
+    toast("The backup has changes from another computer", { label: "Sync now", run: () => void runSync() });
   }
 }
 
-/** One tick: asks whether a look is due and, if so, looks. Answers what the look did, or null. */
-export async function lookOnce(told = { available: false }): Promise<AutoPull | null> {
+function readAgain(): void {
+  void useVaultStatus.getState().refresh();
+  void useBackupStatus.getState().refresh();
+}
+
+/** Syncs now, because the person asked, and always says how it went. */
+export async function runSync(): Promise<void> {
+  const { toast, refresh } = useWorkspace.getState();
+  try {
+    await writeEverythingOrStop();
+    const answer = await invoke<SyncAnswer>("sync_now", { unsavedEdits: hasUnsavedEdits() });
+    if (answer.result === "held") {
+      if (answer.why === "lostHistory") toast(HELD.lostHistory, { failed: true, action: { label: "Choose", run: showBackup } });
+      else toast(HELD[answer.why], "failed");
+      return;
+    }
+    if (answer.result === "available") return;
+    const came = describeSync(answer);
+    if (came) await refresh();
+    if (came) tellCame(came, answer);
+    else toast(answer.sent > 0 ? `Synced: ${many(answer.sent, "change")} sent` : "Everything is up to date", undefined);
+  } catch (err) {
+    tellNotDone(err, () => void runSync());
+  } finally {
+    readAgain();
+  }
+}
+
+/** One tick: asks whether a sync is due and, if so, makes it. Answers what it did, or null. */
+export async function lookOnce(told = { available: false }): Promise<SyncAnswer | null> {
   if (!canBackUp()) return null;
   const unsavedEdits = hasUnsavedEdits();
   try {
     const due = await invoke<LookDue>("backup_look_due", { unsavedEdits });
     if (!due.due) return null;
     // Typing may have started while the engine answered: ask again, at the last moment.
-    const answer = await invoke<AutoPull>("backup_look", { unsavedEdits: unsavedEdits || hasUnsavedEdits() });
+    const answer = await invoke<SyncAnswer>("backup_look", { unsavedEdits: unsavedEdits || hasUnsavedEdits() });
     tellLook(answer, told);
-    void useVaultStatus.getState().refresh();
-    void useBackupStatus.getState().refresh();
     return answer;
   } catch {
-    // Offline or the backup is away: the next tick tries again.
+    // Offline or the backup is away: the status says so, and a later tick tries again.
     return null;
+  } finally {
+    readAgain();
   }
 }
 
@@ -90,14 +160,45 @@ export function tellPublic(backup: BackupStatus | null, told: { paused: boolean 
   useWorkspace.getState().toast("The backup is paused, because its repository is public and anyone can read it", { failed: true, action: { label: "Choose", run: showBackup } });
 }
 
-/** Starts looking: a first look soon after opening, then a tick each minute. Returns how to stop. */
+/** Asks for a push soon after somebody typed in a page and then went elsewhere. Returns how to stop. */
+function sendWhenLeft(): () => void {
+  let typed = false;
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  const stopTyping = useShell.subscribe(() => {
+    typed ||= hasUnsavedEdits();
+  });
+  const stopMoves = useWorkspace.subscribe((state, before) => {
+    if (!typed || state.layout === before.layout) return;
+    typed = false;
+    clearTimeout(soon);
+    soon = setTimeout(
+      // What was not taken now goes with the push after the next pause.
+      () => void invoke("sync_soon").catch(() => {}),
+      LEFT_MS,
+    );
+  });
+  return () => {
+    clearTimeout(soon);
+    stopTyping();
+    stopMoves();
+  };
+}
+
+/** Starts syncing by itself: soon after opening, each minute it is due, when the internet is back, and a push soon after a page is left. Returns how to stop. */
 export function startBackupLook(): () => void {
   if (!canBackUp()) return () => {};
   const told = { available: false };
   const failed = { failing: false };
   const paused = { paused: false };
+  let again: ReturnType<typeof setTimeout> | undefined;
+  const look = () => {
+    clearTimeout(again);
+    void lookOnce(told).then((answer) => {
+      if (answer?.result === "held" && answer.why === "unsavedEdits") again = setTimeout(look, AGAIN_MS);
+    });
+  };
   const tick = () => {
-    void lookOnce(told);
+    look();
     const state = useVaultStatus.getState().status?.backup.state;
     tellFailing(state === "failing", failed);
     // A paused backup is one that waits for the person, and only its richer status says what for.
@@ -105,8 +206,16 @@ export function startBackupLook(): () => void {
   };
   const first = setTimeout(() => !document.hidden && tick(), FIRST_MS);
   const stopEvery = startInterval(tick, TICK_MS);
+  const wanted = listen("sync-wanted", look);
+  const stopLeft = sendWhenLeft();
+  window.addEventListener("online", look);
   return () => {
     clearTimeout(first);
+    clearTimeout(again);
     stopEvery();
+    stopLeft();
+    window.removeEventListener("online", look);
+    // The window that listens may be gone already; then there is nothing to stop.
+    void wanted.then((stop) => stop(), () => {});
   };
 }

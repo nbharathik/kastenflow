@@ -26,7 +26,7 @@ export function editorAi(path: string): { ai?: EditorAiHost } {
           const sent = await useChat.getState().send(thread, request.prompt, [], [path]);
           if (sent) return { status: "sent" };
           const none = hasNoProvider(useChat.getState().providers);
-          return { status: none ? "unavailable" : "refused", message: "The assistant could not take that. Check that an AI provider is set up in Settings." };
+          return { status: none ? "unavailable" : "refused", message: "The assistant could not take that. Check that an AI is set up in Settings." };
         } catch (error) {
           return { status: "refused", message: error instanceof Error ? error.message : "The assistant could not take that." };
         }

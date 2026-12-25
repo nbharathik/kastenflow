@@ -11,7 +11,9 @@ import { tagCounts } from "../workspace/tree";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { vaultTags, viewsOf } from "./model";
 import { tagPlace } from "./place";
+import { askNewTag, useNewTag } from "./requests";
 import { useTags } from "./store";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 
 export function TagsHome() {
@@ -19,6 +21,12 @@ export function TagsHome() {
   const schemas = useTags((s) => s.schemas);
   const [query, setQuery] = usePlaceState("query", "");
   const [making, setMaking] = useState(false);
+  const asked = useNewTag((s) => s.asked);
+  useEffect(() => {
+    if (!asked) return;
+    askNewTag(false);
+    setMaking(true);
+  }, [asked]);
   useEffect(() => {
     void useTags.getState().load();
   }, []);
@@ -52,8 +60,10 @@ export function TagsHome() {
           }}
         />
       )}
-      {shown.length === 0 ? (
-        <p className="kasten-tag-empty">{tags.length === 0 ? "No tags yet. Add #tags to notes, or make one here." : `No tag matches “${query.trim()}”.`}</p>
+      {tags.length === 0 ? (
+        !making && <EmptyState icon="tag" title="No tags yet. Write #tag in a note, or make one here." action={{ label: "Make the first tag", run: () => setMaking(true) }} />
+      ) : shown.length === 0 ? (
+        <p className="kasten-tag-empty">{`No tag matches “${query.trim()}”.`}</p>
       ) : (
         <ul className="kasten-tags-grid" aria-label="Tags">
           {shown.map(({ tag, count, schema }) => {

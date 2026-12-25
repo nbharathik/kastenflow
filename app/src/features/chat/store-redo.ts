@@ -55,6 +55,11 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
       // An answer that failed, or one that came back with nothing in it.
       const empty = failed?.role === "assistant" && isEmptyAnswer(failed);
       if (!thread || thread.streaming || failed?.role !== "assistant" || (failed.status !== "error" && !empty) || asked?.role !== "user") return false;
+      // With nothing to ask, the question is not taken away.
+      if (!chatModelFor(thread, get().providers)) {
+        useWorkspace.getState().toast("There is no AI to ask. Add one in Settings first");
+        return false;
+      }
       if (empty) {
         // The backend counted this empty answer as given: it is taken back first.
         try {
@@ -66,8 +71,14 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
       }
       // An answer that said nothing left no trace in the backend's thread, so
       // the question takes its place instead of standing twice.
+      const before = get().threads[id]!;
       if (failed.parts.length === 0 || empty) update(id, (t) => ({ ...t, messages: t.messages.slice(0, -2) }));
-      return get().send(id, asked.text, asked.attachments, asked.from);
+      // The provider's own model failed: what is set there by now is asked, not the name that did not work.
+      if (failed.byDefault) update(id, (t) => (t.provider === failed.provider && t.model === failed.model ? { ...t, model: null } : t));
+      const went = await get().send(id, asked.text, asked.attachments, asked.from);
+      // Not sent after all: the failed answer is there to be asked again.
+      if (!went) update(id, () => before);
+      return went;
     },
     regenerate: (id) => ask(id, null, (asked) => asked),
     resend: (id, text) => ask(id, null, () => text),

@@ -5,6 +5,7 @@ import { NOTE_DRAG } from "../workspace/drag";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { useTags } from "./store";
+import { isBeside } from "./views/beside";
 import { TagDatabase } from "./TagDatabase";
 import { TagsHome } from "./TagsHome";
 
@@ -59,14 +60,14 @@ describe("Tag Database", () => {
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /List/ })));
     await expect.poll(async () => (await schema()).views.map((v) => v.name)).toEqual(["Board", "All", "List"]);
     expect(within(tabs).getByRole("tab", { name: /List/ }).getAttribute("aria-selected")).toBe("true");
-    const notes = screen.getByRole("list", { name: "Notes" });
-    expect(within(notes).getAllByRole("button")).toHaveLength(3);
+    const notes = screen.getByRole("grid", { name: "Notes tagged #task" });
+    expect(within(notes).getAllByRole("checkbox")).toHaveLength(3);
   });
 
   it("filters and sorts a view, and keeps both with it", async () => {
     render(<TagDatabase tag="task" />);
     fireEvent.click(await screen.findByRole("tab", { name: /All/ }));
-    fireEvent.click(screen.getByRole("button", { name: "+ Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const popup = screen.getByRole("dialog", { name: "Add a filter" });
     pickIn(popup, "Property", "status");
     pickIn(popup, "Condition", "is not");
@@ -74,8 +75,9 @@ describe("Tag Database", () => {
     await act(async () => fireEvent.click(within(popup).getByRole("button", { name: "Add filter" })));
     await expect.poll(() => screen.queryByText("Plan budget")).toBeNull();
     expect(screen.getByText("2 of 3")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
-    fireEvent.click(within(screen.getByRole("listbox", { name: "Sort" })).getByRole("option", { name: "status" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sort by" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "status" })));
     await expect.poll(async () => (await schema()).views[1]).toEqual({
       name: "All",
       type: "table",
@@ -95,7 +97,7 @@ describe("Tag Database", () => {
     await useWorkspace.getState().connect({ client: vault });
     render(<TagDatabase tag="task" />);
     fireEvent.click(await screen.findByRole("tab", { name: /All/ }));
-    fireEvent.click(screen.getByRole("button", { name: "+ Filter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const popup = screen.getByRole("dialog", { name: "Add a filter" });
     pickIn(popup, "Property", "urgent");
     expect(within(popup).getByRole("button", { name: "Value: ticked" })).toBeTruthy();
@@ -108,7 +110,8 @@ describe("Tag Database", () => {
 
   it("edits the tag's properties", async () => {
     render(<TagDatabase tag="task" />);
-    fireEvent.click(await screen.findByRole("button", { name: /Properties/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Properties" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit properties…" }));
     const editor = screen.getByRole("dialog", { name: "Properties of #task" });
     fireEvent.click(within(editor).getByRole("button", { name: "+ Add a property" }));
     const names = within(editor).getAllByRole("textbox", { name: "Property name" });
@@ -126,7 +129,8 @@ describe("Tag Database", () => {
 
   it("refuses two properties with one name", async () => {
     render(<TagDatabase tag="task" />);
-    fireEvent.click(await screen.findByRole("button", { name: /Properties/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Properties" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit properties…" }));
     const editor = screen.getByRole("dialog", { name: "Properties of #task" });
     fireEvent.click(within(editor).getByRole("button", { name: "+ Add a property" }));
     fireEvent.change(within(editor).getAllByRole("textbox", { name: "Property name" }).at(-1)!, { target: { value: "due" } });
@@ -134,33 +138,70 @@ describe("Tag Database", () => {
     expect(within(editor).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("adds a note carrying the tag", async () => {
+  it("makes a page with the values the view asks for, and opens it beside", async () => {
+    vault = new MemoryVault({ ...SEED, "tags/task.yaml": TASK.replace("{name: All, type: table}", "{name: All, type: table, filter: [{key: status, op: is, value: Doing}]}") });
+    await useWorkspace.getState().connect({ client: vault });
     render(<TagDatabase tag="task" />);
-    // New is an icon: its word is its name and its tooltip.
-    const add = await screen.findByRole("button", { name: "New note" });
-    expect(add.textContent).toBe("");
-    expect(add.title).toBe("New note");
-    fireEvent.click(add);
-    const field = screen.getByRole("textbox", { name: "New note in #task" });
-    fireEvent.change(field, { target: { value: "Pack bags" } });
-    await act(async () => fireEvent.submit(field.closest("form")!));
-    await expect.poll(() => useWorkspace.getState().notes.find((n) => n.title === "Pack bags")?.tags).toEqual(["task"]);
+    fireEvent.click(await screen.findByRole("tab", { name: /All/ }));
+    const had = new Set(useWorkspace.getState().notes.map((n) => n.path));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "New page" })));
+    await expect.poll(() => useWorkspace.getState().notes.filter((n) => !had.has(n.path)).map((n) => [n.tags, n.props])).toEqual([[["task"], { status: "Doing" }]]);
+    expect(isBeside(useWorkspace.getState().notes.find((n) => !had.has(n.path))!.path)).toBe(true);
   });
 
   it("finds a note inside the view by its title or a property, without saving it", async () => {
     render(<TagDatabase tag="task" />);
     await screen.findByText("Write intro");
-    const find = screen.getByRole("searchbox", { name: "Find in this view" });
+    fireEvent.click(screen.getByRole("button", { name: "Search in this view" }));
+    const find = screen.getByRole("searchbox", { name: "Search in this view" });
     fireEvent.change(find, { target: { value: "flights" } });
-    expect(screen.queryByText("Write intro")).toBeNull();
+    await expect.poll(() => screen.queryByText("Write intro")).toBeNull();
     expect(screen.getByText("Book flights")).toBeTruthy();
     expect(screen.getByRole("toolbar", { name: "View settings" }).textContent).toContain("1 of 3");
     fireEvent.change(find, { target: { value: "done" } });
-    expect(screen.getByText("Plan budget")).toBeTruthy();
+    expect(await screen.findByText("Plan budget")).toBeTruthy();
     expect(screen.queryByText("Book flights")).toBeNull();
-    fireEvent.keyDown(find, { key: "Escape" });
-    expect(screen.getByText("Write intro")).toBeTruthy();
+    // It stays open while it has words; Escape empties it, then closes it.
+    fireEvent.blur(find);
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(await screen.findByText("Write intro")).toBeTruthy();
     expect((await schema()).views?.every((v) => !JSON.stringify(v).includes("done"))).toBe(true);
+  });
+
+  it("says when nothing matches, with the way back", async () => {
+    render(<TagDatabase tag="task" />);
+    fireEvent.click(await screen.findByRole("tab", { name: /All/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Search in this view" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zebra" } });
+    expect(await screen.findByText("No page matches")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Write intro")).toBeTruthy();
+    expect(screen.queryByText("No page matches")).toBeNull();
+  });
+
+  it("makes a view into another kind, which keeps its name, filters and sorts", async () => {
+    vault = new MemoryVault({ ...SEED, "tags/task.yaml": TASK.replace("{name: All, type: table}", "{name: Open, type: table, filter: [{key: status, op: is_not, value: Done}], sort: [{key: due, dir: asc}]}") });
+    await useWorkspace.getState().connect({ client: vault });
+    render(<TagDatabase tag="task" />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Open/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Options for the view Open" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Show as" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Gallery/ })));
+    await expect.poll(async () => (await schema()).views[1]).toMatchObject({ name: "Open", type: "gallery", filter: [{ key: "status", op: "is_not", value: "Done" }], sort: [{ key: "due", dir: "asc" }] });
+  });
+
+  it("offers a deleted view back, at its place and as it was", async () => {
+    render(<TagDatabase tag="task" />);
+    await screen.findByRole("tab", { name: /Board/ });
+    const before = (await schema()).views;
+    fireEvent.click(screen.getByRole("button", { name: "Options for the view Board" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Delete view" })));
+    await expect.poll(async () => (await schema()).views.map((v) => v.name)).toEqual(["All"]);
+    expect(screen.queryByRole("button", { name: "Options for the view Board" })).toBeNull();
+    const undo = useWorkspace.getState().toasts.find((t) => t.text === "Deleted the view “Board”")!.action!;
+    await act(async () => void (await undo.run()));
+    expect((await schema()).views).toEqual(before);
+    expect(screen.getByRole("tab", { name: /Board/ }).getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -191,7 +232,8 @@ describe("pages put into a tag's database", () => {
   it("are added from a keyboard picker, by search, without a drag", async () => {
     render(<TagDatabase tag="task" />);
     await screen.findByText("Write intro");
-    fireEvent.click(screen.getByRole("button", { name: "Add existing pages" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add existing pages…" }));
     const box = await screen.findByRole("textbox", { name: "Find pages to add to #task" });
     // Pages with the tag already are not offered.
     expect(within(screen.getByRole("listbox", { name: "Pages" })).queryByText("Book flights")).toBeNull();

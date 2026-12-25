@@ -30,13 +30,14 @@ import { paintCommands } from "./paint.ts";
 import { presentCommands } from "./present.ts";
 import { regionCommands } from "./region-commands.ts";
 import { reviewCommands } from "./review.ts";
-import { slideCommands } from "./slides.ts";
 import { seeAsCommands } from "../see-as/commands.ts";
+import { slideCommands } from "./slides.ts";
 import { stepsCommands } from "./steps.ts";
 import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
 import { styleCommands } from "./text-style.ts";
 import type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
+import { toolCommands } from "../tools/commands.ts";
 import { viewCommands } from "./view.ts";
 
 export type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
@@ -75,13 +76,14 @@ const ALL: Command[] = [
   ...layoutCommands,
   ...aidsCommands,
   ...lintCommands,
+  ...seeAsCommands,
   ...agentCommands,
   ...reviewCommands,
   ...extraCommands,
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
-  ...seeAsCommands,
+  ...toolCommands,
 ];
 
 export const COMMANDS: Commands = new Map(ALL.map((command) => [command.id, command]));
@@ -142,7 +144,7 @@ export function dispatchKey(event: KeyboardEvent, context: CommandContext, area:
     const scope: KeyScope = command.scope ?? "global";
     if (area === "field") return command.inFields === true && notTyping;
     if (area === "text") return scope === "global" && notTyping;
-    return scope === "global" || scope === area || (area === "stage" && scope === "canvas");
+    return scope === "global" || scope === area || (area === "stage" && scope === "canvas") || (scope === "slides" && (area === "stage" || area === "filmstrip"));
   });
   const command = usable.find((candidate) => isEnabled(candidate, context));
   if (!command) return false;

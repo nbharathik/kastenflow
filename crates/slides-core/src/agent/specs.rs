@@ -64,6 +64,7 @@ const HIDDEN: &[&str] = &[
     "update_mermaid",
     // The editor's ready-made parts. Offered inside `update_elements` and `build_deck`.
     "add_part",
+    "grow_part",
     "rearrange_slide",
     "split_slide",
     // Brings slides up to date with their page, which the store reads: a step of `update_elements` that `get_deck` names

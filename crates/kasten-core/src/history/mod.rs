@@ -13,11 +13,15 @@ mod fetch;
 mod folder;
 mod guarding;
 mod held;
+mod kept_log;
 mod locks;
 mod log;
+mod log_walk;
 mod mend;
 pub(crate) mod merging;
+mod moved;
 mod named;
+mod notes_changed;
 mod packing;
 mod plain;
 mod push;
@@ -28,6 +32,7 @@ mod shelter;
 mod span;
 mod start;
 mod trail;
+mod twice;
 mod untrash;
 mod waiting;
 mod worktree;
@@ -53,8 +58,11 @@ use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
 pub(crate) use mend::{Found, find};
+pub(crate) use moved::MOVED_FROM;
 pub use named::{LABEL_MAX, clean_label};
+pub(crate) use notes_changed::{Edited, NoteChange, Reader};
 pub use packing::Packed;
+pub(crate) use plain::unreachable;
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
@@ -109,6 +117,10 @@ pub struct History {
     root: PathBuf,
     /// The files no entry could take in, and why (history/adding.rs).
     left_out: Mutex<BTreeMap<String, String>>,
+    /// The last answers of `log` (history/kept_log.rs).
+    logs: Mutex<kept_log::KeptLogs>,
+    /// The last answers of `first_change`.
+    makings: Mutex<kept_log::KeptMakings>,
 }
 
 impl std::fmt::Debug for History {
@@ -138,6 +150,8 @@ impl History {
             repo: Mutex::new(repo),
             root: root.to_owned(),
             left_out: Mutex::default(),
+            logs: Mutex::default(),
+            makings: Mutex::default(),
         }
     }
 

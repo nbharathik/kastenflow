@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::chat::commands::ChatState;
+use crate::chat::errors;
 use crate::chat::http::http_error;
 use crate::chat::providers;
 use crate::chat::veil::{self, Sendable};
@@ -120,12 +121,14 @@ impl Embedder {
             let response = request
                 .send()
                 .await
-                .map_err(|e| format!("Could not reach “{}”: {e}", self.provider))?;
+                .map_err(|e| errors::unreachable(&self.provider, &self.url, &e))?;
             let status = response.status().as_u16();
-            let text = response
-                .text()
-                .await
-                .map_err(|e| format!("“{}” broke off its answer: {e}", self.provider))?;
+            let text = response.text().await.map_err(|_| {
+                format!(
+                    "“{}” stopped before its answer was complete. Try again.",
+                    self.provider
+                )
+            })?;
             if status == 429 && attempt < RETRIES {
                 tokio::time::sleep(pause).await;
                 pause *= 2;

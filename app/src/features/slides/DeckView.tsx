@@ -2,6 +2,7 @@ import { SlidesEditor, type EditorSession } from "@kasten-slides/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useGone } from "../../lib/use-kept";
+import { useOverWindow } from "../../lib/use-over-window";
 import { ErrorState } from "../../ui/States";
 import { usePaneId } from "../workspace/pane-context";
 import { HiddenMark } from "../hidden-from-ai/HiddenMark";
@@ -104,6 +105,8 @@ export function DeckView({ path }: { path: string }) {
 
   // Where the slide stands is measured in the next frame, when the editor is laid out.
   const box = useRef<HTMLDivElement>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  useOverWindow(box, fullScreen);
   const measure = () => void requestAnimationFrame(() => noteStage(path, box.current));
 
   if (!loaded) {
@@ -151,7 +154,11 @@ export function DeckView({ path }: { path: string }) {
             keepUnsaved(path, null);
             measure();
           }
-          if (ui) forget.current.push(addLiveDeck(path, pane, ui));
+          if (ui) {
+            const follow = () => setFullScreen(ui.state.fullScreen);
+            follow();
+            forget.current.push(addLiveDeck(path, pane, ui), ui.subscribe(follow));
+          }
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });
         }}

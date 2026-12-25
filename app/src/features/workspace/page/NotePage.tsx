@@ -7,10 +7,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useShallow } from "zustand/shallow";
 
 import { useShell } from "../../../lib/store";
+import { useOverWindow } from "../../../lib/use-over-window";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
+import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
@@ -186,6 +188,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const studio = useStudios((s) => !compact && !headless && !peek && live.kind === "project" && !!live.project && s.folders.has(live.project));
   const frame = useRef<HTMLDivElement>(null);
   const presenting = usePresenting(frame) !== null;
+  useOverWindow(frame, presenting);
   /** "/smart page" in the editor: the page keeps the layout in its frontmatter. */
   const keepSmart = useCallback(() => setLayout(session, "layout", "sections"), [session]);
   const scroller = useCallback(() => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null, []);
@@ -270,6 +273,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           </div>
         )}
         {conflict && <ConflictBanner copy={conflict} onDismiss={onDismissConflict} />}
+        {!headless && !compact && <ClashLine path={session.path} />}
         {!headless && live.kind === "project" && isArchived(live) && <ArchivedBanner note={live} />}
         {!headless && (
           <PageHeader

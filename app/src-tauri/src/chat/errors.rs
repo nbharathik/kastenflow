@@ -1,13 +1,21 @@
-//! A refused or unanswered request in words for the person: what the
-//! provider said, and what to check. And what kind of failure it was, so the
-//! message can offer the way on (ask again, choose another model, open
-//! Settings).
+//! What kind of failure a refused or unanswered request was, from its status
+//! and what the provider said, so the message can offer the way on (ask again,
+//! choose another model, open Settings). The words for the person are made in
+//! `told`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::odd_answer::{is_page, one_line, page_title};
 use super::retry::status_passes;
+
+mod told;
+#[cfg(test)]
+mod told_tests;
+
+pub use told::{
+    Told, comes_back, http_error, outside_a_chat, told_http, told_unreachable, unreachable,
+};
 
 /// What kind of failure ended an answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,12 +27,18 @@ pub enum FailKind {
     Cancelled,
     /// The provider could not be reached, or did not answer in time.
     Connection,
+    /// This computer has no way out to the internet.
+    Offline,
+    /// A program on this computer (Ollama, LM Studio) does not answer.
+    NotRunning,
     /// The model is not there, or this key or plan cannot use it.
     ModelUnavailable,
     /// The key, token or plan was refused.
     Permission,
     /// Too many requests, or a usage limit.
     RateLimited,
+    /// The credit or the plan's allowance is used up: asking again now does not help.
+    Credit,
     /// The chat no longer fits the model's context window.
     TooLong,
     /// The model declined to go on.
@@ -64,16 +78,29 @@ pub struct Meaning {
     pub passes: bool,
 }
 
-/// A quota or a plan's allowance is used up: it comes back with the day or
-/// the month, not with the next try.
-const SPENT: [&str; 7] = [
+/// Credit, a quota or a plan's allowance is used up: it comes back when it is
+/// paid for, or with the day or the month, not with the next try.
+const SPENT: [&str; 11] = [
     "insufficient_quota",
     "usage_limit_reached",
     "usage_not_included",
     "quota_exceeded",
     "billing_hard_limit_reached",
+    "billing_not_active",
+    "billing_error",
+    "insufficient_credits",
+    "insufficient_balance",
     "credit_balance_too_low",
     "subscription_sharing_usage_limit_exceeded",
+];
+/// The same, for providers that only say it in words.
+const SPENT_WORDS: [&str; 6] = [
+    "exceeded your current quota",
+    "usage limit",
+    "credit balance is too low",
+    "insufficient credits",
+    "insufficient balance",
+    "requires more credits",
 ];
 /// Too many requests at once: a short wait helps.
 const SLOW_DOWN: [&str; 5] = [
@@ -110,7 +137,7 @@ pub fn meaning(code: &str) -> Option<Meaning> {
     let code = code.trim().to_lowercase();
     let is = |names: &[&str]| names.contains(&code.as_str());
     let (kind, passes) = if is(&SPENT) {
-        (FailKind::RateLimited, false)
+        (FailKind::Credit, false)
     } else if is(&SLOW_DOWN) {
         (FailKind::RateLimited, true)
     } else if is(&BUSY) {
@@ -137,20 +164,26 @@ pub(super) fn codes(body: &str) -> [String; 2] {
     [field("code"), field("type")]
 }
 
-/// Whether the body says a quota or a plan's allowance is used up.
+/// Whether the body says credit, a quota or a plan's allowance is used up.
 fn spent(body: &str) -> bool {
     let named = codes(body)
         .iter()
         .filter_map(|c| meaning(c))
-        .any(|m| m.kind == FailKind::RateLimited && !m.passes);
+        .any(|m| m.kind == FailKind::Credit);
     let said = error_words(body);
-    named || said.contains("exceeded your current quota") || said.contains("usage limit")
+    named || SPENT_WORDS.iter().any(|w| said.contains(w))
+}
+
+/// Whether a local server says the model needs more memory than there is. It
+/// answers so with a 500, but the next try finds no more memory either.
+fn out_of_memory(body: &str) -> bool {
+    error_words(body).contains("requires more system memory")
 }
 
 /// Whether asking again can help after a refusal: the status is one that
 /// passes, and the body does not say that a limit is used up.
 pub fn passes(status: u16, body: &str) -> bool {
-    status_passes(status) && !spent(body)
+    status_passes(status) && !spent(body) && !out_of_memory(body)
 }
 
 /// What an error inside a stream means, as a refusal's status and body say
@@ -179,8 +212,9 @@ impl StreamError {
                 code,
             },
             None => StreamError {
-                // A stream that says the chat is too long is that kind of failure.
-                kind: classify(200, message),
+                // A code may be a status; else the words say it, as for a
+                // stream that says the chat is too long.
+                kind: classify(code.parse().unwrap_or(200), message),
                 passes: false,
                 code,
             },
@@ -206,20 +240,33 @@ pub fn classify(status: u16, body: &str) -> FailKind {
     {
         return FailKind::TooLong;
     }
+    if status == 402 || spent(body) {
+        return FailKind::Credit;
+    }
     if status == 404
+        || out_of_memory(body)
         || has(&["model_not_found", "model not found", "unknown model"])
         || (said.contains("model") && has(&["does not exist", "not exist", "no access"]))
     {
         return FailKind::ModelUnavailable;
     }
-    // The provider's own code says more than the status does.
-    if let Some(found) = codes(body).iter().find_map(|c| meaning(c)) {
+    // The provider's own code says more than the status does, but a request
+    // refused as wrong is no busy server, whatever type the error has (Ollama
+    // calls every error an `api_error`).
+    let wrong = (400..500).contains(&status);
+    if let Some(found) = codes(body)
+        .iter()
+        .filter_map(|c| meaning(c))
+        .find(|m| !(wrong && m.kind == FailKind::Connection))
+    {
         return found.kind;
     }
     match status {
         401 | 403 => FailKind::Permission,
         429 => FailKind::RateLimited,
-        408 | 502 | 503 | 504 | 529 => FailKind::Connection,
+        // Not made for this, which no wait changes.
+        501 | 505 => FailKind::Other,
+        408 | 409 | 425 | 500..=599 => FailKind::Connection,
         _ => FailKind::Other,
     }
 }
@@ -250,57 +297,6 @@ pub(super) fn said(body: &str) -> String {
     match words.char_indices().nth(SAID) {
         Some((at, _)) => format!("{}…", words[..at].trim()),
         None => words.trim().trim_end_matches('.').to_owned(),
-    }
-}
-
-/// A refused request in words, with what the person can do about it.
-pub fn http_error(provider: &str, status: u16, body: &str) -> String {
-    let said = said(body);
-    // A page is often called by its status ("502 Bad Gateway"), which is said already.
-    let said = match said
-        .strip_prefix(&status.to_string())
-        .unwrap_or(&said)
-        .trim()
-    {
-        "" => String::new(),
-        words => format!(": {words}"),
-    };
-    let hint = match status {
-        401 | 403 => ". Check the API key in Settings",
-        404 => ". Check the base URL and the model's name",
-        408 | 429 | 500..=599 => ". Try again in a moment",
-        _ => "",
-    };
-    format!("{provider} answered {status}{said}{hint}.")
-}
-
-/// A request that got no answer, in words, with what to check.
-pub fn unreachable(provider: &str, url: &str, err: &dyn std::error::Error) -> String {
-    let why = chain(err);
-    format!("Could not reach {provider}: {why}{}", reach_hint(url, &why))
-}
-
-/// What to check when `url` could not be reached, from the error's words:
-/// a local server not started, a certificate, a slow server, a name that
-/// does not resolve. Empty when the words say nothing useful.
-pub fn reach_hint(url: &str, why: &str) -> &'static str {
-    let why = why.to_lowercase();
-    let local = reqwest::Url::parse(url).is_ok_and(|u| super::address::loopback(&u));
-    if why.contains("timed out") || why.contains("timeout") {
-        ". The server took too long to answer; try again in a moment"
-    } else if ["certificate", "tls", "ssl", "handshake"]
-        .iter()
-        .any(|w| why.contains(w))
-    {
-        ". Its certificate could not be checked: use the https address the provider documents"
-    } else if local && (why.contains("refused") || why.contains("connect")) {
-        ". Is Ollama or LM Studio running? Start it, then try again"
-    } else if ["dns", "lookup", "resolve"].iter().any(|w| why.contains(w)) {
-        ". Check the base URL, and that this computer is online"
-    } else if why.contains("refused") {
-        ". Check the base URL and its port"
-    } else {
-        ""
     }
 }
 

@@ -44,11 +44,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("how the chat's changes reach the notes", () => {
-  it("offers three choices, with Ask first ticked and nothing announced", async () => {
+  it("offers four choices, with Ask first ticked and nothing announced", async () => {
     await show();
     expect(mode()).toBeNull();
     await openMenu();
-    expect(choices().map((c) => [c.getAttribute("aria-label"), c.getAttribute("aria-checked")])).toEqual([["Ask first", "true"], ["Apply directly", "false"], ["Auto", "false"]]);
+    expect(choices().map((c) => [c.getAttribute("aria-label"), c.getAttribute("aria-checked")])).toEqual([["Ask first", "true"], ["Apply directly", "false"], ["Auto", "false"], ["Look only", "false"]]);
   });
 
   it("applies directly: the next question asks for writes at once, and the button says so", async () => {
@@ -85,7 +85,7 @@ describe("how the chat's changes reach the notes", () => {
     const id = await show("review");
     expect(mode()).toBe("Review everything");
     await openMenu();
-    expect(choices().every((c) => c.disabled)).toBe(true);
+    expect(choices().map((c) => c.disabled)).toEqual([true, true, true, false]);
     await act(async () => fireEvent.click(choice("Apply directly")));
     expect(useChat.getState().threads[id]!.direct).toBeFalsy();
     expect(screen.getByText(/Review everything is on, so changes wait/)).toBeTruthy();
@@ -98,15 +98,42 @@ describe("how the chat's changes reach the notes", () => {
     expect(screen.getByText(/Autonomous agents are on, so changes are saved/)).toBeTruthy();
   });
 
-  it("offers no choice for a coding agent, which saves its changes in a session of its own", async () => {
+  it("only looks: the next question says so, the choice is kept, and another choice ends it", async () => {
+    const id = await show();
+    act(() => useChat.getState().setWrites(id, "direct"));
+    await openMenu();
+    await act(async () => fireEvent.click(choice("Look only")));
+    expect(mode()).toBe("Look only");
+    expect(savedOf(useChat.getState().threads[id]!)).toMatchObject({ look: true, direct: false, auto: false });
+    await useChat.getState().send(id, "What is on the page?");
+    expect(chat.requests.at(-1)?.writes).toBe("look");
+    act(() => useChat.getState().setWrites(id, "ask"));
+    expect(mode()).toBeNull();
+    expect(useChat.getState().threads[id]!.look).toBe(false);
+  });
+
+  it.each(["review", "autonomous"] as const)("only looks whatever the agent mode is (%s), and there is a way back", async (held) => {
+    const id = await show(held);
+    await openMenu();
+    await act(async () => fireEvent.click(choice("Look only")));
+    expect(useChat.getState().threads[id]!.look).toBe(true);
+    expect(mode()).toBe("Look only");
+    await act(async () => fireEvent.click(choice("Ask first")));
+    expect(useChat.getState().threads[id]!.look).toBe(false);
+  });
+
+  it("offers a coding agent, which saves its changes in a session of its own, only Look only", async () => {
     resetChat(scriptedChat([CLAUDE, { name: "Claude Code (CLI)", kind: "cli", baseUrl: "", model: "", hasKey: true, confirmed: true }]));
     const id = await show();
     act(() => useChat.getState().setWrites(id, "direct"));
     act(() => useChat.getState().choose(id, "Claude Code (CLI)", null));
     expect(mode()).toBeNull();
     await openMenu();
-    expect(screen.queryByRole("radiogroup", { name: "Changes" })).toBeNull();
-    expect(screen.getByText(/coding agent saves its changes in a session of its own/)).toBeTruthy();
+    expect(choices().map((c) => [c.getAttribute("aria-label"), c.getAttribute("aria-checked")])).toEqual([["Can change notes", "true"], ["Look only", "false"]]);
+    expect(screen.getByText(/In a session of its own, which History lists/)).toBeTruthy();
+    await act(async () => fireEvent.click(choice("Look only")));
+    expect(mode()).toBe("Look only");
+    expect(useChat.getState().threads[id]!.look).toBe(true);
   });
 });
 

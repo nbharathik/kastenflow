@@ -9,7 +9,7 @@
 import type { LoadedThread, Paused, PlanItem, RunStatus } from "./agent-types";
 import { readSettings } from "./settings";
 import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAlong, type SentAttachment, type Thread } from "./thread";
-import { pauseDetail, planOf } from "./thread-events";
+import { pauseDetail, planOf, usedOf } from "./thread-events";
 import { readForks, type Branch, type Fork } from "./thread-versions";
 import type { ChipKind, ContextChip, FailKind, SelectionPayload, SelectionSource } from "./types";
 
@@ -26,6 +26,8 @@ export interface SavedThread {
   follow?: boolean;
   direct?: boolean;
   auto?: boolean;
+  look?: boolean;
+  used?: Thread["used"];
   allowImages?: boolean;
   settings?: Thread["settings"];
   context: Chip[];
@@ -75,6 +77,8 @@ export function savedOf(thread: Thread): SavedThread {
     ...(thread.follow !== undefined ? { follow: thread.follow } : {}),
     ...(thread.direct !== undefined ? { direct: thread.direct } : {}),
     ...(thread.auto !== undefined ? { auto: thread.auto } : {}),
+    ...(thread.look !== undefined ? { look: thread.look } : {}),
+    ...(thread.used ? { used: thread.used } : {}),
     ...(thread.allowImages !== undefined ? { allowImages: thread.allowImages } : {}),
     ...(thread.settings ? { settings: thread.settings } : {}),
     context: thread.context,
@@ -116,7 +120,7 @@ function readSelection(raw: unknown): SelectionPayload | undefined {
   };
 }
 const STATUSES: ReadonlySet<string> = new Set<AnswerStatus>(["streaming", "done", "stopped", "error", "paused"]);
-const FAILS: ReadonlySet<string> = new Set<FailKind>(["cancelled", "connection", "modelUnavailable", "permission", "rateLimited", "tooLong", "refused", "other"]);
+const FAILS: ReadonlySet<string> = new Set<FailKind>(["cancelled", "connection", "offline", "notRunning", "credit", "modelUnavailable", "permission", "rateLimited", "tooLong", "refused", "other"]);
 
 function readChips(raw: unknown): Chip[] {
   return list(raw).flatMap((item): Chip[] => {
@@ -195,6 +199,8 @@ function readMessage(raw: unknown): Message | null {
       error: text(m["error"]) ?? null,
       pinned: text(m["pinned"]) ?? null,
       ...(kind ? { errorKind: kind } : {}),
+      ...(text(m["errorDetail"]) ? { errorDetail: text(m["errorDetail"])! } : {}),
+      ...(m["byDefault"] === true ? { byDefault: true } : {}),
       ...(text(m["notice"]) ? { notice: text(m["notice"])! } : {}),
       ...(strings(m["withheld"]).length ? { withheld: strings(m["withheld"]) } : {}),
       ...(list(m["along"]).length ? { along: list(m["along"]).map(readAlong) } : {}),
@@ -249,6 +255,9 @@ export function restore(id: string, loaded: LoadedThread): Thread {
   if (typeof saved["follow"] === "boolean") thread.follow = saved["follow"];
   if (typeof saved["direct"] === "boolean") thread.direct = saved["direct"];
   if (typeof saved["auto"] === "boolean") thread.auto = saved["auto"];
+  if (typeof saved["look"] === "boolean") thread.look = saved["look"];
+  const used = usedOf(saved["used"]);
+  if (used) thread.used = used;
   if (typeof saved["allowImages"] === "boolean") thread.allowImages = saved["allowImages"];
   if (Object.keys(settings).length) thread.settings = settings;
   if (typeof changes["id"] === "string" && typeof changes["count"] === "number" && changes["count"] > 0) {

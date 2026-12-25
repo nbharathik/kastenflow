@@ -3,14 +3,14 @@
 // functions from one thread to the next, so the store stays small and the
 // rules are easy to test.
 
-import { pausedOf, planOf, queuedOf, retryOf, roundOf } from "./thread-events";
+import { pausedOf, planOf, queuedOf, retryOf, roundOf, usedOf } from "./thread-events";
 import { bare, newId, originOf, type Answer, type Part, type SentAlong, type SentAttachment, type Thread, type UserMessage } from "./thread";
 import type { ChatEvent, ChatTurn, ToolResult } from "./types";
 
-/** A message sent: the question, and an answer waiting for its turn. */
-export function startTurn(thread: Thread, text: string, provider: string, model: string, attachments: SentAttachment[] = [], from: readonly string[] = []): Thread {
+/** A message sent: the question, and an answer waiting for its turn. `byDefault`: the model is the provider's own. */
+export function startTurn(thread: Thread, text: string, provider: string, model: string, attachments: SentAttachment[] = [], from: readonly string[] = [], byDefault = false): Thread {
   const question: UserMessage = { id: newId("m"), role: "user", text, context: thread.context.map(bare), ...(attachments.length ? { attachments } : {}), ...(from.length ? { from: [...from] } : {}) };
-  const answer: Answer = { id: newId("m"), role: "assistant", turn: null, provider, model, parts: [], status: "streaming", error: null, pinned: null, startedAt: Date.now() };
+  const answer: Answer = { id: newId("m"), role: "assistant", turn: null, provider, model, parts: [], status: "streaming", error: null, pinned: null, startedAt: Date.now(), ...(byDefault ? { byDefault } : {}) };
   // The automatic selection was for this question: it is gone once sent. Kept snippets stay.
   const context = thread.context.some((c) => c.kind === "selection" && originOf(c) === "auto") ? thread.context.filter((c) => !(c.kind === "selection" && originOf(c) === "auto")) : thread.context;
   return { ...thread, context, provider, model, messages: [...thread.messages, question, answer], streaming: true, stopping: false, pause: undefined, round: undefined };
@@ -141,6 +141,8 @@ function afterStop(thread: Thread, at: number, answer: Answer, event: ChatEvent)
 }
 
 function applyOne(thread: Thread, event: ChatEvent): Thread {
+  // What the chat has used is the thread's own: it counts whatever became of the answer.
+  if (event.kind === "used") return { ...thread, used: usedOf(event.used) ?? thread.used };
   const at = answerAt(thread, event.turn);
   if (at < 0) return thread;
   const found = thread.messages[at] as Answer;
@@ -169,9 +171,11 @@ function applyOne(thread: Thread, event: ChatEvent): Thread {
     case "done":
       // Stopped: what waited for a next step will not be read.
       return withAnswer(thread, at, { ...settled(answer), status: event.stopped ? "stopped" : "done" }, event.stopped ? { ...over, queued: undefined } : over);
-    case "error":
+    case "error": {
       // What waited stays: it is taken up when the thread goes on.
-      return withAnswer(thread, at, { ...settled(answer), status: "error", error: event.error?.trim() || "The answer stopped with an error.", errorKind: event.errorKind ?? "other" }, over);
+      const detail = event.errorDetail?.trim();
+      return withAnswer(thread, at, { ...settled(answer), status: "error", error: event.error?.trim() || "The answer stopped with an error.", errorKind: event.errorKind ?? "other", ...(detail ? { errorDetail: detail } : {}) }, over);
+    }
     case "paused": {
       // Short of its end for a reason that is no failure: it can go on from here.
       return withAnswer(thread, at, { ...settled(answer), status: "paused", error: null }, { ...over, pause: pausedOf(event) });

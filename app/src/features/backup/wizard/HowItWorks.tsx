@@ -2,13 +2,19 @@
 
 import { appInfo, openUrl } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
+import { useBackupWizard, type Where } from "./state";
 
-const POINTS = [
-  "Every change is saved on this computer the moment you make it.",
-  "It is backed up within 2 minutes, and at least once an hour.",
-  "History is kept forever, so an old version can always be brought back.",
-  "Deleted pages go to the trash first. Nothing is ever force-pushed over your backup.",
+const FILES = ["A new backup file is written once a day, and the newest seven are kept."];
+const REPOSITORY = [
+  "It is sent about 30 seconds after you pause, and at least once an hour. Offline, it waits until you are back.",
+  "Changes from your other computers come in by themselves. Where both changed the same lines, both versions are kept and you choose.",
   "On another computer: choose “Restore from a backup” when you start KastenFlow, and sign in the same way.",
+];
+
+const points = (where: Where | null): string[] => [
+  "Every change is saved on this computer the moment you make it.",
+  ...(where === "folder" ? FILES : where === "both" ? [...REPOSITORY, ...FILES] : REPOSITORY),
+  "History is kept forever, so an old version can always be brought back. Deleted pages go to the trash first.",
   "Not in the backup: saved chats and the app's settings.",
 ];
 
@@ -20,10 +26,11 @@ async function openGuide(): Promise<void> {
 }
 
 export function HowItWorks({ onDone }: { onDone: () => void }) {
+  const where = useBackupWizard((s) => s.where);
   return (
     <>
       <ul className="kasten-wiz-points">
-        {POINTS.map((point) => (
+        {points(where).map((point) => (
           <li key={point}>{point}</li>
         ))}
       </ul>

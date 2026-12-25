@@ -36,7 +36,7 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** One note as a card: icon and title, first lines, tags, and where and when. */
 export const LibraryCard = memo(function LibraryCard({ row, index, selected, selecting, current, stats, snippet, words, tagColors, marked, onClick, onCheck, onFocus, onDragStart }: CardProps) {
-  const text = snippet ? readable(snippet) : row.note.excerpt;
+  const text = snippet ? readable(snippet, true) : row.note.excerpt;
   const backlinks = stats?.backlinks ?? 0;
   const boards = stats?.boards ?? 0;
   return (

@@ -36,6 +36,8 @@ pub(super) struct Job {
     pub(super) screen: Option<Value>,
     /// What the chips of the message name.
     pub(super) attached: Vec<String>,
+    /// The chat only looks: the agent gets no tool that writes.
+    pub(super) look: bool,
     pub(super) blocks: Blocks,
 }
 
@@ -43,8 +45,10 @@ pub(super) fn failed(message: String) -> Outcome {
     Outcome {
         text: String::new(),
         session: None,
+        used: None,
         ending: Ending::Error {
             message,
+            detail: None,
             kind: crate::chat::errors::FailKind::Other,
         },
     }
@@ -117,6 +121,7 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         session: chats_own,
         cancel,
         said,
+        look,
         blocks,
         ..
     } = job;
@@ -124,7 +129,7 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
     let closed = !kasten.veil().is_empty();
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
-    let server = mcp::server_for(&setup.exe, &root, chats_own);
+    let mut server = mcp::server_for(&setup.exe, &root, chats_own);
     // An agent's own file tools know nothing of what is hidden. While something is, it has none of them,
     // works in an empty folder and reads pages only through KastenFlow's tools.
     let cwd = if closed {
@@ -136,15 +141,23 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
     } else {
         root.clone()
     };
+    if *look {
+        server = mcp::looking(server);
+    }
     let (args, start, extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {
                 Ok(path) => path,
                 Err(err) => return failed(err),
             };
+            let args = args::claude_args_for(&mcp::plain(&config), session, closed);
             (
                 args::told_too(
-                    args::claude_args_for(&mcp::plain(&config), session, closed),
+                    if *look {
+                        args::claude_looks(args, closed)
+                    } else {
+                        args
+                    },
                     blocks.line(),
                 ),
                 vec![claude::initialize_line(), claude::user_line(text.as_str())],
@@ -159,7 +172,11 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
                 text.as_str().replace("\r\n", "\n"),
                 blocks.line()
             )],
-            args::opencode_env_for(&server, closed),
+            if *look {
+                args::opencode_looks(&server, closed)
+            } else {
+                args::opencode_env_for(&server, closed)
+            },
         ),
     };
     let spec = Spec {

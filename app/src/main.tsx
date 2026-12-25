@@ -1,7 +1,9 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 
-// First: an earlier preview's samples go before anything reads storage.
+// First of all: the example keeps what the window remembers in memory, apart from the person's own.
+import "./lib/example-storage";
+// Then: an earlier preview's samples go before anything reads storage.
 import "./features/workspace/preview/fresh-start";
 import { usePrefs } from "./features/workspace/prefs";
 import { keepWindow } from "./features/workspace/earlier";
