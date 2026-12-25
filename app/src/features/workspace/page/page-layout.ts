@@ -4,10 +4,12 @@
 // picking the default clears its key. A value set by hand that Kasten does
 // not know stays in the file as it is, and the default shows. The same
 // header also holds where its links open (`opens`) and how it is drawn
-// (`layout`), which have no default to differ from.
+// (`layout`), which have no default to differ from, and the language it is
+// written in (`language`), over the vault's.
 
 import { create } from "zustand";
 
+import { isLanguage, languageOf } from "../../export/language";
 import { readKeys } from "../../pages/page/page-meta";
 import { OPENS } from "../opens";
 import type { PageFont, PageWidth, TextSize } from "../prefs";
@@ -29,7 +31,7 @@ export const LAYOUT_VALUES = {
   layout: ["sections", "smart"],
 } as const satisfies Record<LayoutKey, readonly string[]>;
 
-export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] };
+export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] } & { language?: string };
 
 export const isLayoutKey = (key: string): key is LayoutKey => Object.hasOwn(LAYOUT_VALUES, key);
 
@@ -41,6 +43,8 @@ export function readLayout(prefix: string): PageLayout {
     const value = values[key];
     if (value !== undefined && allowed.includes(value)) layout[key] = value;
   }
+  const language = languageOf(prefix);
+  if (language) layout.language = language;
   return layout as PageLayout;
 }
 
@@ -87,8 +91,9 @@ const put = (session: PageSession, layout: PageLayout | null) =>
 /** Keeps the layout a page opened with, or forgets it with null. */
 export const keepLayout = put;
 
-/** Sets or clears one key of a page's own layout, and writes it. */
-export function setLayout(session: PageSession, key: LayoutKey, value: string | null): void {
+/** Sets or clears one key of a page's own layout, and writes it. What is no language is never written as one. */
+export function setLayout(session: PageSession, key: LayoutKey | "language", value: string | null): void {
+  if (key === "language" && value !== null && !isLanguage(value)) return;
   const own: Record<string, string> = { ...usePageLayouts.getState().of.get(session) };
   if (value === null) delete own[key];
   else own[key] = value;

@@ -69,6 +69,7 @@ export const ENTRIES: SettingEntry[] = [
       ["textSize", "Text size", PAGE_OWN, "font size larger smaller bigger reading"],
       ["pageWidth", "Page width", "How wide page text runs: the usual column, a wider one, or the whole window.", "full width wide normal column margins"],
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
+      ["language", "Language of this vault", "What your pages are written in, for spelling, screen readers and exports. A page can name its own in its menu, and a deck in its Page setup.", "danish english spelling screen reader sprog lang"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
     ],
   ),

@@ -155,6 +155,8 @@ const RULES = {
   assetThumb: "pass",
   assetUsage: "pass",
   assetsUsage: "pass",
+  trashAssets: "pass",
+  restoreAssets: "pass",
   saveDownload: "pass",
   readSource: "pass",
   sources: "pass",

@@ -17,8 +17,10 @@ mod animations;
 mod annotations;
 mod asset_add;
 mod asset_files;
+mod asset_in_use;
 mod asset_meta;
 mod asset_thumbs;
+mod asset_trash;
 mod asset_usage;
 mod assets;
 mod away;
@@ -178,6 +180,7 @@ use crate::vault::Vault;
 
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
+pub use asset_trash::{KeptAsset, TrashedAssets};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{

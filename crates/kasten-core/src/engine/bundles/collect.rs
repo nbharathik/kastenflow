@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use slides_assets::{Sidecar, sidecar_path};
 
 use super::super::Kasten;
+use super::unlinked::unlinked;
 use super::uses::{Found, board, lookup, note};
 use crate::bib::{copy, edit};
 use crate::bundle::{
@@ -64,8 +65,16 @@ fn tree(dir: &Path, prefix: &str, out: &mut BTreeMap<String, Planned>) -> Result
     Ok(())
 }
 
+/// Whether `path` is a file that a bundle leaves out for its size alone.
+fn is_too_big(vault: &Vault, path: &str) -> bool {
+    vault
+        .file_of(path, &[""])
+        .and_then(|file| Ok(fs::symlink_metadata(file)?))
+        .is_ok_and(|meta| meta.is_file() && meta.len() > MOST_FILE_BYTES)
+}
+
 /// A file of the vault that exists, as a bundle file.
-fn present(
+pub(super) fn present(
     vault: &Vault,
     path: &str,
     kind: BundleFileKind,
@@ -145,8 +154,10 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
     }
 
     // Pictures and files, each with its sidecar; the sidecar can name a work and a paper.
+    let mut too_big = 0;
     for path in std::mem::take(&mut found.assets) {
         if !present(vault, &path, BundleFileKind::Asset, &mut files) {
+            too_big += usize::from(is_too_big(vault, &path));
             continue;
         }
         let Some(card_path) = sidecar_path(&path) else {
@@ -167,6 +178,8 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
             && let Ok(card) = sidecar_of(&path)
         {
             present(vault, &card, BundleFileKind::Source, &mut files);
+        } else {
+            too_big += usize::from(is_too_big(vault, &path));
         }
     }
     for tag in &found.tags {
@@ -219,6 +232,14 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
             if left_out == 1 { "was" } else { "were" }
         ));
     }
+    if too_big > 0 {
+        outside.push(format!(
+            "{too_big} file{} bigger than a bundle may hold (100 MB) {} left out",
+            if too_big == 1 { "" } else { "s" },
+            if too_big == 1 { "was" } else { "were" }
+        ));
+    }
+    let unlinked = unlinked(kasten, folder, &files)?;
     Ok(Collected {
         project: BundleProject {
             folder: folder.to_owned(),
@@ -237,6 +258,7 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
             .cloned()
             .collect(),
         outside,
+        unlinked,
     })
 }
 

@@ -211,6 +211,19 @@ export class MemoryAssets {
     this.items.delete(path);
   }
 
+  /** Takes a picture out, whole, to be put back as it was. */
+  take(path: string): Stored {
+    const held = this.items.get(path);
+    if (!held) throw new Error(`There is no picture at ${path}`);
+    this.items.delete(path);
+    return held;
+  }
+
+  put(path: string, held: Stored): void {
+    this.items.set(path, held);
+    this.show(path, held.bytes);
+  }
+
   private show(path: string, bytes: Uint8Array): void {
     try {
       keepFileUrl(path, URL.createObjectURL(new Blob([bytes as BlobPart], { type: typeOf(path) })));

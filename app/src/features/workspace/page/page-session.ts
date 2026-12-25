@@ -11,7 +11,7 @@ import { mark } from "../../../lib/trace";
 import { merge3 } from "../preview/merge";
 import { passTyping } from "./open-page";
 
-export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
+export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "language";
 export type SaveState = "saved" | "edited" | "saving" | "failed";
 
 export interface SessionEvents {

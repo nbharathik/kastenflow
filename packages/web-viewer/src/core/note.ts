@@ -74,6 +74,12 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
   return { info, body, headings: found.headings };
 }
 
+/** The language a note names in its head (`language: da`); none when it names none, or something that is no language. */
+export function languageOf(text: string): string | undefined {
+  const tag = textOf(splitNote(text).front.language).trim();
+  return /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag) ? tag : undefined;
+}
+
 const plain = (value: Yaml): string | string[] => (Array.isArray(value) ? textsOf(value) : textOf(value));
 
 /** When a note was last changed, to sort by: the moment, or 0 when it does not say. */

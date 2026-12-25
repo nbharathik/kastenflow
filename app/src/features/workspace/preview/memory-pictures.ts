@@ -1,7 +1,8 @@
 // The pictures of the browser preview's vault: the client's part for the gallery
 // (commands/assets.rs), on the pictures kept in memory (memory-assets.ts).
 
-import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset } from "../../../lib/vault/asset-types";
+import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, NewAsset, TrashedAssets } from "../../../lib/vault/asset-types";
+import type { Trashed } from "../../../lib/vault/types";
 import { MemoryAssets, documentsOf, isAssetPath } from "./memory-assets";
 import { MemoryKits } from "./memory-kits";
 
@@ -53,5 +54,46 @@ export class MemoryPictures extends MemoryKits {
   async assetUsage(path: string): Promise<AssetUsage> {
     if (!isAssetPath(path)) throw new Error(`Not a path in assets/: ${path}`);
     return (await this.assetsUsage())[path] ?? { notes: [], boards: [], decks: [] };
+  }
+
+  /** The pictures in the trash, by where they lie there; for this session, as the others are. */
+  private trashedPictures = new Map<string, ReturnType<MemoryAssets["take"]>>();
+
+  async trashAssets(paths: string[]): Promise<TrashedAssets> {
+    const usage = await this.assetsUsage();
+    const title = (path: string) => [...(usage[path]?.notes ?? []), ...(usage[path]?.boards ?? []), ...(usage[path]?.decks ?? [])][0]?.title;
+    const kept = paths.flatMap((path) => (title(path) === undefined ? [] : [{ path, usedIn: title(path)! }]));
+    const going = paths.filter((path) => title(path) === undefined);
+    if (going.length === 0 && kept[0]) throw new Error(`${kept[0].path} is still used in “${kept[0].usedIn}”, so it stays`);
+    const when = this.freeStamp();
+    const trashed = going.map((path) => {
+      const to = `.trash/${when}/${path}`;
+      this.trashedPictures.set(to, this.pictures.take(path));
+      this.data.trash[to] = { text: "", when, original: path };
+      return to;
+    });
+    this.persist();
+    return { trashed, kept };
+  }
+
+  async restoreAssets(trashed: string[]): Promise<string[]> {
+    const back = trashed.map((from) => {
+      const held = this.trashedPictures.get(from);
+      const item = this.data.trash[from];
+      if (!held || !item) throw new Error(`${from} is not in the trash`);
+      if (this.pictures.has(item.original)) throw new Error(`There is another file at ${item.original} now`);
+      return { from, to: item.original, held };
+    });
+    for (const { from, to, held } of back) {
+      this.pictures.put(to, held);
+      this.trashedPictures.delete(from);
+      delete this.data.trash[from];
+    }
+    this.persist();
+    return back.map(({ to }) => to);
+  }
+
+  override async listTrash(): Promise<Trashed[]> {
+    return (await super.listTrash()).map((item) => (isAssetPath(item.original) ? { ...item, title: item.original.split("/").pop()! } : item));
   }
 }

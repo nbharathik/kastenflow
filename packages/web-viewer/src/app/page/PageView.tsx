@@ -37,7 +37,7 @@ export function PageView({ page, path, depth = 0, whole = false }: { page: Page;
   const here = useMemo(() => ({ path, depth, footnotes: page.footnotes }), [path, depth, page.footnotes]);
   return (
     <HereContext.Provider value={here}>
-      <div className="page" data-growing={more || undefined}>
+      <div className="page" lang={page.lang} data-growing={more || undefined}>
         <Blocks blocks={more ? page.blocks.slice(0, most) : page.blocks} />
         {!more && page.footnotes.length > 0 && (
           <section className="footnotes" aria-label="Footnotes">

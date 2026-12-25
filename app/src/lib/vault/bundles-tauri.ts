@@ -8,5 +8,5 @@ import type { BundleExported, BundleOps, BundlePlan } from "./bundle-types";
 
 export const tauriBundles: BundleOps = {
   planExport: (project) => invoke<BundlePlan>("plan_export", { project }),
-  exportProject: (project, dest) => invoke<BundleExported>("export_project", { project, dest }),
+  exportProject: (project, dest, options) => invoke<BundleExported>("export_project", { project, dest, unlinked: options?.unlinked ?? false }),
 };

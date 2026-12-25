@@ -103,6 +103,20 @@ export interface AssetUsage {
   decks: DeckUse[];
 }
 
+/** A file that stayed where it is, as something uses it. */
+export interface KeptAsset {
+  path: string;
+  /** The title of the first page, board or deck that does. */
+  usedIn: string;
+}
+
+/** What became of the files asked to go to the trash. */
+export interface TrashedAssets {
+  /** Where each that went is in the trash. */
+  trashed: string[];
+  kept: KeptAsset[];
+}
+
 /** The vault client's part for the gallery (commands/assets.rs). */
 export interface AssetOps {
   /** Keeps a picture in assets/ with its sidecar. The same bytes anywhere in assets/ are the same asset. */
@@ -118,4 +132,8 @@ export interface AssetOps {
   assetUsage(path: string): Promise<AssetUsage>;
   /** The use of every picture that is used, from one look; a picture not in the map is unused. */
   assetsUsage(): Promise<Record<string, AssetUsage>>;
+  /** Moves files of assets/ to the trash as one change. What something still uses stays; an error when all of them do. */
+  trashAssets(paths: string[]): Promise<TrashedAssets>;
+  /** Brings such files back as one change; where they are now. */
+  restoreAssets(trashed: string[]): Promise<string[]>;
 }

@@ -67,6 +67,21 @@ pub struct BundleProject {
     pub id: Option<String>,
 }
 
+/// A file that seems to be the project's and that nothing in the vault uses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnlinkedFile {
+    pub path: String,
+    pub bytes: u64,
+}
+
+/// What a person chose for an export.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ExportOptions {
+    /// Takes the files along that the plan calls `unlinked`, each with its sidecar.
+    pub unlinked: bool,
+}
+
 /// What exporting a project would put in the bundle, worked out without writing anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -80,6 +95,9 @@ pub struct BundlePlan {
     pub missing_references: Vec<String>,
     /// What the bundle leaves out, in sentences: "3 links lead to notes outside the project".
     pub outside: Vec<String>,
+    /// Files that stay behind though they seem to be the project's, by path; their
+    /// sidecars are not listed but go along with them.
+    pub unlinked: Vec<UnlinkedFile>,
 }
 
 /// What an export wrote.
@@ -119,9 +137,22 @@ pub(crate) struct Collected {
     pub references: Vec<String>,
     pub missing_references: Vec<String>,
     pub outside: Vec<String>,
+    /// The project's files that nothing uses and the bundle leaves out, each with the
+    /// sidecar that goes along with it.
+    pub unlinked: Vec<(Planned, Option<Planned>)>,
 }
 
 impl Collected {
+    /// Takes the files along that nothing uses.
+    pub fn with_unlinked(mut self) -> Collected {
+        for (file, card) in std::mem::take(&mut self.unlinked) {
+            self.files.push(file);
+            self.files.extend(card);
+        }
+        self.files.sort_by(|a, b| a.path.cmp(&b.path));
+        self
+    }
+
     pub fn plan(&self) -> BundlePlan {
         BundlePlan {
             project: self.project.clone(),
@@ -138,6 +169,14 @@ impl Collected {
             references: self.references.clone(),
             missing_references: self.missing_references.clone(),
             outside: self.outside.clone(),
+            unlinked: self
+                .unlinked
+                .iter()
+                .map(|(file, _)| UnlinkedFile {
+                    path: file.path.clone(),
+                    bytes: file.bytes,
+                })
+                .collect(),
         }
     }
 }

@@ -6,7 +6,7 @@ import { readBib, type Work } from "../core/bib";
 import { Directory } from "../core/directory";
 import { byFit, filesIn, namedBy, type FileInfo } from "../core/files";
 import { splitNote } from "../core/frontmatter";
-import { changedAt, readNote, type NoteInfo } from "../core/note";
+import { changedAt, languageOf, readNote, type NoteInfo } from "../core/note";
 import { isNote, isVisible } from "../core/paths";
 import { captioned, readable } from "../core/readable";
 import { sectionOf } from "../core/section";
@@ -217,7 +217,7 @@ export class Library {
     const kept = text === undefined ? await this.store.get<Kept>("texts", path) : { path, sha: "", text };
     if (!kept) return null;
     const { info, body } = readNote(path, kept.sha, kept.text);
-    const page = readPage(body, await this.resolver(info, body));
+    const page = { ...readPage(body, await this.resolver(info, body)), lang: languageOf(kept.text) };
     const known = this.notes.get(path);
     const directory = this.directoryNow();
     const backlinks = known
@@ -237,7 +237,7 @@ export class Library {
     if (!kept) return null;
     const { info, body } = readNote(path, kept.sha, kept.text);
     const part = heading ? sectionOf(body, heading) : body;
-    return part === null ? null : readPage(part, await this.resolver(info, part));
+    return part === null ? null : { ...readPage(part, await this.resolver(info, part)), lang: languageOf(kept.text) };
   }
 
   async search(text: string, most: number): Promise<Results> {

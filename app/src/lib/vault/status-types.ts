@@ -101,6 +101,8 @@ export interface VaultConfig {
   };
   /** The template new journal days start from, by name; none means "journal". */
   journal_template?: string | null;
+  /** The language of every page that names none (`da`, `en-GB`); none until a person picks one. */
+  language?: string | null;
 }
 
 export interface Problem {

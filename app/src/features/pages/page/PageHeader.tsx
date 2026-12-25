@@ -18,6 +18,8 @@ import type { Clip } from "./title-paste";
 
 export interface PageHeaderProps {
   meta: PageMeta;
+  /** What the title is written in (`da`). */
+  lang?: string;
   /** Sets a frontmatter field; `null` removes it. */
   onChange: (key: MetaKey, value: string | null) => void;
   /** Enter in the title moves into the page, as in Notion. */
@@ -50,7 +52,7 @@ export interface PageHeaderProps {
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
+export function PageHeader({ meta, lang, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
   const titleRow = useRef<HTMLDivElement>(null);
@@ -135,6 +137,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
         <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
           <TitleField
             value={meta.title}
+            lang={lang}
             onChange={(title) => onChange("title", title)}
             onEnter={onEnterBody}
             onDone={onTitleDone}
@@ -166,6 +169,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
 /** The title: one paragraph of plain text that wraps and grows. */
 interface TitleFieldProps {
   value: string;
+  lang?: string;
   onChange: (value: string) => void;
   onEnter: () => void;
   onDone?: () => void;
@@ -180,7 +184,7 @@ interface TitleFieldProps {
  * `field-sizing: content`), with no layout forced from script. */
 const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
-function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
+function TitleField({ value, lang, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const opening = useNews();
   useEffect(() => {
@@ -240,6 +244,7 @@ function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoF
       className="kasten-page-title"
       placeholder="Untitled"
       aria-label="Page title"
+      lang={lang}
       spellCheck
       readOnly={readOnly}
       value={value}

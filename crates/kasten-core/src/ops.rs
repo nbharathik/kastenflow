@@ -229,6 +229,21 @@ const CHOICE_KEYS: [(&str, &[&str]); 6] = [
     ("layout", &["sections", "smart"]),
 ];
 
+/// The key that names the language a page is written in.
+const LANGUAGE_KEY: &str = "language";
+
+/// Whether `tag` has the form of a language tag, as the web writes them:
+/// `da`, `en-GB`, `zh-Hant`.
+pub(crate) fn is_language(tag: &str) -> bool {
+    let mut parts = tag.split('-');
+    let main = parts.next().unwrap_or_default();
+    (2..=3).contains(&main.len())
+        && main.bytes().all(|b| b.is_ascii_alphabetic())
+        && parts.all(|part| {
+            (2..=8).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
+}
+
 /// Sets or removes one header key, editing only its line, and bumps `updated`.
 pub fn set_meta(
     vault: &Vault,
@@ -259,6 +274,14 @@ pub fn set_meta(
 /// Whether `key` is a header key that may change and `value` one it may take.
 pub(crate) fn check_meta_value(key: &str, value: Option<&str>) -> Result<()> {
     let layout = CHOICE_KEYS.iter().find(|(k, _)| *k == key);
+    if key == LANGUAGE_KEY {
+        if value.is_some_and(|tag| !is_language(tag)) {
+            return Err(Error::Invalid(
+                "A page's language is a tag such as da, en-GB or zh-Hant".to_owned(),
+            ));
+        }
+        return Ok(());
+    }
     if !HEADER_KEYS.contains(&key) && layout.is_none() {
         return Err(Error::Invalid(format!(
             "The page header cannot change `{key}`"

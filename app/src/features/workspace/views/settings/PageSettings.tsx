@@ -2,6 +2,7 @@
 
 import { TEXT_CHOICES } from "../../page/text-size";
 import { WidthControl } from "../../page/WidthControl";
+import { LanguageRow } from "./LanguageRow";
 import { usePrefs, type PageFont, type PeekMode, type PropsFold } from "../../prefs";
 import { OpeningRows } from "./OpeningSettings";
 import { SmartSettings } from "./SmartSettings";
@@ -48,6 +49,7 @@ export function PageSettings() {
           <WidthControl value={prefs.pageWidth} onChange={(pageWidth) => prefs.set({ pageWidth })} />
         </Row>
         <Switch id="pages.spellcheck" usual checked={prefs.spellcheck} onChange={(v) => prefs.set({ spellcheck: v })} />
+        <LanguageRow />
         <Row id="pages.propsFold" {...resetOf(prefs.propsFold, "folded", (propsFold) => prefs.set({ propsFold }))}>
           <Segmented label="Properties on pages" value={prefs.propsFold} options={PROPS} onChange={(propsFold) => prefs.set({ propsFold })} />
         </Row>

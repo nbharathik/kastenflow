@@ -46,6 +46,15 @@ impl Kasten {
         }
     }
 
+    /// Which of the files at `paths` the vault's ignore lists leave out; none
+    /// in a vault without history.
+    pub(super) fn ignored_of(&self, paths: &[String]) -> Result<Vec<String>> {
+        match self.history.get() {
+            Some(history) => history.ignored_of(paths),
+            None => Ok(Vec::new()),
+        }
+    }
+
     /// Keeps files that were left out of History out of it where they are now.
     pub(super) fn keep_out(&self, paths: &[String]) -> Result<()> {
         match self.history.get() {

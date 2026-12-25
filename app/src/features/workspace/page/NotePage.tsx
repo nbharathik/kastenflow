@@ -24,6 +24,7 @@ import { RightPanel } from "../../panel/RightPanel";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
 import { titleOf } from "../names";
+import { useVaultLanguage } from "../language/vault-language";
 import { usePrefs, type PageFont } from "../prefs";
 import { useWorkspace } from "../store";
 import { usePaneId, useTabId } from "../pane-context";
@@ -142,6 +143,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const [opened] = useState(() => readLayout(loaded.prefix));
   const own = usePageLayouts((s) => s.of.get(session)) ?? opened;
   const layout = shownLayout(own, defaults);
+  // What the page is written in, for the spelling and the voice that reads it.
+  const vaultLanguage = useVaultLanguage();
+  const language = own.language ?? vaultLanguage ?? undefined;
   useEffect(() => {
     keepLayout(session, opened);
     return () => keepLayout(session, null);
@@ -247,6 +251,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && (
           <PageHeader
             meta={shownHeader}
+            lang={language}
             onChange={onHeader}
             onEnterBody={() => editor.current?.focusStart()}
             onTitleDone={journal ? undefined : onTitleDone}
@@ -271,7 +276,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={loaded.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={loaded.body} lang={language} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}

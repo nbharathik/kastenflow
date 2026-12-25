@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use kasten_core::bundle::{BundleFileKind, MANIFEST_FILE};
+use kasten_core::bundle::{BundleFileKind, ExportOptions, MANIFEST_FILE};
 use serde_json::Value;
 
 use super::project::{BIB, Dest, FOLDER, exported, tree, trip};
@@ -259,4 +259,80 @@ fn a_project_that_is_not_there_or_a_folder_that_is_not_one_is_refused() {
         !dest.dir.exists(),
         "nothing is made for a project that is not there"
     );
+}
+
+/// The sample with files that seem to be the project's and that nothing uses.
+fn with_leftovers() -> crate::bibliography::support::Fresh {
+    let f = trip();
+    f.put_bytes("assets/trip/sketch.png", b"a sketch");
+    f.put(
+        "assets/trip/.meta/sketch.png.json",
+        super::project::CARD_PLAIN,
+    );
+    f.put_bytes("assets/trip/.env", b"KEY=secret");
+    f.put_bytes("assets/trip/hidden.png", b"left out of history");
+    f.put(".gitignore", "hidden.png\n.kasten/\n.trash/\n");
+    f.put_bytes("assets/slide-3.png", b"came with the deck");
+    f.put(
+        "assets/.meta/slide-3.png.json",
+        "{\"id\": \"01K5ZK0000000000000000AS09\", \"name\": \"slide-3.png\", \"tags\": [], \"deck\": \"Talk\"}\n",
+    );
+    f.put_bytes("sources/trip/extra.pdf", super::project::PDF);
+    // Another project's page shows this one.
+    f.put_bytes("assets/trip/shared.png", b"shared");
+    f.put(
+        "projects/other/pages/y.md",
+        "![x](../../../assets/trip/shared.png)\n",
+    );
+    f.put_bytes(
+        ".trash/20260101T000000Z/assets/trip/old.png",
+        b"in the trash",
+    );
+    f.reindex();
+    f
+}
+
+#[test]
+fn files_of_the_project_that_nothing_uses_are_said_and_go_along_when_asked() {
+    let f = with_leftovers();
+    let plan = f.k.plan_export(FOLDER).unwrap();
+    let said: Vec<(&str, u64)> = plan
+        .unlinked
+        .iter()
+        .map(|file| (file.path.as_str(), file.bytes))
+        .collect();
+    let expected = [
+        ("assets/slide-3.png", 18),
+        ("assets/trip/sketch.png", 8),
+        ("sources/trip/extra.pdf", super::project::PDF.len() as u64),
+    ];
+    assert_eq!(said, expected);
+    assert_eq!(
+        plan.files.len(),
+        INCLUDED.len(),
+        "they are not in the plan's files"
+    );
+
+    let without = Dest::new();
+    f.k.export_project(FOLDER, &without.dir, NOW).unwrap();
+    assert!(!without.path("assets/trip").exists());
+
+    let dest = Dest::new();
+    let options = ExportOptions { unlinked: true };
+    f.k.export_project_with(FOLDER, &dest.dir, options, NOW)
+        .unwrap();
+    let written: BTreeSet<String> = tree(&dest.dir).into_keys().collect();
+    let mut all: BTreeSet<String> = INCLUDED.iter().map(|&p| p.to_owned()).collect();
+    all.extend(expected.map(|(path, _)| path.to_owned()));
+    all.extend(
+        [
+            MANIFEST_FILE,
+            "assets/.meta/slide-3.png.json",
+            "assets/trip/.meta/sketch.png.json",
+        ]
+        .map(str::to_owned),
+    );
+    assert_eq!(written, all, "no secret, hidden, ignored or trashed file");
+    let manifest: Value = serde_json::from_str(&dest.text(MANIFEST_FILE)).unwrap();
+    assert_eq!(manifest["files"].as_array().unwrap().len(), all.len() - 1);
 }

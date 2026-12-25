@@ -22,6 +22,7 @@ mod asset_meta;
 mod asset_store;
 mod asset_support;
 mod asset_thumbs;
+mod asset_trash;
 mod asset_usage;
 mod assets;
 mod backup_file;

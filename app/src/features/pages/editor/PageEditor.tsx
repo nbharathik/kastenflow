@@ -36,6 +36,8 @@ export type { PageEditorHandle } from "./page-handle";
 export interface PageEditorProps {
   /** The note body: Markdown without its frontmatter. */
   body: string;
+  /** What the page is written in (`da`), for the spelling and the voice that reads it. */
+  lang?: string;
   /** Receives the body to write after every change. Blocks the user did not
    * touch keep their exact bytes. */
   onChange?: (body: string) => void;
@@ -75,7 +77,7 @@ export interface PageEditorProps {
 }
 
 /** The Milkdown page editor. Reloads when `body` changes identity. */
-export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, lang, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   const onSaveFailedRef = useRef(onSaveFailed);
@@ -216,7 +218,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
           <FindBar view={view} find={find} onClose={() => setFind(null)} subPages={subPageFind} />
         </div>
       )}
-      <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />
+      <div ref={rootRef} lang={lang} className="kasten-page-editor" data-testid="page-editor" />
       {ai &&
         view &&
         createPortal(

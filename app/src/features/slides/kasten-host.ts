@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
 import { fillShowScreen, flipShowScreen, presentScreens } from "../../lib/present-screen";
+import { saySaved } from "../../lib/saved-file";
 import { fileUrl } from "../../lib/vault/file-url";
 import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
@@ -124,8 +125,7 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     readImage: (image) => client.readAsset(image).catch(() => undefined),
     // The desktop app saves into Downloads under a name that is free; the preview downloads.
     async deliver(file) {
-      const where = await client.saveDownload(file.name, file.bytes, file.type);
-      notify(where === file.name ? `${file.name} downloaded.` : `Saved ${where}`);
+      saySaved(await client.saveDownload(file.name, file.bytes, file.type), file.name);
     },
     notify,
     // Presenting in the desktop app: the presenter's view is a window of its own, the screen is the window's, and the pages the deck embeds

@@ -96,7 +96,7 @@ export type { CollectionOps } from "./collection-types";
 export type { AnnotationOps, CommentAnchor, CommentResolved, NewComment, NewTextHighlight, PageComment, TextAnchor, TextHighlight, TextHighlightColor, TextHighlightEdit } from "./annotation-types";
 export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, Duplicate, EntryRef, KeyHints, KeyRenamePlan, KeyRenamed, KeyUses, MatchKind, NewReference, PlannedDeck, PlannedPage, ReferenceMatch, ReferenceOps, ReferenceSaved, SkippedKey } from "./reference-types";
 export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
-export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
+export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject, ExportOptions, UnlinkedFile } from "./bundle-types";
 export { BUNDLE_MANIFEST } from "./bundle-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";

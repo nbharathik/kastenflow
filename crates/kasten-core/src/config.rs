@@ -38,6 +38,10 @@ pub struct Config {
     /// `journal`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub journal_template: Option<String>,
+    /// The language of every page that names none (`da`, `en-GB`); none until a person picks
+    /// one. What is no language is read as none and never written.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "language")]
+    pub language: Option<String>,
     /// Which plugins are on; left out of the file until set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plugins: Option<crate::config_keys::PluginsConfig>,
@@ -47,6 +51,19 @@ pub struct Config {
     /// How the backup brings in other computers' changes; left out until set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backup: Option<crate::backup::BackupConfig>,
+}
+
+/// A language tag, or none for anything else: a wrong value here never makes the whole file unreadable.
+fn language<'de, D: serde::Deserializer<'de>>(
+    from: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(from)?;
+    Ok(value
+        .as_ref()
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|tag| crate::ops::is_language(tag))
+        .map(str::to_owned))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +141,7 @@ impl Default for Config {
             guardrails: Guardrails::default(),
             ai: AiConfig::default(),
             journal_template: None,
+            language: None,
             plugins: None,
             agents: None,
             backup: None,
@@ -293,6 +311,24 @@ mod tests {
         config.save(&dir).unwrap();
         assert_eq!(fs::read_to_string(dir.join(CONFIG_PATH)).unwrap(), second);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_language_is_a_tag_or_nothing() {
+        let named = |yaml: &str| Config::parse(yaml.as_bytes()).unwrap().language;
+        assert_eq!(named("name: X\nlanguage: da\n").as_deref(), Some("da"));
+        assert_eq!(named("language: zh-Hant\n").as_deref(), Some("zh-Hant"));
+        for none in [
+            "name: X\n",
+            "language:\n",
+            "language: 7\n",
+            "language: da dk\n",
+            "language: [da]\n",
+        ] {
+            assert_eq!(named(none), None, "{none}");
+        }
+        let text = serde_saphyr::to_string(&Config::default()).unwrap();
+        assert!(!text.contains("language"), "left out until set");
     }
 
     #[test]

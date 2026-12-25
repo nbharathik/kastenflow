@@ -60,6 +60,18 @@ impl History {
         Ok(out)
     }
 
+    /// Which of the files at `paths` the ignore lists leave out.
+    pub(crate) fn ignored_of(&self, paths: &[String]) -> Result<Vec<String>> {
+        let repo = self.repo();
+        let mut out = Vec::new();
+        for path in paths {
+            if repo.is_path_ignored(path)? {
+                out.push(path.clone());
+            }
+        }
+        Ok(out)
+    }
+
     /// Keeps `paths` (as `left_out_of` names them) out of History where they
     /// are now. A rule for the name goes wherever a file goes; one for the
     /// folder it was in does not, so a line for the new place is added to the
