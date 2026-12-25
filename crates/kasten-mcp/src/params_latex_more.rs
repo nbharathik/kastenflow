@@ -10,7 +10,7 @@ use serde::Deserialize;
 pub struct LatexAddAssetArgs {
     /// Its folder, its title or a file in it.
     pub doc: String,
-    /// The picture's file name, such as `results.png`. Its ending must say what it is: png, jpg or pdf (svg is kept but TeX cannot use it). A number is added when the name is taken.
+    /// Its file name, such as `results.png`: png, jpg or pdf (svg is kept but TeX cannot use it). A number is added when it is taken.
     pub name: String,
     /// The picture's bytes as standard base64 text. Give this or `vault_path`.
     pub base64: Option<String>,
@@ -30,7 +30,7 @@ pub struct LatexCiteArgs {
     pub file: String,
     /// The reference's key, as `list_references` shows it.
     pub key: String,
-    /// Put the citation at the end of the paragraph that holds this piece of the file, which must be in the file once (add some of the lines around it if it is not unique). It goes at the end of the file's text when left out.
+    /// At the end of the paragraph with this piece of the file, which must be in it once; else at the end of the file's text.
     pub at: Option<String>,
     /// Why.
     pub reason: Option<String>,

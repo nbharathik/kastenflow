@@ -79,6 +79,9 @@ const INBOX: KeyLine[] = [
   ["U", "Undo"],
 ];
 
+/** A row of keys that are letters, figures or signs on their own: "K", "R, O", "1 to 9, 0", "+ and −". */
+const A_LETTER = /^[A-Z0-9+.\\\]](?![\w+])/;
+
 const NAMES: Record<Spot, string> = {
   anywhere: "Anywhere",
   text: "In a text",
@@ -130,7 +133,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, he
       { title: "Move and pick", rows: lines(LISTS) },
       ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }, { title: "In the Inbox", rows: lines(INBOX) }] : []),
     ],
-    board: BOARD_KEYS.map(table),
+    board: BOARD_KEYS.map((keys) => table(letters ? keys : { ...keys, rows: keys.rows.filter(([key]) => !A_LETTER.test(key)) })),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
   };
