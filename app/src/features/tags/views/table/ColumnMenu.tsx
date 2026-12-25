@@ -1,9 +1,11 @@
-// A column's menu (sort, move, hide) and the "+" menu that adds a property or
+// A column's menu (sort, filter, group, move, hide) and the "+" menu that adds a property or
 // shows a hidden one again. Every choice is saved with the view.
 
 import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import type { TagSchema, TagView } from "../../../../lib/vault/types";
+import { FilterPanel } from "../../bar/FilterPanel";
+import { fieldsOf } from "../../filter/conditions";
 import { hiddenColumns, hideColumn, moveColumn, showColumn, sortColumn, sortOf, type Column } from "./columns";
 import { Floating } from "./Floating";
 import { own } from "./format";
@@ -25,6 +27,7 @@ const TYPE_NAMES: Record<string, string> = {
   checkbox: "Checkbox",
   url: "URL",
   relation: "Relation",
+  formula: "Formula",
 };
 
 export const typeName = (column: Column) => (column.kind === "builtin" ? "Note field" : (own(TYPE_NAMES, column.type) ?? column.type));
@@ -95,8 +98,13 @@ export function ColumnMenu({ anchor, column, index, count, view, schema, change,
   const dir = sortOf(view, column.key);
   const groupable = view.type === "table" && groupChoices(view, schema).some((c) => c.key === column.key);
   const grouped = view.group_by === column.key;
+  const fields = fieldsOf(schema, view);
+  const [filtering, setFiltering] = useState(false);
   const [editingOptions, setEditingOptions] = useState(false);
   if (editingOptions && schema) return <OptionsEditor anchor={anchor} column={column} schema={schema} onClose={onClose} />;
+  if (filtering) {
+    return <FilterPanel anchor={anchor} align="left" fields={fields} about={column.key} onFilter={(filter) => change({ ...view, filter: [...(view.filter ?? []), filter] })} onClose={() => onClose(true)} />;
+  }
   return (
     <Floating anchor={anchor} role="menu" label={`${column.label} column`} onClose={() => onClose(false)} minWidth={210}>
       <div ref={menu} className="kasten-table-menu" onKeyDown={onKeyDown}>
@@ -107,6 +115,7 @@ export function ColumnMenu({ anchor, column, index, count, view, schema, change,
         </div>
         <Item icon="up" label={dir === "asc" ? "Sorted ascending" : "Sort ascending"} disabled={dir === "asc" && view.sort?.length === 1} onSelect={() => act(sortColumn(view, column.key, "asc"))} />
         <Item icon="down" label={dir === "desc" ? "Sorted descending" : "Sort descending"} disabled={dir === "desc" && view.sort?.length === 1} onSelect={() => act(sortColumn(view, column.key, "desc"))} />
+        {fields.some((f) => f.key === column.key) && <Item icon="filter" label="Filter by this column" onSelect={() => setFiltering(true)} />}
         {!calcOf(view, column) && <Item icon="number" label="Calculate" onSelect={() => act(withCalc(view, column.key, defaultCalc(kindOf(column))))} />}
         {groupable && <Item icon="select" label={grouped ? "Remove grouping" : "Group by this column"} onSelect={() => act(withGroup(view, grouped ? null : column.key))} />}
         {schema && column.kind === "prop" && hasOptions(column.type) && <Item icon="select" label="Options" onSelect={() => setEditingOptions(true)} />}

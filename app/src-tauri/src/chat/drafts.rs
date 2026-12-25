@@ -151,7 +151,12 @@ pub async fn list_provider_models(
         return Ok(models::or_defaults(&state.chatgpt(), &state.http()?).await);
     }
     let key = draft_key(&state, &provider, key).await?;
-    list_models(&state.http()?, &provider, key.as_deref()).await
+    list_models(
+        &state.http_to(&provider.base_url)?,
+        &provider,
+        key.as_deref(),
+    )
+    .await
 }
 
 /// "Test connection" before saving: one short request, as a chat sends it.
@@ -166,7 +171,7 @@ pub async fn test_provider_draft(
         state.model_of(&provider, "").await?
     } else {
         let key = draft_key(&state, &provider, key).await?;
-        let model = HttpModel::new(state.http()?, &provider, key, "")?;
+        let model = HttpModel::new(state.http_to(&provider.base_url)?, &provider, key, "")?;
         state.knowing_afresh(model).await.with_facts(state.facts())
     };
     let asked = model.model_name().to_owned();

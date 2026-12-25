@@ -233,3 +233,38 @@ fn letting_go_removes_only_a_copy_the_app_made() {
     let plain = s.k.guard_start("codex", None, NOW).unwrap();
     assert!(s.k.discard_copy(&plain.id, NOW).is_err());
 }
+
+#[test]
+fn what_a_locked_card_shows_is_not_taken_from_under_it() {
+    let board = "library/map.canvas";
+    let text = |shown: &str| {
+        format!(
+            r#"{{"nodes": [{{"id": "a", "type": "file", "file": "{shown}", "x": 0, "y": 0, "width": 9, "height": 9}}], "edges": [], "x-kasten": {{"title": "Map", "locked": ["a"]}}}}"#
+        )
+    };
+    let start = || {
+        let map = text("inbox/one.md");
+        safe_with(&[
+            (board, map.as_bytes()),
+            ("inbox/one.md", b"One.\n"),
+            ("inbox/two.md", b"Two.\n"),
+        ])
+    };
+
+    // The card is made to show another page.
+    let s = start();
+    s.agent(board, text("inbox/two.md"));
+    assert!(s.change(board).refused);
+
+    // Its page is deleted.
+    let s = start();
+    fs::remove_file(s.copy.join("inbox/one.md")).unwrap();
+    assert!(s.change("inbox/one.md").refused);
+
+    // Its page has a new name, and the card follows.
+    let s = start();
+    fs::rename(s.copy.join("inbox/one.md"), s.copy.join("inbox/uno.md")).unwrap();
+    s.agent(board, text("inbox/uno.md"));
+    let changes = s.changes();
+    assert!(changes.iter().all(|c| !c.refused), "{changes:?}");
+}

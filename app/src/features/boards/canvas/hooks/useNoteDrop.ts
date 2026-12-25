@@ -33,6 +33,8 @@ export function useNoteDrop(board: BoardController) {
       onDrop(event: DragEvent) {
         setOver(false);
         const at = () => flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        // The keys that come next, Ctrl+Z first, are the board's, not those of the list this came from.
+        if (carriesHighlights(event) || carriesNotes(event) || carriesFiles(event)) (event.currentTarget as HTMLElement).focus({ preventScroll: true });
         if (carriesHighlights(event)) {
           event.preventDefault();
           const where = at();

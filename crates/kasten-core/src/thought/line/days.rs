@@ -4,6 +4,7 @@
 use super::{MOST, Reader};
 use crate::repeat::{Repeat, repeat_of};
 use crate::tags::formula::Day;
+use crate::thought::day_words::{ForeignDay, in_english};
 use crate::thought::marks::bare;
 use crate::thought::when::When;
 use crate::thought::{Meaning, Part};
@@ -171,6 +172,10 @@ impl Reader<'_> {
             let Some(found) = self.when(&heard).filter(|_| !unsure(&heard)) else {
                 continue;
             };
+            let foreign = ForeignDay::of(&heard);
+            if foreign.as_ref().is_some_and(|day| day.unsure) {
+                continue;
+            }
             let plan = if found.dated {
                 self.ahead(&found)
             } else {
@@ -180,17 +185,23 @@ impl Reader<'_> {
                 continue;
             }
             // "What I learned today" is no plan.
-            if heard == "today" && !doing {
+            if in_english(&[&heard]) == ["today"] && !doing {
                 return;
             }
             let lower = |i: usize| self.words[i].text.to_lowercase();
             let mut start = from;
-            while start > 0 && JOINS.contains(&lower(start - 1).as_str()) {
+            let joins = |word: &str| {
+                JOINS.contains(&word) || foreign.as_ref().is_some_and(|day| day.joins(word))
+            };
+            while start > 0 && joins(&lower(start - 1)) {
                 start -= 1;
             }
             if start > 0 {
                 let before = lower(start - 1).replacen('’', "'", 1);
-                if before.ends_with("'s") || NOT_AFTER.split_whitespace().any(|w| w == before) {
+                if (foreign.is_some() && ForeignDay::not_after(&before))
+                    || before.ends_with("'s")
+                    || NOT_AFTER.split_whitespace().any(|w| w == before)
+                {
                     return;
                 }
             }

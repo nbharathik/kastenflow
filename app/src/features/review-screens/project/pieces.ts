@@ -8,6 +8,7 @@
 import { dayFrom, shortDay } from "../../../lib/dates";
 import type { ProjectStateChange } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
+import { focusPageSoon } from "../../../shell/sidebar/focus-page";
 import { laterDay, type Later } from "../../inbox/queue";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
@@ -40,7 +41,7 @@ async function change(project: ProjectRef, state: ProjectStateChange, say: Say =
 
 /** The notice for a changed state, with an Undo that puts `before` back while the page still says what `saved` does. */
 function offerUndo(text: string, project: ProjectRef, saved: NoteMeta, before: ProjectStateChange, after: ProjectStateChange): void {
-  const state = (n: NoteMeta) => [n.props.next_action, n.props.reviewed, n.props.review_after];
+  const state = (n: NoteMeta) => [n.props.next_action, n.props.last_review, n.props.review_after];
   useWorkspace.getState().toast(text, { label: "Undo", run: (say) => change(project, before, say), fits: () => still(saved, state), again: (say) => change(project, after, say) });
 }
 
@@ -83,13 +84,16 @@ export async function newProjectUpdate(project: ProjectRef): Promise<boolean> {
   const page = await workspace.create({ kind: "page", title: `Update ${day}`, project: project.folder, template: "project-update", date: day }, true);
   if (!page) return false;
   // A page made and a state that would not change leave the page: the notice says so.
-  const reviewed = await change(project, { reviewed: day });
+  // A review that was due is done with it; a day still to come stays.
+  const due = project.reviewAfter !== null && project.reviewAfter <= day;
+  const reviewed = await change(project, { reviewed: day, ...(due && { reviewAfter: null }) });
+  focusPageSoon(page.meta.title, "blank");
   const text = reviewed ? `Made the update for “${project.title}” and marked it reviewed` : `Made the update for “${project.title}”`;
   workspace.toast(text, {
     label: "Undo",
     run: async (say) => {
       if (!(await useWorkspace.getState().trash(page.meta.path, true, say))) return false;
-      if (reviewed) await change(project, { reviewed: project.lastReview });
+      if (reviewed) await change(project, { reviewed: project.lastReview, ...(due && { reviewAfter: project.reviewAfter }) });
       return true;
     },
     fits: () => untouched(page),

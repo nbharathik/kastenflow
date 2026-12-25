@@ -191,6 +191,18 @@ pub fn opencode_looks(server: &McpServer, closed: bool) -> Vec<(String, String)>
     env
 }
 
+/// Claude Code's own settings for a chat: a git command is asked about, though
+/// it only looks, since git can start programs that a folder names.
+pub fn claude_settings() -> Value {
+    json!({ "permissions": { "ask": ["Bash(git:*)", "PowerShell(git:*)"] } })
+}
+
+/// `args` with the settings in the file at `path`, on top of the person's own.
+pub fn with_settings(mut args: Vec<String>, path: &str) -> Vec<String> {
+    args.extend(["--settings".to_owned(), path.to_owned()]);
+    args
+}
+
 /// `args` with `line` said after what the CLI is told besides its own prompt.
 pub fn told_too(mut args: Vec<String>, line: &str) -> Vec<String> {
     let note = args.iter().position(|a| a == "--append-system-prompt");

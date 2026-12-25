@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../lib/vault/types";
 import type { PagesViewApi } from "../pages/editor/links";
+import { runAll, tellAll } from "../pick/run-all";
+import { valuesFor, type DropSpot } from "../tags/drop-place";
 import type { CellProblems } from "../tags/formula/rows";
 import { useFormulasOf } from "../tags/formula/use-formulas-of";
 import { useTags } from "../tags/store";
@@ -37,8 +39,8 @@ export interface Pages {
   setKind(kind: PagesKind): void;
   /** Writes settings of the view; undefined takes one out. False when it was refused, which is told. */
   set(change: Settings): boolean;
-  /** Adds links to these pages. */
-  addPages(paths: readonly string[]): void;
+  /** Adds links to these pages: at the spot they were dropped, with the value of the group there, else at the end. */
+  addPages(paths: readonly string[], spot?: DropSpot): void;
 }
 
 /** `page` says where the page the view stands in is now. Null when the text is no view (any more). */
@@ -111,9 +113,11 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
         const { settings, kind } = changeOf(view, next);
         change((text) => withSettings(kind ? withKind(text, kind) : text, settings));
       },
-      addPages: (paths) => {
+      addPages: (paths, spot) => {
         const links = linksOf(paths);
-        if (links.length > 0) change((text) => addLinks(text, links));
+        const over = spot?.over ? shown.places.get(spot.over)?.[0] : undefined;
+        if (links.length > 0 && !change((text) => addLinks(text, links, over === undefined ? undefined : over + (spot!.after ? 1 : 0)))) return;
+        if (spot?.group) void giveValue(paths, spot.group, schema);
       },
       source: {
         add: (title, props = {}) => addPage(title, props, page, (path) => change((text) => addLinks(text, linksOf([path])))),
@@ -123,6 +127,15 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
       },
     };
   }, [form, view, shown, calculated.problems, schema, found, own, change, page]);
+}
+
+/** Gives the pages the value of the group they were dropped in. */
+async function giveValue(paths: readonly string[], group: NonNullable<DropSpot["group"]>, schema: TagSchema): Promise<void> {
+  const { notes } = useWorkspace.getState();
+  const values = valuesFor(paths.flatMap((path) => noteAt(notes, path) ?? []), group, schema);
+  if (values.length === 0) return;
+  const ran = await runAll(values.map(({ note, props }) => ({ kind: "update_props", path: note.path, props })), { reason: `Put pages in ${group.label}` });
+  tellAll(ran, { noun: "page", did: (some) => `Put ${some} in ${group.label}`, undone: "Put the value back" });
 }
 
 /** Makes a page where one made in the page the view stands in goes, and has it linked. */

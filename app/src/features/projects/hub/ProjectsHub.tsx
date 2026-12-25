@@ -17,6 +17,7 @@ import { PointMenu } from "../../../shell/PointMenu";
 import { Segmented, type Choice } from "../../../ui/Segmented";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { Loading } from "../../../ui/Wait";
+import { usePeek } from "../../peek/store";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { moveProject } from "../../workspace/project-actions";
@@ -25,6 +26,7 @@ import { noteAt } from "../../workspace/tree";
 import { NextActionDialog } from "../../review-screens/project/NextActionDialog";
 import { refOfSummary, type ProjectRef } from "../../review-screens/project/refs";
 import { setUpSkills } from "../skills/setup-skills";
+import { askToTrash } from "../trash/request";
 import { cardMenu } from "./card-menu";
 import type { CardActions } from "./CardParts";
 import { Gallery, Skeleton } from "./Collection";
@@ -139,7 +141,17 @@ export function ProjectsHub() {
       const s = byFolder(folder);
       if (s) openPageOf(s, how);
     },
+    peek: (folder) => {
+      const path = byFolder(folder)?.path;
+      const { peek, open, close } = usePeek.getState();
+      if (path && peek?.path === path) close();
+      else if (path) open(path, "side");
+    },
     pin: togglePin,
+    trash: (folder) => {
+      const s = byFolder(folder);
+      if (s) askToTrash(s.path);
+    },
     menu: (folder, at) => {
       const s = byFolder(folder);
       if (s) cardActions.menu(s, at, null);

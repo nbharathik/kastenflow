@@ -21,7 +21,17 @@ const BETWEEN_PIECES: Duration = Duration::from_secs(240);
 /// no redirect: a provider's answer comes from the address its key was
 /// saved for, or not at all.
 pub fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+    built(reqwest::Client::builder())
+}
+
+/// The same for a server on this computer: no proxy stands between, so what is
+/// asked of it stays here.
+pub fn here_client() -> Result<reqwest::Client, String> {
+    built(reqwest::Client::builder().no_proxy())
+}
+
+fn built(builder: reqwest::ClientBuilder) -> Result<reqwest::Client, String> {
+    builder
         .connect_timeout(CONNECT)
         .pool_idle_timeout(IDLE_CONNECTION)
         .tcp_keepalive(KEEPALIVE)
@@ -115,6 +125,27 @@ pub fn shared() -> Arc<Shared> {
     Arc::new(Shared::standard())
 }
 
+/// The two of them, for one address or another.
+pub struct Pair {
+    out: Arc<Shared>,
+    here: Arc<Shared>,
+}
+
+impl Pair {
+    pub fn standard() -> Pair {
+        Pair {
+            out: shared(),
+            here: Arc::new(Shared::with(here_client)),
+        }
+    }
+
+    /// The one for requests to `url`: a provider's address, or a full one.
+    pub fn to(&self, url: &str) -> Arc<Shared> {
+        let here = reqwest::Url::parse(url.trim()).is_ok_and(|url| super::address::loopback(&url));
+        Arc::clone(if here { &self.here } else { &self.out })
+    }
+}
+
 /// The client for web pages elsewhere: names lead only to the public
 /// internet, and it follows up to ten redirects, never to this computer or
 /// the local network, where a page could otherwise fetch a router's or a
@@ -131,6 +162,30 @@ fn public_builder(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     builder
         .no_proxy()
         .dns_resolver(super::public_dns::PublicOnly::new())
+}
+
+#[cfg(test)]
+mod pair_tests {
+    use super::*;
+
+    #[test]
+    fn a_server_on_this_computer_has_the_client_without_a_proxy() {
+        let pair = Pair::standard();
+        for here in [
+            "http://localhost:11434/v1",
+            "http://127.0.0.1:1234",
+            "http://[::1]:8000/v1/chat/completions",
+        ] {
+            assert!(Arc::ptr_eq(&pair.to(here), &pair.here), "{here}");
+        }
+        for out in [
+            "https://api.openai.com/v1",
+            "http://localhost.example.org",
+            "",
+        ] {
+            assert!(Arc::ptr_eq(&pair.to(out), &pair.out), "{out}");
+        }
+    }
 }
 
 #[cfg(test)]

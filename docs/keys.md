@@ -44,7 +44,7 @@ This list is made from the app's own.
 | `Ctrl+Shift+Z or Ctrl+Y` | Do it again |
 | `F6` | Go to the next part of the window |
 | `Shift+F6` | Go to the previous part of the window |
-| `F8 or Ctrl+;` | Letters on everything that can be pressed |
+| `F4 or Ctrl+;` | Letters on everything that can be pressed |
 | `Ctrl+Shift+/` | Keyboard shortcuts |
 | `?` | This list, when not in a text |
 
@@ -116,6 +116,7 @@ This list is made from the app's own.
 | `Alt+F10 (text selected)` | Go to the text's buttons |
 | `Ctrl+Shift+H` | Highlight with the last colour |
 | `[[ or @` | Link a page or a day |
+| `Alt+Enter` | Open the link at the cursor |
 | `/` | Insert any block |
 | `Ctrl+F` | Find in the page |
 | `Ctrl+Alt+F` | Find and replace |

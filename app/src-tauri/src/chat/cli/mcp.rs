@@ -103,6 +103,21 @@ pub fn write_claude_config(
     chat: &str,
     server: &McpServer,
 ) -> Result<PathBuf, String> {
+    let name = format!("claude-code-{}.mcp.json", file_stem(chat));
+    write_beside(dir, vault, &name, &claude_config(server))
+}
+
+/// Writes the settings every chat with Claude Code gets, as `write_claude_config` does.
+pub fn write_claude_settings(dir: &Path, vault: &Path) -> Result<PathBuf, String> {
+    write_beside(
+        dir,
+        vault,
+        "claude-code.settings.json",
+        &super::args::claude_settings(),
+    )
+}
+
+fn write_beside(dir: &Path, vault: &Path, name: &str, body: &Value) -> Result<PathBuf, String> {
     let inside = |a: &Path, b: &Path| resolved(a).starts_with(resolved(b));
     // Looked at before the folder is made: nothing is created in the vault.
     if inside(dir, vault) {
@@ -110,10 +125,9 @@ pub fn write_claude_config(
     }
     std::fs::create_dir_all(dir)
         .map_err(|e| format!("The agent's settings folder could not be made: {e}"))?;
-    let name = format!("claude-code-{}.mcp.json", file_stem(chat));
-    let target = dir.join(&name);
+    let target = dir.join(name);
     let temp = dir.join(format!("{name}.tmp"));
-    let body = serde_json::to_string_pretty(&claude_config(server)).map_err(|e| e.to_string())?;
+    let body = serde_json::to_string_pretty(body).map_err(|e| e.to_string())?;
     std::fs::write(&temp, body)
         .map_err(|e| format!("The agent's settings could not be written: {e}"))?;
     kasten_core::in_use::rename(&temp, &target)

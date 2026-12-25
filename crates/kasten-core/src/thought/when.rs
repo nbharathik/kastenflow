@@ -86,10 +86,11 @@ fn is_number(word: &str) -> bool {
 /// The day and time `phrase` is, only when every word of it says a day.
 pub(super) fn plain_when(phrase: &str, now: Now) -> Option<When> {
     let lower = phrase.to_lowercase().replace(',', " ");
-    let mut words: Vec<&str> = lower
+    let typed: Vec<&str> = lower
         .split(super::is_space)
         .filter(|w| !w.is_empty())
         .collect();
+    let mut words = super::day_words::in_english(&typed);
     if !words.iter().all(|word| says_a_day(word)) {
         return None;
     }

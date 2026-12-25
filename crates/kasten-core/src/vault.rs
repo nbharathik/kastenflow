@@ -216,6 +216,28 @@ impl Vault {
         self.named(rel, &[".md"]).is_ok()
     }
 
+    /// The note a path without its ending names, as links write it: the `.md`
+    /// file when there is one, else the one with another ending of a note.
+    pub(crate) fn note_at(&self, stem: &str) -> Option<String> {
+        let usual = format!("{stem}{}", crate::note_name::NOTE_EXT);
+        if self.exists(&usual) {
+            return Some(usual);
+        }
+        let (dir, name) = stem.rsplit_once('/').unwrap_or(("", stem));
+        // Refuses what is not a plain path before any folder is read.
+        self.path_of(&usual).ok()?;
+        let mut found: Vec<String> = fs::read_dir(self.root.join(dir))
+            .ok()?
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|file| crate::note_name::note_stem(file) == Some(name))
+            .map(|file| within(dir, &file))
+            .filter(|path| self.exists(path))
+            .collect();
+        found.sort();
+        found.into_iter().next()
+    }
+
     /// The file `rel` names, checked by its form: forward slashes, no `.`
     /// or `..`, no private first folder, one of `exts`, and on Windows no
     /// name that stands for another.

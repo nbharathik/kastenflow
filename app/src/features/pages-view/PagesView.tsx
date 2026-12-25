@@ -88,7 +88,7 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
         onAddExisting={() => setPicking(true)}
         onSaveProperties={source.saveProperties}
       />
-      <TagDropZone tag={tag} label="Add to this view" onDrop={addPages}>
+      <TagDropZone tag={tag} label="Add to this view" place={{ view, schema, ordered: !view.sort?.length }} onDrop={addPages}>
         {empty ? (
           <EmptyState title="No pages here yet" action={{ label: "Add pages…", run: () => setPicking(true) }} />
         ) : startless ? (
@@ -102,7 +102,7 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
         )}
       </TagDropZone>
       <Absent shown={shown} />
-      {picking && <PickPages label="Add pages to this view" find="Find pages to add" none="Every page is in this view already" offer={offer} onAdd={addPages} onClose={() => setPicking(false)} />}
+      {picking && <PickPages label="Add pages to this view" find="Find pages to add" none="Every page is in this view already" offer={offer} onAdd={(paths) => addPages(paths)} onClose={() => setPicking(false)} />}
     </div>
   );
 }
