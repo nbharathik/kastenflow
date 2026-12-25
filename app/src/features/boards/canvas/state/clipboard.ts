@@ -154,7 +154,7 @@ export async function pasteThings(board: BoardController, things: Copied, at: Po
   // Onto the same spot of the same board, it sits a step down and right.
   const same = things.nodes.every((n) => board.node(n.id)?.x === n.x && board.node(n.id)?.y === n.y);
   const step = same && Math.hypot(at.x - from.x, at.y - from.y) < STEP;
-  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : clearCorner(board.doc.nodes, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 });
+  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : clearCorner(board.doc.nodes, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 }, board.view());
   const [dx, dy] = [corner.x - box.x, corner.y - box.y];
   report(board, await place(board, things, dx, dy));
 }
