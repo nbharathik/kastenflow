@@ -26,8 +26,8 @@ import { PageChange } from "./PageChange";
 import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { lineIcon } from "../../ui/glyph";
 import { Kbd } from "../../ui/Kbd";
+import { lineIcon } from "../../ui/glyph";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
 const DeckChange = lazyNow(() => import("./deck/DeckChange").then((m) => m.default));

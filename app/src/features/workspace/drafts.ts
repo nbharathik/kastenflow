@@ -7,8 +7,8 @@
 
 import type { NewNote, NoteFile } from "../../lib/vault/types";
 
-/** What a draft becomes: the note to make, but for its day and body. */
-export type DraftSpec = Omit<NewNote, "date" | "body">;
+/** What a draft becomes: the note to make, but for its body. A `day` (YYYY-MM-DD) makes it that day's journal page. */
+export type DraftSpec = Omit<NewNote, "date" | "body"> & { day?: string };
 
 const PREFIX = "draft:";
 /** The hash a draft's (empty) text carries, so its first save is known. */
@@ -27,6 +27,15 @@ export const isDraft = (path: string | null | undefined): boolean => typeof path
 export function newDraft(spec: DraftSpec): string {
   const path = `${PREFIX}${Date.now().toString(36)}${(++seq).toString(36)}`;
   specs.set(path, spec);
+  return path;
+}
+
+/** The draft of a journal day nobody wrote in yet: always the same one, so that typing a crash kept finds it again. Once its page was
+ * made (and is gone, or the day would not be asked for) the day gets a new one. */
+export function dayDraft(day: string): string {
+  let path = `${PREFIX}day-${day}`;
+  for (let n = 2; made.has(path); n++) path = `${PREFIX}day-${day}-${n}`;
+  if (!specs.has(path)) specs.set(path, { kind: "journal", title: day, day });
   return path;
 }
 
@@ -65,8 +74,8 @@ export function dropDraft(path: string): void {
 }
 
 /** A draft's page as the editor opens it: nothing yet but what it was
- * asked to be. */
-export function draftFile(path: string): NoteFile {
+ * asked to be. `starts` is the text its page will start with, if any. */
+export function draftFile(path: string, starts = ""): NoteFile {
   const spec = specs.get(path) ?? { kind: "page", title: "" };
   const title = spec.title.trim();
   const lines = [title && `title: ${JSON.stringify(title)}`, spec.icon && `icon: ${JSON.stringify(spec.icon)}`].filter(Boolean);
@@ -89,7 +98,7 @@ export function draftFile(path: string): NoteFile {
       props: {},
       locked: false,
     },
-    text: lines.length ? `---\n${lines.join("\n")}\n---\n` : "",
+    text: starts ? starts : lines.length ? `---\n${lines.join("\n")}\n---\n` : "",
     hash: DRAFT_HASH,
   };
 }

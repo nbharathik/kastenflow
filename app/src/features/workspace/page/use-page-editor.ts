@@ -18,6 +18,7 @@ import { noteAt } from "../tree";
 import { usePageJump, usePageJumps } from "./jump";
 import { leave } from "./left-at";
 import { setPageHistory, setPageInsert, setPageShow, setPageView } from "./open-page";
+import { pageShown } from "../opening";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
 
@@ -154,6 +155,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         return setPageView(session, null);
       }
       setEditorReady((n) => n + 1);
+      pageShown(session.path);
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), heading: handle.heading(), line: handle.line(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
       // A peek that became the full page goes on with its undo.

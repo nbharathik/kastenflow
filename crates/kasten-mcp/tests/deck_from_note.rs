@@ -81,8 +81,12 @@ fn deck_at(v: &TempDir, path: &str) -> Deck {
     slides_core::canonical::parse(&fs::read_to_string(v.0.join(path)).unwrap()).unwrap()
 }
 
+/// What an element says, with what is in it: a few points can be drawn as a group.
 fn words(element: &Element) -> String {
-    element.text().map(|t| t.plain_text()).unwrap_or_default()
+    let own = element.text().map(|t| t.plain_text()).unwrap_or_default();
+    let inside = element.children().iter().map(words);
+    let all: Vec<String> = std::iter::once(own).chain(inside).collect();
+    all.join("\n").trim().to_owned()
 }
 
 #[test]

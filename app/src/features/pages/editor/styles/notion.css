@@ -148,6 +148,11 @@
     & p {
       padding: 0;
     }
+
+    /* A quotation in a quotation has the same letters, not larger ones again. */
+    & blockquote {
+      font-size: 1em;
+    }
   }
 
   & img {

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { studioReadFile, type StudioFile } from "./studio-backend";
 
 /** What a person reads before they allow code to run: the Studio's files, each as plain text. Nothing here runs. `version` is the code the question is about: when it is another, the files are read again, so nobody allows code while looking at older code. */
@@ -8,6 +10,7 @@ export function ViewSource({ project, files, version }: { project: string; files
   const [path, setPath] = useState<string | null>(readable[0]?.path ?? null);
   const [text, setText] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!path) return;
@@ -21,7 +24,7 @@ export function ViewSource({ project, files, version }: { project: string; files
     return () => {
       live = false;
     };
-  }, [project, path, version]);
+  }, [project, path, version, round]);
 
   if (readable.length === 0) return <p className="kasten-studio-note">This Studio has no files yet.</p>;
   return (
@@ -37,12 +40,12 @@ export function ViewSource({ project, files, version }: { project: string; files
         ))}
       </ul>
       {problem ? (
-        <p role="alert" className="kasten-studio-problem">
-          {problem}
-        </p>
+        <ErrorLine className="kasten-studio-problem" message={problem} onRetry={() => setRound((n) => n + 1)} />
+      ) : text === null ? (
+        <Wait label="Reading the file" />
       ) : (
         <pre className="kasten-studio-code" tabIndex={0} aria-label={path ? `Source of ${path}` : "Source"}>
-          {text ?? "Loading…"}
+          {text}
         </pre>
       )}
     </section>

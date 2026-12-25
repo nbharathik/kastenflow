@@ -9,7 +9,7 @@ import { useEventDrop } from "../calendar/external/use-event-drop";
 import { Popup } from "../pages/page/Popup";
 import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
 import { usePlaceState } from "../workspace/place-state";
-import { daysBack, relativeDay, type DayMark } from "./feed";
+import { daysBack, relativeDay, written, type DayMark } from "./feed";
 import { MiniCalendar } from "./MiniCalendar";
 
 /** Days drawn at first and added as the list scrolls. */
@@ -32,17 +32,17 @@ const date = (day: string, options: Intl.DateTimeFormatOptions) => {
   return new Date(y!, m! - 1, d!).toLocaleDateString(undefined, options);
 };
 
-/** Beside the journal's page: every day back from today, newest first, to
- * scroll through and pick. A day with writing shows its first lines; a day
- * without is its date alone (a screen reader hears that it is empty). Planned days come first. */
+/** Beside the journal's page: today, yesterday and every day with something in
+ * it, newest first, to scroll through and pick (the month has the others). A
+ * day with writing shows its first lines; a day without is its date alone (a screen reader hears that it is empty). Planned days come first. */
 export function DayList({ today, current, pages, marks, onPick, onClose }: DayListProps) {
   const notes = useWorkspace((s) => s.notes);
   const [limit, setLimit] = usePlaceState("days limit", STEP);
   const [calendar, setCalendar] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLDivElement>(null);
-  const days = useMemo(() => daysBack(notes, today), [notes, today]);
-  const upcoming = useMemo(() => [...pages.keys()].filter((d) => d > today).sort(), [pages, today]);
+  const days = useMemo(() => daysBack(notes, today, current), [notes, today, current]);
+  const upcoming = useMemo(() => [...pages.keys()].filter((d) => d > today && (d === current || written(pages.get(d)!))).sort(), [pages, today, current]);
   const shown = days.slice(0, Math.max(limit, days.indexOf(current) + 5));
   const yesterday = dayFrom(-1);
   const tomorrow = dayFrom(1);
@@ -158,7 +158,7 @@ function DayRow({ day, note, current, relative, onPick }: DayRowProps) {
         <span className="kasten-journal-row-day">{relative ?? date(day, { weekday: "short" })}</span>
         <span>{date(day, { day: "numeric", month: "short" })}</span>
       </span>
-      {text ? <span className="kasten-journal-row-text">{text}</span> : <span className="sr-only">Nothing written</span>}
+      {text ? <span className="kasten-journal-row-text">{text}</span> : <span className="sr-only">{note && written(note) ? "No words" : "Nothing written"}</span>}
     </button>
   );
 }

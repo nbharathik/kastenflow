@@ -5,7 +5,7 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
-import { mapPage } from "../../../shell/page-menu";
+import { mapPage, mergePage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { canReadAloud } from "../../aloud/local-voices";
 import { readAloud } from "../../aloud/registry";
@@ -20,6 +20,7 @@ import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
+import { commentHere, goToComment } from "../../pages/comments/comment-registry";
 import { openComments } from "../../panel/panel-store";
 import { linkHere } from "../../pages/editor/blocks/link-here";
 import { isSmartPage, pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
@@ -36,6 +37,7 @@ import { focusedPane, activeTab } from "../tabs";
 import { movable } from "../tree";
 import { firstVisible } from "../../../shell/visible-dom";
 import type { Command } from "./commands";
+import { outOfFocusMode } from "./window-actions";
 import { openNote } from "./needs";
 
 const workspace = () => useWorkspace.getState();
@@ -55,10 +57,13 @@ const PROJECT_SMART = [
 
 export { openNote };
 
+export const SMART_OFF = "Smart pages are off here. Settings → Plugins turns them on";
+
 /** Puts the caret in the focused page's title, selected, to type a new one. */
 function renameOpenPage(): void {
   const field = firstVisible<HTMLTextAreaElement>(".kasten-pane.is-focused .kasten-page-title") ?? firstVisible<HTMLTextAreaElement>(".kasten-page-title");
-  if (!field || field.readOnly) return;
+  if (!field) return workspace().toast("This page shows no title to type in here. Its row in the sidebar renames it with F2");
+  if (field.readOnly) return workspace().toast(openNote()?.kind === "journal" ? "A journal day is called by its date" : "This page's title cannot be changed here");
   field.focus();
   field.select();
 }
@@ -156,7 +161,9 @@ export const PAGE_COMMANDS: Command[] = [
     id: "reveal-page",
     label: "Show this page's file in its folder",
     words: "reveal finder explorer file manager open folder",
+    needs: "page",
     when: inTauri,
+    why: "Only the desktop app can show a file in its folder",
     run: () => {
       const note = openNote();
       void showInFolder(note?.path);
@@ -199,6 +206,7 @@ export const PAGE_COMMANDS: Command[] = [
     words: "smart page interactive live view app tracker dashboard toggle on off",
     needs: "page",
     when: () => smartAvailable(openNote()?.project),
+    why: SMART_OFF,
     run: () => {
       const note = openNote();
       if (note) toggleSmartPage(note);
@@ -210,6 +218,7 @@ export const PAGE_COMMANDS: Command[] = [
     words: "smart page notes markdown view flip",
     needs: "page",
     when: smartHere,
+    why: "Open a smart page first",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, smartSideOf(pageKeyOf(note)) === "notes" ? "smart" : "notes");
@@ -221,6 +230,7 @@ export const PAGE_COMMANDS: Command[] = [
     words: "smart page versions restore earlier code diff changes",
     needs: "page",
     when: smartHere,
+    why: "Open a smart page first",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, "history");
@@ -235,6 +245,7 @@ export const PAGE_COMMANDS: Command[] = [
       const note = openNote();
       return note !== undefined && canBeTalk(note);
     },
+    why: "This page cannot be a talk",
     run: () => {
       const note = openNote();
       if (note && canBeTalk(note)) toggleTalk(note);
@@ -260,7 +271,7 @@ export const PAGE_COMMANDS: Command[] = [
       if (note) workspace().openPath(note.path, "peek-side");
     },
   },
-  { id: "open-link", label: "Open the link here", words: "follow go to page web address cursor", when: () => linkHere() !== null, run: () => void linkHere()?.open() },
+  { id: "open-link", label: "Open the link here", words: "follow go to page web address cursor", when: () => linkHere() !== null, why: "Put the cursor in a link first", run: () => void linkHere()?.open() },
   {
     id: "save-template",
     label: "Save this page as a template",
@@ -269,6 +280,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note && movable(note)) void saveAsTemplate(note.path, titleOf(note)).then((name) => name && useShell.getState().openGallery({ select: name }));
+    },
+  },
+  {
+    id: "merge-page",
+    label: "Merge this page into…",
+    words: "join combine append put together another page",
+    needs: "movable",
+    run: () => {
+      const note = openNote();
+      if (note) void mergePage(note);
     },
   },
   {
@@ -316,6 +337,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Tidy this project…",
     words: "clean up duplicates broken links empty pages untitled organise order without ai",
     when: () => projectInFront() !== undefined,
+    why: "Open a project or one of its pages first",
     run: () => {
       const project = projectInFront();
       if (project) tidyProject(project);
@@ -326,6 +348,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Organise this project with AI…",
     words: "plan sort tidy merge move rename nest restructure assistant claude",
     when: () => projectInFront() !== undefined,
+    why: "Open a project or one of its pages first",
     run: () => {
       const project = projectInFront();
       if (project) void organiseWithAi(project);
@@ -336,6 +359,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Make a talk from pages of this project…",
     words: "slides presentation deck storyboard several sections",
     when: () => currentProject(workspace().place, workspace().notes) !== undefined,
+    why: "Open a page of a project first",
     run: () => talkFromProject(),
   },
   {
@@ -362,7 +386,9 @@ export const PAGE_COMMANDS: Command[] = [
     id: `project-smart-${setting}`,
     label,
     words: "project smart pages plugin apps on off vault choice",
-    when: () => openNote()?.kind === "project" && inTauri(),
+    needs: "project",
+    when: inTauri,
+    why: "Only the desktop app has smart pages by project",
     run: () => {
       const note = openNote();
       if (note?.project) void setProjectSmart(note.project, setting);
@@ -393,7 +419,12 @@ export const PAGE_COMMANDS: Command[] = [
     id: "agent-tint",
     label: "Tint or untint what agents wrote today",
     words: "agent colour color highlight changed keep undo wash",
-    run: () => usePrefs.getState().set({ agentTint: !usePrefs.getState().agentTint }),
+    run: () => {
+      const agentTint = !usePrefs.getState().agentTint;
+      usePrefs.getState().set({ agentTint });
+      // Seldom to be seen at once: most pages have nothing an agent wrote today.
+      workspace().toast(agentTint ? "What agents wrote today is tinted" : "What agents wrote is not tinted");
+    },
   },
   {
     id: "page-comments",
@@ -401,9 +432,12 @@ export const PAGE_COMMANDS: Command[] = [
     words: "comment review note feedback discuss resolve panel",
     needs: "page",
     run: () => {
-      if (openNote()) openComments();
+      if (openNote()) outOfFocusMode(openComments);
     },
   },
+  { id: "comment-here", label: "Comment on this", words: "comment selected words note remark annotate", needs: "page", run: commentHere },
+  { id: "next-comment", label: "Next comment", words: "comment go jump after open", needs: "page", run: () => goToComment(1) },
+  { id: "prev-comment", label: "Previous comment", words: "comment go jump before open", needs: "page", run: () => goToComment(-1) },
   {
     id: "highlight-selection",
     label: "Highlight the selected words",

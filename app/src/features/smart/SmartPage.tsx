@@ -72,7 +72,7 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
 
   const smart = () => {
     if (!desktop) return <SmartState line={NEEDS_APP_LINE} />;
-    if (failed && info === null) return <SmartState alert line={`“${title}” could not be opened as a smart page.`} actions={[{ label: "Try again", main: true, run: again }, notes]} />;
+    if (failed && info === null) return <SmartState alert line={`“${title}” could not be opened as a smart page.`} note="Its notes and its files are unchanged." actions={[{ label: "Try again", main: true, run: again }, notes]} />;
     if (trust.trust === null || info === null) return <SmartLoading />;
     if (trust.trust.needsAllow) {
       const { madeBy, unknownMaker, writtenOutside, elsewhere, vaultBlocked, changed } = trust.trust;
