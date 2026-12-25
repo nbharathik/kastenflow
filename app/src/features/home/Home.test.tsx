@@ -33,12 +33,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Home", () => {
-  it("greets a blank vault with a first page and the tour, and no sample content", async () => {
+  it("greets a blank vault with the first steps and the Welcome page, and no sample content", async () => {
     const vault = await home(TEMPLATES);
-    const start = await screen.findByRole("region", { name: "Getting started" });
+    const start = await screen.findByRole("region", { name: "Start here" });
     expect(screen.queryByRole("region", { name: "Start from a template" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Projects" })?.closest("main")).toBeFalsy();
-    await act(async () => fireEvent.click(within(start).getByRole("button", { name: "Take the tour" })));
+    await act(async () => fireEvent.click(within(start).getByRole("button", { name: "Open the Welcome page" })));
     await expect.poll(() => useWorkspace.getState().place.path, { timeout: 15_000 }).toBe("library/welcome-to-kasten.md");
     expect((await vault.read("library/welcome-to-kasten.md")).text).toContain("title: Welcome to KastenFlow");
   });

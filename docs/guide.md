@@ -4,6 +4,7 @@ KastenFlow is a desktop app for notes, whiteboards and a journal. Everything it
 keeps is a plain file in one folder you choose, the *vault*, and every
 change is saved in the vault's history.
 
+- [The first five minutes](#the-first-five-minutes)
 - [Back up to GitHub](#back-up-to-github)
 - [Use on another computer](#use-on-another-computer)
 - [Your vault](#your-vault)
@@ -37,6 +38,22 @@ Longer guides, one for each bigger feature:
 - [Presenting](presenting.md): full screen, two displays, links, the presenter view
 - [Smart pages](smart-pages.md): pages that draw themselves from your notes
 - [MCP tools](mcp-tools.md): everything agents can do
+
+## The first five minutes
+
+The first time, KastenFlow asks one thing: where your notes should be.
+
+- **Make a new folder for my notes** makes a vault, with a starter kit if you like.
+- **Open one I have** takes a KastenFlow vault, an Obsidian or Logseq folder, or
+  any folder of Markdown notes. It says what the folder holds before it opens it.
+- **Look around first** opens an example in memory. Nothing you do there is
+  kept. **Make my own**, in the line at the top, goes back to the choice.
+
+A new vault has **Start here** on Home: write a page, link two, catch a quick
+note, start a project, make a slide, ask the assistant. Each step ticks itself
+when you have done it, and **Show me** points at the place. Nothing is written
+into your pages. The ✕ closes the list for good; the Welcome page stays under
+**Help → Take the tour**, at the foot of the sidebar.
 
 ## Back up to GitHub
 
@@ -163,6 +180,8 @@ again on the new computer. More ways to back up are under
 
 **From the keyboard.**
 - Ctrl+K finds any page or command; it lists only what can be done where you are. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
+- Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` Card Library, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
+- When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.

@@ -13,6 +13,10 @@ vi.mock("../../lib/api", async (importOriginal) => ({
 }));
 
 import * as api from "../../lib/api";
+vi.mock("../../lib/example", () => ({ exampleOpen: () => false, openExample: vi.fn() }));
+vi.mock("../backup/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../backup/api")>()), canBackUp: () => true, githubAccount: () => Promise.resolve(null), onSignIn: () => () => {} }));
+
+import { openExample } from "../../lib/example";
 import { VaultChooser } from "./VaultChooser";
 
 const PLACES = [
@@ -32,9 +36,10 @@ const LISTINGS: Record<string, api.FolderListing> = {
   "/home/a/Documents/Notes": { path: "/home/a/Documents/Notes", parent: "/home/a/Documents", places: PLACES, folders: [] },
 };
 const SURVEYS: Record<string, api.FolderSurvey> = {
-  "/home/a/Documents/Notes": { kasten: null, obsidian: true, notes: 214, more: false, folders: ["Areas", "Daily"] },
-  "/home/a/Documents/Work": { kasten: { name: "Work notes", format: 1, readable: true }, obsidian: false, notes: 40, more: false, folders: ["projects"] },
-  "/home/a/Documents/Future": { kasten: { name: "Future", format: 2, readable: false }, obsidian: false, notes: 3, more: false, folders: [] },
+  "/home/a/Documents/Notes": { kasten: null, obsidian: true, logseq: false, notes: 214, more: false, folders: ["Areas", "Daily"] },
+  "/home/a/Documents/Work": { kasten: { name: "Work notes", format: 1, readable: true }, obsidian: false, logseq: false, notes: 40, more: false, folders: ["projects"] },
+  "/home/a/Documents/Graph": { kasten: null, obsidian: false, logseq: true, notes: 31, more: false, folders: ["journals", "pages"] },
+  "/home/a/Documents/Future": { kasten: { name: "Future", format: 2, readable: false }, obsidian: false, logseq: false, notes: 3, more: false, folders: [] },
 };
 
 const value = (el: HTMLElement) => (el as HTMLInputElement).value;
@@ -65,7 +70,7 @@ afterEach(() => {
 
 describe("Choosing the vault", () => {
   it("makes a new vault in a folder picked in the browser", async () => {
-    render(<VaultChooser />);
+    render(<VaultChooser onCancel={() => {}} />);
     const create = await screen.findByRole("region", { name: "Create a new vault" });
     await waitFor(() => expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents"));
     fireEvent.change(within(create).getByLabelText("Name"), { target: { value: "My notes" } });
@@ -87,12 +92,12 @@ describe("Choosing the vault", () => {
     expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents/Notes");
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
     // The recommended kit is picked unless another choice is made.
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Notes/My notes", true, "My notes", "daily-planner");
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Notes/My notes", true, "My notes", "daily-planner"));
   });
 
   it("starts a new vault with the kit picked, or blank, and opens the kit's page after", async () => {
     localStorage.clear();
-    render(<VaultChooser />);
+    render(<VaultChooser onCancel={() => {}} />);
     const create = await screen.findByRole("region", { name: "Create a new vault" });
     await waitFor(() => expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents"));
     const recommended = await within(create).findByRole("radio", { name: /Daily planner and journal/ });
@@ -100,19 +105,19 @@ describe("Choosing the vault", () => {
     fireEvent.click(within(create).getByRole("radio", { name: /Getting Things Done/ }));
     expect(within(create).getByText(/Next actions\./)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd");
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd"));
     expect(localStorage.getItem("kasten.first-page")).toBe("library/getting-things-done.md");
   });
 
   it("starts a blank vault when asked", async () => {
     localStorage.clear();
-    render(<VaultChooser />);
+    render(<VaultChooser onCancel={() => {}} />);
     const create = await screen.findByRole("region", { name: "Create a new vault" });
     await waitFor(() => expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents"));
     fireEvent.click(await within(create).findByRole("radio", { name: /Blank/ }));
     expect(within(create).getByText(/Just the templates/)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined));
     expect(localStorage.getItem("kasten.first-page")).toBeNull();
   });
 
@@ -120,7 +125,7 @@ describe("Choosing the vault", () => {
     // The survey waits a moment after typing stops (FolderNote.tsx), which
     // a busy machine can stretch past findBy's usual second.
     const SURVEYED = { timeout: 10_000 };
-    render(<VaultChooser />);
+    render(<VaultChooser onCancel={() => {}} />);
     const open = await screen.findByRole("region", { name: "Open a folder" });
     const folder = within(open).getByLabelText("Folder");
     // The field is the same element once the folders load and Browse… comes.
@@ -129,6 +134,9 @@ describe("Choosing the vault", () => {
 
     fireEvent.change(folder, { target: { value: "/home/a/Documents/Notes" } });
     expect(await within(open).findByText(/An Obsidian vault: 214 notes in 2 folders\. It opens as it is: its folders stay folders/, {}, SURVEYED)).toBeTruthy();
+
+    fireEvent.change(folder, { target: { value: "/home/a/Documents/Graph" } });
+    expect(await within(open).findByText(/A Logseq graph: 31 notes in 2 folders\..*Its journal opens as pages/, {}, SURVEYED)).toBeTruthy();
 
     // A vault from a newer Kasten is not opened.
     fireEvent.change(folder, { target: { value: "/home/a/Documents/Future" } });
@@ -142,12 +150,12 @@ describe("Choosing the vault", () => {
     fireEvent.change(folder, { target: { value: "/home/a/Documents/Work" } });
     expect(await within(open).findByText("Work notes", {}, SURVEYED)).toBeTruthy();
     await act(async () => fireEvent.click(within(open).getByRole("button", { name: "Open vault" })));
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Work", false, undefined, undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Work", false, undefined, undefined));
   });
 
   it("warns before a vault goes in a folder a sync app copies", async () => {
     const CHECKED = { timeout: 10_000 };
-    render(<VaultChooser />);
+    render(<VaultChooser onCancel={() => {}} />);
     const create = await screen.findByRole("region", { name: "Create a new vault" });
     await waitFor(() => expect(value(within(create).getByLabelText("Location"))).toBe("/home/a/Documents"));
     fireEvent.change(within(create).getByLabelText("Location"), { target: { value: "/home/a/OneDrive/Documents" } });
@@ -172,6 +180,41 @@ describe("Choosing the vault", () => {
     fireEvent.click(within(failed).getByRole("button", { name: "Show the folder" }));
     expect(api.revealInFolder).toHaveBeenCalledWith();
     await act(async () => fireEvent.click(within(failed).getByRole("button", { name: "Try again" })));
-    expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined);
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined));
+  });
+});
+
+describe("The first screen", () => {
+  it("offers three ways and asks for nothing else", async () => {
+    render(<VaultChooser />);
+    for (const name of [/^Make a new folder for my notes/, /^Open one I have/, /^Look around first/]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Look around first/ }));
+    expect(openExample).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes a plain folder with one more press, and keeps the starter kits out of the way", async () => {
+    localStorage.clear();
+    render(<VaultChooser />);
+    fireEvent.click(screen.getByRole("button", { name: /^Make a new folder/ }));
+    const make = screen.getByRole("region", { name: "Make a new folder for my notes" });
+    expect(document.activeElement).toBe(within(make).getByLabelText("Name"));
+    expect(screen.queryByRole("region", { name: "Open one I have" })).toBeNull();
+    expect(await within(make).findByRole("button", { name: /Start with ready-made pages/ })).toBeTruthy();
+    expect(within(make).queryByRole("radio")).toBeNull();
+    await waitFor(() => expect(value(within(make).getByLabelText("Location"))).toBe("/home/a/Documents"));
+    await act(async () => fireEvent.click(within(make).getByRole("button", { name: "Make the folder" })));
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined));
+    expect(localStorage.getItem("kasten.first-page")).toBeNull();
+  });
+
+  it("goes back to the choice it came from, and restores a backup when asked", () => {
+    render(<VaultChooser />);
+    fireEvent.click(screen.getByRole("button", { name: /^Open one I have/ }));
+    expect(screen.getByRole("region", { name: "Open one I have" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Open one I have/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore from a backup…" }));
+    expect(screen.getByRole("region", { name: "Restore from a backup" })).toBeTruthy();
   });
 });

@@ -291,3 +291,67 @@
     padding-block: 28px 32px;
   }
 }
+
+/* The first screen's three ways to begin. */
+.kasten-ways {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-card);
+}
+
+.kasten-way {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 18px 20px;
+  text-align: left;
+
+  & + & {
+    border-top: 1px solid var(--color-line);
+  }
+
+  & svg {
+    color: var(--color-muted);
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.kasten-way-title,
+.kasten-way-detail {
+  display: block;
+}
+
+.kasten-way-title {
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+.kasten-way-detail {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+/* The line above the example, for as long as it is open. */
+.kasten-example-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}

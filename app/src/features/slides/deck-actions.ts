@@ -1,7 +1,7 @@
 import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { inTauri } from "../../lib/api";
+import { inWindow } from "../../lib/api";
 import type { VaultClient } from "../../lib/vault/types";
 import { goSteps } from "../workspace/step";
 import { useWorkspace } from "../workspace/store";
@@ -12,7 +12,7 @@ import { useSlideNumbers } from "./slide-numbers-state";
 
 /** The desktop window goes full screen with the editor, and back with it. A refusal changes nothing: the editor still covers the app's window. */
 export async function setWindowFullScreen(on: boolean): Promise<void> {
-  if (!inTauri()) return;
+  if (!inWindow()) return;
   try {
     const win = getCurrentWindow();
     // Already as asked (the person put the window there themselves): leave it as it is when the editor goes.

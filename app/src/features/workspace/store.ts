@@ -4,6 +4,7 @@
 
 import { create } from "zustand";
 
+import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
@@ -167,9 +168,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ ready: true });
       // The very first time, open the guide when the vault has one, unless
       // the person went somewhere while the window was opening.
+      // The example opens on Home, which shows it best.
       // Vaults made before the KastenFlow name have the guide by its old title.
       const welcome = findByTitle(get().notes, "Welcome to KastenFlow") ?? findByTitle(get().notes, "Welcome to Kasten");
-      if (welcome && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
+      if (welcome && !exampleOpen() && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
     },
 
     async refresh() {
