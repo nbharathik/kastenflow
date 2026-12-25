@@ -124,6 +124,7 @@ pub use engine::{Digest, DigestSession};
 pub use engine::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
 };
+pub use engine::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,

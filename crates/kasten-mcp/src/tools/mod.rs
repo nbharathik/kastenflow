@@ -14,6 +14,7 @@ mod extras;
 mod figure;
 mod finders;
 mod finding;
+mod happened;
 mod history_more;
 mod latex;
 mod latex_app;
