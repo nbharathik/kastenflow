@@ -24,6 +24,7 @@ import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt } from "./left-at";
 import { flushOpenPage, heldOpen, leftOn, pageView, passTyping, registerPage, shareSaved, showInPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
+import { sayNotSaved } from "./save-notice";
 import { saveStates, type SaveStates } from "./save-state";
 import { forgetLegacy, keepUnsaved, legacyUnsavedFor, setAside, toRestore, typedNow as isTypedNow, unsavedFor, writeUnsavedNow } from "./unsaved";
 import { rememberTitle } from "./value-steps";
@@ -183,7 +184,10 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       // A file from an old program is read as what it is; the first change to it writes it anew, which is said once.
       let other = base.encoding ?? null;
       const next = new PageSession(client, note.meta.path, base, {
-        onState: (state) => says.say(state),
+        onState: (state) => {
+          if (state === "saved") told = null;
+          says.say(state);
+        },
         onNote: (saved) => {
           workspace.noteChanged(saved.meta);
           shareSaved(next, saved);
@@ -235,7 +239,13 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             .then(() => client.read(now.path))
             .then((fresh) => session.current === now && start(fresh, pageView(now)), () => {});
         },
-        onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
+        onError: (message) => {
+          // Each pause in typing and each later try fails the same way: it is said once, and the page's row goes on saying it.
+          if (message === told) return;
+          told = message;
+          if (next.failing && next.lostWords === null) sayNotSaved({ path: next.path, title: next.called }, message);
+          else useWorkspace.getState().toast(`Could not save: ${message}`, { failed: true, unsaved: next.lostWords === null ? undefined : [next.path] });
+        },
         onRecheck: () => {
           const said = !quiet;
           quiet = false;
@@ -256,6 +266,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       });
       const keepTyping = kept ? () => {} : keepsTyping(() => next);
       const says = saveStates(() => next.path);
+      /** Why it could not be saved, as it was last said; null once it is saved. */
+      let told: string | null = null;
       states.set(next, says);
       session.current = next;
       /** Whether what is looked at again once everything is written came from the app itself, which is not told. */

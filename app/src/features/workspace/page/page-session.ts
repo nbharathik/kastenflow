@@ -472,9 +472,10 @@ export class PageSession {
       if (await this.recovered()) return;
       // A title that was not taken is kept beside the text, should the app end before the next try.
       if (this.title !== null) this.events.onUnsaved?.(this.keeps ?? this.shown, this.hash);
+      // First, so that whoever hears of it can tell that another try is on its way (`failing`).
+      this.tryAgainLater();
       this.events.onState("failed");
       this.events.onError(err instanceof Error ? err.message : String(err));
-      this.tryAgainLater();
     } finally {
       this.inflight = null;
       this.running = false;

@@ -33,8 +33,7 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
-import { notSavedWords, whereWords } from "../page/not-saved";
-import { flushOpenPage } from "../page/open-page";
+import { saveNow } from "../page/save-notice";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
@@ -218,12 +217,6 @@ async function newChat(): Promise<void> {
   chat.newChat();
   if (shell().chatOpen) focusComposer();
   else workspace().go({ view: "chat" });
-}
-
-/** Saves everything open; a page that cannot be saved is named. */
-async function saveNow(): Promise<void> {
-  const files = await flushOpenPage();
-  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. ${whereWords(files)}`, { failed: true, again: () => void saveNow() });
 }
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
