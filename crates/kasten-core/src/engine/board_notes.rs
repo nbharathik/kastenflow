@@ -30,7 +30,8 @@ pub struct MadeNote {
 }
 
 /// What a batch turned into something else: the nodes as they were before,
-/// with what `x-kasten` said about each, and the notes it made.
+/// with what `x-kasten` said about each, and the notes it made. For a swap
+/// that takes notes back: those that stayed, as somebody changed them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Turned {
     pub nodes: Vec<Value>,
@@ -223,6 +224,10 @@ impl Kasten {
                         // Written in since, or renamed: it is the person's now, and stays.
                         let same = vault.read(&note.path).is_ok_and(|n| n.hash == note.hash);
                         if !same {
+                            // Doing the step again takes this very note, and makes none.
+                            if vault.path_of(&note.path).is_ok_and(|p| p.is_file()) {
+                                was.notes.push(note.clone());
+                            }
                             continue;
                         }
                         let file = vault.path_of(&note.path)?;
