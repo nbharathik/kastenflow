@@ -20,6 +20,10 @@
   align-items: flex-start;
   gap: 16px;
 }
+/* What shows under it only when it is due: the review, the backup. */
+.kasten-home-bar ~ :is(.kasten-review-banner, .kasten-backup-card) {
+  margin-top: 16px;
+}
 .kasten-home-hello {
   flex: none;
   padding-top: 2px;
