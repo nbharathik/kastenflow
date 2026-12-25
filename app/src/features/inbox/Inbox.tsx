@@ -10,6 +10,7 @@ import { deferredFrom, queueOf } from "./queue";
 import { capturedWords, useNewFromPhone } from "./from-phone";
 import { Triage } from "./Triage";
 import { Icon } from "../../ui/Icon";
+import { startsInField } from "../../ui/place";
 import { ViewFrame } from "../../ui/ViewFrame";
 
 /** The Inbox: quick notes by the day they were caught, newest first.
@@ -67,7 +68,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
         <Triage cards={queue} onExit={() => setTriage(false)} />
       ) : (
         <>
-          <Capture autoFocus />
+          <Capture autoFocus={startsInField()} />
           {fromPhone > 0 && <p className="-mb-4 mt-6 px-1 text-13 text-muted">{capturedWords(fromPhone)}</p>}
           <CaptureList cards={cards} />
         </>

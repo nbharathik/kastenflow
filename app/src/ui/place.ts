@@ -40,6 +40,10 @@ export function focusIsLost(): boolean {
   return !now || now === document.body || now === document.documentElement || !now.isConnected;
 }
 
+/** Whether a view that begins in a field may take the focus as it opens. Not from the row of tabs: whoever goes along it with
+ * the arrow keys passes through the view, and would be held in its field. */
+export const startsInField = (): boolean => !document.activeElement?.closest('[role="tablist"]');
+
 /** Gives `el` the focus; false when it cannot take it (gone, hidden, switched off). */
 export function giveFocus(el: HTMLElement | null | undefined): boolean {
   if (!el?.isConnected || el === document.body || el.closest("[inert]")) return false;
