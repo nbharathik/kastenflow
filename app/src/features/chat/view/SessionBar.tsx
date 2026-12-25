@@ -117,7 +117,9 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
     // `start` reads the store and `session`, which a new ask finds as they are.
   }, [asked]);
 
-  const back = !outcome && thread.undone && undid && undid.length > 0 ? undid : null;
+  // One that never ran can be tried again; one that stopped at a later edit says where instead.
+  const stopped = outcome !== null && !("error" in outcome);
+  const back = !stopped && thread.undone && undid && undid.length > 0 ? undid : null;
   // The way back from an undo stays in sight, also where the line was put away before.
   const chip = !thread.streaming && asking === null && (!hidden || back !== null);
   if (!outcome && asking === null && !chip) return null;

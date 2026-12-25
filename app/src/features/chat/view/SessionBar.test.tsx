@@ -247,4 +247,17 @@ describe("the quiet chip", () => {
     expect(screen.queryByRole("menuitem", { name: /Undo this chat's changes/ })).toBeNull();
     expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
   });
+
+  it("can be tried again when taking the undo back did not run", async () => {
+    await open(2);
+    await act(async () => fireEvent.click(undoButton()));
+    const works = vault.undoCommit;
+    vault.undoCommit = async () => Promise.reject(new Error("The history is busy"));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo the undo" })));
+    expect((await screen.findByRole("alert")).textContent).toContain("The history is busy");
+    vault.undoCommit = works;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toEqual(["u-a1", "u-a2"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
