@@ -171,6 +171,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `==words==` | Highlighted words, as Obsidian writes them |
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
@@ -203,6 +204,27 @@ Third column.
 - `<!-- columns -->` opens the block, `<!-- column -->` starts the next column and `<!-- /columns -->` closes it. An opener may carry a ratio, `columns 30/70`, as whole numbers that give the widths in percent; without one the columns are equal. A ratio that is not whole numbers separated by slashes (for example `wide` or `0.4/0.6`) does not make columns.
 - Markers are recognised only when they stand alone at the top level of the page. Inside a code block, a list, a quote, a larger HTML block, or inside another columns block they are plain comments and show as written. A block with a missing closer and a stray marker are not columns.
 - The spacing, capital letters and trailing spaces you write in a marker are kept. When a column is edited, only that column's text is rewritten.
+
+### Views of pages
+
+A fixed list of pages can be shown as a list, a table, a gallery or a board. In the file it is an ordinary list of links between two HTML comments, so any other Markdown program shows the list:
+
+```markdown
+<!-- view gallery {"name":"Reading","card_size":"large"} -->
+
+- [[Page one]]
+- [[projects/trip/pages/plan.md|Plan]] words beside a link are kept
+
+<!-- /view -->
+```
+
+- The word after `view` is the kind: `list`, `table`, `gallery` or `kanban` (`board` is read as `kanban`). Any other word is a plain comment.
+- The settings are one JSON object after the kind, on the same line, and are left out when there are none. They have the keys of a tag's view (`columns`, `sort`, `filter`, `group_by`, `widths`, `card_preview` and so on), a `name` that is only a heading, and `properties` for choices kept with the view, written as in a tag's file: `"properties":[{"key":"status","type":"select","options":["Todo","Doing","Done"]}]`. Keys the app does not know are kept.
+- Characters that would end the comment or read as a link are written as JSON escapes: `--` as `\u002d\u002d`, `>` as `\u003e`, `[[` as `\u005b[`.
+- Between the comments stands one bullet list (`-`, `*` or `+`) whose items each begin with a `[[link]]`, or nothing. With anything else in it, the comments and the list are ordinary blocks. Lines indented under an item belong to it.
+- The order of the links is the order of the pages, unless the view has a `sort`. The links follow a rename or a move like any other link. A link whose page is in the trash stays, and its page shows again when it is restored.
+- A view stands at the top level of a page, or in a column, a toggle or a callout. In a list, a quote or a code block it is not a view.
+- The pages themselves say nothing of it: no tag, no property. Changing a view rewrites only the settings or the links that changed; every other byte stays.
 
 ## Tags and properties
 
