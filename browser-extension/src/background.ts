@@ -9,7 +9,7 @@ import { MENU_ITEMS, requestFromMenu, type Built } from "./capture.js";
 import { sendClip, sendWaiting, type Outcome, type SendEnv } from "./deliver.js";
 import type { MenuClick, ReadTab, Tab } from "./env.js";
 import { loadSettings } from "./settings.js";
-import { FULL, keepClip, makeClip, tell, waitingClips, type Clip } from "./waiting.js";
+import { FULL, keepClip, makeClip, tell, titleOf, waitingClips, type Clip } from "./waiting.js";
 
 /** What a mark on the toolbar button says: sent, look here, or that clips wait. */
 export type Mark = "good" | "bad" | "waits";
@@ -121,6 +121,6 @@ async function keepAndSend(env: BackgroundEnv, clip: Clip): Promise<void> {
   // There is no room to keep it: it goes now, or not at all.
   const outcome = await sendClip(env, clip);
   const sent = outcome.kind === "sent";
-  await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? FULL : `${outcome.text}. Nothing was sent.`);
+  await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? `“${titleOf(clip)}” was not kept. ${FULL}` : `${outcome.text}. Nothing was sent.`);
   say(env, sent);
 }
