@@ -205,6 +205,25 @@ export interface BlockTarget {
   drop(blocks: PageBlocks, x: number, y: number): boolean;
 }
 
+/** A slide's speaker notes, to be read aloud. */
+export interface NotesToRead {
+  /** The slide, in words ("Slide 3"). */
+  label: string;
+  markdown: string;
+}
+
+export interface AloudHost {
+  /** Whether there is a voice to read with now. */
+  ready(): boolean;
+  /** Whether this deck's notes are being read. */
+  reading(): boolean;
+  /** Hears when either changes; returns how to stop. */
+  watch(onChange: () => void): () => void;
+  /** Reads notes, and asks `next` for more when they are done; null ends the reading. */
+  read(notes: NotesToRead, next: () => NotesToRead | null): void;
+  stop(): void;
+}
+
 export interface SlidesHost {
   /** Where the deck being edited is kept, as the host names decks (the gallery leaves it out of the other decks that use an image). */
   readonly deckPath?: string;
@@ -446,6 +465,8 @@ export interface SlidesHost {
   rehearsals?: RehearsalStore;
   /** Where what the person says on each slide is kept. Left out, a rehearsal records no voice and "Your voice" is not offered. */
   voice?: VoiceHost;
+  /** Reads speaker notes aloud with a voice of this computer. Left out, the notes have no "Read aloud". */
+  aloud?: AloudHost;
   /**
    * Whether the deck is a favourite of the host's (a star beside its name), and how to change that. A host without favourites leaves
    * this out, and the title bar shows no star.

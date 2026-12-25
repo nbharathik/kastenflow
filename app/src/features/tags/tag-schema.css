@@ -13,7 +13,7 @@
   border-radius: var(--radius-2xl);
   background: var(--color-canvas);
   box-shadow: var(--shadow-modal);
-  animation: kasten-enter var(--motion-base) var(--ease-standard);
+  animation: kasten-enter var(--motion-fast) var(--ease-standard);
 
   & h2 {
     font-size: var(--text-20);

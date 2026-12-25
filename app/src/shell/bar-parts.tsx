@@ -4,6 +4,7 @@
 
 import { useCallback, useState, type ReactNode, type RefObject } from "react";
 
+import { useLocalVoices } from "../features/aloud/local-voices";
 import { lazyNow } from "../lib/lazy-now";
 import { mapKey } from "../features/boards/map-key";
 import { useBoards } from "../features/boards/store";
@@ -91,6 +92,8 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
+  // The menu offers Read aloud from the moment a voice is found.
+  useLocalVoices((s) => s.any);
   const menu = pageMenu.useCode(note !== undefined);
   if (!note) return NONE;
 
