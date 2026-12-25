@@ -3,10 +3,13 @@
 //! and what stays untouched because changing it would break the page: the
 //! target of a `[[link]]` (alias included), a link's `(address)`,
 //! `<autolinks>` and the tags themselves, bare web addresses, reference
-//! definitions and comments.
+//! definitions, comments, the keys of citations, and the marks that make
+//! lists, headings, tables, formulas and bold words (`marks.rs`).
 
 use std::ops::Range;
 
+use super::marks;
+use crate::cite::scan::citations_in_line;
 use crate::extract::fence_after;
 
 /// How the text of a stretch is written.
@@ -19,8 +22,12 @@ pub(crate) enum Ctx {
     Html,
     /// A code span: raw.
     Inline,
-    /// A fenced code block or a `$$` block: raw.
+    /// A formula in a line: raw.
+    Math,
+    /// A fenced code block: raw.
     Block,
+    /// A `$$` block: raw.
+    MathBlock,
 }
 
 /// A stretch of a line (byte offsets) a match may lie in.
@@ -28,6 +35,8 @@ pub(crate) enum Ctx {
 pub(super) struct Region {
     pub range: Range<usize>,
     pub ctx: Ctx,
+    /// In a row of a table, where a pipe ends the cell even inside code.
+    pub row: bool,
 }
 
 /// HTML block tags (CommonMark's list): a line starting with one starts a
@@ -50,8 +59,46 @@ fn whole(line: &str, ctx: Ctx) -> Vec<Region> {
         vec![Region {
             range: 0..line.len(),
             ctx,
+            row: false,
         }]
     }
+}
+
+/// The text of a line of a `$$` block, without the dollars around it.
+fn between_dollars(line: &str) -> Vec<Region> {
+    let start = match line.trim_start().strip_prefix("$$") {
+        Some(rest) => line.len() - rest.len(),
+        None => 0,
+    };
+    let end = match line[start..].trim_end().strip_suffix("$$") {
+        Some(rest) => start + rest.len(),
+        None => line.len(),
+    };
+    if start == end {
+        return Vec::new();
+    }
+    vec![Region {
+        range: start..end,
+        ctx: Ctx::MathBlock,
+        row: false,
+    }]
+}
+
+/// What makes a line of Markdown a list item, a row of a table and so on,
+/// or the whole line when it holds no text.
+fn structure(line: &str) -> Vec<Range<usize>> {
+    let start = marks::text_start(line);
+    let text = &line[start..];
+    if marks::is_ruled(text) {
+        return vec![0..line.len()];
+    }
+    let mut out = vec![0..start];
+    // Two spaces at the end break the line.
+    let end = line.trim_end_matches([' ', '\t']).len();
+    if line.len() - end > 1 {
+        out.push(end..line.len());
+    }
+    out
 }
 
 impl Scanner {
@@ -77,7 +124,7 @@ impl Scanner {
             self.math = false;
         }
         if math_line {
-            return whole(line, Ctx::Block);
+            return between_dollars(line);
         }
         let mut blocked: Vec<Range<usize>> = Vec::new();
         if self.comment {
@@ -104,20 +151,43 @@ impl Scanner {
         } else {
             code_spans(line)
         };
-        let masked = mask(line, &spans);
-        blocked.extend(protected(&masked, &mut self.comment));
-        let mut code = Vec::new();
-        for (full, content) in spans {
-            // A span inside a protected stretch is part of it; any other is
-            // code, matched apart from its backticks.
-            let inside = blocked
+        let mut masked = mask(line, &spans, b' ');
+        let mut row = false;
+        let mut formulas = Vec::new();
+        if !self.html_block {
+            formulas = marks::formulas(&masked);
+            masked = mask(&masked, &formulas, b'%');
+            blocked.extend(structure(line));
+            blocked.extend(marks::emphasis(&masked, marks::text_start(line)));
+            blocked.extend(marks::written_marks(&masked));
+            for cite in citations_in_line(&masked) {
+                blocked.push(cite.key.start - 1..cite.key.end);
+            }
+            row = marks::is_row(&line[marks::text_start(line)..]);
+            if row {
+                blocked.extend(marks::pipes(&masked));
+            }
+        }
+        let links = protected(&masked, &mut self.comment);
+        let mut raw = Vec::new();
+        let spans = spans.into_iter().map(|span| (span, Ctx::Inline));
+        let formulas = formulas.into_iter().map(|span| (span, Ctx::Math));
+        for ((full, content), ctx) in spans.chain(formulas) {
+            // A span inside a link is part of it; any other is matched apart
+            // from its backticks or dollars.
+            let inside = links
                 .iter()
                 .any(|b| b.start < full.end && full.start < b.end);
             blocked.push(full);
             if !inside && !content.is_empty() {
-                code.push(content);
+                raw.push(Region {
+                    range: content,
+                    ctx,
+                    row,
+                });
             }
         }
+        blocked.extend(links);
         let prose = if self.html_block {
             Ctx::Html
         } else {
@@ -125,11 +195,12 @@ impl Scanner {
         };
         let mut out: Vec<Region> = gaps(line.len(), blocked)
             .into_iter()
-            .map(|range| Region { range, ctx: prose })
-            .chain(code.into_iter().map(|range| Region {
+            .map(|range| Region {
                 range,
-                ctx: Ctx::Inline,
-            }))
+                ctx: prose,
+                row,
+            })
+            .chain(raw)
             .collect();
         out.sort_by_key(|r| r.range.start);
         out
@@ -221,11 +292,11 @@ fn code_spans(line: &str) -> Vec<(Range<usize>, Range<usize>)> {
     out
 }
 
-/// `line` with every byte of its code spans blanked, as long as it was.
-fn mask(line: &str, spans: &[(Range<usize>, Range<usize>)]) -> String {
+/// `line` with every byte of its spans made `with`, as long as it was.
+fn mask(line: &str, spans: &[(Range<usize>, Range<usize>)], with: u8) -> String {
     let mut bytes = line.as_bytes().to_vec();
     for (full, _) in spans {
-        bytes[full.clone()].fill(b' ');
+        bytes[full.clone()].fill(with);
     }
     // Only whole characters were blanked.
     String::from_utf8(bytes).unwrap_or_else(|_| line.to_owned())

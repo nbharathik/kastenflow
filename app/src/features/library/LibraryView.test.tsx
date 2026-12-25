@@ -126,8 +126,9 @@ describe("All notes", () => {
 
   it("picks a card with X, as every list does", async () => {
     await openLibrary();
-    fireEvent.keyDown(card("Welcome"), { key: "x" });
-    expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(grid(), { key: "Home" });
+    fireEvent.keyDown(grid(), { key: "x" });
+    expect(document.querySelector(".kasten-library-grid [data-row]")!.getAttribute("aria-selected")).toBe("true");
   });
 
   it("selects two cards and tags them through the bulk bar", async () => {

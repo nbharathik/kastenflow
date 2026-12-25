@@ -109,5 +109,6 @@ wait, and each has **Remove**. Up to 20 things (4 MB together) wait; after that 
 there is no room.
 
 Usually KastenFlow is closed or the switch in Settings → Browser is off. If you changed the port
-there, put the same one under **Advanced** in the extension. If it says that it is not paired, pair
+there, put the same one under **Advanced** in the extension. Before the extension sends anything,
+KastenFlow has to show that it is the one it was paired with; until then every capture waits. If it says that it is not paired, pair
 it again.
