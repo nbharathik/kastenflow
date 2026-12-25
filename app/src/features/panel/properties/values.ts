@@ -39,6 +39,9 @@ export function fromText(text: string, previous: unknown): unknown {
   return trimmed;
 }
 
+/** Whether a property has no value to show. */
+export const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
+
 export const isChecked = (value: unknown) => value === true || value === "true";
 
 /** The YYYY-MM-DD day a date value names, or "". */

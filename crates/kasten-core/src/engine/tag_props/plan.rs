@@ -109,7 +109,10 @@ impl Kasten {
         let asked = parse_schema(&path, &rewritten("", "properties", &[], &change.properties))?;
         let names = names_of(change, &old.properties, &asked.properties)?;
         let everything = self.index().notes()?;
-        let tagged: Vec<&NoteMeta> = everything.iter().filter(|n| carries(n, tag)).collect();
+        let tagged: Vec<&NoteMeta> = everything
+            .iter()
+            .filter(|n| n.kind != crate::note::AUTOMATION && carries(n, tag))
+            .collect();
 
         let mut changing: Vec<Changing> = Vec::new();
         let mut effects: Vec<PropertyEffect> = Vec::new();

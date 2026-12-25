@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
+import { loadPalette } from "../workspace/overlays/palette/PaletteHost";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
@@ -14,6 +15,8 @@ const SEED = {
   "library/b.md": "---\ntitle: Plain\n---\nNothing tagged.\n",
 };
 
+// Fetched while the window rests; here at once.
+beforeAll(async () => void (await loadPalette()));
 beforeEach(() => {
   localStorage.clear();
   useWorkspace.setState({ client: null, ready: false, notes: [], ...derive(initialLayout()), stack: [], stackOpen: false, recent: ["library/b.md"], toasts: [] });
@@ -40,7 +43,7 @@ describe("searching everything", () => {
     expect(within(notes).queryByText("Plain")).toBeNull();
   }, 60_000);
 
-  it("shows a tag's cards in the Card Library", async () => {
+  it("shows a tag's cards in All notes", async () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => showTag("idea"));

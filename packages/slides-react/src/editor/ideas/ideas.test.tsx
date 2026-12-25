@@ -46,6 +46,15 @@ describe("design ideas", () => {
     expect(designIdeas(session.core, session.slide)).toEqual([]);
   });
 
+  it("offers no layout whose slots would stand over what is free on the slide", async () => {
+    const session = await open();
+    session.slides.add({ layout: "title-only", content: { title: "Three steps" } });
+    const before = designIdeas(session.core, session.slide).map((idea) => idea.id);
+    expect(before.some((id) => id.startsWith("layout:"))).toBe(true);
+    session.core.apply("add_part", { slide: session.state.slideId, part: "steps" });
+    expect(designIdeas(session.core, session.slide).filter((idea) => idea.id.startsWith("layout:"))).toEqual([]);
+  });
+
   it("offers the picture in other places for words and a picture, and no more than six", async () => {
     const session = await withPicture();
     const ideas = designIdeas(session.core, session.slide);

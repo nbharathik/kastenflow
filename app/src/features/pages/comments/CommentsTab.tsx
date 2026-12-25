@@ -8,6 +8,7 @@ import type { RefObject } from "react";
 
 import type { VaultClient } from "../../../lib/vault/types";
 import { useSelectedWords } from "../../annotations/use-selected-words";
+import { usePaneId } from "../../workspace/pane-context";
 import { CommentsStacks } from "./CommentsStacks";
 import { MOST_QUOTE, useComments, type CommentsEditor } from "./use-comments";
 
@@ -20,11 +21,12 @@ interface Props {
 }
 
 export function CommentsTab({ client, path, editor, ready, body }: Props) {
+  const pane = usePaneId();
   const model = useComments({ client, path, editor, ready, body });
   const words = useSelectedWords(editor, ready, MOST_QUOTE);
   return (
     <section className="kasten-comments-tab" aria-label="Comments">
-      <CommentsStacks model={model} editor={editor} words={words} />
+      <CommentsStacks model={model} editor={editor} words={words} path={path} pane={pane} />
     </section>
   );
 }

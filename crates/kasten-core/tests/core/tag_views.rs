@@ -8,7 +8,7 @@ use std::fs;
 use common::{NOW, dev_vault};
 use kasten_core::Kasten;
 use kasten_core::history::Actor;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn open() -> (common::TempVault, Kasten) {
     let t = dev_vault();
@@ -194,6 +194,25 @@ fn a_view_that_names_a_property_that_went_can_still_be_changed() {
         .set_tag_views(&Actor::Human, "reading", &views, NOW)
         .unwrap();
     assert_eq!(done.views, views);
+}
+
+#[test]
+fn a_chart_keeps_its_value_when_only_the_measure_changes() {
+    let (_t, k) = open();
+    let props = [
+        json!({"key": "status", "type": "select", "options": ["Todo"]}),
+        json!({"key": "cost", "type": "number"}),
+    ];
+    k.set_tag_properties(&Actor::Human, "task", &props, NOW)
+        .unwrap();
+    let save = |chart: Value| k.set_tag_views(&Actor::Human, "task", &[chart], NOW);
+    save(json!({"name": "C", "type": "chart", "measure": "sum", "value": "cost"})).unwrap();
+    save(json!({"name": "C", "type": "chart", "measure": "max", "value": "cost"})).unwrap();
+    let why = save(json!({"name": "C", "type": "chart", "measure": "max"})).unwrap_err();
+    assert!(why.to_string().contains("needs a value"), "{why}");
+    let why = save(json!({"name": "C", "type": "chart", "measure": "max", "value": "status"}))
+        .unwrap_err();
+    assert!(why.to_string().contains("must be a number"), "{why}");
 }
 
 #[test]

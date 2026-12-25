@@ -60,10 +60,18 @@ export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, butto
   const canMove = area.width >= SHEET_BELOW;
   const size = useMemo(() => (canMove ? sizeIn(place, area, button) : { width: area.width, height: Math.min(place.height, limitsIn(area, "br", false).maxHeight) }), [place, area, button, canMove]);
 
+  /** Whether it was a column a moment ago: it is open already then, and does not grow out of the button. */
+  const column = useRef(false);
   // Out of the button and back into it: `data-shown` is the open state, and the CSS goes between the two.
   useLayoutEffect(() => {
     const box = el.current;
-    if (!box || !on) return;
+    if (!box || !on) {
+      column.current = Boolean(box) && !closing;
+      return;
+    }
+    // Before anything is measured, or the folded state would be drawn after all.
+    if (column.current && !closing) box.dataset.shown = "";
+    column.current = false;
     const mark = document.querySelector<HTMLElement>(".kasten-ai-button")?.getBoundingClientRect();
     const parent = box.parentElement?.getBoundingClientRect();
     // Offsets are where it stands without its transform.

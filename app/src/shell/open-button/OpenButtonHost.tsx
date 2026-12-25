@@ -1,0 +1,297 @@
+// One small button for the whole window: it shows on what can be opened, a
+// row, a card or a link, while the pointer rests on it or the keyboard focus
+// is there. A click opens it beside; its other half lists the other ways.
+//
+// It listens once, on the document, and draws one thing, so a list of
+// thousands costs nothing. It lies over the window and moves nothing in it,
+// and goes at once when the view scrolls, a key is typed or a drag starts.
+
+import "./open-button.css";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
+
+import { usePeek } from "../../features/peek/store";
+import { titleOf } from "../../features/workspace/names";
+import { useWorkspace } from "../../features/workspace/store";
+import { noteAt } from "../../features/workspace/tree";
+import { Icon } from "../../ui/Icon";
+import { FloatingMenu } from "../FloatingMenu";
+import { waysToOpen } from "../open-menu/items";
+import { isDeckTarget, openAs } from "../open-menu/target";
+import { findThing, focusedThing, pathOfThing, type Thing } from "./find";
+import { spotFor, type Spot } from "./spot";
+
+/** The pointer rests this long before the button shows, so crossing a list draws nothing. */
+export const REST_MS = 60;
+/** It stays this long after the pointer left its thing, to be reached over a small gap. */
+export const LEAVE_MS = 120;
+
+interface Shown extends Thing, Spot {
+  /** Shown for the keyboard focus, which is here. */
+  focus: HTMLElement | null;
+  box: DOMRect;
+}
+
+const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
+/** The menu's own box, which is drawn elsewhere on the page. */
+const inMenu = (target: EventTarget | null) => target instanceof Element && target.closest(".kasten-popup") !== null;
+const moved = (a: DOMRect, b: DOMRect) => a.left !== b.left || a.top !== b.top || a.right !== b.right || a.bottom !== b.bottom;
+
+interface Actions {
+  menu(): void;
+  shut(): void;
+  open(act: () => void): void;
+}
+
+export default function OpenButtonHost() {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [menu, setMenu] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLButtonElement>(null);
+  const act = useRef<Actions | null>(null);
+
+  useEffect(() => {
+    let now: Shown | null = null;
+    let listing = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let waiting: HTMLElement | null = null;
+    /** Nothing shows for the pointer until it really moves again: a view that scrolls or changes under it sends events too. */
+    let asleep = false;
+    /** The focus goes back to its thing on the way to somewhere else. */
+    let passing = false;
+    /** Put away with Escape, until the focus moves on. */
+    let dismissed: Element | null = null;
+    /** Where the focus was before the menu took it. */
+    let before: Element | null = null;
+    let frame = 0;
+
+    const inHost = (target: EventTarget | null) => target instanceof Node && host.current?.contains(target) === true;
+    const forget = () => {
+      clearTimeout(timer);
+      waiting = null;
+    };
+    const quietly = (el: Element | null | undefined) => {
+      passing = true;
+      if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+      passing = false;
+    };
+    const list = (on: boolean) => {
+      listing = on;
+      setMenu(on);
+    };
+    const hide = () => {
+      forget();
+      if (!now) return;
+      // The focus does not go with the button.
+      if (inHost(document.activeElement)) quietly(now.focus ?? before);
+      now = null;
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      list(false);
+      setShown(null);
+    };
+    const show = (thing: Thing, focus: HTMLElement | null) => {
+      forget();
+      const spot = thing.el.isConnected ? spotFor(thing.el) : null;
+      if (!spot) return hide();
+      now = { ...thing, ...spot, focus, box: thing.el.getBoundingClientRect() };
+      setShown(now);
+      watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-opens", "data-link-path", "data-row"] });
+    };
+    /** The view changed: the thing may be gone, be another one now or stand elsewhere. */
+    const look = () => {
+      frame = 0;
+      if (!now) return;
+      const { el, path, focus, box } = now;
+      if (!el.isConnected || pathOfThing(el) !== path) hide();
+      else if (moved(box, el.getBoundingClientRect())) {
+        if (focus && !listing) show({ el, path }, focus);
+        else hide();
+      }
+    };
+    const watch = new MutationObserver(() => {
+      frame ||= requestAnimationFrame(look);
+    });
+    const sleep = () => {
+      asleep = true;
+      hide();
+    };
+
+    const onOver = (event: PointerEvent) => {
+      if (listing) return;
+      if (event.pointerType === "touch") return hide();
+      if (inHost(event.target)) return forget();
+      if (asleep || event.buttons !== 0) return;
+      const thing = findThing(event.target);
+      if (thing && thing.el === waiting) return;
+      forget();
+      if (thing && thing.el === now?.el) return;
+      if (thing) {
+        waiting = thing.el;
+        timer = setTimeout(() => show(thing, null), REST_MS);
+      } else if (now && !now.focus) timer = setTimeout(hide, LEAVE_MS);
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!asleep || event.buttons !== 0 || (event.movementX === 0 && event.movementY === 0)) return;
+      asleep = false;
+      onOver(event);
+    };
+    /** Out of the window. */
+    const onOut = (event: PointerEvent) => {
+      if (event.relatedTarget !== null || listing) return;
+      forget();
+      if (now && !now.focus) timer = setTimeout(hide, LEAVE_MS);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (inHost(event.target) || (listing && inMenu(event.target))) return;
+      sleep();
+    };
+    const onScroll = (event: Event) => {
+      if (listing && inMenu(event.target)) return;
+      if (now || waiting) sleep();
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (passing || listing || inHost(event.target)) return;
+      // Back from the menu: the button is still there.
+      if (now && event.target === now.focus) return;
+      if (event.target !== dismissed) dismissed = null;
+      const thing = dismissed ? null : focusedThing(event.target);
+      if (thing) show(thing, event.target as HTMLElement);
+      else if (now?.focus) hide();
+    };
+
+    /** Tab: from the thing to the button, back again, and on to what comes after the thing. */
+    const onTab = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const at = document.activeElement;
+      if (inHost(at)) {
+        if (event.shiftKey && now?.focus) {
+          event.preventDefault();
+          event.stopPropagation();
+          quietly(now.focus);
+          return;
+        }
+        // The browser goes on from the thing, as if the button stood right after it.
+        hide();
+        return;
+      }
+      const thing = event.shiftKey || at === dismissed ? null : focusedThing(at, true);
+      if (!thing) return;
+      // It may have gone with a scroll: it is back before the focus moves to it.
+      flushSync(() => show(thing, at as HTMLElement));
+      if (!main.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      main.current.focus({ preventScroll: true });
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (listing || MODIFIERS.has(event.key)) return;
+      if (event.key === "Tab") return onTab(event);
+      const within = inHost(event.target);
+      if (event.key === "Escape") {
+        if (!now) return;
+        dismissed = now.focus;
+        // From the button itself the press is used up; from the thing, the view may have a use for it.
+        if (within) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return sleep();
+      }
+      if (within && event.key === "ArrowDown") {
+        event.preventDefault();
+        event.stopPropagation();
+        act.current?.menu();
+      } else if (!within && !now?.focus) sleep();
+    };
+
+    act.current = {
+      menu: () => {
+        if (!now || listing) return;
+        // The menu gives the focus back to where it was as it opened: to the thing, which outlives the button.
+        if (inHost(document.activeElement)) quietly(now.focus ?? before);
+        before = document.activeElement;
+        list(true);
+      },
+      shut: () => list(false),
+      open: (go) => {
+        sleep();
+        go();
+      },
+    };
+
+    const stopPeek = usePeek.subscribe(({ peek }) => {
+      if (now && peek?.path === now.path) hide();
+    });
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerout", onOut);
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("dragstart", sleep, true);
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", sleep);
+    window.addEventListener("blur", hide);
+    return () => {
+      hide();
+      stopPeek();
+      act.current = null;
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerout", onOut);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("dragstart", sleep, true);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", sleep);
+      window.removeEventListener("blur", hide);
+    };
+  }, []);
+
+  const path = shown?.path ?? null;
+  const items = useMemo(() => {
+    if (path === null) return [];
+    return waysToOpen(path).map((item) => ({ ...item, onSelect: () => act.current?.open(item.onSelect) }));
+  }, [path]);
+  if (!shown || path === null) return null;
+  const note = noteAt(useWorkspace.getState().notes, path);
+  const name = note ? titleOf(note) : path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+  // A deck and a diagram have no peek.
+  const alone = isDeckTarget(path);
+  const words = alone ? "Open to the right" : "Open beside";
+  return createPortal(
+    <div
+      ref={host}
+      className="kasten-open-button"
+      style={{ left: shown.left, top: shown.top }}
+      // The focus stays where it is while the pointer presses.
+      onMouseDown={(event) => event.preventDefault()}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        act.current?.menu();
+      }}
+    >
+      <button
+        ref={main}
+        type="button"
+        className="is-main"
+        title={words}
+        aria-label={alone ? `Open ${name} to the right` : `Open ${name} beside`}
+        aria-description="Down arrow for other ways to open it"
+        onClick={() => act.current?.open(() => openAs(path, alone ? "right" : "peek-side"))}
+      >
+        <Icon name={alone ? "split" : "peek-side"} className="size-[15px]" />
+      </button>
+      {/* Not a Tab stop of its own: the arrow down on the button opens the same menu. */}
+      <button type="button" tabIndex={-1} className="is-more" title="Other ways to open" aria-label={`Other ways to open ${name}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => (menu ? act.current?.shut() : act.current?.menu())}>
+        <Icon name="chevron-down" className="size-3" />
+      </button>
+      {menu && <FloatingMenu label={`Open ${name}`} items={items} at="right" anchor={host} firstFocused={shown.focus !== null} onClose={() => act.current?.shut()} />}
+    </div>,
+    document.body,
+  );
+}

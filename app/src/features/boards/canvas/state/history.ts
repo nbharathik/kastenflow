@@ -11,7 +11,16 @@ import { invert } from "../model/invert";
 import { asLeft, leftBoth, leftOn, settable, stillMine, type Kept, type Left } from "../model/still-mine";
 import type { Applied, BoardQueue } from "./queue";
 
+/** What goes along with a step beside the board's own changes: the note made for a new card. */
+export interface Beside {
+  /** The step was taken back. */
+  undone(): Promise<void>;
+  /** It is about to be done again; false when it cannot be. */
+  redone(): Promise<boolean>;
+}
+
 interface Entry {
+  beside?: Beside;
   changes: BoardChange[];
   /** What the batch left of the things its undo touches. */
   left: Left;
@@ -27,6 +36,8 @@ export interface CommitOptions {
   group?: string;
   /** Joins only within this many milliseconds of the previous batch. */
   within?: number;
+  /** What is taken back and done again with it. */
+  beside?: Beside;
   /** False for a batch that is not the person's edit (a page-map sync): it is saved but leaves the stacks alone. */
   record?: boolean;
 }
@@ -37,6 +48,8 @@ export interface Stepped {
   did: boolean;
   /** What it left alone, because somebody changed it since. */
   kept: Kept[];
+  /** Notes were made or put away with it. */
+  notes?: boolean;
 }
 
 const MAX = 200;
@@ -60,6 +73,16 @@ export class BoardHistory {
     return this.stacks.redo.length > 0;
   }
 
+  /** Names the step Ctrl+Z would take back now, to tell whether it is still that one. */
+  get last(): number {
+    return this.stacks.undo.at(-1)?.n ?? 0;
+  }
+
+  /** Whether what an undo would take back is this group. */
+  isLast(group: string): boolean {
+    return this.stacks.undo.at(-1)?.group === group;
+  }
+
   /** Sends a gesture's changes; resolves with what the core made. */
   async commit(changes: BoardChange[], options: CommitOptions = {}): Promise<Applied> {
     const applied = await this.queue.send(changes);
@@ -75,6 +98,24 @@ export class BoardHistory {
 
   redo(): Promise<Stepped> {
     return this.step("redo", "undo");
+  }
+
+  /** Takes the last step back for good, when it is still `group`'s: nothing is left to do again. */
+  async takeBack(group: string): Promise<boolean> {
+    await this.queue.idle();
+    const entry = this.stacks.undo.at(-1);
+    if (entry?.group !== group) return false;
+    this.stacks.undo.pop();
+    this.changed();
+    const settle = (now: BoardDoc) => stillMine(now, entry.changes, entry.left).changes;
+    try {
+      await this.queue.send(settle(this.queue.doc), settle);
+    } catch (err) {
+      this.putBack("undo", entry);
+      throw err;
+    }
+    await entry.beside?.undone();
+    return true;
   }
 
   /** Forgets both stacks, after the board was read again from disk. */
@@ -100,9 +141,11 @@ export class BoardHistory {
       return mine.changes;
     };
     try {
+      if (from === "redo" && entry.beside && !(await entry.beside.redone())) return NOTHING;
       const applied = await this.queue.send(settle(this.queue.doc), settle);
-      this.push(this.stacks[to], applied, {});
-      return { did: applied.changes.length > 0, kept };
+      this.push(this.stacks[to], applied, { beside: entry.beside });
+      if (from === "undo") await entry.beside?.undone();
+      return { did: applied.changes.length > 0, kept, ...(applied.turned ? { notes: true } : {}) };
     } catch (err) {
       // It did not happen, so it is there to try again, unless it can never work: then it would only bar the steps before it.
       if (entry.changes.every((change) => settable(change, entry.left))) this.putBack(from, entry);
@@ -118,8 +161,8 @@ export class BoardHistory {
     this.changed();
   }
 
-  private push(stack: Entry[], applied: Applied, { group, within }: CommitOptions): void {
-    const changes = invert(applied.before, applied.changes, applied.made, applied.taken);
+  private push(stack: Entry[], applied: Applied, { group, within, beside }: CommitOptions): void {
+    const changes = invert(applied.before, applied.changes, applied.made, applied.taken, applied.turned);
     if (changes.length === 0) return this.changed();
     const left = leftOn(applied.after, changes);
     const top = stack[stack.length - 1];
@@ -134,9 +177,9 @@ export class BoardHistory {
       // A thing nudged along goes back to where it was first: the stops on the way are left out.
       const placed = new Set(top.changes.map((change) => (change.kind === "place" ? change.id : null)));
       const needed = changes.filter((change) => change.kind !== "place" || change.width !== undefined || !placed.has(change.id));
-      stack[stack.length - 1] = { changes: [...needed, ...top.changes], left: leftBoth(top.left, left), group, at, n: top.n };
+      stack[stack.length - 1] = { changes: [...needed, ...top.changes], left: leftBoth(top.left, left), beside: top.beside ?? beside, group, at, n: top.n };
     } else {
-      stack.push({ changes, left, group, at, n: ++this.pushed });
+      stack.push({ changes, left, beside, group, at, n: ++this.pushed });
       if (stack.length > MAX) stack.shift();
     }
     this.changed();

@@ -7,6 +7,7 @@ import type { ImportKind, ImportSummary, Imported } from "../../lib/vault/types"
 import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { useWorkspace } from "../workspace/store";
 import { counts, tallies, total } from "./run";
 
@@ -143,7 +144,7 @@ export function ResultCard({ done, undoing, onUndo, onAgain }: ResultProps) {
         )}
         {commit && (
           <Button size="lg" tone="quiet" disabled={undoing} onClick={onUndo}>
-            {undoing ? "Undoing…" : "Undo the import"}
+            <Words room="Undo the import">{undoing ? "Undoing…" : "Undo the import"}</Words>
           </Button>
         )}
         <Button size="lg" tone="quiet" onClick={onAgain}>

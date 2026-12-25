@@ -12,6 +12,9 @@ import type { ViewProps } from "./views/types";
 /** The timeline loads when a database first shows one. */
 const TimelineView = lazy(() => import("./views/TimelineView").then((m) => ({ default: m.TimelineView })));
 
+/** So does the chart. */
+const ChartView = lazy(() => import("./views/ChartView").then((m) => ({ default: m.ChartView })));
+
 export function ViewBody(props: ViewProps) {
   switch (props.view.type) {
     case "kanban":
@@ -26,6 +29,12 @@ export function ViewBody(props: ViewProps) {
       return (
         <Suspense fallback={<p className="kasten-tag-empty">Loading the timeline…</p>}>
           <TimelineView {...props} />
+        </Suspense>
+      );
+    case "chart":
+      return (
+        <Suspense fallback={<div className="kasten-chart-room" aria-busy="true" />}>
+          <ChartView {...props} />
         </Suspense>
       );
     default:

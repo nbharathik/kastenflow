@@ -49,7 +49,7 @@ export interface NoteParts {
   answers: readonly { question: string; text: string }[];
   summary: string | null;
   /** The project a project's review is of. */
-  project?: { folder: string; title: string };
+  project?: { folder: string; title: string; /** How it moved, a few words each. */ moves?: readonly string[] };
 }
 
 /** The review as Markdown: the period, the summary, the answers, what happened, what is next, and the open ends last. Sections with nothing in them are left out. */
@@ -64,7 +64,9 @@ export function reviewMarkdown({ period, groups, answers, summary, project }: No
   };
   const lines = { link, single: period.from === period.to };
   const head = project ? `Review of ${link(`projects/${project.folder}/_project.md`, project.title)} for` : `${KIND_WORD[period.kind === "weekly" ? "weekly" : "daily"]} review for`;
+  const moves = project?.moves ?? [];
   const parts: string[] = [`${head} ${periodWords(period)}.`];
+  if (moves.length > 0) parts.push(`${moves.join(", ")}.`);
   if (summary?.trim()) parts.push(`## Summary\n\n${summary.trim()}`);
   for (const { question, text } of answers) if (text.trim()) parts.push(`## ${question}\n\n${text.trim()}`);
   for (const group of groups) {

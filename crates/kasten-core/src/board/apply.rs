@@ -128,6 +128,10 @@ impl Canvas {
                 color: color.clone(),
             },
             C::Fit { ids } => C::Fit { ids: many(ids)? },
+            C::Stack { ids, to } => C::Stack {
+                ids: many(ids)?,
+                to: to.clone(),
+            },
             C::Lock { ids, locked } => C::Lock {
                 ids: many(ids)?,
                 locked: *locked,

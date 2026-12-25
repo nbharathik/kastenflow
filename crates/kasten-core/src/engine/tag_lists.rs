@@ -97,6 +97,25 @@ fn only_new(view: &Value, stored: &[Value]) -> Value {
     out
 }
 
+/// `only_new` for a chart, whose measure and value go together: a value that
+/// stands serves a new measure, and a measure left without one is looked at.
+fn new_in_chart(view: &Value, stored: &[Value]) -> Value {
+    let mut out = only_new(view, stored);
+    let set = |v: &Value, key: &str| v.get(key).is_some_and(|x| !x.is_null());
+    let measure = view.get("measure").cloned().unwrap_or(Value::Null);
+    let known = measure
+        .as_str()
+        .is_some_and(|m| crate::tags::chart::MEASURES.contains(&m.trim()));
+    if let Some(map) = out.as_object_mut().filter(|_| known) {
+        if !set(view, "value") {
+            map.insert("measure".to_owned(), measure);
+        } else if !map.contains_key("value") {
+            map.remove("measure");
+        }
+    }
+    out
+}
+
 /// `views` with those of `old` a tag database does not show, each where it
 /// was in the list.
 fn with_unshown(views: &[Value], old: &[Value]) -> Vec<Value> {
@@ -139,21 +158,19 @@ pub(super) fn check_properties(tag: &str, properties: &[Value]) -> Result<()> {
 }
 
 impl Kasten {
-    /// Timeline views read the tag's date and choice properties, and table
-    /// views group and calculate by them; they are checked against the tag's
+    /// Timeline views read the tag's date and choice properties, and table and
+    /// chart views group and calculate by them; they are checked against the tag's
     /// schema as it is saved.
     fn check_timelines(&self, tag: &str, views: &[Value]) -> Result<()> {
-        let timelines = || {
+        let of_kind = |kind: &'static str| {
             views
                 .iter()
-                .filter(|v| v.get("type").and_then(Value::as_str) == Some("timeline"))
+                .filter(move |v| v.get("type").and_then(Value::as_str) == Some(kind))
         };
-        let tables = || {
-            views
-                .iter()
-                .filter(|v| v.get("type").and_then(Value::as_str) == Some("table"))
-        };
-        if timelines().next().is_none() && tables().next().is_none() {
+        if ["timeline", "table", "chart"]
+            .iter()
+            .all(|kind| of_kind(kind).next().is_none())
+        {
             return Ok(());
         }
         let schemas = self.tag_schemas()?;
@@ -165,7 +182,7 @@ impl Kasten {
         // is checked, so a stale setting never blocks saving another.
         let stored: &[Value] = known.map_or(&[], |s| s.views.as_slice());
         let kind_of = |key: &str| props.iter().find(|p| p.key == key).map(|p| p.kind.as_str());
-        for view in timelines() {
+        for view in of_kind("timeline") {
             let start = view.get("start");
             let stands = stored.iter().any(|v| v.get("start") == start);
             let stood = start.and_then(Value::as_str).filter(|_| stands);
@@ -178,8 +195,12 @@ impl Kasten {
             crate::tags::timeline::check_view(&only_new(view, stored), &kind_of)
                 .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
         }
-        for view in tables() {
+        for view in of_kind("table") {
             crate::tags::table_options::check_view(&only_new(view, stored), &kind_of)
+                .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
+        }
+        for view in of_kind("chart").filter(|v| !stored.contains(v)) {
+            crate::tags::chart::check_view(&new_in_chart(view, stored), &kind_of)
                 .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
         }
         Ok(())

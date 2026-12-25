@@ -74,6 +74,19 @@ describe("a double click on a table cell", () => {
     expect(cells[8]?.textContent).toBe("tail");
   });
 
+  it("makes the row taller as soon as the words need another line, and the box of the table with it", async () => {
+    const { session, id, type, openCell } = await open();
+    const table = () => session.slide.elements.find((e) => e.id === id)!;
+    const before = table().h!;
+    openCell(1, 1);
+    const long = "A long sentence that needs a good many lines in a column as narrow as this one, more than the whole table has";
+    type(long);
+    expect(table().h!).toBeGreaterThan(before);
+    act(() => session.stopEditing());
+    act(() => session.undo());
+    expect(table().h).toBe(before);
+  });
+
   it("puts what is typed in that cell when the edit ends, as one step of undo", async () => {
     const { session, words, type, openCell } = await open();
     openCell(1, 2);

@@ -13,7 +13,7 @@ import { Segmented } from "../../ui/Segmented";
 import { Dropdown } from "../library/Dropdown";
 import { Popup } from "../pages/page/Popup";
 import { OPENS, OPENS_LABEL } from "../workspace/opens";
-import { findNodes, hasFilters, kindCounts, kindLabel, SHOW_ALL, type GraphFilters, type Model } from "./graph-model";
+import { findNodes, hasFilters, kindCounts, nodeName, oneOf, SHOW_ALL, type GraphFilters, type Model } from "./graph-model";
 import type { GraphOpens, ScopeChoice } from "./graph-prefs";
 
 const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
@@ -43,7 +43,7 @@ export function ScopeBar({ choice, onChoice, depth, onDepth, project, projects, 
         choices={[
           { value: "vault", label: "Whole vault" },
           { value: "project", label: "A project" },
-          { value: "page", label: "Around a page" },
+          { value: "page", label: "A page" },
         ]}
         onChange={onChoice}
       />
@@ -51,13 +51,13 @@ export function ScopeBar({ choice, onChoice, depth, onDepth, project, projects, 
         <Dropdown label="Project" value={project ?? ""} options={projects.map((p) => ({ value: p.folder, label: p.title }))} onChange={onProject} display={projects.find((p) => p.folder === project)?.title ?? "Choose a project"} active={project === null} />
       )}
       {choice === "page" && (
-        <Segmented
-          label="Links away"
-          value={String(depth) as "1" | "2" | "3"}
-          choices={[
-            { value: "1", label: "1 link" },
-            { value: "2", label: "2 links" },
-            { value: "3", label: "3 links" },
+        <Dropdown
+          label="How far around it"
+          value={String(depth)}
+          options={[
+            { value: "1", label: "1 link away" },
+            { value: "2", label: "2 links away" },
+            { value: "3", label: "3 links away" },
           ]}
           onChange={(v) => onDepth(Number(v) as 1 | 2 | 3)}
         />
@@ -73,7 +73,7 @@ interface SearchProps {
   onPick(index: number): void;
 }
 
-/** A box that finds nodes by title as you type; Enter brings the first (or the one chosen with the arrows) to the middle. */
+/** A box that finds pages by title as you type; Enter brings the first (or the one chosen with the arrows) to the middle and gives the graph the keys, so that a second Enter opens it. */
 export function SearchBox({ model, onPick }: SearchProps) {
   const id = useId();
   const [text, setText] = useState("");
@@ -96,8 +96,8 @@ export function SearchBox({ model, onPick }: SearchProps) {
     event.stopPropagation();
   };
   return (
-    <div className="relative">
-      <label className={`${control} ${idle} flex w-56 items-center gap-2 px-2.5 focus-within:border-accent`}>
+    <div className="kasten-graph-find">
+      <label className={`${control} ${idle} flex w-full items-center gap-2 px-2.5 focus-within:border-accent`}>
         <Icon name="search" className="size-3.5 shrink-0 text-muted" />
         <input
           ref={input}
@@ -106,8 +106,8 @@ export function SearchBox({ model, onPick }: SearchProps) {
           aria-expanded={found.length > 0}
           aria-controls={`${id}-list`}
           aria-activedescendant={found.length > 0 ? `${id}-${current}` : undefined}
-          aria-label="Find a node in the graph"
-          placeholder="Find and focus…"
+          aria-label="Find in the graph"
+          placeholder="Find…"
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -132,8 +132,8 @@ export function SearchBox({ model, onPick }: SearchProps) {
               }}
               className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-13 ${i === current ? "bg-hover" : ""}`}
             >
-              <span className="min-w-0 flex-1 truncate">{model.nodes[index]!.title}</span>
-              <span className="shrink-0 text-12 text-muted">{kindLabel(model.nodes[index]!.kind)}</span>
+              <span className="min-w-0 flex-1 truncate">{nodeName(model.nodes[index]!)}</span>
+              <span className="shrink-0 text-12 text-muted">{oneOf(model.nodes[index]!.kind)}</span>
             </li>
           ))}
         </ul>
@@ -230,7 +230,7 @@ function Inside({ children }: { children: ReactNode }) {
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange(checked: boolean): void }) {
   return (
     <label className="flex cursor-pointer items-center gap-2">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-4 shrink-0 accent-[var(--color-accent)]" />
       <span>{label}</span>
     </label>
   );

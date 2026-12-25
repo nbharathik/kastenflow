@@ -70,7 +70,19 @@ view; press **M** in the show for your notes.
 
 - **A show starts at once.** If a picture is missing, or a page that a slide links to
   is gone, a line at the top of the presenter view says so, where the audience does
-  not see it. To look before the talk, choose **Tools → Check before presenting…**.
+  not see it.
+- **Before the talk:** **Tools → Check before presenting…** opens the panel **Before
+  you present**. It lists what the audience would notice: text too small for the back
+  row, words that do not fit, missing pictures and descriptions, broken links, empty
+  boxes and more. It keeps up while you work, and leaves out hidden slides. Open a
+  line to see its slides. **Show** goes there, **Fix** puts right what is safe to
+  change (Undo takes it back), and **Leave it** stops listing it for this deck on
+  this computer. The panel also says about how long the talk takes, from your last
+  rehearsal or as a guess. Web addresses are tried only when you press **Look**.
+- **See it as others will:** **View → See it as…** shows the slide in greyscale, with
+  green-blind or red-blind eyes, on a pale projector or from the back row. It changes
+  only what you see while you edit, never the deck, the show or an export. The chip
+  above the slide turns it off.
 - **On a call:** **In a window, for a call** keeps the show in the KastenFlow window,
   so that you can share that one window. Your notes are in the presenter view beside
   it, which the others do not see.
@@ -243,6 +255,12 @@ slide and step. Talk the deck through; nothing moves on by itself. **Pause**, **
 and against your last run. A run you keep is the plan for the time in the next talk, and
 the foot of the slide list in the editor says how long the talk is ("About 9 minutes").
 Press that to see the runs. They stay on this computer.
+
+**Hear your notes:** press the speaker at the right end of **Speaker notes** in the editor, and a
+voice of your computer reads the notes of this slide, then goes on with the next slide that has
+some. The bar at the foot of the window pauses, steps by sentence and changes the speed; Esc stops.
+The speaker shows only where the computer has a voice of its own.
+See [Read aloud](pages.md#read-aloud).
 
 ## A talk with your voice
 

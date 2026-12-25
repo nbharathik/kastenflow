@@ -246,7 +246,7 @@ export function pasteNotice(plan: PastePlan): string {
   if (plan.invalid.length > 0) {
     const n = plan.invalid.length;
     const named = plan.invalid.slice(0, 3).map((u) => `“${u.value}” in ${u.column}`);
-    more.push(`${plural(n, "value")} did not fit and ${n === 1 ? "was" : "were"} left empty: ${named.join(", ")}${n > 3 ? ` and ${n - 3} more` : ""}`);
+    more.push(`${plural(n, "value")} did not fit and ${n === 1 ? "was" : "were"} left out: ${named.join(", ")}${n > 3 ? ` and ${n - 3} more` : ""}`);
   }
   if (plan.skippedColumns.length > 0) more.push(`Skipped ${list(plan.skippedColumns)}: they are calculated, linked or read-only`);
   if (plan.leftOutColumns > 0) more.push(`${plural(plan.leftOutColumns, "column")} past the table's last ${plan.leftOutColumns === 1 ? "was" : "were"} left out`);

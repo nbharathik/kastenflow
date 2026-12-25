@@ -14,10 +14,11 @@
 
 import "./rows.css";
 
-import { createContext, useContext, useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { useFlip } from "../lib/flip";
-import { useListState, type ListKeys } from "./useListKeys";
+import { useFoldGlide } from "../lib/fold-glide";
+import { useListState, type ListGroup, type ListKeys } from "./useListKeys";
 
 /** What the list is to screen readers. */
 export type ListRole = "grid" | "listbox" | "tree";
@@ -45,10 +46,12 @@ export interface RowListProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   still?: boolean;
   /** Keeps room under the last row while a PickBar floats over the list. */
   room?: boolean;
+  /** The current row is washed grey instead of ringed, and stays so: for a list whose chosen row is shown in full beside it. */
+  wash?: boolean;
   children: ReactNode;
 }
 
-export function RowList({ label, keys, as = "grid", size = "list", still = false, room = false, className = "", children, ...rest }: RowListProps) {
+export function RowList({ label, keys, as = "grid", size = "list", still = false, room = false, wash = false, className = "", children, ...rest }: RowListProps) {
   const box = useRef<HTMLDivElement>(null);
   const current = useListState(keys, (s) => s.current);
   const picking = useListState(keys, (s) => s.picked.size > 0);
@@ -58,6 +61,10 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
   const context = useRef<ListContext>({ keys, as });
   if (context.current.keys !== keys || context.current.as !== as) context.current = { keys, as };
   useFlip(box, keys.options.rows, still);
+  // What stands under the list slides along when a group folds.
+  const { rows } = keys.options;
+  const folds = useMemo(() => (typeof rows[0] === "string" ? "" : (rows as readonly ListGroup[]).map((group) => (group.folded ? "-" : "+")).join("")), [rows]);
+  useFoldGlide(box, true, { stage: folds, head: "box", flips: true, only: "slide" });
   // After every drawing: a row's button that had the focus may have gone with its row.
   useLayoutEffect(() => {
     keys.keepFocus();
@@ -101,6 +108,7 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
         data-list-keys=""
         data-picking={picking || undefined}
         data-room={room || undefined}
+        data-wash={wash || undefined}
         className={`ui-list is-${size} ${className}`}
         onFocus={(event) => {
           rest.onFocus?.(event);

@@ -7,7 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useFocusOnOpen } from "./page-focus";
 
 let frames: FrameRequestCallback[] = [];
-const frame = () => act(async () => frames.splice(0).forEach((run) => run(0)));
+/** A frame, with the moment after it was drawn. */
+const frame = () =>
+  act(async () => {
+    frames.splice(0).forEach((run) => run(0));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
 
 /** A pane: the place it is at, and the page that is drawn in it by now. */
 function Pane({ place, shown }: { place: string; shown: string | null }) {
@@ -58,6 +63,14 @@ it("goes on to the page a link led to, though the link had the focus", async () 
   container.querySelector("a")!.focus();
   rerender(<Pane place="b" shown="a" />);
   await frame();
+  rerender(<Pane place="b" shown="b" />);
+  await frame();
+  expect(at()).toBe("b");
+});
+
+it("takes a page that is there at once for the new one", async () => {
+  const { rerender, container } = render(<Pane place="a" shown="a" />);
+  container.querySelector("a")!.focus();
   rerender(<Pane place="b" shown="b" />);
   await frame();
   expect(at()).toBe("b");

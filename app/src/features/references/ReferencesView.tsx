@@ -4,7 +4,7 @@
 // a managed copy is made. A page cites one as [@key]; the table says where each
 // is cited, what it lacks and what the bibliography repeats.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/States";
@@ -40,7 +40,7 @@ export function ReferencesView() {
   const [filter, setFilter] = usePlaceState<RowFilter>("filter", "all");
   const [order, setOrder] = usePlaceState<Order>("order", { by: "key", direction: "asc" });
   const [selectedId, setSelectedId] = usePlaceState<string | null>("picked", null);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [ticked, setTicked] = usePlaceState<ReadonlySet<string>>("ticked", new Set());
   const [limit, setLimit] = usePlaceState("limit", PAGE);
   const wanted = useReferenceRequests((s) => s.key);
 
@@ -100,7 +100,7 @@ export function ReferencesView() {
         ...(bib && rows.length === 0 ? [] : [{ id: "add", label: "Add a paper…", icon: "plus" as const, text: true, onSelect: add }]),
       ]}
     >
-      <div className="flex min-h-0 flex-1">
+      <div className="@container relative flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
         {error && (
           <p role="alert" className="mx-6 mt-3 text-13 text-danger">
@@ -113,7 +113,8 @@ export function ReferencesView() {
           </p>
         ))}
 
-        {bib && rows.length > 0 && (
+        {/* There while the bibliography is read, so the table does not come in above it and then move down. */}
+        {(bib ? rows.length > 0 : !error) && (
           <div className="flex flex-wrap items-center gap-3 px-6 py-3">
             <div className="relative min-w-48 max-w-sm flex-1">
               <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -127,7 +128,7 @@ export function ReferencesView() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
+        <div className="@container min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
           {bib && rows.length === 0 ? (
             <Empty />
           ) : bib && shown.length === 0 ? (

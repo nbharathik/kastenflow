@@ -17,17 +17,19 @@ import { usePrefs } from "../workspace/prefs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { noteAt, projects } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import { Legend, NodeCard } from "./GraphParts";
 import type { Handlers } from "./controller";
-import { howToOpen, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
-import { modelOf, scopeKey, type Model } from "./graph-model";
+import { howToOpen, linkNodes, makeLinkedPage, makePage, openNode, projectForGhost } from "./graph-actions";
+import { modelOf, nodeName, oneOf, scopeKey, type Model } from "./graph-model";
 import { useGraphPrefs, type ScopeChoice } from "./graph-prefs";
 import { useFullScreen } from "./use-full-screen";
 import { useLayout } from "./use-layout";
 import { useVaultGraph } from "./use-graph";
 import { isPagePath } from "../../lib/vault/note-name";
+import { Said } from "../../ui/Said";
 
 export interface GraphViewProps {
   /** A page to show the graph around, or a project page to show its project. */
@@ -48,10 +50,10 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pageLinksOpen = usePrefs((s) => s.pageLinksOpen);
   const [prefs, patch] = useGraphPrefs();
 
-  const [choice, setChoice] = useState<ScopeChoice>(() => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
-  const [anchor, setAnchor] = useState<string | null>(() => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
-  const [pickedProject, setPickedProject] = useState<string | null>(() => (path && isProjectPage(path) ? projectFolder(path) : null));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [choice, setChoice] = usePlaceState<ScopeChoice>("graph scope", () => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
+  const [anchor, setAnchor] = usePlaceState<string | null>("graph around", () => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
+  const [pickedProject, setPickedProject] = usePlaceState<string | null>("graph project", () => (path && isProjectPage(path) ? projectFolder(path) : null));
+  const [selectedId, setSelectedId] = usePlaceState<string | null>("graph picked", null);
   const [round, setRound] = useState(0);
 
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
@@ -125,6 +127,11 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
       reload();
       useWorkspace.getState().openPath(made.meta.path, opens(plainClick));
     },
+    linkOnto: async (from, to) => {
+      const [source, target] = [model.nodes[from], model.nodes[to]];
+      if (!source || !target) return;
+      if (await linkNodes(source, target, model.edges.some((e) => e.from === from && e.to === to), reload)) reload();
+    },
   };
 
   const around = (path: string) => {
@@ -135,6 +142,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pick = (index: number) => {
     setSelectedId(model.nodes[index]?.id ?? null);
     canvas.current?.focusNode(index);
+    canvas.current?.focus();
   };
 
   const full = useFullScreen();
@@ -166,18 +174,21 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         {graph && <FilterMenu graph={graph} filters={prefs.filters} onFilters={(filters) => patch({ filters })} tags={tags} />}
         <LookControls colourBy={prefs.colourBy} onColourBy={(colourBy) => patch({ colourBy })} opens={prefs.opens} onOpens={(next) => patch({ opens: next })} />
         <span className="flex-1" />
+        <span className="kasten-graph-acts">
         <IconButton icon="page-plus" label="New page" onClick={() => useWorkspace.getState().newPage({ project: home }, "right")} />
         <IconButton icon="refresh" label="Lay the graph out again" onClick={() => setRound((n) => n + 1)} />
         <IconButton icon="zoom-in" label="Zoom in" onClick={() => canvas.current?.zoomBy(1.4)} />
         <IconButton icon="zoom-out" label="Zoom out" onClick={() => canvas.current?.zoomBy(1 / 1.4)} />
         <IconButton icon="fit" label="Fit the graph in the window" onClick={() => canvas.current?.fit()} />
         {!embedded && <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full screen" : "Full screen"} active={full.on} onClick={full.toggle} />}
+        </span>
       </div>
 
       <div className="kasten-graph-stage">
         <GraphCanvas
           ref={canvas}
           key={key}
+          scope={key}
           model={model}
           places={layout.places}
           handlers={handlers}
@@ -196,21 +207,21 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
             node={node}
             projectTitle={node.project ? titles.get(node.project) : undefined}
             onOpen={() => void openNode(node, opens(plainClick), projectForGhost(node.kind === "ghost" ? model.neighbours[selected]!.map((n) => model.nodes[n]) : [], home))}
-            onAround={!fixed && node.path ? () => around(node.path!) : undefined}
+            onAround={!fixed && node.path && !(choice === "page" && node.path === anchor) ? () => around(node.path!) : undefined}
             onClose={() => setSelectedId(null)}
           />
         )}
         <div className="kasten-graph-foot">
-          <p className="text-12 text-muted" aria-live="polite">
+          <Said as="p" about="graph" className="text-12 text-muted">
             {counts.things.toLocaleString()} {counts.things === 1 ? "thing" : "things"}, {counts.links.toLocaleString()} {counts.links === 1 ? "link" : "links"}
             {counts.ghosts > 0 ? `, ${counts.ghosts.toLocaleString()} missing` : ""}
             {graph && !layout.settled ? ", laying out…" : ""}
-          </p>
+          </Said>
           <Legend model={model} by={prefs.colourBy} titles={titles} />
         </div>
-        <p className="sr-only" aria-live="polite">
-          {node ? `Selected ${node.title}, ${node.kind}, ${node.links} links` : ""}
-        </p>
+        <Said as="p" about="graph-more" className="sr-only">
+          {node ? `Selected ${nodeName(node)}, ${oneOf(node.kind).toLowerCase()}, ${node.links} ${node.links === 1 ? "link" : "links"}` : ""}
+        </Said>
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ export async function putBlocks(session: EditorSession, { page, markdown }: Page
   if (shown !== null) {
     const name = shown.split("#")[0]?.trim().toLowerCase() ?? "";
     // A page shown inside the page is shown on the slide too.
-    const found = (await session.host.listPages?.())?.find((one) => one.title.toLowerCase() === name || one.path.toLowerCase().replace(/\.md$/, "") === name.replace(/\.md$/, ""));
+    const found = (await session.host.listPages?.())?.find((one) => one.title.toLowerCase() === name || one.path.toLowerCase().replace(/\.(?:md|markdown)$/, "") === name.replace(/\.(?:md|markdown)$/, ""));
     if (found) {
       const id = await insertPage(session, { mode: "embed", page: found }).catch(() => undefined);
       // A page that cannot be read is a link to it, below.

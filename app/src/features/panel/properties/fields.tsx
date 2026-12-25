@@ -109,8 +109,9 @@ export function InlineInput({ value, label, onCommit, type = "text", placeholder
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          // The focus stays: Tab goes on from here.
-          commit();
+          // The focus stays: Tab goes on from here. Nothing to save, Enter selects the value to write over it.
+          if (draft === value) e.currentTarget.select();
+          else commit();
         } else if (e.key === "Escape") {
           cancelled.current = true;
           setDraft(value);
@@ -146,7 +147,7 @@ function SelectField({ value, options, label, onSave }: { value: unknown; option
 function UrlField({ value, label, onSave }: { value: string; label: string; onSave(value: unknown): void }) {
   return (
     <span className="kasten-url">
-      <InlineInput type="url" value={value} label={label} placeholder="https://" onCommit={(text) => onSave(linkFrom(text))} />
+      <InlineInput type="url" value={value} label={label} onCommit={(text) => onSave(linkFrom(text))} />
       {openableUrl(value) && (
         <a className="kasten-url-open" href={value.trim()} target="_blank" rel="noopener noreferrer" aria-label={`Open ${value}`} title={`Open ${value}`}>
           <OpenIcon />

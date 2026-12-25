@@ -66,6 +66,18 @@ const LIST_LETTERS: KeyLine[] = [
   ["/", "Filter"],
   ["S D M T", "Set the status, the date, the place or a tag"],
 ];
+/** What becomes of an item of the Inbox, one key each (features/inbox). */
+const INBOX: KeyLine[] = [
+  ["1 2 3", "File it in one of the places suggested"],
+  ["M", "Somewhere else"],
+  ["A", "Make it a task"],
+  ["T", "Add a tag"],
+  ["B", "Put it on a whiteboard"],
+  ["P", "Keep it as a page"],
+  ["Y", "Write it into today's journal"],
+  ["D", "Have it come back on a day"],
+  ["U", "Undo"],
+];
 
 const NAMES: Record<Spot, string> = {
   anywhere: "Anywhere",
@@ -82,7 +94,7 @@ export function spotOf(place: Place): Spot | null {
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "search"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "automations", "search"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -114,11 +126,16 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, he
   const sections: Record<Spot, SheetSection[]> = {
     anywhere: commands,
     text: EDITOR_SHORTCUTS.filter((s) => s.title !== "Chat").map(table),
-    list: [{ title: "Move and pick", rows: lines(LISTS) }, ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }] : [])],
+    list: [
+      { title: "Move and pick", rows: lines(LISTS) },
+      ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }, { title: "In the Inbox", rows: lines(INBOX) }] : []),
+    ],
     board: BOARD_KEYS.map(table),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
   };
+  // The Inbox's own keys come first there.
+  if (place.view === "inbox") sections.list.reverse();
   const front = here ?? spotOf(place);
   const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat"];
   return order

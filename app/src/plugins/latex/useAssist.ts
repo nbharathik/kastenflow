@@ -15,6 +15,7 @@ import { citesFromEntries, mergeCites } from "./completion/cites";
 import { AssistIndex } from "./completion/data";
 import type { EditorHandle } from "./editor/Editor";
 import type { PreviewHandle } from "./PreviewPane";
+import type { Pane } from "./room";
 import type { Session } from "./session";
 import { syncForward, syncInverse } from "./sync";
 
@@ -42,9 +43,11 @@ interface Inputs {
   open: string | null;
   side: RefObject<HTMLElement | null>;
   source: RefObject<HTMLElement | null>;
+  /** Brings the text or the PDF forward where the two take turns. */
+  reveal(pane: Pane): void;
 }
 
-export function useAssist({ session, index, backend, editor, preview, open, side, source }: Inputs) {
+export function useAssist({ session, index, backend, editor, preview, open, side, source, reveal }: Inputs) {
   const say = useWorkspace.getState().toast;
   const folder = session.doc.folder;
   // A file just opened is scanned at once; typing is told through `edited`.
@@ -52,9 +55,12 @@ export function useAssist({ session, index, backend, editor, preview, open, side
     if (open) index.setText(open, session.textOf(open), true);
   }, [index, session, open]);
 
+  const show = useRef(reveal);
+  show.current = reveal;
   const jump = useRef<{ path: string; line: number } | null>(null);
   const goTo = useCallback(
     (path: string, line: number) => {
+      show.current("text");
       if (session.snapshot().open === path) editor.current?.goToLine(line);
       else {
         jump.current = { path, line };
@@ -74,7 +80,10 @@ export function useAssist({ session, index, backend, editor, preview, open, side
 
   const toPdf = useCallback(
     (path: string | null, line: number) =>
-      syncForward({ where: (p, l) => session.whereInPdf(p, l), show: async (hit) => preview.current?.showHit(hit), say }, path, line),
+      syncForward({ where: (p, l) => session.whereInPdf(p, l), show: async (hit) => {
+            show.current("pdf");
+            await preview.current?.showHit(hit);
+          }, say }, path, line),
     [session, preview, say],
   );
   const fromPdf = useCallback(
@@ -89,6 +98,7 @@ export function useAssist({ session, index, backend, editor, preview, open, side
       folder,
       main: session.doc.main,
       currentFile: () => session.snapshot().open,
+      cited: (keys, shown) => void session.cited(keys, shown),
       syncToPdf: (path, line) => void toPdf(path, line),
     });
     return release;
@@ -111,6 +121,9 @@ export function useAssist({ session, index, backend, editor, preview, open, side
     fromPdf,
     addSection,
     focusOutline: () => focusIn(side, ".latex-outline button"),
-    focusProblems: () => focusIn(source, ".latex-problems button"),
+    focusProblems: () => {
+      reveal("text");
+      focusIn(source, ".latex-problems button");
+    },
   };
 }

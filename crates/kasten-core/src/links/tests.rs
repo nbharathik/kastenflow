@@ -28,6 +28,7 @@ fn note(path: &str, title: &str) -> NoteMeta {
         words: 0,
         props: serde_json::Value::Null,
         locked: false,
+        opens: None,
         children_order: Vec::new(),
     }
 }

@@ -5,7 +5,7 @@
 
 import type { TagViewKind } from "./types";
 
-export const VIEW_KINDS: readonly TagViewKind[] = ["table", "kanban", "list", "gallery", "calendar", "timeline"];
+export const VIEW_KINDS: readonly TagViewKind[] = ["table", "kanban", "list", "gallery", "calendar", "timeline", "chart"];
 
 /** Whether a view can be shown: it has a name and a kind known here. */
 export function isShown(raw: unknown): raw is Record<string, unknown> & { type: TagViewKind } {

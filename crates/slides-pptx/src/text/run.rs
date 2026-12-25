@@ -238,6 +238,21 @@ fn breaks(text: &str) -> Vec<&str> {
     parts
 }
 
+/// The words of a run that is not written as a field.
+pub fn shown(cx: &Cx, run: &Run) -> String {
+    match run.field.as_deref() {
+        Some(crate::numbers::FIELD) if !cx.master => cx.number.to_string(),
+        // The step label is the words of the page being written; without steps it keeps its own.
+        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
+        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
+        Some(slides_core::DATE_FIELD) => cx
+            .shared
+            .today
+            .map_or_else(|| run.t.clone(), |day| super::datefield::shown(&run.t, day)),
+        _ => run.t.clone(),
+    }
+}
+
 /// Writes one run: `a:r` for its text, `a:br` where it breaks a line, `a:fld`
 /// for a field. Returns the look of its words, for the paragraph mark.
 pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -> Props {
@@ -257,7 +272,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     } else {
         mark.clone()
     };
-    let numbered = run.field.as_deref() == Some("slideNumber");
+    let numbered = run.field.as_deref() == Some(crate::numbers::FIELD);
     let plain = numbered && !cx.master && cx.shared.plain_numbers;
     if numbered && !plain {
         let shown = if cx.master {
@@ -273,23 +288,21 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
         x.close();
         return mark;
     }
-    // Today's date is a field PowerPoint fills in with the day the file is opened.
-    if run.field.as_deref() == Some(slides_core::DATE_FIELD) {
+    // Today's date is a field PowerPoint fills in with the day the file is opened. A format it has no field for is words.
+    let today = cx.shared.today;
+    if run.field.as_deref() == Some(slides_core::DATE_FIELD)
+        && (today.is_none() || super::datefield::has_field(&run.t))
+    {
+        let words = today.map_or_else(|| run.t.clone(), |day| super::datefield::shown(&run.t, day));
         x.open("a:fld")
             .attr("id", &cx.field_id())
             .attr("type", super::datefield::field_type(&run.t));
         mark.write(x, "a:rPr", None);
-        x.text_element("a:t", &run.t);
+        x.text_element("a:t", &words);
         x.close();
         return mark;
     }
-    // The step label is the words of the page being written; without steps it keeps its own.
-    let shown = match run.field.as_deref() {
-        Some("slideNumber") if plain => cx.number.to_string(),
-        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
-        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
-        _ => run.t.clone(),
-    };
+    let shown = shown(cx, run);
     for (n, part) in breaks(&shown).into_iter().enumerate() {
         if n > 0 {
             x.open("a:br");

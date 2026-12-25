@@ -14,6 +14,8 @@ export interface SubPageFind {
    * back. Refused with the core's "changed since the preview" when a page
    * differs from what was shown. */
   replace(request: Omit<ReplaceRequest, "root">): Promise<Replaced>;
+  /** Takes the last replace back, if nothing did so yet. False when there is none. */
+  undo?(): boolean;
   /** Opens the page at `path` with the find bar on `query`; `how` is where,
    * as the click's keys asked. */
   open(path: string, query: string, how?: LinkHow): void;

@@ -122,6 +122,8 @@
   /* A line around a part that adds nothing to its size. */
   --shadow-ring: inset 0 0 0 1px var(--color-line);
   --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+  --shadow-ring-accent: inset 0 0 0 1px var(--color-accent);
+  --shadow-side: -8px 0 24px rgb(15 15 15 / 0.05);
   --shadow-field: inset 0 0 0 1px var(--color-edge);
 
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
@@ -165,6 +167,8 @@
   --z-toast: 90;
   --z-show: 95;
   --z-tooltip: 100;
+  /* Over everything there is, the menus of the slide editor too. */
+  --z-letters: 2147483647;
 
   /* The focus ring, as the app draws it. */
   --focus-ring: 2px solid var(--color-accent);

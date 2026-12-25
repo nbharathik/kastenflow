@@ -39,6 +39,9 @@ function wholeLine(pace: PaceSummary): string {
   return `${pace.fromTarget ? "Planned from the time aimed for" : "Planned from the speaker notes"}: ${durationText(pace.plannedMs)} in all, ${off}.`;
 }
 
+/** As a time is shown, so that the difference between two of them is the one a person works out from the line. */
+const wholeSeconds = (ms: number): number => Math.round(ms / 1000) * 1000;
+
 export function RehearsalSummary({ deck, record, comparison, saved = false, error = null, onSave, onDiscard, inline = false }: RehearsalSummaryProps): JSX.Element {
   const numbers = new Map(deck.slides.map((slide, i) => [slide.id, i + 1]));
   const steps = new Map(record.slides.map((slide) => [slide.id, slide.steps]));
@@ -89,7 +92,7 @@ export function RehearsalSummary({ deck, record, comparison, saved = false, erro
                   </th>
                   <td>{durationText(row.ms)}</td>
                   <td className={against?.status === "over" ? "is-longer" : against?.status === "under" ? "is-shorter" : ""}>{paceLine(against) || (against?.status === "on" ? "on time" : "")}</td>
-                  {hasPrevious ? <td>{row.previousMs === undefined ? "" : `${durationText(row.previousMs)} (${deltaText(row.deltaMs ?? 0)})`}</td> : null}
+                  {hasPrevious ? <td>{row.previousMs === undefined ? "" : `${durationText(row.previousMs)} (${deltaText(wholeSeconds(row.ms) - wholeSeconds(row.previousMs))})`}</td> : null}
                 </tr>
               );
             })}

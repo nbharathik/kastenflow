@@ -2,7 +2,7 @@
 // notes carrying a tag, its views as the app shows them, and what a view's
 // filters, sorts and columns do. Pure functions, unit tested.
 
-import type { NoteMeta, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "../../lib/vault/types";
+import type { ChartInterval, ChartKind, ChartMeasure, NoteMeta, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "../../lib/vault/types";
 import { isShown, VIEW_KINDS } from "../../lib/vault/unshown-views";
 import { dayOf, readableDate } from "../../lib/dates";
 import { titleOf } from "../workspace/names";
@@ -16,8 +16,13 @@ import { firstColumns } from "./views/shown";
 
 export { passes, valueOf, VIEW_KINDS, type ViewNow };
 
+/** What a chart can be drawn as, measured by and gathered by, as the core checks them (tags/chart.rs). */
+export const CHART_KINDS: readonly ChartKind[] = ["column", "bar", "line", "area", "pie", "ring", "number"];
+export const CHART_MEASURES: readonly ChartMeasure[] = ["count", "sum", "average", "min", "max"];
+export const CHART_INTERVALS: readonly ChartInterval[] = ["day", "week", "month", "quarter", "year"];
+
 /** What a new view of each kind is called. */
-export const KIND_NAMES: Record<TagViewKind, string> = { table: "Table", kanban: "Board", list: "List", calendar: "Calendar", gallery: "Gallery", timeline: "Timeline" };
+export const KIND_NAMES: Record<TagViewKind, string> = { table: "Table", kanban: "Board", list: "List", calendar: "Calendar", gallery: "Gallery", timeline: "Timeline", chart: "Chart" };
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
@@ -87,18 +92,21 @@ export function readView(raw: unknown): TagView | null {
   if ("filter" in raw) view.filter = known("filter", readFilter);
   if ("sort" in raw) view.sort = known("sort", readSort);
   if ("columns" in raw) view.columns = known("columns", keyOf);
-  for (const key of ["group_by", "date", "start", "end"] as const) {
+  for (const key of ["group_by", "date", "start", "end", "color_by", "value"] as const) {
     const value = keyOf(raw[key]);
     if (value) view[key] = value;
     else delete view[key];
   }
-  for (const key of ["sub_items", "hide_sub_items", "wrap", "freeze_title"] as const) {
+  for (const key of ["sub_items", "hide_sub_items", "wrap", "freeze_title", "hide_empty", "largest_first", "numbers"] as const) {
     if (key in raw && typeof raw[key] !== "boolean") delete view[key];
   }
   if ("filter_mode" in raw && raw.filter_mode !== "all" && raw.filter_mode !== "any") delete view.filter_mode;
   if ("density" in raw && raw.density !== "compact" && raw.density !== "comfortable") delete view.density;
   if ("calcs" in raw && !isRecord(raw.calcs)) delete view.calcs;
   if ("scale" in raw && raw.scale !== "week" && raw.scale !== "month" && raw.scale !== "quarter") delete view.scale;
+  if ("chart" in raw && !CHART_KINDS.includes(raw.chart as ChartKind)) delete view.chart;
+  if ("measure" in raw && !CHART_MEASURES.includes(raw.measure as ChartMeasure)) delete view.measure;
+  if ("interval" in raw && !CHART_INTERVALS.includes(raw.interval as ChartInterval)) delete view.interval;
   if ("scope" in raw) {
     if (raw.scope === "project" || raw.scope === "vault") view.scope = raw.scope;
     else delete view.scope;
@@ -138,6 +146,8 @@ export function newView(kind: TagViewKind, schema: TagSchema | null, views: read
     if (dates[1]) view.end = dates[1].key;
     view.scale = "month";
   }
+  // A choice is what most charts are about; without one the pages stand by when they came.
+  if (kind === "chart") view.group_by = select ?? date ?? "created";
   const columns = firstColumns(kind, schema, view.group_by);
   if (columns) view.columns = columns;
   return view;
