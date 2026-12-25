@@ -135,6 +135,7 @@ impl Kasten {
         if paths.is_empty() {
             return Ok(None);
         }
+        self.forget_echoes(Some(&paths));
         self.index().refresh(&self.vault, &paths)?;
         let id = history.commit_told(
             &paths,
