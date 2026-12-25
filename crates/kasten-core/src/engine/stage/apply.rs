@@ -45,18 +45,28 @@ fn extension(kind: FileKind) -> &'static str {
     }
 }
 
+/// Whether `c` can go on a file's name, so a path beside it is part of a longer one.
+fn in_name(c: char) -> bool {
+    c.is_alphanumeric() || c == '-' || c == '_'
+}
+
 /// `text` with the path `old` named `new` instead, where `old` is a whole
-/// path and not the start of a longer name.
+/// path: not a part of a longer name, and not another file's (a deck beside a
+/// note of the same name, or a folder).
 fn renamed(text: &str, old: &str, new: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(old) {
         let after = &rest[at + old.len()..];
-        let longer = after
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_');
+        let mut next = after.chars();
+        let goes_on = match next.next() {
+            Some('/') => true,
+            Some('.') => next.next().is_some_and(in_name),
+            Some(c) => in_name(c),
+            None => false,
+        };
         out.push_str(&rest[..at]);
+        let longer = goes_on || out.chars().next_back().is_some_and(in_name);
         out.push_str(if longer { old } else { new });
         rest = after;
     }
@@ -399,6 +409,11 @@ mod tests {
         assert_eq!(
             renamed(text, "assets/a.png", "assets/b.png"),
             "![](assets/b.png) ![](assets/a.png2) [x](assets/a-2.png) assets/b.png"
+        );
+        let text = "[[library/plan]] library/plan. [[library/plan.deck]] library/plan/x.md old-library/plan";
+        assert_eq!(
+            renamed(text, "library/plan", "library/plan-2"),
+            "[[library/plan-2]] library/plan-2. [[library/plan.deck]] library/plan/x.md old-library/plan"
         );
     }
 }
