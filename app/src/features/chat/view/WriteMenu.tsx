@@ -27,11 +27,11 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
   const held = heldByMode();
   const choice = writeChoiceOf(thread);
   const label = writeLabel(thread, held);
-  // A coding agent (Claude Code, OpenCode) changes notes through its own tools, in a session of its own: Ask first, Apply directly
+  // A coding agent (Claude Code, OpenCode) changes notes through its own tools as it works: Ask first, Apply directly
   // and Auto are the built-in chat's way of holding writes, and would only look like they did something there.
   const agent = isAgentProvider(thread.provider);
   const entries: MenuEntry[] = agent
-    ? [{ heading: held === "review" ? "Review everything is on: the agent's changes wait" : held === "autonomous" ? "Autonomous agents are on: the agent's changes are saved" : "A coding agent saves its changes in a session of its own: History lists it" }]
+    ? [{ heading: held === "review" ? "Review everything is on: the agent's changes wait" : held === "autonomous" ? "Autonomous agents are on: the agent's changes are saved" : "A coding agent saves its changes as it works" }]
     : [
         { heading: held === "review" ? "Review everything is on: changes wait" : held === "autonomous" ? "Autonomous agents are on: changes are saved" : "When the chat changes your notes" },
         ...WRITE_CHOICES.map(({ choice: each, label: name }) => ({
@@ -45,8 +45,7 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
         })),
       ];
   // What the chat changed stays reachable here when its chip under the thread is hidden.
-  // (Not for a coding agent: it changes notes in a session of its own, which History lists.)
-  if (thread.changed && thread.session && !agent) {
+  if (thread.changed && thread.session) {
     const session = thread.session;
     entries.push("divider");
     if (!thread.undone && !thread.streaming) entries.push({ label: "Undo this chat's changes", icon: <Icon name="undo" className="size-4" />, onSelect: () => useSessionUi.getState().askUndo(thread.id) });

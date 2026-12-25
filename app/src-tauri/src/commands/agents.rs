@@ -63,11 +63,20 @@ pub fn activity_digest(state: State<'_, OpenVault>, since: u64) -> Result<Digest
     state.run(|k| k.activity_digest(since))
 }
 
+/// Takes a session back; with `chat`, all that was done in the chat it belongs to, whichever agent answered.
 #[tauri::command(async)]
-pub fn undo_session(state: State<'_, OpenVault>, session: String) -> Result<Undone, String> {
+pub fn undo_session(
+    state: State<'_, OpenVault>,
+    session: String,
+    chat: Option<bool>,
+) -> Result<Undone, String> {
     state.run(|k| {
         k.commit_edits()?;
-        k.undo_session(&session, Instant::now())
+        if chat == Some(true) {
+            k.undo_chat(&session, Instant::now())
+        } else {
+            k.undo_session(&session, Instant::now())
+        }
     })
 }
 

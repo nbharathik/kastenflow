@@ -11,6 +11,7 @@ use crate::atomic::write_atomic;
 use crate::error::Result;
 use crate::history::Actor;
 use crate::id::ulid_at;
+use crate::note::content_hash;
 use crate::time::Instant;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +110,27 @@ impl Session {
             client,
             started: now.millis,
         }
+    }
+
+    /// The id of the session `client` has in a chat whose own session, `chat`,
+    /// another agent wrote in: the same one each time, so all it does in that
+    /// chat is one session, and `Kasten::undo_chat` finds it again.
+    pub fn id_beside(chat: &str, client: &str) -> String {
+        const LETTERS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        let hash = [
+            content_hash(&format!("{chat}\n{client}")),
+            content_hash(&format!("{client}\n{chat}")),
+        ]
+        .concat();
+        // An id is ten letters of time, which stay the chat's, and sixteen more.
+        let began: String = chat.chars().take(10).collect();
+        let own: String = hash
+            .as_bytes()
+            .chunks(2)
+            .filter_map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+            .map(|byte| char::from(LETTERS[usize::from(byte % 32)]))
+            .collect();
+        began + &own
     }
 
     /// Who the session's commits are by.
@@ -304,6 +326,17 @@ mod tests {
         assert_eq!(s.client, "Claude-Code---1.0");
         assert_eq!(Session::start("  ", Instant { millis: 1 }).client, "agent");
         assert_eq!(s.id.len(), 26);
+    }
+
+    #[test]
+    fn an_agent_beside_a_chat_has_one_session_there_and_another_agent_another() {
+        let chat = ulid_at(1_790_000_000_000);
+        let id = Session::id_beside(&chat, "claude-code");
+        assert_eq!(id.len(), 26);
+        assert_eq!(id[..10], chat[..10]);
+        assert_eq!(id, Session::id_beside(&chat, "claude-code"));
+        assert_ne!(id, chat);
+        assert_ne!(id, Session::id_beside(&chat, "opencode"));
     }
 
     #[test]

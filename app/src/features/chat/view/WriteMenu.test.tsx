@@ -89,14 +89,16 @@ describe("the chat's … menu", () => {
     expect(useWorkspace.getState().toasts.some((t) => /Review everything is on/.test(t.text))).toBe(true);
   });
 
-  it("offers no write choices for a coding agent, which saves its changes in a session of its own", async () => {
+  it("offers no write choices for a coding agent, and its changes are undone here like any other's", async () => {
     await show();
     cleanup();
-    const thread = { id: "t9", direct: false, auto: false, streaming: false, changed: false, session: null, undone: false, provider: "Claude Code (CLI)" } as const;
+    const thread = { id: "t9", direct: false, auto: false, streaming: false, changed: true, session: "S1", undone: false, provider: "Claude Code (CLI)" } as const;
     render(<WriteMenu thread={thread} />);
     await openMenu();
     expect(within(screen.getByRole("menu")).queryAllByRole("menuitemcheckbox")).toEqual([]);
-    expect(screen.getByRole("menu").textContent).toMatch(/coding agent saves its changes in a session of its own/);
+    expect(screen.getByRole("menu").textContent).toMatch(/coding agent saves its changes as it works/);
+    expect(screen.getByRole("menuitem", { name: /Undo this chat's changes/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
   });
 
   it("and to Autonomous agents, shown as an icon with the name as its label", async () => {

@@ -25,6 +25,9 @@ class SessionVault extends MemoryVault {
   undoneSession = 0;
   undoneCommits: string[] = [];
   failCounting = false;
+  /** Changes of a second agent in the chat. */
+  beside = 0;
+  wholeChat = false;
 
   fill(n: number) {
     this.commits = Array.from({ length: n }, (_, i) => agent(i + 1));
@@ -37,11 +40,13 @@ class SessionVault extends MemoryVault {
   override async sessions(): Promise<SessionInfo[]> {
     if (this.failCounting) throw new Error("History is busy");
     const ours = this.commits.filter((c) => c.session === "S1");
-    return [{ id: "S1", client: "kasten-chat", started: day - 10_000, last: day, commits: ours.length, undone: this.undone }];
+    const own: SessionInfo = { id: "S1", client: "kasten-chat", started: day - 10_000, last: day, commits: ours.length, undone: this.undone };
+    return this.beside ? [{ ...own, id: "S2", client: "claude-code", commits: this.beside, chat: "S1" }, own] : [own];
   }
 
-  override async undoSession(): Promise<Undone> {
+  override async undoSession(_session?: string, chat?: boolean): Promise<Undone> {
     this.undoneSession += 1;
+    this.wholeChat = chat === true;
     const reverted = this.commits.filter((c) => c.session === "S1" && !c.undoes).map((c) => c.id);
     this.commits = [...reverted.map((id) => ({ ...agent(0), id: `u-${id}`, summary: `undo: ${id}`, session: null, agent: false, author: "Ada", undoes: id })), ...this.commits];
     this.undone = true;
@@ -119,6 +124,16 @@ describe("Undo this chat's changes", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
     expect(vault.undoneSession).toBe(1);
     expect((await screen.findByRole("status")).textContent).toContain("Reverted 6 changes.");
+  });
+
+  it("is there for a coding agent too, and counts what it did beside another model", async () => {
+    await open(4);
+    vault.beside = 2;
+    await act(async () => useChat.setState((s) => ({ threads: { t1: { ...s.threads["t1"]!, provider: "Claude Code (CLI)" } } })));
+    await act(async () => fireEvent.click(undoButton()));
+    expect(screen.getByRole("alertdialog", { name: "Undo 6 changes from this chat?" })).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
+    expect(vault.wholeChat).toBe(true);
   });
 
   it("asks first when it cannot count", async () => {
