@@ -21,10 +21,9 @@ pub(super) struct Writing(PathBuf);
 impl Writing {
     pub(super) fn start(root: &Path) -> Writing {
         let mark = root.join(WRITING_MARK);
-        if let Some(dir) = mark.parent() {
-            let _ = std::fs::create_dir_all(dir);
+        if crate::atomic::make_folder_of(&mark).is_ok() {
+            let _ = std::fs::write(&mark, "");
         }
-        let _ = std::fs::write(&mark, "");
         Writing(mark)
     }
 }

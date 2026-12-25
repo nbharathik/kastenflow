@@ -135,6 +135,8 @@ pub async fn update_prepare(
         .map_err(explain)?
         .timeout(ASK_WAIT)
         .on_before_exit(move || {
+            // The pages in windows of their own hold typing too; what one cannot save is kept on this computer.
+            let _ = crate::page_window::close_page_windows(exiting.clone());
             let _ = write_first(&exiting, WRITE_WAIT);
             crate::terminal::end_all(&exiting);
             commit(&exiting);

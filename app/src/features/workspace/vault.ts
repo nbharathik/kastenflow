@@ -6,6 +6,7 @@ import { appInfo, inTauri, vaultReady } from "../../lib/api";
 import { setFileRoot } from "../../lib/vault/file-url";
 import { tauriVault } from "../../lib/vault/tauri";
 import type { VaultClient } from "../../lib/vault/types";
+import { followVault } from "./moved-vault";
 
 // A browser starts fetching the preview's vault with the rest of the window;
 // the desktop app loads it only for the example.
@@ -27,7 +28,7 @@ export async function connectVault(): Promise<Connection> {
   if (!info.vault.exists) return { client: null, choose: true, problem: `The vault folder ${info.vault.resolved} is not there any more. Open it from where it moved, or choose another.` };
   setFileRoot(info.vault.resolved);
   try {
-    await vaultReady();
+    followVault(await vaultReady(), info.vault.resolved);
   } catch (err) {
     // The folder is there but could not be opened: say why, and offer another.
     return { client: null, choose: true, problem: err instanceof Error ? err.message : String(err) };

@@ -65,10 +65,12 @@ pub struct VaultStatus {
 }
 
 /// Resolves once the vault is open, or with why it could not be: the
-/// window asks this before anything else.
+/// window asks this before anything else. Answers the vault's name on this
+/// computer, by which the window knows it again in another folder.
 #[tauri::command]
-pub async fn vault_ready(state: State<'_, OpenVault>) -> Result<(), String> {
-    state.ready().await
+pub async fn vault_ready(state: State<'_, OpenVault>) -> Result<Option<String>, String> {
+    let kasten = state.ready().await?;
+    crate::backup::blocking(move || Ok(kasten.vault_id().ok())).await
 }
 
 #[tauri::command(async)]

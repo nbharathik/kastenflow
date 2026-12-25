@@ -2,6 +2,7 @@
 // this is there from the start; what copies the files comes with the first drop.
 
 import { inTauri } from "../../lib/api";
+import { holdsFolder } from "../../lib/dropped-folder";
 import { said } from "../../lib/said";
 import { useWorkspace } from "../workspace/store";
 
@@ -10,7 +11,7 @@ const NOTE = /\.(md|markdown|enex|zip|bear2bk|json)$/i;
 /** Whether a drop holds notes to import: a folder, Markdown files, or an app's export. */
 export function carriesNotes(data: DataTransfer): boolean {
   if ([...(data.files ?? [])].some((file) => NOTE.test(file.name))) return true;
-  return [...(data.items ?? [])].some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
+  return holdsFolder(data);
 }
 
 /** The types under which a folder, Markdown or an app's export is dragged: while it is, a file's name is hidden. */

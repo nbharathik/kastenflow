@@ -15,10 +15,11 @@ impl History {
     pub fn init(root: &Path, name: &str) -> Result<History> {
         // A repository made since the vault opened is checked before git
         // writes to it.
-        if has_git_folder(root)?
-            && let Ok(found) = open_here(root)
-        {
-            stays_inside(&found, root)?;
+        if has_git_folder(root)? {
+            super::trust::check(root)?;
+            if let Ok(found) = open_here(root) {
+                stays_inside(&found, root)?;
+            }
         }
         let repo = Repository::init_opts(root, RepositoryInitOptions::new().initial_head("main"))?;
         stays_inside(&repo, root)?;

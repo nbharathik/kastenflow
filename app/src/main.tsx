@@ -28,7 +28,7 @@ import "./features/pages/editor/styles/tokens.css";
 applyTheme(usePrefs.getState().theme);
 applyAccent(usePrefs.getState().accent);
 watchSystemTheme(() => usePrefs.getState().theme);
-printInLight(() => usePrefs.getState().theme);
+printInLight();
 applyMotion(usePrefs.getState().motion);
 watchSystemMotion(() => usePrefs.getState().motion);
 watchContrast(() => usePrefs.getState());

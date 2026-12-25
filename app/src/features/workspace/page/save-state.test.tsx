@@ -12,6 +12,7 @@ import { useWorkspace } from "../store";
 import { derive } from "../store-layout";
 import { initialLayout } from "../tabs";
 import type { PageSession } from "./page-session";
+import { saveNow } from "./save-notice";
 import { useNoteSession } from "./use-note-session";
 
 const PAGE = "library/a.md";
@@ -145,5 +146,47 @@ describe("what is still not saved goes on being said", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the notice that a page could not be saved", () => {
+  const texts = () => ws().toasts.map((t) => t.text);
+  const PAUSE = 5;
+
+  it("names the page, comes once however often it fails, and goes once the page is saved", async () => {
+    const page = await open(PAGE);
+    const broken = vi.spyOn(vault, "saveBody").mockRejectedValue(new Error("The disk is full."));
+    act(() => page.session().editBody("Hello, and more.\n"));
+    await act(() => page.session().flush());
+    expect(texts()).toEqual(["“A” could not be saved: The disk is full. What you typed is kept, and KastenFlow tries again by itself"]);
+    expect(ws().toasts[0]).toMatchObject({ failed: true, action: { label: "Try again" } });
+
+    // Closed by the person, and typed on: the page's row says it, not a notice at each pause.
+    act(() => ws().dismiss(ws().toasts[0]!.id));
+    act(() => page.session().editBody("Hello, and more yet.\n"));
+    await act(() => page.session().flush());
+    expect(texts()).toEqual([]);
+
+    // Asked for, it is said again; and it goes with the save that works.
+    await act(() => saveNow());
+    expect(ws().toasts).toHaveLength(1);
+    broken.mockRestore();
+    await act(async () => {
+      await saveNow();
+      await new Promise((done) => setTimeout(done, PAUSE));
+    });
+    expect(texts()).toEqual([]);
+    expect((await vault.read(PAGE)).text).toContain("Hello, and more yet.");
+  });
+
+  it("goes by itself with the next try", async () => {
+    const page = await open(PAGE);
+    vi.spyOn(vault, "saveBody").mockRejectedValueOnce(new Error("The disk is full."));
+    act(() => page.session().editBody("Hello, and more.\n"));
+    await act(() => page.session().flush());
+    expect(texts()).toHaveLength(1);
+    await act(() => page.session().flush());
+    await settle();
+    expect(texts()).toEqual([]);
   });
 });

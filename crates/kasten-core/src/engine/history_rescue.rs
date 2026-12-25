@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::Kasten;
 use crate::error::{Error, Result};
-use crate::history::{self, Found, History, HistorySource, redacted};
+use crate::history::{self, Found, GitAsks, History, HistorySource, redacted};
 use crate::time::Instant;
 
 /// Why the vault is open without its history.
@@ -18,6 +18,10 @@ pub struct HistoryTrouble {
     /// Whether no version is kept until it is put right. Otherwise history
     /// goes on, on this computer alone.
     pub off: bool,
+    /// Set when nothing is damaged and the person has to say first whether
+    /// the vault's `.git` folder may do what it holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asks: Option<GitAsks>,
 }
 
 /// What was found out about the history when the vault opened.
@@ -39,14 +43,21 @@ pub(super) fn opened(found: Found) -> (Option<History>, HistoryNews) {
                 mended,
             },
         ),
-        Found::Broken(what) => (
-            None,
-            HistoryNews {
-                trouble: Some(HistoryTrouble { what, off: true }),
-                mended: None,
-            },
-        ),
+        Found::Asks(asks) => off(asks.said(), Some(asks)),
+        Found::Broken(what) => off(what, None),
     }
+}
+
+fn off(what: String, asks: Option<GitAsks>) -> (Option<History>, HistoryNews) {
+    let news = HistoryNews {
+        trouble: Some(HistoryTrouble {
+            what,
+            off: true,
+            asks,
+        }),
+        mended: None,
+    };
+    (None, news)
 }
 
 impl Kasten {
@@ -59,7 +70,11 @@ impl Kasten {
     pub fn history_trouble(&self) -> Option<HistoryTrouble> {
         let since = || {
             let (what, off) = self.history.get()?.trouble()?;
-            Some(HistoryTrouble { what, off })
+            Some(HistoryTrouble {
+                what,
+                off,
+                asks: None,
+            })
         };
         // On a line of its own, which lets go of the news.
         let opened = self.news().trouble.clone();
@@ -69,10 +84,14 @@ impl Kasten {
     /// What to tell the person about the history.
     pub(super) fn history_notice(&self) -> Option<String> {
         match self.history_trouble() {
-            Some(HistoryTrouble { what, off: true }) => Some(format!(
+            Some(HistoryTrouble {
+                what, off: true, ..
+            }) => Some(format!(
                 "History is off: {what}. Your pages open and save as always, but no version of them is kept"
             )),
-            Some(HistoryTrouble { what, off: false }) => Some(format!(
+            Some(HistoryTrouble {
+                what, off: false, ..
+            }) => Some(format!(
                 "Nothing is backed up: {what}. New versions are kept on this computer only"
             )),
             None => {
@@ -131,6 +150,41 @@ impl Kasten {
     /// Whether `history_from_remote` has a backup to ask.
     pub fn has_confirmed_remote(&self) -> bool {
         self.confirmed_remote().is_some()
+    }
+
+    /// Lets the vault's `.git` folder do what it holds, on this computer, and
+    /// goes on with its history. `mark` is of what the person was shown.
+    pub fn trust_git_folder(&self, mark: &str, now: Instant) -> Result<()> {
+        self.lock
+            .hold(|| history::trust_folder(self.vault.root(), mark))?;
+        self.look_at_history_again(now)
+    }
+
+    /// Goes on with the vault's history without what its `.git` folder holds
+    /// that reaches out of the vault; all of it is kept beside, under
+    /// another name. `mark` is of what the person was shown.
+    pub fn clean_git_folder(&self, mark: &str, now: Instant) -> Result<()> {
+        self.lock.hold(|| history::clean(self.vault.root(), mark))?;
+        self.look_at_history_again(now)
+    }
+
+    /// Opens the history the vault opened without. What changed meanwhile is
+    /// its next entry.
+    fn look_at_history_again(&self, now: Instant) -> Result<()> {
+        if self.has_history() {
+            return Ok(());
+        }
+        let (history, news) = opened(history::find(self.vault.root(), &self.lock));
+        let what = news.trouble.as_ref().map(|trouble| trouble.what.clone());
+        *self.news() = news;
+        if let Some(history) = history {
+            let _ = self.history.set(history);
+            self.state().outside = Some(now.millis);
+        }
+        self.wake_workers();
+        what.map_or(Ok(()), |what| {
+            Err(Error::Invalid(format!("History is off: {what}")))
+        })
     }
 
     /// Only a history that cannot be used is ever moved.

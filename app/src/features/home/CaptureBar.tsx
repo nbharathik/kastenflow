@@ -75,21 +75,27 @@ export function CaptureBar() {
   const save = (open: boolean) => {
     const markdown = text.trim();
     if (!markdown || busy) return;
-    setBusy(true);
+    const reading = field.read();
     const thoughtIsTodo = todo;
-    void Promise.all([import("../workspace/keep-thought"), field.read()])
+    // A page takes a while to fetch, so its address stays in sight. A thought leaves the field at once, for the next one.
+    if (clip) setBusy(true);
+    else {
+      setText("");
+      field.reset();
+    }
+    void Promise.all([import("../workspace/keep-thought"), reading])
       .then(([{ keepRead }, thought]) => keepRead(thought, { open, target: thought.todo ? JOURNAL : INBOX }))
+      .catch(() => null) // Its code did not load: as when the vault refuses it, the words come back.
       .then((kept) => {
-        // A note not kept stays in the field to try again (the notice says why).
-        if (!kept) return;
+        if (clip && kept) {
+          setText("");
+          field.reset();
+        }
+        // A thought not kept comes back to try again (the notice says why), before what was typed meanwhile.
+        if (!clip && !kept) setText((now) => (now.trim() ? `${markdown}\n${now}` : markdown));
         const step = useUndo.getState().done.at(-1);
-        if (!open && !thoughtIsTodo && mayBeSearch(markdown) && step) setKept({ text: markdown, step: step.id });
-        setText((now) => (now.trim() === markdown ? "" : now));
-        field.reset();
-      })
-      .finally(() => {
+        if (kept && !open && !thoughtIsTodo && mayBeSearch(markdown) && step) setKept({ text: markdown, step: step.id });
         setBusy(false);
-        box.current?.focus();
       });
   };
 
@@ -191,7 +197,7 @@ export function CaptureBar() {
           aria-controls={options.length > 0 ? list : found.length > 0 ? `${list}-found` : undefined}
           aria-activedescendant={options.length > 0 ? `${list}-${current}` : picked ? `${list}-found-${on}` : undefined}
           data-capture-box=""
-          disabled={busy}
+          readOnly={busy}
           className="kasten-home-capture-text"
         />
         {clip ? (

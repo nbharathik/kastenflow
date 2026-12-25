@@ -2,10 +2,12 @@
 // inside another as in Notion, and putting a note back where it sat, so a
 // move or a nest can be undone from its notice.
 
-import type { NoteFile, NoteMeta, Placed } from "../../lib/vault/types";
+import type { NoteMeta, Placed, Renamed } from "../../lib/vault/types";
 import { titleOf } from "./names";
-import { flushOpenPage } from "./page/open-page";
+import { followMoved } from "../pick/follow-moved";
+import { flushOpenPage, pagesMoved } from "./page/open-page";
 import { useWorkspace } from "./store";
+import { NoLongerFits, takeBack } from "./take-back";
 import { isWithin, noteAt, treeOf } from "./tree";
 import { still, type Say } from "./undo";
 
@@ -15,14 +17,18 @@ export interface Spot {
   parent: string | null;
   /** It was waiting in the inbox. */
   inbox?: boolean;
+  /** The folder it lay in: a move only leads to KastenFlow's own ones. */
+  folder: string;
 }
+
+const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 
 /** Where the note at `path` sits now. */
 export function spotOf(notes: readonly NoteMeta[], path: string): Spot | null {
   const note = noteAt(notes, path);
   if (!note) return null;
   const parent = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
-  return { project: note.project ?? null, parent: parent && parent.path !== note.path ? parent.path : null, inbox: note.path.startsWith("inbox/") };
+  return { project: note.project ?? null, parent: parent && parent.path !== note.path ? parent.path : null, inbox: note.path.startsWith("inbox/"), folder: folderOf(note.path) };
 }
 
 /** The notes among `paths` that can go inside the page `into`: pages and
@@ -38,7 +44,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 /** Puts the page at `path` inside the page at `parent`, or with null makes
  * it a page of its own; the notice offers Undo unless `undo` is false. */
-export async function nestNote(path: string, parent: string | null, undo = true, say: Say = useWorkspace.getState().toast): Promise<NoteFile | null> {
+export async function nestNote(path: string, parent: string | null, undo = true, say: Say = useWorkspace.getState().toast): Promise<Placed | null> {
   const ws = useWorkspace.getState();
   if (!ws.client) return null;
   const spot = spotOf(ws.notes, path);
@@ -56,7 +62,7 @@ export async function nestNote(path: string, parent: string | null, undo = true,
     const text = into ? `Put “${titleOf(note.meta)}” in “${titleOf(into)}”` : `“${titleOf(note.meta)}” is a page of its own`;
     say(text, spot ? {
       label: "Undo",
-      run: (say) => putBack(note.meta.path, spot, say),
+      run: (say) => takeBackPlaced(note, spot, say),
       fits: () => still(note.meta, (n) => [n.project, n.parent]),
       again: (say) => nestNote(path, parent, true, say),
       fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === JSON.stringify(spot),
@@ -65,25 +71,72 @@ export async function nestNote(path: string, parent: string | null, undo = true,
   return note;
 }
 
-/** Puts the note now at `path` back at `spot`, without a notice of its own but for what went wrong. False when it is not there after. */
+/** Takes a move or a nesting back. Its commit gives back every byte and the folder it came from; without one, or when
+ * the page was changed since in the same lines, it is placed where it sat once more. */
+export async function takeBackPlaced(placed: Placed, spot: Spot, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  return (await takeBackMoves(placed.commit, placed.moves)) || putBack(placed.meta.path, spot, say);
+}
+
+/** Takes a rename back, of the note that was at `from` under the title `was`: by its commit, as a move, and else by the old title. */
+export async function takeBackRename({ note, commit }: Renamed, from: string, was: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { title } = note.meta;
+  if (!(await takeBackMoves(commit, [[from, note.meta.path]]))) return useWorkspace.getState().rename(note.meta.path, was, say);
+  // As a rename back says it, with the way to the new title again.
+  say(`Renamed “${title}” to “${was || "Untitled"}”`, {
+    label: "Undo",
+    run: (say) => useWorkspace.getState().rename(from, title, say),
+    fits: () => noteAt(useWorkspace.getState().notes, from)?.title === was,
+  });
+  return true;
+}
+
+/** Takes `commit`, which made these moves, back to the byte. False when there is none, or it no longer fits. */
+async function takeBackMoves(commit: string | null | undefined, moves: readonly [string, string][]): Promise<boolean> {
+  const { client } = useWorkspace.getState();
+  if (!client || !commit) return false;
+  // Typing waiting to be written is a change like any other, so it is seen as one.
+  await flushOpenPage();
+  try {
+    await takeBack(client, commit);
+  } catch (err) {
+    if (err instanceof NoLongerFits) return false;
+    throw err;
+  }
+  const back = new Map(moves.map(([from, to]) => [to, from]));
+  // What is typed from here on goes to the files where they are now.
+  pagesMoved(back);
+  await followMoved(back).catch(() => {}); // It is back; what shows it is read again at the next change on disk.
+  return true;
+}
+
+/** Puts the note now at `path` back at `spot`, without a notice of its own but for what went wrong, and for a folder it
+ * could not go back to. False when it is not there after. */
 export async function putBack(path: string, spot: Spot, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const at = await placeAt(path, spot, say);
+  const now = at === null ? undefined : noteAt(useWorkspace.getState().notes, at);
+  if (now && !spot.inbox && folderOf(now.path) !== spot.folder) say(`“${titleOf(now)}” is back, but in ${folderOf(now.path)}, not in ${spot.folder || "the vault’s own folder"}`);
+  return at !== null;
+}
+
+/** Where the note at `path` is once it was moved and nested as `spot` says; null when that did not work. */
+async function placeAt(path: string, spot: Spot, say: Say): Promise<string | null> {
   const ws = useWorkspace.getState();
   if (spot.inbox) {
-    if (path.startsWith("inbox/")) return true;
-    if (!ws.client) return false;
+    if (path.startsWith("inbox/")) return path;
+    if (!ws.client) return null;
     try {
       const note = await ws.client.moveToInbox(path);
       await useWorkspace.getState().renamed(path, { note, relinked: note.relinked }, note.moves);
-      return true;
+      return note.meta.path;
     } catch (err) {
       say(message(err), "failed");
-      return false;
+      return null;
     }
   }
   const here = spotOf(ws.notes, path);
-  if (spot.parent) return here?.parent === spot.parent || (await nestNote(path, spot.parent, false, say)) !== null;
+  if (spot.parent) return here?.parent === spot.parent ? path : ((await nestNote(path, spot.parent, false, say))?.meta.path ?? null);
   let at: string | null = path;
   if (here && here.project !== spot.project) at = await ws.move(path, spot.project, true, say);
-  if (at === null) return false;
-  return !noteAt(useWorkspace.getState().notes, at)?.parent || (await nestNote(at, null, false, say)) !== null;
+  if (at === null || !noteAt(useWorkspace.getState().notes, at)?.parent) return at;
+  return (await nestNote(at, null, false, say))?.meta.path ?? null;
 }

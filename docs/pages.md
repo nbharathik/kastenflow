@@ -116,7 +116,9 @@ can read through many pages without leaving it.
   itself, **Ctrl+Shift+J** is the next page of the list and **Ctrl+Shift+K** the one before.
 - **Follow a link** in it, and that page shows in the peek too. **Back** goes through the pages
   you saw in it, then closes it.
-- **Open it as the full page:** the second button in its bar.
+- **Make it wider or narrower:** drag its edge.
+- **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
+  in the bar.
 - **Close it:** **Esc**, or a press on empty space beside it.
 
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams have
@@ -127,9 +129,10 @@ no peek: they open in full.
 **Opens in**, in the ••• menu of a page or a project, says how it opens every time: **Full page**,
 **Side peek**, **Center peek**, **To the right** or **New tab**.
 
-- On a page it counts for that page and every page inside it.
-- On a project it counts for all of the project's pages. The project's own page always opens in
-  full.
+- On a page it counts for that page and every page inside it, at any depth. A link in the page
+  opens the same way too, unless the page it goes to makes a choice of its own.
+- On a project it is called **Pages inside open in** and counts for all of the project's pages.
+  The project's own page always opens in full.
 - The nearest choice wins: the page's own, then that of the page it is in, then the project's.
   **Same as above** takes a page's own choice away.
 
@@ -141,7 +144,8 @@ A click with a key still does what it says, and in an open peek a link stays in 
 views such as tables and the calendar, for the sidebar and for a project's overview. You can also
 turn off the small button on pages, have every page open in a new tab, and choose whether
 **Open to the right** adds a tab there or replaces the one shown. **Reset** puts the whole group
-back.
+back, with **Undo** in the notice. A page picked in the search (**Ctrl+K**) opens in full unless
+**Opens in** says otherwise for it.
 
 ## Arrange tabs, panes and windows
 

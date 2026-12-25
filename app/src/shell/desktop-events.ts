@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { runGetLatest } from "../features/backup/latest";
 import { showBackup } from "../features/backup/popover-state";
 import { useBackupStatus } from "../features/backup/use-backup-status";
+import { runFor } from "../features/workspace/shortcuts";
 import { takeReminders } from "../features/reminders/store";
 import { useVaultStatus } from "../features/workspace/status";
 import { useWorkspace } from "../features/workspace/store";
@@ -54,6 +55,8 @@ export function useDesktopEvents(): void {
       listen<Captured>("kasten://captured", (e) => void captured(e.payload)),
       listen("kasten://get-latest", () => void runGetLatest()),
       listen<BackedUp>("kasten://backed-up", (e) => backedUp(e.payload)),
+      // An entry of a Mac's menu bar does what its key does.
+      listen<string>("kasten://run-command", (e) => runFor(e.payload)?.()),
       // A paper the browser extension found: the form to check it opens (it loads only now).
       listen("kasten://paper-draft", (e) => void import("../features/references/from-extension").then((m) => m.paperFromExtension(e.payload))),
       listen("kasten://reminders", reminders),

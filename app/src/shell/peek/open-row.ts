@@ -5,6 +5,8 @@
 
 import { useEffect } from "react";
 
+import { focusIsLost } from "../../ui/place";
+import { goToPage } from "../parts";
 import { isShown } from "../visible-dom";
 
 const rowsOf = (path: string) => `:is(.kasten-pane, .side) [data-opens="${CSS.escape(path)}"]`;
@@ -27,13 +29,15 @@ export function useOpenRow(path: string | null): void {
   }, [path]);
 }
 
-/** Gives the keyboard back to the list a peek was opened from, when what had it went with the peek. */
+/** Gives the keyboard back to the list a peek was opened from, or to the page behind, when what had it went with the peek. */
 export function backToRow(path: string | null): void {
   const { activeElement } = document;
   if (path === null || (activeElement && activeElement !== document.body)) return;
   const row = openRowOf(path);
-  const list = row?.closest<HTMLElement>("[data-list-keys]");
+  // A list or a table has the keys itself and points at its row.
+  const list = row?.closest<HTMLElement>('[data-list-keys], [role="grid"][tabindex="0"]');
   // A whiteboard has no rows: the board itself has the keys.
   const board = () => [...document.querySelectorAll<HTMLElement>(".kasten-pane .kasten-board")].find(isShown);
   (list ?? row ?? board())?.focus({ preventScroll: true });
+  if (focusIsLost()) goToPage(false);
 }

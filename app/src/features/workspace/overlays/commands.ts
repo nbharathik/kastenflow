@@ -35,8 +35,7 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
-import { notSavedWords, whereWords } from "../page/not-saved";
-import { flushOpenPage } from "../page/open-page";
+import { saveNow } from "../page/save-notice";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
@@ -66,6 +65,7 @@ import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { closeTab, outOfFocusMode, pinPage, reopenTab, switchSidebar, switchSidebarCards, switchWidth, togglePanel, toggleStack } from "./window-actions";
 import { useRunningChats } from "../../../shell/running-chats";
+import { openHome } from "../../../shell/tab-actions";
 import { captureCard } from "../capture-card";
 
 export interface Command {
@@ -241,18 +241,17 @@ async function newChat(): Promise<void> {
   else workspace().go({ view: "chat" });
 }
 
-/** Saves everything open; a page that cannot be saved is named. */
-async function saveNow(): Promise<void> {
-  const files = await flushOpenPage();
-  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. ${whereWords(files)}`, { failed: true, again: () => void saveNow() });
-}
-
-const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
+/** One size at a time: a few steps in a row do not fill the corner with sizes that are over. */
+const sayZoom = (level: number) => {
+  const { toasts, dismiss, toast } = workspace();
+  for (const { id, text } of toasts) if (/^Zoom \d+%$/.test(text)) dismiss(id);
+  toast(`Zoom ${Math.round(level * 100)}%`);
+};
 
 /** A new tab like the one in front: another browser tab beside a browser tab (Ctrl+T in a browser), else Home. */
 export function newTab(): void {
   if (onBrowserTab()) openWebTab();
-  else workspace().openTab({ view: "home" });
+  else openHome();
 }
 
 /** Folds or unfolds every section of the page in front, saying how to make some when it has none. */

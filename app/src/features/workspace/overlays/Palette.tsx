@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Mous
 import { say } from "../../../lib/say";
 import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
+import { withKeysToPage } from "../../../shell/keys-to-page";
 import { useDelayed } from "../../../ui/useDelayed";
 import type { MeaningApi } from "../../meaning/client";
 import { REST_MS } from "../../../ui/usePrefetch";
@@ -71,12 +72,13 @@ export function Palette({ query, setQuery, picked, field, press, held, meaning }
       if (!what.quiet) keepSearch(query);
       close();
     }
-    what.run(how);
+    if (what.stay) what.run(how);
+    else withKeysToPage(() => what.run(how), what.path !== undefined);
   };
   const act = (action: PaletteAction | undefined) => {
     if (!action) return;
     close();
-    action.run();
+    withKeysToPage(action.run, false);
   };
   const showMore = (what: PaletteRow | undefined) => {
     const actions = what?.actions?.() ?? [];

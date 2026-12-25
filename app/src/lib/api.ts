@@ -172,10 +172,11 @@ export async function dropPiece(folder: string, rel: string, first: boolean, byt
   await invoke<void>("drop_piece", bytes, { headers: { "x-folder": encodeURIComponent(folder), "x-rel": encodeURIComponent(rel), ...(first ? { "x-first": "1" } : {}) } });
 }
 
-/** Resolves once the app has opened the vault; rejects with why it could
- * not. Opening can take seconds when the index is rebuilt. */
-export async function vaultReady(): Promise<void> {
-  await invoke<void>("vault_ready");
+/** Resolves once the app has opened the vault, with the vault's name on this
+ * computer; rejects with why it could not. Opening can take seconds when the
+ * index is rebuilt. */
+export async function vaultReady(): Promise<string | null> {
+  return (await invoke<string | null>("vault_ready")) ?? null;
 }
 
 export interface VaultChoices {

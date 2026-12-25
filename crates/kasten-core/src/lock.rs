@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, TryLockError};
 use std::thread::ThreadId;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 pub const LOCK_PATH: &str = ".kasten/write.lock";
 /// Where agents' ops take their turn, whatever program they come through: an
@@ -17,14 +17,17 @@ pub const AGENTS_LOCK_PATH: &str = ".kasten/cache/agents.lock";
 #[derive(Debug)]
 pub struct WriteLock {
     path: PathBuf,
+    /// The vault's folder.
+    root: PathBuf,
     /// Threads of one process queue here before taking the file lock.
     local: Mutex<()>,
     /// The thread that holds the lock now. It may ask for it again (a batch
     /// holds the lock while each of its ops takes it for itself); any other
     /// thread waits its turn.
     owner: Mutex<Option<ThreadId>>,
-    /// The vault whose files the lock is for; none for the agents' turns.
-    vault: Option<PathBuf>,
+    /// The lock is for the vault's files, and not for the agents' turns: a
+    /// change that was cut short is put back under it.
+    mends: bool,
     /// The files of changes cut short that were put back, until somebody asks.
     put_back: Mutex<Vec<String>>,
 }
@@ -40,20 +43,21 @@ impl Drop for Claim<'_> {
 
 impl WriteLock {
     pub fn new(root: &Path) -> WriteLock {
-        WriteLock::at(root.join(LOCK_PATH), Some(root.to_owned()))
+        WriteLock::at(root, LOCK_PATH, true)
     }
 
     /// The same kind of lock for agents' ops (`AGENTS_LOCK_PATH`).
     pub fn for_agents(root: &Path) -> WriteLock {
-        WriteLock::at(root.join(AGENTS_LOCK_PATH), None)
+        WriteLock::at(root, AGENTS_LOCK_PATH, false)
     }
 
-    fn at(path: PathBuf, vault: Option<PathBuf>) -> WriteLock {
+    fn at(root: &Path, path: &str, mends: bool) -> WriteLock {
         WriteLock {
-            path,
+            path: root.join(path),
+            root: root.to_owned(),
             local: Mutex::new(()),
             owner: Mutex::new(None),
-            vault,
+            mends,
             put_back: Mutex::new(Vec::new()),
         }
     }
@@ -76,6 +80,14 @@ impl WriteLock {
         let me = std::thread::current().id();
         if *self.owner.lock().unwrap_or_else(|p| p.into_inner()) == Some(me) {
             return op().map(Some);
+        }
+        // Moved or renamed while a program works on it: a lock made here would
+        // leave a folder that looks like the vault, with none of its notes.
+        if !self.root.is_dir() {
+            return Err(Error::Invalid(format!(
+                "The vault's folder is not at {} any more. If it was moved or renamed, open it from where it is now.",
+                self.root.display()
+            )));
         }
         crate::local_paths::check(&self.path)?;
         let _local = match self.local.try_lock() {
@@ -118,7 +130,7 @@ impl WriteLock {
     /// Puts back a change that was cut short, if there is one and nobody has
     /// the lock: with it held, the change noted is being made right now.
     pub fn mend_if_free(&self) -> Result<()> {
-        if !self.vault.as_deref().is_some_and(crate::underway::is_noted) {
+        if !self.mends || !crate::underway::is_noted(&self.root) {
             return Ok(());
         }
         // Taking the lock is what puts it back.
@@ -127,14 +139,10 @@ impl WriteLock {
 
     /// With the lock held: whatever is noted was cut short.
     fn mend(&self) {
-        let Some(vault) = self
-            .vault
-            .as_deref()
-            .filter(|v| crate::underway::is_noted(v))
-        else {
+        if !self.mends || !crate::underway::is_noted(&self.root) {
             return;
-        };
-        let paths = crate::underway::put_back(vault);
+        }
+        let paths = crate::underway::put_back(&self.root);
         self.put_back
             .lock()
             .unwrap_or_else(|p| p.into_inner())

@@ -20,6 +20,7 @@ import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
 import { leavesOnEscape } from "./drafts";
 import { rowDomId } from "./index";
+import { leave } from "./leaving";
 import { Block, Group, Row } from "./parts";
 import { ProviderForm } from "./ProviderForm";
 import { CheckResult } from "./providers/CheckResult";
@@ -57,6 +58,17 @@ export function AIProviders() {
   useEffect(() => {
     void useChat.getState().loadProviders();
   }, []);
+
+  /** One form at a time: what is typed in the one open now is asked about before another takes its place. */
+  const edit = (name: string, opener: string) => {
+    const open = () => {
+      cameFrom(opener);
+      setRemoving(null);
+      setEditing(name);
+    };
+    if (editing === null) open();
+    else leave(open);
+  };
 
   // With nothing set up, a server that runs here already is offered. Asked when this opens, never behind the person's back.
   const none = providers?.length === 0;
@@ -98,11 +110,7 @@ export function AIProviders() {
                 key={provider.name}
                 provider={provider}
                 removing={removing === provider.name}
-                onEdit={() => {
-                  cameFrom(`change ${provider.name}`);
-                  setRemoving(null);
-                  setEditing(provider.name);
-                }}
+                onEdit={() => edit(provider.name, `change ${provider.name}`)}
                 onRemove={(on) => {
                   if (on) cameFrom(`remove ${provider.name}`);
                   setRemoving(on ? provider.name : null);
@@ -114,7 +122,7 @@ export function AIProviders() {
             <ProviderForm provider={null} taken={names} onDone={() => setEditing(null)} />
           ) : (
             <div className="kasten-set-foot">
-              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-opens="add" disabled={providers === null} onClick={() => (cameFrom("add"), setEditing(NEW))}>
+              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-opens="add" disabled={providers === null} onClick={() => edit(NEW, "add")}>
                 Add an AI
               </Button>
             </div>
@@ -182,6 +190,7 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
             {error ?? (chatgpt ? "Chats using it pick another provider. You stay signed in with ChatGPT until you sign out." : "Its key is deleted from this computer's keychain too. Chats using it pick another provider.")}
           </div>
         </div>
+        {/* It has the focus, as in every question: a key pressed too soon must not cost the stored key. */}
         <button type="button" autoFocus className={BUTTON} onClick={() => onRemove(false)}>
           Cancel
         </button>

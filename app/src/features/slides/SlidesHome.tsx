@@ -17,8 +17,7 @@ import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { projects as projectsOf } from "../workspace/tree";
 import { leafThrough } from "./cards/leaf";
-import { duplicateDecks, moveDecks, openBeside, tell, trashDecks } from "./deck-bulk";
-import { renameDeck } from "./deck-actions";
+import { duplicateDecks, moveDecks, openBeside, renameTo, tell, trashDecks } from "./deck-bulk";
 import { deckMenu, type DeckDeeds } from "./deck-menu";
 import { findDeckNotes, openDeckNotes } from "./deck-notes";
 import { type DeckSort, sortDecks, writeSort } from "./deck-sort";
@@ -143,7 +142,7 @@ export function SlidesHome() {
     setNaming(null);
     const { client } = useWorkspace.getState();
     if (!client || !title?.trim() || title.trim() === info.title) return;
-    renameDeck(client, info.path, title).then(() => useDecks.getState().load(), failed);
+    void renameTo(client, info, title);
   }, []);
   const onMenu = useCallback((path: string, at: { x: number; y: number }) => setMenu({ path, ...at }), []);
   // One of the picked decks takes them all along.

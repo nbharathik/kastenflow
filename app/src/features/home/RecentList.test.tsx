@@ -307,6 +307,18 @@ describe("the layout and what is shown while there is nothing", () => {
     expect(screen.queryByRole("button", { name: "Clear the filter" })).toBeNull();
   });
 
+  it("draws two rows fewer in a short window, and counts and reaches only what is drawn", () => {
+    const usual = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...usual(query), matches: query === "(max-height: 820px)" })) as typeof window.matchMedia;
+    try {
+      setup({ notes: Array.from({ length: 14 }, (_, i) => note(`library/n${i}.md`, `Note ${i}`, { modified: NOW - i * MIN })), boards: [], decks: [] });
+      expect(titles()).toHaveLength(8);
+      expect(screen.getByText("8 of 14")).toBeTruthy();
+    } finally {
+      window.matchMedia = usual;
+    }
+  });
+
   it("holds the rows' places until the vault has answered", () => {
     setup({ notes: [], boards: [], decks: [], ready: false });
     const waiting = screen.getByRole("status");

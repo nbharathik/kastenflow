@@ -18,7 +18,7 @@ import { useUnsent } from "../workspace/unsent";
 import { usePlaceState } from "../workspace/place-state";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
-import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
+import { byUrgency, listedDone, rowKeys, useTaskList, useTaskRows } from "./task-rows";
 import { openTodo, putTodos, tickTask } from "./todo-actions";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -48,6 +48,13 @@ export function TodoList({ filter, addTo = null, home, where = "page", limit = 7
   const today = useToday();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const mine = useMemo(() => (rows ?? []).filter(filter).sort(byUrgency), [rows, filter]);
+  // Whether a to-do just added is among the ones past the end of the list.
+  const hides = (path: string, text: string) => {
+    if (all && !short) return false;
+    const now = (useTaskRows.getState().rows ?? []).filter((r) => !listedDone(r) && filter(r)).sort(byUrgency);
+    const same = (r: TaskRow) => r.path === path && r.text === text;
+    return now.some(same) && !now.slice(0, limit).some(same);
+  };
   const open = mine.filter((r) => !listedDone(r));
   const done = mine.filter(listedDone);
   const short = onMore !== undefined;
@@ -57,7 +64,7 @@ export function TodoList({ filter, addTo = null, home, where = "page", limit = 7
   useFlip(rowsBox, shown.map((r) => keys.get(r)).join("\n"));
   return (
     <div className="kasten-todos">
-      {addTo && <AddTodo target={addTo} />}
+      {addTo && <AddTodo target={addTo} hides={hides} />}
       {rows === null ? (
         <Skeleton rows={Math.min(3, limit)} />
       ) : list.length === 0 ? (
@@ -170,8 +177,9 @@ export type AddTarget = string | { key: string; find(): Promise<string | null> }
 /** A field that stays focused when the page it writes to reloads. */
 let refocus: { path: string; until: number } | null = null;
 
-/** "Add a to-do…": writes a to-do to the target page, or to that of the project it names. */
-export function AddTodo({ target }: { target: AddTarget }) {
+/** "Add a to-do…": writes a to-do to the target page, or to that of the project it names. `hides`: whether the list
+ * under the field cuts off before the to-do, so that a notice says it was added. */
+export function AddTodo({ target, hides }: { target: AddTarget; hides?(path: string, text: string): boolean }) {
   const path = typeof target === "string" ? target : target.key;
   const [text, setText] = useUnsent(`to-do ${path}`);
   const busy = useRef(false);
@@ -194,13 +202,18 @@ export function AddTodo({ target }: { target: AddTarget }) {
           const { project, markdown, line } = await field.read();
           const named = project && useWorkspace.getState().notes.find((n) => n.kind === "project" && n.project === project.slug)?.path;
           const page = named ?? (typeof target === "string" ? target : await target.find());
-          const added = page !== null && (await putTodos(page, markdown, `Added “${withoutDay(line)}”`)) !== null;
+          const added = page !== null ? await putTodos(page, markdown, `Added “${withoutDay(line)}”`) : null;
           busy.current = false;
           if (!added) return;
           setText((now) => (now === text ? "" : now));
           field.reset();
           // It went where this list may not show it.
-          if (named && named !== path) useWorkspace.getState().toast(`Added to “${project.title}”`, { label: "Open", run: () => useWorkspace.getState().openPath(named) });
+          const open = (path: string) => ({ label: "Open", run: () => useWorkspace.getState().openPath(path) });
+          const { toast } = useWorkspace.getState();
+          if (named && named !== path) return toast(`Added to “${project.title}”`, open(named));
+          if (!hides) return;
+          await useTaskRows.getState().load();
+          if (hides(added.meta.path, line)) toast(`Added “${withoutDay(line)}”`, open(added.meta.path));
         })();
       }}
     >

@@ -1,6 +1,6 @@
 import "./vaults.css";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { listKits, openVault, vaultChoices, type VaultChoices } from "../../lib/api";
 import type { KitInfo } from "../../lib/vault/types";
@@ -8,6 +8,7 @@ import { BrandMark } from "../../ui/BrandMark";
 import { Disclosure } from "../../ui/Disclosure";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { Icon } from "../../ui/Icon";
+import { focusIsLost } from "../../ui/place";
 import { baseName, FolderPicker } from "./FolderPicker";
 import { askToKeepSafe } from "../backup/told-up-front";
 import { openOnFirstRun } from "./first-page";
@@ -34,6 +35,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
   const [picking, setPicking] = useState<Picking>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pressed = useRef<Element | null>(null);
   const [kits, setKits] = useState<KitInfo[]>([]);
   const [kit, setKit] = useState<string | null>(null);
   // Nothing is open and nothing went wrong: somebody's first look at the app.
@@ -66,8 +68,14 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
     );
   }, []);
 
+  // The buttons are off while a vault opens, which takes the focus from the one pressed: it has it again when that failed.
+  useEffect(() => {
+    if (!busy && focusIsLost() && pressed.current instanceof HTMLElement) pressed.current.focus();
+  }, [busy]);
+
   const go = async (path: string, create: boolean, label: string) => {
     if (!path.trim()) return setError("Type a folder path first.");
+    pressed.current = document.activeElement;
     setBusy(label);
     setError(null);
     try {
@@ -98,7 +106,7 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
         <Field label="Location" value={location} onChange={setLocation} placeholder="~/Documents" mono browse={choices ? () => setPicking("location") : undefined} />
         {where && (
           <p className="text-12 text-muted">
-            Creates <code className="font-mono text-12 text-ink">{where}</code>
+            Creates <code className="break-all font-mono text-12 text-ink">{where}</code>
           </p>
         )}
         <SyncedNote app={syncedWhere} />

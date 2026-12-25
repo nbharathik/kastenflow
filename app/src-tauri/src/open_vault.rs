@@ -31,16 +31,18 @@ pub struct OpenVault {
 
 impl OpenVault {
     /// Starts opening the vault the app is set to, with the app's settings
-    /// in `settings_dir`. `then` sets up around it (the watcher, what the
+    /// in `settings_dir` and its own files about vaults (chats, rehearsals)
+    /// in `data_dir`. `then` sets up around it (the watcher, what the
     /// window may show) before any command sees it.
     pub fn start(
         settings_dir: Option<PathBuf>,
+        data_dir: Option<PathBuf>,
         then: impl FnOnce(&Arc<Kasten>) + Send + 'static,
     ) -> OpenVault {
         let opened = Arc::new(OnceLock::new());
         let slot = Arc::clone(&opened);
         let work = move || {
-            let result = open(settings_dir.as_deref());
+            let result = open(settings_dir.as_deref(), data_dir.as_deref());
             if let Some(kasten) = &result.kasten {
                 // A slip while setting up must not leave the window waiting.
                 let _ = crate::crash::caught(|| {
@@ -87,12 +89,12 @@ impl OpenVault {
 
     /// Waits, off the async threads, until the vault is open: Ok, or why
     /// it could not be.
-    pub async fn ready(&self) -> Result<(), String> {
+    pub async fn ready(&self) -> Result<Arc<Kasten>, String> {
         let opened = Arc::clone(&self.opened);
         tauri::async_runtime::spawn_blocking(move || {
             let opened = opened.wait();
             match &opened.kasten {
-                Some(_) => Ok(()),
+                Some(kasten) => Ok(Arc::clone(kasten)),
                 None => Err(opened.problem.clone().unwrap_or_default()),
             }
         })
@@ -103,12 +105,27 @@ impl OpenVault {
 
 /// Opens the vault the app is set to: `KASTEN_VAULT`, else the one chosen
 /// in the app's settings in `settings_dir`.
-fn open(settings_dir: Option<&Path>) -> Opened {
+fn open(settings_dir: Option<&Path>, data_dir: Option<&Path>) -> Opened {
+    if let Some(dir) = settings_dir {
+        // Before one is chosen: a vault that comes later is asked about.
+        let settings = crate::app_settings::AppSettings::load(dir);
+        let known: Vec<PathBuf> = settings
+            .vault
+            .iter()
+            .chain(&settings.recent)
+            .map(PathBuf::from)
+            .collect();
+        // Without it the person is asked once about their own vault.
+        let _ = kasten_core::know_vaults(&known);
+    }
     let Some(vault) = crate::vault_path::chosen(settings_dir) else {
         return Opened::problem("No vault is open yet. Create one or open a folder.");
     };
     if !vault.exists {
         return Opened::problem(format!("No vault folder at {}", vault.resolved));
+    }
+    if let Err(problem) = crate::commands::vaults::still_there(settings_dir, &vault.resolved) {
+        return Opened::problem(problem);
     }
     // A vault the core cannot open is a problem the window shows, never a
     // crash.
@@ -119,7 +136,7 @@ fn open(settings_dir: Option<&Path>) -> Opened {
             if let Some(dir) = settings_dir {
                 let settings = crate::app_settings::AppSettings::load(dir);
                 let folder = kasten.root().display().to_string();
-                crate::commands::rescue::note_folder(dir, &kasten);
+                crate::commands::rescue::note_folder(dir, data_dir, &kasten);
                 let confirmed = settings.confirmed_remote(&folder);
                 // A GitHub backup that might be public waits for the first
                 // look at who can see it (the backup thread's first ticks),
@@ -156,8 +173,8 @@ mod tests {
             .set(Opened::problem("No vault folder at /gone"));
         assert_eq!(failed.require().unwrap_err(), "No vault folder at /gone");
         assert_eq!(
-            tauri::async_runtime::block_on(failed.ready()).unwrap_err(),
-            "No vault folder at /gone"
+            tauri::async_runtime::block_on(failed.ready()).err(),
+            Some("No vault folder at /gone".into())
         );
     }
 }

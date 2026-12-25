@@ -70,9 +70,6 @@ fn session_in(
         },
     );
     let path = root.join(KEPT);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     write_atomic(
         &path,
         serde_json::to_string(&all).unwrap_or_default().as_bytes(),
@@ -95,6 +92,7 @@ mod tests {
             "kasten-core-terminal-{}",
             crate::ulid_at(Instant::now().millis)
         ));
+        std::fs::create_dir_all(&root).unwrap();
         let after = |minutes: u64| Instant {
             millis: now.millis + minutes * 60_000,
         };
@@ -121,6 +119,7 @@ mod tests {
             "kasten-core-watched-{}",
             crate::ulid_at(Instant::now().millis)
         ));
+        std::fs::create_dir_all(&root).unwrap();
         let mut watched: GuardSession = serde_json::from_value(serde_json::json!({
             "id": "watched-1", "client": "codex", "started": now.millis,
             "ended": null, "before": "", "after": null, "branch": "main", "known": "",

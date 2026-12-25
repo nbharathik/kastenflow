@@ -140,3 +140,34 @@ describe("the palette", () => {
     expect(useWorkspace.getState().place.path).toBe("library/kiln.md");
   });
 });
+
+describe("the keys after something was chosen", () => {
+  const sidebar = (inside: string) => {
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as never);
+    const around = document.createElement("div");
+    around.innerHTML = `<nav aria-label="Sidebar">${inside}</nav><section class="kasten-pane is-focused"><div data-scroll-root=""><div class="kasten-page-main"></div></div></section>`;
+    document.body.append(around);
+    around.querySelector<HTMLElement>("nav > *")!.focus();
+    return around;
+  };
+  const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+
+  it("go to the page that was opened, not back to the sidebar", async () => {
+    const around = sidebar('<div role="tree" tabindex="0"></div>');
+    await openPalette();
+    type("kiln");
+    key("Enter");
+    await frame();
+    expect(document.activeElement).toBe(around.querySelector(".kasten-page-main"));
+    around.remove();
+  });
+
+  it("go back to the sidebar when nothing was opened", async () => {
+    const around = sidebar('<div role="tree" tabindex="0"></div>');
+    await openPalette();
+    act(() => useShell.getState().setPalette(false));
+    await frame();
+    expect(document.activeElement).toBe(around.querySelector('[role="tree"]'));
+    around.remove();
+  });
+});

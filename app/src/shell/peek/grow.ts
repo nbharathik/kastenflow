@@ -11,6 +11,8 @@ import { openKind } from "../../features/workspace/open-kind";
 import { useWorkspace } from "../../features/workspace/store";
 import { motionKind } from "../../lib/flip";
 import { ROOM_MS, startEven } from "../../lib/room-glide";
+import { focusIsLost } from "../../ui/place";
+import { goToPage } from "../parts";
 import { firstVisible } from "../visible-dom";
 
 const HOW: KeyframeAnimationOptions = { duration: ROOM_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" };
@@ -106,6 +108,8 @@ export async function growPeek(): Promise<void> {
   }
   requestAnimationFrame(() => {
     if (focused) fullPage()?.querySelector<HTMLElement>(".ProseMirror")?.focus({ preventScroll: true });
+    // Its bar had the keys, and is gone.
+    if (focusIsLost()) goToPage(false);
   });
 }
 

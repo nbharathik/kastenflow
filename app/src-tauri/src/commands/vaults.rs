@@ -42,6 +42,44 @@ pub(crate) fn expand(path: &str, home: Option<PathBuf>) -> PathBuf {
     }
 }
 
+/// The folder `path` names, from its start, without a slash at its end or a
+/// `.` in it: each vault's things are kept under its folder, spelled one way.
+pub(crate) fn folder_at(path: &str, home: Option<PathBuf>) -> Result<PathBuf, String> {
+    let folder = std::path::absolute(expand(path, home)).map_err(|e| e.to_string())?;
+    Ok(folder.components().collect())
+}
+
+/// Whether `folder` has nothing in it, or only what a program that went on
+/// working left there after the vault was moved away: a `.kasten` with neither
+/// settings nor the vault's name.
+fn is_empty(folder: &Path) -> bool {
+    std::fs::read_dir(folder)
+        .is_ok_and(|entries| entries.flatten().all(|e| e.file_name() == ".kasten"))
+        && !folder.join(".kasten/config.yaml").exists()
+        && kasten_core::vault_id_at(folder).is_none()
+}
+
+/// An error when `folder` had a vault on this computer and has nothing in it
+/// now: the place of a drive that is not connected looks so, or of a vault
+/// that was moved. Opening it would start a new vault there, which then hides
+/// the real one.
+pub(crate) fn still_there(settings_dir: Option<&Path>, folder: &str) -> Result<(), String> {
+    let Some(dir) = settings_dir.filter(|_| is_empty(Path::new(folder))) else {
+        return Ok(());
+    };
+    let place = |folder: &str| std::fs::canonicalize(folder).ok();
+    let was_a_vault = AppSettings::load(dir)
+        .vault_folders
+        .values()
+        .any(|known| known == folder || place(known).is_some_and(|p| Some(p) == place(folder)));
+    if was_a_vault {
+        return Err(format!(
+            "The vault folder {folder} is empty now. If the vault was moved, open it from where it is now. If it is on a drive or in a sync app, connect that and try again."
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn vault_choices(app: AppHandle, state: State<'_, OpenVault>) -> Result<VaultChoices, String> {
     let settings = AppSettings::load(&settings_dir(&app)?);
@@ -76,8 +114,11 @@ pub fn open_vault(
     name: Option<String>,
     kit: Option<String>,
 ) -> Result<(), String> {
-    let folder = expand(&path, app.path().home_dir().ok());
-    let folder = std::path::absolute(&folder).map_err(|e| e.to_string())?;
+    let folder = folder_at(&path, app.path().home_dir().ok())?;
+    if !create {
+        let settings = settings_dir(&app)?;
+        still_there(Some(&settings), &folder.display().to_string())?;
+    }
     crate::crash::caught(|| prepare(&folder, create, name.as_deref(), kit.as_deref()))?;
     let chosen = folder.display().to_string();
     AppSettings::update(&settings_dir(&app)?, |settings| settings.choose(&chosen))
@@ -88,8 +129,20 @@ pub fn open_vault(
     Ok(())
 }
 
-/// Makes `folder` a vault (never overwriting anything there), with a
-/// starter kit when one was picked, or checks it opens as one.
+/// Whether something a person can see is in `folder`: what a system or git
+/// leaves in an empty folder does not count.
+fn in_use(folder: &Path) -> bool {
+    std::fs::read_dir(folder).is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            !name.starts_with('.') && !name.eq_ignore_ascii_case("desktop.ini")
+        })
+    })
+}
+
+/// Makes `folder` a vault, with a starter kit when one was picked, or checks
+/// it opens as one. A new vault never goes among files that are there: its
+/// templates and pages would mix with another vault's.
 fn prepare(
     folder: &Path,
     create: bool,
@@ -97,6 +150,18 @@ fn prepare(
     kit: Option<&str>,
 ) -> Result<(), String> {
     if create {
+        if folder.join(".kasten/config.yaml").is_file() {
+            return Err(format!(
+                "There is a vault at {} already. Open that one, or give the new one another name.",
+                folder.display()
+            ));
+        }
+        if in_use(folder) {
+            return Err(format!(
+                "There are files in {} already. Give the vault another name, or open that folder instead.",
+                folder.display()
+            ));
+        }
         let name = name
             .map(str::trim)
             .filter(|n| !n.is_empty())
@@ -119,7 +184,10 @@ fn prepare(
         return Ok(());
     }
     if !folder.is_dir() {
-        return Err(format!("No folder at {}", folder.display()));
+        return Err(format!(
+            "There is no folder at {}. If it was moved or renamed, open it from where it is now.",
+            folder.display()
+        ));
     }
     Kasten::open(folder).map(|_| ()).map_err(|e| e.to_string())
 }
@@ -161,6 +229,67 @@ mod tests {
         assert!(again.contains("already"), "{again}");
         assert!(!fresh.join("library/daily-planner.md").exists());
         assert!(prepare(&scratch("missing"), false, None, None).is_err());
+    }
+
+    #[test]
+    fn a_new_vault_never_goes_into_one_that_is_there_or_among_files() {
+        let taken = scratch("taken");
+        prepare(&taken, true, Some("Mine"), None).unwrap();
+        std::fs::remove_file(taken.join("templates/meeting.md")).unwrap();
+        let refused = prepare(&taken, true, Some("Kasten"), Some("daily-planner")).unwrap_err();
+        assert!(refused.contains("a vault at"), "{refused}");
+        assert!(!taken.join("templates/meeting.md").exists());
+        assert!(!taken.join("library/daily-planner.md").exists());
+
+        let files = scratch("files");
+        std::fs::create_dir_all(&files).unwrap();
+        std::fs::write(files.join("letter.odt"), "Dear").unwrap();
+        assert!(prepare(&files, true, None, None).is_err());
+        assert_eq!(std::fs::read_dir(&files).unwrap().count(), 1);
+        // An empty folder, or one with what a system leaves in it, is fine.
+        std::fs::rename(files.join("letter.odt"), files.join(".DS_Store")).unwrap();
+        prepare(&files, true, None, None).unwrap();
+    }
+
+    #[test]
+    fn a_vaults_folder_that_is_empty_now_is_not_opened_as_a_new_vault() {
+        let base = scratch("drive");
+        let (settings, drive) = (base.join("settings"), base.join("drive"));
+        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::create_dir_all(&drive).unwrap();
+        let folder = drive.display().to_string();
+        assert!(
+            still_there(Some(&settings), &folder).is_ok(),
+            "a folder nobody knows"
+        );
+        AppSettings::update(&settings, |s| {
+            s.vault_folders.insert("ID".into(), folder.clone());
+        })
+        .unwrap();
+        let refused = still_there(Some(&settings), &folder).unwrap_err();
+        assert!(refused.contains(&folder), "{refused}");
+        assert_eq!(std::fs::read_dir(&drive).unwrap().count(), 0);
+        // What an agent's program left there is no vault either.
+        std::fs::create_dir_all(drive.join(".kasten/cache")).unwrap();
+        std::fs::write(drive.join(".kasten/write.lock"), "").unwrap();
+        assert!(still_there(Some(&settings), &folder).is_err());
+        std::fs::write(drive.join("a.md"), "Back").unwrap();
+        assert!(still_there(Some(&settings), &folder).is_ok());
+    }
+
+    #[test]
+    fn a_folder_is_spelled_one_way() {
+        let home = Some(PathBuf::from("/home/a"));
+        for path in ["~/Notes", "~/Notes/", "/home/a/./Notes//"] {
+            assert_eq!(
+                folder_at(path, home.clone()).unwrap().as_os_str(),
+                std::path::absolute("/home/a/Notes").unwrap().as_os_str()
+            );
+        }
+        let mut settings = AppSettings::default();
+        settings.choose("/home/a/Notes/");
+        settings.choose("/home/a/Notes");
+        assert_eq!(settings.recent, ["/home/a/Notes"]);
     }
 
     #[test]

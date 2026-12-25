@@ -105,6 +105,12 @@ export function ancestors(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta[
   return out;
 }
 
+/** Those of `going` that are not inside another of them: a sub-page goes along with its page. */
+export function topmost(notes: readonly NoteMeta[], going: readonly NoteMeta[]): NoteMeta[] {
+  const paths = new Set(going.map((n) => n.path));
+  return going.filter((n) => !ancestors(notes, n).some((a) => paths.has(a.path)));
+}
+
 /** Whether `path` is `root` or sits below it in the sub-page tree. */
 export function isWithin(notes: readonly NoteMeta[], path: string, root: NoteMeta): boolean {
   const note = treeOf(notes).byPath.get(path);

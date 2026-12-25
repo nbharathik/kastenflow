@@ -27,7 +27,7 @@ text), and only then joins it to the block above.
 |---|---|
 | **Shift+Enter** | A new line in the same block (in a heading or a title it is the same as Enter) |
 | **Ctrl+A** | Picks the text of the block; again, every block of the page. In a table: the cell, the table, the page. **Escape** lets go, with the cursor where it was |
-| **Escape** | Picks the block; once more puts the cursor back in its text |
+| **Escape** | Picks the block; once more puts the cursor back in its text, or closes the peek the page is in |
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down**, or **Alt+Shift+Up**, **Alt+Shift+Down** | Move the block up or down. From the first or last place in a toggle, a callout or columns it goes out to just above or below them; from a nested list it goes one level out |
 | **Alt+Enter** at a link | Opens it, a page or a web address; with Shift, to the right |
 | **Ctrl+/** | Opens the menu of the block |

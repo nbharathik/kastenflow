@@ -22,7 +22,8 @@ export function siblingsOf(notes: readonly NoteMeta[], note: NoteMeta): { holder
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function store(holder: string, ids: string[], say: Say = useWorkspace.getState().toast): Promise<NoteMeta | null> {
+/** Puts the ids in `ids` in order under the page at `holder`; the page as it is then, or null when it was refused, which is said. */
+export async function storeOrder(holder: string, ids: string[], say: Say = useWorkspace.getState().toast): Promise<NoteMeta | null> {
   const ws = useWorkspace.getState();
   if (!ws.client) return null;
   await flushOpenPage();
@@ -41,12 +42,12 @@ async function store(holder: string, ids: string[], say: Say = useWorkspace.getS
  * order it had. */
 async function reorder(holder: NoteMeta, ids: string[], text: string, quiet = false, say: Say = useWorkspace.getState().toast): Promise<boolean> {
   const before = holder.childrenOrder ?? [];
-  const saved = await store(holder.path, ids, say);
+  const saved = await storeOrder(holder.path, ids, say);
   if (!saved || quiet) return saved !== null;
   const order = (n: NoteMeta) => n.childrenOrder ?? [];
   say(text, {
     label: "Undo",
-    run: async (say) => (await store(holder.path, before, say)) !== null,
+    run: async (say) => (await storeOrder(holder.path, before, say)) !== null,
     fits: () => still(saved, order),
     again: (say) => reorder({ ...holder, childrenOrder: before }, ids, text, false, say),
     fitsAgain: () => still({ ...saved, childrenOrder: before }, order),

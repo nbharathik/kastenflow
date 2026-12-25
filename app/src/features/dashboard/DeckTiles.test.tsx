@@ -93,10 +93,12 @@ describe("the Decks card of Home", () => {
     expect(state().place).toEqual({ view: "slides" });
   });
 
-  it("shows nothing while there are no decks", () => {
-    useDecks.setState({ list: [] });
+  it("says what belongs there while there are no decks, once they are read", () => {
+    useDecks.setState({ list: [], loaded: false });
     render(<ThumbCard id="decks" />);
     expect(screen.queryByRole("region", { name: "Decks" })).toBeNull();
+    act(() => useDecks.setState({ loaded: true }));
+    expect(screen.getByRole("region", { name: "Decks" }).textContent).toContain("No decks yet.");
   });
 
   it("loads when Home asks for it", async () => {

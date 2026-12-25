@@ -10,17 +10,28 @@ import { isKastenLink } from "../../../../lib/kasten-links";
 import { leadsTo } from "../menus/addresses";
 import type { MdNode } from "./mdast";
 
-/** The editor's own link blanks every address it does not know, on the screen and in what is copied. One to a place in the
- * vault only ever opens something, so it is left as it is. */
+/** Holds the address of a link the page may not follow, for a copy of it. */
+const WRITTEN = "data-address";
+
+/** The editor draws an address of a kind it does not know (`kasten:`, `zotero:`) as none at all. A link to a place in the vault is
+ * drawn with its own, or a click would go nowhere; of any other kind the address is only written beside it, so that cutting,
+ * dragging or copying the words within a page does not lose it. */
 export const linkEndsAtItsEnd = linkSchema.extendSchema((prev) => (ctx) => {
-  const link = prev(ctx);
+  const base = prev(ctx);
   return {
-    ...link,
+    ...base,
     inclusive: false,
-    toDOM: (mark, inline) => {
-      const out = link.toDOM!(mark, inline);
-      const href: unknown = mark.attrs.href;
-      return typeof href === "string" && isKastenLink(href) ? ["a", { ...(out as [string, object])[1], href: href.trim() }] : out;
+    parseDOM: [
+      {
+        tag: "a[href]",
+        getAttrs: (dom) => ({ href: dom.getAttribute("href") || (dom.getAttribute(WRITTEN) ?? ""), title: dom.getAttribute("title") }),
+      },
+    ],
+    toDOM: (mark) => {
+      const [tag, attrs] = base.toDOM!(mark, true) as unknown as [string, Record<string, unknown>];
+      const { href } = mark.attrs as { href: string };
+      if (attrs.href || !href) return [tag, attrs];
+      return [tag, isKastenLink(href) ? { ...attrs, href } : { ...attrs, [WRITTEN]: href }];
     },
   };
 });

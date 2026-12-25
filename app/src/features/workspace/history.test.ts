@@ -126,10 +126,18 @@ describe("Back through several tabs", () => {
   it("goes past a page that is in the trash, to where that page came from", () => {
     const l = forgetPath(chain(), "sub.md");
     expect(allTheWay(l)).toEqual(["project.md", "home"]);
-    // The tab that showed it is at Home, and Back still leads out of it.
-    const left = selectTab(l, l.focus, focusedPane(l).tabs[1]!.id);
-    expect(shown(left)).toBe("home");
-    expect(shown(goBack(left))).toBe("project.md");
+    // The tab that showed it, in the background, is closed.
+    expect(open(l).flat()).not.toContain("home");
+    expect(focusedPane(l).tabs).toHaveLength(focusedPane(chain()).tabs.length - 1);
+  });
+
+  it("closes the background tabs of pages that go to the trash, and keeps the one in front of each pane", () => {
+    let l = openTabs(initialLayout(), [page("a.md"), page("b.md"), page("c.md")], [page("b.md")]);
+    l = split(selectTab(l, l.focus, focusedPane(l).tabs.find((t) => t.place.path === "c.md")!.id), page("d.md"));
+    const all = ["a.md", "b.md", "c.md", "d.md"].reduce(forgetPath, l);
+    expect(open(all)).toEqual([["home", "home"], ["home"]]);
+    expect(all.panes[0]!.active).toBe(l.panes[0]!.active);
+    expect(open(forgetPath(forgetPath(l, "a.md"), "b.md"))).toEqual([["home", "c.md"], ["d.md"]]);
   });
 
   it("ends: two tabs picked in turn do not send Back to and fro", () => {
@@ -189,6 +197,14 @@ describe("What Back keeps", () => {
     expect(open(l)).toEqual([["calendar", "project.md", "sub2.md", "last.md"]]);
     expect(focusedPane(l).tabs[0]!.pinned).toBe(true);
     expect(reopenTab(l)).toBe(l);
+  });
+
+  it("pins the tab a pinned one comes back to, when its page is open there already", () => {
+    let l = openTab(split(initialLayout(), page("a.md")), page("b.md"));
+    const pane = focusedPane(l);
+    l = closePane(togglePin(l, pane.id, pane.active), pane.id);
+    l = reopenTab(openTab(l, page("b.md")));
+    expect(focusedPane(l).tabs.map((t) => [t.place.path ?? t.place.view, t.pinned])).toEqual([["b.md", true], ["home", false]]);
   });
 
   it("reads a layout saved by an earlier version: steps in one tab, closed tabs as places", () => {

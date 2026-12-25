@@ -1,10 +1,10 @@
 // The slim column beside Home's list: the first open to-dos and the Inbox.
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
-import type { NoteMeta, TaskRow } from "../../lib/vault/types";
+import type { NoteFile, NoteMeta, TaskRow, VaultClient } from "../../lib/vault/types";
 import { useTaskRows } from "../dashboard/task-rows";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
@@ -106,6 +106,30 @@ describe("Home's To-dos", () => {
     expect(card.textContent).toContain("Nothing to do.");
     fireEvent.click(within(card).getByRole("button", { name: "Tasks" }));
     expect(go).toHaveBeenCalledWith({ view: "tasks" });
+  });
+
+  it("says so when a new to-do is past the end of the list, and not when it is in sight", async () => {
+    const page: NoteFile = { meta: card("2026-01-01", 0), text: "", hash: "h" };
+    let rows = [1, 2, 3, 4, 5].map((n) => todo(`Day ${n}`, { due: dayFrom(n) }));
+    const write = vi.fn(async (_path: string, markdown: string) => {
+      rows = [...rows, todo(markdown.replace(/^[^]*- \[ \] /, ""), { path: page.meta.path })];
+      return page;
+    });
+    useWorkspace.setState({ client: { tasks: async () => rows, read: async () => page, append: write } as unknown as VaultClient, ensureJournal: async () => page.meta.path, toasts: [] });
+    useTaskRows.setState({ rows });
+    render(<Todos />);
+    const field = screen.getByRole("textbox", { name: "Add a to-do" });
+    const add = async (words: string) => {
+      fireEvent.change(field, { target: { value: words } });
+      fireEvent.submit(field.closest("form")!);
+      await waitFor(() => expect((field as HTMLInputElement).value).toBe(""));
+    };
+    await add("Water the plants");
+    await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Added “Water the plants”"]));
+    rows = [];
+    await add("Call Ana");
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Call Ana" })).toBeTruthy());
+    expect(useWorkspace.getState().toasts).toHaveLength(1);
   });
 
   it("holds the places of three lines while the to-dos are read", () => {

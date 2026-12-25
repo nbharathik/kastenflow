@@ -8,6 +8,7 @@ import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
 import { answerForWindow, writeWaiting } from "../features/workspace/page/before-exit";
 import { notSavedWords } from "../features/workspace/page/not-saved";
+import { writeUnsavedNow } from "../features/workspace/page/unsaved";
 import { PaneContext } from "../features/workspace/pane-context";
 import { startLive } from "../features/workspace/status";
 import { useWorkspace, type Place } from "../features/workspace/store";
@@ -29,13 +30,22 @@ import "./page-window.css";
 
 const DiagramHost = lazy(() => import("../features/diagrams/DiagramHost"));
 
+/** What the window last said it could not save: closed again with the same, it goes. */
+let said: string | null = null;
+
 /** Writes what is waiting in the window, then closes it. What cannot be saved is said, and closing it by its button again closes it all the same. */
 async function writeThenClose(): Promise<void> {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  const { files, busy } = await writeWaiting();
-  // All is written by now: if this fails the window stays, and its button closes it again.
-  if (files.length === 0 && !busy) return void invoke("page_window_close").catch(() => {});
-  const what = files.length > 0 ? notSavedWords(files) : "Something is still being saved";
+  const writing = writeWaiting();
+  // On this computer at once, for a save that takes longer than the window is given.
+  writeUnsavedNow();
+  const { files, busy } = await writing;
+  const what = files.length > 0 ? notSavedWords(files) : busy ? "Something is still being saved" : null;
+  // Nothing more can be written: if this fails the window stays, and its button closes it again.
+  if (what === null || what === said) return void invoke("page_window_close").catch(() => {});
+  said = what;
+  // Unheard, the window counts as one that does not answer, and its button closes it.
+  void invoke("page_window_stay").catch(() => {});
   useWorkspace.getState().toast(`${what}. Close the window again to close it all the same; what you typed is kept on this computer.`, "failed");
 }
 

@@ -290,6 +290,7 @@ mod tests {
             "kasten-live-{}",
             crate::ulid_at(Instant::now().millis)
         ));
+        std::fs::create_dir_all(&root).unwrap();
         let at = |millis| Instant { millis };
         let day = KEPT_MS;
         seen(&root, "old", "codex", Via::Mcp, None, at(1)).unwrap();

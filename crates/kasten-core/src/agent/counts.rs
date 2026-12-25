@@ -71,9 +71,6 @@ impl Counts {
 
     pub fn save(&self, root: &Path) -> Result<()> {
         let path = root.join(COUNTS);
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
         let text = serde_json::to_string(self).unwrap_or_else(|_| "{}".to_owned());
         write_atomic(&path, text.as_bytes())?;
         Ok(())
@@ -129,6 +126,7 @@ mod tests {
             "kasten-counts-{}",
             crate::ulid_at(crate::Instant::now().millis)
         ));
+        std::fs::create_dir_all(&root).unwrap();
         let now = 10 * MEMORY_MS;
         assert_eq!(Counts::load(&root, now), Counts::default());
         let mut counts = Counts::default();

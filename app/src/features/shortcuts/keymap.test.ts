@@ -91,6 +91,13 @@ describe("resolveKeymap", () => {
     expect(keymap.calendar ?? []).toEqual([]);
   });
 
+  it("leaves a person's key to their command when a new version gives it to another", () => {
+    const keymap = resolveKeymap({ print: ["Mod+Q"] }, false);
+    expect(keymap.quit).toEqual([]);
+    expect(lookupFor(keymap).get("Mod+Q")).toBe("print");
+    expect(resolveKeymap({}, false).quit).toEqual(["Mod+Q"]);
+  });
+
   it("ignores stored keys that are not keys", () => {
     const keymap = resolveKeymap({ journal: ["J", 42 as unknown as string, "Mod+Shift+J"] }, false);
     expect(keymap.journal).toEqual(["Mod+Shift+J"]);

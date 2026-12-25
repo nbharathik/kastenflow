@@ -21,6 +21,8 @@ const canMove = () => {
 const NEEDS = {
   /** A page in front, of any kind. */
   page: { met: () => openNote() !== undefined, say: "Open a page first" },
+  /** A page or a day of the journal, which have the panel beside them. */
+  panel: { met: () => ["page", "journal"].includes(useWorkspace.getState().place.view), say: "Open a page first" },
   /** A page or a card, which can be moved and copied (a journal day and a project page cannot). */
   movable: { met: canMove, say: "Open a page or a card first" },
   /** Something in front that has a file: a page, a whiteboard, a deck. */

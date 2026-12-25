@@ -456,8 +456,7 @@ body {
     overflow: visible !important;
   }
 
-  /* The window's own parts grow with the page. What is in the page keeps its height: a to-do's box,
-     a picture made smaller. */
+  /* The window's own boxes grow with the page; what stands in the text (a box to tick, a picture, a chart) keeps its height. */
   html,
   body,
   #root,
@@ -465,11 +464,36 @@ body {
     height: auto !important;
   }
 
+  /* A tick, a highlight and a callout are drawn with backgrounds, which a browser leaves out by itself. */
+  .ProseMirror * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* The colours of the light theme come in one step (theme.ts), not over a moment that the paper would catch. */
+  #root,
+  #root *,
+  #root *::before,
+  #root *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Only the page in use: no menu, notice or dialog over it, nothing beside it, and not the page in the other pane. A deck
+     that is printed is laid out beside the window (slides-react, export/print.tsx). */
+  body > :not(#root, .ks-print-root),
   nav[aria-label="Sidebar"],
+  .kasten-skip,
   .side-dock,
   .kasten-tabs,
+  .kasten-panes > :not(.kasten-pane),
+  .kasten-panes:has(> .is-focused) > .kasten-pane:not(.is-focused),
+  .kasten-peek-side,
+  .kasten-stack,
+  .kasten-ai-panels,
   .kasten-ai-corner,
-  .kasten-skip,
+  .kasten-chat-dock,
+  .kasten-leave-focus,
   #root header:not(.kasten-page-header),
   footer[role="contentinfo"],
   .kasten-side-panel,
@@ -486,5 +510,10 @@ body {
 
   .kasten-page-cover {
     max-height: 160px;
+  }
+
+  /* The whole width of the paper, also where the page made room for its panel. */
+  .kasten-pane {
+    flex: 1 1 100% !important;
   }
 }

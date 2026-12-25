@@ -120,6 +120,14 @@ describe("the autonomous mark in the top bar", () => {
     expect(card()!.textContent).toContain("WhereNote taking");
   });
 
+  it("calls a project what it is called, not what its folder is", async () => {
+    await open({ mode: "balanced", until: null, projects: { "my-thesis": "autonomous" } });
+    const project = (await vault.create({ kind: "project", title: "My Thesis: 2027", template: null, date: "2026-12-25" })).meta;
+    await act(async () => useWorkspace.setState({ notes: [{ ...project, project: "my-thesis" }] }));
+    fireEvent.mouseEnter(mark()!);
+    expect(card()!.textContent).toContain("WhereMy Thesis: 2027");
+  });
+
   it("turns off with one click, and the mark goes", async () => {
     await open({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
     fireEvent.mouseEnter(mark()!);

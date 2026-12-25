@@ -14,6 +14,8 @@ export interface ChoiceRow {
   detail: string;
   /** Nothing to pick: it is there to say where the note is now. */
   here?: boolean;
+  /** It makes something new, so Enter takes it only once it was chosen. */
+  makes?: boolean;
 }
 
 interface Props<Row extends ChoiceRow> {
@@ -33,10 +35,18 @@ interface Props<Row extends ChoiceRow> {
 
 /** A field with a list under it: type to filter, the arrows and Enter pick, Escape leaves. "Move to" and the page picker are both this. */
 export function ChooseList<Row extends ChoiceRow>({ label, placeholder, listLabel, query, onQuery, rows, note, onPick, onClose }: Props<Row>) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
-  const current = Math.min(selected, Math.max(0, rows.length - 1));
+  // Where it is now cannot be picked, so the next row there is stands ready for Enter.
+  const first = rows[0]?.here ? Math.max(0, rows.findIndex((row) => !row.here && !row.makes)) : 0;
+  const current = Math.min(selected ?? first, Math.max(0, rows.length - 1));
+  // The arrows can go past what is in view. The pointer cannot, so it moves nothing.
+  const byKeys = useRef(false);
+  const step = (to: number) => {
+    byKeys.current = true;
+    setSelected(Math.max(0, Math.min(to, rows.length - 1)));
+  };
   const pick = (row: Row | undefined) => row && !row.here && onPick(row);
 
   // What was typed while this was still loading comes first.
@@ -46,7 +56,8 @@ export function ChooseList<Row extends ChoiceRow>({ label, placeholder, listLabe
     if (typed) early.current(typed);
   }, []);
   useEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+    if (byKeys.current) list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+    byKeys.current = false;
   }, [current]);
 
   return (
@@ -61,14 +72,14 @@ export function ChooseList<Row extends ChoiceRow>({ label, placeholder, listLabe
         value={query}
         onChange={(e) => {
           onQuery(e.target.value);
-          setSelected(0);
+          setSelected(null);
         }}
         onKeyDown={(e) => {
           // Enter that ends a composed word is the keyboard's, not a choice.
           if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") onClose();
-          else if (e.key === "ArrowDown") setSelected(Math.min(current + 1, rows.length - 1));
-          else if (e.key === "ArrowUp") setSelected(Math.max(current - 1, 0));
+          else if (e.key === "ArrowDown") step(current + 1);
+          else if (e.key === "ArrowUp") step(current - 1);
           else if (e.key === "Enter") {
             // Only from a list that is drawn for what the field says now.
             if (e.currentTarget.value === query) pick(rows[current]);

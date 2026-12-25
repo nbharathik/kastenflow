@@ -197,9 +197,6 @@ pub(crate) fn save(root: &Path, all: &[GuardSession]) -> Result<()> {
         })
         .collect();
     let path = root.join(KEPT);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     write_atomic(
         &path,
         serde_json::to_string(&kept).unwrap_or_default().as_bytes(),

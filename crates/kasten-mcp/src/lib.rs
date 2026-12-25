@@ -365,6 +365,15 @@ fn serve(args: &[String], app: bool) -> ExitCode {
     if options.check {
         return print_check(&kasten);
     }
+    if let Some(trouble) = kasten.history_trouble().filter(|_| !kasten.has_history()) {
+        say(&format!(
+            "kasten-mcp: the history of {} is off: {}, so agent changes could not be undone. \
+             Vault health in KastenFlow says what to do.\n",
+            options.vault.display(),
+            trouble.what
+        ));
+        return ExitCode::from(2);
+    }
     if !kasten.has_history() {
         say(&format!(
             "kasten-mcp: {} keeps no history, so agent changes could not be undone. \

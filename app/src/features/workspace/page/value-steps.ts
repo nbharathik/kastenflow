@@ -2,13 +2,15 @@
 // picture), as steps of the window's undo. No notice says so, as the field
 // shows it; Ctrl+Z takes it back all the same.
 
-import type { NoteFile, NoteMeta } from "../../../lib/vault/types";
+import type { NoteFile, NoteMeta, Renamed } from "../../../lib/vault/types";
 import { writeProps } from "../../calendar/write";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { readPageMeta, type MetaKey } from "../../pages/page/page-meta";
 import { namedByPath } from "../../panel/links/related";
 import { titleOf } from "../names";
 import { useWorkspace } from "../store";
+import { takeBackRename } from "../placing";
+import { tagsBack } from "../tags-back";
 import { noteAt } from "../tree";
 import { remember, still, undoValues, type Say } from "../undo";
 import { flushPath, reloadOpenPage, takeIn } from "./open-page";
@@ -42,11 +44,13 @@ export function rememberTags(before: NoteMeta, saved: NoteMeta): void {
   const added = without(saved.tags, before.tags);
   const gone = without(before.tags, saved.tags);
   if (added.length + gone.length === 0) return;
-  const set = (on: string[], off: string[]) => async () => {
+  const set = (on: string[], off: string[], was: readonly string[]) => async () => {
     const { client, noteChanged } = useWorkspace.getState();
     if (!client) return false;
     await flushPath(saved.path);
-    const note = await client.setTags(saved.path, on, off);
+    // A tag that comes back goes where it stood.
+    const [back, moved] = tagsBack(was, noteAt(useWorkspace.getState().notes, saved.path)?.tags ?? [], on);
+    const note = await client.setTags(saved.path, back, [...off, ...moved]);
     noteChanged(note.meta);
     takeIn(note);
     return true;
@@ -57,9 +61,9 @@ export function rememberTags(before: NoteMeta, saved: NoteMeta): void {
   };
   const tags = (list: readonly string[]) => list.map((tag) => `#${tag}`).join(", ");
   remember(added.length > 0 ? `Added ${tags(added)} to “${titleOf(saved)}”` : `Took ${tags(gone)} off “${titleOf(saved)}”`, {
-    run: set(gone, added),
+    run: set(gone, added, before.tags),
     fits: has(added, gone),
-    again: set(added, gone),
+    again: set(added, gone, saved.tags),
     fitsAgain: has(gone, added),
     page: saved.id,
   });
@@ -85,14 +89,15 @@ export function rememberHeader(key: Exclude<MetaKey, "title">, before: string, a
 }
 
 /** Remembers that the page was renamed in its own title. */
-export function rememberTitle(was: NoteMeta | undefined, now: NoteMeta): void {
+export function rememberTitle(was: NoteMeta | undefined, renamed: Renamed): void {
+  const now = renamed.note.meta;
   // The first title of a new page is part of writing it.
   if (!was || titleOf(was) === "Untitled" || was.title === now.title) return;
-  const rename = (from: NoteMeta, title: string) => async (say: Say) => {
-    if (!(await useWorkspace.getState().rename(from.path, title, say))) return false;
-    const moved = useWorkspace.getState().notes.find((n) => (from.id ? n.id === from.id : n.title === title));
+  const back = async (say: Say) => {
+    if (!(await takeBackRename(renamed, was.path, was.title, say))) return false;
+    const moved = useWorkspace.getState().notes.find((n) => (now.id ? n.id === now.id : n.title === was.title));
     if (moved) reloadOpenPage(moved.path);
     return true;
   };
-  remember(`Renamed “${was.title}” to “${now.title}”`, { run: rename(now, was.title), fits: () => still(now, (n) => n.title), page: now.id });
+  remember(`Renamed “${was.title}” to “${now.title}”`, { run: back, fits: () => still(now, (n) => n.title), page: now.id });
 }

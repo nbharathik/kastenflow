@@ -87,7 +87,7 @@ other app. A web address alone is saved with the page's text, if the page can be
   command to bind in your desktop's own keyboard settings.
 - KastenFlow stays in the tray (on a Mac, in the Dock) when you close its window, so the
   shortcut and the backup go on. The tray's menu also has **Back up now**, **Get latest**
-  and **Quit KastenFlow**. To quit with the window, turn off **Keep running when the window
+  and **Quit KastenFlow**, and `Ctrl+Q` quits as well. To quit with the window, turn off **Keep running when the window
   closes** in the same settings.
 
 You can also catch things [on your phone](on-your-phone.md) and

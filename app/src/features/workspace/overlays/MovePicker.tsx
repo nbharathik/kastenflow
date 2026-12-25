@@ -16,7 +16,8 @@ export function MovePicker({ path }: { path: string }) {
   const [query, setQuery] = useState("");
   const close = () => useShell.getState().setMoving(null);
   const loose = Boolean(note && !note.project && !note.parent);
-  const places = useMemo(() => placesFor(notes, note, query), [notes, note, query]);
+  // A new project only when it is chosen.
+  const places = useMemo(() => placesFor(notes, note, query).map((place) => ({ ...place, makes: place.go.kind === "create" })), [notes, note, query]);
   const hint = note?.kind === "page" ? "a project or a page" : "a project";
 
   return (

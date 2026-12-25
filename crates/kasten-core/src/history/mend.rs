@@ -12,6 +12,7 @@ use git2::{ErrorCode, Oid, Repository};
 
 use super::folder::{has_git_folder, stays_inside};
 use super::loose::may_read;
+use super::trust::{self, GitAsks};
 use super::{History, open_here};
 use crate::aside::keep_aside;
 use crate::atomic::write_atomic;
@@ -28,6 +29,8 @@ pub(crate) enum Found {
     None,
     /// One to go on with, and what was put right in it, if anything was.
     Open(Box<History>, Option<String>),
+    /// One the person has to say a word on first (history/trust.rs).
+    Asks(GitAsks),
     /// One that cannot be used, and why, without a full stop.
     Broken(String),
 }
@@ -36,6 +39,11 @@ pub(crate) enum Found {
 /// certain. Never an error: a vault opens without its history too.
 pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
     if matches!(has_git_folder(root), Ok(true)) {
+        match trust::asks(root) {
+            Ok(None) => {}
+            Ok(Some(asks)) => return Found::Asks(asks),
+            Err(why) => return Found::Broken(plain(&why)),
+        }
         // Before anything reads it. What cannot be moved is met again below.
         let _ = super::loose::set_aside_at_the_start(root, lock);
     }

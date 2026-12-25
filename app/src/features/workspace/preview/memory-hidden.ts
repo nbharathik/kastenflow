@@ -44,13 +44,13 @@ export class MemoryHidden extends MemoryMoves implements HiddenOps {
       const next = setFrontmatterKey(prefix, HIDDEN_KEY, hidden === null ? null : String(hidden), eol, true);
       return this.put(at, setFrontmatterKey(next, "updated", stamps(this.now()).stamp, eol) + body);
     }
-    if (at.startsWith(".") || !this.holds(at)) throw new Error(`No note at ${at}`);
+    if (at.startsWith(".") || !this.filled(at)) throw new Error(`No note at ${at}`);
     this.keepChoice(at, hidden);
     return null;
   }
 
   /** Whether there is a file at `path`, or a folder with something in it. */
-  private holds(path: string): boolean {
+  private filled(path: string): boolean {
     const { files, decks, boards, diagrams } = this.data;
     return [files, decks, boards, diagrams].some((list) => Object.keys(list ?? {}).some((p) => p === path || p.startsWith(`${path}/`)));
   }

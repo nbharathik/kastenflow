@@ -74,6 +74,20 @@ describe("Window keys", () => {
     again.unmount();
   }, 90_000);
 
+  it("say what is missing, and change nothing unseen, where they have nothing to work on", async () => {
+    await loadCommands();
+    const { layout, place } = useWorkspace.getState();
+    useWorkspace.setState({ place: { view: "home" }, layout: { ...layout, closed: [] }, toasts: [] });
+    const panels = useShell.getState().panels;
+    const said = () => useWorkspace.getState().toasts.map((t) => t.text);
+    for (const id of ["panel", "toggle-properties", "reopen-tab"]) runFor(id)!();
+    expect(said()).toEqual(["The right panel belongs to a page. Open one first", "Open a page first", "No closed tab to open again"]);
+    expect(useShell.getState().panels).toBe(panels);
+    runFor("peek-next")!();
+    await vi.waitFor(() => expect(said()).toContain("Open a page beside a list first"));
+    useWorkspace.setState({ place, layout, toasts: [] });
+  }, 60_000);
+
   it("hold a key pressed while the vault opens, and run it once it is open", async () => {
     await loadCommands();
     useWorkspace.setState({ ready: false });

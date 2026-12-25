@@ -9,7 +9,7 @@ import { Icon } from "../../ui/Icon";
 import { useReorder } from "../../ui/reorder";
 import { Popup } from "../pages/page/Popup";
 import type { CustomizeProps } from "./Customize";
-import { moved, sameList, shifted, toggled } from "./sections";
+import { moved, sameList, toggled } from "./sections";
 
 interface CustomizeMenuProps extends CustomizeProps<string> {
   anchor: RefObject<HTMLElement | null>;
@@ -39,21 +39,31 @@ function useAhead<Id extends string>(saved: readonly Id[], save: CustomizeProps<
 
 export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange: save, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
   const [sections, onChange] = useAhead(saved, save);
-  /** At either end its arrow goes quiet, so the keyboard goes on from the other one. */
-  const step = (event: MouseEvent<HTMLElement>, id: string, by: -1 | 1) => {
-    const pressed = event.currentTarget;
-    const other = by < 0 ? pressed.nextElementSibling : pressed.previousElementSibling;
-    onChange(shifted(sections, id, by));
+  const list = useRef<HTMLUListElement>(null);
+  const zoneOf = (id: string) => (columns ? columns.of(id) : (defs.find((d) => d.id === id)?.zone ?? "main"));
+  // Shown sections in their order, the main column's and then the side's.
+  const arranged = [...sections.filter((id) => zoneOf(id) !== "side"), ...sections.filter((id) => zoneOf(id) === "side")];
+  const columnOf = (id: string) => arranged.filter((other) => zoneOf(other) === zoneOf(id));
+  // Let go among the other column's, it goes to that end of its own: past a section of the other one nothing would be seen to move.
+  const land = (id: string, to: string) => (zoneOf(to) === zoneOf(id) ? to : zoneOf(id) === "side" ? columnOf(id)[0]! : columnOf(id).at(-1)!);
+  // While one is dragged only this list shows the new order.
+  const { order, held, press } = useReorder(list, arranged, (id, to) => onChange(moved(sections, id, land(id, to))));
+  useFlip(list, order.join(" "));
+  // One place in its own column.
+  const beside = (id: string, step: 1 | -1): string | undefined => {
+    const column = columnOf(id);
+    return column[column.indexOf(id) + step];
+  };
+  const shift = (event: MouseEvent<HTMLButtonElement>, id: string, to: string | undefined) => {
+    if (to === undefined) return;
+    const pair = event.currentTarget.parentElement;
+    onChange(moved(sections, id, to));
+    // At the end of the column the button pressed is off: the keyboard goes on at the other one.
     requestAnimationFrame(() => {
-      const now = document.activeElement;
-      if (now === document.body || now?.matches(":disabled")) (other as HTMLElement | null)?.focus();
+      if (pair && !pair.querySelector("button:focus:not(:disabled)")) pair.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     });
   };
-  const list = useRef<HTMLUListElement>(null);
-  // While one is dragged only this list shows the new order.
-  const { order, held, press } = useReorder(list, sections, (id, to) => onChange(moved(sections, id, to)));
-  useFlip(list, order.join(" "));
-  // Shown sections first, in their order, then the rest as defs has them.
+  // Then the rest as defs has them.
   const rows = [...order.map((id) => defs.find((d) => d.id === id)!).filter(Boolean), ...defs.filter((d) => !sections.includes(d.id))];
   return (
     <Popup label={`Customize ${label.toLowerCase()}`} anchor={anchor} onClose={onClose} className="kasten-dash-customize">
@@ -61,7 +71,7 @@ export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange
       <ul ref={list} className="relative">
         {rows.map((def) => {
           const on = sections.includes(def.id);
-          const at = sections.indexOf(def.id);
+          const [above, below] = [beside(def.id, -1), beside(def.id, 1)];
           return (
             <li
               key={def.id}
@@ -86,8 +96,8 @@ export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange
               {on && (
                 <span className="kasten-dash-customize-move">
                   {columns && <ColumnButton label={def.label} column={columns.of(def.id)} onPut={(column) => columns.put(def.id, column)} />}
-                  <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={(event) => step(event, def.id, -1)} />
-                  <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={(event) => step(event, def.id, 1)} />
+                  <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={above === undefined} onClick={(event) => shift(event, def.id, above)} />
+                  <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={below === undefined} onClick={(event) => shift(event, def.id, below)} />
                 </span>
               )}
             </li>

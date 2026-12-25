@@ -72,6 +72,20 @@ describe("searching everything", () => {
     expect(rows()).toEqual(["tent"]);
   });
 
+  it("starts in its field, but leaves the keys with someone who goes along the tabs", () => {
+    render(
+      <div role="tablist">
+        <button role="tab">A tab</button>
+      </div>,
+    );
+    const view = render(<SearchView />);
+    expect(document.activeElement).toBe(field());
+    view.unmount();
+    screen.getByRole("tab").focus();
+    render(<SearchView />);
+    expect(document.activeElement).toBe(screen.getByRole("tab"));
+  });
+
   it("replaces what is looked for in a dialog of its own, without the filters", async () => {
     render(<SearchView />);
     type("tag:gear tent");

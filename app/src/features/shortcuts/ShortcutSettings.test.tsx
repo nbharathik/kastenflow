@@ -53,6 +53,24 @@ describe("Keyboard shortcuts in Settings", () => {
     expect(JSON.parse(localStorage.getItem("kasten.keys")!)).toEqual({ journal: ["Mod+Shift+U"] });
   });
 
+  it("leaves out the commands of a plugin that is off, which have no name", () => {
+    render(<ShortcutSettings />);
+    const names = screen.getAllByRole("button", { name: /^Change the key for / }).map((b) => b.getAttribute("aria-label")!.replace("Change the key for ", ""));
+    expect(names.length).toBeGreaterThan(100);
+    // An id is one word in small letters, with hyphens.
+    expect(names.filter((name) => /^[a-z]+(-[a-z]+)*$/.test(name))).toEqual([]);
+  });
+
+  it("clears what was looked for with the first Escape", () => {
+    render(<ShortcutSettings />);
+    const find = screen.getByRole("searchbox", { name: "Find a command" }) as HTMLInputElement;
+    fireEvent.change(find, { target: { value: "journal" } });
+    // Not left to the window, which would close.
+    expect(fireEvent.keyDown(find, { key: "Escape" })).toBe(false);
+    expect(find.value).toBe("");
+    expect(fireEvent.keyDown(find, { key: "Escape" })).toBe(true);
+  });
+
   it("warns of a key another command has, and takes it only when told to", () => {
     render(<ShortcutSettings />);
     const change = changeKey("Go to Calendar");

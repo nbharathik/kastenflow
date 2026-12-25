@@ -13,6 +13,7 @@ import { useToday } from "../../lib/use-today";
 import type { ReplaceScope } from "../../lib/vault/replace-types";
 import { Button } from "../../ui/Button";
 import { lineIcon } from "../../ui/glyph";
+import { startsInField } from "../../ui/place";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
@@ -258,7 +259,7 @@ export function SearchView({ query: saved }: { query?: string }) {
         ]}
       >
         <div className="kasten-search-top">
-          <SearchField value={query} onChange={type} placeholder="Search everything" className="kasten-search-field" input={{ ...field, onKeyDown: onFieldKey, autoFocus: true, spellCheck: false }} />
+          <SearchField value={query} onChange={type} placeholder="Search everything" className="kasten-search-field" input={{ ...field, onKeyDown: onFieldKey, autoFocus: startsInField(), spellCheck: false }} />
           <Filters query={query} onQuery={type}>
             {OldHits && (
               <Button tone="quiet" role="switch" aria-checked={old} className="kasten-search-old" onClick={() => setOld(!old)}>

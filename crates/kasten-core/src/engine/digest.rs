@@ -166,9 +166,6 @@ fn read_cache(root: &Path) -> Option<Cached> {
 
 fn write_cache(root: &Path, cached: &Cached) -> Result<()> {
     let path = root.join(CACHE);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string(cached).unwrap_or_else(|_| "{}".to_owned());
     write_atomic(&path, text.as_bytes())?;
     Ok(())

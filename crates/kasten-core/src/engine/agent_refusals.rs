@@ -128,10 +128,14 @@ impl Kasten {
         Ok(())
     }
 
-    /// Refuses when a locked note other than `path` links to `title`: the
-    /// op would rewrite that link.
+    /// Refuses when a locked note other than `path` links to `title`, or by
+    /// path to the note at `path`: the op would rewrite that link.
     pub(super) fn no_locked_links(&self, title: &str, path: &str, doing: &str) -> Result<()> {
-        for other in self.index().linking(title)? {
+        let mut linking = self.index().linking(title)?;
+        if !path.is_empty() {
+            linking.extend(self.index().linking_by_path(&[path])?);
+        }
+        for other in linking {
             if other != path && self.vault.read(&other).is_ok_and(|n| locked_for_agents(&n)) {
                 return Err(Error::Invalid(format!(
                     "{other} is locked and links to “{title}”, so an agent cannot {doing}"

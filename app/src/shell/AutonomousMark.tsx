@@ -10,8 +10,8 @@ import { useWorkspace } from "../features/workspace/store";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 
-/** A project's folder name as words. */
-const titleOf = (folder: string) => folder.replace(/[-_]+/g, " ");
+/** What a project is called, by its folder; the folder's name as words while the project is not in the list. */
+const titleOf = (folder: string) => useWorkspace.getState().notes.find((n) => n.kind === "project" && n.project === folder)?.title ?? folder.replace(/[-_]+/g, " ");
 
 /** How often the clock is looked at, so a time box that ends takes the mark away. */
 const TICK_MS = 30_000;

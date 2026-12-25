@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 use super::notes::{HUMAN, OpenVault};
 use crate::app_settings::{AppSettings, Whereabouts};
 use crate::backup::blocking;
+use crate::chat::store::vault_hash;
 
 /// Tells the window to look at the history again.
 fn told(app: &AppHandle) {
@@ -60,6 +61,44 @@ pub async fn history_from_backup(
     Ok(aside)
 }
 
+/// Lets the vault's `.git` folder do what it holds, on this computer, and goes
+/// on with the history. `mark` is of what the window showed.
+#[tauri::command]
+pub async fn history_trust_git(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    mark: String,
+) -> Result<(), String> {
+    let kasten = state.require()?;
+    blocking(move || {
+        kasten
+            .trust_git_folder(&mark, Instant::now())
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    told(&app);
+    Ok(())
+}
+
+/// Goes on with the history without what the vault's `.git` folder holds that
+/// can start programs; it is kept beside under another name.
+#[tauri::command]
+pub async fn history_clean_git(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    mark: String,
+) -> Result<(), String> {
+    let kasten = state.require()?;
+    blocking(move || {
+        kasten
+            .clean_git_folder(&mark, Instant::now())
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    told(&app);
+    Ok(())
+}
+
 /// Writes the settings in force to the vault's settings file again. What a
 /// damaged one held is kept beside it.
 #[tauri::command(async)]
@@ -100,20 +139,53 @@ fn whereabouts(settings: &AppSettings, kasten: &Kasten) -> Result<(String, Where
 
 /// Remembers the folder the vault is in, unless the person has to be asked
 /// something about it first. Best effort: it only helps when the folder moves.
-pub(crate) fn note_folder(settings_dir: &Path, kasten: &Kasten) {
+/// What the app keeps for the vault in `data`, its own folder, goes along
+/// when it did.
+pub(crate) fn note_folder(settings_dir: &Path, data: Option<&Path>, kasten: &Kasten) {
     let settings = AppSettings::load(settings_dir);
-    let id = match whereabouts(&settings, kasten) {
-        Ok((id, Whereabouts::Settled)) => id,
-        Ok((_, Whereabouts::Copy)) => match kasten.rename_vault_id() {
+    let Ok((id, found)) = whereabouts(&settings, kasten) else {
+        return;
+    };
+    let here = kasten.root().display().to_string();
+    if found != Whereabouts::Copy
+        && let (Some(data), Some(before)) = (data, settings.vault_folders.get(&id))
+    {
+        carry_files(data, before, &here);
+    }
+    let id = match found {
+        Whereabouts::Settled => id,
+        Whereabouts::Copy => match kasten.rename_vault_id() {
             Ok(id) => id,
             Err(_) => return,
         },
-        Ok((_, Whereabouts::Moved(_))) | Err(_) => return,
+        Whereabouts::Moved(_) => return,
     };
-    let here = kasten.root().display().to_string();
     let _ = AppSettings::update(settings_dir, |settings| {
         settings.vault_folders.insert(id, here);
     });
+}
+
+/// The app's own folders with one in each for every vault, named after where
+/// the vault is: saved chats, what was attached to them, and rehearsals.
+const BY_VAULT: [&str; 3] = ["chats", "chat-attachments", "rehearsals"];
+
+/// Takes what the app keeps in `data` for the vault that was in `before` to
+/// where it is looked for now that the vault is in `here`. What is there
+/// already stays, and so does what cannot be moved.
+fn carry_files(data: &Path, before: &str, here: &str) {
+    if before == here {
+        return;
+    }
+    for kind in BY_VAULT {
+        let from = data.join(kind).join(vault_hash(before));
+        let to = data.join(kind).join(vault_hash(here));
+        if from.is_dir()
+            && !to.exists()
+            && let Err(err) = std::fs::rename(&from, &to)
+        {
+            eprintln!("What the app keeps for a moved vault stays behind: {err}");
+        }
+    }
 }
 
 /// Whether the open vault's folder was moved or renamed and its backup still
@@ -186,10 +258,11 @@ mod tests {
         ));
         let settings_dir = base.join("settings");
         fs::create_dir_all(&settings_dir).unwrap();
+        let data = base.join("data");
         let old = base.join("Notes");
         let kasten = Kasten::init(&old, "Notes").unwrap();
         let old = kasten.root().to_path_buf();
-        note_folder(&settings_dir, &kasten);
+        note_folder(&settings_dir, Some(&data), &kasten);
         let id = kasten.vault_id().unwrap();
         drop(kasten);
         AppSettings::update(&settings_dir, |s| {
@@ -198,14 +271,24 @@ mod tests {
         })
         .unwrap();
 
+        // A chat saved while the vault was in the old folder.
+        let chats = |folder: &Path| {
+            let hash = vault_hash(&folder.display().to_string());
+            data.join("chats").join(hash).join("one.json")
+        };
+        fs::create_dir_all(chats(&old).parent().unwrap()).unwrap();
+        fs::write(chats(&old), "{}").unwrap();
+
         let new = old.with_file_name("My notes");
         fs::rename(&old, &new).unwrap();
         let kasten = Kasten::open(&new).unwrap();
-        note_folder(&settings_dir, &kasten);
+        note_folder(&settings_dir, Some(&data), &kasten);
         let settings = AppSettings::load(&settings_dir);
         let (same, found) = whereabouts(&settings, &kasten).unwrap();
         assert_eq!(same, id);
         assert_eq!(found, Whereabouts::Moved(old.display().to_string()));
+        // The chats go along at once, whatever is answered about the backup.
+        assert!(chats(&new).is_file() && !chats(&old).exists());
 
         // The old folder is there again, as a copy would leave it.
         fs::create_dir_all(old.join(".kasten/cache")).unwrap();
@@ -214,10 +297,12 @@ mod tests {
             old.join(".kasten/cache/vault-id"),
         )
         .unwrap();
-        note_folder(&settings_dir, &kasten);
+        note_folder(&settings_dir, Some(&data), &kasten);
         assert_ne!(kasten.vault_id().unwrap(), id);
         let settings = AppSettings::load(&settings_dir);
         assert_eq!(settings.vault_folders.len(), 2);
+        // A copy takes nothing from the vault it was made of.
+        assert!(chats(&new).is_file() && !chats(&old).exists());
         drop(kasten);
         // Only the test's own folder under the system temp folder.
         let _ = fs::remove_dir_all(&base);

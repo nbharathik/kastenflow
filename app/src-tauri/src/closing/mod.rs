@@ -5,7 +5,7 @@
 //! something is not. In that case the page shows the person what, before the
 //! app quits or restarts. A page that does not answer at all, busy or broken,
 //! never keeps the app open: after a few seconds it goes ahead anyway, and
-//! asking again goes ahead at once.
+//! asking again after a moment goes ahead at once.
 //!
 //! `flow.rs` decides what each request does; this carries it out. Only the
 //! main window takes part: any other window closes on its own. `ask.rs` is
@@ -40,6 +40,10 @@ const ASK_PERSON: &str = "kasten://closing-asks";
 /// How long the page has to say it is writing before the app goes ahead
 /// anyway.
 const GRACE: Duration = Duration::from_secs(5);
+
+/// How long the page has before asking for the same again goes ahead without
+/// it: longer than between two clicks.
+const MOMENT: Duration = Duration::from_millis(1500);
 
 /// How long a page that is writing has to finish. It gives up sooner itself
 /// (`WAIT_MS` in before-exit.ts) and says that something is not written.
@@ -80,7 +84,9 @@ fn grace(app: &AppHandle, round: u32, time: Duration) {
     let _ = std::thread::Builder::new()
         .name("kasten-closing".into())
         .spawn(move || {
-            std::thread::sleep(time);
+            std::thread::sleep(MOMENT);
+            run(&app, Event::Late(round));
+            std::thread::sleep(time.saturating_sub(MOMENT));
             run(&app, Event::GraceOver(round));
         });
 }
@@ -163,13 +169,20 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
+/// The page's own Quit: the way out where a desktop shows no tray icon.
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    quit_when_written(&app);
+}
+
 /// Quits once the page has written, as from the tray's Quit.
 pub fn quit_when_written(app: &AppHandle) {
     run(app, Event::Asked(Then::Quit));
 }
 
-/// Holds a request to quit that comes from the person, such as Cmd+Q on
-/// macOS; the app's own `exit` and `request_restart` go through.
+/// Holds a request to quit that comes from the system; the app's own `exit`
+/// and `request_restart` go through. A Mac asks nothing on its own Quit, so the
+/// menu there has ours (`app_menu.rs`).
 pub fn on_exit_requested(app: &AppHandle, api: &ExitRequestApi, code: Option<i32>) {
     if code.is_none() && run(app, Event::Asked(Then::Quit)) {
         api.prevent_exit();

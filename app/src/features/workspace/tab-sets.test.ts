@@ -52,7 +52,7 @@ describe("a set saved with the window's layout", () => {
     expect(set.tabs.map((t) => t.place)).toEqual([page("a.md"), page("b.md"), { view: "boards", path: "m.canvas" }, { view: "web", url: "https://example.com/x" }]);
     // The page both panes hold is one tab; the left pane keeps its pinned tab first.
     expect(set.layout).toEqual({
-      panes: [{ tabs: [0, 1], size: 2 }, { tabs: [2, 0, 3], size: 1 }],
+      panes: [{ tabs: [0, 1], size: 2, front: 0 }, { tabs: [2, 0, 3], size: 1, front: 0 }],
       sidebarOpen: false,
       sidebarWidth: 300,
       right: { open: true, width: 360, tab: "history" },
@@ -78,7 +78,7 @@ describe("a set saved with the window's layout", () => {
   it("leaves out a layout that does not hold together, and keeps the tabs", () => {
     const base = { name: "S", tabs: [{ place: page("a.md"), pinned: false }, { place: page("b.md"), pinned: false }] };
     const read = (layout: unknown) => readSets([{ ...base, layout }])[0]!;
-    expect(read({ panes: [{ tabs: [0, 5] }], sidebarWidth: 1000 }).layout).toEqual({ panes: [{ tabs: [0] }], sidebarWidth: 640 });
+    expect(read({ panes: [{ tabs: [0, 5], front: 5 }], sidebarWidth: 1000 }).layout).toEqual({ panes: [{ tabs: [0] }], sidebarWidth: 640 });
     for (const bad of [null, "x", { panes: "x" }, { panes: [] }, { panes: [{ tabs: [] }] }, { panes: [{ tabs: [9] }] }, { panes: Array.from({ length: 4 }, () => ({ tabs: [0] })) }]) {
       const set = read(bad);
       expect(set.layout, JSON.stringify(bad)).toBeUndefined();

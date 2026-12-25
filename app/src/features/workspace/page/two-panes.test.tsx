@@ -104,4 +104,20 @@ it("typing in both before either is saved is all in the file", async () => {
     expect(words(pane)).toContain("typed on the left");
     expect(words(pane)).toContain("typed on the right");
   }
+  // Both were typed here: nothing came from outside the app.
+  expect(toasts()).toEqual([]);
+});
+
+it("a page renamed from the sidebar shows its new name in every pane, also with Undo, and goes on being written in", async () => {
+  await show("left");
+  await show("right");
+  const title = (pane: string) => within(screen.getByRole("region", { name: pane })).getByRole<HTMLTextAreaElement>("textbox", { name: "Page title" }).value;
+  await act(() => useWorkspace.getState().rename(PATH, "Better plan"));
+  await expect.poll(() => [title("left"), title("right")]).toEqual(["Better plan", "Better plan"]);
+  await act(async () => useWorkspace.getState().toasts.at(-1)!.action!.run());
+  await expect.poll(() => [title("left"), title("right")]).toEqual(["Plan", "Plan"]);
+  await type("left", "First line", "First line, after the names");
+  await expect.poll(file, { timeout: 5_000 }).toContain("First line, after the names");
+  expect(await file()).toContain("title: Plan");
+  expect(await paths()).toEqual([PATH]);
 });

@@ -3,11 +3,23 @@
 import { create } from "zustand";
 
 import { otherPane, stepOf } from "../features/workspace/tab-moves";
-import { activeTab, focusedPane, type Pane } from "../features/workspace/tabs";
+import { activeTab, currentTab, focusedPane, type Pane } from "../features/workspace/tabs";
 import { useWorkspace } from "../features/workspace/store";
 import { say } from "../lib/say";
+import { firstVisible } from "./visible-dom";
 
 const ws = () => useWorkspace.getState();
+
+/** Shows a Home tab, here or in the pane to the right ("+", Ctrl+T). With Home in front already there is no second one: the cursor goes into its field. */
+export function openHome(toRight = false): void {
+  const before = currentTab(ws().layout).id;
+  if (toRight) ws().openRight({ view: "home" });
+  else ws().openTab({ view: "home" });
+  const { layout } = ws();
+  if (currentTab(layout).id !== before) return;
+  const pane = document.querySelector(`[data-pane-id="${CSS.escape(layout.focus)}"]`);
+  if (pane) firstVisible<HTMLElement>("[data-capture-box]", pane)?.focus();
+}
 
 /** Moves a tab one place along its row, saying where it is then. */
 export function moveTabBy(pane: Pane, tabId: string, step: -1 | 1): void {

@@ -6,7 +6,8 @@ use crate::common;
 use std::fs;
 
 use common::{NOW, dev_vault};
-use kasten_core::{frontmatter, journal_day};
+use kasten_core::history::Actor;
+use kasten_core::{Kasten, Kind, NewNote, frontmatter, journal_day};
 
 #[test]
 fn untouched_daily_planner_starts_blank_but_preserves_written_content() {
@@ -165,4 +166,35 @@ fn a_missing_or_unsafe_journal_template_falls_back_to_the_usual_one() {
             day.text
         );
     }
+}
+
+#[test]
+fn a_template_written_by_hand_starts_days_and_pages_whatever_its_file_is_called() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let own = "---\ntitle: \"{{title}}\"\n---\n## Top three\n";
+    fs::write(root.join("templates/My Week.md"), own).unwrap();
+    fs::create_dir_all(root.join("templates/Work")).unwrap();
+    fs::write(
+        root.join("templates/Work/Stand up.md"),
+        own.replace("Top three", "Blockers"),
+    )
+    .unwrap();
+    let k = Kasten::open(&root).unwrap();
+    let mut config = k.config();
+    config.journal_template = Some("My Week".into());
+    k.set_config(config).unwrap();
+    let day = k.journal(&Actor::Human, None, "2026-10-08", NOW).unwrap();
+    assert!(day.text.contains("## Top three"), "{}", day.text);
+    let empty = NewNote {
+        kind: Kind::Page,
+        title: "Monday".into(),
+        date: "2026-10-08".into(),
+        project: None,
+        parent: None,
+        template: Some("Work/Stand up".into()),
+        icon: None,
+    };
+    let page = k.create(&Actor::Human, &empty, NOW).unwrap();
+    assert!(page.text.contains("## Blockers"), "{}", page.text);
 }

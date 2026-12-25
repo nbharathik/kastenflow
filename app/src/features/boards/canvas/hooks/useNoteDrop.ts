@@ -6,6 +6,7 @@
 import { useReactFlow } from "@xyflow/react";
 import { useState, type DragEvent } from "react";
 
+import { holdsFolder } from "../../../../lib/dropped-folder";
 import { useSources } from "../../../sources/store";
 import { carriesHighlights, carriesNotes, droppedHighlights, droppedNotes } from "../../../workspace/drag";
 import type { BoardController } from "../state/controller";
@@ -46,7 +47,7 @@ export function useNoteDrop(board: BoardController) {
         } else if (carriesNotes(event)) {
           event.preventDefault();
           void addNotes(board, droppedNotes(event), at(), { exact: true });
-        } else if (event.dataTransfer.files.length > 0) {
+        } else if (event.dataTransfer.files.length > 0 && !holdsFolder(event.dataTransfer)) {
           event.preventDefault();
           void addFiles(board, Array.from(event.dataTransfer.files), at());
         }

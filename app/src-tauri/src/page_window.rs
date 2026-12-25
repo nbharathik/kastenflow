@@ -27,6 +27,8 @@ const WIDTH: f64 = 900.0;
 const HEIGHT: f64 = 780.0;
 /// More than anybody keeps in sight, and few enough for a small computer.
 const MOST: usize = 8;
+/// How long a window has to answer that it closes or stays, before closing it once more goes through.
+const ANSWERS: Duration = Duration::from_secs(3);
 /// How long the windows have to write when the app goes.
 const WRITING: Duration = Duration::from_secs(8);
 
@@ -34,6 +36,7 @@ const WRITING: Duration = Duration::from_secs(8);
 /// what it holds. Settings, backups, chats, whole-vault changes and everything about the app's windows stay with the main window.
 const COMMANDS: &[&str] = &[
     "page_window_close",
+    "page_window_stay",
     "tell_windows",
     "pages_saved",
     "app_info",
@@ -142,12 +145,17 @@ const COMMANDS: &[&str] = &[
     "desktop_prefs",
 ];
 
-/// The open windows: the file each shows, by the window's name, and whether it has been asked to close.
+/// The open windows: the file each shows, by the window's name, and since when it owes an answer to being closed.
 static OPEN: Mutex<BTreeMap<String, Shown>> = Mutex::new(BTreeMap::new());
 
 struct Shown {
     path: String,
-    asked: bool,
+    asked: Option<Instant>,
+}
+
+/// Whether closing the window goes through at once: it was asked a while ago and has not answered, so nothing is to be had from it.
+fn silent(asked: Option<Instant>, now: Instant) -> bool {
+    asked.is_some_and(|since| now.saturating_duration_since(since) >= ANSWERS)
 }
 
 fn open() -> std::sync::MutexGuard<'static, BTreeMap<String, Shown>> {
@@ -265,7 +273,7 @@ pub fn open_page_window(app: AppHandle, path: String) -> Result<(), String> {
             label.clone(),
             Shown {
                 path: path.clone(),
-                asked: false,
+                asked: None,
             },
         );
         (label, already)
@@ -326,6 +334,14 @@ pub fn page_window_close(window: Window) -> Result<(), String> {
     window.destroy().map_err(|err| err.to_string())
 }
 
+/// The window could not write everything and has said so: it stays, and the next request to close it writes again first.
+#[tauri::command]
+pub fn page_window_stay(window: Window) {
+    if let Some(shown) = open().get_mut(window.label()) {
+        shown.asked = None;
+    }
+}
+
 /// Has every page window write and close, before the app goes. Answers the files of those that could not in time.
 #[tauri::command(async)]
 pub fn close_page_windows(app: AppHandle) -> Vec<String> {
@@ -339,8 +355,8 @@ pub fn close_page_windows(app: AppHandle) -> Vec<String> {
     open().values().map(|shown| shown.path.clone()).collect()
 }
 
-/// Holds the first request to close a page window until it has written; a second one, of a window that does not answer or could
-/// not save, goes through (what is not saved is kept on this computer).
+/// Holds a request to close a page window until it has written. It closes itself then, or says that it stays because something is not
+/// saved; one that says nothing goes when it is closed once more (what is not saved is kept on this computer).
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let label = window.label();
     if !is_page_window(label) {
@@ -348,10 +364,20 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
     match event {
         WindowEvent::CloseRequested { api, .. } => {
-            let first = open()
-                .get_mut(label)
-                .is_some_and(|shown| !std::mem::replace(&mut shown.asked, true));
-            if first && window.emit_to(label, CLOSING, ()).is_ok() {
+            let now = Instant::now();
+            let asked = match open().get_mut(label) {
+                Some(shown) => {
+                    let before = shown.asked;
+                    shown.asked = before.or(Some(now));
+                    before
+                }
+                None => return,
+            };
+            if silent(asked, now) {
+                return;
+            }
+            // Closed twice in a moment: it is at it already.
+            if asked.is_some() || window.emit_to(label, CLOSING, ()).is_ok() {
                 api.prevent_close();
             }
         }
@@ -385,6 +411,14 @@ mod tests {
         for other in ["main", "page-", "page-x", "web-1", "presenter"] {
             assert!(!is_page_window(other), "{other}");
         }
+    }
+
+    #[test]
+    fn only_a_window_that_does_not_answer_is_closed_without_writing() {
+        let now = Instant::now();
+        assert!(!silent(None, now), "never asked, or it said that it stays");
+        assert!(!silent(Some(now), now + Duration::from_millis(200)));
+        assert!(silent(Some(now), now + ANSWERS));
     }
 
     #[test]

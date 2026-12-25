@@ -5,12 +5,12 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Resolve the folder explicitly selected by the caller, including existing
 /// ancestor aliases (for example macOS's /var). Missing suffixes stay missing.
 /// Callers must still validate private paths beneath this boundary.
-pub fn resolve_root(path: &Path) -> io::Result<std::path::PathBuf> {
+pub fn resolve_root(path: &Path) -> io::Result<PathBuf> {
     let absolute = std::path::absolute(path)?;
     let mut existing = absolute.as_path();
     let mut suffix = Vec::new();
@@ -121,4 +121,25 @@ fn check_below(dir: &Path) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// The desktop app's identifier, which names its settings folder.
+pub const APP_ID: &str = "io.github.nbharathik.kasten";
+
+/// The app's settings folder on this computer, outside every vault: the
+/// one the desktop app keeps its own settings in.
+pub fn app_settings_dir() -> Option<PathBuf> {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let base = if cfg!(windows) {
+        var("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|home| home.join("Library/Application Support"))
+    } else {
+        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|home| home.join(".config")))
+    };
+    base.map(|dir| dir.join(APP_ID))
 }

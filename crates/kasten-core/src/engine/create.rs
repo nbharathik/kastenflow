@@ -11,7 +11,6 @@ use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, NewNote};
 use crate::rollback::Rollback;
-use crate::slug::slugify;
 use crate::tags::TagSchema;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -45,7 +44,7 @@ pub(crate) fn new_props(
     let from_template = match &new.template {
         Some(name) => {
             vault
-                .read(&format!("templates/{}.md", slugify(name)))?
+                .read(&crate::ops::template_file(vault, name))?
                 .meta
                 .tags
         }

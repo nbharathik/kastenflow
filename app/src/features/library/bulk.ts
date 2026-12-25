@@ -10,6 +10,7 @@ import type { NoticeHow } from "../workspace/notices";
 import { restoreFrom } from "../workspace/restore-from";
 import { putBack, spotOf, type Spot } from "../workspace/placing";
 import { reloadLists } from "../workspace/reload";
+import { tagsBack } from "../workspace/tags-back";
 import { ancestors, movable, noteAt, projectFolder } from "../workspace/tree";
 import type { UndoAction } from "../workspace/undo";
 import { insist, undoMany } from "../workspace/undo-many";
@@ -137,16 +138,19 @@ export async function addTag(deps: BulkDeps, paths: string[], tag: string): Prom
 
 /** Takes `tag` off each note that has it; Undo puts it back. */
 export async function removeTag(deps: BulkDeps, paths: string[], tag: string): Promise<Done> {
-  const spelled = new Map<string, string>();
+  const before = new Map<string, readonly string[]>();
   const { changed, failed, skipped } = await retag(deps, paths, (note) => {
     const found = has(note, tag);
     if (!found || !note) return null;
-    spelled.set(note.path, found);
+    before.set(note.path, note.tags);
     return [[], [found]];
   });
   return {
     text: `Took #${tag} off ${counted(changed, deps.noun ?? "card")}${tail([skipped > 0 && `${skipped} didn't have it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
-    undo: untag(deps, changed, (note) => (has(note, tag) ? null : [[spelled.get(note.path) ?? tag], []])),
+    undo: untag(deps, changed, (note) => {
+      const was = before.get(note.path) ?? [];
+      return has(note, tag) ? null : tagsBack(was, note.tags, [was.find((t) => t.toLowerCase() === tag.toLowerCase()) ?? tag]);
+    }),
   };
 }
 

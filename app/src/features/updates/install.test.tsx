@@ -66,6 +66,20 @@ describe("downloading a new version", () => {
   });
 });
 
+describe("a check after a download", () => {
+  it("starts afresh after a failure and for a newer release, and keeps a download that is still the newest", async () => {
+    const found = (latest: string) => useUpdates.getState().check(async () => ({ ...newer, latest }));
+    useUpdates.setState({ info: newer, phase: "failed", installError: "offline" });
+    await found("0.3.0");
+    expect(useUpdates.getState()).toMatchObject({ phase: "idle", installError: null });
+    useUpdates.setState({ phase: "ready", progress: 1 });
+    await found("0.3.0");
+    expect(useUpdates.getState().phase).toBe("ready");
+    await found("0.4.0");
+    expect(useUpdates.getState()).toMatchObject({ phase: "idle", progress: null });
+  });
+});
+
 describe("installing", () => {
   it("writes and commits what was typed before it installs, and stays busy while Kasten restarts", async () => {
     const install = vi.fn(async () => void steps.push("installed"));
@@ -161,6 +175,8 @@ describe("What's new, where Kasten installs in place", () => {
     expect(screen.getByRole("alert").textContent).toContain("Could not reach GitHub.");
     fireEvent.click(screen.getByRole("button", { name: /Download \(9 MB\)/ }));
     expect(open).toHaveBeenCalledWith(newer.download!.url);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(install).toHaveBeenCalledTimes(2);
   });
 });
 

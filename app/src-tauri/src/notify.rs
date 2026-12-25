@@ -65,7 +65,10 @@ impl Notice {
             Notice::UpdateReady { version } => ("KastenFlow update ready", format!("Version {version} installs when you restart KastenFlow.")),
             Notice::KeepsRunning => (
                 "KastenFlow is still running",
-                if cfg!(target_os = "linux") {
+                if crate::shortcut::wayland() {
+                    // No app takes a shortcut for everywhere there.
+                    "It stays in the tray. Start KastenFlow again to open it, or quit from the tray.".into()
+                } else if cfg!(target_os = "linux") {
                     "It stays in the tray, and the quick note shortcut still works. Start KastenFlow again to open it, or quit from the tray.".into()
                 } else {
                     "It stays in the tray, and the quick note shortcut still works. Quit from the tray icon.".into()

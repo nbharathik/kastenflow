@@ -19,6 +19,8 @@ export interface SetTab {
 export interface SetPane {
   tabs: number[];
   size?: number;
+  /** Which of them was in front (by index); none said is the first one. */
+  front?: number;
 }
 
 /** The arrangement a set keeps when it is saved with its layout. */
@@ -84,6 +86,7 @@ export function setOfWindow(layout: Layout, name: string, notes: readonly NoteMe
   const panes: SetPane[] = [];
   for (const pane of layout.panes) {
     const held: number[] = [];
+    let front: number | undefined;
     for (const tab of pane.tabs) {
       if (tab.place.view === "home") continue;
       let at = tabs.findIndex((t) => samePlace(t.place, tab.place));
@@ -94,8 +97,9 @@ export function setOfWindow(layout: Layout, name: string, notes: readonly NoteMe
         tabs[at]!.pinned = true;
       }
       if (!held.includes(at)) held.push(at);
+      if (tab.id === pane.active) front = at;
     }
-    if (held.length > 0) panes.push({ tabs: held, ...(pane.size !== undefined ? { size: pane.size } : {}) });
+    if (held.length > 0) panes.push({ tabs: held, ...(pane.size !== undefined ? { size: pane.size } : {}), ...(front !== undefined ? { front } : {}) });
   }
   const title = cleanName(name);
   if (!title || tabs.length === 0 || tabs.length > MAX_SET_TABS || panes.length === 0) return null;
@@ -142,7 +146,8 @@ function readLayout(raw: unknown, places: ReadonlyMap<number, number>): SetLayou
     if (!isRecord(pane) || !Array.isArray(pane.tabs)) return undefined;
     const held = [...new Set(pane.tabs.flatMap((i) => places.get(i as number) ?? []))];
     if (held.length === 0) continue;
-    panes.push({ tabs: held, ...(typeof pane.size === "number" && Number.isFinite(pane.size) && pane.size > 0 ? { size: pane.size } : {}) });
+    const front = places.get(pane.front as number);
+    panes.push({ tabs: held, ...(typeof pane.size === "number" && Number.isFinite(pane.size) && pane.size > 0 ? { size: pane.size } : {}), ...(front !== undefined && held.includes(front) ? { front } : {}) });
   }
   if (panes.length === 0 || panes.length > MAX_PANES) return undefined;
   const layout: SetLayout = { panes };
