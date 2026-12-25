@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { useBrowserOn } from "../browser/prefs";
 import { browserBackend } from "../browser/backend";
 import { useDiagramEditor } from "../diagrams/editor";
@@ -97,7 +98,7 @@ export function HealthCenter() {
           Refresh
         </Button>
         <Button size="sm" icon="check" disabled={checking} onClick={() => void check()}>
-          {checking ? "Checking…" : "Check now"}
+          <Words room="Checking…">{checking ? "Checking…" : "Check now"}</Words>
         </Button>
       </div>
       {health ? (

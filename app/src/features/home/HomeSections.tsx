@@ -3,8 +3,8 @@
 // few, load when Home asks for them: Today (the calendar's code) and the
 // whiteboard, deck, week and journal cards.
 
-import { lazy, Suspense } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { CardBoundary } from "./CardBoundary";
 import { CardPlace } from "./CardPlace";
 import { Favourites } from "./Favourites";
@@ -14,11 +14,11 @@ import { RecentList } from "./RecentList";
 import { Inbox, Todos } from "./SideCards";
 import { HOME_SECTIONS, type HomeSection } from "./sections";
 
-const Schedule = lazy(() => import("./Schedule").then((m) => ({ default: m.Schedule })));
-const ExtraCard = lazy(() => import("./ExtraCards").then((m) => ({ default: m.ExtraCard })));
-const AgentsToday = lazy(() => import("./AgentsToday").then((m) => ({ default: m.AgentsToday })));
+const Schedule = lazyNow(() => import("./Schedule").then((m) => m.Schedule));
+const ExtraCard = lazyNow(() => import("./ExtraCards").then((m) => m.ExtraCard));
+const AgentsToday = lazyNow(() => import("./AgentsToday").then((m) => m.AgentsToday));
 /** Apart from the others: their pictures bring the Slides package with them. */
-const ThumbCard = lazy(() => import("./ThumbCards").then((m) => ({ default: m.ThumbCard })));
+const ThumbCard = lazyNow(() => import("./ThumbCards").then((m) => m.ThumbCard));
 
 /** `withToday`: Today is on, so the to-dos leave out what is due today. */
 export function HomeSectionView({ id, withToday = false }: { id: HomeSection; withToday?: boolean }) {
@@ -34,9 +34,7 @@ export function HomeSectionView({ id, withToday = false }: { id: HomeSection; wi
     case "schedule":
       return (
         <CardBoundary name="Today">
-          <Suspense fallback={<CardPlace id="schedule" />}>
-            <Schedule />
-          </Suspense>
+          <Schedule waiting={<CardPlace id="schedule" />} />
         </CardBoundary>
       );
     case "todo":
@@ -47,26 +45,20 @@ export function HomeSectionView({ id, withToday = false }: { id: HomeSection; wi
     case "journal":
       return (
         <CardBoundary name={HOME_SECTIONS.find((d) => d.id === id)!.label}>
-          <Suspense fallback={<CardPlace id={id} />}>
-            <ExtraCard id={id} />
-          </Suspense>
+          <ExtraCard waiting={<CardPlace id={id} />} id={id} />
         </CardBoundary>
       );
     case "agents":
       return (
         <CardBoundary name="Agents today">
-          <Suspense fallback={<CardPlace id="agents" />}>
-            <AgentsToday />
-          </Suspense>
+          <AgentsToday waiting={<CardPlace id="agents" />} />
         </CardBoundary>
       );
     case "boards":
     case "decks":
       return (
         <CardBoundary name={HOME_SECTIONS.find((d) => d.id === id)!.label}>
-          <Suspense fallback={<CardPlace id={id} />}>
-            <ThumbCard id={id} />
-          </Suspense>
+          <ThumbCard waiting={<CardPlace id={id} />} id={id} />
         </CardBoundary>
       );
   }

@@ -1,13 +1,16 @@
 // To-dos on a dashboard: the open ones that match, overdue first, with a
 // field that adds one to a page. Ticking writes the page through the core.
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 
+import { useFlip } from "../../lib/flip";
 import { isDay, shortDay } from "../../lib/dates";
 import { withoutDay } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
 import { howFromView, useWorkspace } from "../workspace/store";
+import { useUnsent } from "../workspace/unsent";
+import { usePlaceState } from "../workspace/place-state";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
@@ -31,8 +34,8 @@ interface TodoListProps {
 
 export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore }: TodoListProps) {
   const rows = useTaskList();
-  const [showDone, setShowDone] = useState(false);
-  const [all, setAll] = useState(false);
+  const [showDone, setShowDone] = usePlaceState("to-dos done", false);
+  const [all, setAll] = usePlaceState("to-dos all", false);
   const today = useToday();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const mine = useMemo(() => (rows ?? []).filter(filter).sort(byUrgency), [rows, filter]);
@@ -41,6 +44,8 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
   const short = onMore !== undefined;
   const list = showDone && !short ? [...open, ...done] : open;
   const shown = all && !short ? list : list.slice(0, limit);
+  const rowsBox = useRef<HTMLUListElement>(null);
+  useFlip(rowsBox, shown.map((r) => keys.get(r)).join("\n"));
   return (
     <div className="kasten-todos">
       {addTo && <AddTodo target={addTo} />}
@@ -53,9 +58,9 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
       ) : list.length === 0 ? (
         <DashEmpty>{empty}</DashEmpty>
       ) : (
-        <ul className="kasten-todo-list">
+        <ul ref={rowsBox} className="kasten-todo-list">
           {shown.map((row) => (
-            <TodoRow key={keys.get(row)} row={row} today={today} showPage={row.path !== home} />
+            <TodoRow key={keys.get(row)} flip={keys.get(row)} row={row} today={today} showPage={row.path !== home} />
           ))}
         </ul>
       )}
@@ -96,13 +101,15 @@ interface TodoRowProps {
   row: TaskRow;
   today: string;
   showPage: boolean;
+  /** Its name among the rows that glide to their places. */
+  flip?: string | undefined;
   /** In a list of today's things: the time leads the line and the day is left out. */
   timed?: boolean;
 }
 
-export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
+export function TodoRow({ row, today, showPage, flip, timed = false }: TodoRowProps) {
   return (
-    <li className={`kasten-todo${row.done ? " is-done" : ""}`}>
+    <li data-flip={flip} className={`kasten-todo${row.done ? " is-done" : ""}`}>
       <input type="checkbox" data-rove="" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
       <span className="kasten-todo-text" title={showPage ? `${row.text} · ${isDay(row.title) ? shortDay(row.title) : row.title}` : row.text}>
@@ -126,7 +133,7 @@ let refocus: { path: string; until: number } | null = null;
 /** "Add a to-do…": writes a to-do to the target page. */
 export function AddTodo({ target }: { target: AddTarget }) {
   const path = typeof target === "string" ? target : target.key;
-  const [text, setText] = useState("");
+  const [text, setText] = useUnsent(`to-do ${path}`);
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {

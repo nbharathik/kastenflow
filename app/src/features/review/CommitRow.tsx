@@ -4,11 +4,13 @@
 // opens it while it still exists. In the desktop app an opened change can be
 // undone as a new commit, or the whole vault put back to it.
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
@@ -22,13 +24,14 @@ import { message } from "./store";
 import { ClientBadge, Pill, QUIET } from "./ui";
 import { clientOf, count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
+import { usePlaceState } from "../workspace/place-state";
 import { isPagePath } from "../../lib/vault/note-name";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
 
 /** A deck a commit changed is drawn as slides. The slides code is large, so it loads with the first one shown. */
-const DeckVersions = lazy(() => import("./deck/DeckChange").then((loaded) => ({ default: loaded.DeckVersions })));
+const DeckVersions = lazyNow(() => import("./deck/DeckChange").then((m) => m.DeckVersions));
 
 /** What each commit changed, per client: commits never change, so once is enough. */
 const changesCache = new WeakMap<VaultClient, Map<string, ChangedFile[]>>();
@@ -45,7 +48,7 @@ function remember(client: VaultClient, id: string, files: ChangedFile[]): void {
 
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
   return (
     <li className="rounded-md">
@@ -106,7 +109,7 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
   return (
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
       <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-        {busy ? "Undoing…" : "Undo this change"}
+        <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
       </button>
       {!commit.merge && <RestoreVault commit={commit} />}
       {problem && (
@@ -236,9 +239,7 @@ function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMet
       ) : picture ? (
         <PictureChange withSource={withSource} />
       ) : deck ? (
-        <Suspense fallback={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>}>
-          <DeckVersions before={file.before} after={file.after} gone="The deck that was removed" bare />
-        </Suspense>
+        <DeckVersions waiting={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>} before={file.before} after={file.after} gone="The deck that was removed" bare />
       ) : textChanged ? (
         <div className="max-h-80 overflow-auto">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${file.path}`} />

@@ -50,6 +50,11 @@
     cursor: pointer;
   }
 
+  /* The press shows before the tick is there. */
+  & .label.unchecked:not(.readonly):active {
+    background: var(--color-selected);
+  }
+
   /* A larger spot to press than the box itself. */
   & .label.checked::before,
   & .label.unchecked::before {

@@ -3,8 +3,8 @@
 // import that goes on meanwhile and an update that waits for a restart. The backup's and the notices' lists open
 // at the foot of the window.
 
-import { lazy, Suspense } from "react";
 
+import { lazyNow } from "../lib/lazy-now";
 import { useBackupPopover } from "../features/backup/popover-state";
 import { ActivityStatus } from "../features/health/ActivityStatus";
 import type { ActivityState } from "../features/health/activity";
@@ -19,7 +19,7 @@ import { useWorkspace } from "../features/workspace/store";
 import { useShell } from "../lib/store";
 import { useSidebarShown } from "./sidebar/shown";
 
-const StatusPopover = lazy(() => import("../features/backup/StatusPopover").then((m) => ({ default: m.StatusPopover })));
+const StatusPopover = lazyNow(() => import("../features/backup/StatusPopover").then((m) => m.StatusPopover));
 
 /** Said wherever the window is; the rest only where the sidebar, which says it too, is hidden. */
 const ALWAYS: readonly ActivityState[] = ["failed", "external"];
@@ -59,9 +59,7 @@ export function StatusLists() {
     <>
       <div className="fixed bottom-3 left-3 z-50">
         {backup && (
-          <Suspense fallback={null}>
-            <StatusPopover side="left" onClose={() => useBackupPopover.setState({ open: false })} />
-          </Suspense>
+          <StatusPopover side="left" onClose={() => useBackupPopover.setState({ open: false })} />
         )}
       </div>
       <div className="fixed bottom-2 right-3 z-50">{notices && <NoticesList />}</div>

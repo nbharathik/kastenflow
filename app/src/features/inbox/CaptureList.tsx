@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 
+import { useFlip } from "../../lib/flip";
 import { dayFrom, shortDay } from "../../lib/dates";
 import { modalOpen } from "../../lib/keys";
 import { useShell } from "../../lib/store";
@@ -44,6 +45,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   const [open, setOpen] = useState<Open>(null);
   const [picked, setPicked] = usePlaceState<readonly string[]>("picked captures", []);
   const list = useRef<HTMLDivElement>(null);
+  useFlip(list, cards.map((card) => card.path).join("\n"));
   const clear = useCallback(() => setPicked([]), []);
   const toggle = (path: string) => setPicked((was) => (was.includes(path) ? was.filter((p) => p !== path) : [...was, path]));
   // A capture that left the Inbox is no longer picked.
@@ -102,7 +104,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
       {live.length > 0 && <PickedBar picked={live} onClear={clear} />}
       {byDay(shown).map((day) => (
         <section key={day.label} aria-label={day.label}>
-          <h2 className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>
+          <h2 data-flip={`day ${day.label}`} className="mb-1.5 px-1 text-12 font-medium tracking-[0.06em] text-muted">{day.label}</h2>
           <ul className="divide-y divide-line overflow-visible rounded-xl border border-line bg-canvas shadow-card">
             {day.cards.map((card) => (
               <CaptureRow key={card.path} card={card} open={open} setOpen={setOpen} picked={live.includes(card.path)} picking={live.length > 0} onPick={() => toggle(card.path)} carries={live.includes(card.path) ? live : [card.path]} />
@@ -145,7 +147,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
   // The icon gives way to a box to pick the card, on hover or while picking.
   const box = picking ? "" : "hidden group-focus-within:block group-hover:block";
   return (
-    <li draggable onDragStart={(e) => dragNotes(e, carries)} className={`group relative flex items-start gap-3 px-4 ${card.excerpt ? "py-3" : "py-2.5"} ${active ? "bg-hover" : picked ? "bg-soft" : "hover:bg-hover/60"}`}>
+    <li data-flip={card.path} draggable onDragStart={(e) => dragNotes(e, carries)} className={`group relative flex items-start gap-3 px-4 ${card.excerpt ? "py-3" : "py-2.5"} ${active ? "bg-hover" : picked ? "bg-soft" : "hover:bg-hover/60"}`}>
       <span className="grid h-[22px] w-5 shrink-0 place-items-center text-16">
         <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Pick ${title}`} className={`size-4 accent-[var(--color-accent)] ${box}`} />
         {!picking && (

@@ -1,7 +1,8 @@
 // The Tasks list: to-dos in their groups, ticked in place.
 
-import { useMemo, type KeyboardEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent } from "react";
 
+import { useFlip } from "../../lib/flip";
 import { isDay, shortDay } from "../../lib/dates";
 import { withoutDay } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
@@ -29,6 +30,8 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   // Thousands of to-dos draw in steps, as the reader scrolls to them.
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const { shown, more } = useReveal(total);
+  const list = useRef<HTMLDivElement>(null);
+  useFlip(list, groups);
   if (rows && groups.length === 0) {
     return (
       <p className="py-12 text-center text-14 text-muted">
@@ -46,10 +49,10 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
     return [{ ...g, rows: some }];
   });
   return (
-    <div onKeyDown={moveBetweenTodos}>
+    <div ref={list} onKeyDown={moveBetweenTodos}>
       {drawn.map((g) => (
         <section key={g.key} className="kasten-tasks-group" aria-label={g.label}>
-          <div className="kasten-tasks-group-head">
+          <div data-flip={`group ${g.key}`} className="kasten-tasks-group-head">
             {g.path ? (
               <button type="button" data-ahead={g.path} onClick={(e) => openPath(g.path!, howFrom(e))} className="kasten-tasks-group-title">
                 {g.icon && <IconOrEmoji icon={g.icon} />}
@@ -65,7 +68,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
           </div>
           <ul className="kasten-tasks-list">
             {g.rows.map((row) => (
-              <Row key={keys.get(row)} row={row} by={by} today={today} />
+              <Row key={keys.get(row)} flip={keys.get(row)} row={row} by={by} today={today} />
             ))}
           </ul>
         </section>
@@ -91,9 +94,9 @@ function moveBetweenTodos(event: KeyboardEvent<HTMLDivElement>): void {
   box.scrollIntoView?.({ block: "nearest" });
 }
 
-function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) {
+function Row({ row, by, today, flip }: { row: TaskRow; flip: string | undefined; by: Grouping; today: string }) {
   return (
-    <li className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
+    <li data-flip={flip} className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
       <input type="checkbox" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
       <span className="kasten-tasks-text">{row.due ? withoutDay(row.text) : row.text}</span>
       <TaskDay row={row} today={today} className="kasten-tasks-due" />

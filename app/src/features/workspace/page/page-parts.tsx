@@ -3,7 +3,7 @@
 // the page can be read. Until it is here their room is kept, so the page does
 // not move.
 
-import { Suspense, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 
 import { whenIdle } from "../../../lib/idle";
 import { fetchPutOff, laterPart } from "../../../lib/later";
@@ -24,9 +24,7 @@ function PanelPlace() {
 
 export function RightPanel(props: ComponentProps<typeof Panel>) {
   return (
-    <Suspense fallback={<PanelPlace />}>
-      <Panel {...props} />
-    </Suspense>
+    <Panel waiting={<PanelPlace />} {...props} />
   );
 }
 

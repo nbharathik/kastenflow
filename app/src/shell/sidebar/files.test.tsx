@@ -6,6 +6,7 @@ import { NOTE_DRAG } from "../../features/workspace/drag";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { derive } from "../../features/workspace/store-layout";
+import { loadPalette } from "../../features/workspace/overlays/PaletteNow";
 import { useWorkspace } from "../../features/workspace/store";
 import { initialLayout } from "../../features/workspace/tabs";
 import { useShell } from "../../lib/store";
@@ -24,7 +25,7 @@ let vault: MemoryVault;
 
 // The palette and the boards view load when first shown; their module-load latency is separate from what is asserted below.
 beforeAll(async () => {
-  await import("../../features/workspace/overlays/Palette");
+  await loadPalette();
   await import("../../features/boards/BoardsHome");
 }, 60_000);
 

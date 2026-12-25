@@ -5,7 +5,9 @@
 
 import { useState, type ReactNode } from "react";
 
+import { FlipList } from "../../../lib/FlipList";
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { useWorkspace } from "../../workspace/store";
 import { leavesOnEscape, useDraft } from "../../workspace/views/settings/drafts";
 import { Block, Group, Row } from "../../workspace/views/settings/parts";
@@ -35,7 +37,9 @@ export function CalendarFeeds() {
   }
   return (
     <Group title="Subscribed calendars" sub help="Their events show in the Calendar and on Home, read-only. Nothing is written to your notes and nothing is sent back to the calendar.">
-      <Block id="calendar.feeds">{calendars?.map((calendar) => <Feed key={calendar.id} calendar={calendar} />)}</Block>
+      <FlipList order={calendars?.map((c) => c.id).join("\n")} className="contents">
+        <Block id="calendar.feeds">{calendars?.map((calendar) => <Feed key={calendar.id} calendar={calendar} />)}</Block>
+      </FlipList>
       {subscribing ? (
         <Subscribe onDone={() => setSubscribing(false)} />
       ) : (
@@ -79,7 +83,7 @@ function Feed({ calendar }: { calendar: CalendarInfo }) {
     }
   };
   return (
-    <div className="kasten-feed" role="group" aria-label={calendar.name}>
+    <div data-flip={calendar.id} className="kasten-feed" role="group" aria-label={calendar.name}>
       <div className="kasten-feed-line">
         <span className="kasten-feed-dot" style={{ background: swatch(calendar.color)?.fg ?? "var(--color-accent)" }} aria-hidden="true" />
         <div className="kasten-feed-name">
@@ -207,7 +211,7 @@ function Subscribe({ onDone }: { onDone(): void }) {
           Cancel
         </button>
         <button type="submit" className={PRIMARY} disabled={busy || !url.trim()}>
-          {busy ? "Checking the calendar…" : "Subscribe"}
+          <Words room="Checking the calendar…">{busy ? "Checking the calendar…" : "Subscribe"}</Words>
         </button>
       </div>
     </form>

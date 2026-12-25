@@ -79,7 +79,7 @@ export function ResultTable(props: RowsProps) {
       </thead>
       <tbody>
         {notes.map((note) => (
-          <tr key={note.path} aria-selected={note.path === active} className={`border-t border-line ${note.path === active ? "bg-hover" : "hover:bg-hover/60"}`} onClick={() => onActivate(note.path)} onDoubleClick={(event) => onOpen(note.path, event)}>
+          <tr key={note.path} data-flip={note.path} aria-selected={note.path === active} className={`border-t border-line ${note.path === active ? "bg-hover" : "hover:bg-hover/60"}`} onClick={() => onActivate(note.path)} onDoubleClick={(event) => onOpen(note.path, event)}>
             <td className="px-2 py-1.5">
               <input type="checkbox" checked={checked.has(note.path)} onChange={() => {}} onClick={(event) => onCheck(note.path, event)} aria-label={`Pick ${titleOf(note)}`} className="size-4 accent-[var(--color-accent)]" />
             </td>
@@ -111,7 +111,7 @@ export function ResultList(props: RowsProps) {
   return (
     <ul className="kasten-tag-list" aria-label="What the collection found" tabIndex={0} onKeyDown={onKeyDown}>
       {notes.map((note) => (
-        <li key={note.path} aria-current={note.path === active}>
+        <li key={note.path} data-flip={note.path} aria-current={note.path === active}>
           <span className="flex items-center gap-2">
             <input type="checkbox" checked={checked.has(note.path)} onChange={() => {}} onClick={(event) => onCheck(note.path, event)} aria-label={`Pick ${titleOf(note)}`} className="size-4 shrink-0 accent-[var(--color-accent)]" />
             <button type="button" className={`flex min-w-0 flex-1 items-center gap-2 text-left ${note.path === active ? "bg-hover" : ""}`} onClick={(event) => (event.ctrlKey || event.metaKey || event.shiftKey ? onOpen(note.path, event) : onActivate(note.path))} onDoubleClick={(event) => onOpen(note.path, event)}>

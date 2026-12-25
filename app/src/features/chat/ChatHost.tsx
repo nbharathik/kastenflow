@@ -3,21 +3,21 @@
 // pointer is on the button), and it is then kept: folded, it is out of sight
 // with its place, its half-written words and its running answer.
 
-import { Activity, lazy, Suspense, useState } from "react";
+import { Activity, useState } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useShell } from "../../lib/store";
 import { usePresence } from "../../lib/presence";
 import { ViewBoundary } from "../../ui/ViewBoundary";
 import { AiButton } from "./AiButton";
 
-const loadDock = () => import("./ChatDock");
-const ChatDock = lazy(() => loadDock().then((m) => ({ default: m.ChatDock })));
+const ChatDock = lazyNow(() => import("./ChatDock").then((m) => m.ChatDock));
 
 /** As long as the pop-up takes to fold (dock.css). */
 const FOLD_MS = 140;
 
 // Only ahead of time: a load that fails here is tried again, and told, when the chat opens.
-const warm = () => void loadDock().catch(() => {});
+const warm = () => void ChatDock.load().catch(() => {});
 
 export default function ChatHost() {
   const open = useShell((s) => s.chatOpen && !s.focusMode);
@@ -28,11 +28,9 @@ export default function ChatHost() {
     <>
       {opened && (
         <ViewBoundary place="chat">
-          <Suspense fallback={null}>
-            <Activity mode={present ? "visible" : "hidden"}>
-              <ChatDock closing={state === "closing"} />
-            </Activity>
-          </Suspense>
+          <Activity mode={present ? "visible" : "hidden"}>
+            <ChatDock closing={state === "closing"} />
+          </Activity>
         </ViewBoundary>
       )}
       <AiButton open={open} warm={warm} />

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 
+import { useGlide } from "./use-glide";
 import type { Hit, NoteStats } from "../../lib/vault/types";
 import { dragNotes } from "../workspace/drag";
 import { matchesWords } from "./filters";
@@ -45,6 +46,7 @@ export function CardGrid(props: CardGridProps) {
   const [focus, setFocus] = useState(0);
   const rows = useMemo(() => shownRows(groups), [groups]);
   const current = Math.min(focus, rows.length - 1);
+  useGlide(root, rows, groups);
 
   // Cards call back by index; the latest rows and handlers sit in a ref so
   // the callbacks stay the same and only changed cards redraw.

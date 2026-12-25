@@ -9,6 +9,7 @@ import type { NoteMeta, TagSchema, TagView } from "../../../../lib/vault/types";
 import { useWorkspace } from "../../../workspace/store";
 import { addNote } from "../../actions";
 import { titleOf } from "../../../workspace/names";
+import { useUnsent } from "../../../workspace/unsent";
 import { useNoteHome } from "../../home";
 import { Glyph } from "./icons";
 import { fillOf } from "./prefill";
@@ -59,8 +60,10 @@ interface NewRowProps {
 }
 
 export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label, under = null, onUnderDone }: NewRowProps) {
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useUnsent(`row ${tag} ${label ?? ""}`);
+  // Come back to with a title half written, the field is open, and the focus stays where it is.
+  const [back] = useState(title !== "");
+  const [adding, setAdding] = useState(back);
   const home = useNoteHome();
   const told = useContext(MadeContext);
   useEffect(() => {
@@ -105,7 +108,7 @@ export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label,
             <IconOrEmoji icon={lineIcon("page")} />
           </span>
           <input
-            autoFocus
+            autoFocus={!back}
             aria-label={under ? `Title of a new sub-item of ${titleOf(under)}` : label ? `Title of a new page in ${label}` : `Title of a new row in #${tag}`}
             placeholder={under ? `Sub-item of “${titleOf(under)}”, then Enter…` : "Title, then Enter…"}
             value={title}

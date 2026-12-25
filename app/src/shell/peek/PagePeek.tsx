@@ -1,6 +1,6 @@
 import "./peek.css";
 
-import { Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { longDay } from "../../lib/dates";
 import { usePresence } from "../../lib/presence";
@@ -141,9 +141,7 @@ function PeekBody({ path }: { path: string }) {
       {place.view === "boards" ? (
         <LazyBoard key={path} path={path} />
       ) : place.view === "highlights" ? (
-        <Suspense fallback={null}>
-          <PdfReader key={path} path={path} />
-        </Suspense>
+        <PdfReader key={path} path={path} />
       ) : (
         // A link followed in the peek shows its page here, as in Notion.
         <LazyNotePage key={path} client={client} path={path} peek linksOpen="peek" />

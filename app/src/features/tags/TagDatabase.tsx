@@ -5,8 +5,9 @@
 
 import "./tags.css";
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import type { TagSchema, TagView } from "../../lib/vault/types";
 import { Menu } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
@@ -38,7 +39,7 @@ import { TableView } from "./views/TableView";
 import type { ViewProps } from "./views/types";
 
 /** The timeline loads when a database first shows one. */
-const TimelineView = lazy(() => import("./views/TimelineView").then((m) => ({ default: m.TimelineView })));
+const TimelineView = lazyNow(() => import("./views/TimelineView").then((m) => m.TimelineView));
 
 export function ViewBody(props: ViewProps) {
   switch (props.view.type) {
@@ -52,9 +53,7 @@ export function ViewBody(props: ViewProps) {
       return <CalendarView scope={{ tag: props.tag, date: props.view.date, notes: props.notes, fill: fillOf(props.view, props.schema) }} />;
     case "timeline":
       return (
-        <Suspense fallback={<p className="kasten-tag-empty">Loading the timeline…</p>}>
-          <TimelineView {...props} />
-        </Suspense>
+        <TimelineView waiting={<p className="kasten-tag-empty">Loading the timeline…</p>} {...props} />
       );
     default:
       return <TableView {...props} />;

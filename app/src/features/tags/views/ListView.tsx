@@ -3,6 +3,7 @@
 
 import { useShallow } from "zustand/shallow";
 
+import { useFlip } from "../../../lib/flip";
 import { readableDate } from "../../../lib/dates";
 import type { NoteMeta, PropDef, TagSchema } from "../../../lib/vault/types";
 import { CALCULATED, CalculatedCue, ProblemChip } from "../formula/FormulaMark";
@@ -18,6 +19,7 @@ import { valueOf } from "../model";
 import { ParentChip } from "../sub-items";
 import type { ViewProps } from "./types";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { useRef } from "react";
 
 /** A value as a short label: lists joined, dates in words, ticks as ✓. */
 export function shortValue(value: unknown, def: PropDef | undefined): string {
@@ -79,13 +81,15 @@ export function ListView({ schema, notes }: ViewProps) {
   const defs = rowDefs(schema);
   const open = useWorkspace.getState().openPath;
   const [limit, setLimit] = usePlaceState("list limit", LIST_PAGE);
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, notes);
   if (notes.length === 0) return <p className="kasten-tag-empty">No notes here yet.</p>;
   const more = notes.length - limit;
   return (
     <>
-      <ul className="kasten-tag-list" aria-label="Notes">
+      <ul ref={list} className="kasten-tag-list" aria-label="Notes">
         {notes.slice(0, limit).map((note) => (
-          <li key={note.path}>
+          <li key={note.path} data-flip={note.path}>
             <button type="button" onClick={(e) => open(note.path, howFromView(e))} onAuxClick={(e) => e.button === 1 && open(note.path, "tab")}>
               <span aria-hidden="true" className="kasten-tag-icon">
                 <IconOrEmoji icon={iconOf(note)} />

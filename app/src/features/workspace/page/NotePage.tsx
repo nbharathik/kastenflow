@@ -3,9 +3,10 @@ import "../../pages/page/page.css";
 import "../../pages/page/popups.css";
 import "./note-page.css";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useShallow } from "zustand/shallow";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
@@ -59,16 +60,16 @@ import { useStudios } from "../../studio/studios";
 
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
-const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+const ProjectHome = lazyNow(() => import("../../projects/ProjectHome").then((m) => m.ProjectHome));
 /** The row of tabs over a project's page, and what an empty project can start from. */
-const ProjectTabs = lazy(() => import("../../projects/views/ProjectTabs").then((m) => ({ default: m.ProjectTabs })));
-const ProjectStart = lazy(() => import("../../projects/ProjectStart").then((m) => ({ default: m.ProjectStart })));
+const ProjectTabs = lazyNow(() => import("../../projects/views/ProjectTabs").then((m) => m.ProjectTabs));
+const ProjectStart = lazyNow(() => import("../../projects/ProjectStart").then((m) => m.ProjectStart));
 /** A smart page's view loads when the first one is opened. */
-const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
+const SmartPage = lazyNow(() => import("../../smart/SmartPage").then((m) => m.SmartPage));
 /** The slides beside a talk; the slide engine comes with them. */
-const TalkSide = lazy(() => import("../../talk/TalkSide"));
+const TalkSide = lazyNow(() => import("../../talk/TalkSide").then((m) => m.default));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
-const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ default: m.StudioView })));
+const StudioView = lazyNow(() => import("../../studio/StudioView").then((m) => m.StudioView));
 
 // What is read ahead of a click is sorted out ahead of it too.
 onAhead(parseAhead);
@@ -231,9 +232,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   if (studio) {
     return (
       <div ref={frame} className="kasten-page is-smart-view is-full-width" style={style}>
-        <Suspense fallback={<Wait view label="Opening the Studio" />}>
-          <StudioView project={live} />
-        </Suspense>
+        <StudioView waiting={<Wait view label="Opening the Studio" />} project={live} />
       </div>
     );
   }
@@ -242,9 +241,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   if (smartOn && !smartOff && side !== "notes") {
     return (
       <div ref={frame} className={`kasten-page is-smart-view${layout.width === "full" ? " is-full-width" : ""}`} style={style}>
-        <Suspense fallback={<Wait view label="Opening the page" />}>
-          <SmartPage pagePath={session.path} pageId={live.id ?? ""} title={titleOf(live)} side={side} onSide={setSide} />
-        </Suspense>
+        <SmartPage waiting={<Wait view label="Opening the page" />} pagePath={session.path} pageId={live.id ?? ""} title={titleOf(live)} side={side} onSide={setSide} />
       </div>
     );
   }
@@ -254,9 +251,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
         {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
-          <Suspense fallback={<div className="kasten-project-tabs-wait" />}>
-            <ProjectTabs project={live} current="page" />
-          </Suspense>
+          <ProjectTabs waiting={<div className="kasten-project-tabs-wait" />} project={live} current="page" />
         )}
         {smartOn && (
           <div className="kasten-smart-notes-bar">
@@ -286,13 +281,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && !compact && live.kind === "project" && (
           <div className="kasten-page-column">
             {blank && (
-              <Suspense fallback={null}>
-                <ProjectStart project={live} />
-              </Suspense>
+              <ProjectStart project={live} />
             )}
-            <Suspense fallback={<HomeSkeleton />}>
-              <ProjectHome project={live} />
-            </Suspense>
+            <ProjectHome waiting={<HomeSkeleton />} project={live} />
           </div>
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
@@ -307,9 +298,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
       {talkOn && !presenting && (
         // Whatever goes wrong with the slides, the page goes on.
         <ViewBoundary place={`${session.path} slides`}>
-          <Suspense fallback={null}>
-            <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
-          </Suspense>
+          <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
         </ViewBoundary>
       )}
       {panelOpen && !compact && !peek && (

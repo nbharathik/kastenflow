@@ -34,7 +34,7 @@ export function SourceGroup({ source, all, shown, filtering, cardOf }: Props) {
         ) : (
           <ol>
             {shown.map((h) => (
-              <li key={h.id}>
+              <li key={h.id} data-flip={`${source.path}#${h.id}`}>
                 <HighlightCard source={source.path} sourceTitle={source.title} highlight={h} card={cardOf(h)} />
               </li>
             ))}

@@ -4,12 +4,14 @@
 // opens the reader at its spot, becomes a card, and drags onto a board as
 // its card. PDFs come in with Import, Ctrl+O or a drop.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
 
+import { useFlip } from "../../lib/flip";
 import type { Highlight, HighlightColor, NoteMeta } from "../../lib/vault/types";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Icon } from "../../ui/Icon";
 import { EmptyState } from "../../ui/States";
+import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { colorOf } from "./colors";
 import { count } from "./highlights/cover";
@@ -29,11 +31,11 @@ export function HighlightsHome() {
   const list = useSources((s) => s.list);
   const highlights = useSources((s) => s.highlights);
   const notes = useWorkspace((s) => s.notes);
-  const [colors, setColors] = useState<ReadonlySet<HighlightColor>>(new Set());
-  const [tag, setTag] = useState("");
-  const [words, setWords] = useState("");
-  const [uncarded, setUncarded] = useState(false);
-  const [layout, setLayout] = useState<Layout>("sources");
+  const [colors, setColors] = usePlaceState<ReadonlySet<HighlightColor>>("colours", new Set());
+  const [tag, setTag] = usePlaceState("tag", "");
+  const [words, setWords] = usePlaceState("words", "");
+  const [uncarded, setUncarded] = usePlaceState("uncarded", false);
+  const [layout, setLayout] = usePlaceState<Layout>("layout", "sources");
   const root = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const hasSources = Boolean(list && list.length > 0);
@@ -79,6 +81,7 @@ export function HighlightsHome() {
   const groups = (list ?? []).map((source) => ({ source, all: highlights[source.path] ?? [], shown: readingOrder((highlights[source.path] ?? []).filter(keep)) }));
   const visible = groups.filter((g) => !filtering || g.shown.length > 0);
   const newest = all.filter(({ h }) => keep(h)).sort((a, b) => (b.h.created ?? "").localeCompare(a.h.created ?? ""));
+  useFlip(root, layout === "newest" ? newest.map(({ source, h }) => `${source.path}#${h.id}`).join("\n") : visible.map((g) => [g.source.path, ...g.shown.map((h) => h.id)].join("\n")).join("\n"));
   const total = (list ?? []).reduce((n, s) => n + (highlights[s.path]?.length ?? s.highlights), 0);
   const carded = all.filter(({ h }) => h.card).length;
   const kept = filtering ? new Map(groups.map((g) => [g.source.path, g.shown.length])) : undefined;
@@ -152,7 +155,7 @@ export function HighlightsHome() {
           ) : (
             <ol>
               {newest.map(({ source, h }) => (
-                <li key={`${source.path}#${h.id}`}>
+                <li key={`${source.path}#${h.id}`} data-flip={`${source.path}#${h.id}`}>
                   <HighlightCard source={source.path} sourceTitle={source.title} highlight={h} card={cardOf(h)} showSource />
                 </li>
               ))}

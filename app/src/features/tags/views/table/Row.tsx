@@ -48,6 +48,7 @@ export const Row = memo(function Row({ note, row, pos = row, columns, activeCol,
   return (
     <div
       role="row"
+      data-flip={note.path}
       aria-rowindex={pos + 2}
       aria-level={tree ? depth + 1 : undefined}
       aria-expanded={fold === "open" ? true : fold === "closed" ? false : undefined}

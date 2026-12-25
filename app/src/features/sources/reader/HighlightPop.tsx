@@ -13,6 +13,7 @@ import { COLOR_NAMES, colorOf, HIGHLIGHT_COLORS } from "../colors";
 import { InsertHighlight } from "../compare/InsertHighlight";
 import { useSources, useSourceTitle } from "../store";
 import { pdfChip } from "./ai-context";
+import { Words } from "../../../ui/Words";
 
 interface Props {
   source: string;
@@ -68,7 +69,7 @@ export function HighlightPop({ source, highlight: h, at, onClose }: Props) {
               }
             }}
           >
-            {busy ? "Making…" : "Make card"}
+            <Words room="Make card">{busy ? "Making…" : "Make card"}</Words>
           </button>
         )}
         <button type="button" onClick={() => void navigator.clipboard?.writeText(h.text).then(() => useWorkspace.getState().toast("Copied the highlight"), () => {})}>

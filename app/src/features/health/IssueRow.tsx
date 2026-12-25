@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
@@ -80,7 +81,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             )}
             <div className="kasten-health-preview-actions">
               <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
-                {busy ? "Working…" : "Do it"}
+                <Words room="Working…">{busy ? "Working…" : "Do it"}</Words>
               </Button>
               <Button size="sm" tone="quiet" onClick={() => setPreviewing(false)}>
                 Cancel

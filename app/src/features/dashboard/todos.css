@@ -19,6 +19,7 @@
 .kasten-todo:hover,
 .kasten-todo-add:focus-within {
   background: var(--color-hover);
+  transition-duration: 0s;
 }
 .kasten-todo input[type="checkbox"] {
   width: 15px;
@@ -58,13 +59,16 @@
   white-space: nowrap;
   transition: background var(--motion-fast);
 }
-.kasten-task-day:hover {
-  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
-}
 .kasten-task-day.is-none {
   align-self: center;
   background: none;
   opacity: 0;
+}
+.kasten-task-day:hover {
+  background: color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.kasten-task-day:active {
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
 }
 :is(.kasten-todo, .kasten-tasks-row):is(:hover, :focus-within) .kasten-task-day.is-none {
   opacity: 1;

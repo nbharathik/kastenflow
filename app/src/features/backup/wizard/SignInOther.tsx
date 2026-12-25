@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { openUrl } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
+import { Words } from "../../../ui/Words";
 import { call, sentence } from "./api";
 import { signedInAs } from "./use-sign-in";
 
@@ -63,7 +64,7 @@ export function SignInOther({ open }: { open: boolean }) {
         </label>
         <div className="kasten-wiz-row">
           <Button type="submit" tone="primary" disabled={busy || !token.trim()}>
-            {busy ? "Checking…" : "Sign in with token"}
+            <Words room="Sign in with token">{busy ? "Checking…" : "Sign in with token"}</Words>
           </Button>
           {cli && (
             <Button disabled={busy} onClick={() => void attempt(() => call("github_gh_cli_sign_in"))}>

@@ -3,9 +3,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { isAddress } from "../../../lib/address";
 import { useWorkspace } from "../store";
 import { captureThought } from "../capture";
+import { useUnsent } from "../unsent";
 import { clipOrKeep } from "./clip";
 import { editorKeys } from "../../shortcuts/editor-keys";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 
 /** The most lines the box grows to before it scrolls. */
 const MAX_ROWS = 10;
@@ -15,7 +17,7 @@ const MAX_ROWS = 10;
  * go on writing a page. Its first line becomes the title and the rest the
  * body. A web address is clipped: the page's article becomes the card. */
 export function Capture({ autoFocus = false, project = null, label = "Quick note", className = "mt-6" }: { autoFocus?: boolean; project?: string | null; label?: string; className?: string }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useUnsent(`capture ${project ?? ""}`);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const desktop = useWorkspace((s) => s.client?.kind === "vault");
@@ -76,7 +78,7 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
         />
         {clip && (
           <button type="submit" disabled={busy} className="mt-0.5 shrink-0 rounded-lg bg-accent px-2.5 py-1 text-13 font-semibold text-on-accent disabled:opacity-60">
-            {busy ? "Clipping…" : "Clip the page"}
+            <Words room="Clip the page">{busy ? "Clipping…" : "Clip the page"}</Words>
           </button>
         )}
       </div>

@@ -13,6 +13,7 @@ import { BUTTON, FIELD, message, type RowComponent } from "./parts";
 import { SignInDialog } from "./SignInDialog";
 
 import "./backup.css";
+import { Words } from "../../ui/Words";
 
 /** What an ended sign-in says, when it did not sign in. */
 export function signInProblem(end: SignInEnd): string | null {
@@ -113,7 +114,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
           >
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Repository name" className={`${FIELD} w-[160px]`} />
             <button type="submit" className={BUTTON} disabled={busy || !name.trim()}>
-              {busy ? "Making…" : "Create"}
+              <Words room="Making…">{busy ? "Making…" : "Create"}</Words>
             </button>
             <button type="button" className={BUTTON} disabled={busy} onClick={() => void signOut()}>
               Sign out

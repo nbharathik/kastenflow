@@ -112,7 +112,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const mode: Mode = scope && chosenMode === "agenda" ? "month" : chosenMode;
   const [anchor, setAnchor] = usePlaceState(`calendar day ${scope?.tag ?? ""}`, today);
   const [adding, setAdding] = useState<Adding | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = usePlaceState<string | null>(`calendar open ${scope?.tag ?? ""}`, null);
   const [pinned, setPinned] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);

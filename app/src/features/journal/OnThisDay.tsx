@@ -14,6 +14,7 @@ import { swatch } from "../panel/properties/schemas";
 import { dragNotes } from "../workspace/drag";
 import { iconOf, titleOf } from "../workspace/names";
 import { howFromView, useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Icon } from "../../ui/Icon";
 
@@ -87,7 +88,7 @@ export function OnThisDay({ day, ongoing, due, tasks, made, edited, events = NO_
 }
 
 function Group({ label, tone, children }: { label: string; tone: string; children: ReactNode[] }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = usePlaceState(`on this day ${label}`, false);
   const items = children.flat();
   const shown = all ? items : items.slice(0, SHOWN);
   return (
