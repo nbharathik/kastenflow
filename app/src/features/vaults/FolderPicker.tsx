@@ -1,6 +1,6 @@
 // A folder browser for the vault chooser: places to start from,
 // the path so far, and the folders in it, each marked as a Kasten vault, an
-// Obsidian vault or a folder of notes. A click selects a folder, a double
+// Obsidian vault, a Logseq graph or a folder of notes. A click selects a folder, a double
 // click (or Enter) goes into it, and Choose takes the selected folder, or
 // the one open when none is. It reads folder names only. Given `files`, it
 // picks a file of that kind instead, such as a backup file; with `either`, a
@@ -16,6 +16,7 @@ import { Modal } from "../../ui/Modal";
 const KINDS: Record<FolderKind, { icon: IconName; badge: string | null }> = {
   kasten: { icon: "cards", badge: "KastenFlow vault" },
   obsidian: { icon: "folder", badge: "Obsidian vault" },
+  logseq: { icon: "folder", badge: "Logseq graph" },
   notes: { icon: "folder", badge: "Notes" },
   folder: { icon: "folder", badge: null },
 };

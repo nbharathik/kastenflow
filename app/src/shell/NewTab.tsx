@@ -27,20 +27,20 @@ export function newTabItems(): MenuEntry[] {
   const ws = useWorkspace.getState();
   const prefs = usePrefs.getState();
   return [
-    { label: "New page", icon: icon("compose"), onSelect: () => ws.newPage({}, "tab") },
+    { label: "New page", icon: icon("compose"), command: "new-page", onSelect: () => ws.newPage({}, "tab") },
     { label: "New page to the right", icon: icon("split"), onSelect: () => ws.newPage({}, "right") },
     "divider",
     { label: "Today's journal", icon: icon("journal"), onSelect: () => void ws.openJournal(undefined, "tab") },
     { label: "Journal to the right", icon: icon("split"), onSelect: () => void ws.openJournal(undefined, "right") },
     "divider",
-    { label: "Slides", icon: icon("present"), onSelect: () => ws.go({ view: "slides" }, "tab") },
-    { label: "New deck", icon: icon("present"), onSelect: () => startNewDeck(null, "tab") },
-    { label: "New whiteboard", icon: icon("board"), onSelect: () => startNewBoard(null, "tab") },
+    { label: "Slides", icon: icon("present"), command: "slides", onSelect: () => ws.go({ view: "slides" }, "tab") },
+    { label: "New deck", icon: icon("present"), command: "new-deck", onSelect: () => startNewDeck(null, "tab") },
+    { label: "New whiteboard", icon: icon("board"), command: "new-board", onSelect: () => startNewBoard(null, "tab") },
     // Only while smart pages are on (Settings → Plugins).
     ...(smartAvailable() ? [{ label: "New smart page", icon: icon("code"), onSelect: () => void import("../features/smart/author/starter-picker").then((m) => m.chooseStarter()) }] : []),
     // Views that are not there yet stay off the menu (the registry says which are).
-    ...(availableNav().some((item) => item.id === "graph") ? [{ label: "Graph", icon: icon("graph"), onSelect: () => ws.go({ view: "graph" }, "tab") }] : []),
-    ...(availableNav().some((item) => item.id === "browser") ? [{ label: "Browser", icon: icon("globe"), onSelect: () => ws.go({ view: "web" }, "tab") }] : []),
+    ...(availableNav().some((item) => item.id === "graph") ? [{ label: "Graph", icon: icon("graph"), command: "graph", onSelect: () => ws.go({ view: "graph" }, "tab") }] : []),
+    ...(availableNav().some((item) => item.id === "browser") ? [{ label: "Browser", icon: icon("globe"), command: "browser", onSelect: () => ws.go({ view: "web" }, "tab") }] : []),
     // What plugins start, after the app's own.
     ...newItems().map((item) => ({ label: item.label, icon: icon(item.icon), onSelect: item.run })),
     "divider",
