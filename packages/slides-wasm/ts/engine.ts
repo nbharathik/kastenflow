@@ -1,7 +1,7 @@
 // The typed way into slides-core in the browser. The generated glue in
 // ../pkg (built by scripts/build-wasm.mjs) is imported here and in references.ts, and nowhere else.
 
-import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm } from "../pkg/slides_wasm.js";
+import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm, warmUpStep as warmStep } from "../pkg/slides_wasm.js";
 import { applyChanges } from "./changes.ts";
 import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
@@ -381,6 +381,11 @@ export function expandComposite(theme: Theme, layout: string, element: Element, 
  */
 export function warmUp(): void {
   guard(() => warm());
+}
+
+/** A small part of `warmUp`, so that a page can do it in many idle moments instead of one long one. Answers whether there is more to do. */
+export function warmUpStep(): boolean {
+  return guard(() => warmStep());
 }
 
 function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {

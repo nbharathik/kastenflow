@@ -1,7 +1,7 @@
 // slides-core in the browser: a typed engine over the WebAssembly build.
 
 export { applyChanges } from "./changes.ts";
-export { DeckEngine, builtInLayouts, builtInThemes, expandComposite, expansionCount, loadSlides, operationSpecs, pageSizes, readingOrder, slidesLoaded, supportedFormatVersion, warmUp } from "./engine.ts";
+export { DeckEngine, builtInLayouts, builtInThemes, expandComposite, expansionCount, loadSlides, operationSpecs, pageSizes, readingOrder, slidesLoaded, supportedFormatVersion, warmUp, warmUpStep } from "./engine.ts";
 export type { Applied, Listener, NewDeckOptions, OpSpec, SlideIdea } from "./engine.ts";
 export { SlidesError } from "./errors.ts";
 export { picturePaths } from "./export.ts";
