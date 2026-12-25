@@ -1,11 +1,15 @@
 // Dragging things in a row or a column into another order: the one held
 // follows the pointer, the others make room, and it lands where the gap is.
 // The parts are marked `data-reorder`, in order. Escape lets go without a
-// change. Whoever uses it offers Alt with an arrow key for the same.
+// change. A finger scrolls the row, so it holds a part for a moment first.
+// Whoever uses it offers Alt with an arrow key for the same.
 
-import { useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 
 import { nudge, SLOP, swallowClick } from "../../../ui/pointer-drag";
+
+/** How long a finger rests on a part before it is held. */
+export const HOLD_MS = 250;
 
 /** Where the part at `from`, with its middle now at `middle`, stands among the others. */
 export function placeAt(boxes: readonly { start: number; size: number }[], from: number, middle: number): number {
@@ -14,6 +18,14 @@ export function placeAt(boxes: readonly { start: number; size: number }[], from:
 
 export function useReorder<E extends HTMLElement>(axis: "x" | "y", onMove: (from: number, to: number) => void): { list: RefObject<E | null>; onPointerDown(event: ReactPointerEvent<HTMLElement>): void } {
   const list = useRef<E>(null);
+  const byFinger = useRef(false);
+  // There before the finger comes down: only then can a touch be kept from scrolling.
+  useEffect(() => {
+    const el = list.current;
+    const keep = (event: TouchEvent) => byFinger.current && event.cancelable && event.preventDefault();
+    el?.addEventListener("touchmove", keep, { passive: false });
+    return () => el?.removeEventListener("touchmove", keep);
+  });
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     const root = list.current;
     const held = (event.target as Element).closest<HTMLElement>("[data-reorder]");
@@ -27,9 +39,17 @@ export function useReorder<E extends HTMLElement>(axis: "x" | "y", onMove: (from
     const beganScroll = scrolled();
     let boxes: { start: number; size: number }[] | null = null;
     let to = from;
+    const touch = event.pointerType === "touch";
+    const lift = () => {
+      byFinger.current = true;
+      held.dataset.held = "";
+    };
+    const timer = touch ? setTimeout(lift, HOLD_MS) : undefined;
 
     const move = (e: PointerEvent) => {
       if (!boxes && Math.abs(at(e) - began) < SLOP) return;
+      // Moved before it was held: the finger scrolls.
+      if (touch && !byFinger.current) return cancel();
       if (!boxes) {
         boxes = parts.map((part) => {
           const box = part.getBoundingClientRect();
@@ -53,9 +73,12 @@ export function useReorder<E extends HTMLElement>(axis: "x" | "y", onMove: (from
       window.removeEventListener("pointerup", drop);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("contextmenu", onMenu, true);
+      clearTimeout(timer);
+      byFinger.current = false;
+      delete held.dataset.held;
       if (!boxes) return;
       delete root.dataset.reordering;
-      delete held.dataset.held;
       for (const part of parts) part.style.transform = "";
       swallowClick();
       if (keep && to !== from) onMove(from, to);
@@ -68,10 +91,17 @@ export function useReorder<E extends HTMLElement>(axis: "x" | "y", onMove: (from
       e.stopPropagation();
       cancel();
     };
+    // A long press asks for the menu too: not of a part that is on its way.
+    const onMenu = (e: Event) => {
+      if (!boxes) return cancel();
+      e.preventDefault();
+      e.stopPropagation();
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", drop);
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", onKey, true);
+    if (touch) window.addEventListener("contextmenu", onMenu, true);
   };
   return { list, onPointerDown };
 }
