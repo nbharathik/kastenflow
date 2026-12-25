@@ -93,8 +93,15 @@ Each capture is one change in KastenFlow's history, and **Undo** takes it back.
 | `storage` | Keep the token KastenFlow gave, the port, where the last capture went, and the captures that wait to be sent. |
 | `http://127.0.0.1/*` | Reach KastenFlow on this computer. No other address is ever contacted. |
 
+Before each request that carries the token, the extension asks KastenFlow to show that it knows
+the pairing: it sends a fresh random number and nothing else, and KastenFlow answers with an
+HMAC-SHA-256 over the number and its port, keyed with the hash of the token it keeps. Without
+the right answer the extension takes KastenFlow for closed: no token and no capture goes out,
+and what you send waits in the browser.
+
 KastenFlow only answers a request that has the exact host `127.0.0.1:<port>`, an extension's
-`Origin` and a token that was paired from that same extension. It sends no CORS headers
+`Origin` and a token that was paired from that same extension (the question above and the
+pairing itself come without one). It sends no CORS headers
 and refuses preflight requests, so no web page can talk to it.
 
 ## If it cannot reach KastenFlow
@@ -103,14 +110,22 @@ What you send is kept in the browser first and leaves it only when KastenFlow ha
 closing the popup or the browser half-way loses nothing. It waits there while KastenFlow
 is closed, is switched off or has not been paired, and goes with your next capture, when
 you open the popup, or when the browser starts. The toolbar button shows how many wait;
-the popup lists them with the reason, and **Remove** takes one out. Up to 20 captures or
+the popup lists them with the reason, and **Remove** takes one out. One that KastenFlow
+cannot keep, or was too slow over twice, stays there until you press **Try again** or
+**Remove**, and those behind it go on. Up to 20 captures or
 4 MB are kept. Past that a capture is not taken, and the extension says so.
 
 - **"KastenFlow did not answer"**: KastenFlow is closed, the switch in Settings → Browser
   extension is off, or the port there is not the one in the popup's Advanced field.
+- **"is not the KastenFlow this browser is paired with"**: something else uses that port.
+  Nothing was sent. Open KastenFlow and look at the port in Settings → Browser.
+- **"Update KastenFlow"**: this KastenFlow cannot show that it knows the pairing yet. What you
+  send waits, and goes once KastenFlow is updated. (An older extension goes on working with a
+  newer KastenFlow.)
 - **"too old to take a note"**: this KastenFlow is from before notes. What you sent waits in
   the browser with its note, and goes once KastenFlow is updated.
-- **"not paired, or its pairing was revoked"**: pair again, as above.
+- **"does not know this browser's pairing"**: it was revoked. Press **Unpair this browser** in
+  the popup and pair again, as above; what waits is sent then.
 - **The popup says "Failed to fetch" style trouble even with KastenFlow open**: check that
   the extension was loaded from this folder, and that its host permission shows
   `127.0.0.1` on its details page.
@@ -122,7 +137,7 @@ the popup lists them with the reason, and **Remove** takes one out. Up to 20 cap
 ## The code
 
 Plain TypeScript, no packages, compiled by `tsc` into `dist/`. `src/client.ts` is the
-requests; `src/capture.ts` shapes a capture under KastenFlow's 2 MB limit; `src/area.ts`,
+requests and `src/hello.ts` the check before them; `src/capture.ts` shapes a capture under KastenFlow's 2 MB limit; `src/area.ts`,
 `src/area-pick.ts` and `src/crop.ts` are the picture of an area;
 `src/waiting.ts` keeps the captures in the browser and `src/deliver.ts` sends them;
 `src/background.ts` and `src/popup*.ts` are the right-click menu and the popup. Only

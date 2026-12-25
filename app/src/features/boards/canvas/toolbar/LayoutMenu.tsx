@@ -7,7 +7,7 @@ import { layout, type LayoutKind } from "../state/gestures";
 
 /** What an item does, where its name does not say it all. */
 const HINTS: Partial<Record<LayoutKind, string>> = {
-  mindmap: "Lay out what is connected as a tree from the left. Tab on one selected thing adds a child, Shift+Enter a sibling.",
+  mindmap: "Lay out what is connected as a tree from the left. Ctrl+Shift+Enter on one selected thing adds a child, Ctrl+Enter a sibling.",
 };
 
 const GROUPS: { title: string; items: [LayoutKind, string][] }[] = [

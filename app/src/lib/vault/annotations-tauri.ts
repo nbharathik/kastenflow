@@ -9,6 +9,8 @@ import type { NoteFile } from "./types";
 export const tauriAnnotations: AnnotationOps = {
   comments: (page) => invoke<PageComment[]>("comments", { page }),
   addComment: (page, comment) => invoke<PageComment>("add_comment", { page, comment }),
+  replyComment: (page, to, text) => invoke<PageComment>("reply_comment", { page, to, text }),
+  editComment: (page, id, text) => invoke<PageComment>("edit_comment", { page, id, text }),
   resolveComment: (page, id, resolved) => invoke<PageComment>("resolve_comment", { page, id, resolved }),
   reanchorComment: (page, id, anchor) => invoke<PageComment>("reanchor_comment", { page, id, anchor }),
   textHighlights: (note) => invoke<TextHighlight[]>("text_highlights", { note }),

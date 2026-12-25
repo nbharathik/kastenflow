@@ -27,7 +27,7 @@ export const titleOf = (clip) => clip.request.title?.trim() || clip.request.url;
 function readClip(value) {
     if (!value || typeof value !== "object")
         return null;
-    const { id, at, request, note, part, why, held } = value;
+    const { id, at, request, note, part, why, held, slow } = value;
     if (typeof id !== "string" || typeof at !== "number" || !request || typeof request !== "object" || typeof request.url !== "string")
         return null;
     return {
@@ -38,6 +38,7 @@ function readClip(value) {
         part: part === true,
         ...(typeof why === "string" ? { why } : {}),
         ...(held === "saved" || held === "refused" ? { held } : {}),
+        ...(slow === true ? { slow } : {}),
     };
 }
 const everything = (storage) => storage.all().catch(() => ({}));

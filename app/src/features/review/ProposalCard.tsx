@@ -26,8 +26,8 @@ import { PageChange } from "./PageChange";
 import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { lineIcon } from "../../ui/glyph";
 import { Kbd } from "../../ui/Kbd";
+import { lineIcon } from "../../ui/glyph";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
 const DeckChange = lazyNow(() => import("./deck/DeckChange").then((m) => m.default));
@@ -92,7 +92,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
         <h3 className="mt-2 text-16 font-semibold leading-snug">
           <Target proposal={p} note={note} onOpen={onOpen} />
         </h3>
-        <p className="mt-0.5 text-13 text-muted">{words}</p>
+        {(p.target || newThing(p)) && <p className="mt-0.5 text-13 text-muted">{words}</p>}
       </div>
 
       <div className="space-y-2.5 px-4 pt-2">
@@ -139,6 +139,21 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
   );
 }
 
+/** What a proposal without a target makes, or null when it makes no one thing (a tag's fields, a batch): then its words are the heading. */
+function newThing(p: Proposal): string | null {
+  switch (p.op.kind) {
+    case "capture":
+    case "create_note":
+      return "New note";
+    case "create_deck":
+      return "New deck";
+    case "request_smart_pages":
+      return "Turn on smart pages?";
+    default:
+      return null;
+  }
+}
+
 /** The words on the main button. A plan is never accepted from its card: the button leads to it. */
 export function acceptWords(p: Proposal, state: CardState): string {
   if (isPlan(p)) return "Look at the plan";
@@ -148,7 +163,7 @@ export function acceptWords(p: Proposal, state: CardState): string {
 /** The note the proposal is about; its title opens it. */
 function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteMeta | undefined; onOpen(path: string): void }) {
   if (!p.target && isPlan(p)) return <span>{planFacts(p.op).project}</span>;
-  if (!p.target) return <span>{p.op.kind === "create_deck" ? "New deck" : p.op.kind === "request_smart_pages" ? "Turn on smart pages?" : "New note"}</span>;
+  if (!p.target) return <span>{newThing(p) ?? opWords(p.op)}</span>;
   if (p.target.path.endsWith(".deck")) {
     return (
       <button type="button" onClick={() => onOpen(p.target!.path)} title={`Open ${p.target.path}`} className="flex max-w-full items-center gap-2 rounded text-left hover:underline hover:decoration-line hover:underline-offset-4">

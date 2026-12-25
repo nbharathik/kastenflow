@@ -602,3 +602,23 @@
     opacity: 1;
   }
 }
+/* "Add for today", which becomes a line to type in. */
+.kasten-today-add {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+.kasten-today-add:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.kasten-home-cell[data-section="schedule"] .kasten-tasks-add {
+  gap: 8px;
+  padding-inline: 4px;
+  border-radius: var(--radius-md);
+}

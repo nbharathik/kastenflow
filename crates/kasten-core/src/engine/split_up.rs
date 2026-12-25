@@ -18,7 +18,7 @@ use crate::links::redirect::{Sides, redirect};
 use crate::links::{Directory, Place};
 use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{Kind, NewNote, eol_of};
-use crate::pages::{Cut, along, cuts, heading_key, headings_at};
+use crate::pages::{Cut, along, cuts, heading_key, headings_at, names_at};
 use crate::rollback::Rollback;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -197,12 +197,15 @@ fn without(body: &str, range: Range<usize>, gone: &[Range<usize>]) -> String {
     out
 }
 
-/// Which cut each heading of `body` goes with, for those that move. A link
+/// Which cut each heading and `^name` of `body` goes with, for those that move. A link
 /// goes to the first heading with its words, so only the first counts.
 fn moved_headings(body: &str, cuts: &[Cut]) -> HashMap<String, usize> {
     let mut seen = HashSet::new();
     let mut out = HashMap::new();
-    for (key, start) in headings_at(body) {
+    let names = names_at(body)
+        .into_iter()
+        .map(|(name, at)| (format!("^{}", name.to_lowercase()), at.start));
+    for (key, start) in headings_at(body).into_iter().chain(names) {
         if !seen.insert(key.clone()) {
             continue;
         }

@@ -17,9 +17,11 @@ import { $prose } from "@milkdown/kit/utils";
 import { applyColor, lastColor } from "../blocks/color";
 import { openPickedDay } from "../blocks/date-mention";
 import { openFormula, pickFormula } from "../blocks/inline-picked";
+import { openPickedLink } from "../blocks/open-link";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
 import { flipToggleAt } from "../blocks/folds";
 import { backspaceInTitle, deleteInTitle, enterInTitle } from "../blocks/title-keys";
+import { copyLinkHere } from "./block-link";
 import { openBlockMenu } from "./block-menu";
 import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selectCurrentBlock, stepBlockSelection } from "./block-nav";
 import { pickedBlocks } from "./block-range";
@@ -108,6 +110,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-Shift-h": highlight,
     "Mod-d": duplicateSelected,
     "Mod-Alt-t": groupSelected,
+    "Mod-Alt-k": (_state, dispatch, view) => (view && dispatch ? copyLinkHere(view) : false),
     "Mod-Shift-ArrowUp": moveBlock(-1),
     "Mod-Shift-ArrowDown": moveBlock(1),
     "Alt-Shift-ArrowUp": chainCommands(moveLine("row", -1), moveBlock(-1)),
@@ -124,7 +127,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     Escape: (state, dispatch, view) =>
       backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || leaveEditor(dispatch && view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
+    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || openPickedLink(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
     Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || backspaceBetweenLists(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
     Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view) || stopAtColumnEdge("end")(state, dispatch, view),

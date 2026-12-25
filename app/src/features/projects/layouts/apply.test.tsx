@@ -8,7 +8,7 @@ import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { undoLast } from "../../workspace/undo";
 import { applyLayout } from "./apply";
-import { LayoutHint } from "./LayoutPicker";
+import { LayoutChoices } from "./LayoutPicker";
 
 const PATH = "projects/trip/_project.md";
 const TEXT = "---\ntitle: Trip\nodd:   key\n---\n# Notes\n\n*  odd   bullet\n";
@@ -47,7 +47,7 @@ describe("a layout on a project's page", () => {
   });
 
   it("is picked from the pictures with the arrows", async () => {
-    render(<LayoutHint project={project()} />);
+    render(<LayoutChoices project={project()} />);
     const [first, second] = screen.getAllByRole("button");
     first!.focus();
     fireEvent.keyDown(first!, { key: "ArrowRight" });

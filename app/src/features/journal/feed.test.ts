@@ -51,14 +51,20 @@ describe("journal marks", () => {
 });
 
 describe("journal days list", () => {
-  it("goes back from today to the first page, and at least three weeks", async () => {
+  it("has today, yesterday, the day shown and the days with something in them", async () => {
     const { daysBack, dayOfPath, journalPath } = await import("./feed");
-    const days = daysBack([note("journal/2026/2026-08-20.md")], "2026-09-24");
-    expect(days[0]).toBe("2026-09-24");
-    expect(days.at(-1)).toBe("2026-08-20");
-    expect(days).toHaveLength(36);
-    expect(daysBack([], "2026-09-24")).toHaveLength(21);
-    expect(daysBack([], "2026-03-02", 3)).toEqual(["2026-03-02", "2026-03-01", "2026-02-28"]);
+    const made = { created: "2026-08-21T09:00:00Z", updated: "2026-08-21T09:00:00Z" };
+    const notes = [
+      note("journal/2026/2026-08-20.md", { excerpt: "Rain." }),
+      // Looked at once and never written in, by a version that made the page then.
+      note("journal/2026/2026-08-21.md", made),
+      // A picture and no words.
+      note("journal/2026/2026-08-22.md", { ...made, updated: "2026-08-22T10:00:00Z" }),
+      note("journal/2026/2026-09-30.md", { excerpt: "Planned." }),
+    ];
+    expect(daysBack(notes, "2026-09-24")).toEqual(["2026-09-24", "2026-09-23", "2026-08-22", "2026-08-20"]);
+    expect(daysBack(notes, "2026-09-24", "2026-09-01")).toEqual(["2026-09-24", "2026-09-23", "2026-09-01", "2026-08-22", "2026-08-20"]);
+    expect(daysBack([], "2026-03-01")).toEqual(["2026-03-01", "2026-02-28"]);
     expect(journalPath("2026-09-24")).toBe("journal/2026/2026-09-24.md");
     expect(dayOfPath("journal/2026/2026-09-24.md", "2026-09-25")).toBe("2026-09-24");
     expect(dayOfPath(undefined, "2026-09-25")).toBe("2026-09-25");
@@ -66,13 +72,10 @@ describe("journal days list", () => {
 });
 
 describe("journal days named otherwise", () => {
-  it("reads a day from the file's name, and never walks past ten years", () => {
+  it("reads a day from the file's name or a title that is one", () => {
     // A folder opened as it is: days named 05-09-2026, and a note titled in words.
     const odd = [note("journal/05-09-2026.md"), note("journal/2024/first.md", { title: "1 January 2024" }), note("journal/0999/0999-01-01.md")];
-    const days = daysBack(odd, "2026-09-24");
-    expect(days[0]).toBe("2026-09-24");
-    expect(days).toHaveLength(3660);
-    expect(days.at(-1)).toBe("2016-09-17");
-    expect(daysBack([note("journal/2026/x.md", { title: "12-05-2026" })], "2026-09-24")).toHaveLength(21);
+    expect(daysBack(odd, "2026-09-24")).toEqual(["2026-09-24", "2026-09-23", "0999-01-01"]);
+    expect(daysBack([note("journal/2026/x.md", { title: "12-05-2026" })], "2026-09-24")).toHaveLength(2);
   });
 });

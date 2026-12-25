@@ -12,6 +12,7 @@ import { glideDetails } from "../../../lib/fold-glide";
 import { Menu, openRowMenu } from "../../../shell/Menu";
 import { useFlip } from "../../../lib/flip";
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
 import { DeleteChat } from "./DeleteChat";
@@ -35,6 +36,7 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ArchivedRow | null>(null);
   const said = useSaid(query);
+  const section = useRef<HTMLDetailsElement>(null);
   const list = useRef<HTMLUListElement>(null);
   useFlip(list, rows.map((row) => row.id).join("\n"));
   if (rows.length === 0) return null;
@@ -42,6 +44,7 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
 
   const remove = async () => {
     setBusy(true);
+    const list = section.current?.closest(".kasten-chat-list");
     try {
       const result = await useChat.getState().deleteArchived(rows.map((row) => row.id));
       if (result.skipped.length > 0) useWorkspace.getState().toast(skippedSentence(result.skipped));
@@ -50,11 +53,13 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
     } finally {
       setBusy(false);
       setAsking(false);
+      // The button that was pressed is gone, and the section with it when nothing was kept: the search above the list is next.
+      requestAnimationFrame(() => focusIsLost() && list?.querySelector("input")?.focus());
     }
   };
 
   return (
-    <details className="kasten-chat-archived">
+    <details ref={section} className="kasten-chat-archived">
       <summary onClick={glideDetails}>
         <Icon name="archive" className="size-3.5" />
         Archived ({rows.length})
@@ -67,11 +72,11 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
               Delete {rows.length} archived {rows.length === 1 ? "chat" : "chats"} for good? They cannot be brought back.
             </span>
             <span className="kasten-chat-confirm-actions">
-              <button type="button" className="ui-btn is-danger is-sm" autoFocus disabled={busy} onClick={() => void remove()}>
-                {busy ? "Deleting…" : `Delete ${rows.length}`}
-              </button>
-              <button type="button" className="ui-btn is-sm" onClick={() => setAsking(false)}>
+              <button type="button" className="ui-btn is-sm" autoFocus onClick={() => setAsking(false)}>
                 Cancel
+              </button>
+              <button type="button" className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
+                {busy ? "Deleting…" : `Delete ${rows.length}`}
               </button>
             </span>
           </div>

@@ -228,7 +228,7 @@ impl Kasten {
                 .filter(|n| n.get("type").and_then(|t| t.as_str()) == Some("file"))
             {
                 let file = node.get("file").and_then(|f| f.as_str()).unwrap_or("");
-                if file.is_empty() || !root.join(file).exists() {
+                if self.vault.named_file(file).is_none() {
                     report.problems.push(problem(
                         "board-node",
                         Some(&board.path),
@@ -316,6 +316,7 @@ impl Kasten {
             self.comment_problems(),
             self.collection_problems(),
             self.kasten_link_problems(),
+            self.block_link_problems(),
             self.bibliography_problems(),
         ] {
             report.problems.extend(found?);

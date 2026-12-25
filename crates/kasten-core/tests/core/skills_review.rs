@@ -205,6 +205,14 @@ fn the_ways_round_wait_too() {
         path: skill.clone(),
     };
     assert_eq!(run(&k, &copy), "pending");
+    // In the trash it would be followed no more, as if it had been switched off.
+    let trash = |path: &str| AgentOp::Trash {
+        path: path.to_owned(),
+        reason: None,
+    };
+    assert_eq!(run(&k, &trash(&skill)), "pending");
+    assert!(k.find_skill("How I write").unwrap().is_some());
+    assert_eq!(run(&k, &trash(WELCOME)), "done");
 
     // One the person put in the trash does not come back by itself.
     let gone = k.trash(&Actor::Human, &skill, NOW).unwrap();

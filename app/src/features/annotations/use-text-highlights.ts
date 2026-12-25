@@ -43,6 +43,8 @@ export interface HighlightsModel {
   /** Null until read. */
   placed: PlacedHighlight[] | null;
   error: string | null;
+  /** Reads them again after an error. */
+  again(): void;
   /** The one being looked at: painted stronger. */
   current: string | null;
   setCurrent(id: string | null): void;
@@ -88,6 +90,7 @@ export function useTextHighlights({ client, path, editor, ready, body, enabled }
   const stamp = useStamp("annotations");
   const [list, setList] = useState<TextHighlight[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   const [current, setCurrent] = useState<string | null>(null);
   const [opened, setOpened] = useState<OpenedHighlight | null>(null);
 
@@ -118,7 +121,7 @@ export function useTextHighlights({ client, path, editor, ready, body, enabled }
     return () => {
       live = false;
     };
-  }, [client, path, stamp, enabled]);
+  }, [client, path, stamp, enabled, round]);
 
   // Painted over the words, again whenever the editor starts again.
   useEffect(() => {
@@ -175,6 +178,8 @@ export function useTextHighlights({ client, path, editor, ready, body, enabled }
     [client, path, replace],
   );
 
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
   const show = useCallback(
     (item: PlacedHighlight) => {
       const { range, highlight } = item;
@@ -209,5 +214,5 @@ export function useTextHighlights({ client, path, editor, ready, body, enabled }
     window.setTimeout(() => setCurrent((now) => (now === wanted ? null : now)), FLASH_MS);
   }, [wanted, placed, enabled, show]);
 
-  return { path, placed, error, current, setCurrent, opened, open, close, atCaret, add, edit, remove, attach, show };
+  return { path, placed, error, again, current, setCurrent, opened, open, close, atCaret, add, edit, remove, attach, show };
 }

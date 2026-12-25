@@ -388,7 +388,7 @@ fn a_pdf_kept_out_of_history_stays_out_wherever_it_goes() {
     // A rename that fails takes its line in the ignore list back too.
     let before = fs::read_to_string(&list).unwrap();
     let long = format!("{};{}", done.path, "x".repeat(2 * 1024 * 1024));
-    let bib = format!("@misc{{a,\n  file = {{{long}}}\n}}\n");
+    let bib = format!("@string{{pdfs = {{{long}}}}}\n@misc{{a,\n  file = pdfs\n}}\n");
     put(&t, "sources/references.bib", &bib);
     let files = snapshot(&t);
     assert!(

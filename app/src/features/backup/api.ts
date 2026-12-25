@@ -8,6 +8,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
+import type { BackupTrial } from "../../lib/vault/health-types";
 import type { CreatedBackup } from "../../lib/vault/backup-types";
 
 /** What Get latest did. */
@@ -85,6 +86,9 @@ export function onSignIn(then: (end: SignInEnd) => void): () => void {
 export const gitTokenSave = (url: string, secret: string, username?: string) =>
   invoke<{ remembered: boolean }>("git_token_save", { url, secret, username: username || null });
 export const gitTokenForget = (url: string) => invoke<void>("git_token_forget", { url });
+
+/** Restores the backup into a folder of its own, compares every file with the vault, and deletes it again. */
+export const tryBackup = () => invoke<BackupTrial>("try_backup");
 
 export const setBackupFolder = (folder: string | null) => invoke<void>("set_backup_folder", { folder });
 export const backupFileNow = () => invoke<BackupFile>("backup_file_now");

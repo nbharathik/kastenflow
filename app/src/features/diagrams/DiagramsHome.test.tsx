@@ -107,7 +107,7 @@ describe("Diagrams", () => {
     await screen.findByRole("button", { name: "Open Network" });
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     expect(localStorage.getItem("kasten.diagrams.layout")).toBe("list");
-    expect(screen.getByRole("button", { name: "Open Network" }).textContent).toContain("Library");
+    expect(screen.getByRole("button", { name: "Open Network" }).textContent).toContain("No project");
   });
 
   it("renames from a card's menu, the title naming both files", async () => {

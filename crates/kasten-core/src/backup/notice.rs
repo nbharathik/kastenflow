@@ -7,6 +7,10 @@ use serde::Serialize;
 /// How long the backup must keep failing before the person is told.
 pub const FAILING_FOR_MS: u64 = 6 * 60 * 60 * 1000;
 
+/// How long the backup's server may be out of reach before that is told: a day
+/// or two without the internet is nothing to mend.
+pub const AWAY_FOR_MS: u64 = 3 * 24 * 60 * 60 * 1000;
+
 /// How many refused pushes in a row are told.
 pub const REFUSED_TIMES: u32 = 3;
 
@@ -34,6 +38,12 @@ impl BackupNotice {
         }
         let since = failing_since.filter(|_| failures > 0)?;
         (now.saturating_sub(since) >= FAILING_FOR_MS).then_some(BackupNotice::Failing { since })
+    }
+
+    /// Whether there is nothing to tell yet when all that is wrong is that the
+    /// server cannot be reached.
+    pub fn passes_by_itself(&self, now: u64) -> bool {
+        matches!(self, BackupNotice::Failing { since } if now.saturating_sub(*since) < AWAY_FOR_MS)
     }
 }
 

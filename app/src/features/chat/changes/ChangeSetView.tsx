@@ -7,21 +7,22 @@ import "./changes.css";
 
 import { useEffect, useState } from "react";
 
+import { Wait } from "../../../ui/Wait";
 import { Callout } from "../../review/ui";
 import type { Thread } from "../thread";
 import type { ChangesView, Recalculated } from "../types";
 import { loadChanges, recalcChanges } from "./changes";
 import { ChangeSet } from "./ChangeSet";
 
-export function ChangeSetView({ thread }: { thread: Thread }) {
+/** `onSettled`: the changes were planned again, so what was said of the old ones is over. */
+export function ChangeSetView({ thread, onSettled }: { thread: Thread; onSettled?: () => void }) {
   const [view, setView] = useState<ChangesView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dropped, setDropped] = useState<Recalculated["dropped"]>([]);
   const [busy, setBusy] = useState(false);
   const id = thread.id;
-  const marker = `${thread.changes?.id ?? ""}:${thread.changes?.count ?? 0}`;
 
-  // Read when opened, and again when the chat stages more or the set is replaced.
+  // Read when opened, and again whenever the chat stages something: a second change to the same file leaves the count as it was.
   useEffect(() => {
     let live = true;
     loadChanges(id).then(
@@ -31,15 +32,17 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     return () => {
       live = false;
     };
-  }, [id, marker]);
+  }, [id, thread.changes]);
 
   const recalc = async () => {
     setBusy(true);
     const done = await recalcChanges(id);
     setBusy(false);
     if (done.ok) {
+      setView(done.value.view);
       setDropped(done.value.dropped);
       setProblem(null);
+      onSettled?.();
     } else setProblem(done.error);
   };
 
@@ -51,7 +54,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
             {problem}
           </Callout>
         ) : (
-          <p className="kasten-changes-note">Reading the staged changes…</p>
+          <Wait className="kasten-changes-note" label="Reading the staged changes" />
         )}
       </div>
     );
