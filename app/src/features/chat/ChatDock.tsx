@@ -181,7 +181,8 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
           min={DOCK_WIDTH.min}
           max={clampWidth(DOCK_WIDTH.max, space)}
           initial={DOCK_WIDTH.initial}
-          onChange={setWanted}
+          // Straight to the page: the chat is not drawn again while the edge is dragged.
+          onChange={(next) => dock.current?.style.setProperty("--chat-dock-width", `${next}px`)}
           onCommit={(next) => {
             setWanted(next);
             keepWidth(next);

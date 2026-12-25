@@ -1,9 +1,9 @@
 // The line between two panes, which moves: drag it, or focus it and use
 // the arrow keys (Shift for bigger steps). A double-click evens the two
 // panes out. The panes follow the pointer while dragging, and their shares
-// of the width are kept when it lets go.
+// of the width are kept when it lets go; Escape puts them back.
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { holdWhile } from "../features/browser/occlusion";
 import { useWorkspace } from "../features/workspace/store";
@@ -22,10 +22,28 @@ interface Drag {
   from: number;
   share: number;
   last: [number, number];
+  /** Back to the shares it began with, and what stops listening for Escape. */
+  back(): void;
+  quiet(): void;
 }
 
 export function PaneDivider({ left, right }: { left: Pane; right: Pane }) {
   const drag = useRef<Drag | null>(null);
+
+  // A pane may go away under the pointer.
+  useEffect(() => () => drag.current?.quiet(), []);
+
+  /** The drag is over: kept, or as it was before. */
+  const end = (el: HTMLElement, kept: boolean) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    d.quiet();
+    el.classList.remove("is-dragging");
+    document.body.classList.remove("kasten-resizing");
+    if (kept) keep(d.last);
+    else d.back();
+  };
 
   /** The two panes' shares with the left one `leftWidth` pixels wide. */
   const shares = (leftWidth: number, total: number, share: number): [number, number] => {
@@ -65,7 +83,26 @@ export function PaneDivider({ left, right }: { left: Pane; right: Pane }) {
           document.body.classList.add("kasten-resizing");
           // A browser tab's native view would swallow the pointer as it crosses it.
           holdWhile("pane-divider");
-          drag.current = { x: e.clientX, left: found.l, right: found.r, width: found.lw + found.rw, from: found.lw, share, last: [left.size ?? 1, right.size ?? 1] };
+          const el = e.currentTarget;
+          const onKey = (key: KeyboardEvent) => {
+            if (key.key !== "Escape") return;
+            key.preventDefault();
+            key.stopPropagation();
+            end(el, false);
+          };
+          window.addEventListener("keydown", onKey, true);
+          const was = [found.l.style.flexGrow, found.r.style.flexGrow] as const;
+          drag.current = {
+            x: e.clientX,
+            left: found.l,
+            right: found.r,
+            width: found.lw + found.rw,
+            from: found.lw,
+            share,
+            last: [left.size ?? 1, right.size ?? 1],
+            back: () => [found.l.style.flexGrow, found.r.style.flexGrow] = was,
+            quiet: () => window.removeEventListener("keydown", onKey, true),
+          };
         }}
         onPointerMove={(e) => {
           const d = drag.current;
@@ -74,19 +111,8 @@ export function PaneDivider({ left, right }: { left: Pane; right: Pane }) {
           d.left.style.flexGrow = String(d.last[0]);
           d.right.style.flexGrow = String(d.last[1]);
         }}
-        onPointerUp={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          drag.current = null;
-          e.currentTarget.classList.remove("is-dragging");
-          document.body.classList.remove("kasten-resizing");
-          keep(d.last);
-        }}
-        onPointerCancel={(e) => {
-          drag.current = null;
-          e.currentTarget.classList.remove("is-dragging");
-          document.body.classList.remove("kasten-resizing");
-        }}
+        onPointerUp={(e) => end(e.currentTarget, true)}
+        onPointerCancel={(e) => end(e.currentTarget, false)}
         onDoubleClick={() => keep([share / 2, share / 2])}
         onKeyDown={(e) => {
           if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
