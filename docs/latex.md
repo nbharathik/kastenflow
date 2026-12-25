@@ -145,7 +145,8 @@ be cited in a LaTeX document.
 
 - **Insert a citation:** the **Cite** button in the toolbar, or *LaTeX: insert a
   citation* in the palette. Type to narrow the list and press Enter. A second
-  pick inside `\cite{...}` adds to it.
+  pick inside `\cite{...}` adds to it. The entry is copied once into the document's own bibliography
+  (`references.bib`, or the `.bib` file it loads), and a main file without a list of references gets one.
 - **Completion** also offers the keys when you type `\cite{`, from the document's
   own `.bib` files and from your vault's References.
 - **Which bibliography:** a document uses the `.bib` file in its own folder by
@@ -203,7 +204,8 @@ Turn what you wrote in KastenFlow into LaTeX:
   choose **A new document** or an existing one.
 
 What comes across: headings, lists, bold and italic, links, tables, code (as
-plain verbatim text), maths, quotes and citations (`[@key]` becomes `\cite{key}`).
+plain verbatim text), maths, quotes and citations (`[@key]` becomes `\cite{key}`, and
+the entry of a paper in your References goes into the document's bibliography).
 What does not: pictures and embeds become a comment line so you can place them,
 footnotes and highlights become plain text, and a link to another page keeps only
 its words. After sending, a notice lists what was left as plain text. Text from

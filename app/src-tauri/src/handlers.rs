@@ -319,6 +319,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::plugins::latex::vault_commands::latex_save_source,
         crate::plugins::latex::vault_commands::latex_create,
         crate::plugins::latex::vault_commands::latex_set_engine,
+        crate::plugins::latex::vault_commands::latex_keep_references,
         crate::plugins::latex::vault_commands::latex_export_pdf,
         crate::plugins::latex::pack::latex_pack_check,
         crate::plugins::latex::pack::latex_pack_save,
