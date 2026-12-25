@@ -160,6 +160,18 @@ describe("the bar over a section", () => {
 });
 
 describe("the bar over other things", () => {
+  it("hands the keys back to the board when one of its buttons takes it away, so Ctrl+Z is the board's", async () => {
+    const { board, choose } = await open();
+    await choose("s2");
+    const remove = await screen.findByRole("button", { name: "Remove from board" });
+    remove.focus();
+    await act(async () => fireEvent.click(remove));
+    await waitFor(async () => expect((await vault.board(MAIN)).nodes).toHaveLength(3));
+    expect(document.activeElement).toBe(board);
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true }));
+    await waitFor(async () => expect((await vault.board(MAIN)).nodes).toHaveLength(4));
+  });
+
   it("offers a card its size and a way to open it, and a sticky only the few that fit", async () => {
     const { choose } = await open();
     await choose("c1");

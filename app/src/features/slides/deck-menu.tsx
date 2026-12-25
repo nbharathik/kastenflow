@@ -1,6 +1,7 @@
 import type { DeckInfo } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { publishItem } from "../publish/request";
 import { exportDeck, presentDeckAt, rehearseDeck } from "./cards/deck-show";
 import { talkDayItem } from "./talk-day/ask";
@@ -54,6 +55,7 @@ export function deckMenu(info: DeckInfo, { starred, hasNotes, projects }: { star
     { label: "Duplicate", icon: icon("copy"), onSelect: deeds.duplicate },
     talkDayItem(info, icon("calendar")),
     publishItem({ path: info.path, kind: "deck", title: info.title }, icon("globe")),
+    hiddenItem(info.path, info.title),
     ...(projects.length > 0
       ? [
           {

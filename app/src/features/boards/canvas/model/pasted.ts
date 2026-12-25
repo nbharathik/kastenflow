@@ -112,7 +112,7 @@ export function inRows(sizes: readonly { width: number; height: number }[], at: 
   return { spots, box: { x: at.x, y: at.y, width: Math.min(columns, sizes.length) * (wide + GAP) - GAP, height: bottom - at.y } };
 }
 
-/** The nearest corner to `box` where it covers nothing on the board; sections are ground, not things. */
-export function clearCorner(nodes: readonly BoardNode[], box: Rect): Point {
-  return freeSpot(obstacles(nodes), box);
+/** The nearest corner to `box` where it covers nothing on the board, in `view` when there is room in it; sections are ground, not things. */
+export function clearCorner(nodes: readonly BoardNode[], box: Rect, view?: Rect | null): Point {
+  return freeSpot(obstacles(nodes), box, view);
 }

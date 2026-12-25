@@ -34,10 +34,28 @@ pub(crate) fn reorder_children(k: &dyn Lookup, a: ReorderChildrenArgs) -> Result
     Ok(AgentOp::ReorderChildren { parent, ids })
 }
 
-pub(crate) fn create_project(_: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+pub(crate) fn create_project(k: &dyn Lookup, a: CreateProjectArgs) -> Result<AgentOp> {
+    let setup = a.setup.map(|given| setup_id(k, given)).transpose()?;
     Ok(AgentOp::CreateProject {
         title: a.title,
-        setup: a.setup,
+        setup,
+    })
+}
+
+/// The id of a setup that is named by what it is called, when one setup is
+/// called so; everything else stays as it was given.
+fn setup_id(k: &dyn Lookup, given: String) -> Result<String> {
+    let setups = k.kasten().list_setups()?;
+    let named = given.trim();
+    if setups.iter().any(|setup| setup.id == named) {
+        return Ok(given);
+    }
+    let mut called = setups
+        .into_iter()
+        .filter(|setup| setup.name.to_lowercase() == named.to_lowercase());
+    Ok(match (called.next(), called.next()) {
+        (Some(setup), None) => setup.id,
+        _ => given,
     })
 }
 
@@ -60,10 +78,15 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
     let named = name.strip_prefix("projects/").unwrap_or(name);
     let named = named.trim_end_matches('/');
     let projects = k.kasten().vault().root().join("projects");
+    // One that is hidden from AI is not there: this must not say that it is.
+    let veil = k.kasten().veil();
     // As written, else as the folder a title makes. A folder without a page of
     // its own counts, as it does in the app.
     for folder in [named.to_owned(), slugify(named)] {
-        if slugify(&folder) == folder && projects.join(&folder).is_dir() {
+        if slugify(&folder) == folder
+            && projects.join(&folder).is_dir()
+            && !veil.hides(&format!("projects/{folder}/_project.md"))
+        {
             return Ok(Some(folder));
         }
     }
@@ -73,7 +96,7 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
         .map(|folder| Some(folder.to_owned()))
         .ok_or_else(|| {
             Error::Invalid(format!(
-                "No project called {name}; list_projects names them"
+                "No project called {name}; list_projects names them. One that waits for review is not there yet"
             ))
         })
 }

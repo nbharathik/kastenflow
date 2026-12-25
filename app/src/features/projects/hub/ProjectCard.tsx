@@ -10,6 +10,7 @@ import { memo, type MouseEvent } from "react";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
 import { howFrom } from "../../workspace/store";
 import { Counts, Marks, MoreButton, NextAction, openFrom, Progress, type CardActions } from "./CardParts";
@@ -82,6 +83,7 @@ export const ProjectCard = memo(function ProjectCard({ s, now, pinned, tab, acti
               <Icon name="pin" className="size-3.5 rotate-45" />
             </span>
           )}
+          <HiddenMark path={s.path} className="kasten-hub-pin" />
           <MoreButton s={s} tab={tab} actions={actions} />
         </div>
         <Marks s={s} />

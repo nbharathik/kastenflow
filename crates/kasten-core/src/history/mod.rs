@@ -6,6 +6,7 @@
 mod adding;
 mod aside;
 mod auth;
+mod brought;
 mod bundle;
 mod changes;
 mod copying;
@@ -54,6 +55,7 @@ use crate::error::{Error, Result};
 
 pub use adding::LeftOut;
 pub use auth::{GitToken, SignIn, choose, https_origin, redact, redacted};
+pub use brought::git_starts_nothing;
 pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_bundle};
 pub use changes::FileChange;
 pub(crate) use copying::is_copy;
@@ -74,7 +76,7 @@ pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
-pub(crate) use shelter::{bring_back, is_gone};
+pub(crate) use shelter::{bring_back, is_gone, take_the_place};
 pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
@@ -129,6 +131,9 @@ pub struct History {
     logs: Mutex<kept_log::KeptLogs>,
     /// The last answers of `first_change`.
     makings: Mutex<kept_log::KeptMakings>,
+    /// Where history goes on from while an agent is watched, as this program
+    /// knows it: the refs in the vault are in the agent's reach (history/guarding.rs).
+    mark: Mutex<Option<guarding::Mark>>,
 }
 
 impl std::fmt::Debug for History {
@@ -161,6 +166,7 @@ impl History {
             damage: Mutex::default(),
             logs: Mutex::default(),
             makings: Mutex::default(),
+            mark: Mutex::default(),
         }
     }
 
@@ -349,7 +355,7 @@ impl History {
             &tree,
             &parents,
         )?;
-        Self::guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
+        self.guard_follow(&repo, head.as_ref().map(|h| h.id()), id);
         Ok(Some(id.to_string()))
     }
 

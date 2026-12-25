@@ -154,14 +154,15 @@ export function HubList({ groups, order, now, pinned, dues, actions, still }: Pr
           );
         })}
       </RowList>
-      <Bar keys={keys} byFolder={byFolder} onAsk={ask} onTrash={trash} />
+      <Bar keys={keys} total={rows.reduce((sum, g) => sum + (g.folded ? 0 : g.items.length), 0)} onAsk={ask} onTrash={trash} />
       {asked && <HubMenus asked={asked} onAsk={setAsked} onClose={() => setAsked(null)} />}
       {trashing && <TrashMany projects={trashing} onClose={() => setTrashing(null)} onDone={keys.clear} />}
     </div>
   );
 }
 
-function Bar({ keys, byFolder, onAsk, onTrash }: { keys: ListKeys; byFolder: ReadonlyMap<string, ProjectSummary>; onAsk(kind: Asked["kind"], ids: readonly string[]): void; onTrash(ids: readonly string[]): void }) {
+/** `total`: the projects in sight, which are all that "Pick all" picks. */
+function Bar({ keys, total, onAsk, onTrash }: { keys: ListKeys; total: number; onAsk(kind: Asked["kind"], ids: readonly string[]): void; onTrash(ids: readonly string[]): void }) {
   const count = useListState(keys, (s) => s.picked.size);
-  return <PickedBar count={count} total={byFolder.size} onPickAll={keys.pickAll} onClear={keys.clear} onAsk={(kind) => onAsk(kind, keys.subjects())} onPin={() => keys.subjects().forEach(togglePin)} onTrash={() => onTrash(keys.subjects())} />;
+  return <PickedBar count={count} total={total} onPickAll={keys.pickAll} onClear={keys.clear} onAsk={(kind) => onAsk(kind, keys.subjects())} onPin={() => keys.subjects().forEach(togglePin)} onTrash={() => onTrash(keys.subjects())} />;
 }

@@ -71,7 +71,12 @@ const SKILLS_MOST: usize = 6_000;
 
 /// The user's active skills for pages, whole, as a request for a page's text
 /// takes them: it has no tools to read them with. Empty when there are none.
+/// One that is hidden from AI is not among them.
 pub fn skills_for_pages(kasten: &Kasten) -> String {
+    kasten.for_ai(|_| skills_whole(kasten))
+}
+
+fn skills_whole(kasten: &Kasten) -> String {
     let filter = SkillFilter {
         for_: Some("pages".to_owned()),
         active_only: true,
@@ -154,6 +159,10 @@ pub struct WriteRequest {
     /// For Explain and Block: how much of the page goes along.
     #[serde(default)]
     pub scope: Scope,
+    /// The page or files the text is from. While something is hidden from
+    /// AI, text that does not say is not sent.
+    #[serde(default)]
+    pub from: Vec<String>,
     /// For Animate: the program to change, the inputs it is given, and what
     /// running it found. `selection` is what the animation is about.
     #[serde(default)]

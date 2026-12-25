@@ -62,7 +62,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryMoves } from "./memory-moves";
+import { MemoryHidden } from "./memory-hidden";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -73,6 +73,7 @@ import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
+import { isShown, withUnshown } from "../../../lib/vault/unshown-views";
 import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
@@ -96,7 +97,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryMoves implements VaultClient {
+export class MemoryVault extends MemoryHidden implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -434,8 +435,9 @@ export class MemoryVault extends MemoryMoves implements VaultClient {
   async setTagViews(tag: string, views: TagView[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     const known = (await this.tagSchemas()).find((s) => s.name.toLowerCase() === name.toLowerCase());
-    checkViews(name, views, known?.properties ?? []);
-    return this.setTagList(name, "views", views);
+    const stored = known?.views ?? [];
+    checkViews(name, views.filter((view) => isShown(view) || !stored.some((v) => JSON.stringify(v) === JSON.stringify(view))), known?.properties ?? []);
+    return this.setTagList(name, "views", withUnshown<Record<string, unknown>>(views, stored));
   }
 
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
@@ -444,11 +446,12 @@ export class MemoryVault extends MemoryMoves implements VaultClient {
     return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
 
-  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
+  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values), { read: (path) => this.data.files[path]?.text ?? null, write: (path, text) => void this.put(path, text) });
   planTagProperties = this.tagHost.planTagProperties;
   changeTagProperties = this.tagHost.changeTagProperties;
   planTagRename = this.tagHost.planTagRename;
   renameTag = this.tagHost.renameTag;
+  undoTagChange = this.tagHost.undoTagChange;
 
   /** The browser preview has no formula engine: cells stay empty. */
   async tagFormulas(_tag: string, _today: string): Promise<FormulaFill> {
@@ -588,7 +591,7 @@ export class MemoryVault extends MemoryMoves implements VaultClient {
       const own = project === null ? undefined : policy.projects[project];
       return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
     };
-    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held });
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held, trust: this.data.trust ?? {} });
   }
 
   /** The pages each session changed, the latest first. */

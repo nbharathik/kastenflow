@@ -8,7 +8,7 @@ import { pngPages } from "../../export/png.ts";
 import { type PrintOptions, type PrintPage, isHandout, pagesOf } from "../../export/print.tsx";
 import { type ImageUrl, ScaledSlide, SlideBoundary, SlideView } from "../../render/index.ts";
 import { IconButton } from "../ui/Button.tsx";
-import { type ExportChoices, type ExportKind, pagesFor } from "./choices.ts";
+import { type ExportChoices, type ExportKind, isAway, pagesFor } from "./choices.ts";
 
 interface PreviewProps {
   deck: Deck;
@@ -32,7 +32,10 @@ function layoutOf(kind: ExportKind, choices: ExportChoices): PrintOptions {
 
 export function ExportPreview({ deck, kind, choices, current, imageUrl, outline }: PreviewProps): JSX.Element {
   const layout = layoutOf(kind, choices);
-  const pages: PrintPage[] = kind === "png" ? pngPages(deck, choices.png, current) : pagesOf(deck, layout);
+  const one = kind === "png" ? choices.png : kind === "pptx" && choices.pptx.scope === "current" ? { ...choices.png, scope: "current" as const, steps: layout.steps } : null;
+  // What goes to PowerPoint is not what goes on paper: a backup slide stays out, and a hidden one can go in.
+  const shown = kind === "pptx" ? { ...deck, slides: choices.pptx.includeHidden ? deck.slides.map((slide) => ({ ...slide, hidden: false })) : deck.slides.filter((slide) => !isAway(slide)) } : deck;
+  const pages: PrintPage[] = one ? pngPages(deck, one, current) : pagesOf(shown, layout);
   const sheets = isHandout(layout) ? sheetsOf(deck, pages, layout.perPage) : null;
   const total = sheets?.length ?? pages.length;
   const start = useMemo(() => Math.max(0, pages.findIndex(({ slide }) => slide.id === current)), []); // where it opens, not where it stands
@@ -46,7 +49,7 @@ export function ExportPreview({ deck, kind, choices, current, imageUrl, outline 
       </pre>
     );
   }
-  if (total === 0) return <p className="ks-dg-note">Every slide in this deck is hidden, so there is nothing to save.</p>;
+  if (total === 0) return <p className="ks-dg-note">{kind === "pptx" ? "Every slide in this deck is hidden or a backup, so" : "Every slide in this deck is hidden, so"} there is nothing to save.</p>;
   const page = pages[place];
   const sheet = sheets?.[place];
   const count = deck.slides.filter((slide) => !slide.hidden).length;

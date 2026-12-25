@@ -66,6 +66,14 @@ fn tree(dir: &Path, prefix: &str, out: &mut BTreeMap<String, Planned>) -> Result
     Ok(())
 }
 
+/// Whether `path` is a file that a bundle leaves out for its size alone.
+fn is_too_big(vault: &Vault, path: &str) -> bool {
+    vault
+        .file_of(path, &[""])
+        .and_then(|file| Ok(fs::symlink_metadata(file)?))
+        .is_ok_and(|meta| meta.is_file() && meta.len() > MOST_FILE_BYTES)
+}
+
 /// A file of the vault that exists, as a bundle file.
 fn present(
     vault: &Vault,
@@ -152,7 +160,7 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
         let Ok(text) = fs::read_to_string(file) else {
             continue;
         };
-        if lower.ends_with(".md") {
+        if crate::note_name::is_note(path) {
             note(path, &text, &lookup, &mut found);
         } else if lower.ends_with(".canvas") {
             board(&text, &lookup.own, &mut found);
@@ -171,8 +179,13 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
     }
 
     // Pictures and files, each with its sidecar; the sidecar can name a work and a paper.
+    let mut too_big = 0;
     while let Some(path) = found.assets.pop_first() {
-        if files.contains_key(&path) || !present(vault, &path, BundleFileKind::Asset, &mut files) {
+        if files.contains_key(&path) {
+            continue;
+        }
+        if !present(vault, &path, BundleFileKind::Asset, &mut files) {
+            too_big += usize::from(is_too_big(vault, &path));
             continue;
         }
         // An animation reads tables and pictures of its own.
@@ -208,6 +221,8 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
             && let Ok(card) = sidecar_of(&path)
         {
             present(vault, &card, BundleFileKind::Source, &mut files);
+        } else {
+            too_big += usize::from(is_too_big(vault, &path));
         }
     }
     let mut unlinked = BTreeMap::new();
@@ -273,6 +288,13 @@ pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Res
             "{left_out} file{} a smart page may not have {} left out",
             if left_out == 1 { "" } else { "s" },
             if left_out == 1 { "was" } else { "were" }
+        ));
+    }
+    if too_big > 0 {
+        outside.push(format!(
+            "{too_big} file{} bigger than a bundle may hold (100 MB) {} left out",
+            if too_big == 1 { "" } else { "s" },
+            if too_big == 1 { "was" } else { "were" }
         ));
     }
     Ok(Collected {

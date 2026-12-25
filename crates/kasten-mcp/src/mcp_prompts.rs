@@ -14,6 +14,8 @@ use rmcp::model::{
 };
 use rmcp::service::{Peer, RoleServer};
 
+use crate::door;
+
 /// The longest description of a prompt, in characters: the list is read whole by every client.
 const MOST_DESCRIPTION: usize = 160;
 /// The one argument of every prompt.
@@ -21,9 +23,12 @@ const ABOUT: &str = "about";
 
 /// The skills in use by title, each with the name of its prompt: its title as a slug, numbered when two are the same.
 fn named(kasten: &Kasten) -> Result<Vec<(String, Skill)>> {
-    let mut skills = kasten.skills(&SkillFilter {
-        active_only: true,
-        ..SkillFilter::default()
+    // An AI is told of no skill that is hidden from it.
+    let mut skills = kasten.for_ai(|_| {
+        kasten.skills(&SkillFilter {
+            active_only: true,
+            ..SkillFilter::default()
+        })
     })?;
     skills.sort_by_cached_key(|s| (s.title.to_lowercase(), s.path.clone()));
     let mut out: Vec<(String, Skill)> = Vec::with_capacity(skills.len());
@@ -50,7 +55,7 @@ pub(crate) fn listed(kasten: &Kasten) -> std::result::Result<ListPromptsResult, 
         .map_err(internal)?
         .into_iter()
         .map(|(name, skill)| {
-            let about = shortened(&skill.about, MOST_DESCRIPTION);
+            let about = door::told(kasten, shortened(&skill.about, MOST_DESCRIPTION));
             Prompt::new(
                 name,
                 (!about.is_empty()).then_some(about),
@@ -60,7 +65,7 @@ pub(crate) fn listed(kasten: &Kasten) -> std::result::Result<ListPromptsResult, 
                         .with_required(false),
                 ]),
             )
-            .with_title(skill.title)
+            .with_title(door::told(kasten, skill.title))
         })
         .collect();
     Ok(ListPromptsResult::with_all_items(prompts))
@@ -88,7 +93,9 @@ pub(crate) fn read(
     }) else {
         return Err(none());
     };
-    let page = kasten.skill_body(&skill.path).map_err(internal)?;
+    let page = kasten
+        .for_ai(|_| kasten.skill_body(&skill.path))
+        .map_err(internal)?;
     // The page itself decides: it may have been switched off since the list was made.
     if !page.skill.active {
         return Err(none());
@@ -111,8 +118,12 @@ pub(crate) fn read(
     if let Some(about) = about {
         text.push_str(&format!("\nUse it on this: {}\n", about.trim()));
     }
-    let mut result = GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]);
-    result.description = Some(shortened(&skill.about, MOST_DESCRIPTION));
+    let mut result = GetPromptResult::new(vec![PromptMessage::new_text(
+        Role::User,
+        door::told(kasten, text),
+    )]);
+    let description = shortened(&skill.about, MOST_DESCRIPTION);
+    result.description = Some(door::told(kasten, description));
     Ok(result)
 }
 

@@ -9,7 +9,7 @@ use std::path::Path;
 pub const NOTE_EXT: &str = ".md";
 
 /// The endings of a note, in capitals or not.
-const ENDINGS: [&str; 2] = [NOTE_EXT, ".markdown"];
+pub(crate) const ENDINGS: [&str; 2] = [NOTE_EXT, ".markdown"];
 
 /// `path` without the ending of a note; None when it has none.
 pub fn note_stem(path: &str) -> Option<&str> {
@@ -18,6 +18,12 @@ pub fn note_stem(path: &str) -> Option<&str> {
         let tail = path.get(at..)?;
         tail.eq_ignore_ascii_case(end).then(|| &path[..at])
     })
+}
+
+/// `path` without the ending of a note, or as it is when it has none: how a
+/// file is named to a person.
+pub fn without_ending(path: &str) -> &str {
+    note_stem(path).unwrap_or(path)
 }
 
 /// Whether `path` names a note by its ending.
@@ -77,6 +83,8 @@ mod tests {
             assert!(!is_note(path), "{path}");
         }
         assert_eq!(note_stem("x/B.Markdown"), Some("x/B"));
+        assert_eq!(without_ending("x/B.MD"), "x/B");
+        assert_eq!(without_ending("x/b.deck"), "x/b.deck");
         assert!(ends_in("a.MD", ".md") && !ends_in("a.MD", ".canvas"));
     }
 

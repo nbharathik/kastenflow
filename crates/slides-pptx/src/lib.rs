@@ -46,7 +46,7 @@ mod transition;
 mod units;
 mod xml;
 
-use slides_core::{Deck, Layout};
+use slides_core::{Deck, Layout, Slide};
 
 use cx::{Cx, Shared};
 use package::Package;
@@ -63,26 +63,36 @@ pub use steps::{Page, StepsMode, pages};
 pub struct Options {
     /// Write the speaker notes.
     pub notes: bool,
-    /// Keep hidden slides, still hidden in the file. When false, hidden slides
-    /// and backup slides (which are written hidden) are left out.
+    /// Keep hidden slides and backup slides, both hidden in the file, with their notes. Off unless
+    /// it is asked for: whoever is given the file can show them. A warning says how many there are.
     pub include_hidden: bool,
     /// What a slide with steps becomes: a slide for each state, or just the last.
     pub steps: StepsMode,
     /// Give each page a tag that names its slide, so an import can tell which slide of a deck
     /// each page is. PowerPoint keeps it and does not show it.
     pub markers: bool,
+    /// Write this slide alone, by id, even when it is hidden: it keeps its number.
+    pub only: Option<String>,
     /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
     /// one it says its format.
     pub today: Option<Day>,
+}
+
+impl Options {
+    /// Whether a slide is hidden in the file. One that was asked for by itself is there to be seen.
+    fn skips(&self, slide: &Slide) -> bool {
+        (slide.hidden || slide.backup) && self.only.is_none()
+    }
 }
 
 impl Default for Options {
     fn default() -> Options {
         Options {
             notes: true,
-            include_hidden: true,
+            include_hidden: false,
             steps: StepsMode::Expand,
             markers: true,
+            only: None,
             today: None,
         }
     }
@@ -160,13 +170,14 @@ pub fn export_with(
     let deck = &expanded;
     let pages = pages(deck, options);
     let layouts = layouts_of(deck);
-    let numbers = steps::numbers(deck);
     let mut shared = Shared::new(media);
     shared.today = options.today;
-    shared.plain_numbers = pages
+    shared.warnings.extend(steps::told_of_hidden(deck, options));
+    let numbers = steps::numbers(deck, &pages);
+    shared.plain_numbers = numbers
         .iter()
-        .enumerate()
-        .any(|(n, page)| numbers[page.slide] as usize != n + 1);
+        .zip(1..)
+        .any(|(number, place)| *number != place);
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
         // A link to a slide lands on the first page written for it.
@@ -227,7 +238,7 @@ pub fn export_with(
         let (xml, rels) = part(deck, &mut shared, |cx| {
             cx.slide = Some(slide.id.clone());
             cx.layout = layout_name;
-            cx.number = numbers[page.slide];
+            cx.number = numbers[n];
             cx.step = page.step;
             cx.animate = options.steps == StepsMode::Animate;
             cx.rels.add(
@@ -244,7 +255,7 @@ pub fn export_with(
                 let tags = cx.rels.add(rels::TAGS, &format!("../tags/tag{number}.xml"));
                 cx.tags = Some(tags);
             }
-            slide::write(cx, &shown, slide.hidden || slide.backup)
+            slide::write(cx, &shown, options.skips(slide))
         });
         slide_parts.push((xml, rels));
         if options.markers {
@@ -285,7 +296,7 @@ pub fn export_with(
         notes: notes_parts.len(),
         hidden: pages
             .iter()
-            .filter(|p| deck.slides[p.slide].hidden || deck.slides[p.slide].backup)
+            .filter(|p| options.skips(&deck.slides[p.slide]))
             .count(),
     };
     package.add(

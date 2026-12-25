@@ -323,9 +323,9 @@ impl Store for KastenStore<'_> {
         store_library::entries(self.kasten)
     }
 
-    fn make_pptx(&mut self, deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    fn make_pptx(&mut self, deck: &Deck, hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         let refs = self.references();
-        pptx::export(self.kasten, self.stage, deck, refs.as_ref())
+        pptx::export(self.kasten, self.stage, deck, refs.as_ref(), hidden)
     }
 
     /// A PowerPoint file goes to `assets/`, kept as the session's; nothing is written over.

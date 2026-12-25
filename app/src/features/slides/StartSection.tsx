@@ -17,7 +17,7 @@ import { PLAIN, type StartItem, foldStart, keepRow, useStartKept } from "./start
 import { askForDeck, useAssistantThere, useStartWays } from "./start-ways";
 import { useDecks } from "./store";
 import { useInView } from "./use-in-view";
-import { useWidth } from "./use-width";
+import { useWidth } from "../../lib/use-width";
 import "./start.css";
 
 const SIZE = { w: 960, h: 540 };

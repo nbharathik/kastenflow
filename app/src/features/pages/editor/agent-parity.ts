@@ -70,6 +70,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   "live-number": WIDGET,
   chart: WIDGET,
   calculator: WIDGET,
+  form: WIDGET,
   colour: "tool exists: edit_page; the same span the editor writes around the words",
 };
 
@@ -94,6 +95,9 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Save as template": "tool exists: create_template; waits for review",
   "Lock for agents": "UI only: a page is locked and unlocked by a person only",
   "Unlock for agents": "UI only: a page is locked and unlocked by a person only",
+  "Hide from AI": "UI only: a person hides something from AI and shows it again; an agent is refused",
+  "Show to AI": "UI only: a person hides something from AI and shows it again; an agent is refused",
+  "Show to AI anyway": "UI only: a person hides something from AI and shows it again; an agent is refused",
   "Show Markdown file": "UI only: shows the file beside the page; read_note gives the text",
   "Hide Markdown file": "UI only: shows the file beside the page; read_note gives the text",
   "Sections layout": "tool exists: set_note_meta; layout sections",
@@ -114,6 +118,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Present this page": "UI only: starts the show",
   "Turn sections into a deck": "tool exists: deck_from_note",
   "Copy as Markdown": "UI only: the clipboard; read_note gives the text",
+  "Export…": "UI only: makes a file for the person",
   "Print or save as PDF": "UI only: makes a file for the person",
   "Show in folder": "UI only: opens the file manager",
   "Template for new pages…": "tool exists: update_props; the project page's page_template",
@@ -151,6 +156,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "rename-page": "tool exists: rename_note",
   "page-skill": "UI only: a person chooses which pages their agents follow",
   "lock-page": "UI only: a page is locked and unlocked by a person only",
+  "hide-from-ai": "UI only: a person hides something from AI and shows it again; an agent is refused",
   "favourite-page": "UI only: a favourite is kept on this computer",
   "copy-link": "UI only: the clipboard",
   "copy-markdown": "UI only: the clipboard; read_note gives the text",

@@ -20,7 +20,7 @@ use crate::chat::budget::{LoopGuard, Meter, Pause};
 use crate::chat::model::{Image, Message, ToolCall, ToolOutput};
 use crate::chat::plan::{self, PlanItem};
 use crate::chat::summary::{Described, describe};
-use crate::chat::{EventKind, ToolResultInfo, ToolUse};
+use crate::chat::{EventKind, ToolResultInfo, ToolUse, veil};
 
 /// A tool result longer than this is cut, so one read cannot fill the
 /// model's context.
@@ -314,6 +314,12 @@ impl Turn<'_> {
 
     /// Runs a group of calls together and reports each, in order.
     async fn run_group(&self, group: &[ToolCall]) -> Vec<ToolOutput> {
+        // The person reads names where the model wrote stand-ins for hidden pages.
+        let now = veil::look(self.kasten).await.ok();
+        let named = |text: String| match &now {
+            Some(now) => veil::shown(now, &text),
+            None => text,
+        };
         for call in group {
             let shown = call
                 .input()
@@ -322,7 +328,10 @@ impl Turn<'_> {
                 e.tool = Some(ToolUse {
                     id: call.id.clone(),
                     name: call.name.clone(),
-                    input: shown,
+                    input: match &now {
+                        Some(now) => veil::shown_in(now, shown),
+                        None => shown,
+                    },
                 })
             });
         }
@@ -339,10 +348,11 @@ impl Turn<'_> {
         }
         let mut outputs = Vec::with_capacity(group.len());
         for (call, handle) in group.iter().zip(started) {
-            let (result, described, images) = match handle {
+            let (result, mut described, images) = match handle {
                 Some(mut running) => self.wait(&mut running, &stop, call).await,
                 None => invalid(call),
             };
+            described.summary = named(described.summary);
             outputs.push(self.report(call, result, described, images));
         }
         outputs
@@ -369,6 +379,11 @@ impl Turn<'_> {
         images: Vec<Image>,
     ) -> ToolOutput {
         let staged = described.staged;
+        // What it told the model, as far as the model reads it.
+        let seen = match &result {
+            Ok(value) if self.reads(call) => veil::seen(&content(value, self.window)),
+            _ => Vec::new(),
+        };
         let pictures = thumbnails(&images);
         self.emit(EventKind::ToolResult, |e| {
             e.result = Some(ToolResultInfo {
@@ -377,6 +392,7 @@ impl Turn<'_> {
                 summary: described.summary,
                 paths: described.paths,
                 staged,
+                seen,
             });
             e.pictures = pictures;
         });

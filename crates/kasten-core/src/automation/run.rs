@@ -11,7 +11,7 @@ use super::decide::decline;
 pub use super::decide::{apply, discard};
 use super::due::Due;
 use super::ledger::Ledger;
-use super::prompt::prompt_of;
+use super::prompt::{prompt_of, told_of};
 use super::steps::{Planned, notes_of, ops};
 use super::{Answer, Asker, Job, Limits, Run, RunState};
 use crate::agent::{AgentOp, Session};
@@ -24,6 +24,8 @@ use crate::{Kasten, Outcome, ulid_at};
 const SIGN_OF_LIFE: Duration = Duration::from_secs(15);
 /// Commits looked through for one an agent made past its change set.
 const LOOK_BACK: usize = 200;
+/// What a run says that had only hidden notes to ask about.
+const HIDDEN: &str = "The notes it was about are hidden from AI, so no AI was asked.";
 
 pub use super::trial::{TrialPlan, try_out};
 
@@ -262,8 +264,12 @@ impl Work<'_> {
         let Some((engine, provider, model)) = draft.asks() else {
             return Ok(());
         };
+        let Some(subjects) = told_of(self.kasten, subjects) else {
+            run.said = HIDDEN.to_owned();
+            return Ok(());
+        };
         let before = head(self.kasten);
-        let prompt = prompt_of(draft, subjects, &self.now.day());
+        let prompt = prompt_of(draft, &subjects, &self.now.day());
         let job = Job {
             kasten: self.kasten,
             session: &self.session,

@@ -21,7 +21,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "setHiddenFromAi", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard", "createBoardFrom", "saveBoardTemplate",
   "addComment", "replyComment", "editComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
@@ -33,7 +33,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "settleProposalPart", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes", "automationRun", "automationApply",
+  "importNotes", "trashAssets", "keepCopy", "changeTagProperties", "renameTag", "undoTagChange", "renameSource", "sourceNotes", "automationRun", "automationApply",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
@@ -48,7 +48,7 @@ const SAVES = [
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",
   "rejectProposal", "setAgentPolicy", "setAgentAccess", "setAgentOwnMode", "renameSetup", "trashSetup",
-  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation", "automationSave", "automationTrash",
+  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation", "restoreAssets", "automationSave", "automationTrash",
 ] as const satisfies readonly MethodName[];
 
 /** Names of the client's calls: one it does not have does not compile. */
@@ -60,14 +60,14 @@ type Left = Names<
   | "history" | "version" | "namedVersions" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "boardTemplates" | "board" | "boardsWith" | "decks" | "deck"
   | "searchSlides" | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
-  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
+  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "trustedSessions" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "projectBack" | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
   | "agentsNow" | "untrustSession" | "testAgentServer"
-  | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "agentPolicy" | "hiddenFromAi" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
   | "automations" | "automationSwitch" | "automationTry" | "automationStop" | "automationRuns" | "automationChanges" | "automationRecalc" | "automationDiscard"
   | "automationEngines" | "automationEstimate" | "onAutomationsChanged"

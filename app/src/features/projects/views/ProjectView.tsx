@@ -14,7 +14,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { isDoneIn } from "../../../lib/done";
 import { useToday } from "../../../lib/use-today";
 import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
+import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { Button } from "../../../ui/Button";
+import { Icon } from "../../../ui/Icon";
 import { Segmented } from "../../../ui/Segmented";
 import { FormulaProblems, useFormulaRows } from "../../tags/formula/use-formula-rows";
 import { CalendarView } from "../../calendar/CalendarView";
@@ -46,16 +48,19 @@ export interface ProjectViewProps {
   onChange(next: TagView): void;
   /** It stands inside a page: no room of its own, and it may be narrow. */
   inPage?: boolean;
-  /** Before and after the view's filters: its name while it is changed, its menu. */
+  /** Before the view's filters: its name while it is changed. */
   before?: ReactNode;
-  after?: ReactNode;
+  /** What can be done with the view as a whole, in the bar's "More". */
+  own?: MenuEntry[];
 }
 
 const NO_NOTES: NoteMeta[] = [];
 /** Finished to-do lines under a board's last column. */
 const DONE_SHOWN = 20;
+/** The most pages a project's view keeps an order by hand for: its page holds their ids. */
+const ORDERED = 1000;
 
-export function ProjectView({ project, view: saved, onChange, inPage = false, before, after }: ProjectViewProps) {
+export function ProjectView({ project, view: saved, onChange, inPage = false, before, own }: ProjectViewProps) {
   const folder = project.project ?? "";
   const of = ofView(saved);
   const notes = useWorkspace((s) => s.notes);
@@ -101,6 +106,13 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
     onChange(next);
     if (notice) useWorkspace.getState().toast(notice, { label: "Undo", run: () => (onChange(saved), true) });
   };
+  // An order by hand is kept with the view, in the project's page.
+  const orderable = !view.sort?.length && all.length <= ORDERED && all.every((n) => n.id);
+  const pool = useMemo(() => (orderable ? applyView(all, { ...view, filter: [] }, schema) : undefined), [orderable, all, view, schema]);
+  const reorder = pool && ((paths: readonly string[]) => {
+    const ids = new Map(pool.map((n) => [n.path, n.id!]));
+    change({ ...saved, order: paths.flatMap((path) => ids.get(path) ?? []) }, `Changed the order of ${view.name}`);
+  });
   const lead = (
     <>
       {before}
@@ -126,11 +138,17 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
         {!inPage && (
           <div className="kasten-project-view-bar">
             {missing.length > 0 ? (
-              lead
+              <>
+                {lead}
+                {own && (
+                  <Menu label="More" items={own} buttonClass="ui-icon-btn is-sm">
+                    <Icon name="more" className="size-4" />
+                  </Menu>
+                )}
+              </>
             ) : (
-              <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={change} find={{ query, onQuery: setQuery }} tabs={lead} />
+              <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={change} find={{ query, onQuery: setQuery }} tabs={lead} own={own} />
             )}
-            {after}
           </div>
         )}
         {/* The list of pages has no tab of its own to be sorted and filtered in, so it brings its bar along. */}
@@ -159,6 +177,8 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 project={folder}
                 bare={inPage}
                 add={add}
+                reorder={reorder}
+                pool={pool}
                 foot={foot}
                 label={`${view.name} in ${titleOf(project)}`}
               />

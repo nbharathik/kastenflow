@@ -15,6 +15,7 @@ pub use check::check;
 pub(crate) use edit::patches;
 pub use edit::{Changes, change};
 pub use parse::{Level, Part, Problem, Setting, Widget};
+pub(crate) use parts::distance;
 pub use parts::{Limits, PARTS_JSON, PartInfo, SettingInfo, Shape, Table, info, table};
 pub(crate) use place::inside;
 pub use place::{PageWidget, fence, is_widget, widgets_of};

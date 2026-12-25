@@ -12,6 +12,7 @@ import { canReadAloud } from "../../aloud/local-voices";
 import { readAloud } from "../../aloud/registry";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
+import { hiddenItem } from "../../hidden-from-ai/switch";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
 import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
@@ -112,6 +113,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note && movable(note)) toggleSkill(note);
+    },
+  },
+  {
+    id: "hide-from-ai",
+    label: "Hide this page from AI, or show it",
+    words: "private secret hidden show agent chat assistant privacy",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note) hiddenItem(note.path, titleOf(note)).onSelect();
     },
   },
   {

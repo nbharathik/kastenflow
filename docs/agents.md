@@ -8,6 +8,7 @@ give each project its own.
 - [Connect AI agents](#connect-ai-agents)
 - [The three modes](#the-three-modes)
 - [Choose a mode](#choose-a-mode)
+- [Trust a session for an hour](#trust-a-session-for-an-hour)
 - [Autonomous mode, its time box and its mark](#autonomous-mode-its-time-box-and-its-mark)
 - [See and steer your agents](#see-and-steer-your-agents)
 - [What no mode allows](#what-no-mode-allows)
@@ -63,6 +64,16 @@ Some things need KastenFlow open, such as building a PDF or drawing a slide
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
+| Reading, changing or moving what you hid from AI, and showing it again | Never | Never | Never |
+
+A change counts for all it reaches. A rename also rewrites the links in other pages, so it
+waits when one of them is a skill, or is in a project where changes wait. An agent that is
+turned off reads nothing, by its tools or from the command line.
+
+Some files are new and change nothing you have, so they are made at once in every mode, also
+in Review everything: a picture or file an agent adds (`add_asset`, `latex_add_asset`) and
+what it exports (`export`, `diagram_export`). They are in History under the agent's name and
+its session's undo takes them out again.
 
 Waiting means the change appears in **Review**, drawn as the page will look. Accept it
 and it is made; reject it and nothing changes. A change to a page's text also shows
@@ -84,6 +95,18 @@ and it is made; reject it and nothing changes. A change to a page's text also sh
 The mode is read each time an agent writes, so a change applies to its very next
 change. Only you can change it: agents have no tool for it and cannot edit the
 settings.
+
+## Trust a session for an hour
+
+- **History → Agent sessions →** open a session **→ Trust for an hour** lifts its
+  soft limits. What never happens in any mode still never happens.
+- While it lasts, the session says **Trusted until 14:32** in History, in Review and
+  in Home's **Agents today**. The mark goes when the time is up.
+- **Stop trusting**, in the same places, ends it at once: the agent's very next
+  change is held to the limits again. Other sessions keep their trust.
+- From the command line: `kastenflow trust ID` and `kastenflow stop-trusting ID`;
+  `kastenflow sessions` says which are trusted.
+- Only you can do either, and agents are not told which sessions are trusted.
 
 ## Autonomous mode, its time box and its mark
 

@@ -288,13 +288,13 @@ impl Index {
             Some(expression) => {
                 values.push(Box::new(expression.clone()));
                 format!(
-                    "SELECT s.num, s.same, d.modified FROM slides_fts JOIN slides s ON s.num = slides_fts.rowid JOIN slide_decks d ON d.num = s.deck
+                    "SELECT s.num, s.same, d.modified, d.path FROM slides_fts JOIN slides s ON s.num = slides_fts.rowid JOIN slide_decks d ON d.num = s.deck
                      WHERE slides_fts MATCH ?{}{narrow} ORDER BY slides_fts.rank, d.modified DESC, d.path, s.number",
                     values.len()
                 )
             }
             None => format!(
-                "SELECT s.num, s.same, d.modified FROM slides s JOIN slide_decks d ON d.num = s.deck
+                "SELECT s.num, s.same, d.modified, d.path FROM slides s JOIN slide_decks d ON d.num = s.deck
                  WHERE 1 = 1{narrow} ORDER BY d.modified DESC, d.path, s.number"
             ),
         };
@@ -304,7 +304,14 @@ impl Index {
         let mut kinds: Vec<Vec<(i64, i64)>> = Vec::new();
         let mut kind_of: HashMap<String, usize> = HashMap::new();
         let mut rows = stmt.query(values.as_slice())?;
+        let veil = crate::veil::scope::veil();
         while let Some(row) = rows.next()? {
+            // An AI is told of no slide, nor of a copy of one, in a deck hidden from it.
+            if let Some(veil) = &veil
+                && veil.hides(&row.get::<_, String>(3)?)
+            {
+                continue;
+            }
             let kind = *kind_of.entry(row.get(1)?).or_insert(kinds.len());
             if kind == kinds.len() {
                 kinds.push(Vec::new());

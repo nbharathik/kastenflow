@@ -5,7 +5,7 @@
 /// The tags this block is built from. Text from the vault may be written
 /// by anyone (a clipped page, an import), so it never gets to close one and
 /// go on as if the person were speaking.
-pub const FRAMES: [&str; 13] = [
+pub const FRAMES: [&str; 14] = [
     "context",
     "note",
     "board",
@@ -19,6 +19,7 @@ pub const FRAMES: [&str; 13] = [
     "attachment",
     "selection",
     "selection-limit",
+    "hidden-from-ai",
 ];
 
 /// `text` with any opening or closing of the block's own tags made inert.

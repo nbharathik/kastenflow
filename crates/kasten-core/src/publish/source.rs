@@ -236,6 +236,11 @@ struct Walk<'a> {
     notes: Vec<&'a NoteMeta>,
 }
 
+/// The language of the pages that name none.
+fn vault_language(vault: &Vault) -> Option<String> {
+    crate::config::Config::load(vault.root()).ok()?.language
+}
+
 /// Changes when anything that is published of the page does. A page that says
 /// no language has the mark it always had.
 fn mark(meta: &NoteMeta, language: Option<&str>, body: &str) -> String {
@@ -252,11 +257,11 @@ fn language_of(value: Option<&Value>) -> Option<String> {
     crate::ops::is_language(code).then(|| code.to_owned())
 }
 
-fn source_page(note: NoteFile) -> SourcePage {
+fn source_page(note: NoteFile, usual: Option<&str>) -> SourcePage {
     let parts = split(&note.text);
     let body = parts.body.to_owned();
     let front = read_map(parts.prefix).unwrap_or_default();
-    let language = language_of(front.get(crate::ops::LANGUAGE));
+    let language = language_of(front.get(crate::ops::LANGUAGE)).or(usual.map(str::to_owned));
     SourcePage {
         mark: mark(&note.meta, language.as_deref(), &body),
         language,
@@ -314,6 +319,7 @@ fn pages(vault: &Vault, tree: &Tree, ask: &PublishAsk) -> Result<PublishSource, 
         path: root.path.clone(),
         ..PublishSource::default()
     };
+    let usual = vault_language(vault);
     for (n, note) in tree.belongs(ask, root).into_iter().enumerate() {
         let why = if n == 0 {
             None
@@ -324,7 +330,7 @@ fn pages(vault: &Vault, tree: &Tree, ask: &PublishAsk) -> Result<PublishSource, 
         };
         let read = why.map_or_else(|| readable(vault, &note.path), Err);
         match read {
-            Ok(file) => out.pages.push(source_page(file)),
+            Ok(file) => out.pages.push(source_page(file, usual.as_deref())),
             Err(why) if n == 0 => {
                 return Err(match why {
                     LeftOutWhy::Locked => Refused::Locked(note.title.clone()),

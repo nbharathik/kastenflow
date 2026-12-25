@@ -222,6 +222,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const diagram = /\.drawio(\.svg)?$/.test(item.original);
   const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
+  const asset = item.original.startsWith("assets/") && !diagram;
   // An animation, and a diagram's picture on its own, are drawings: their text is nothing to read.
   const drawing = item.original.endsWith(".svg");
   const pdf = /\.pdf$/i.test(item.original);
@@ -262,6 +263,11 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
                 <IconOrEmoji icon={lineIcon("image")} />
               </span>
             )}
+            {asset && !animation && (
+              <span aria-label="File" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
             {pdf && (
               <span aria-label="PDF" className="mr-1.5">
                 <IconOrEmoji icon={lineIcon("highlight")} />
@@ -284,7 +290,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {item.original} · {when(item.when)}
           </span>
         </span>
-        {!board && !deck && !diagram && !drawing && (
+        {!board && !deck && !diagram && !asset && !drawing && (
           <button type="button" aria-expanded={text !== null} className="rounded-md px-2.5 py-1 text-13 text-muted hover:bg-panel hover:text-ink" onClick={() => void read()}>
             {text === null ? "Read" : "Hide"}
           </button>

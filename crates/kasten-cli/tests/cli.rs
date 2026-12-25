@@ -281,7 +281,19 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         "{}",
         text(&out)
     );
-    assert!(text(&kasten(&["sessions", "--vault", s(&dir.0)])).contains("(trusted until "));
+
+    // The list says so, and stopping ends it at once.
+    let listed = || text(&kasten(&["sessions", "--vault", s(&dir.0)]));
+    assert!(listed().contains("(trusted until "), "{}", listed());
+    let stop = || kasten(&["stop-trusting", &session, "--vault", s(&dir.0)]);
+    let out = stop();
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("no longer trusted"), "{}", text(&out));
+    assert!(!listed().contains("trusted"), "{}", listed());
+    assert!(text(&stop()).contains("was not trusted"));
+    let out = kasten(&["stop-trusting", "--vault", s(&dir.0)]);
+    assert!(!out.status.success() && text(&out).contains("Which session?"));
+    assert!(text(&kasten(&["--help"])).contains("stop-trusting ID"));
 
     // What is decided or undone already, or never was, is said so in words.
     for (command, said) in [

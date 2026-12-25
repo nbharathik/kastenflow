@@ -5,9 +5,10 @@
 //! brings things in is the person's to do.
 
 use std::io::Read;
-use std::path::Component;
+use std::path::{Component, PathBuf};
 
 use kasten_core::agent::{Session, Via, same_agent, terminal_session};
+use kasten_core::guard::{COPY_OF_ENV, SESSION_ENV, adopted, only_watched};
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{Called, ToolSpec, Writes, call_full, knows_skills, specs};
 use kasten_mcp::{is_session_id, presence, session_of};
@@ -110,7 +111,7 @@ fn rule(command: &str, args: &Args) -> Rule {
 /// Runs `command` for the agent `name` when its rules differ from the person's; none when they do not.
 pub fn instead(name: &str, command: &str, args: &Args) -> Option<Outcome> {
     match rule(command, args) {
-        Rule::Allowed => None,
+        Rule::Allowed => refused_read(name, command, args),
         Rule::Refused => Some(Err(format!(
             "`{command}` is for the person, not for an agent ({name}). Ask the user to run it. What an agent can do is in `{} tools`",
             crate::program()
@@ -127,6 +128,17 @@ pub fn instead(name: &str, command: &str, args: &Args) -> Option<Outcome> {
     }
 }
 
+/// The refusal for looking into a vault that the person closed to the agent `name`; none where it may look.
+fn refused_read(name: &str, command: &str, args: &Args) -> Option<Outcome> {
+    // A new vault holds nothing to read yet.
+    if matches!(command, "init" | "dev-generate") {
+        return None;
+    }
+    // A vault that cannot be opened is told of by the command itself.
+    let refused = open(args).ok()?.agent_may_read(name).err()?;
+    Some(Err(refused.to_string()))
+}
+
 fn capture(name: &str, args: &Args) -> Outcome {
     let (text, tags) = crate::commands::captured(args)?;
     run(
@@ -137,8 +149,27 @@ fn capture(name: &str, args: &Args) -> Outcome {
     )
 }
 
+/// In the app's terminal an agent works in the vault it was started in. One in a copy must not write in the vault itself.
+fn stays_in_its_vault(args: &Args) -> Result<(), String> {
+    if variable(SESSION_ENV).is_none() {
+        return Ok(());
+    }
+    let real = |path: PathBuf| path.canonicalize().unwrap_or(path);
+    let asked = real(args.vault()?);
+    let own = variable("KASTEN_VAULT").map(|path| real(path.into()));
+    let original = variable(COPY_OF_ENV).map(|path| real(path.into()));
+    if own.is_some_and(|own| own != asked) || original.is_some_and(|original| original == asked) {
+        return Err(
+            "This terminal's agent works in one vault, and that is another one. Leave out --vault"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// The vault, when agents may write in it: one that keeps no history could not take their changes back.
 fn vault(args: &Args) -> Result<Kasten, String> {
+    stays_in_its_vault(args)?;
     let kasten = open(args)?;
     if kasten.has_history() {
         return Ok(kasten);
@@ -150,8 +181,17 @@ fn vault(args: &Args) -> Result<Kasten, String> {
 }
 
 /// The session the agent works in: the one it was given (`KASTEN_SESSION`), else its own of a moment ago.
+/// A session the app does not know, or one that is over, is not taken at its word: while the app watches one session of
+/// this agent, that one it is, or the change would be missing from what the person can undo there.
 fn session(kasten: &Kasten, name: &str) -> Result<Session, String> {
-    if let Some(id) = variable("KASTEN_SESSION").filter(|id| is_session_id(id)) {
+    let given = variable(SESSION_ENV);
+    if given.is_some()
+        && adopted(kasten.root(), given.as_deref()).is_none()
+        && let Some(watched) = only_watched(kasten.root(), name)
+    {
+        return Ok(watched);
+    }
+    if let Some(id) = given.filter(|id| is_session_id(id)) {
         return Ok(session_of(kasten, name, Some(&id)));
     }
     let (session, new) =
@@ -208,10 +248,10 @@ fn pictures(called: &Called) -> Result<Vec<String>, String> {
 }
 
 /// `kasten tools [WORDS]`: the tools there are, or the ones that do what the words say.
-pub fn tools(args: &Args) -> Outcome {
+pub fn tools(args: &Args, name: Option<&str>) -> Outcome {
     let query = args.positional[1..].join(" ");
     let kasten = open(args)?;
-    let session = Session::named("agent", Instant::now());
+    let session = Session::named(name.unwrap_or("agent"), Instant::now());
     let input = json!({ "query": query });
     let found = call_full(&kasten, &session, Writes::Direct, None, "find_tools", input)?;
     let mut value = found.value;

@@ -151,6 +151,11 @@ pub(super) fn at_opening(
         || (usual_but_asking(), USUAL),
         |config| (config, FROM_BEFORE),
     );
+    // What is hidden from AI is known to be lost when the file names some of it
+    // and no earlier settings are there to say what.
+    watch.hiding_lost = meanwhile == USUAL
+        && std::fs::read(root.join(CONFIG_PATH))
+            .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains("hidden:"));
     match why {
         Some(why) => watch.does_not_read(&why, meanwhile),
         None => watch.says_nothing(EMPTY, meanwhile),
@@ -192,6 +197,9 @@ pub(super) struct ConfigWatch {
     /// The last look found the file empty or gone, where it had content
     /// before; the next look decides.
     doubtful: bool,
+    /// The file does not read, no earlier one is known, and it says that
+    /// something is hidden from AI: nobody can tell what.
+    hiding_lost: bool,
 }
 
 impl ConfigWatch {
@@ -203,6 +211,7 @@ impl ConfigWatch {
             kept: None,
             generation: 0,
             doubtful: false,
+            hiding_lost: false,
         }
     }
 
@@ -247,6 +256,13 @@ impl Kasten {
     pub fn config_problem(&self) -> Option<String> {
         self.look_at_config_file();
         self.watch().problem.as_ref().map(|p| p.full.clone())
+    }
+
+    /// Whether what is hidden from AI cannot be told, the file being damaged.
+    pub(super) fn hiding_lost(&self) -> bool {
+        self.look_at_config_file();
+        let watch = self.watch();
+        watch.hiding_lost && watch.problem.is_some()
     }
 
     /// Why the settings file is not in force, for as long as it is not, in a

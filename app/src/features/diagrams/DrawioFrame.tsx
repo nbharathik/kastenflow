@@ -2,6 +2,7 @@ import "./diagrams.css";
 
 import { useEffect, useRef } from "react";
 
+import type { DiagramPreview } from "../../lib/vault/types";
 import { openUrl } from "../../lib/api";
 import { useKept } from "../../lib/use-kept";
 import { registerWriter } from "../workspace/page/open-page";
@@ -11,6 +12,7 @@ import { useDiagramHost } from "./host-store";
 import { titleOfPath } from "./names";
 import { encode, frameUrl, fromFrame, outsideLink, pageLink, parseEvent, type EditorUi } from "./protocol";
 import { DrawioSession, type EditorStatus } from "./session";
+import { diagramChanged } from "./store";
 import { useAppDark } from "./useAppDark";
 
 /** The sandbox of the editor's frame: its own scripts, its own origin, and what an editor needs of a window. No top navigation, and no way to Kasten's commands. */
@@ -18,7 +20,7 @@ export const FRAME_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-
 
 export interface FrameProps {
   /** The diagram as it was read: its file, source and the hash a save brings back. */
-  file: { path: string; xml: string; hash: string };
+  file: { path: string; xml: string; hash: string; preview?: DiagramPreview };
   /** `render`: drawn again off screen for its picture, then done. `png`: drawn once off screen as a PNG for `onPng`. */
   mode?: "edit" | "render" | "png";
   /** Png mode: how many times its size (2). */
@@ -81,6 +83,8 @@ export function DrawioFrame({ file, mode = "edit", scale, ui, hidden, title, onS
         xml: opened.xml,
         hash: opened.hash,
         dark: theme.current,
+        undrawn: opened.preview !== undefined && opened.preview !== "fresh",
+        onDrawn: () => diagramChanged(session.path),
         client,
         mode,
         ...(scale === undefined ? {} : { scale }),

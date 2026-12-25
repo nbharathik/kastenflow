@@ -22,9 +22,11 @@ mod animations;
 mod annotations;
 pub(crate) mod asset_add;
 mod asset_files;
+mod asset_in_use;
 mod asset_meta;
 mod asset_tables;
 mod asset_thumbs;
+mod asset_trash;
 mod asset_usage;
 mod assets;
 mod automation_steps;
@@ -85,13 +87,16 @@ mod graph;
 mod guard;
 mod happened;
 mod health;
+mod hidden;
 mod highlight_cards;
 mod history_rescue;
 mod init;
 mod journals;
 mod keep_one;
 mod keep_pictures;
+mod kept_change;
 mod kits;
+mod last_look;
 mod latest;
 mod latest_apply;
 mod latex_agent;
@@ -240,6 +245,7 @@ pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
 pub use ai_actions::SavedAction;
+pub use asset_trash::{KeptAsset, TrashedAssets};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -261,6 +267,7 @@ pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use hidden::HiddenFromAi;
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
@@ -374,6 +381,10 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// The stand-ins given to AI for the names of hidden pages (`veil`).
+    veiled_names: std::sync::Arc<Mutex<crate::veil::Names>>,
+    /// The hidden pages in the trash, by trash folder (`trash::Veiled`).
+    veiled_trash: Mutex<crate::trash::Veiled>,
     /// What the engine's own writes looked like (engine/echoes.rs).
     echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
@@ -385,6 +396,8 @@ pub struct Kasten {
     /// Automations whose files followed a tag's new name, until the ledger
     /// takes them (engine/automations.rs).
     followed: Mutex<Vec<automations::Followed>>,
+    /// The last change of a tag in a vault without history (engine/kept_change.rs).
+    kept_change: Mutex<Option<kept_change::KeptChange>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -471,10 +484,13 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            veiled_names: std::sync::Arc::default(),
+            veiled_trash: Mutex::default(),
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             followed: Mutex::default(),
+            kept_change: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();
@@ -626,6 +642,20 @@ impl Kasten {
         trailers: &[(&str, String)],
         run: impl FnOnce(&Vault) -> Result<Change<T>>,
     ) -> Result<(T, Option<String>)> {
+        // A change sees every file, whoever asks for it: links in hidden pages
+        // stay right too. What an AI may change is weighed before (hidden.rs).
+        crate::veil::scope::lifted(|| self.apply_lifted(actor, op, batch, now, trailers, run))
+    }
+
+    fn apply_lifted<T>(
+        &self,
+        actor: &Actor,
+        op: &str,
+        batch: bool,
+        now: u64,
+        trailers: &[(&str, String)],
+        run: impl FnOnce(&Vault) -> Result<Change<T>>,
+    ) -> Result<(T, Option<String>)> {
         let mut counted = None;
         // A person's word on an agent holds on every way into the vault, also
         // for a write no mode weighs (a picture added, a proposal kept).
@@ -678,6 +708,12 @@ impl Kasten {
             let mut underway = self.note_change(actor, op);
             let mut change =
                 run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
+            // What an agent really changed may be more than it asked for.
+            if !in_batch && let Some(why) = self.last_look(actor) {
+                self.change_failed(underway.take());
+                self.state().held_back = Some(why.clone());
+                return Err(Error::Invalid(why));
+            }
             self.expect_echoes(&change.paths);
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,

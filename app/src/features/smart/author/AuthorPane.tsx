@@ -5,8 +5,12 @@ import { useCallback, useState } from "react";
 import { Button } from "../../../ui/Button";
 import { useWorkspace } from "../../workspace/store";
 import { tauriSmartBackend, type SmartBackend } from "../backend";
+import { AllowRun } from "../AllowRun";
 import { ErrorChip } from "../ErrorChip";
 import { SmartFrame } from "../SmartFrame";
+import { SmartLoading } from "../SmartState";
+import { useTrust } from "../use-trust";
+import { useVaultQuiet } from "../vault-changes";
 import { type AuthorBackend, tauriAuthorBackend } from "./backend";
 import { CodeEditor } from "./CodeEditor";
 import { FileTree } from "./FileTree";
@@ -34,6 +38,8 @@ export function AuthorPane({ pagePath, pageId, title, backend, author }: Props) 
   const [errors, setErrors] = useState(0);
   const onSaved = useCallback(() => setReload((n) => n + 1), []);
   const onErrors = useCallback(() => setErrors((n) => n + 1), []);
+  const trust = useTrust(pagePath, asked, true, useVaultQuiet(true) + reload);
+  const waits = trust.trust?.needsAllow ? trust.trust : null;
   const code = useCodeFiles(pagePath, writer, onSaved);
   const file = code.current === null ? undefined : code.files[code.current];
 
@@ -136,7 +142,14 @@ export function AuthorPane({ pagePath, pageId, title, backend, author }: Props) 
       </section>
       <section className="kasten-author-preview" aria-label="The page">
         <div className="kasten-smart-stage">
-          <SmartFrame pagePath={pagePath} pageId={pageId} title={title} backend={asked} fill showErrors={false} reloadKey={`code:${reload}`} onErrors={onErrors} />
+          {trust.trust === null ? (
+            <SmartLoading />
+          ) : waits ? (
+            // Whoever has read the code decides here, beside it.
+            <AllowRun madeBy={waits.madeBy ?? "an agent"} unknownMaker={waits.unknownMaker} writtenOutside={waits.writtenOutside} elsewhere={waits.elsewhere} vaultBlocked={waits.vaultBlocked} changed={waits.changed} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />
+          ) : (
+            <SmartFrame pagePath={pagePath} pageId={pageId} title={title} backend={asked} fill showErrors={false} reloadKey={`code:${reload}`} onErrors={onErrors} />
+          )}
         </div>
       </section>
     </div>

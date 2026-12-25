@@ -4,10 +4,10 @@ import type { Deck } from "@kasten-slides/wasm";
 import type { JSX, ReactNode } from "react";
 
 import { hasAnimations } from "../../animation/use.ts";
-import type { PngScale } from "../../export/png.ts";
+import type { PngOptions, PngScale } from "../../export/png.ts";
 import { pixelsOf } from "../../export/raster.ts";
 import { Segmented, Toggle } from "../ui/Fields.tsx";
-import type { ExportChoices, ExportKind, Sheets } from "./choices.ts";
+import { type ExportChoices, type ExportKind, type Sheets, isAway } from "./choices.ts";
 
 interface OptionsProps {
   deck: Deck;
@@ -25,6 +25,23 @@ function Field({ label, hint, children }: { label: string; hint?: string | undef
       {children}
       {hint ? <span className="ks-sp-hint">{hint}</span> : null}
     </div>
+  );
+}
+
+/** All the slides, or only the one that is open. */
+function Slides({ scope, onPick }: { scope: PngOptions["scope"]; onPick(scope: PngOptions["scope"]): void }): JSX.Element {
+  return (
+    <Field label="Slides">
+      <Segmented
+        label="Slides"
+        value={scope}
+        options={[
+          { value: "all", label: "All slides", title: "Every slide that is not hidden" },
+          { value: "current", label: "This slide", title: "Only the slide being edited" },
+        ]}
+        onPick={onPick}
+      />
+    </Field>
   );
 }
 
@@ -55,6 +72,7 @@ const LIVING: Record<ExportChoices["pptx"]["animations"], string> = {
 
 export function ExportOptions({ deck, kind, choices, voiced, onChange }: OptionsProps): JSX.Element {
   const stepped = deck.slides.some((slide) => !slide.hidden && (slide.steps ?? 0) > 0);
+  const away = deck.slides.filter(isAway).length;
   const set = <K extends "pdf" | "handout" | "pptx" | "png" | "html" | "print">(key: K, change: Partial<ExportChoices[K]>): void => onChange({ ...choices, [key]: { ...choices[key], ...change } });
   switch (kind) {
     case "pdf":
@@ -77,6 +95,7 @@ export function ExportOptions({ deck, kind, choices, voiced, onChange }: Options
     case "pptx":
       return (
         <>
+          <Slides scope={choices.pptx.scope} onPick={(scope) => set("pptx", { scope })} />
           {stepped ? (
             <Field label="Slides with steps" hint={POWERPOINT[choices.pptx.steps]}>
               <Segmented
@@ -106,6 +125,11 @@ export function ExportOptions({ deck, kind, choices, voiced, onChange }: Options
             </Field>
           ) : null}
           <Toggle label="Speaker notes in the file" on={choices.pptx.notes} onChange={(notes) => set("pptx", { notes })} />
+          {away > 0 && choices.pptx.scope === "all" ? (
+            <Field label="" hint={`${away === 1 ? "One hidden or backup slide" : `${away} hidden or backup slides`} ${choices.pptx.includeHidden ? `${away === 1 ? "goes" : "go"} in the file. Anyone who has it can show ${away === 1 ? "it" : "them"}.` : `${away === 1 ? "stays" : "stay"} out of the file.`}`}>
+              <Toggle label="Hidden slides in the file" on={choices.pptx.includeHidden} onChange={(includeHidden) => set("pptx", { includeHidden })} />
+            </Field>
+          ) : null}
         </>
       );
     case "png": {
@@ -113,17 +137,7 @@ export function ExportOptions({ deck, kind, choices, voiced, onChange }: Options
       const size = (scale: PngScale, words: string) => ({ value: String(scale), label: `${scale}×`, title: `${words}: ${Math.round(deck.size.w * scale)} pixels wide` });
       return (
         <>
-          <Field label="Slides">
-            <Segmented
-              label="Slides"
-              value={choices.png.scope}
-              options={[
-                { value: "all", label: "All slides", title: "Every slide that is not hidden" },
-                { value: "current", label: "This slide", title: "Only the slide being edited" },
-              ]}
-              onPick={(scope) => set("png", { scope })}
-            />
-          </Field>
+          <Slides scope={choices.png.scope} onPick={(scope) => set("png", { scope })} />
           <Field label="Size" hint={pixels ? `${pixels.w} × ${pixels.h} pixels` : undefined}>
             <Segmented label="Size" value={String(choices.png.scale)} options={[size(1, "Small"), size(2, "Large"), size(4, "Very large")]} onPick={(scale) => set("png", { scale: Number(scale) as PngScale })} />
           </Field>

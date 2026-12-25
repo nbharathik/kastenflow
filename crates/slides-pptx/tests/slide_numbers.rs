@@ -16,6 +16,7 @@ use common::{Files, decks, variety};
 fn parts_with_number(deck: &Deck, files: &Files) -> Vec<String> {
     let options = Options {
         steps: StepsMode::Animate,
+        include_hidden: true,
         ..Options::default()
     };
     let exported = export(deck, files, &options).unwrap_or_else(|e| panic!("{e}"));
@@ -90,6 +91,7 @@ fn a_number_a_slide_holds_as_its_own_text_is_written_whatever_the_deck_says() {
 fn numbers_of(deck: &Deck, files: &Files, steps: StepsMode) -> Vec<String> {
     let options = Options {
         steps,
+        include_hidden: true,
         ..Options::default()
     };
     let exported = export(deck, files, &options).unwrap_or_else(|e| panic!("{e}"));
@@ -144,7 +146,11 @@ fn a_number_written_as_words_is_the_decks_own_number_when_the_file_is_read_again
     let base = Base::new("e-own").place(40.0, 40.0, 200.0, 40.0);
     deck.slides[2].elements.push(Element::text_el(base, own));
 
-    let bytes = export(&deck, &files, &Options::default())
+    let whole = Options {
+        include_hidden: true,
+        ..Options::default()
+    };
+    let bytes = export(&deck, &files, &whole)
         .unwrap_or_else(|e| panic!("{e}"))
         .bytes;
     let read = import(&bytes, &ImportOptions::default())

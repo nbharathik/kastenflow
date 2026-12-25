@@ -59,11 +59,10 @@ pub fn kind_of(dir: &Path) -> &'static str {
     } else if kasten_core::is_logseq(dir) {
         "logseq"
     } else if fs::read_dir(dir).is_ok_and(|entries| {
-        entries.flatten().take(1_000).any(|e| {
-            e.path()
-                .extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("md"))
-        })
+        entries
+            .flatten()
+            .take(1_000)
+            .any(|e| kasten_core::note_name::is_note(&e.file_name().to_string_lossy()))
     }) {
         "notes"
     } else {

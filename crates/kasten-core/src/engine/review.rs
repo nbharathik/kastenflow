@@ -26,6 +26,51 @@ pub(super) struct Preview {
 }
 
 impl Kasten {
+    /// What a new page brings besides its title and text, a line each: the reviewer says yes to all of it.
+    fn new_page_words(&self, op: &AgentOp) -> String {
+        let AgentOp::CreateNote {
+            note_type,
+            project,
+            tags,
+            props,
+            parent,
+            template,
+            ..
+        } = op
+        else {
+            return String::new();
+        };
+        let mut out = String::new();
+        let mut line = |name: &str, value: String| {
+            // One line each, whatever is in it: nothing can pass for another line.
+            let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            out.push_str(&format!("\n{name}: {value}"));
+        };
+        if note_type != "page" {
+            line("Kind", note_type.clone());
+        }
+        if project.is_some() {
+            line("Project", self.project_title(project.as_deref()));
+        }
+        if let Some(parent) = parent {
+            let title = self.vault.read(parent).map(|n| n.meta.title);
+            line("Under", title.unwrap_or_else(|_| parent.clone()));
+        }
+        if let Some(template) = template {
+            line("Template", template.clone());
+        }
+        if !tags.is_empty() {
+            line("Tags", tags.join(", "));
+        }
+        for (key, value) in props {
+            let shown = value
+                .as_str()
+                .map_or_else(|| value.to_string(), str::to_owned);
+            line(key, shown);
+        }
+        out
+    }
+
     /// What a proposal shows a reviewer: the note, the text before and
     /// after, and a diff or a description.
     pub(super) fn preview(&self, op: &AgentOp) -> Result<Preview> {
@@ -124,12 +169,19 @@ impl Kasten {
                 (Some(b), Some(after), String::new())
             }
             AgentOp::Edit { body: new, .. } => (body.clone(), Some(new.clone()), String::new()),
-            AgentOp::Capture { markdown, .. } => {
-                (None, Some(markdown.clone()), "Add a quick note".to_owned())
+            AgentOp::Capture { markdown, tags } => {
+                let words = if tags.is_empty() {
+                    "Add a quick note".to_owned()
+                } else {
+                    format!("Add a quick note\nTags: {}", tags.join(", "))
+                };
+                (None, Some(markdown.clone()), words)
             }
-            AgentOp::CreateNote { title, body, .. } => {
-                (None, Some(body.clone()), format!("Create “{title}”"))
-            }
+            AgentOp::CreateNote { title, body, .. } => (
+                None,
+                Some(body.clone()),
+                format!("Create “{title}”{}", self.new_page_words(op)),
+            ),
             AgentOp::JournalAppend {
                 date,
                 markdown,
@@ -403,7 +455,12 @@ impl Kasten {
 
     /// Proposals waiting for review, oldest first.
     pub fn proposals(&self) -> Result<Vec<Proposal>> {
-        Proposal::pending(self.vault.root())
+        let mut found = Proposal::pending(self.vault.root())?;
+        // One that waits from before its page was hidden is the person's to decide, and no AI's to read.
+        if let Some(veil) = crate::veil::scope::veil().filter(|veil| !veil.is_empty()) {
+            found.retain(|each| !super::hidden::op_names_hidden(&veil, &each.op));
+        }
+        Ok(found)
     }
 
     /// Applies a proposal as its agent's change, approved by `by`. A plan for

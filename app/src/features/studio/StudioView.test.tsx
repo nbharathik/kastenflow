@@ -13,7 +13,7 @@ vi.mock("../smart/SmartFrame", () => ({
     </button>
   ),
 }));
-vi.mock("./ViewSource", () => ({ ViewSource: () => <p>the code</p> }));
+vi.mock("./ViewSource", () => ({ ViewSource: ({ version }: { version: string }) => <p>the code {version.slice(0, 1)}</p> }));
 vi.mock("./studio-backend", () => ({
   studioInfo: vi.fn(),
   studioAllowRun: vi.fn(),
@@ -97,5 +97,14 @@ describe("a Studio that loads", () => {
     expect(studioFrameLoaded).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "the frame" })));
     expect(studioFrameLoaded).toHaveBeenCalledWith("frame-secret");
+  });
+});
+
+describe("the code a person looks at before they allow it", () => {
+  it("is told which code the question is about", async () => {
+    vi.mocked(studioInfo).mockResolvedValue({ ...INFO, allowed: false });
+    await show();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "View the code" })));
+    expect(screen.getByText("the code a")).toBeTruthy();
   });
 });
