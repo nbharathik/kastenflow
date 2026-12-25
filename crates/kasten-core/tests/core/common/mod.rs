@@ -60,8 +60,13 @@ fn generated(root: &Path, path: &Path) -> bool {
 
 /// A fresh copy of the dev vault.
 pub fn dev_vault() -> TempVault {
+    fixture_copy(&fixture())
+}
+
+/// A copy of the folder at `from`, as a vault.
+pub fn fixture_copy(from: &Path) -> TempVault {
     let dir = std::env::temp_dir().join(format!("kasten-test-{}", ulid_at(Instant::now().millis)));
-    copy_vault(&fixture(), &dir);
+    copy_vault(from, &dir);
     // macOS reaches its temporary folder through a link (/var is /private/var), and the index
     // refuses a path through a link. The engine resolves the folder it opens; so does the copy.
     #[cfg(unix)]
