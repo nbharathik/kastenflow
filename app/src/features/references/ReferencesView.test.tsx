@@ -71,7 +71,7 @@ describe("the References table", () => {
     await setup();
     render(<ReferencesView />);
     expect(await keysShown()).toEqual(["knuth1997art", "thin", "vaswani2017attention"]);
-    expect(await screen.findByText("3 references: 2 managed, 1 from other files")).toBeTruthy();
+    expect(await screen.findByText("2 managed, 1 from other files")).toBeTruthy();
     const vaswani = await rowOf("vaswani2017attention");
     expect(within(vaswani).getByText("Vaswani et al.")).toBeTruthy();
     expect(within(vaswani).getByText("Managed")).toBeTruthy();
@@ -129,7 +129,7 @@ describe("the References table", () => {
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick vaswani2017attention" }));
     expect(compare().disabled).toBe(true);
     fireEvent.click(rows.getByRole("checkbox", { name: "Tick thin" }));
-    expect(compare().textContent).toBe("Compare 2…");
+    expect(compare().getAttribute("aria-label")).toBe("Compare 2…");
     fireEvent.click(compare());
     expect(useCompareDialog.getState().request).toEqual({ keys: ["vaswani2017attention", "thin"] });
     // Ticking every row at the head of the column, and clearing it.

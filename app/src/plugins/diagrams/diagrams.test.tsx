@@ -20,7 +20,7 @@ import { readSets } from "../../features/workspace/tab-sets";
 import { useWorkspace } from "../../features/workspace/store";
 import { availableNav, findNav, groupedNav, pinnedIds } from "../../shell/nav";
 import { newTabItems } from "../../shell/NewTab";
-import { tabFace } from "../../shell/TabStrip";
+import { tabFace } from "../../shell/tab-face";
 import { fileHandlerFor, settingsSections, sidebarRows, treeRows, viewById, views } from "../contributions";
 import { usePlugins } from "../registry";
 import { CATALOG } from "../catalog";

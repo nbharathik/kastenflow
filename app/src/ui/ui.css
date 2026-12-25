@@ -142,6 +142,9 @@
     place-items: center;
     border-radius: var(--radius-md);
     color: var(--color-muted);
+  }
+  /* What is pointed at, pressed or on looks so at once; only what is left fades. */
+  .ui-icon-btn:not(:hover, :active, [aria-pressed="true"], [aria-expanded="true"]) {
     transition:
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);

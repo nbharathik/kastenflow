@@ -41,6 +41,16 @@ export const ENTRIES: SettingEntry[] = [
   ),
   ...make("appearance", [["motion", "Motion", "Menus, dialogs and views ease in as they open. System follows your computer's reduce-motion setting. Typing never moves.", "animation animate reduce transitions"]], "Animation"),
   ...make(
+    "appearance",
+    [
+      ["statusBar", "Status bar", "A line at the foot of the window with the number of notes, what changed outside the app, and the backup. Without it a problem still shows, above the page.", "bottom foot bar notes count backup saved hide show"],
+      ["oneTab", "Hide the tabs while there is only one", "The row of tabs comes with the second tab, or the second pane.", "tab bar strip calm minimal hide single"],
+      ["sidebarDensity", "Sidebar rows", "Compact puts more of them on the screen.", "density spacing tight dense height comfortable compact"],
+      ["contentDensity", "Lists, tables and pages", "Compact puts rows and blocks closer together.", "density spacing tight dense height comfortable compact"],
+    ],
+    "Around the page",
+  ),
+  ...make(
     "pages",
     [
       ["font", "Font", PAGE_OWN, "typeface serif mono sans reading"],

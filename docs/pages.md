@@ -72,13 +72,14 @@ header as `width: wide` (or `full` or `normal`).
 
 A page with a lot of tags and properties can fold them into one line.
 
-- Click the arrow above the properties (open it reads "Properties"; folded it is one
-  quiet line such as "7 properties · #paper #idea"), or press **Ctrl+Alt+P**, to fold
-  or unfold.
-- By default a page with more than five properties starts folded; fewer start open.
-  Your choice for a page is remembered for that page on this computer.
+- Click the line above the properties (open it reads "Properties"; folded it is one
+  quiet line with the first values and how many more there are, then the tags), or press
+  **Ctrl+Alt+P**, to fold or unfold.
+- In a new installation every page starts folded. Your choice for a page is remembered for
+  that page on this computer. A project page whose home you folded away has **Project
+  home** in the same line.
 - Settings → Pages → *Properties on pages* sets the default for every page: **Shown**,
-  **Folded** or **Folded when more than 5**.
+  **Folded** or **Folded when more than 3**.
 - In the palette: *Fold properties*, *Unfold properties*, and *Fold properties on
   every page* (which clears every page's own choice). The page's ••• menu has the same
   under View.

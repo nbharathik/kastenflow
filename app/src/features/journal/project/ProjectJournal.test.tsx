@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Activity } from "react";
+import { Activity, lazy, Suspense, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addDays, dayFrom } from "../../../lib/dates";
@@ -8,7 +8,6 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
-import { ProjectJournalButton } from "./JournalButton";
 import { TodayStrip } from "./TodayStrip";
 
 // The peek is a chunk of its own: this notes when something first loads it.
@@ -17,6 +16,20 @@ vi.mock("./ProjectJournalPeek", async (original) => {
   chunk.loaded = true;
   return await original();
 });
+
+const Peek = lazy(() => import("./ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
+
+/** The button in the page's row (shell/bar-parts.tsx), on its own. */
+function ProjectJournalButton({ project }: { project: NoteMeta }) {
+  const [open, setOpen] = useState(false);
+  const client = useWorkspace((s) => s.client);
+  return (
+    <>
+      <button type="button" aria-label="Project journal" onClick={() => setOpen((was) => !was)} />
+      <Suspense fallback={null}>{open && client && <Peek client={client} project={project} onClose={() => setOpen(false)} />}</Suspense>
+    </>
+  );
+}
 
 const PROJECT = "projects/trip/_project.md";
 const TODAY = dayFrom();

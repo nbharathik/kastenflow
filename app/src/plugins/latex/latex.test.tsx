@@ -10,7 +10,7 @@ import { newActions } from "../../features/home/actions";
 import { openKind } from "../../features/workspace/open-kind";
 import { allCommands } from "../../features/workspace/overlays/commands";
 import { availableNav } from "../../shell/nav";
-import { tabFace } from "../../shell/TabStrip";
+import { tabFace } from "../../shell/tab-face";
 import { setLatexBackend } from "./backend";
 import { activeActions, registerActions } from "./actions";
 import { fileHandlerFor, pageMenuItems, selectionTools, settingsSections, sidebarRows, views } from "../contributions";

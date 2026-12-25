@@ -6,13 +6,10 @@
 .kasten-hub {
   container: kasten-hub / inline-size;
   width: 100%;
+  padding-bottom: var(--space-12);
   font-family: var(--font-sans);
 }
-.kasten-hub-page {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--gutter) var(--space-12);
-}
+
 .kasten-hub-sr {
   position: absolute;
   width: 1px;
@@ -20,24 +17,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* The title and "New project". */
-.kasten-hub-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-}
-.kasten-hub-bar h1 {
-  font-size: var(--text-28);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 36px;
-}
-.kasten-hub-total {
-  color: var(--color-faint);
-  font-size: var(--text-13);
 }
 
 /* The counts: four buttons that narrow the list. */
@@ -250,10 +229,5 @@
 @container kasten-hub (max-width: 900px) {
   .kasten-hub-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container kasten-hub (max-width: 560px) {
-  .kasten-hub-page {
-    padding-inline: 16px;
   }
 }

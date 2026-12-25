@@ -109,7 +109,7 @@ const isStep = (id: string | undefined) => id === "back" || id === "forward";
 /** The action for a key press, or null. Exported for tests. */
 export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
-  if (event.key === "Escape" && shell.focusMode && !editable(event.target)) return shell.toggleFocus;
+  if (event.key === "Escape" && shell.focusMode && !document.querySelector('[aria-modal="true"]')) return shell.toggleFocus;
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);

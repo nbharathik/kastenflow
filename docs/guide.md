@@ -48,7 +48,7 @@ broken computer never loses them. Open Settings → Backup (the full guide is
    GitHub command line if it is already signed in on this computer.
 2. **Make or pick a private repository.** KastenFlow can create one for you, or
    you can pick one you already have.
-3. **Done.** Every change is backed up within minutes. The status bar says
+3. **Done.** Every change is backed up within minutes. The foot of the sidebar says
    "Backed up" or, for example, "Backed up · 3 changes waiting".
 
 What to know:
@@ -112,7 +112,7 @@ again on the new computer. More ways to back up are under
 **Move around.**
 - **Back** and **Forward** (the arrows above the page, Alt+Left and Alt+Right, a mouse's side buttons, or the palette) go through the pages you opened, wherever they opened. Back from a page that opened in a new tab, a split or the right pane returns to the tab it came from, and leaves the page's own tab open. An open peek closes first. A page comes back as you left it, scrolled to the same place with the cursor where it was; one you open anew starts at its top. Hold an arrow, right-click it, or press the down arrow key on it for a list of the pages, and choose one to go straight there.
 - Settings → Pages says where links and sub-pages open. **Open to the right** puts a page in the pane beside this one, as a tab next to those already there, or in place of the one shown if you choose so. Pages picked in lists, tables and cards open in full; you can have them open in a peek instead.
-- Drag a tab to another pane, or to the right edge to split. Ctrl+Shift+T brings back the tab you closed last, then the one before it, also those of a pane you closed. They keep their pages to go back to.
+- Drag a tab along the row, to another pane, or to the right edge to split; the others make room where it will land. **Move tab left**, **Move tab right** and **Move tab to the other pane** are in the tab's menu and in the palette, and you can give them keys. Closing a pane's last tab closes the pane. **Settings → Appearance → Around the page** hides the row of tabs while there is only one. Ctrl+Shift+T brings back the tab you closed last, then the one before it, also those of a pane you closed. They keep their pages to go back to.
 - Each vault has its own tabs, favourites, recent pages and tab sets. Open another vault and come back, and the window is as you left it. How the app looks is the same in all of them.
 
 **Plan.**
@@ -146,7 +146,7 @@ again on the new computer. More ways to back up are under
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options from the list; only the list changes, and values already in your notes stay as they are. A page that still holds a removed or renamed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
 - **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
-- **Tab sets** (the layers button at the end of a pane's tabs) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab.
+- **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** (**Daily review** and **Weekly review** in the palette, or Reviews in **All views** at the foot of the sidebar) show what waits: captures to triage, what is overdue and due, projects whose review day has come, decisions (pages tagged `#decision`), finished task notes and a few highlights to revisit. Opening one changes nothing. **Mark the review done** only notes the day in this window, and **Save as note** writes an ordinary page, only when you press it. A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do). On a project's overview and in a project card's menu, **Review** pins the task it does next, marks it reviewed (and when to review it again) and writes a dated update.
 - **Projects** (the grid button beside the sidebar's Projects heading, or **Go to Projects** in the palette) is one page of every project, as cards or a list, with each one's status, health, to-dos and next action. See [Projects](#projects).
@@ -169,8 +169,11 @@ again on the new computer. More ways to back up are under
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
-- The status bar has one indicator for the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
-- A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again from the small ⓘ in the status bar, or with **Show the last notices** in the palette.
+- **Focus mode** (Ctrl+Shift+\\, or the palette) leaves only the page: the sidebar, the tabs, the row above the page, the right panel and the status bar go, and the text stays where it was. The same key or Esc brings them back.
+- Settings → Appearance → **Around the page** sets how close the rows stand in the sidebar and in lists and tables (**Comfortable** or **Compact**), and whether there is a status bar.
+- The foot of the sidebar says how your backup stands. The **status bar** says it at the foot of the window instead, with how many notes there are; it is off in a new installation and stays on if you had it. A problem always shows, in the row above the page when the sidebar is hidden.
+- With the status bar on, one indicator shows the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
+- A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again with **Show the last notices** in the palette, or from the small ⓘ in the status bar.
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
 
@@ -821,7 +824,7 @@ kastenflow undo-session ID     # revert a session as new commits
 
 KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
 new computer. It isn't live sync. Everything below is in Settings →
-Backup (restoring a point in time is under History), and the status bar says how the last backup went
+Backup (restoring a point in time is under History), and the foot of the sidebar (or the status bar) says how the last backup went
 ("Saved · Backed up 2 hours ago").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
@@ -864,12 +867,12 @@ destroy.
 - Turn on **Check for new versions** in Settings → About; the app also
   offers it once, after it first opens a vault. It then asks GitHub for
   the latest release once a day, and sends nothing else.
-- A new version shows in the status bar, with **What's new** listing the
-  changes. **Install and restart** downloads it, checks its signature,
+- A new version shows under Settings → About and in the status bar, with **What's new** listing
+  the changes. **Install and restart** downloads it, checks its signature,
   saves everything that is open and restarts into the new version. If
   something cannot be saved, it stops and names it, and nothing is installed. With
   **Download new versions automatically** on, the download happens by
-  itself and the status bar says **Restart to update**.
+  itself, and **Restart to update** shows above the page or in the status bar.
 - Where an update can't install itself, **Download** fetches the
   installer for your computer, and the release page has every package.
 - Installing replaces only the app: your vault stays where it is.

@@ -60,7 +60,7 @@ const PLACES: Place[] = [...Object.entries(PATHS).flatMap(([view, paths]) => pat
 function Tabs({ place, shown }: { place: Place; shown: boolean }) {
   const tab: Tab = { id: "kept", place, back: [], forward: [], pinned: false };
   const pane: Pane = { id: "pane", tabs: [tab, { ...tab, id: "other" }], active: shown ? "kept" : "other" };
-  return <KeepAlive items={pane.tabs} active={pane.active} keep={1} canKeep={() => true} render={(each) => each.id === "kept" && <PaneBody pane={pane} tab={tab} fadeOnMount={false} setDropping={() => {}} />} />;
+  return <KeepAlive items={pane.tabs} active={pane.active} keep={1} canKeep={() => true} render={(each) => each.id === "kept" && <PaneBody tab={tab} fadeOnMount={false} />} />;
 }
 
 const OPENING = /\b(?:Opening|Loading)\b[^…]{0,30}…/;

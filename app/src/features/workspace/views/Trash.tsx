@@ -11,7 +11,6 @@ import { useWorkspace } from "../store";
 import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
-import { Icon } from "../../../ui/Icon";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { useReveal } from "../../../ui/useReveal";
@@ -145,17 +144,9 @@ export function Trash() {
   };
 
   return (
-    <ViewFrame width="page" className="pb-24">
-      <div className="flex items-center gap-3">
-        <h1 className="flex-1 text-28 font-bold tracking-tight">
-          <Icon name="trash" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Trash
-        </h1>
-        {client?.emptyTrash && items && items.length > 0 && <EmptyTrash count={items.length} />}
-      </div>
-      <p className="mt-1 text-14 text-muted">Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it.</p>
+    <ViewFrame title="Trash" className="pb-24" aside={client?.emptyTrash && items && items.length > 0 ? <EmptyTrash count={items.length} /> : undefined}>
       {items && items.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
             value={query}
@@ -177,13 +168,15 @@ export function Trash() {
           )}
         </div>
       )}
-      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages and whiteboards you trash wait here until you restore them." />}
+      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />}
       {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
-      <ul className="mt-4 divide-y divide-line border-y border-line">
-        {found.slice(0, shown).map((item) => (
-          <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed)} />
-        ))}
-      </ul>
+      {found.length > 0 && (
+        <ul className="mt-4 divide-y divide-line border-y border-line">
+          {found.slice(0, shown).map((item) => (
+            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed)} />
+          ))}
+        </ul>
+      )}
       {shown < found.length && <div ref={more} aria-hidden className="h-px" />}
     </ViewFrame>
   );

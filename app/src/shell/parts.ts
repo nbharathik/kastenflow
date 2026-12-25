@@ -62,6 +62,9 @@ function goTo({ el, part }: Shown, step?: 1 | -1): boolean {
   if (returnTo(was)) return true;
   for (const first of part.first.split(", ")) if (returnTo([...el.querySelectorAll<HTMLElement>(first)].filter(isShown).slice(0, 1))) return true;
   if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+  // Only a part that was gone to has a ring round all of it, not one that has the focus because it was opened.
+  el.dataset.gone = "";
+  el.addEventListener("blur", () => delete el.dataset.gone, { once: true });
   el.focus({ preventScroll: true });
   return document.activeElement === el;
 }

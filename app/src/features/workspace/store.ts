@@ -25,6 +25,7 @@ import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
 import { forgetSteps, offered } from "./undo";
+import { keepYesterday } from "./earlier";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
 import { withSaves } from "./with-saves";
@@ -128,6 +129,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       performance.mark?.("kasten:connected");
       if (client) await get().refresh();
       performance.mark?.("kasten:listed");
+      if (kept) keepYesterday(get().layout, get().notes, true);
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
       if (client) reportStartup();
