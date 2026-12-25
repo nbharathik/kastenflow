@@ -93,7 +93,7 @@ describe("AppShell", () => {
     expect(at.every((p) => p >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // The others are in "All views", which opens over the sidebar and leaves it as it is.
-    expect(within(sidebar).queryByRole("button", { name: /^Card Library/ })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: /^All notes/ })).toBeNull();
     fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
     const list = screen.getByRole("dialog", { name: "All views" });
     for (const item of availableNav()) expect(within(list).getByRole("row", { name: new RegExp(`^${item.label}`) }), item.label).toBeTruthy();
@@ -113,7 +113,7 @@ describe("AppShell", () => {
   it("draws every default icon as a line icon, never as its name", async () => {
     const sidebar = await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
-    const views = ["Inbox", "Card Library", "Tasks", "Tag Database", "Whiteboards"];
+    const views = ["Inbox", "All notes", "Tasks", "Tag Database", "Whiteboards"];
     for (const name of views) {
       fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
       fireEvent.click(within(screen.getByRole("dialog", { name: "All views" })).getByText(name));
@@ -223,7 +223,7 @@ describe("AppShell", () => {
     await vault.create({ kind: "card", title: "Fresh thought", date: "2026-09-01" });
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: /Inbox/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Sort \d/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Sort the inbox \(\d/ }));
     const triage = screen.getByRole("region", { name: "Sort the Inbox" });
     // Newest first: the card just made, then the seeded one.
     expect(triage.textContent).toContain("Fresh thought");

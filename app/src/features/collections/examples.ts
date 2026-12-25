@@ -15,7 +15,7 @@ export const EXAMPLES: readonly CollectionExample[] = [
   {
     id: "unprocessed-captures",
     name: "Unprocessed captures",
-    about: "Pages and selections saved from the web that nobody has triaged yet.",
+    about: "Pages and selections saved from the web that nobody has sorted yet.",
     edits: {
       icon: "bookmark",
       query: "#capture",

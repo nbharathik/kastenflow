@@ -507,7 +507,7 @@ pub enum AgentOp {
         path: String,
     },
     /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `opens`,
-    /// `layout` or `slides-theme`. No value takes the key off.
+    /// `layout`, `slides-theme` or `language`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,
