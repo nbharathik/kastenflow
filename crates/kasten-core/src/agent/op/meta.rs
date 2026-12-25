@@ -67,8 +67,11 @@ impl AgentOp {
             AgentOp::UpdateCollection { .. } => "update_collection",
             AgentOp::AddReference { .. } => "add_reference",
             AgentOp::RenameDiagram { .. } => "rename_diagram",
+            AgentOp::RenameBoard { .. } => "rename_board",
             AgentOp::MoveDiagram { .. } => "move_diagram",
+            AgentOp::MoveBoard { .. } => "move_board",
             AgentOp::DuplicateDiagram { .. } => "duplicate_diagram",
+            AgentOp::DuplicateBoard { .. } => "duplicate_board",
             AgentOp::UndoSession { .. } => "undo_session",
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
             AgentOp::MergeNotes { .. } => "merge_notes",
@@ -100,8 +103,11 @@ impl AgentOp {
             | AgentOp::AddComment { path, .. }
             | AgentOp::ResolveComment { path, .. }
             | AgentOp::RenameDiagram { path, .. }
+            | AgentOp::RenameBoard { path, .. }
             | AgentOp::MoveDiagram { path, .. }
+            | AgentOp::MoveBoard { path, .. }
             | AgentOp::DuplicateDiagram { path }
+            | AgentOp::DuplicateBoard { path }
             | AgentOp::SplitPage { path, .. }
             | AgentOp::MergeNotes { into: path, .. }
             | AgentOp::EditDeck { path, .. } => Some(path),
@@ -233,7 +239,9 @@ impl AgentOp {
             | AgentOp::SetTask { .. }
             | AgentOp::ResolveComment { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => 0,
             AgentOp::SetNoteMeta { key, value, .. } => {
                 key.len() + value.as_ref().map_or(0, String::len)
@@ -252,6 +260,7 @@ impl AgentOp {
                 key.len() + fields.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>()
             }
             AgentOp::RenameDiagram { title, .. } => title.len(),
+            AgentOp::RenameBoard { title, .. } => title.len(),
             AgentOp::MergeNotes { from, .. } => sum(from),
             AgentOp::SplitPage { headings, .. } => sum(headings),
             AgentOp::SaveProjectSetup {

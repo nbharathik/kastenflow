@@ -13,6 +13,7 @@ import { savedFirst } from "../../chat/saved-first";
 import type { ChatRequest } from "../../chat/types";
 import { addTodo, tickTask } from "../../dashboard/todo-actions";
 import { addQuotation } from "../../sources/compare/insert-highlight";
+import { quoteBlock } from "../../sources/compare/pages";
 import { linkIn } from "../../panel/links/LinksTab";
 import { setValue } from "../../tags/actions";
 import { runBatchChanges } from "../../tags/views/table/bulk-run";
@@ -87,7 +88,7 @@ const WRITES: [string, () => Promise<unknown>, string][] = [
   ["a mention made a link from another page", async () => linkIn(client, PATH, (await vault.read("library/atlas.md")).meta), "[[Atlas]]"],
   [
     "a quotation put in from a paper",
-    () => addQuotation(PATH, { key: null, label: "Atlas", title: "Atlas", source: "assets/atlas.pdf" }, { id: "h1", page: 3, text: "Here be dragons", color: "yellow" } as unknown as Highlight),
+    () => addQuotation(PATH, { about: "Atlas", markdown: quoteBlock({ key: null, label: "Atlas", title: "Atlas", source: "assets/atlas.pdf" }, { id: "h1", page: 3, text: "Here be dragons", color: "yellow" } as unknown as Highlight) }),
     "Here be dragons",
   ],
   ["tags changed from a list", () => client.setTags(PATH, ["urgent"], []), "urgent"],

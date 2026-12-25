@@ -14,6 +14,7 @@ import { indentConfig } from "@milkdown/kit/plugin/indent";
 import { listener } from "@milkdown/kit/plugin/listener";
 import { uploadPlugin } from "@milkdown/kit/plugin/upload";
 import { syncHeadingIdPlugin, syncListOrderPlugin } from "@milkdown/kit/preset/commonmark";
+import { keepTableAlignPlugin } from "@milkdown/kit/preset/gfm";
 import type { Node } from "@milkdown/kit/prose/model";
 import { EditorView } from "@milkdown/kit/prose/view";
 
@@ -68,12 +69,13 @@ import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
 import { repeatTodo } from "./repeat-todo";
-import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
+import { bigPasteBusy, onBigPaste, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { configurePageHistory } from "./page-history";
 import { hearChanges, pageChanges } from "./page-changes";
-import { linkPictures, onPicturesKept, pastePictures, picturesBusy } from "./paste-pictures";
+import { writeMeanwhile } from "./paste-meanwhile";
+import { linkPictures, onPictures, pastePictures, picturesBusy } from "./paste-pictures";
 import { templatePickerCtx } from "./template-pick";
 import { addresses } from "./menus/addresses";
 import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
@@ -83,6 +85,7 @@ import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
+import { webPictures } from "./web-picture/view";
 import { talk } from "./talk";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
@@ -93,6 +96,9 @@ import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 export interface KastenCrepeOptions {
   /** Called 200 ms after the last change of the document. Loading a note is not one. */
   onUpdate?: (ctx: Ctx, doc: Node) => void;
+  /** Called with true when a large paste begins to go in, and with false once it is in and `onUpdate` has had all of it. Between the
+   * two, `onUpdate` comes only now and then. */
+  onArriving?: (arriving: boolean) => void;
   /** The pages `[[links]]` point at; none by default. */
   links?: LinkProvider;
   /** Where pasted and dropped files are kept, and pictures are shown from;
@@ -137,19 +143,30 @@ function setPage(ctx: Ctx, options: KastenCrepeOptions): void {
 }
 
 /** Has the page hear of what happens in `view`, which shows it and nothing else until it is destroyed. */
-function followPage(crepe: CrepeBuilder, view: EditorView, { links, onUpdate }: KastenCrepeOptions): void {
+function followPage(crepe: CrepeBuilder, view: EditorView, { links, onUpdate, onArriving }: KastenCrepeOptions): void {
   const { ctx } = crepe.editor;
   // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
-  // written after each step: it is written once, when all is in.
+  // written after each step: it is written when all is in, and now and then when that takes long.
   const arriving = () => bigPasteBusy(view) || picturesBusy(view);
   if (onUpdate) hearChanges(view, (doc) => arriving() || onUpdate(ctx, doc));
-  const arrived = () => {
-    if (arriving() || view.isDestroyed) return;
-    linkPictures(view);
-    onUpdate?.(ctx, view.state.doc);
+  let stopWriting: (() => void) | null = null;
+  const pasting = {
+    began() {
+      if (stopWriting) return;
+      onArriving?.(true);
+      stopWriting = writeMeanwhile(view, () => onUpdate?.(ctx, view.state.doc));
+    },
+    settled() {
+      if (arriving() || view.isDestroyed) return;
+      linkPictures(view);
+      onUpdate?.(ctx, view.state.doc);
+      if (stopWriting) onArriving?.(false);
+      stopWriting?.();
+      stopWriting = null;
+    },
   };
-  onBigPasteSettled(view, arrived);
-  onPicturesKept(view, arrived);
+  onBigPaste(view, pasting);
+  onPictures(view, pasting);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(view, links?.copyLocation);
   // So does "Ask AI": it opens the page's AI panel with the block as context.
@@ -219,6 +236,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   void crepe.editor.remove(syncHeadingIdPlugin);
   // The kit numbers the lists of the whole page after every key; ours looks at the lists that changed.
   void crepe.editor.remove(syncListOrderPlugin);
+  // Columns keep their alignment in tables/keep-align.ts.
+  void crepe.editor.remove(keepTableAlignPlugin);
   // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
   void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
   // What tells the page of a change is page-changes.ts: the kit's own writes the whole page out as each page opens.
@@ -247,7 +266,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(findPlugin)
     .use(citePlugin)
     .use([aiPlugin, trackedPlugin])
-    .use(imageBlock)
+    .use([imageBlock, webPictures].flat())
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)

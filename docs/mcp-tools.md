@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **109 tools** for notes, tags,
+The list below was taken from the tools the server registers: **113 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -165,6 +165,7 @@ have selected in the app right now.
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
+| `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
 | `activity_digest` | no | What agents did lately, session by session, read from History; your own edits are never in it. |
 | `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn, what your agent mode lets it do, and what to do about a problem. |
@@ -244,6 +245,9 @@ have selected in the app right now.
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
 | `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
+| `rename_board` | yes | Gives a whiteboard a new title; its file, links, embeds and cards follow. |
+| `move_board` | yes | Moves a whiteboard into a project or the library; what links to it keeps working. |
+| `duplicate_board` | yes | Makes a copy of a whiteboard next to it. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
@@ -323,16 +327,23 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 
 ## Skills, styles and memory
 
-Skills are pages you keep for your AI: how you want pages written (a skill), how slides should look
-(a style) and what it should know about you (memory). They are pages tagged `#skill` in a project
-called Skills, with a Kind, what they are For and a Status, so you edit them like any other page.
-"Set up Skills" (the command palette, or the Projects view) makes the project and three starter pages.
-An agent is told to list the active ones before it writes pages, slides or boards, and the resource
-`kasten://skills` has all their text. One tool, with a `kind`:
+Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
+sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
+Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
+them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+that is switched off, or in the trash, is not listed and its text is not given.
+
+An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:
+
+- the `skills` tool, below;
+- the resource `kasten://skills`, with all their text;
+- **MCP prompts**, one for each skill, named by its title (`meeting-notes`), with one optional
+  argument, `about`: what to use it on. Claude Code shows them as commands,
+  `/mcp__kasten__meeting-notes`. The list follows as you switch skills on and off.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `skills` | yes | `list` (the skills; narrow by `skill_kind`, `for` and `active_only`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in Review and Balanced mode, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a new skill, or switching a draft to active); in Autonomous mode it is made at once and `undo_session` takes it back. A kind or place left out keeps the skill's own. It does not make the project or the tag: until you set up Skills there are none. Refused for a locked page. |
+| `skills` | yes | `list` (the skills in use; narrow by `skill_kind` and `for`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in **every** mode, Autonomous too, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a copy, a template with the tag, an undo, or switching one on). A kind or place left out keeps the skill's own. Until you have added a skill, `save` says so and changes nothing. Refused for a locked page. |
 
 ## Slide decks
 
@@ -341,10 +352,13 @@ server offers them; each has its own description in the server's list.
 
 - **Look:** `list_decks`, `get_deck`, `get_slide`, `get_outline`, `list_layouts`, `get_theme`,
   `search_assets`, `lint_deck`
-- **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
-  elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
-  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
+- **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
+  spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  every slide when something can draw it (`picture: false` turns it off) and with what the check
+  found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`

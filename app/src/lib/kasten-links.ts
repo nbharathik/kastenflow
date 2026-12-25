@@ -4,12 +4,13 @@
 //
 //   kasten:note/<id>#<heading>                     a page, at a heading
 //   kasten:note/<id>?section=<title>&n=<nth>       the nth heading with that title
+//   kasten:note/<id>#highlight=<id>                a page kept from the web, at a highlight
 //   kasten:pdf/<vault path>?page=12&highlight=<id> a PDF at a page (and a highlight)
 //   kasten:board/<vault path>?node=<id>            a whiteboard (and a card or section on it)
 //   kasten:deck/<id or vault path>?slide=<id>      a deck (and a slide)
 
 export type KastenLink =
-  | { kind: "note"; id: string; heading?: string; nth?: number }
+  | { kind: "note"; id: string; heading?: string; nth?: number; highlight?: string }
   | { kind: "pdf"; path: string; page: number; highlight?: string }
   | { kind: "board"; path: string; node?: string }
   | { kind: "deck"; ref: string; slide?: string };
@@ -52,6 +53,9 @@ export const noteLink = (id: string, heading?: string, nth = 1): string => {
   return nth > 1 ? `${base}?section=${encode(heading)}&n=${nth}` : `${base}#${encode(heading)}`;
 };
 
+/** `kasten:note/<id>#highlight=<id>`. A heading's "=" is always written %3D, so the two cannot be mixed up. */
+export const textHighlightLink = (id: string, highlight: string): string => `kasten:note/${encode(id)}#highlight=${encode(highlight)}`;
+
 export const pdfLink = (path: string, page: number, highlight?: string): string => `kasten:pdf/${encodePath(path)}?page=${Math.max(1, Math.trunc(page))}${highlight ? `&highlight=${encode(highlight)}` : ""}`;
 
 export const boardLink = (path: string, node?: string): string => `kasten:board/${encodePath(path)}${node ? `?node=${encode(node)}` : ""}`;
@@ -62,7 +66,7 @@ export const deckLink = (ref: string, slide?: string): string => `kasten:deck/${
 export function formatKastenLink(link: KastenLink): string {
   switch (link.kind) {
     case "note":
-      return noteLink(link.id, link.heading, link.nth);
+      return link.highlight ? textHighlightLink(link.id, link.highlight) : noteLink(link.id, link.heading, link.nth);
     case "pdf":
       return pdfLink(link.path, link.page, link.highlight);
     case "board":
@@ -111,6 +115,10 @@ export function parseKastenLink(href: string): KastenLink | null {
       const n = Number(query.get("n") ?? "1");
       if (heading === "" || heading.length > MAX_TEXT || !Number.isInteger(n) || n < 1 || n > 1000) return null;
       return { kind: "note", id: target, heading, ...(n > 1 ? { nth: n } : {}) };
+    }
+    if (afterHash.startsWith("highlight=")) {
+      const highlight = decode(afterHash.slice("highlight=".length));
+      return highlight !== null && ID.test(highlight) ? { kind: "note", id: target, highlight } : null;
     }
     const heading = afterHash === "" ? null : decode(afterHash)?.trim();
     if (heading === undefined || (heading !== null && heading.length > MAX_TEXT)) return null;

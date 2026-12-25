@@ -8,8 +8,8 @@ export function LatexSection() {
   const prefs = useLatexPrefs();
   return (
     <Group title="LaTeX">
-      <Switch label="Build while I type" help="Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter." checked={prefs.autoBuild} usual onChange={(autoBuild) => prefs.set({ autoBuild })} />
-      <Row label="Wait after typing" help={`How long to wait after the last key before a build starts, from ${MIN_DELAY} to ${MAX_DELAY} milliseconds.`} {...resetOf(prefs.delayMs, USUAL_DELAY, (delayMs: number) => prefs.set({ delayMs }))}>
+      <Switch id="latex.build" checked={prefs.autoBuild} usual onChange={(autoBuild) => prefs.set({ autoBuild })} />
+      <Row id="latex.wait" {...resetOf(prefs.delayMs, USUAL_DELAY, (delayMs: number) => prefs.set({ delayMs }))}>
         <input
           type="number"
           className="ui-field w-24"

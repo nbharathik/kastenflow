@@ -140,11 +140,11 @@ describe("motion tokens", () => {
     expect(users.sort()).toEqual(["features/home/cards.css", "features/review/review.css"]);
   });
 
-  /** Every rule that opens something with a fade or a rise, with the last compound of its selector. */
+  /** Every rule that opens something with a fade or a rise, played or as a transition from `@starting-style`, with the last compound of its selector. */
   function entrances(): { path: string; file: string; selector: string; classes: string[] }[] {
     return STYLES.flatMap((path) => {
       const text = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
-      return [...text.matchAll(/(?<![\w-])animation(?:-name)?\s*:\s*kasten-(?:fade|enter|enter-side|rise|pop-in)\b/g)].map((m) => {
+      return [...text.matchAll(/(?<![\w-])animation(?:-name)?\s*:\s*kasten-(?:fade|enter|enter-side|rise|pop-in)\b|@starting-style\s*\{/g)].map((m) => {
         // The selector of the block the declaration is in: back to its unmatched "{".
         let depth = 0;
         let at = m.index!;

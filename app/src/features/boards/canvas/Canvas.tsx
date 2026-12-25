@@ -18,6 +18,7 @@ import { EdgeMarkers } from "./edges/markers";
 import { editable, useBoardKeys } from "./hooks/useBoardKeys";
 import { useBoardMarks } from "./hooks/useBoardMarks";
 import { useBoardSync } from "./hooks/useBoardSync";
+import { useClipboard } from "./hooks/useClipboard";
 import { useFocusPeek } from "./hooks/useFocusPeek";
 import { useKeepInView } from "./hooks/useKeepInView";
 import { useLinkedNode } from "./hooks/useLinkedNode";
@@ -91,6 +92,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const presentation = usePresentation(board, wrapper, ownView);
   const presenting = presentation.on;
   const selecting = tool === "select" && !presenting;
+  useClipboard(board, wrapper, presenting);
   const connecting = tool === "connect" && !presenting;
   const rightClick = useRightClick(board, { presenting, onPaneContextMenu: handlers.onPaneContextMenu });
   useBoardSync(board);
@@ -112,7 +114,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   // The board takes the keys when it opens, unless something else has them
   // (or it is a page's, which keeps them until the board is clicked).
   useEffect(() => {
-    if (!embedded && document.activeElement === document.body) wrapper.current?.focus({ preventScroll: true });
+    if (!embedded && (document.activeElement ?? document.body).contains(wrapper.current)) wrapper.current?.focus({ preventScroll: true });
   }, [embedded]);
 
   // The embed's header asks the board to present its sections, or to undo and redo.

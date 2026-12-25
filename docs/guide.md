@@ -12,6 +12,7 @@ change is saved in the vault's history.
 - [Projects](#projects)
 - [Slides](#slides)
 - [Diagrams](#diagrams)
+- [Reading PDFs and saved pages](#reading-pdfs-and-saved-pages)
 - [References and papers](#references-and-papers)
 - [Templates and starter kits](#templates-and-starter-kits)
 - [AI in KastenFlow](#ai-in-kastenflow)
@@ -126,11 +127,13 @@ again on the new computer. More ways to back up are under
 
 **Think visually.**
 - Whiteboards hold cards, stickies, sections, images and labelled arrows.
+- Paste on a whiteboard (Ctrl+V, or **Paste here** in its menu) takes what you copied: pictures and files become cards, a web address a link, a link to a note its card, and other text a sticky, which **Split** in the notice makes one sticky for each part. It lands at the pointer, in a free place, and one Ctrl+Z takes it back. **Copy as an outline** gives the whole board as a list: every line, picture, file and connection, with the drawings it cannot carry counted in the notice.
 - Sketch and diagram on them: a pen, an eraser and flowchart shapes, with straight, curved or elbowed arrows.
 - Present a board: each section is a slide, shown full screen.
 - Keys make things, the right button pans, and a mind-map mode grows ideas as a tree.
 - A board keeps quiet while you work: choosing something shows one small colour dot (press it for the colours, or use the keys 1 to 9), the tools are a slim strip on the left that rests faintly until the pointer comes, and `\` hides every bar. A double-click on empty space makes a card or a sticky, as you chose; **More** at the top right holds layout, brainstorm, find and the rest.
 - **Ctrl+Z** takes back your own steps on a board. What an agent or another app changed since stays as it is, and a notice names it.
+- **Rename…**, **Duplicate**, **Move to project** and **Move to Trash** are in a board's menu in Whiteboards (••• or a right-click) and under the title of the open board. Links, embeds, cards on other boards, favourites and open tabs follow a board that is renamed or moved, and the notice has **Undo**.
 - A card on two boards is the same note on both.
 - Diagrams are flowcharts, architecture and sketches drawn in an editor of their own, shown as pictures in pages, slides and whiteboards. See [Diagrams](#diagrams).
 
@@ -153,7 +156,7 @@ again on the new computer. More ways to back up are under
 - **Projects** (the grid button beside the sidebar's Projects heading, or **Go to Projects** in the palette) is one page of every project, as cards or a list, with each one's status, health, to-dos and next action. See [Projects](#projects).
 - A project's page has its tasks, a board, a timeline, its pages and the views you add as tabs in one row; see [A project's page](#projects).
 
-**Read.** Drop in a PDF to read and highlight it. Turn highlights into cards that link back to their page. Choose Clip in the reader's bar and drag a box around a figure to keep it, at 300 dpi, among the vault's images. The picture remembers its paper, page and box, and the paper's citation key if you give one, so a slide that shows it can cite the paper. On a page you kept from the web (a capture or a clipped article), select words and choose **Highlight the selected words** in the palette, or the colour bar that appears: the highlight is kept in a small file beside the page (`name.highlights.json`) and travels with it like a comment does. If the page's text changes so that the words cannot be found again for certain, the highlight is listed as detached rather than guessed at. Keep the papers you read in [References and papers](#references-and-papers) and compare them side by side.
+**Read.** Drop in a PDF to read and highlight it, and turn highlights into cards or a page of notes that link back to their place. [Reading PDFs and saved pages](#reading-pdfs-and-saved-pages) says what the reader can do. Choose **Clip a figure to the gallery** at the top of the reader and drag a box around a figure to keep it, at 300 dpi, among the vault's images. The picture remembers its paper, page and box, and the paper's citation key if you give one, so a slide that shows it can cite the paper. On a page you kept from the web (a capture or a clipped article), select words and choose **Highlight the selected words** in the palette, or the colour bar that appears: the highlight is kept in a small file beside the page (`name.highlights.json`) and travels with it like a comment does. If the page's text changes so that the words cannot be found again for certain, the highlight is listed as detached rather than guessed at. Keep the papers you read in [References and papers](#references-and-papers) and compare them side by side.
 
 **Work with AI.** Ask about a selection while you write, explain it, chat about the page you are on, or brainstorm on a board. See [AI in KastenFlow](#ai-in-kastenflow).
 
@@ -361,7 +364,7 @@ KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one pl
 
 **Papers and citations.** Keep the bibliographies of your papers in `.bib` files anywhere in the vault. **Insert → Citation…** finds a work by key, author, title or year and adds it to the slide's footer as "Vaswani et al., 2017 (NeurIPS)", as a number, or as a full reference; a slide made of a citation list prints every work the deck cites, in order. A key that names no work is marked, and the lint says which work it may be. Select the citation and turn on **Link each work** in its Format section to make every work a link to its DOI (or its web address, or its arXiv page); the link shows in the editor, in the show and in exports. Add and edit the works themselves in [References and papers](#references-and-papers). In the PDF reader, choose **Clip** and drag a box around a figure to keep it at 300 dpi, with its paper, page and box remembered; placing it on a slide adds the paper to that slide's citations.
 
-**Work with AI.** The deck tools are part of KastenFlow's MCP server (see [Connect AI agents](#connect-ai-agents)), and the chat can use them too: an agent can outline a deck, build slides and diagrams, fill and reshape tables (set cells, add and delete rows and columns, merge cells), place pictures, cite works and check the result with the lint. Its changes are saved in history like any other. Over MCP a small edit goes straight in (the app's own chat holds its changes for your review first: see [AI in KastenFlow](#ai-in-kastenflow)); taking many slides out (removing them, or emptying them) waits for your review (`guardrails.max_slides_removed` in `.kasten/config.yaml`, 3 in ten minutes by default) with the slides before and after side by side, and **undo session** takes back everything a session did. [skills/kasten-slides/SKILL.md](../skills/kasten-slides/SKILL.md) teaches Claude Code the loop: outline first, then build, render, lint and repeat until nothing is an error.
+**Work with AI.** The deck tools are part of KastenFlow's MCP server (see [Connect AI agents](#connect-ai-agents)), and the chat can use them too: an agent can outline a deck, build slides and diagrams, fill and reshape tables (set cells, add and delete rows and columns, merge cells), place pictures, cite works and check the result with the lint. Its changes are saved in history like any other. Over MCP a small edit goes straight in (the app's own chat holds its changes for your review first: see [AI in KastenFlow](#ai-in-kastenflow)); taking many slides out (removing them, or emptying them) waits for your review (`guardrails.max_slides_removed` in `.kasten/config.yaml`, 3 in ten minutes by default) with the slides before and after side by side, and **undo session** takes back everything a session did. [skills/kasten-slides/SKILL.md](../skills/kasten-slides/SKILL.md) teaches Claude Code the loop: outline first, then build, look and mend until nothing is an error. After building a deck the agent gets a small picture of every slide and a list of what looks wrong, so it can mend it before you look. **Tools → Write with AI → Improve the design of this deck** asks the assistant to restyle slides without changing a word or a number, and shows each slide before and after to keep or undo.
 
 **The assistant tab.** **View → Assistant** (or **Assistant** at the top right) opens KastenFlow's chat beside the slide. It knows which slide you are on and which elements you have selected, so "tighten this" and "add a diagram that shows the loop" mean what you are looking at. Each deck has a conversation of its own, saved with your other chats: start a job, go to another deck or page, and come back to find the conversation, its plan and its answer where you left them, and it keeps working while you are away. What it changes waits as a preview you can apply or discard (see [AI in KastenFlow](#ai-in-kastenflow)); once applied it is one session you can take back with **Undo this chat's changes**.
 - **Stars mark the assistant's work.** Whatever an assistant makes or changes in a deck, from this tab or over MCP, carries a small star until you accept it or change it yourself: one in the corner of the element, and one on the slide's thumbnail in the filmstrip. Right-click an element and choose **Accept**, or use **Accept all** in the tab or in the **Tools** menu. Changing an element yourself takes its star off. An assistant cannot accept its own work. The stars are kept in the deck file (see [the format](slides-format.md)); they never show when you present or export.
@@ -405,6 +408,37 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 - **In a slide.** **Insert → Image → Diagram…** chooses a diagram (or makes one) and puts its picture on the slide, as a PNG (drawn by the diagram editor, so it needs to be installed) kept with the deck's pictures so it works in PowerPoint and PDF. Select the picture and choose **Edit diagram** (the toolbar, or the right-click menu) to change the diagram over the slide; the slide's picture is replaced when you close the editor. The slide remembers which diagram the picture is of; a slide never holds the diagram itself.
 - **With AI agents.** Agents draw and change diagrams with typed steps rather than XML: `diagram_new` makes one from a description, a Mermaid flowchart (flowcharts only) or a template (three tiers, C4, event driven, CI/CD, network, sequence, ER and more) and lays it out; `diagram_describe` reads it; `diagram_edit` adds boxes and arrows, restyles, groups, moves and lays out; `diagram_lint` and `diagram_preview` check it; `diagram_find_shapes` looks up the editor's icons (AWS, Azure, Kubernetes, flowchart and more; Google Cloud's product icons are pictures in the editor, so that style draws plain boxes in a project and region); `diagram_export` keeps an SVG in `assets/` (it offers no PNG: the diagram editor makes those). Each style (architecture, C4, cloud, Kubernetes, flowchart, sequence, ER, mind map and network) comes with colours, sizes and an automatic layout that works to reduce crossings and keeps boxes on the grid. A step is applied to the diagram as it is when it runs, so what you drew meanwhile is kept, box for box. Agents can still read and write whole XML (`list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`). A change that takes a lot out of the drawing or moves most of its boxes, and any move to the trash, waits for your review. In a chat with changes held back for you, a diagram change is held back like any other and shows in the review before it is applied.
 - **With AI in the app.** The diagram editor's header has **Draw with AI**, which opens the chat about this diagram with "Change this diagram: " ready for you to finish (nothing is sent until you send it); **Check diagram**, which asks the chat at once to look for overlapping boxes, arrows that end nowhere or carry no label, things off the page, too many boxes, crossings, low contrast and unsafe links; and **Tidy**, a menu of the editor's own layouts (flow top to bottom or left to right, tree top to bottom or left to right, radial tree, organic; the tree layouts work only with nothing selected). **Draw with AI** is also in the Diagrams view and in **Insert → Image → Diagram…** on a slide. In the chat, **+ → A diagram…** attaches one, and `/` offers **Draw a diagram**, **Explain this diagram** (read only), **Tidy this diagram** and **Check this diagram**. The review of a held-back diagram change shows its picture before and after (**Show XML** shows the file); once you apply it, an open editor reloads, unless it holds work you have not saved, in which case it keeps your work and tells you once. Until the editor next draws it, a diagram an assistant changed shows KastenFlow's draft picture, in which a library icon is a labelled box.
+
+## Reading PDFs and saved pages
+
+**Moving about.** A PDF opens where you left it, and the place you read stays put when you zoom, resize the pane or hide a list. At the top of the reader are the page (click it to type another), the zoom, the contents, find and the highlights.
+
+| Keys | What they do |
+| --- | --- |
+| Space, Page Down, Home, End | Read on, to the start, to the end |
+| ← → | The page before, the next page |
+| Ctrl+F or / | Find; Enter and Shift+Enter go from match to match |
+| + − 0 | Larger, smaller, fit the width (also with Ctrl, or Ctrl and the wheel) |
+| N, Shift+N, Enter | The next highlight, the one before, open it |
+| V | Select without a mouse: the arrows move, with Shift they select more |
+| 1 to 5, C | Highlight what is selected in a colour, or with a comment |
+| O, H | Show or hide the contents, the highlights |
+| Alt+← | Back to where you were before a link, a chapter or a typed page |
+
+- **Contents** has the PDF's chapters, or all its pages small, with a dot where you highlighted. Links inside a PDF work; a web address opens as Settings → Browser says.
+- **Paper.** The menu at the right offers white, warm and dark paper. It changes only how the pages are drawn, never the file.
+- **A PDF with a password** asks for it. KastenFlow keeps the password only until you close the app.
+- **Marks from other PDF apps** are found as a PDF opens, and copied into your highlights if you say so. The PDF itself is never changed.
+- **Keep a PDF from the web.** When the browser tab or the extension shows a PDF, **Keep this PDF** puts it in your vault and opens it.
+
+**Highlights.** Select words and pick a colour. A passage may run over lines and pages. Click a highlight to change its colour, write a comment, make a card, copy its text or a link to it, or put it in a page. A comment you type is kept however you leave its box. Highlights work in the same way on a page you kept from the web.
+
+- **The Highlights page** lists them all, from PDFs and from saved pages. Filter them by colour, by kind, by one PDF or page, by project or tag, or by those without a card.
+- **Gather on a notes page** in a PDF's menu writes its highlights into an ordinary page, under the paper's own chapters, each with its comment and a link back. Used again, it adds only the new ones and leaves what you wrote alone.
+- The same menu renames a PDF (its file, its cards and the links to it follow), shows it in its folder, and moves it to the trash with its highlights. Undo brings both back.
+- If a PDF's highlights file cannot be read, for instance after two computers changed it at once, the reader says so, still opens the PDF and writes nothing to that file. **Vault health** in Settings → Privacy and safety names it too.
+
+**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a card with its description: **Keep this picture** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
 
 ## References and papers
 
@@ -775,11 +809,11 @@ All, By site, This week, and **This project**. File a capture in a project with
 in the page.
 
 The **browser extension** for Chrome and Edge sends the page you are on, a selection,
-a link or a picture to KastenFlow. It is off until you turn it on in Settings →
+a link, a picture, an area of the page or a PDF to KastenFlow. It is off until you turn it on in Settings →
 Browser. What you send while KastenFlow is closed waits in the browser.
 
-- **Put it in the browser.** The `browser-extension` folder in KastenFlow's source
-  download has a README. In short: open `chrome://extensions` (or `edge://extensions`),
+- **Put it in the browser.** KastenFlow carries the extension and keeps its files up to
+  date: Settings → Browser → **Show extension folder** opens them. Open `chrome://extensions` (or `edge://extensions`),
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
 - **Pair it once.** Settings → Browser → **Pair** shows a code of eight
@@ -850,9 +884,21 @@ An AI in Claude Desktop, Claude Code or Codex works in your vault only through K
 
 ### Skills
 
-Skills are pages you keep for your AI: how you want pages written, how slides should look, and what it should know about you. Choose **Set up Skills** in the Projects view or the palette. It makes a **Skills** project with a `#skill` tag database (**Kind**: skill, style or memory; **For**: pages, slides, boards, diagrams or any; **Status**: active or draft; **Example**: a link) with a table view, and three starter pages. Run it again and it adds only what is missing. Edit the pages like any other; a draft is not followed.
+A skill is a page that tells your AI how you want something done. Open **Skills** from **All views**, or type **Go to Skills** in the palette. The list has three groups:
 
-Agents are told to read the active skills before they write pages, slides or boards, through the `skills` tool and the `kasten://skills` resource, and are reminded with their first change. **Ask AI**, **Continue writing** and the AI actions that write in a page follow the active skills for pages too. An agent's change to a skill page waits for your review in Review and Balanced modes and is made at once in Autonomous. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
+- **How to do things**: meeting notes, a weekly review, a talk from a page.
+- **How it should look and sound**: your writing, your slides.
+- **What to remember about me**: who you are and who you write for.
+
+The switch on a row turns a skill on or off. Your AI never gets one that is off. **Space** opens a skill beside the list, **Enter** opens its page.
+
+**Add one.** **Ready ones** are there to read and add with a click. **New skill** has three ways: write it (a name, when to use it, what to do), pick a page you have, or pick two or three pages or decks you like and let the AI write their style down, which you read and change before it is saved. You can also choose **Use as an AI skill** in any page's menu; **Stop using as a skill** takes it back, and the page stays.
+
+**Use one.** Name it in the chat, or choose **Try it** on a skill. Your AI also looks for the ones that fit before it writes pages, slides or boards, and **Ask AI**, **Continue writing** and the AI actions that write in a page follow the ones for pages.
+
+**In Claude Code and Codex.** Once they are connected to KastenFlow (see [Connect AI agents](#connect-ai-agents)) they see the same skills. In Claude Code each one is a command: type `/mcp__kasten__` and its name, such as `/mcp__kasten__meeting-notes`. In Codex, name the skill in your message and it reads it through the `skills` tool. For a tool that is not connected, choose **Save as a file** on a skill: you get a `SKILL.md`. Claude Code finds it in `~/.claude/skills/<name>/SKILL.md`.
+
+**Safe by default.** Skills are ordinary pages tagged `#skill`, so they have a history, and you can edit, link and move them like any other. What an AI adds or changes in one waits in **Review** in every agent mode, Autonomous too. A skill that comes with an import or a page saved from the web arrives switched off: read it, then switch it on. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
 
 ### Routines and what agents did today
 
@@ -860,7 +906,7 @@ A routine is an agent run you set up to repeat, such as a daily check of the con
 
 **Home → Agents today** lists, for each agent session today, the agent's name, how many changes it made, the notes it touched, the proposals still waiting for you, and **Undo**. In **History**, **Today by agents** shows the same changes. Your own edits are never in either. Agents can ask the same with the `activity_digest` tool.
 
-An agent can ask the same with the `server_status` tool. It says whether the vault keeps history and whether this program can draw slides for the agent (`render_slide`, `render_grid`, and the exact text sizes `lint_deck` uses). Drawing needs Chrome, Chromium or Edge on your computer: KastenFlow never installs one, and never runs it without its sandbox. The `kasten-mcp` program from the command-line download draws slides. The installed app does not carry the page it draws them with (it would add about 5 MiB to the installer), so it says so in one sentence and its agents use `lint_deck` to check slides instead.
+An agent can ask the same with the `server_status` tool. It says whether the vault keeps history and whether this program can draw slides for the agent (`render_slide`, `render_grid`, and the exact text sizes `lint_deck` uses). The open KastenFlow app draws them in its own window, so keep it open while an agent works on slides. The `kasten-mcp` program from the command-line download also draws them in Chrome, Chromium or Edge when one is installed; it never installs one, and never runs it without its sandbox. Where nothing can draw, agents use `lint_deck` to check slides instead.
 
 [skills/kasten/SKILL.md](../skills/kasten/SKILL.md) teaches Claude Code the vault's conventions. Review and undo agent work from the app, or from the command line:
 
