@@ -113,7 +113,7 @@ describe("a day changed in the list", () => {
     const all = () => true;
     render(<TodoList filter={all} empty="None" />);
     fireEvent.click(await screen.findByRole("button", { name: /day of “One”/ }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "5 jan 2027" } });
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "5 jan 2027" } });
     await act(async () => {
       await rewritten("- [ ] Zero @2026-12-22\n- [ ] One @2026-12-22\n- [ ] Two @2026-12-22\n");
       await useTaskRows.getState().load();

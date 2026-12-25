@@ -1,6 +1,6 @@
 // The sections of Home, by id. A section with nothing to show renders nothing
 // and its cell folds away (home.css). The ones that are heavy, or turned on by
-// few, load when Home asks for them: Today (the calendar's code) and the
+// few, load when Home asks for them: Today (the calendar's code), Pages and the
 // whiteboard, deck, week and journal cards.
 
 import { lazy, Suspense } from "react";
@@ -8,12 +8,12 @@ import { lazy, Suspense } from "react";
 import { CardBoundary } from "./CardBoundary";
 import { CardPlace } from "./CardPlace";
 import { Favourites } from "./Favourites";
-import { PageDirectory } from "./PageDirectory";
 import { ProjectTiles } from "./ProjectTiles";
 import { RecentList } from "./RecentList";
 import { Inbox, Todos } from "./SideCards";
 import { HOME_SECTIONS, type HomeSection } from "./sections";
 
+const PageDirectory = lazy(() => import("./PageDirectory").then((m) => ({ default: m.PageDirectory })));
 const Schedule = lazy(() => import("./Schedule").then((m) => ({ default: m.Schedule })));
 const ExtraCard = lazy(() => import("./ExtraCards").then((m) => ({ default: m.ExtraCard })));
 /** What is ahead: the line of figures and the next dates, which read the same things. */
@@ -49,7 +49,13 @@ export function HomeSectionView({ id, withToday = false, withDates = false }: { 
     case "recent":
       return <RecentList />;
     case "pages":
-      return <PageDirectory />;
+      return (
+        <CardBoundary name="Pages">
+          <Suspense fallback={<CardPlace id="pages" />}>
+            <PageDirectory />
+          </Suspense>
+        </CardBoundary>
+      );
     case "schedule":
       return (
         <CardBoundary name="Today">

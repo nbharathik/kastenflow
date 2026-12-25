@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { loadFilterChoices } from "../../ui/FilterChips";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
 import { usePrefs } from "../workspace/prefs";
@@ -9,6 +10,9 @@ import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { LibraryView } from "./LibraryView";
+
+// As when the pointer comes near the button.
+beforeAll(loadFilterChoices);
 
 const SEED = {
   "library/welcome.md": "---\nid: W1\ntitle: Welcome\nicon: 👋\ntags: [guide]\n---\nHello [[Roadmap]].\n",

@@ -110,10 +110,11 @@ describe("Tasks", () => {
     act(() => list.focus());
     fireEvent.keyDown(list, { key: "End" });
     expect(document.querySelector("[data-row][data-current]")).toBe(rowOf(shown().at(-1)!));
-    act(() => rowOf("Fix the bike").querySelector<HTMLElement>("button")!.click());
+    for (let i = 0; i < 9 && !rowOf("Fix the bike").hasAttribute("data-current"); i++) fireEvent.keyDown(list, { key: "ArrowUp" });
+    fireEvent.keyDown(list, { key: " " });
     await expect.poll(() => text("library/misc.md")).toContain("- [x] Fix the bike");
     tab("Done");
-    await expect.poll(() => shown().sort()).toEqual(["Fix the bike", "Passport"]);
+    await expect.poll(() => shown().sort(), { timeout: 5_000 }).toEqual(["Fix the bike", "Passport"]);
   });
 
   it("shows a task beside the list, and goes on to the next", async () => {

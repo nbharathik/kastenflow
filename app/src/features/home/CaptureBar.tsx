@@ -18,7 +18,6 @@ import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { clipOrKeep } from "../workspace/views/clip";
 import { matchingActions, slashActions, type HomeAction } from "./actions";
-import { keepTodo } from "./keep-todo";
 import { intoLists } from "./roving";
 import { readTyped } from "./typed-line";
 
@@ -57,7 +56,7 @@ export function CaptureBar() {
     const markdown = text.trim();
     if (!markdown || busy || (line.kind === "todo" && !line.todo.text)) return;
     setBusy(true);
-    const done: Promise<unknown> = clip ? clipOrKeep(markdown) : line.kind === "todo" ? keepTodo(line.todo, { open }) : captureThought(markdown, { open, undo: true });
+    const done: Promise<unknown> = clip ? clipOrKeep(markdown) : line.kind === "todo" ? import("./keep-todo").then((m) => m.keepTodo(line.todo, { open })) : captureThought(markdown, { open, undo: true });
     void done
       .then((kept) => {
         // A thought not kept stays in the field to try again (the notice says why).

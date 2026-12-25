@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { loadFilterChoices } from "../../ui/FilterChips";
 import { useShell } from "../../lib/store";
 import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../lib/vault/types";
 import { OpenMenuHost } from "../../shell/open-menu";
@@ -18,6 +19,9 @@ import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { RecentList } from "./RecentList";
+
+// As when the pointer comes near the button.
+beforeAll(loadFilterChoices);
 
 const NOW = Date.now();
 const MIN = 60_000;

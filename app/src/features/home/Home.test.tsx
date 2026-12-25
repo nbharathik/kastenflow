@@ -98,8 +98,9 @@ describe("Home", () => {
       "library/idea.md": "---\ntitle: An idea\n---\nText.\n",
     });
     const pane = screen.getByRole("region", { name: "Pane" });
-    const pages = await within(pane).findByRole("region", { name: "Pages" });
-    const trip = within(pages).getByRole("group", { name: "Trip" });
+    // The section's code is fetched when it is turned on.
+    const trip = await within(pane).findByRole("group", { name: "Trip" }, { timeout: 10_000 });
+    const pages = within(pane).getByRole("region", { name: "Pages" });
     // The project's pages, sub-pages under their page; cards stay in the library.
     const names = within(trip)
       .getAllByRole("button")

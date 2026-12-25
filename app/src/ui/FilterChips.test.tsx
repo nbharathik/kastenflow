@@ -3,9 +3,12 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { FilterButton, FilterChips, type FilterDef } from "./FilterChips";
+import { FilterButton, FilterChips, type FilterDef, loadFilterChoices } from "./FilterChips";
+
+// As when the pointer comes near the button.
+beforeAll(loadFilterChoices);
 
 afterEach(cleanup);
 
