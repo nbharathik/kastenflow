@@ -30,6 +30,7 @@ import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
 
@@ -184,7 +185,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={animations ? undefined : rows.length} middle={animations ? undefined : modes} actions={animations ? NEW_ANIMATION : undefined}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={animations ? undefined : rows.length} middle={animations ? undefined : modes} actions={animations ? NEW_ANIMATION : undefined}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         <div className="space-y-3">
@@ -232,9 +233,9 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         {filtering && !animations && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
-              <p className="text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-13 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <button
               type="button"

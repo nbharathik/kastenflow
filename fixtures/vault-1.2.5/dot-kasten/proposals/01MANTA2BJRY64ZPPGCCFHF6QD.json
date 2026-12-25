@@ -1,0 +1,24 @@
+{
+  "id": "01MANTA2BJRY64ZPPGCCFHF6QD",
+  "created": "2026-12-25T05:20:49Z",
+  "session": "01MANTA2B7ZJMYQGRQ70VZZXXJ",
+  "client": "codex",
+  "status": "pending",
+  "op": {
+    "kind": "append",
+    "path": "projects/ridge-walk/pages/south-side.md",
+    "markdown": "More sun.",
+    "heading": null
+  },
+  "target": {
+    "path": "projects/ridge-walk/pages/south-side.md",
+    "title": "South side"
+  },
+  "reason": "Review everything is on, so every change waits for your review",
+  "note": null,
+  "diff": "--- a/projects/ridge-walk/pages/south-side.md\n+++ b/projects/ridge-walk/pages/south-side.md\n@@ -1,1 +1,3 @@\n Sun and thyme. See [[North side]].\n+\n+More sun.\n",
+  "before": "Sun and thyme. See [[North side]].\n",
+  "after": "Sun and thyme. See [[North side]].\n\nMore sun.\n",
+  "decided": null,
+  "decidedBy": null
+}

@@ -49,4 +49,8 @@ dictionary?: Array<string>,
 /**
  * Font files the deck carries, drawn with in the editor, the show and the HTML export.
  */
-fonts?: Array<DeckFont>, };
+fonts?: Array<DeckFont>, 
+/**
+ * The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
+ */
+language?: string | null, };

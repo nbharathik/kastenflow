@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { useFlip } from "../../../lib/flip";
 import type { Trashed } from "../../../lib/vault/types";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { useBoards } from "../../boards/store";
@@ -8,6 +10,7 @@ import { assetFilesChanged } from "../../slides/events";
 import { contentsWords } from "../../projects/trash/contents";
 import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
+import { usePlaceState } from "../place-state";
 import { restoreFrom } from "../restore-from";
 import { useWorkspace } from "../store";
 import { trashChanged, useTrashVersion } from "./trash-changed";
@@ -88,13 +91,15 @@ export function Trash() {
   const boards = useBoards((s) => s.list.length);
   const emptied = useTrashVersion();
   const restore = useWorkspace((s) => s.restore);
-  const [items, setItems] = useState<Trashed[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Back here, the list is there at once, as it was; it is read again under that.
+  const [items, setItems] = usePlaceState<Trashed[] | null>("items", null);
+  const [query, setQuery] = usePlaceState("query", "");
+  const [picked, setPicked] = usePlaceState<ReadonlySet<string>>("picked", new Set());
   const q = query.trim().toLowerCase();
   const found = useMemo(() => (items ?? []).filter((item) => !q || item.title.toLowerCase().includes(q) || item.original.toLowerCase().includes(q)), [items, q]);
   const { shown, more } = useReveal(found.length);
   const list = useRef<HTMLUListElement>(null);
+  useFlip(list, found);
   const find = useRef<HTMLInputElement>(null);
   const none = useRef<HTMLDivElement>(null);
   // Which row was restored, counted from the top, until the list is without it.
@@ -230,7 +235,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
     }
   };
   return (
-    <li className="py-2.5">
+    <FoldBox as="li" open={text !== null} data-flip={item.trashed} className="py-2.5">
       <div className="flex items-center gap-3">
         <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Pick ${item.title}`} className="size-4 shrink-0 accent-[var(--color-accent)]" />
         <span className="min-w-0 flex-1">
@@ -287,10 +292,10 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
         </button>
       </div>
       {text !== null && (
-        <div role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
+        <div data-fold-body="" role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
           {text}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

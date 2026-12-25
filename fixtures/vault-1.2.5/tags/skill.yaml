@@ -1,0 +1,9 @@
+name: skill
+color: blue
+properties:
+  - {key: Kind, type: select, options: [skill, style, memory]}
+  - {key: For, type: multi_select, options: [pages, slides, boards, diagrams, any]}
+  - {key: Status, type: select, options: [active, draft]}
+  - {key: Example, type: text}
+views:
+  - {name: All skills, type: table, sort: [{key: Kind, dir: asc}]}

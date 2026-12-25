@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 
 import type { Run } from "./highlight-code";
+import { Words } from "../../../ui/Words";
 
 type Highlighter = typeof import("./highlight-code");
 
@@ -50,7 +51,7 @@ export function CodeBlock({ lang, text }: { lang: string; text: string }) {
             });
           }}
         >
-          {copied ? "Copied" : "Copy"}
+          <Words room="Copied">{copied ? "Copied" : "Copy"}</Words>
         </button>
       </div>
       <pre>

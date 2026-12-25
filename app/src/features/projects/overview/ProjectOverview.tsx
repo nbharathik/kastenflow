@@ -7,8 +7,9 @@
 import "../../dashboard/dashboard.css";
 import "./overview.css";
 
-import { lazy, Suspense, useCallback, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { GraphScope, NoteMeta, TagView } from "../../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { useSmartAvailable } from "../../smart/availability";
@@ -40,7 +41,7 @@ import { openProjectTab, tableTab } from "./open";
 import { useOverviewPrefs } from "./overview-prefs";
 import { TableTab } from "./TableTab";
 
-const GraphView = lazy(() => import("../../graph/GraphView").then((m) => ({ default: m.GraphView })));
+const GraphView = lazyNow(() => import("../../graph/GraphView").then((m) => m.GraphView));
 
 const TABLE = tableTab("");
 const TABS = ["all", "tasks", "board", "timeline", "captures", "graph"];
@@ -138,9 +139,7 @@ function Loaded({ path }: { path: string }) {
           {fixed && <ProjectView key={fixed} project={project} view={fixedView(overview, fixed)} onChange={(next) => void save(changeFixed(overview, fixed, next))} />}
           {current === "graph" && (
             <div className="kasten-overview-graph">
-              <Suspense fallback={<Wait view label="Opening the graph" />}>
-                <GraphView scope={scope} embedded />
-              </Suspense>
+              <GraphView waiting={<Wait view label="Opening the graph" />} scope={scope} embedded />
             </div>
           )}
           {table && <TableTab key={table.name} table={table} project={project} onChange={(next) => changeTable(table, next)} onDuplicate={() => duplicate(table)} onDelete={() => deleteTable(table.name)} />}

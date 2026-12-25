@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
+import { useGlide } from "./use-glide";
 import type { Hit, NoteStats } from "../../lib/vault/types";
 import { dragNotes } from "../workspace/drag";
 import { matchesWords } from "./filters";
@@ -45,6 +47,7 @@ export function CardGrid(props: CardGridProps) {
   const [focus, setFocus] = useState(0);
   const rows = useMemo(() => shownRows(groups), [groups]);
   const current = Math.min(focus, rows.length - 1);
+  useGlide(root, rows, groups);
 
   // Cards call back by index; the latest rows and handlers sit in a ref so
   // the callbacks stay the same and only changed cards redraw.
@@ -132,16 +135,16 @@ export function CardGrid(props: CardGridProps) {
         const first = start;
         start += group.rows.length;
         return (
-          <section key={group.key} aria-label={group.label}>
+          <FoldBox as="section" key={group.key} open={!group.folded} aria-label={group.label}>
             <div className="mb-2">
               <GroupHeading group={group} tagColors={tagColors} onFold={onFold} />
             </div>
             {!group.folded && group.rows.length > 0 && (
-              <div role="listbox" aria-label={`${group.label} cards`} aria-multiselectable="true" className={GRID}>
+              <div data-fold-body="" role="listbox" aria-label={`${group.label} cards`} aria-multiselectable="true" className={GRID}>
                 {cardsOf(group, first)}
               </div>
             )}
-          </section>
+          </FoldBox>
         );
       })}
     </div>

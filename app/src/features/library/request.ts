@@ -16,7 +16,7 @@ const listeners = new Set<Listener>();
 /** Searches everything for `query` ("" just focuses the field). */
 export const searchLibrary = (query = ""): void => searchEverything(query);
 
-/** Opens the Card Library on `query`, among one kind of thing when `kind` names it. */
+/** Opens All notes on `query`, among one kind of thing when `kind` names it. */
 export function openLibrary(query: string, kind?: Kind): void {
   pending = { query, kind };
   useWorkspace.getState().go({ view: "library" });

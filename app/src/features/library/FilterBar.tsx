@@ -79,7 +79,7 @@ function NoteFilters({ filters, onFilters, projects, tags, counted, placeKnown, 
         On no board
       </Toggle>
       <Toggle on={filters.orphans} waiting={!counted} onClick={() => onFilters({ orphans: !filters.orphans })} hint="No links in or out, and on no board">
-        Orphans
+        Not linked
       </Toggle>
 
       {hasFilters(filters) && (

@@ -72,6 +72,7 @@ export const NoteChip = memo(function NoteChip({ item, tone, dragging, large }: 
       tabIndex={0}
       draggable
       data-chip={itemId(item)}
+      data-flip={itemId(item)}
       aria-label={title}
       title={`${title}\n${meta}: ${fullDay(item.day)}${done ? " (done)" : ""}\n${MOVE_HINT}`}
       className={`kasten-cal-chip${large ? " is-large" : ""}${done ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
