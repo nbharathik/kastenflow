@@ -9,6 +9,7 @@ mod fold;
 mod gather;
 mod graph;
 mod journals;
+mod link_counts;
 mod look;
 mod marks;
 mod narrow;

@@ -31,7 +31,8 @@ export const carries = (note: NoteMeta, tag: string) => note.tags.some((t) => lo
 
 /** The notes a tag's database lists: those carrying it, templates aside. */
 export function notesWith(notes: readonly NoteMeta[], tag: string): NoteMeta[] {
-  return notes.filter((n) => n.kind !== "template" && carries(n, tag));
+  const wanted = lower(tag);
+  return notes.filter((n) => n.kind !== "template" && n.tags.some((t) => t === tag || lower(t) === wanted));
 }
 
 export interface TagInfo {
@@ -214,20 +215,28 @@ export function findInView(notes: readonly NoteMeta[], query: string): NoteMeta[
 }
 
 /** The titles a view needs: those of the vault's notes when it filters or sorts by a relation, else none. */
-function titlesFor(view: TagView, defs: ReadonlyMap<string, PropDef>): Titles {
-  const asks = [...(view.filter ?? []), ...(view.sort ?? [])].some((part) => defs.get(part.key)?.type === "relation");
-  return asks ? titlesOf(useWorkspace.getState().notes) : NO_TITLES;
+const titlesFor = (view: TagView, schema: TagSchema | null): Titles => (asksTitles(view, schema) ? titlesOf(useWorkspace.getState().notes) : NO_TITLES);
+
+/** Whether a view filters or sorts by a relation, which goes by the titles of other notes. */
+export const asksTitles = (view: TagView, schema: TagSchema | null): boolean =>
+  [...(view.filter ?? []), ...(view.sort ?? [])].some((part) => schema?.properties.some((p) => p.key === part.key && p.type === "relation") === true);
+
+const defsOf = (schema: TagSchema | null) => new Map((schema?.properties ?? []).map((p) => [p.key, p]));
+
+/** The notes that pass a view's filters, in the order given. */
+export function filterView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow(), titles?: Titles): NoteMeta[] {
+  const defs = defsOf(schema);
+  const known = titles ?? titlesFor(view, schema);
+  const filters = view.filter ?? [];
+  const some = view.filter_mode === "any" && filters.length > 0;
+  const ok = (note: NoteMeta, f: ViewFilter) => passes(note, f, defs.get(f.key), () => at, known);
+  return notes.filter((note) => (some ? filters.some((f) => ok(note, f)) : filters.every((f) => ok(note, f))));
 }
 
 /** The notes a view shows: those that pass its filters, in its order (`sort.ts`). */
 export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow(), titles?: Titles): NoteMeta[] {
-  const defs = new Map((schema?.properties ?? []).map((p) => [p.key, p]));
-  const known = titles ?? titlesFor(view, defs);
-  const filters = view.filter ?? [];
-  const some = view.filter_mode === "any" && filters.length > 0;
-  const ok = (note: NoteMeta, f: ViewFilter) => passes(note, f, defs.get(f.key), () => at, known);
-  const shown = notes.filter((note) => (some ? filters.some((f) => ok(note, f)) : filters.every((f) => ok(note, f))));
-  return sortRows(shown, view, defs, known);
+  const known = titles ?? titlesFor(view, schema);
+  return sortRows(filterView(notes, view, schema, at, known), view, defsOf(schema), known);
 }
 
 /** The select property a board groups by: the view's, else the tag's first. */

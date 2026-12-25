@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { afterPaint } from "../../../../lib/after-paint";
 import { BATCH_LIMITS, type BatchChange } from "../../../../lib/vault/batch-types";
 import { viewOrder } from "../../../../lib/vault/batch-changes";
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
@@ -111,8 +112,10 @@ export function usePlacing(host: Host): Placing {
   }, []);
 
   const send = useCallback(
-    (landing: Landing) => {
+    // `leaving`: nothing is painted any more, so the write goes at once.
+    (landing: Landing, leaving = false) => {
       queue.current = queue.current
+        .then(() => (leaving ? undefined : afterPaint()))
         .then(() => write(landing))
         .catch((err: unknown) => useWorkspace.getState().toast(message(err), "failed"))
         .then(() => {
@@ -128,12 +131,12 @@ export function usePlacing(host: Host): Placing {
     [write],
   );
 
-  const flush = useCallback(() => {
+  const flush = useCallback((leaving = false) => {
     const entry = waiting.current;
     waiting.current = null;
     if (!entry) return;
     clearTimeout(entry.timer);
-    send(entry.landing);
+    send(entry.landing, leaving);
   }, [send]);
 
   const land = useCallback(
@@ -154,10 +157,11 @@ export function usePlacing(host: Host): Placing {
 
   // Leaving the view, or the window going away, writes what waits for the keys to pause.
   useEffect(() => {
-    window.addEventListener("pagehide", flush);
+    const leave = () => flush(true);
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("pagehide", flush);
-      flush();
+      window.removeEventListener("pagehide", leave);
+      leave();
     };
   }, [flush]);
 

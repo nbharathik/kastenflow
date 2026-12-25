@@ -65,14 +65,28 @@ export function itemOf(note: NoteMeta, keys: Keys): Item {
   return { id: note.path, note, title: titleOf(note), dates, reversed: dates?.end != null && dates.end < dates.start, locked: keys.startLocked || (dates?.end != null && keys.endLocked) };
 }
 
-const byDate = (a: Item, b: Item) => (a.dates?.start ?? "").localeCompare(b.dates?.start ?? "") || (a.dates?.end ?? "").localeCompare(b.dates?.end ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+/** Days are plain text in one form, so they need no word order of a language. */
+const byDay = (a = "", b = "") => (a < b ? -1 : a > b ? 1 : 0);
+const byDate = (a: Item, b: Item) => byDay(a.dates?.start, b.dates?.start) || byDay(a.dates?.end ?? "", b.dates?.end ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+
+/** Each note's item, kept while the note and the keys are the same: one saved date makes one new item of thousands. */
+const made = new WeakMap<NoteMeta, { keys: string; item: Item }>();
+
+function itemFor(note: NoteMeta, keys: Keys, as: string): Item {
+  const known = made.get(note);
+  if (known?.keys === as) return known.item;
+  const item = itemOf(note, keys);
+  made.set(note, { keys: as, item });
+  return item;
+}
 
 /** The notes split into those with a start date, by start, and those without, in the order given. */
 export function readItems(notes: readonly NoteMeta[], keys: Keys): { dated: Item[]; undated: Item[] } {
   const dated: Item[] = [];
   const undated: Item[] = [];
+  const as = JSON.stringify(keys);
   for (const note of notes) {
-    const item = itemOf(note, keys);
+    const item = itemFor(note, keys, as);
     (item.dates ? dated : undated).push(item);
   }
   return { dated: dated.sort(byDate), undated };

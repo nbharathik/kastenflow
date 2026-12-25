@@ -66,6 +66,15 @@ function keyMaker(key: string, def: PropDef | undefined, titles: Titles): (note:
   };
 }
 
+/** Each note's title as it sorts: a note is another object once it changed, so this holds for as long as the note does. */
+const titleKeys = new WeakMap<NoteMeta, string>();
+
+function titleKey(note: NoteMeta): string {
+  let key = titleKeys.get(note);
+  if (key === undefined) titleKeys.set(note, (key = naturalKey(titleOf(note))));
+  return key;
+}
+
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function compareKeys(a: Key, b: Key, desc: boolean): number {
@@ -91,7 +100,7 @@ export function sortRows(notes: readonly NoteMeta[], view: Pick<TagView, "sort" 
     note,
     place: (note.id && rank?.get(note.id)) ?? Infinity,
     keys: sorts.map((s) => s.make(note)),
-    title: naturalKey(titleOf(note)),
+    title: titleKey(note),
   }));
   rows.sort((a, b) => {
     if (a.place !== b.place) return Number(a.place) - Number(b.place);

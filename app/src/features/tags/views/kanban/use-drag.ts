@@ -141,7 +141,7 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
         const carried = latest.current.carries(path);
         s.moving = new Set(carried);
         s.ghost = ghostOf(card, carried.length);
-        root.current?.setAttribute("data-dragging", "");
+        root.current?.setAttribute("data-carrying", "");
         document.getSelection()?.removeAllRanges();
         for (const one of carried) cardIn(root.current, one)?.closest("[data-flip]")?.setAttribute("data-carried", "");
       };
@@ -229,10 +229,10 @@ export function useCardDrag(root: RefObject<HTMLElement | null>, host: DragHost)
           if (lands) {
             // At once, so that the card stands in its place in this same frame, where the gap was: nothing around it moves.
             board?.setAttribute("data-dropping", "");
-            board?.removeAttribute("data-dragging");
+            board?.removeAttribute("data-carrying");
             flushSync(() => latest.current.drop([...s.moving], to, s.spot));
           } else {
-            board?.removeAttribute("data-dragging");
+            board?.removeAttribute("data-carrying");
             // Back it goes, and the others with it.
             board?.setAttribute("data-returning", "");
           }
