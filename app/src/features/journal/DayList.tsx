@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { dayFrom } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
+import { focusMovedOn, placeOf, returnTo } from "../../ui/place";
 import { useEventDrop } from "../calendar/external/use-event-drop";
 import { Popup } from "../pages/page/Popup";
 import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
@@ -20,6 +21,8 @@ interface DayListProps {
   pages: ReadonlyMap<string, NoteMeta>;
   marks: Map<string, DayMark>;
   onPick: (day: string, how?: OpenHow) => void;
+  /** Given where the list lies over the page: it takes the keys as it opens, and Escape closes it. */
+  onClose?: () => void;
 }
 
 const date = (day: string, options: Intl.DateTimeFormatOptions) => {
@@ -30,7 +33,7 @@ const date = (day: string, options: Intl.DateTimeFormatOptions) => {
 /** Beside the journal's page: every day back from today, newest first, to
  * scroll through and pick. A day with writing shows its first lines; a day
  * without keeps to one short line. Planned days come first. */
-export function DayList({ today, current, pages, marks, onPick }: DayListProps) {
+export function DayList({ today, current, pages, marks, onPick, onClose }: DayListProps) {
   const notes = useWorkspace((s) => s.notes);
   const [limit, setLimit] = useState(STEP);
   const [calendar, setCalendar] = useState(false);
@@ -50,6 +53,19 @@ export function DayList({ today, current, pages, marks, onPick }: DayListProps) 
     return () => observer.disconnect();
   }, [shown.length, days.length]);
 
+  const over = onClose !== undefined;
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!over) return;
+    const el = list.current;
+    const from = placeOf(document.activeElement);
+    el?.querySelector<HTMLElement>("[aria-current]")?.focus();
+    // Back to the button it came from, unless the focus went on by itself.
+    return () => {
+      if (!focusMovedOn(el)) returnTo(from);
+    };
+  }, [over]);
+
   // The open day stays in sight when it changes from elsewhere.
   useEffect(() => {
     document.querySelector(`.kasten-journal-days [data-day="${current}"]`)?.scrollIntoView?.({ block: "nearest" });
@@ -67,7 +83,17 @@ export function DayList({ today, current, pages, marks, onPick }: DayListProps) 
   };
 
   return (
-    <aside className="kasten-journal-days" aria-label="Days">
+    <aside
+      ref={list}
+      className={`kasten-journal-days${over ? " is-over" : ""}`}
+      aria-label="Days"
+      onKeyDown={(event) => {
+        if (!onClose || event.key !== "Escape" || event.defaultPrevented || calendar) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
       <header className="kasten-journal-days-head">
         <h2>Days</h2>
         <IconButton ref={button} icon="calendar-days" label="Go to a day" size="sm" active={calendar} onClick={() => setCalendar((open) => !open)} />

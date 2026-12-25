@@ -4,6 +4,7 @@
   /* The page's own column, in rem like the page's, and the whole width when pages are set to use it. */
   --page-width: 44.25rem;
   --page-gutter: 96px;
+  --page-title: 2em;
 
   &.is-wide {
     --page-width: 60rem;
@@ -15,20 +16,30 @@
 
   height: 100%;
   overflow-y: auto;
-  padding-top: 96px;
+  padding-top: 40px;
   color: var(--notion-text);
   font-family: var(--notion-font);
 
+  /* As a page's title and text (page.css), so that nothing moves when the page is made. */
   & h1 {
-    margin: 0 0 8px;
-    font-size: var(--text-40);
+    margin: 0 0 6px;
+    padding: 3px 2px;
+    font-size: var(--page-title);
     font-weight: 700;
+    letter-spacing: -0.015em;
     line-height: 1.2;
   }
 
   & p {
     margin: 0 0 20px;
+    padding: 0 2px;
     color: var(--notion-text-2);
-    font-size: var(--text-16);
+    line-height: 1.55;
+  }
+}
+
+@media (max-width: 1100px) {
+  .kasten-journal-blank {
+    --page-gutter: 56px;
   }
 }

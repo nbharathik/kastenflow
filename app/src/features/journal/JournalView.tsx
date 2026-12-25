@@ -1,9 +1,10 @@
 import "./journal.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useToday } from "../../lib/use-today";
 import type { TagSchema } from "../../lib/vault/types";
+import { usePaneBar } from "../../shell/pane-bar";
 import { dateItems, dateRanges } from "../calendar/dates";
 import { useEventDrop } from "../calendar/external/use-event-drop";
 import { useSchemas } from "../calendar/use-data";
@@ -11,12 +12,15 @@ import { LazyNotePage } from "../workspace/page/LazyNotePage";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { journalDays } from "../workspace/tree";
+import { useNarrow } from "../workspace/views/settings/useNarrow";
 import { BlankDay } from "./BlankDay";
 import { DayList } from "./DayList";
 import { dayMarks, dayOfPath } from "./feed";
 import { pickDay } from "./pick-day";
 
 const NO_SCHEMAS: readonly TagSchema[] = [];
+/** A pane narrower than this has no room for the page and the days side by side. */
+const BESIDE_MIN = 600;
 
 /** The journal: one day as a full page,
  * today unless another is picked, and beside it every earlier day to
@@ -33,7 +37,16 @@ export function JournalView({ path }: { path?: string }) {
   const pages = useMemo(() => new Map(journalDays(notes).map((n) => [n.title, n])), [notes]);
   const marks = useMemo(() => dayMarks(notes, dateItems(notes, schemas), dateRanges(notes, schemas)), [notes, schemas]);
   const note = pages.get(day);
-  const listOpen = usePrefs((s) => s.journalDays);
+  const root = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(root, BESIDE_MIN);
+  const beside = usePrefs((s) => s.journalDays);
+  // In a narrow pane the days lie over the page, only when asked for and until one is picked.
+  const [over, setOver] = useState(false);
+  const listOpen = narrow ? over : beside;
+  const showDays = (open: boolean) => (narrow ? setOver(open) : usePrefs.getState().set({ journalDays: open }));
+  usePaneBar({
+    actions: [{ id: "days", label: listOpen ? "Hide the days" : "Show the days", icon: listOpen ? "peek-close" : "peek-side", quiet: true, onSelect: () => showDays(!listOpen) }],
+  });
   // An event of a subscribed calendar dropped on the page makes a note for its day.
   const drop = useEventDrop(day);
 
@@ -43,9 +56,8 @@ export function JournalView({ path }: { path?: string }) {
     if (day === today) void useWorkspace.getState().ensureJournal(today);
   }, [day, today]);
 
-
   return (
-    <div className="kasten-journal">
+    <div ref={root} className="kasten-journal">
       <div className="kasten-journal-main">
         <div className={`kasten-journal-page${drop.over ? " is-event-over" : ""}`} {...drop.props}>
           {note && client ? (
@@ -57,7 +69,19 @@ export function JournalView({ path }: { path?: string }) {
           )}
         </div>
       </div>
-      {listOpen && <DayList today={today} current={day} pages={pages} marks={marks} onPick={pickDay} />}
+      {listOpen && (
+        <DayList
+          today={today}
+          current={day}
+          pages={pages}
+          marks={marks}
+          onClose={narrow ? () => setOver(false) : undefined}
+          onPick={(picked, how) => {
+            pickDay(picked, how);
+            setOver(false);
+          }}
+        />
+      )}
     </div>
   );
 }

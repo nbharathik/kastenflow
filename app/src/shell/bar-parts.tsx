@@ -133,10 +133,9 @@ export function useBoardParts(path: string | null): BarParts {
   };
 }
 
-/** The journal's: a day back or forward, today, the calendar, and the list of days. */
+/** The journal's: a day back or forward, today, and the calendar. The view adds its list of days (JournalView). */
 export function useJournalParts(path: string | undefined, shown: boolean): BarParts {
   const today = useToday();
-  const listOpen = usePrefs((s) => s.journalDays);
   if (!shown) return NONE;
   const day = dayOfPath(path, today);
   return {
@@ -145,7 +144,6 @@ export function useJournalParts(path: string | undefined, shown: boolean): BarPa
       { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pickDay(addDays(day, 1)) },
       { id: "today", label: "Today", icon: "calendar-check", quiet: true, disabled: day === today, onSelect: () => pickDay(today) },
       { id: "calendar", label: "Calendar", icon: "calendar", quiet: true, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) },
-      { id: "days", label: listOpen ? "Hide the days" : "Show the days", icon: listOpen ? "peek-close" : "peek-side", quiet: true, onSelect: () => usePrefs.getState().set({ journalDays: !listOpen }) },
     ],
   };
 }
