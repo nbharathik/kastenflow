@@ -19,7 +19,7 @@ const TOOL_SCHEMA_BUDGET: usize = 9_000;
 const SCHEMA_SUM_BUDGET: usize = 58_100;
 /// The tools that are not slide tools, as the list is pinned: the slide tools and the one that makes a deck from a note
 /// come on top.
-const PINNED_TOOLS: usize = 102;
+const PINNED_TOOLS: usize = 103;
 
 /// A server for a vault with every plugin on, and the answer of its `tools/list`.
 fn everything_on() -> (common::TempDir, Client, Value) {

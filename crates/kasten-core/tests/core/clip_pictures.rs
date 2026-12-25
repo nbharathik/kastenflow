@@ -92,9 +92,11 @@ fn words_written_meanwhile_stay_and_a_picture_taken_out_is_not_kept() {
         .unwrap();
     assert_eq!(
         body(&kept),
-        mine.replace(
+        // The first one: the same characters in the code block below stay.
+        mine.replacen(
             &format!("![My name for it]({CHART})"),
-            "![My name for it](../assets/chart.png)"
+            "![My name for it](../assets/chart.png)",
+            1
         )
     );
     assert!(!t.vault.root().join("assets/photo.png").exists());
@@ -111,6 +113,9 @@ fn nothing_is_written_when_the_page_shows_none_of_them() {
         NOW,
     )
     .unwrap();
+    // What was typed is committed before the next change, whatever that does.
+    k.keep_pictures(&Actor::Human, &note.meta.path, &both(), NOW)
+        .unwrap();
     let commits = k.log(None, 500).unwrap().len();
     let kept = k
         .keep_pictures(&Actor::Human, &note.meta.path, &both(), NOW)

@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 35] = [
+pub const TOOLS: [&str; 36] = [
     "activity_digest",
     "set_parent",
     "reorder_children",

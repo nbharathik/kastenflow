@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::bibliography::person_only;
 use super::source_links::{at, relink_boards, relink_decks, relink_figures, relink_notes};
 use super::sources::{check_source, read_sidecar, stem, unreadable, walk_pdfs};
+use super::trashing::or_put_back;
 use super::{Change, Kasten};
 use crate::bib::MANAGED;
 use crate::companions::HIGHLIGHTS;
@@ -201,14 +202,15 @@ impl Kasten {
         let pdfs: Vec<String> = pdfs.into_iter().map(|(path, _)| path).collect();
 
         let marks_to = sidecar_of(&to)?;
+        // Before the file is there: History must not find it without a rule.
+        if !self.in_history(vec![source.to_owned()])?.1.is_empty() {
+            self.keep_out(std::slice::from_ref(&to), done)?;
+        }
         for (from, to) in [(source, &to), (marks.as_str(), &marks_to)] {
             at(
                 from,
                 done.rename(&vault.tracked_file(from)?, &vault.tracked_file(to)?),
             )?;
-        }
-        if !self.in_history(vec![source.to_owned()])?.1.is_empty() {
-            self.keep_out(std::slice::from_ref(&to))?;
         }
         paths.extend([source.to_owned(), to.clone(), marks_to]);
 
@@ -242,19 +244,22 @@ impl Kasten {
                 .unwrap_or_else(|| stem(source).to_owned());
             let files = files_of(vault, source)?;
             let others = self.in_history(files.clone())?.1;
-            let went = crate::trash::trash_pdf(vault, &files, now)?;
-            let moves: Vec<_> = files.into_iter().zip(went).collect();
+            let before = |stamp: &str, done: &mut Rollback| {
+                let there: Vec<String> = others.iter().map(|p| format!("{stamp}/{p}")).collect();
+                self.keep_out(&there, done)
+            };
+            let mut done = Rollback::default();
+            let went = crate::trash::trash_pdf(vault, &files, now, &before, &mut done);
+            let stamp = or_put_back(went, done)?;
+            let moves: Vec<_> = files
+                .into_iter()
+                .map(|from| (from.clone(), format!("{stamp}/{from}")))
+                .collect();
             let value = moves[0].1.clone();
             let (out, named): (Vec<_>, Vec<_>) = moves
                 .into_iter()
                 .partition(|(from, _)| others.contains(from));
             unnamed = both_ends(out);
-            let there: Vec<String> = unnamed
-                .iter()
-                .filter(|p| p.starts_with(".trash/"))
-                .cloned()
-                .collect();
-            self.keep_out(&there)?;
             Ok(Change {
                 message: format!("trash: {title}"),
                 paths: both_ends(named),
@@ -273,7 +278,7 @@ impl Kasten {
         let now = Instant::now().millis;
         let mut unnamed = Vec::new();
         let path = self.apply(actor, "restore_source", false, now, |vault| {
-            let moves = crate::trash::restore_pdf(vault, trashed, |original| {
+            let free = |original: &str| {
                 let marks = vault.file_of(&sidecar_of(original)?, &[HIGHLIGHTS])?;
                 let there = vault.root().join(original).exists() || marks.exists();
                 Ok(if there {
@@ -282,16 +287,22 @@ impl Kasten {
                 } else {
                     original.to_owned()
                 })
-            })?;
-            let value = moves[0].1.clone();
+            };
+            let before = |moves: &[(String, String)], done: &mut Rollback| {
+                let out = self.moves_in_history(moves.to_vec())?.1;
+                let back: Vec<String> = out.into_iter().map(|(_, to)| to).collect();
+                self.keep_out(&back, done)
+            };
+            let mut done = Rollback::default();
+            let restored = crate::trash::restore_pdf(vault, trashed, free, &before, &mut done)
+                .and_then(|moves| Ok((moves[0].1.clone(), self.moves_in_history(moves)?)));
+            let (value, (named, out)) = or_put_back(restored, done)?;
+            crate::trash::tidy(vault, trashed);
             let title = read_sidecar(vault, &value)
                 .ok()
                 .flatten()
                 .and_then(|car| car.title().map(str::to_owned))
                 .unwrap_or_else(|| stem(&value).to_owned());
-            let (named, out) = self.moves_in_history(moves)?;
-            let back: Vec<String> = out.iter().map(|(_, to)| to.clone()).collect();
-            self.keep_out(&back)?;
             unnamed = both_ends(out);
             Ok(Change {
                 message: format!("restore: {title}"),

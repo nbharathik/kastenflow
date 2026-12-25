@@ -326,3 +326,43 @@ fn only_pdfs_of_the_vault_and_only_a_person() {
         assert!(k.read_trashed(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn a_pdf_kept_out_of_history_stays_out_wherever_it_goes() {
+    let (t, k) = open();
+    let list = t.vault.root().join(".git/info/exclude");
+    let rule = "/sources/private.pdf\n";
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::write(&list, rule).unwrap();
+    fs::create_dir_all(t.vault.root().join("sources")).unwrap();
+    fs::write(t.vault.root().join("sources/private.pdf"), PDF).unwrap();
+    let named = |path: &str| !k.log(Some(path), 5).unwrap().is_empty();
+
+    let trashed = k
+        .trash_source(&Actor::Human, "sources/private.pdf", NOW)
+        .unwrap();
+    k.commit_external().unwrap();
+    assert!(!named(&trashed));
+    let back = k.restore_source(&Actor::Human, &trashed).unwrap();
+    assert_eq!(back, "sources/private.pdf");
+    let done = k
+        .rename_source(&Actor::Human, &back, "Still private", NOW)
+        .unwrap();
+    assert_eq!(done.commit, None);
+    k.commit_external().unwrap();
+    assert!(!named(&done.path));
+    assert_eq!(fs::read(t.vault.root().join(&done.path)).unwrap(), PDF);
+
+    // A rename that fails takes its line in the ignore list back too.
+    let before = fs::read_to_string(&list).unwrap();
+    let long = format!("{};{}", done.path, "x".repeat(2 * 1024 * 1024));
+    let bib = format!("@misc{{a,\n  file = {{{long}}}\n}}\n");
+    put(&t, "sources/references.bib", &bib);
+    let files = snapshot(&t);
+    assert!(
+        k.rename_source(&Actor::Human, &done.path, "Other", NOW)
+            .is_err()
+    );
+    assert_eq!(fs::read_to_string(&list).unwrap(), before);
+    assert_same(&snapshot(&t), &files);
+}

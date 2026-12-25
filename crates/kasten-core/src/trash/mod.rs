@@ -20,7 +20,7 @@ pub(crate) use moving_in::{
     free_stamp, trash_all, trash_animation, trash_collection, trash_pdf, trash_smart_file,
     trash_with_folders,
 };
-pub(crate) use restore::{bring_back, remove_empty, tidy};
+pub(crate) use restore::{bring_back, remove_empty, restore_pdf, tidy};
 pub(crate) use source::trash_source_file;
 pub(crate) use together::Together;
 
@@ -37,7 +37,7 @@ use crate::vault::Vault;
 
 pub use restore::{
     restore_animation, restore_board, restore_collection, restore_deck, restore_diagram,
-    restore_note, restore_note_with_sub_pages, restore_pdf, restore_smart_file,
+    restore_note, restore_note_with_sub_pages, restore_smart_file,
 };
 
 /// What the trash holds: notes, boards, decks and diagrams (the source, and

@@ -1,11 +1,11 @@
 //! Tauri commands for annotations: comments on pages and highlights on captured web pages.
 //! Each maps to one kasten-core op; the window never writes a sidecar file itself.
 
-use kasten_core::{Instant, NoteFile};
 use kasten_core::comments::{Anchor, Comment, NewComment};
 use kasten_core::text_highlights::{
     NewTextHighlight, PageHighlights, TextAnchor, TextHighlight, TextHighlightEdit,
 };
+use kasten_core::{Instant, NoteFile};
 use tauri::State;
 
 use super::notes::{HUMAN, OpenVault};

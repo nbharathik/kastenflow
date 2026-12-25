@@ -135,10 +135,22 @@ fn places(line: &str) -> Vec<(Range<usize>, bool)> {
     out
 }
 
-/// Where `kasten:pdf/` links stand in any text.
+/// Where `kasten:pdf/` links stand in any text. A bracket that was opened in
+/// the link is part of it: a file name may have a pair, which stays unescaped.
 fn kasten_places(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
     text.match_indices(KASTEN).map(|(at, _)| {
-        let ends = |c: char| c.is_whitespace() || matches!(c, ')' | '>' | '"' | '\'' | ']' | '\\');
+        let mut open = 0usize;
+        let ends = |c: char| match c {
+            '(' => {
+                open += 1;
+                false
+            }
+            ')' if open > 0 => {
+                open -= 1;
+                false
+            }
+            c => c.is_whitespace() || matches!(c, ')' | '>' | '"' | '\'' | ']' | '\\'),
+        };
         at..at + text[at..].find(ends).unwrap_or(text.len() - at)
     })
 }
@@ -322,6 +334,10 @@ mod tests {
             (
                 "see <kasten:pdf/sources/My%20paper%20(v2)%20%233.pdf?page=3>",
                 "see <kasten:pdf/sources/better-name.pdf?page=3>",
+            ),
+            (
+                "(kasten:pdf/sources/My%20paper%20(v2)%20%233.pdf) and",
+                "(kasten:pdf/sources/better-name.pdf) and",
             ),
             (
                 "[x]: ../sources/My%20paper%20%28v2%29%20%233.pdf",

@@ -53,6 +53,15 @@ impl Kasten {
             if !seen.insert(entry.key.as_str()) {
                 continue;
             }
+            // One this long was read cut short: written back, it would lose
+            // its end, and the PDF may be named in what was not read.
+            let read = entry.fields.get("file").map_or(0, String::len);
+            if read + char::MAX.len_utf8() > slides_bib::MOST_VALUE {
+                return Err(Error::Invalid(format!(
+                    "The file field of {} in {MANAGED} is too long to be changed, so nothing was renamed",
+                    entry.key
+                )));
+            }
             if let Some(file) = reference_file(entry, source, to, pdfs, moved, unique) {
                 let change = BTreeMap::from([("file".to_owned(), Some(file))]);
                 text = edit::set_fields(&text, &entry.key, &change)?;

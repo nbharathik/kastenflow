@@ -233,11 +233,15 @@ pub fn restore_animation(
 
 /// Puts a trashed PDF back with the highlights file that went with it, under
 /// the name `free` gives for where it was; returns every (trashed, restored)
-/// move, the PDF's first.
-pub fn restore_pdf(
+/// move, the PDF's first. Every step is noted in `done`: the caller puts them
+/// back when this fails or a later step of its op does, and calls `tidy` when
+/// all is well. `before` is asked with the moves before anything moves.
+pub(crate) fn restore_pdf(
     vault: &Vault,
     trashed: &str,
     free: impl FnOnce(&str) -> Result<String>,
+    before: &dyn Fn(&[(String, String)], &mut Rollback) -> Result<()>,
+    done: &mut Rollback,
 ) -> Result<Vec<(String, String)>> {
     use crate::companions::HIGHLIGHTS;
     let (when, original) = trashed
@@ -256,15 +260,17 @@ pub fn restore_pdf(
     let marks = in_stamp(&when, &crate::sources::sidecar_of(&original)?);
     let marks_to = crate::sources::sidecar_of(&to)?;
     let marks_source = vault.tracked_file(&marks).ok().filter(|p| p.is_file());
-    whole(vault, trashed, |done| {
-        done.rename(&source, &vault.file_of(&to, &[ext])?)?;
-        let mut moves = vec![(trashed.to_owned(), to.clone())];
-        if let Some(marks_source) = marks_source {
-            done.rename(&marks_source, &vault.file_of(&marks_to, &[HIGHLIGHTS])?)?;
-            moves.push((marks, marks_to));
-        }
-        Ok(moves)
-    })
+    let mut files = vec![(source, vault.file_of(&to, &[ext])?)];
+    let mut moves = vec![(trashed.to_owned(), to)];
+    if let Some(marks_source) = marks_source {
+        files.push((marks_source, vault.file_of(&marks_to, &[HIGHLIGHTS])?));
+        moves.push((marks, marks_to));
+    }
+    before(&moves, done)?;
+    for (from, to) in &files {
+        done.rename(from, to)?;
+    }
+    Ok(moves)
 }
 
 /// Puts a trashed diagram back with its picture, under a name that is free
