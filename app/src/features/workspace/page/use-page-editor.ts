@@ -6,6 +6,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, t
 
 import { focusIsFree } from "../../../lib/focus";
 import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
+import { useNews } from "../../../lib/use-kept";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
 import { presentingIn } from "../../pages/editor/sections/presenting";
 import { useWorkspace } from "../store";
@@ -91,15 +92,21 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
   );
   /** A page that comes back shows from its first frame on where the reader was, not its top until the text is there. */
   const hold = useRef<ReturnType<typeof holdScroll> | null>(null);
+  const news = useNews();
   useLayoutEffect(() => {
     const room = bodyRoot.current;
     const box = room?.closest<HTMLElement>(".kasten-page-main");
-    const { scroll = 0, into } = loaded.keep ?? {};
+    // A tab shown again kept everything but its scroll, which a hidden box forgets.
+    const { scroll = 0, into } = (news(loaded, session) ? loaded.keep : spot.current) ?? {};
     if (!room || !box || scroll === 0 || jumping(session.path)) return;
     spot.current = { scroll, into };
     const held = (hold.current = holdScroll(box, room, spot.current));
+    // The text is there already when an editor was ready for it.
+    if (editor.current) held.filled();
     return () => held.end();
-  }, [loaded, session, bodyRoot]);
+  }, [loaded, session, bodyRoot, editor, news]);
+  /** The page has been set up: its tab shown again brings back the same editor, as it was left. */
+  const settled = useRef(false);
   const onReady = useCallback(
     (handle: PageEditorHandle | null) => {
       const last = editor.current;
@@ -114,6 +121,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
       hold.current?.filled();
+      if (settled.current) return;
+      settled.current = true;
       const { keep } = loaded;
       if (keep && keep.caret !== null) {
         // Only the pane the person is in takes the focus, and only when nothing else has it.

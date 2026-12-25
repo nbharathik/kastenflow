@@ -1,21 +1,25 @@
-// Loads a note and keeps a PageSession for it while its page is open:
+// Loads a note and keeps a PageSession for it while its page is open (or its
+// tab is put away and kept ready):
 // reloads after a conflict, a merge or a change on disk, follows renames,
 // writes what is waiting when the page closes or the window loses focus,
 // and has the core commit the typing on leaving the page. Typing not yet
 // written is kept on this computer too (unsaved.ts) and put back when the
 // page opens after a crash.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { mark } from "../../../lib/trace";
+import { useGone } from "../../../lib/use-kept";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
+import { editorSoon } from "../../pages/editor/ready";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { takeAhead } from "./ahead";
 import { keepsTyping, leaveWords } from "./kept-typing";
-import { leftAt, leftIn } from "./left-at";
+import { leftAt } from "./left-at";
 import { flushOpenPage, heldOpen, pageView, passTyping, registerPage, shareSaved, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { saveStates, type SaveStates } from "./save-state";
@@ -78,6 +82,10 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   const session = useRef<PageSession | null>(null);
   const forget = useRef<(() => void) | null>(null);
   const version = useRef(0);
+  /** Looks whether the file of the page that is open changed. */
+  const look = useRef<(() => void) | null>(null);
+  /** The tab is put away, and kept ready. */
+  const hidden = useRef(false);
 
   /** Writes a session's last edits; leaving the note also commits them. */
   const finish = useCallback(
@@ -101,7 +109,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   );
 
   const start = useCallback(
-    (note: NoteFile, keep: PageView | null = null, pending: string | null = null) => {
+    (note: NoteFile, keep: PageView | null = null, pending: string | null = null, ahead = false) => {
       passTyping(session.current);
       // Typing that came in while this page was read again goes on top of what was read, not into a save nobody sees.
       if (session.current && nowAt(session.current.path) === nowAt(note.meta.path)) pending ??= session.current.handOver(note);
@@ -230,11 +238,12 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             // Only what the lists show changed (a property, a tag): the page goes on, on the file as it is now.
             if (next.shows(fresh) && next.adopt(fresh)) return;
             start(fresh, pageView(next));
-            if (said) useWorkspace.getState().toast("This page changed outside KastenFlow, so it was updated");
+            if (said && !hidden.current) useWorkspace.getState().toast("This page changed outside KastenFlow, so it was updated");
           },
           () => {},
         );
       };
+      look.current = () => check(false);
       forget.current?.();
       forget.current = registerPage(
         next,
@@ -252,13 +261,16 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       mark("open:loaded", note.meta.path);
       setError(null);
       if (restored) useWorkspace.getState().toast("Typing that wasn't saved when KastenFlow last closed was put back");
+      // What was read before the click is shown at once, and compared with the file after.
+      if (ahead) check(false);
     },
     [client, finish],
   );
 
   /** Counts the pages asked for: a read that comes back for a page no longer wanted is dropped. */
   const wanted = useRef(0);
-  useEffect(() => {
+  // Before the page is painted: a page that was read ahead is there in the frame it is asked for.
+  useLayoutEffect(() => {
     const mine = ++wanted.current;
     // A rename moved the open note, or its draft became it: the session
     // already follows it.
@@ -270,13 +282,22 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     // clicked past are neither read nor built. The page that is open stays as it is (and keeps its own writes) until
     // the new one is there, and nothing older than the latest click is ever shown.
     const first = session.current === null;
+    const closed = closing.get(path);
+    const ahead = closed || editorSoon() ? null : takeAhead(client, path);
+    if (ahead) {
+      start(ahead, leftAt(tab, path), null, true);
+      return () => void (cancelled = true);
+    }
     const openNow = () => {
       if (stale()) return;
       mark("open:read", path);
-      const closed = closing.get(path);
-      (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
-        (note) => {
+      const read = closed ? closed.then(() => client.read(path)) : client.read(path);
+      read.then(
+        async (note) => {
           mark("open:read-done", path);
+          // The page that is open stays until an editor is ready for the new one, so that nothing empty is ever between them.
+          const soon = editorSoon();
+          if (soon) await soon.catch(() => {}); // The page's own editor tries again, and says what is wrong.
           if (!stale()) start(note, leftAt(tab, path));
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
@@ -291,40 +312,34 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     };
   }, [client, path, start, tab]);
 
-  /** Set when the page is put away while kept ready (hidden): its editor is gone and its session closed. */
-  const away = useRef<PageSession | null>(null);
+  // A tab put away and kept ready keeps its page: the session goes on, with its editor and undo, and hears of changes on disk. What was
+  // typed is written as the tab goes, and the file is looked at when it is back; a key pressed before that answer is merged like any other.
   useEffect(() => {
-    // Shown again after being kept ready: the session was closed and the
-    // editor rebuilt from the text the page was opened with, so read the note
-    // back (what was typed was written first) and start again where the reader was.
-    const old = away.current;
-    away.current = null;
-    if (old && session.current === old) {
-      setLoaded(null);
-      // The tab may have been renamed or moved while it was hidden: read where it is now, not where the session was.
-      const where = nowAt(old.path) === nowAt(path) ? old.path : path;
-      void old
-        .flush()
-        .then(() => client.read(where))
-        .then(
-          (fresh) => {
-            if (session.current === old) start(fresh, leftIn(old));
-          },
-          // A read that was overtaken (the page opened at its new path meanwhile) has nothing to say.
-          (err: unknown) => session.current === old && setError(err instanceof Error ? err.message : String(err)),
-        );
-    }
+    if (hidden.current) look.current?.();
+    hidden.current = false;
     return () => {
-      // The page's own cleanups run after this one: its editor is still
-      // there to hand over what was typed in its last moments.
-      passTyping(session.current);
-      away.current = session.current;
-      forget.current?.();
-      forget.current = null;
-      finish(session.current, true);
+      hidden.current = true;
+      const last = session.current;
+      passTyping(last);
+      // A page that is left for good writes and commits as it closes (below), in this same moment.
+      queueMicrotask(() => {
+        if (!last || retired.has(last)) return;
+        void last.flush().then(() => {
+          settleStats();
+          // What cannot be committed now is with the next change.
+          void client.commitEdits().catch(() => {});
+        });
+      });
     };
-    // `path` is read when the tab is shown again: it is the tab's path then, and a change of it alone does not redo this.
-  }, [client, finish, start]);
+  }, [client]);
+
+  // Really left: its tab is closed, or shows something else.
+  useGone(() => {
+    passTyping(session.current);
+    forget.current?.();
+    forget.current = null;
+    finish(session.current, true);
+  });
 
   // Save when the window goes to the background; pick up changes made on
   // disk while it was there.

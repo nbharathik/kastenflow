@@ -36,6 +36,9 @@ async function open(): Promise<HTMLElement> {
   render(<NotePage client={useWorkspace.getState().client!} path={PATH} />);
   const editor = await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
   await expect.poll(() => editor.textContent, { timeout: 20_000 }).toContain("Intro.");
+  // This many properties start folded.
+  const folded = screen.queryByRole("button", { name: "Unfold properties" });
+  if (folded) fireEvent.click(folded);
   return editor;
 }
 
