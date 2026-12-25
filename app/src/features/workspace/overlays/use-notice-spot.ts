@@ -6,6 +6,7 @@
 
 import { useEffect, useState, type CSSProperties, type RefObject } from "react";
 
+import { useShell } from "../../../lib/store";
 import { useWorkspace } from "../store";
 
 /** The gap to the window's edge and the status bar (overlays.css), and the widest a notice gets. */
@@ -42,6 +43,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
   const toasts = useWorkspace((s) => s.toasts);
   const layout = useWorkspace((s) => s.layout);
   const place = useWorkspace((s) => s.place);
+  const chat = useShell((s) => s.chatOpen);
 
   useEffect(() => {
     if (!showing) return;
@@ -56,12 +58,20 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     window.addEventListener("resize", measure);
     // A chat that was still loading takes the keyboard once it is there.
     document.addEventListener("focusin", measure);
+    // One that opens by growing out of its button stands in its place only at the end.
+    const settled = (event: Event) => {
+      if (event.target instanceof Element && event.target.matches(COLUMN)) measure();
+    };
+    document.addEventListener("animationend", settled);
+    document.addEventListener("transitionend", settled);
     return () => {
       sizes?.disconnect();
       window.removeEventListener("resize", measure);
       document.removeEventListener("focusin", measure);
+      document.removeEventListener("animationend", settled);
+      document.removeEventListener("transitionend", settled);
     };
-  }, [showing, left, stack, toasts, layout, place]);
+  }, [showing, left, stack, toasts, layout, place, chat]);
 
   return showing && spot ? spot : undefined;
 }
