@@ -341,7 +341,7 @@ impl History {
     pub(crate) fn blob_text(&self, id: Oid) -> Result<String> {
         let repo = self.repo();
         let blob = repo.find_blob(id)?;
-        Ok(String::from_utf8_lossy(blob.content()).into_owned())
+        Ok(crate::note_text::shown(blob.content()))
     }
 
     /// Records that `actor` accepted the agent lines of `path` as they

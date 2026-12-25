@@ -77,6 +77,33 @@ pub(crate) fn check_tree(path: &Path) -> io::Result<()> {
     check_below(path)
 }
 
+/// `check_tree` for a `.git` folder. Only what git keeps in fixed places is
+/// looked at, down to the folders its objects are in, and not the objects:
+/// history adds files there for every entry, and looking at each would make
+/// opening a vault slower every year. Nothing is ever written through one,
+/// since an object is put in its place whole.
+pub(crate) fn check_git(git: &Path) -> io::Result<()> {
+    check(git)?;
+    check_entries(git)?;
+    for deep in ["info", "refs", "logs"] {
+        check_below(&git.join(deep))?;
+    }
+    for flat in ["objects", "objects/info", "objects/pack"] {
+        check_entries(&git.join(flat))?;
+    }
+    Ok(())
+}
+
+/// What stands directly in `dir`.
+fn check_entries(dir: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if let Ok(metadata) = fs::symlink_metadata(entry.path()) {
+            plain(&entry.path(), &metadata)?;
+        }
+    }
+    Ok(())
+}
+
 /// The entries below a folder whose own path was checked: each is looked at
 /// once, and not with every folder above it again.
 fn check_below(dir: &Path) -> io::Result<()> {

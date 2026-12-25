@@ -10,8 +10,9 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::file_cache::Walked;
-use super::{BackupFileStatus, Kasten, Report, Revision};
+use super::{BackupFileStatus, Kasten, Report, Revision, Unlisted};
 use crate::atomic::write_atomic;
+use crate::copies::{Copy, copy_at, this_computer};
 use crate::history::{BackupState, BackupStatus};
 use crate::time::Instant;
 
@@ -51,6 +52,8 @@ pub struct HistoryHealth {
     pub on: bool,
     /// Why it is off though the vault has one.
     pub trouble: Option<super::HistoryTrouble>,
+    /// The backup confirmed on this computer can bring it back.
+    pub in_backup: bool,
     /// Edits waiting for their commit.
     pub pending: usize,
     /// Milliseconds since the Unix epoch.
@@ -93,8 +96,15 @@ pub struct Health {
     /// Proposals waiting for review.
     pub proposals: usize,
     pub trash: TrashHealth,
-    /// `(conflict …)` copies a save or a sync left, by path.
+    /// The copies a save, Get latest or a sync app left, by path.
     pub conflicts: Vec<String>,
+    /// The same with what each is a copy of, and what left it.
+    pub copies: Vec<Copy>,
+    /// Notes that are in no list and no search, and why.
+    pub unlisted: Vec<Unlisted>,
+    /// Whether changes made outside the app show by themselves. Without that
+    /// they are looked for every few minutes.
+    pub watching: bool,
     pub last_check: Option<LastCheck>,
     /// Folders that could not be read, by path: what is in them is in no list.
     pub unread: Vec<String>,
@@ -108,17 +118,6 @@ pub struct Health {
     /// What went wrong with a file of the vault's own and was put right, or
     /// waits for the person, in a sentence each to show them.
     pub notices: Vec<String>,
-}
-
-/// A copy a conflict left: `name (conflict 2026-10-06 09-30).md`, or with a number after the time.
-pub(crate) fn is_conflict_copy(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let Some(at) = name.rfind(" (conflict ") else {
-        return false;
-    };
-    let rest = &name[at + " (conflict ".len()..];
-    rest.find(')')
-        .is_some_and(|close| rest[close + 1..].starts_with('.') && rest[close + 1..].len() > 1)
 }
 
 /// Files and bytes under `dir`, links not followed.
@@ -144,27 +143,21 @@ fn weigh(dir: &Path) -> (usize, u64) {
 }
 
 impl Kasten {
-    /// The `(conflict …)` copies of notes, boards and decks, by path. `walked`
-    /// is the boards and decks a walk found (the one `health` and `activity` make).
-    pub(super) fn conflict_copies(&self, walked: &Walked) -> Vec<String> {
-        let mut conflicts: Vec<String> = self
-            .index()
-            .conflict_candidates()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|p| is_conflict_copy(p))
+    /// The second copies of notes, boards, decks and diagrams, by path.
+    /// `walked` is what a walk found (the one `health` and `activity` make).
+    pub(super) fn copies(&self, walked: &Walked) -> Vec<Copy> {
+        let computer = this_computer();
+        let notes = self.index().copy_candidates(computer).unwrap_or_default();
+        let others = walked.boards.iter().map(|(f, _)| &f.path);
+        let others = others.chain(walked.decks.iter().map(|(f, _)| &f.path));
+        let others = others.chain(walked.diagrams.iter().map(|f| &f.path));
+        let mut copies: Vec<Copy> = notes
+            .iter()
+            .chain(others)
+            .filter_map(|path| copy_at(path, computer, |p| self.root().join(p).is_file()))
             .collect();
-        conflicts.extend(
-            walked
-                .boards
-                .iter()
-                .map(|(f, _)| &f.path)
-                .chain(walked.decks.iter().map(|(f, _)| &f.path))
-                .filter(|p| is_conflict_copy(p))
-                .cloned(),
-        );
-        conflicts.sort();
-        conflicts
+        copies.sort_by(|a, b| a.path.cmp(&b.path));
+        copies
     }
 
     /// How the vault stands. Reads only: whatever cannot be read shows as
@@ -174,7 +167,9 @@ impl Kasten {
             .walk_facts(&[".canvas", ".deck", ".drawio"])
             .unwrap_or_default();
         let (indexed, notes) = self.index().note_counts().unwrap_or_default();
-        let conflicts = self.conflict_copies(&walked);
+        let copies = self.copies(&walked);
+        let conflicts = copies.iter().map(|copy| copy.path.clone()).collect();
+        let unlisted = self.unlisted();
         let assets = super::asset_files::walk(&self.vault)
             .iter()
             .filter(|f| slides_assets::is_picture_name(f.rel.rsplit('/').next().unwrap_or(&f.rel)))
@@ -220,6 +215,7 @@ impl Kasten {
             },
             history: HistoryHealth {
                 on: self.has_history(),
+                in_backup: trouble.is_some() && self.has_confirmed_remote(),
                 trouble,
                 pending,
                 last_commit,
@@ -235,6 +231,9 @@ impl Kasten {
             proposals: self.proposals().map_or(0, |p| p.len()),
             trash: TrashHealth { items, bytes },
             conflicts,
+            copies,
+            unlisted,
+            watching: self.watching(),
             last_check: self.last_check(),
             unread: self.vault.unread(),
             synced: crate::synced_by(self.root(), crate::home_folder().as_deref())
@@ -265,31 +264,6 @@ impl Kasten {
         if let (Some(dir), Ok(json)) = (file.parent(), serde_json::to_vec(&check)) {
             let _ = fs::create_dir_all(dir);
             let _ = write_atomic(&file, &json);
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn conflict_copies_are_told_by_their_names() {
-        for yes in [
-            "library/a (conflict 2026-10-06 09-30).md",
-            "projects/p/boards/b (conflict 2026-10-06 09-30 2).canvas",
-            "x (conflict 2026-10-06 09-30).deck",
-        ] {
-            assert!(is_conflict_copy(yes), "{yes}");
-        }
-        for no in [
-            "library/a.md",
-            "library/(conflict).md",
-            "library/a (conflict 2026).",
-            "conflict/a.md",
-            "a (conflicted copy).md",
-        ] {
-            assert!(!is_conflict_copy(no), "{no}");
         }
     }
 }

@@ -33,7 +33,11 @@ fn files_below(repo: &Repository, root: &Path, dir: &str, out: &mut BTreeSet<Str
             format!("{dir}/{name}")
         };
         let folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        let asked = if folder { format!("{path}/") } else { path.clone() };
+        let asked = if folder {
+            format!("{path}/")
+        } else {
+            path.clone()
+        };
         if repo.is_path_ignored(&asked).unwrap_or(false) {
             continue;
         }

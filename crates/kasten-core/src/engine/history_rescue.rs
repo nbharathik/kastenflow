@@ -89,12 +89,26 @@ impl Kasten {
             HistorySource::Remote { token, .. } => token.as_ref(),
             HistorySource::File(_) => None,
         };
-        let fetched = history::fetch_whole(self.vault.root(), source)
-            .map_err(|err| redacted(err, token))?;
+        let fetched =
+            history::fetch_whole(self.vault.root(), source).map_err(|err| redacted(err, token))?;
         let aside = self.renew(|root| history::put_in_place(root, fetched, now))?;
         self.state().outside = Some(now.millis);
         self.wake_workers();
         Ok(aside)
+    }
+
+    /// `history_from_backup` from the backup this computer confirmed.
+    pub fn history_from_remote(&self, now: Instant) -> Result<Option<String>> {
+        let url = self.confirmed_remote().ok_or_else(|| {
+            Error::Invalid("No backup is set up and confirmed on this computer".into())
+        })?;
+        let token = self.git_token();
+        self.history_from_backup(&HistorySource::Remote { url, token }, now)
+    }
+
+    /// Whether `history_from_remote` has a backup to ask.
+    pub fn has_confirmed_remote(&self) -> bool {
+        self.confirmed_remote().is_some()
     }
 
     /// Only a history that cannot be used is ever moved.

@@ -11,6 +11,7 @@ use std::time::UNIX_EPOCH;
 
 use crate::error::{Error, Result};
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
+use crate::note_name::ends_in;
 
 /// The largest Markdown file the bulk scans (the list of notes, the search index) read: a file over it is left out of them,
 /// and is not touched. A note is text a person wrote; this is far past any, and the scans read every note into memory.
@@ -95,7 +96,7 @@ impl Vault {
     }
 
     /// The file for a vault-relative note path, after checking the path is
-    /// plain: forward slashes, no `.` or `..`, no private folder, ends in `.md`.
+    /// plain: forward slashes, no `.` or `..`, no private folder, ends as a note does.
     pub fn path_of(&self, rel: &str) -> Result<PathBuf> {
         self.file_of(rel, &[".md"])
     }
@@ -109,6 +110,9 @@ impl Vault {
     pub fn file_of(&self, rel: &str, exts: &[&str]) -> Result<PathBuf> {
         let path = self.named(rel, exts)?;
         self.no_links(rel)?;
+        if !crate::note_name::spelled_as_on_disk(rel, &path) {
+            return Err(Error::NotFound(rel.to_owned()));
+        }
         Ok(path)
     }
 
@@ -174,7 +178,7 @@ impl Vault {
         if rel.is_empty()
             || rel.starts_with('/')
             || rel.contains(['\\', ':', '\0'])
-            || !exts.iter().any(|ext| rel.ends_with(ext))
+            || !exts.iter().any(|ext| ends_in(rel, ext))
         {
             return Err(invalid());
         }
@@ -244,6 +248,11 @@ impl Vault {
         self.unread.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// Notes a folder that could not be read by other means than a walk.
+    pub(crate) fn note_unread(&self, folder: String) {
+        self.unread_folders().insert(folder);
+    }
+
     /// The folders that cannot be read, by path, as far as the walks so far
     /// met them. One that can be read again, or is gone, is forgotten.
     pub fn unread(&self) -> Vec<String> {
@@ -275,7 +284,7 @@ impl Vault {
                 }
             } else if kind.is_file()
                 && !name.starts_with('.')
-                && name.ends_with(ext)
+                && ends_in(&name, ext)
                 && wanted(&rel())
             {
                 return Ok(true);
@@ -321,7 +330,7 @@ impl Vault {
                 self.walk_stats(&entry.path(), &rel(), exts, out)?;
             } else if kind.is_file()
                 && !name.starts_with('.')
-                && exts.iter().any(|ext| name.ends_with(ext))
+                && exts.iter().any(|ext| ends_in(&name, ext))
             {
                 let rel = rel();
                 // Gone since the folder was read.
@@ -353,12 +362,12 @@ impl Vault {
             // Symbolic links are not followed, so a link cannot loop or lead out.
             if kind.is_dir() && !private(&name) {
                 self.walk(&entry.path(), &rel, out)?;
-            } else if kind.is_file() && name.ends_with(".md") && !name.starts_with('.') {
+            } else if kind.is_file() && crate::note_name::is_note(&name) && !name.starts_with('.') {
                 // A file far past any note is not read into memory here.
                 if entry.metadata().is_ok_and(|m| m.len() > MOST_NOTE_BYTES) {
                     continue;
                 }
-                let Ok(text) = fs::read_to_string(entry.path()) else {
+                let Ok(text) = crate::note_text::read(&entry.path()) else {
                     continue;
                 };
                 out.push(meta_for(&rel, &text, modified(&entry.path())));
@@ -370,13 +379,15 @@ impl Vault {
     /// A note's text, hash and metadata.
     pub fn read(&self, rel: &str) -> Result<NoteFile> {
         let path = self.path_of(rel)?;
-        let text = fs::read_to_string(&path).map_err(|err| match err.kind() {
-            std::io::ErrorKind::NotFound => Error::NotFound(rel.to_owned()),
-            _ => Error::Io(err),
-        })?;
+        let (text, encoding) =
+            crate::note_text::read_with_encoding(&path).map_err(|err| match err.kind() {
+                std::io::ErrorKind::NotFound => Error::NotFound(rel.to_owned()),
+                _ => Error::Io(err),
+            })?;
         Ok(NoteFile {
             meta: meta_for(rel, &text, modified(&path)),
             hash: content_hash(&text),
+            encoding,
             text,
         })
     }

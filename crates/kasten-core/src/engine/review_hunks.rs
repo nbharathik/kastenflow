@@ -36,7 +36,7 @@ impl Kasten {
                 | AgentOp::Edit { path, .. },
                 Some(before),
                 Some(_),
-            ) if path.ends_with(".md") => (path.clone(), before.clone()),
+            ) if crate::note_name::is_note(path) => (path.clone(), before.clone()),
             _ => {
                 return Err(Error::Invalid(
                     "Only a change to the text of a page can be kept in part".to_owned(),

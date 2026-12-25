@@ -21,6 +21,7 @@ mod asset_meta;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
@@ -63,6 +64,7 @@ mod highlight_cards;
 mod history_rescue;
 mod init;
 mod journals;
+mod keep_one;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -84,6 +86,7 @@ mod links;
 mod live_config;
 mod marks;
 mod ops;
+mod packing;
 mod page_edit;
 mod parity;
 mod parity_refusals;
@@ -139,7 +142,9 @@ mod trashing;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod unlisted;
 mod unnamed;
+mod vault_id;
 mod verify;
 mod verify_names;
 mod versions;
@@ -164,6 +169,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use assets::MAX_ASSET_BYTES;
+pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
@@ -199,6 +205,8 @@ pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use unlisted::Unlisted;
+pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
@@ -523,6 +531,8 @@ impl Kasten {
                     }
                     state.last_edit = Some(now);
                     state.typed = Some(now);
+                    drop(state);
+                    self.keep_pending();
                 } else {
                     commit = match history.commit_with(
                         &change.paths,

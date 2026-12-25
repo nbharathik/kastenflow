@@ -39,7 +39,7 @@ pub fn is_companion(path: &str) -> bool {
 /// The sidecar of the page at `note` with this `suffix`: `a/b.md` has
 /// `a/b.comments.json`. None when `note` is not a Markdown path.
 pub fn of(note: &str, suffix: &str) -> Option<String> {
-    note.strip_suffix(".md")
+    crate::note_name::companion_stem(note)
         .filter(|stem| !stem.is_empty() && !stem.ends_with('/'))
         .map(|stem| format!("{stem}{suffix}"))
 }
@@ -50,7 +50,7 @@ pub fn note_of(companion: &str) -> Option<String> {
         .iter()
         .find_map(|suffix| companion.strip_suffix(suffix))
         .filter(|stem| !stem.is_empty() && !stem.ends_with('/'))
-        .map(|stem| format!("{stem}.md"))
+        .map(crate::note_name::note_of_companion)
 }
 
 /// Whether the highlights file beside the note at `note` is a PDF's: the
@@ -59,7 +59,7 @@ pub fn pdf_owns_highlights(vault: &Vault, note: &str) -> bool {
     if !note.starts_with("sources/") {
         return false;
     }
-    let Some(stem) = note.strip_suffix(".md") else {
+    let Some(stem) = crate::note_name::companion_stem(note) else {
         return false;
     };
     ["pdf", "PDF"].iter().any(|ext| {

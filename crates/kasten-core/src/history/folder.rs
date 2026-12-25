@@ -9,8 +9,7 @@ use git2::Repository;
 use crate::error::{Error, Result};
 
 /// The ignore lines for the files that belong to this computer.
-const LOCAL_FILES: &str =
-    ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n/.git-damaged-*\n";
+const LOCAL_FILES: &str = ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n/.git-damaged-*\n";
 
 /// Kasten's files that belong to this computer, never to history: the
 /// cache (the index, with every note's text, and the MCP token), the
@@ -33,7 +32,7 @@ pub(super) fn has_git_folder(root: &Path) -> Result<bool> {
     // Git also writes metadata below .git (for example info/exclude).
     // A plain top-level folder alone does not contain those writes.
     let resolved = crate::local_paths::resolve_root(root)?;
-    crate::local_paths::check_tree(&resolved.join(".git"))?;
+    crate::local_paths::check_git(&resolved.join(".git"))?;
     let refuse = |what: &str| {
         Err(Error::Invalid(format!(
             ".git in this vault is {what}. KastenFlow keeps history only in a plain .git folder inside the vault"

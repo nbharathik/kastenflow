@@ -16,6 +16,7 @@ mod log;
 mod mend;
 pub(crate) mod merging;
 mod named;
+mod packing;
 mod plain;
 mod push;
 mod remote;
@@ -46,8 +47,9 @@ use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
-pub use named::{LABEL_MAX, clean_label};
 pub(crate) use mend::{Found, find};
+pub use named::{LABEL_MAX, clean_label};
+pub use packing::Packed;
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
@@ -171,8 +173,22 @@ impl History {
         op: &str,
         trailers: &[(&str, String)],
     ) -> Result<Option<String>> {
+        self.commit_told(paths, &|_| message.to_owned(), actor, op, trailers)
+    }
+
+    /// `commit_with`, whose message is made from the paths that went in: a
+    /// file left out is in no entry, and is not named by one.
+    pub(crate) fn commit_told(
+        &self,
+        paths: &[String],
+        message: &dyn Fn(&[String]) -> String,
+        actor: &Actor,
+        op: &str,
+        trailers: &[(&str, String)],
+    ) -> Result<Option<String>> {
         self.clear_stale_locks();
         let _writing = Writing::start(&self.root);
+        let asked = paths;
         // Files too big for GitHub stay out; the list of them goes in.
         let screened = crate::backup::skip::screen(&self.root, paths);
         let mut paths = screened.keep;
@@ -200,7 +216,12 @@ impl History {
             }
             index.write()?;
         }
-        self.commit_index(message, actor, op, trailers)
+        let went: Vec<String> = asked
+            .iter()
+            .filter(|path| !self.is_left_out(path))
+            .cloned()
+            .collect();
+        self.commit_index(&message(&went), actor, op, trailers)
     }
 
     /// A commit that changes no file, recording a decision in its trailers

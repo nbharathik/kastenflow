@@ -40,6 +40,7 @@ impl From<Option<String>> for Edit {
 fn told(path: &str, text: &str, set: &ChangeSet) -> NoteFile {
     NoteFile {
         meta: meta_for(path, text, set.created),
+        encoding: None,
         hash: content_hash(text),
         text: text.to_owned(),
     }

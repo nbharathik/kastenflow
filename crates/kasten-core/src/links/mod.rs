@@ -75,8 +75,7 @@ pub enum Resolution<'a> {
 /// A path as a link names it: lowercase, without `.md`.
 pub fn path_key(path: &str) -> String {
     let lower = path.trim().to_lowercase();
-    lower
-        .strip_suffix(".md")
+    crate::note_name::note_stem(&lower)
         .map(str::to_owned)
         .unwrap_or(lower)
 }
@@ -99,7 +98,7 @@ fn lowered(text: &str) -> Cow<'_, str> {
 
 /// Whether a path names a note by its file, in any case.
 fn ends_with_md(path: &str) -> bool {
-    path.len() >= 3 && path.as_bytes()[path.len() - 3..].eq_ignore_ascii_case(b".md")
+    crate::note_name::is_note(path)
 }
 
 /// The vault's notes by path and by title, to follow links.
@@ -117,7 +116,11 @@ impl<'a> Directory<'a> {
             if note.kind == "template" || note.path.starts_with("templates/") {
                 continue;
             }
-            by_path.insert(path_key(&note.path), note);
+            // Of `a.md` and `a.markdown` the first keeps the short name.
+            let at = by_path.entry(path_key(&note.path)).or_insert(note);
+            if note.path.ends_with(crate::note_name::NOTE_EXT) {
+                *at = note;
+            }
             by_title
                 .entry(title_key(&note.title))
                 .or_default()
@@ -193,7 +196,7 @@ impl<'a> Directory<'a> {
         {
             return (note.title.trim().to_owned(), None);
         }
-        let path = note.path.strip_suffix(".md").unwrap_or(&note.path);
+        let path = crate::note_name::note_stem(&note.path).unwrap_or(&note.path);
         let shown: String = note
             .title
             .chars()

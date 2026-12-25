@@ -131,9 +131,8 @@ fn mend(root: &Path) -> Result<Vec<&'static str>> {
     }
 
     if branch(root).is_none() && !names_a_commit(&git.join("HEAD")) {
-        let branch = only_branch(&git).ok_or_else(|| {
-            Error::Git("its newest entry is not named any more".into())
-        })?;
+        let branch = only_branch(&git)
+            .ok_or_else(|| Error::Git("its newest entry is not named any more".into()))?;
         let head = git.join("HEAD");
         replace(&head, &head, &format!("ref: refs/heads/{branch}\n"))?;
         done.push("the name of its branch");
@@ -149,7 +148,11 @@ fn mend(root: &Path) -> Result<Vec<&'static str>> {
         if let Some(id) = ids.iter().rev().find(|id| whole(&repo, **id)) {
             let file = git.join("refs/heads").join(&branch);
             // Beside it, the copy would be a branch of that name.
-            replace(&file, &git.join(branch.replace('/', "-")), &format!("{id}\n"))?;
+            replace(
+                &file,
+                &git.join(branch.replace('/', "-")),
+                &format!("{id}\n"),
+            )?;
             done.push("which entry is the newest");
         }
     }

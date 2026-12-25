@@ -120,7 +120,7 @@ pub fn is_allowed_path(rel: &str) -> bool {
 /// The folder beside a page: `a/b.md` gives `a/b.smart`. None for a path that
 /// is not a Markdown page.
 pub fn sidecar_dir(page_path: &str) -> Option<String> {
-    let stem = page_path.strip_suffix(".md")?;
+    let stem = crate::note_name::companion_stem(page_path)?;
     let name = stem.rsplit('/').next().unwrap_or(stem);
     if name.is_empty() {
         return None;

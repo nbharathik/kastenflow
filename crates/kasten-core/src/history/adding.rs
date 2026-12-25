@@ -128,4 +128,12 @@ impl History {
             })
             .collect()
     }
+
+    /// Whether the last try could not take `path` in.
+    pub(crate) fn is_left_out(&self, path: &str) -> bool {
+        self.left_out
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains_key(path)
+    }
 }

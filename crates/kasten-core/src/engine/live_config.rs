@@ -160,9 +160,7 @@ impl ConfigWatch {
         let how = blank(root).unwrap_or("could not be read");
         self.problem = Some(Problem {
             full: format!("{why}. {meanwhile}"),
-            short: format!(
-                "The vault's settings file, {CONFIG_PATH}, {how}. {meanwhile}"
-            ),
+            short: format!("The vault's settings file, {CONFIG_PATH}, {how}. {meanwhile}"),
         });
         // One that was only locked may read at the next look, though nothing
         // about it changes.
