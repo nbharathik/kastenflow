@@ -110,7 +110,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds a comment, signed by you, to a page, a section or some words in it, to point something out without changing the text, or answers one with reply_to. Locked pages are refused."
+        description = "Adds a comment, signed by you, to a page, a section or some words in it, to point something out without changing the text. Locked pages are refused."
     )]
     async fn add_comment(
         &self,

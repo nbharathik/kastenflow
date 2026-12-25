@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Makes sub-pages of a page's sections, or moves blocks read_page_blocks gave to a new page (title) or the end of another (into). A link stays in their place; links and comments go along. One change, one undo."
+        description = "Makes sub-pages of a page's sections, or moves blocks to a new page or the end of another. A link stays in their place; links and comments go along. One change, one undo."
     )]
     async fn split_page(
         &self,

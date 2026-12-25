@@ -2,7 +2,7 @@
 // in, go when the words do, and are never written into the page. An editor
 // that is given another page forgets the first one's comments.
 
-import { EditorState } from "@milkdown/kit/prose/state";
+import { EditorState, TextSelection } from "@milkdown/kit/prose/state";
 import { EditorView } from "@milkdown/kit/prose/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -91,6 +91,13 @@ describe("the lines under commented words", () => {
     expect(lined()).toEqual(["Then book the train."]);
     marks().look([]);
     expect(lined()).toEqual([]);
+  });
+
+  it("takes the block when only a line break is picked, as a double click past the end of a line does", () => {
+    editor.open(PAGE);
+    const end = findText(editor.doc, "early.") + "early.".length;
+    editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.doc, end, end + 2)));
+    expect(marks().pick(400)).toMatchObject({ quote: "Book the guesthouse early." });
   });
 
   it("are gone through in the page's order, round its end", () => {

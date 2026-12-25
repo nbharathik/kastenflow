@@ -26,12 +26,12 @@ pub struct SplitPageArgs {
     pub headings: Vec<String>,
     /// Or every section at this heading level, 1 to 6. With neither: the highest level the page has more than one of.
     pub level: Option<u8>,
-    /// Or move these blocks: neighbours, each `{"block": "b3", "hash": "…"}` as `read_page_blocks` gave it.
+    /// Or neighbouring blocks to move, each {block, hash} from read_page_blocks.
     #[serde(default)]
     pub blocks: Vec<Value>,
-    /// With blocks: the title of the new page they become.
+    /// For blocks: the title of their new page.
     pub title: Option<String>,
-    /// With blocks, instead of title: the page they go to the end of.
+    /// Or the page they go to the end of.
     pub into: Option<String>,
 }
 

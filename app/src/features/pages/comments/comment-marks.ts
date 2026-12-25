@@ -198,10 +198,15 @@ export function commentMarksOf(view: () => EditorView): CommentMarks {
     },
     pick(most) {
       const { state } = view();
-      const { from, to, empty, $head } = state.selection;
+      const { from, to, empty, $from, $head } = state.selection;
       const text = editorText(state.doc);
-      const range = empty ? offsetsOf(text, $head.start(), $head.end()) : offsetsOf(text, from, to);
-      const words = wordsOf(text.full, range.from, range.to, most);
+      const wordsIn = (start: number, end: number) => {
+        const range = offsetsOf(text, start, end);
+        return wordsOf(text.full, range.from, range.to, most);
+      };
+      // A double click past the end of a line picks the line break and no words: the block is meant, as with the caret alone.
+      const $block = empty ? $head : $from;
+      const words = (empty ? null : wordsIn(from, to)) ?? wordsIn($block.start(), $block.end());
       const at = words && positionsOf(text, words);
       if (!words || !at) return null;
       const tr = state.tr.setMeta(key, { spots: [...spots().filter((spot) => spot.id !== PICKED), { id: PICKED, ...at }], current: [PICKED] } satisfies Change);
