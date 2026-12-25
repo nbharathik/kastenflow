@@ -51,8 +51,11 @@ async function intoPage(client: VaultClient, left: Left): Promise<string | null>
     toast(`“${nameOf(left)}” changed since, so the words are in a copy of it`);
     return saved.copy;
   }
-  if (left.retitled !== undefined) await rename(path, left.retitled);
-  return path;
+  if (left.retitled === undefined) return path;
+  if (!(await rename(path, left.retitled))) throw new Error("its new title could not be saved");
+  // The file goes by its title, so it may have another name now.
+  const { id } = saved.note.meta;
+  return useWorkspace.getState().notes.find((note) => id !== null && note.id === id)?.path ?? path;
 }
 
 /** Puts the words where they belong; answers what to open. What has an editor of its own takes them up as it opens, and lets them go itself. */

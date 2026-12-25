@@ -47,7 +47,7 @@ export function Schedule() {
       const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
-  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage={false} timed />;
+  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage where="project" timed />;
 
   const upcomingNow = day.upcoming.slice(0, GROUP_LIMIT);
   const upcomingRest = day.upcoming.slice(GROUP_LIMIT);
@@ -61,7 +61,7 @@ export function Schedule() {
     <DashCard title="Today" icon="calendar" actions={<SeeAll label="Open calendar" run={calendar} />}>
       {failed && (
         <DashEmpty>
-          Couldn't reach {names} —{" "}
+          Couldn't reach {names}.{" "}
           <button type="button" className="kasten-dash-link" onClick={retry}>
             Try again
           </button>

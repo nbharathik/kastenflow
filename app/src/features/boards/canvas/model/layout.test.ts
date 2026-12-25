@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { BoardChange, BoardNode } from "../../../../lib/vault/types";
 import { applyChanges, type BoardDoc } from "./apply";
-import { TITLE_HEIGHT, shownRect } from "./geometry";
+import { TITLE_HEIGHT, overlaps, shownRect, type Rect } from "./geometry";
 import { UNTAGGED, align, clusterByTag, distribute, tidy } from "./layout";
-import { dropGrid, freeSpot } from "./placement";
+import { dropGrid, freeSpot, obstacles } from "./placement";
 import { carried, contents, hiddenIds } from "./sections";
 
 const card = (id: string, x: number, y: number, extra: Partial<BoardNode> = {}): BoardNode => ({ id, kind: "file", file: `library/${id}.md`, x, y, width: 320, height: 180, ...extra });
@@ -102,9 +102,26 @@ describe("placing new things", () => {
     expect(new Set(dropGrid({ x: 0, y: 0 }, 9).map((p) => p.x)).size).toBe(3);
   });
 
-  it("steps aside from a node already at the spot", () => {
-    const nodes = [sticky("a", 100, 100), sticky("b", 124, 124)];
-    expect(freeSpot(nodes, { x: 100, y: 100 })).toEqual({ x: 148, y: 148 });
-    expect(freeSpot(nodes, { x: 0, y: 0 })).toEqual({ x: 0, y: 0 });
+  it("finds the nearest place that covers nothing, off screen last", () => {
+    const box = { x: 100, y: 100, width: 320, height: 180 };
+    expect(freeSpot([], box)).toEqual({ x: 100, y: 100 });
+    const there: Rect[] = [];
+    // Ten in a row, each from the same point: none lies on another.
+    for (let i = 0; i < 10; i++) {
+      const at = freeSpot(there, box);
+      const placed = { ...box, ...at };
+      expect(there.some((r) => overlaps(r, placed))).toBe(false);
+      there.push(placed);
+    }
+    // Above is nearer, but only the right has room in view.
+    const view = { x: 90, y: 90, width: 800, height: 200 };
+    expect(freeSpot([box], box, view)).toEqual({ x: 460, y: 100 });
+    expect(freeSpot([box], box, { ...view, width: 340 }).x).toBe(100);
+  });
+
+  it("counts a folded section whole and an open one as ground", () => {
+    const section = { id: "s", kind: "group", x: 0, y: 0, width: 600, height: 400 } as const;
+    expect(obstacles([section])).toEqual([]);
+    expect(obstacles([{ ...section, collapsed: true }])).toEqual([{ x: 0, y: 0, width: 600, height: 400 }]);
   });
 });

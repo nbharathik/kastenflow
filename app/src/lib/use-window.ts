@@ -22,9 +22,9 @@ export interface Windowed<E extends HTMLElement = HTMLUListElement> {
   after: number;
 }
 
-/** What scrolls the list: the pane's scroller or a view's own box marked `data-scroll-rows`, or else the nearest box that scrolls. */
+/** What scrolls the list: the pane's scroller or a view's own box marked `data-scroll-rows` or `data-scroll-list`, or else the nearest box that scrolls. */
 function scrollerOf(el: HTMLElement | null): HTMLElement | null {
-  const root = el?.closest<HTMLElement>("[data-scroll-root], [data-scroll-rows]");
+  const root = el?.closest<HTMLElement>("[data-scroll-root], [data-scroll-rows], [data-scroll-list]");
   if (root) return root;
   for (let box = el?.parentElement ?? null; box; box = box.parentElement) if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
   return null;

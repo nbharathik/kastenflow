@@ -67,6 +67,18 @@ const LIST_LETTERS: KeyLine[] = [
   ["/", "Filter"],
   ["S D M T", "Set the status, the date, the place or a tag"],
 ];
+/** What becomes of an item of the Inbox, one key each (features/inbox). */
+const INBOX: KeyLine[] = [
+  ["1 2 3", "File it in one of the places suggested"],
+  ["M", "Somewhere else"],
+  ["A", "Make it a task"],
+  ["T", "Add a tag"],
+  ["B", "Put it on a whiteboard"],
+  ["P", "Keep it as a page"],
+  ["Y", "Write it into today's journal"],
+  ["D", "Have it come back on a day"],
+  ["U", "Undo"],
+];
 
 /** What the list of projects has besides. */
 const PROJECT_KEYS: KeyLine[] = [
@@ -140,13 +152,19 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, fo
   const sections: Record<Spot, SheetSection[]> = {
     anywhere: commands,
     text: EDITOR_SHORTCUTS.filter((s) => s.title !== "Chat").map(table),
-    list: [{ title: "Move and pick", rows: lines(LISTS) }, ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }] : []), ...(letters && place.view === "projects" ? [{ title: "Projects", rows: lines(PROJECT_KEYS) }] : [])],
+    list: [
+      { title: "Move and pick", rows: lines(LISTS) },
+      ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }, { title: "In the Inbox", rows: lines(INBOX) }] : []),
+      ...(letters && place.view === "projects" ? [{ title: "Projects", rows: lines(PROJECT_KEYS) }] : []),
+    ],
     board: BOARD_KEYS.map(table),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
     calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],
     triage: [{ title: "The card in front", rows: TRIAGE_KEYS.map(([keys, what]) => ({ keys: keys.replaceAll(" ", ", "), does: what.charAt(0).toUpperCase() + what.slice(1) })) }],
   };
+  // The Inbox's own keys come first there.
+  if (place.view === "inbox") sections.list.reverse();
   const front = here ?? spotOf(place, focus);
   const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar", "triage"];
   return order

@@ -1,5 +1,7 @@
-import { type DragEvent, type KeyboardEvent, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useCalmOrder } from "../../lib/calm-order";
+import { useKeptList } from "../../lib/kept-list";
 import type { DeckInfo } from "../../lib/vault/types";
 import { PointMenu } from "../../shell/PointMenu";
 import { EmptyState, ErrorState } from "../../ui/States";
@@ -8,7 +10,6 @@ import { ViewFrame } from "../../ui/ViewFrame";
 import { Loading } from "../../ui/Wait";
 import { dragNotes } from "../workspace/drag";
 import { usePaneId } from "../workspace/pane-context";
-import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { projects as projectsOf } from "../workspace/tree";
@@ -16,34 +17,39 @@ import { duplicateDecks, moveDecks, openBeside, tell, trashDecks } from "./deck-
 import { renameDeck } from "./deck-actions";
 import { deckMenu, type DeckDeeds } from "./deck-menu";
 import { findDeckNotes, openDeckNotes } from "./deck-notes";
-import { type DeckSort, filterDecks, sortDecks, writeSort } from "./deck-sort";
+import { type DeckSort, sortDecks, writeSort } from "./deck-sort";
 import { DeckGrid } from "./DeckGrid";
 import { DeckPickBar } from "./DeckPickBar";
 import { DeckTools } from "./DeckTools";
-import { type DeckView, inProject, projectKeys, readHomeSort, readView, writeView } from "./home-prefs";
+import { type DeckView, readHomeSort, readView, writeView } from "./home-prefs";
+import { KEPT_DECKS } from "./kept-decks";
 import { NewDeck } from "./NewDeck";
 import { NewDeckButton } from "./NewDeckButton";
 import { continueDeck, deckTabs } from "./return-to-slides";
 import { shelfOf } from "./shelf";
 import { useDecks } from "./store";
+import { useDeckFind } from "./use-deck-find";
 import { useWidth } from "./use-width";
 import "./home.css";
 
 const failed = (error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed");
 
+const pathOf = (deck: DeckInfo) => deck.path;
+
 const start = () => useDecks.setState({ creating: true, draftProject: null });
 
 /** The Slides view: every deck once, the one edited last first, as cards or rows, found by words and by project, and the ways to start one. */
 export function SlidesHome() {
-  const list = useDecks((s) => s.list);
-  const loaded = useDecks((s) => s.loaded);
+  const client = useWorkspace((s) => s.client);
+  const read = useDecks((s) => (s.loaded && (s.of === undefined || s.of === client) ? s.list : null));
+  // The page is there in its first frame, as it was last time.
+  const live = useMemo(() => read && sortDecks(read, "recent"), [read]);
+  const { items: list, total, state: known } = useKeptList(live, { ...KEPT_DECKS, vault: client?.label ?? null });
   const problem = useDecks((s) => s.failed);
   const creating = useDecks((s) => s.creating);
   const draftProject = useDecks((s) => s.draftProject);
   const notes = useWorkspace((s) => s.notes);
   const layout = useWorkspace((s) => s.layout);
-  const [query, setQuery] = usePlaceState("query", "");
-  const [project, setProject] = usePlaceState<string | null>("project", null);
   const [sort, setSort] = useState<DeckSort>(readHomeSort);
   const [view, setView] = useState<DeckView>(readView);
   const [fromPage, setFromPage] = useState(false);
@@ -60,12 +66,10 @@ export function SlidesHome() {
 
   const allProjects = useMemo(() => projectsOf(notes).flatMap((note) => (note.project ? [{ key: note.project, title: note.title }] : [])), [notes]);
   const titles = useMemo(() => new Map(allProjects.map(({ key, title }) => [key, title])), [allProjects]);
-  const filled = useMemo(() => projectKeys(list).map((key) => ({ key, title: titles.get(key) ?? key })).sort((a, b) => a.title.localeCompare(b.title)), [list, titles]);
-  // A project chosen earlier that no deck is in any more is no filter.
-  const chosen = project && !filled.some((choice) => choice.key === project) ? null : project;
-  // The letters typed show at once; the decks follow, however many there are.
-  const words = useDeferredValue(query);
-  const shown = useMemo(() => sortDecks(filterDecks(inProject(list, chosen), notes, words), sort), [list, notes, chosen, words, sort]);
+  const find = useDeckFind({ list, notes, titles });
+  const sorted = useMemo(() => sortDecks(find.found, sort), [find.found, sort]);
+  // The decks never move while somebody aims at one: a new order waits until the pointer and the keyboard have left them.
+  const { rows: shown, section } = useCalmOrder(sorted, pathOf, `${find.asked} ${sort}`);
   const byPath = useMemo(() => new Map(shown.map((deck) => [deck.path, deck])), [shown]);
   const rows = useMemo(() => shown.map((deck) => deck.path), [shown]);
   const open = useMemo(() => new Set(deckTabs(layout).map((tab) => tab.path)), [layout]);
@@ -133,12 +137,12 @@ export function SlidesHome() {
   const asked = menu ? byPath.get(menu.path) : undefined;
   return (
     <div className="flex min-h-full flex-col" onKeyDown={onKeyDown}>
-      <ViewFrame title="Slides" count={list.length || undefined} aside={newDeck} className="pb-6">
+      <ViewFrame title="Slides" count={total || undefined} aside={newDeck} className="pb-6">
         <div ref={box}>
-          {problem !== null && !loaded ? (
+          {problem !== null && known === "none" ? (
             <ErrorState title="The decks could not be read" message={problem} onRetry={() => void useDecks.getState().load()} />
           ) : (
-            <Loading when={!loaded && list.length === 0} label="Reading the decks" shape="cards">
+            <Loading when={known === "none"} label="Reading the decks" shape="cards">
               {list.length === 0 ? (
                 <EmptyState icon="present" title="No decks yet" action={{ label: "New deck", run: start, keys: "C" }} />
               ) : (
@@ -146,8 +150,7 @@ export function SlidesHome() {
                   <DeckTools
                     row={tools}
                     keys={keys}
-                    query={query}
-                    onQuery={setQuery}
+                    find={find}
                     sort={sort}
                     onSort={(next) => {
                       setSort(next);
@@ -158,14 +161,13 @@ export function SlidesHome() {
                       setView(next);
                       writeView(next);
                     }}
-                    projects={filled}
-                    project={chosen}
-                    onProject={setProject}
                   />
                   {shown.length === 0 ? (
-                    <EmptyState title={words.trim() ? `No deck is called “${words.trim()}”` : "No deck is in this project"} />
+                    <EmptyState title={find.words.trim() ? `No deck is called “${find.words.trim()}”` : "No deck is like that"} action={{ label: "Show all", run: find.showAll }} />
                   ) : (
-                    <DeckGrid decks={shown} keys={keys} view={view} shelf={shelf} projects={titles} open={open} naming={naming} onNamed={onNamed} onMenu={onMenu} onDrag={onDrag} />
+                    <div ref={section}>
+                      <DeckGrid decks={shown} keys={keys} view={view} shelf={shelf} projects={titles} open={open} naming={naming} onNamed={onNamed} onMenu={onMenu} onDrag={onDrag} />
+                    </div>
                   )}
                 </>
               )}

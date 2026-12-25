@@ -88,6 +88,15 @@ fn a_file_is_read_whole_with_the_settings_nobody_knows() {
 }
 
 #[test]
+fn where_a_table_was_read_does_not_change_what_a_still_is_drawn_from() {
+    let read = animation::read(&file("from-page.animation.svg")).unwrap();
+    assert!(read.is_drawn());
+    assert_eq!(read.inputs()[0].from.as_ref().unwrap()["kind"], "table");
+    // A kind of source nobody knows is kept, and its input still counts.
+    assert_eq!(read.inputs().len(), 3);
+}
+
+#[test]
 fn a_change_rewrites_its_own_part_and_no_other_byte() {
     for case in cases("edits") {
         let edited = animation::edit(&file(text(&case, "file")), &change(&case)).unwrap();

@@ -52,7 +52,7 @@ export function ExportFrames({ deck, slide, step }: { deck: Deck; slide: Slide; 
                   allowFullScreen
                   data-ks-live={framed.url}
                   data-ks-needs-address={NEEDS_ADDRESS.has(framed.link.provider) ? "" : undefined}
-                  style={{ opacity: 0, border: 0, width: "100%", height: "100%", display: "block" }}
+                  style={{ opacity: 0, background: "#fff", border: 0, width: "100%", height: "100%", display: "block" }}
                 />
               </div>
             </div>

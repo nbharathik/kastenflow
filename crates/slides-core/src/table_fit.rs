@@ -87,11 +87,24 @@ pub fn rows(theme: &Theme, table: &TableEl, w: f64, h: f64) -> Vec<f64> {
         return shares;
     };
     let need = needs(theme, &matrix, table.header_row, &columns(table, w));
-    share_out(&shares, &need)
+    share_out(&shares, &need, line(theme))
+}
+
+/// The heights the rows are drawn at when the words need more than a box `h` tall has; none when they fit.
+pub fn past_the_box(theme: &Theme, table: &TableEl, w: f64, h: f64) -> Option<Vec<f64>> {
+    let rows = rows(theme, table, w, h);
+    (rows.iter().sum::<f64>() > h + TOLERANCE).then_some(rows)
+}
+
+/// The height of a cell with one line of words.
+fn line(theme: &Theme) -> f64 {
+    text_size(theme, theme.cell_style(), &Text::plain("0"), f64::MAX).height / ESTIMATE_SLACK
 }
 
 /// Gives the rows that need more than their share what they need, taken from the rows that can spare it.
-fn share_out(shares: &[f64], need: &[f64]) -> Vec<f64> {
+/// A row without words keeps the height of a `line`, or what it has when that is less, so it is still
+/// there to be written in.
+fn share_out(shares: &[f64], need: &[f64], line: f64) -> Vec<f64> {
     let short: f64 = shares
         .iter()
         .zip(need)
@@ -103,7 +116,7 @@ fn share_out(shares: &[f64], need: &[f64]) -> Vec<f64> {
     let spare: Vec<f64> = shares
         .iter()
         .zip(need)
-        .map(|(have, need)| (have - need).max(0.0))
+        .map(|(have, need)| (have - need.max(line)).max(0.0))
         .collect();
     let taken = (short / spare.iter().sum::<f64>().max(1e-6)).min(1.0);
     shares
@@ -175,6 +188,37 @@ pub fn suit_columns(theme: &Theme, elements: &mut [Element]) {
         if let Element::Table(table) = element
             && let Some(w) = table.base.w.filter(|w| *w > 0.0)
         {
+            table.columns = columns_for(theme, table, w);
+        }
+    }
+}
+
+/// The smallest type, in points, that a table is set in to fit its box.
+const LEAST_POINTS: f64 = 12.0;
+
+/// Sets the words of new tables smaller, a point at a time, until their rows fit the box they have, as a
+/// text box shrinks its words. A table that does not fit in the smallest type reaches past its box.
+pub fn shrink_words(theme: &Theme, elements: &mut [Element]) {
+    let Some(size) = theme.text_style(theme.cell_style()).map(|s| s.size) else {
+        return;
+    };
+    for element in elements {
+        let Element::Table(table) = element else {
+            continue;
+        };
+        let (Some(w), Some(h)) = (table.base.w, table.base.h) else {
+            continue;
+        };
+        let mut points = size;
+        while past_the_box(theme, table, w, h).is_some() && points - 1.0 >= LEAST_POINTS {
+            points -= 1.0;
+            let cells = table.rows.iter_mut().flat_map(|row| &mut row.cells);
+            for run in cells
+                .flat_map(|c| &mut c.text.paragraphs)
+                .flat_map(|p| &mut p.runs)
+            {
+                run.size = Some(points);
+            }
             table.columns = columns_for(theme, table, w);
         }
     }

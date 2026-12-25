@@ -241,7 +241,7 @@
   padding: 1px 4px;
   border: 0;
   border-radius: var(--radius-md);
-  outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  outline: var(--focus-ring);
   background: var(--board-card);
   color: var(--color-ink);
   font: inherit;

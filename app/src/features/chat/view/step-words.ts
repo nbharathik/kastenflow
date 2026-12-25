@@ -14,7 +14,7 @@ const VERBS: Record<string, Did> = Object.fromEntries(
   (
     [
       ["searched", "search find query list grep glob"],
-      ["read", "read get describe view preview open fetch digest status lint check help render"],
+      ["read", "read get describe view preview open fetch digest status lint check help render organise"],
       ["made", "create new make duplicate capture build from import"],
       ["moved", "move reorder parent"],
       ["removed", "trash delete"],
