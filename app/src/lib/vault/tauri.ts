@@ -2,8 +2,9 @@
 // kasten-core op (app/src-tauri/src/commands/notes.rs).
 
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
+import { hear } from "../hear";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
@@ -94,11 +95,11 @@ import type {
 /** The runtime's events (app/src-tauri/src/runtime.rs). */
 function watchVault(events: VaultEvents): () => void {
   const stops: Promise<UnlistenFn>[] = [
-    listen<string[]>("vault-changed", (e) => events.changed(e.payload)),
-    listen("vault-committed", () => events.committed()),
-    listen<string>("vault-error", (e) => events.error(e.payload)),
-    listen<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
-    listen("vault-rescanned", () => events.rescanned?.()),
+    hear<string[]>("vault-changed", (e) => events.changed(e.payload)),
+    hear("vault-committed", () => events.committed()),
+    hear<string>("vault-error", (e) => events.error(e.payload)),
+    hear<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
+    hear("vault-rescanned", () => events.rescanned?.()),
   ];
   return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
 }
@@ -245,7 +246,7 @@ export function tauriVault(label: string): VaultClient {
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
     cancelImport: () => invoke("cancel_import"),
     onImportProgress: (heard) => {
-      const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
+      const stop = hear<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
