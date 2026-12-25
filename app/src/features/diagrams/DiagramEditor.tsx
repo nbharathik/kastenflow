@@ -7,6 +7,7 @@ import { ErrorState } from "../../ui/States";
 import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../hidden-from-ai/store";
 import { hiddenItem } from "../hidden-from-ai/switch";
+import { Wait } from "../../ui/Wait";
 import { takeDiagramPlace, usePlaceRequests } from "../workspace/place-requests";
 import { useWorkspace } from "../workspace/store";
 import { DiagramImage } from "./DiagramImage";
@@ -196,7 +197,9 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
       <div className="kasten-diagram-stage">
         {unopened ? (
           <ErrorState title="This diagram cannot be opened" message={unopened} onRetry={startAgain} />
-        ) : !file ? null : installed ? (
+        ) : !file ? (
+          <Wait view label="Opening the diagram" onCancel={onClose} />
+        ) : installed ? (
           <DrawioFrame
             file={file}
             title={`${title}: diagram editor`}

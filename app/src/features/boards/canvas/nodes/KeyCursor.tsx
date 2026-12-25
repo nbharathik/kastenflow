@@ -8,6 +8,7 @@ import { useStore, ViewportPortal } from "@xyflow/react";
 import { useMemo } from "react";
 
 import { Kbd } from "../../../../ui/Kbd";
+import { usePrefs } from "../../../workspace/prefs";
 import { useBoard, useBoardState } from "../context";
 import { describeNode, nameOf } from "../model/describe";
 import { bottom, centre, right, type Rect } from "../model/geometry";
@@ -86,10 +87,11 @@ export function useCursorProps(id: string): { "aria-activedescendant"?: string; 
 export function CursorName({ id }: { id: string }) {
   const at = useBoardState((s) => (s.moving ? null : pointed(s)));
   const doc = useBoardState((s) => s.doc);
+  const letters = usePrefs((s) => s.singleKeys);
   const node = at ? doc.nodes.find((n) => n.id === at) : undefined;
   return (
     <div className="sr-only">
-      <p id={`${id}-help`}>Tab and the arrows choose a thing, Enter writes in it, the question mark shows all keys.</p>
+      <p id={`${id}-help`}>Tab and the arrows choose a thing, Enter writes in it, Alt F10 goes to its bar{letters ? ", the question mark shows all keys" : ""}.</p>
       {node && <div key={node.id} id={`${id}-${node.id}`} role="img" aria-label={describeNode(node, doc.nodes, doc.edges)} />}
     </div>
   );

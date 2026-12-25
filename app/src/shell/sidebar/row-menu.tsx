@@ -5,6 +5,7 @@ import { startNewBoard } from "../../features/boards/store";
 import { hiddenItem } from "../../features/hidden-from-ai/switch";
 import { organiseItems } from "../../features/organise/menu";
 import { publishItem } from "../../features/publish/request";
+import { backItem } from "../../features/projects/back/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
@@ -85,6 +86,7 @@ function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): M
     ...organiseItems(note),
     talkItem(note),
     homeItem(note),
+    ...backItem(note.project),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
     saveSetupItem(note.project),
     { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) },
@@ -138,7 +140,37 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
 /** Whether a row has a menu at all: a "Show more" has none. */
 export const hasMenu = (row: SideRow): boolean => row.kind === "note" || row.kind === "file" || row.kind === "view" || row.kind === "folder";
 
+/** The commands that do the same to the page open, by the row's label. */
+const COMMANDS: Record<string, string> = {
+  "Add to Favourites": "favourite-page",
+  "Remove from Favourites": "favourite-page",
+  "Pin to the top": "pin-page",
+  "Unpin from the top": "pin-page",
+  "Publish to the web…": "publish",
+  "Published on the web…": "publish",
+  "Copy link": "copy-link",
+  "Move to…": "move",
+  Duplicate: "duplicate",
+  "Move to Trash": "trash-page",
+};
+
+/** Adds each command, whose key then shows. Only for the page open in front: that is what a key acts on. */
+function withCommands(entries: MenuEntry[]): MenuEntry[] {
+  const named = (item: MenuItem): MenuItem => (COMMANDS[item.label] && !item.hint ? { ...item, command: COMMANDS[item.label] } : item);
+  return entries.map((entry) => {
+    if (entry === "divider") return entry;
+    if ("foot" in entry) return { foot: entry.foot.map(named) };
+    return "onSelect" in entry ? named(entry) : entry;
+  });
+}
+
 export function rowMenu(row: SideRow, around: MenuAround): MenuEntry[] {
+  const entries = entriesOf(row, around);
+  const { place } = useWorkspace.getState();
+  return row.kind === "note" && place.view === "page" && place.path === row.path ? withCommands(entries) : entries;
+}
+
+function entriesOf(row: SideRow, around: MenuAround): MenuEntry[] {
   const { path, note } = row;
   if (row.kind === "note" && note) return noteItems(note, row, around);
   if (row.kind === "file" && path) {

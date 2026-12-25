@@ -15,9 +15,9 @@ pub(crate) fn window(text: &str, max: usize) -> &str {
 }
 
 /// A Markdown line as a reader sees it: no block marks, link brackets,
-/// emphasis marks or HTML tags.
+/// emphasis marks or HTML tags, and not the name it ends in (`^name`).
 pub fn readable(line: &str) -> String {
-    inline_text(strip_block_marks(line))
+    inline_text(crate::pages::without_name(strip_block_marks(line)))
 }
 
 /// The line without its quote, callout, heading, list and task marks.

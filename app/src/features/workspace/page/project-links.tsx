@@ -31,8 +31,8 @@ const USUAL: readonly (Omit<ProjectViewLink, "value"> & { name: string })[] = [
 /** The tab of the project that shows the view called `name`. */
 export function tabOfView(name: string): string {
   const wanted = name.trim().toLowerCase();
-  if (wanted === "tasks" || FIXED_TABS.some((tab) => tab === wanted)) return wanted;
-  return wanted === "pages" ? "all" : `table:${name.trim()}`;
+  if (wanted === "pages") return "all";
+  return wanted === "tasks" || FIXED_TABS.some((tab) => tab === wanted) ? wanted : `table:${name.trim()}`;
 }
 
 /** `page` is where the page the editor shows is now. */

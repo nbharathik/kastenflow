@@ -3,6 +3,7 @@
 // mentions, settings and a simple check. Inside the app the core does all
 // of this with git and SQLite.
 
+import { nameLine } from "./name-line";
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
 import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
@@ -48,6 +49,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultGraph,
+  ProjectBack,
   VaultRestore,
   VaultStatus,
   WideReplace,
@@ -175,6 +177,14 @@ export class MemoryVault extends MemoryHidden implements VaultClient {
 
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
+  }
+
+  async projectBack(_project: string, _until: number): Promise<ProjectBack> {
+    throw new Error("Taking a project back to a day needs the desktop app; restore one page from its History tab");
+  }
+
+  async restoreProjectTo(_project: string, _until: number): Promise<VaultRestore> {
+    throw new Error("Taking a project back to a day needs the desktop app");
   }
 
   /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
@@ -525,6 +535,14 @@ export class MemoryVault extends MemoryHidden implements VaultClient {
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, prefix + replaceSection(body, heading, markdown));
+  }
+
+  async nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }> {
+    const current = this.get(path);
+    if (current.hash !== base) throw new Error("This page changed since you read it, so nothing was changed");
+    const { prefix, body } = splitFrontmatter(current.text);
+    const named = nameLine(body, line);
+    return { name: named.name, note: named.body === body ? current : await this.put(path, prefix + named.body) };
   }
 
   async append(path: string, markdown: string, heading?: string | null): Promise<NoteFile> {

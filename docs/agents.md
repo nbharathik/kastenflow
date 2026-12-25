@@ -291,7 +291,7 @@ Besides notes, whiteboards and decks, agents can arrange and look after more:
   page edit like any other: locked pages stay as they are and one undo takes it back.
 - **Tidying up:** find notes that say the same, merge notes (the links to them move
   along), split a long page into sub-pages, and see a whole project at a glance.
-- **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
+- **Housekeeping:** duplicate and restore notes, add, answer and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.
 - **LaTeX:** write a whole paper: start a document, write and add to its files, add

@@ -73,7 +73,8 @@
   opacity: 0.6;
 }
 .kasten-next-cap {
-  display: block;
+  display: flex;
+  gap: 12px;
   padding: 2px 4px 0;
   color: var(--color-accent);
   font-size: var(--text-12);
@@ -154,29 +155,4 @@
 }
 .kasten-card-place {
   min-height: 56px;
-}
-
-/* A narrow pane: Today and the agents come above the list, not below it. */
-@container kasten-home (max-width: 660px) {
-  .kasten-home .kasten-home-body {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 20px;
-  }
-  .kasten-home .kasten-home-main,
-  .kasten-home .kasten-home-side {
-    display: contents;
-  }
-  .kasten-home-cell[data-section="figures"] {
-    order: -4;
-  }
-  .kasten-home-cell[data-section="favourites"],
-  .kasten-home-cell[data-section="projects"] {
-    order: -3;
-  }
-  .kasten-home-cell[data-section="schedule"],
-  .kasten-home-cell[data-section="agents"] {
-    order: -2;
-  }
 }

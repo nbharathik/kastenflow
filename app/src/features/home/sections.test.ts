@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { HOME_DEFAULT, HOME_SECTIONS, homeSections, homeZones, inZone, savedHome } from "./sections";
@@ -10,6 +12,10 @@ describe("Home's sections", () => {
       expect(def.hint.length).toBeGreaterThan(0);
       expect(["main", "side"]).toContain(def.zone);
     }
+  });
+
+  it("stand in their own order at every width: no style sheet moves them", () => {
+    for (const sheet of ["home.css", "cards.css"]) expect(readFileSync(`src/features/home/${sheet}`, "utf8")).not.toMatch(/^\s*order:/m);
   });
 
   it("show what needs you, today, what you were on, the projects and a page from earlier until the person changes it", () => {

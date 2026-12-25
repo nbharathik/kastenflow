@@ -54,6 +54,8 @@ export interface BoardState {
   linking: string | null;
   /** The thing the keys are on (by-keys.ts), and whether they chose last: it then has the focus ring. */
   cursor: string | null;
+  /** After a delete by the keys: the thing before it, from which Tab goes on. */
+  resume: string | null;
   byKeys: boolean;
   /** A connection being made with the keys: where it starts, and the end chosen so far. */
   link: { from: string; to: string | null } | null;
@@ -101,6 +103,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     hovered: null,
     linking: null,
     cursor: null,
+    resume: null,
     byKeys: false,
     link: null,
     joining: null,

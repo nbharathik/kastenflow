@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::Kasten;
+use super::{Kasten, plain_copy};
 use crate::error::{Error, Result};
 use crate::history::{BackupState, read_bundle_header, verify_bundle};
 use crate::slug::slugify;
@@ -38,6 +38,8 @@ pub struct BackupFileRecord {
     pub last_error: Option<String>,
     /// When a file was last tried, written or not.
     pub last_attempt: Option<u64>,
+    /// The commit the newest ZIP of the plain files holds.
+    pub plain_head: Option<String>,
 }
 
 /// What writing a backup file did.
@@ -138,6 +140,26 @@ fn own_files(dir: &Path, prefix: &str, ending: &str) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// What the names of this computer's files for a vault begin with.
+fn own_prefix(vault: &str, host: &str) -> String {
+    format!(
+        "kasten-{}-{}-",
+        part(vault, "vault"),
+        part(host, "computer")
+    )
+}
+
+/// A name for a new file of this moment that no file has.
+fn free_name(dir: &Path, prefix: &str, ending: &str, now: Instant) -> PathBuf {
+    let mut target = dir.join(format!("{prefix}{}{ending}", now.compact()));
+    let mut n = 2;
+    while target.exists() {
+        target = dir.join(format!("{prefix}{}-{n}{ending}", now.compact()));
+        n += 1;
+    }
+    target
+}
+
 /// The time in a file's name, as `Instant::compact` wrote it.
 fn stamp_of<'a>(path: &'a Path, prefix: &str) -> Option<&'a str> {
     let name = path.file_name()?.to_str()?;
@@ -193,6 +215,7 @@ impl Kasten {
         let _turn = self.backup_turn.lock().unwrap_or_else(|p| p.into_inner());
         let written = self.write_backup_file_now(folder, host, now);
         let mut record = self.backup_file_record();
+        let failures = record.failures;
         record.last_attempt = Some(now.millis);
         match &written {
             Ok(file) => {
@@ -203,6 +226,18 @@ impl Kasten {
                 record.path = Some(file.path.clone());
                 record.failures = 0;
                 record.last_error = None;
+                if self.config().plain_zip() {
+                    // The backup file stands either way: a ZIP that failed is
+                    // told, and tried again.
+                    match self.write_plain_copy(Path::new(&file.path), &file.head, host, now) {
+                        Ok(()) => record.plain_head = Some(file.head.clone()),
+                        Err(err) => {
+                            record.failures = failures + 1;
+                            record.last_error =
+                                Some(format!("The ZIP beside the backup file: {err}"));
+                        }
+                    }
+                }
             }
             Err(err) => {
                 record.failures += 1;
@@ -211,6 +246,32 @@ impl Kasten {
         }
         self.save_backup_file_record(&record);
         written
+    }
+
+    /// The ZIP of the plain files beside the backup file `bundle`, unless the
+    /// newest holds `head` already; older ones than the newest few go.
+    fn write_plain_copy(&self, bundle: &Path, head: &str, host: &str, now: Instant) -> Result<()> {
+        let dir = bundle.parent().unwrap_or(Path::new(""));
+        let name = self.config().name;
+        let prefix = own_prefix(&name, host);
+        let held = self.backup_file_record().plain_head;
+        if held.as_deref() == Some(head) && !own_files(dir, &prefix, ".zip")?.is_empty() {
+            return Ok(());
+        }
+        let target = free_name(dir, &prefix, ".zip", now);
+        plain_copy::write(
+            self.history_or_err()?,
+            head,
+            &folder_safe(&name),
+            &target,
+            now,
+        )?;
+        let all = own_files(dir, &prefix, ".zip")?;
+        for old in &all[..all.len().saturating_sub(plain_copy::KEEP)] {
+            // A sync tool may still be reading it: then it goes next time.
+            let _ = crate::in_use::remove_file(old);
+        }
+        Ok(())
     }
 
     fn write_backup_file_now(&self, folder: &Path, host: &str, now: Instant) -> Result<BackupFile> {
@@ -223,11 +284,7 @@ impl Kasten {
         let name = self.config().name;
         let dir = folder.join(format!("Kasten backup - {}", folder_safe(&name)));
         fs::create_dir_all(&dir)?;
-        let prefix = format!(
-            "kasten-{}-{}-",
-            part(&name, "vault"),
-            part(host, "computer")
-        );
+        let prefix = own_prefix(&name, host);
         self.clear_partials(&dir, &prefix, now);
 
         let existing = own_files(&dir, &prefix, ".bundle")?;
@@ -244,12 +301,7 @@ impl Kasten {
             });
         }
 
-        let mut target = dir.join(format!("{prefix}{}.bundle", now.compact()));
-        let mut n = 2;
-        while target.exists() {
-            target = dir.join(format!("{prefix}{}-{n}.bundle", now.compact()));
-            n += 1;
-        }
+        let target = free_name(&dir, &prefix, ".bundle", now);
         let partial = PathBuf::from(format!("{}.partial", target.display()));
         let made = (|| {
             let file = File::create(&partial)?;
@@ -306,7 +358,10 @@ impl Kasten {
             millis: now.millis.saturating_sub(STALE_PARTIAL),
         }
         .compact();
-        for partial in own_files(dir, prefix, ".bundle.partial").unwrap_or_default() {
+        let left = [".bundle.partial", ".zip.partial"]
+            .into_iter()
+            .flat_map(|ending| own_files(dir, prefix, ending).unwrap_or_default());
+        for partial in left {
             if stamp_of(&partial, prefix).is_some_and(|stamp| stamp < before.as_str()) {
                 let _ = fs::remove_file(&partial);
             }
@@ -333,6 +388,8 @@ impl Kasten {
         }
         match record.last_written {
             None => true,
+            // A ZIP that was wished for since, or did not come about.
+            Some(_) if self.config().plain_zip() && record.plain_head != record.head => true,
             Some(_) if record.head.as_deref() == Some(head.as_str()) => false,
             Some(written) => now >= written + DAY,
         }

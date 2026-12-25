@@ -2,8 +2,9 @@
 //! old versions. It begins when the vault has not changed and no window has
 //! asked for anything for a while, goes in short steps with longer pauses (a
 //! fifth of one processor core at most), and stops at the next change or
-//! command. With nothing left to do the thread sleeps until the vault changes.
+//! command. Once a month the backup is tried, when all else is done. With nothing left to do the thread sleeps until the vault changes.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -111,14 +112,34 @@ fn work(
     }
 }
 
-/// Starts the thread; it lives as long as the app.
-pub fn start(kasten: Arc<Kasten>) {
+/// The monthly trial of the backup, when it is due: never on battery, nor over
+/// a line that is paid by what goes over it. A fault is not told: it is tried
+/// again the next day, and the state of the backup says when it is out of reach.
+fn try_backup(kasten: &Kasten, work: &Path) {
+    let now = kasten_core::Instant::now();
+    if !kasten.backup_trial_due(now.millis)
+        || !crate::line::now().allows(kasten.backup_trial_bytes())
+    {
+        return;
+    }
+    let tried = crash::caught(|| kasten.try_backup(work, now).map_err(|err| err.to_string()));
+    if let Err(problem) = tried {
+        eprintln!("The backup could not be tried this time: {problem}");
+    }
+}
+
+/// Starts the thread; it lives as long as the app. `cache`: where the backup is
+/// restored to for a moment when it is tried.
+pub fn start(kasten: Arc<Kasten>, cache: Option<PathBuf>) {
     let started = std::thread::Builder::new()
         .name("kasten-rest".into())
         .spawn(move || {
             loop {
                 let mark = until_calm(&kasten, CALM, since_command);
                 if work(&kasten, mark, step, || since_command() < CALM) {
+                    if let Some(cache) = &cache {
+                        try_backup(&kasten, cache);
+                    }
                     kasten.wait_for_work(mark, LOOK_AGAIN);
                 }
             }

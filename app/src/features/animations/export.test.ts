@@ -48,6 +48,24 @@ beforeEach(async () => {
 });
 afterEach(() => vi.clearAllMocks());
 
+describe("one without a picture", () => {
+  it("is its title in a plain frame, never words for the person at home, and never an error", async () => {
+    const undrawn = (await vault.createAnimation({ settings, code: CODE, still: '<text x="9">Not drawn yet</text>' })).path;
+    vault.animationKnown = async () => false;
+    for (const [at, title] of [[undrawn, "Sales &amp; "], ["assets/long-gone.animation.svg", "Long gone"]] as const) {
+      const svg = await stillFile(vault, at);
+      expect(svg).toContain(title);
+      expect(svg).not.toContain("Not drawn yet");
+      const html = (await animationHtml(vault, at, { alive: true })).replace(/(?:%[0-9A-F]{2})+/g, decodeURIComponent);
+      expect(html).toContain(title);
+      expect(html).not.toContain("Not drawn yet");
+      await stillPng(vault, at);
+      expect(runs.pngOf.mock.lastCall![0]).toContain(title);
+    }
+    expect(runs.stillOf).not.toHaveBeenCalled();
+  });
+});
+
 describe("the still that goes out", () => {
   it("has the picture and its words, drawn as the program is now, and nothing of the program", async () => {
     const svg = await stillFile(vault, path);

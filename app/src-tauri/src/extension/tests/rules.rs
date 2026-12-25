@@ -225,7 +225,7 @@ fn a_route_that_is_not_there_or_takes_another_method_is_refused() {
         ("GET", "/v1/targets/extra", 404),
         ("GET", "/v1/capture", 405),
         ("GET", "/v1/pair", 405),
-        ("POST", "/v1/targets", 405),
+        ("PUT", "/v1/targets", 405),
         ("PUT", "/v1/capture", 405),
         ("DELETE", "/v1/capture", 405),
         ("PATCH", "/v1/capture", 405),

@@ -7,6 +7,7 @@ import type { MarkType, Node, NodeType, Schema } from "@milkdown/kit/prose/model
 import { ParserState } from "@milkdown/kit/transformer";
 
 import type { BlockRange, MarkdownCodec } from "../markdown/lossless";
+import { holdsOnlyName } from "./blocks/block-name";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { isList } from "./clipboard/fit";
@@ -16,6 +17,7 @@ import { knownText, withKnownTexts } from "./columns/known-text";
 import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
+import { withoutDeep } from "./too-deep";
 
 /** Top-level nodes of a document, in order. */
 export function topLevel(doc: Node): Node[] {
@@ -25,9 +27,9 @@ export function topLevel(doc: Node): Node[] {
 }
 
 /** An empty line: the page shows it and the file does not have it. */
-export const isBlankNode = (n: Node): boolean => n.type.name === "paragraph" && n.childCount === 0;
+export const isBlankNode = (n: Node): boolean => n.type.name === "paragraph" && (n.childCount === 0 || holdsOnlyName(n));
 /** Blocks that an empty line ends. Quotes with a list in them, code and HTML can go on after it, and a list with another list. */
-const ENDED = new Set(["paragraph", "heading", "table"]);
+const ENDED = new Set(["paragraph", "heading", "table", "block_name_line"]);
 /** In the measure of the document, about a character each. */
 const LONG_NODE = 4_000;
 
@@ -96,7 +98,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
 
   const write = (nodes: Node[]) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace).map(withoutBlankLines)));
 
-  const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
+  const treeOf = (markdown: string) => withoutDeep((remark.parse(markdown) as unknown as { children: MdNode[] }).children, markdown);
 
   return {
     blockRanges: (markdown) => rangesOf(treeOf(markdown), markdown),

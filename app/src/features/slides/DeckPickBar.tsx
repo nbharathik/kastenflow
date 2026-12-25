@@ -13,13 +13,10 @@ import type { ExportFormat } from "./deck-export";
 import type { ProjectChoice } from "./deck-menu";
 
 const NONE = "";
-/** Room for each notice under the bar, so neither hides the other. */
-const TOAST_ROOM = 44;
 
 /** What can be done with the decks that are picked. `moving` is whether the list of projects is open: M opens it from the grid. */
 export function DeckPickBar({ keys, byPath, projects, moving, onMoving }: { keys: ListKeys; byPath: ReadonlyMap<string, DeckInfo>; projects: readonly ProjectChoice[]; moving: boolean; onMoving(on: boolean): void }) {
   const { size: count } = useListState(keys, (s) => s.picked);
-  const toasts = useWorkspace((s) => s.toasts.length);
   const favourites = usePrefs((s) => s.favourites);
   const bar = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLSpanElement>(null);
@@ -58,7 +55,7 @@ export function DeckPickBar({ keys, byPath, projects, moving, onMoving }: { keys
   const places = [...projects.map(({ key, title }) => ({ key, label: title })), { key: NONE, label: "No project" }];
   const off = busy !== null;
   return (
-    <PickBar label="Picked decks" bar={bar} count={count} says={busy ?? undefined} total={byPath.size} onPickAll={keys.pickAll} busy={off} lift={toasts * TOAST_ROOM} onClear={keys.clear}>
+    <PickBar label="Picked decks" bar={bar} count={count} says={busy ?? undefined} total={byPath.size} onPickAll={keys.pickAll} busy={off} onClear={keys.clear}>
       {stop && <PickAction icon="close" label="Cancel" onPress={stop} />}
       <PickAction icon="split" label="Open beside" keys="Space" disabled={off} onPress={() => openBeside(paths)} />
       {projects.length > 0 && (

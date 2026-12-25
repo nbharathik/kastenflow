@@ -6,6 +6,7 @@ import { Suspense, lazy, useMemo } from "react";
 
 import { isPagePath } from "../../lib/vault/note-name";
 import type { ChangedFile, NoteMeta } from "../../lib/vault/types";
+import { Wait } from "../../ui/Wait";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { noteDiff } from "./change-words";
@@ -73,7 +74,7 @@ export function FileChange({ file, note, withSource, look = "lines", bare = fals
       ) : picture ? (
         <PictureChange withSource={withSource} />
       ) : deck ? (
-        <Suspense fallback={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>}>
+        <Suspense fallback={<Wait label="Reading the slides" />}>
           <DeckVersions before={file.before} after={file.after} gone="The deck that was removed" bare />
         </Suspense>
       ) : textChanged && look === "page" && isPagePath(file.path) ? (

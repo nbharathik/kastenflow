@@ -6,9 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { onMenuClick, sendNow } from "../../../../../browser-extension/src/background";
 import { FULL, MOST_CLIPS, type Clip, type Result } from "../../../../../browser-extension/src/waiting";
-import { TAB, browser, kasten, kept, memory, type Answer, type Call, type Memory } from "./kit";
+import { TAB, TOKEN, browser, kasten, kept, memory, type Answer, type Call, type Memory } from "./kit";
 
-const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
 const words = (text: string) => ({ menuItemId: "kasten-selection", pageUrl: TAB.url, selectionText: text });
 /** A page of its own for each clip. */
 const tab = (n: number | string) => ({ url: `https://example.com/${n}`, title: `Page ${n}` });
@@ -31,7 +30,7 @@ describe("clips made while Kasten is closed", () => {
     expect(clips(storage).map((clip) => clip.request.text)).toEqual(["One", "Two"]);
     expect(badges.at(-1)).toEqual(["2", "waits"]);
     // Nobody is there for the first, so the second is not tried as well.
-    expect(fake.calls).toHaveLength(2);
+    expect([fake.hellos.length, fake.calls.length]).toEqual([2, 0]);
     closed = false;
     fake.calls.length = 0;
     await onMenuClick(env, words("Three"), tab(3));

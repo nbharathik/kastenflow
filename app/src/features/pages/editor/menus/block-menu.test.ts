@@ -4,6 +4,8 @@ import { useTestEditor } from "../../../../test/editor";
 import type { MenuItem } from "../ui/popover";
 import { blockMenuSections } from "./block-menu";
 import { setLocationCopier, type HeadingSpot } from "./location-link";
+import { setBlockMover } from "../move-out/mover";
+import type { PickedBlocks } from "../links";
 
 const editor = useTestEditor();
 
@@ -72,5 +74,26 @@ describe("the block menu", () => {
   it("has no Turn into or Colour for a divider", () => {
     editor.open("---\n");
     expect(items(0).map((i) => i.key)).toEqual(["duplicate", "delete"]);
+  });
+
+  it("moves the blocks to a page of their own or to another, only where the page can and the lines are theirs", () => {
+    editor.open("# Big plan\n\nText\n\n> quoted\n");
+    const asked: [PickedBlocks, string][] = [];
+    setBlockMover(editor.view, editor.ctx, (blocks, to) => void asked.push([blocks, to]));
+    try {
+      const turn = item(0, "turn-into").submenu!().flatMap((s) => s.items);
+      expect(turn.at(-1)!.label).toBe("Page");
+      turn.at(-1)!.onPick!();
+      const range = { from: 0, to: editor.doc.child(0).nodeSize + editor.doc.child(1).nodeSize, count: 2 };
+      blockMenuSections(editor.view, 0, range).flatMap((s) => s.items).find((i) => i.key === "move-to-page")!.onPick!();
+      expect(asked.map(([blocks, to]) => [blocks.title, blocks.count, to])).toEqual([["Big plan", 1, "new"], ["Big plan", 2, "choose"]]);
+      expect(asked[1]![0].lines(editor.save())).toEqual({ lines: { from: 0, to: 2 } });
+      // A quote's own lines stay with it; the quote as a whole can go.
+      const quote = range.to;
+      expect(items(quote).map((i) => i.key)).toContain("move-to-page");
+      expect(items(quote + 1).map((i) => i.key)).not.toContain("move-to-page");
+    } finally {
+      setBlockMover(editor.view, editor.ctx, undefined);
+    }
   });
 });

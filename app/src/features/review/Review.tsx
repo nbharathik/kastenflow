@@ -16,7 +16,8 @@ import { ProposalCard } from "./ProposalCard";
 import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
 import { stopTrusting, TrustedMark, useStillTrusted, useTrustedSessions } from "./trust";
-import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
+import { ErrorLine } from "../../ui/States";
+import { BUTTON, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
@@ -110,9 +111,7 @@ export function Review() {
     >
       {error && (
         <div className="mt-4">
-          <Callout tone="bad" icon="alert" role="alert">
-            Could not read the review queue: {error}
-          </Callout>
+          <ErrorLine message={`Could not read the review queue: ${error}`} safe="Your notes are unchanged." onRetry={() => void useReview.getState().refresh()} />
         </div>
       )}
 

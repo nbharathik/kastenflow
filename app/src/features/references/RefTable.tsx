@@ -101,7 +101,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
               <button type="button" data-row={row.id} aria-current={selected === row.id ? "true" : undefined} onClick={() => onSelect(row.id)} className="w-full truncate text-left font-mono text-12 hover:underline" title={`${row.key} in ${row.file}`}>
                 {row.key}
               </button>
-              <span className="mt-0.5 flex flex-wrap gap-1 text-11 text-muted">
+              <span className="mt-0.5 flex flex-wrap gap-1 text-12 text-muted">
                 <span title={row.managed ? `In ${row.file}, which KastenFlow edits` : `In ${row.file}, which KastenFlow reads and does not change`}>{row.managed ? "Managed" : `External: ${row.file.slice(row.file.lastIndexOf("/") + 1)}`}</span>
                 {row.duplicate && <span className="text-warning">Repeated</span>}
                 {row.missing.length > 0 && <span title={`Missing: ${row.missing.join(", ")}`}>Incomplete</span>}

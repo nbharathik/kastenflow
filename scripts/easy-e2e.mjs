@@ -67,6 +67,8 @@ async function walk({ theme, size }) {
   const cdp = await context.newCDPSession(page);
   await page.goto(`${base}/?samples=dev`, { timeout: 120_000 });
   await page.waitForSelector(".ProseMirror", { timeout: 120_000 });
+  // Left at 0, 0 the pointer rests at the edge where a folded sidebar comes out, and that would cover half of each view.
+  await page.mouse.move(sizes[size].width - 4, sizes[size].height - 4);
   await page.waitForTimeout(1500);
   for (const screen of screens) {
     const seen = `${screen}, ${theme}, ${size}`;

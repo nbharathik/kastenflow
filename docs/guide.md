@@ -93,6 +93,9 @@ More: [Whiteboards and diagrams](whiteboards.md).
 everything you wrote and shows the sentences. **All notes** lists every page and card, to
 filter by project, tag and date.
 
+`Ctrl+Alt+E` goes back to where you last typed, with the cursor where it was. Press it again for the
+place before that.
+
 Give pages a tag, and the tag becomes a table, a board or a calendar of them.
 
 More: [Find things again](search.md), [Tables and databases](databases.md).

@@ -83,6 +83,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   const [loaded, setLoaded] = useState<LoadedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   const session = useRef<PageSession | null>(null);
   const forget = useRef<(() => void) | null>(null);
   /** Looks at the page's file, and takes it in when it changed. */
@@ -376,7 +377,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       cancelled = true;
       cancelFrame?.();
     };
-  }, [client, path, start, tab]);
+  }, [client, path, start, tab, round]);
 
   // A tab put away and kept ready keeps its page: the session goes on, with its editor and undo, and hears of changes on disk. What was
   // typed is written as the tab goes, and the file is looked at when it is back; a key pressed before that answer is merged like any other.
@@ -449,6 +450,9 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     [start, takeIn],
   );
 
+  /** Reads the page again after it could not be opened. */
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
   /** Starts the page again where the reader is, on a text its editor could not take in place. */
   const restart = useCallback(
     (from: PageSession, body: string) => {
@@ -458,5 +462,5 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     [client, start],
   );
 
-  return { loaded, restart, error, conflict, dismissConflict: () => setConflict(null), session, reload };
+  return { loaded, restart, error, again, conflict, dismissConflict: () => setConflict(null), session, reload };
 }
