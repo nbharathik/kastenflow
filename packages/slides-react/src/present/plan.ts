@@ -122,6 +122,17 @@ export function positionOf(plan: Plan, slideId: string, step = 0): Position | nu
   return null;
 }
 
+/** The position of the slide that is number `number` among the slides shown, as it appears; null when there is none. */
+export function slideNumbered(plan: Plan, number: number): Position | null {
+  for (const [id, place] of plan.numbers) if (place === number) return positionOf(plan, id);
+  return null;
+}
+
+/** Where a number typed on the keys goes, in every window of a talk: to that slide, or to the nearest one when there is none of it. */
+export function slideNearest(plan: Plan, number: number): Position | null {
+  return slideNumbered(plan, Math.min(Math.max(Math.trunc(number) || 1, 1), plan.count));
+}
+
 /**
  * Where "present from this slide" begins: `index` counts the deck's slides, hidden ones too. A slide that is
  * skipped begins at the next one that is shown, or the last one when nothing after it is.

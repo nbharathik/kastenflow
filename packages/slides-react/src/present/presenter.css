@@ -102,6 +102,11 @@
   min-height: 240px;
 }
 
+/* The slide shrinks first when the window is short (the panels under it keep a height to be read at), and then the page scrolls. */
+.ks-pv-middle:has(> .is-stacked) {
+  min-height: 240px;
+}
+
 .ks-pv-now,
 .ks-pv-side {
   display: flex;

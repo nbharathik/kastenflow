@@ -96,6 +96,11 @@ describe("the presenter's toolbar", () => {
     expect(seen).not.toHaveBeenCalled();
     expect(host.querySelector(".ks-pt-popup")).toBeNull();
     expect(document.activeElement).toBe(opener);
+    // The list is closed and its button has the focus: the keys, and a clicker's, are the talk's again.
+    window.addEventListener("keydown", seen);
+    for (const name of ["PageDown", "ArrowRight", "b"]) await key(opener, name);
+    window.removeEventListener("keydown", seen);
+    expect(seen).toHaveBeenCalledTimes(3);
   });
 
   it("asks the show for full screen, and the black and the white screen, for this showing", async () => {
