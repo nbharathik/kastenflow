@@ -17,7 +17,7 @@ import { moveProject, setArchived } from "../../features/workspace/project-actio
 import { groupOf, projectKey } from "../../features/workspace/project-order";
 import { moveStep, siblingsOf } from "../../features/workspace/reorder";
 import { useWorkspace } from "../../features/workspace/store";
-import { movable, treeOf } from "../../features/workspace/tree";
+import { movable, projects, treeOf } from "../../features/workspace/tree";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -25,6 +25,7 @@ import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
 import { opensEntry } from "../PageOpens";
 import { showOverviewTab } from "../../features/projects/overview/overview-tab";
+import { duplicateFile, moveFile, projectOfFile } from "./file-acts";
 import type { SideRow } from "./rows";
 import { setOpen } from "./tree-state";
 
@@ -70,16 +71,16 @@ const favouriteItem = (path: string): MenuItem => {
   return { label: favourites.includes(path) ? "Remove from Favourites" : "Add to Favourites", icon: icon("star"), onSelect: () => toggleFavourite(path) };
 };
 
-function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): MenuEntry[] {
+function projectItems(note: NoteMeta, row: SideRow, { projects: listed }: MenuAround): MenuEntry[] {
   if (row.quiet) return ["divider", { label: "Unarchive", icon: icon("undo"), onSelect: () => void setArchived(note, false) }];
   const key = projectKey(note);
-  const at = projects.indexOf(key);
-  const { start, end } = groupOf(projects, usePrefs.getState().pinnedProjects, at);
+  const at = listed.indexOf(key);
+  const { start, end } = groupOf(listed, usePrefs.getState().pinnedProjects, at);
   return [
     "divider",
     { label: row.pinned ? "Unpin" : "Pin to top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
-    ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(projects, key, -1) }] : []),
-    ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(projects, key, 1) }] : []),
+    ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(listed, key, -1) }] : []),
+    ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(listed, key, 1) }] : []),
     talkItem(note),
     homeItem(note),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
@@ -138,10 +139,19 @@ export function rowMenu(row: SideRow, around: MenuAround): MenuEntry[] {
   const { path, note } = row;
   if (row.kind === "note" && note) return noteItems(note, row, around);
   if (row.kind === "file" && path) {
+    const { notes } = useWorkspace.getState();
+    const mine = projectOfFile(path);
+    const others = projects(notes).filter((p) => p.project && p.project !== mine);
+    const places: MenuEntry[] = others.map((p) => ({ id: p.project!, label: titleOf(p), title: titleOf(p), icon: icon("folder"), onSelect: () => moveFile(path, p.project!) }));
+    if (mine) places.push(...(places.length > 0 ? ["divider" as const] : []), { id: "", label: "Not in a project", icon: icon("page"), onSelect: () => moveFile(path, null) });
     return [
       favouriteItem(path),
       "divider",
       ...openItems(path),
+      "divider",
+      { label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename },
+      { label: "Duplicate", icon: icon("copy"), onSelect: () => duplicateFile(row) },
+      ...(places.length > 0 ? [{ label: "Move to project", icon: icon("move-to"), submenu: places }] : []),
       { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) }] },
     ];
   }

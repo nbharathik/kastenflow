@@ -8,6 +8,7 @@ import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { derive } from "../../features/workspace/store-layout";
 import { useWorkspace } from "../../features/workspace/store";
 import { initialLayout } from "../../features/workspace/tabs";
+import { undoLast } from "../../features/workspace/undo";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../AppShell";
 import { choose, click, noRow, row, unfold } from "./test-tree";
@@ -94,6 +95,26 @@ describe("whiteboards in the sidebar", () => {
     await waitFor(() => expect(row("Launch plan").hasAttribute("aria-selected")).toBe(false));
     await choose("Launch plan", "Move to Trash");
     await waitFor(async () => expect((await vault.listTrash()).map((t) => t.original)).toContain(BOARD));
+  });
+
+  it("renames a board in its row, and moves it to another project, each with its Undo", async () => {
+    vault = new MemoryVault({ ...SEED, "projects/other/_project.md": "---\ntitle: Other\ntype: project\n---\n" });
+    await renderShell();
+    await unfold("Demo project");
+    await screen.findByRole("treeitem", { name: "Launch plan" });
+    await choose("Launch plan", /^Rename/);
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "New title for Launch plan" });
+    expect(field.value).toBe("Launch plan");
+    fireEvent.change(field, { target: { value: "Start" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await screen.findByRole("treeitem", { name: "Start" });
+    await choose("Start", "Move to project");
+    await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: "Other" })));
+    const at = async () => (await vault.boards()).map((b) => `${b.project}: ${b.title}`);
+    await waitFor(async () => expect(await at()).toEqual(["other: Start"]));
+    await act(undoLast);
+    await act(undoLast);
+    expect(await at()).toEqual(["demo: Launch plan"]);
   });
 
   it("finds boards in the palette, recent ones first, and starts new ones", async () => {

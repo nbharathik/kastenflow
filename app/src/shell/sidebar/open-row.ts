@@ -51,6 +51,10 @@ export function newNear(row: SideRow | null, parent: SideRow | null): void {
 
 /** Starts typing a row's new title. The page that is open is renamed in its own title field, which has its edits. */
 export function startRename(row: SideRow): boolean {
+  if (row.kind === "file") {
+    rename(row.id);
+    return true;
+  }
   if (row.kind !== "note" || !row.note || row.note.kind === "journal") return false;
   const field = row.active ? firstVisible<HTMLTextAreaElement>('.kasten-pane.is-focused textarea[aria-label="Page title"]') : null;
   if (field) {

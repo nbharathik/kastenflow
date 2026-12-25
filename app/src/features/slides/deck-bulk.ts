@@ -9,8 +9,8 @@ import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { NotUndone, takeBack } from "../workspace/take-back";
 import { insist, undoMany } from "../workspace/undo-many";
-import type { UndoAction } from "../workspace/undo";
-import { duplicateDeck } from "./deck-actions";
+import type { Say, UndoAction } from "../workspace/undo";
+import { duplicateDeck, renameDeck } from "./deck-actions";
 import { moveDeckNotes } from "./deck-notes";
 import { deckUi, forgetDeckUi, keepDeckUi } from "./deck-ui";
 import { useDecks } from "./store";
@@ -80,6 +80,22 @@ async function moveBack(client: VaultClient, moved: Moved): Promise<boolean> {
   }
   const back = await client.moveDeck(path, deck.project ?? null);
   follow(back.moves, back.relinked);
+  return true;
+}
+
+/** Gives a deck another name, with an Undo while it still has it. */
+export async function renameTo(client: VaultClient, deck: DeckInfo, title: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const name = title.trim();
+  if (!name || name === deck.title) return false;
+  try {
+    await renameDeck(client, deck.path, name);
+  } catch (error) {
+    say(`Not renamed: ${message(error)}`, { failed: true, again: () => renameTo(client, deck, title) });
+    return false;
+  }
+  await useDecks.getState().load();
+  const now = () => useDecks.getState().list.find((each) => each.path === deck.path);
+  say(`Renamed “${deck.title}” to “${name}”`, { label: "Undo", run: (say) => renameTo(client, { ...deck, title: name }, deck.title, say), fits: () => now()?.title === name });
   return true;
 }
 
