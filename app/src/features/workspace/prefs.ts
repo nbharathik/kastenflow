@@ -92,6 +92,10 @@ interface Stored extends VaultLists, EasyRead {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** An earlier version of a page shows what it changed. */
+  historyChanges: boolean;
+  /** An open page scrolls to what an agent changes in it. Off unless turned on in the bar that tells of a change. */
+  followEdits: boolean;
   /** Single letters act in lists (J, K, X, C, S…), and G and a letter go to a view. Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
   /** One line names the key of something done with the mouse again and again. */
@@ -219,6 +223,8 @@ const DEFAULTS: Stored = {
   keepTabs: KEEP_DEFAULT,
   subItemsOpen: {},
   agentTint: false,
+  historyChanges: true,
+  followEdits: false,
   singleKeys: true,
   keyTips: true,
   statusBar: false,
@@ -287,6 +293,8 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      historyChanges: saved.historyChanges !== false,
+      followEdits: saved.followEdits === true,
       singleKeys: saved.singleKeys !== false,
       keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,

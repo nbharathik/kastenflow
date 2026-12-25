@@ -122,10 +122,13 @@ export function SidePeek({ peek, state, growing }: { peek: Peek; state: "open" |
   );
 }
 
-/** The left edge: dragged, moved with the arrow keys, or pressed twice for the usual width. */
+/** The left edge: dragged (Escape puts the width back), moved with the arrow keys, or pressed twice for the usual width. */
 function Edge({ fit, room }: { fit: Fit; room: number }) {
   const [dragging, setDragging] = useState(false);
   const { set } = usePeekWidth.getState();
+  const quiet = useRef(() => {});
+  // The peek may go away under the pointer.
+  useEffect(() => () => quiet.current(), []);
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -134,21 +137,38 @@ function Edge({ fit, room }: { fit: Fit; room: number }) {
     setDragging(true);
     document.body.classList.add("kasten-resizing");
     let last = fit.width;
+    const { width: wanted } = usePeekWidth.getState();
     const move = (e: PointerEvent) => {
       last = fit.width + clientX - e.clientX;
       set(last);
     };
-    const end = () => {
+    const cancel = () => {
+      last = wanted;
+      end();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // The peek stays open.
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    };
+    quiet.current = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
       document.body.classList.remove("kasten-resizing");
+    };
+    const end = () => {
+      quiet.current();
       setDragging(false);
       set(last, true);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
   };
   const onKeyDown = (event: ReactKeyboardEvent) => {
     const step = event.shiftKey ? 48 : 16;

@@ -69,6 +69,19 @@ describe("pasting from other apps", () => {
     expect(html(docs)).toBe("- [x] **done**\n- [ ] open");
   });
 
+  it("keeps the ticks of boxes said in characters", () => {
+    expect(paste("^", { text: "[x] one\n[ ] two" })).toBe("- [x] one\n- [ ] two");
+    expect(paste("^", { text: "☑ one\n☐ two\n" })).toBe("- [x] one\n- [ ] two");
+    expect(html("<ul><li>[x] one<ul><li>[ ] under</li></ul></li><li>two</li></ul>")).toBe("- [x] one\n  - [ ] under\n- two");
+    // Not every line is one: the words stay as they are.
+    expect(paste("^", { text: "☑ one\ntwo" })).toBe("☑ one\ntwo");
+  });
+
+  it("writes the links of a document plainly", () => {
+    expect(html('<p><a href="https://example.com/?a=1&amp;b=2"><span style="text-decoration:underline">link</span></a></p>')).toBe("[link](https://example.com/?a=1&b=2)");
+    expect(html('<p><a href="https://example.com/?a=1&amp;amp;b">odd</a></p>')).toBe("[odd](https://example.com/?a=1\\&amp;b)");
+  });
+
   it("reads nested lists of Google Docs", () => {
     expect(html('<b style="font-weight:normal;" id="docs-internal-guid-2"><ul><li aria-level="1"><p>a</p></li><ul><li aria-level="2"><p>b</p></li></ul><li aria-level="1"><p>c</p></li></ul><p>end</p></b>')).toBe("- a\n  - b\n- c\n\nend");
   });
@@ -89,6 +102,7 @@ describe("pasting from other apps", () => {
   it("keeps code and its language", () => {
     expect(html('<div class="highlight highlight-source-js"><pre><span>let</span> a = 1;\nlet b;\n</pre></div>')).toBe("```js\nlet a = 1;\nlet b;\n```");
     expect(html('<pre><code class="language-python hljs">x = 1</code></pre>')).toBe("```python\nx = 1\n```");
+    expect(html('<pre><div><span>bash</span><button>Copy code</button></div><code class="language-bash">npm i</code></pre>')).toBe("```bash\nnpm i\n```");
     expect(html('<div style="font-family: Consolas, monospace; white-space: pre;"><div><span>a {</span></div><div><span>  b</span></div></div>')).toBe("```\na {\n  b\n```");
     expect(paste("^", { text: "const a = 1;\nconst b = 2;", vscode: '{"mode":"typescriptreact"}' })).toBe("```tsx\nconst a = 1;\nconst b = 2;\n```");
     expect(paste("see ^", { text: "run", vscode: '{"mode":"typescript"}' })).toBe("see `run`");
