@@ -140,7 +140,9 @@ describe("a picture on the web in an embedded page", () => {
     } finally {
       Element.prototype.setAttribute = set;
     }
-    expect(root!.querySelector(".kasten-embed-body")!.textContent).toContain("Picture: A map (pictures.example)");
+    const said = root!.querySelector(".kasten-embed-body")!;
+    expect(said.textContent).toMatch(/A map.*pictures\.example/);
+    expect(said.querySelector("img")).toBeNull();
     expect(made).toEqual([]);
   });
 });

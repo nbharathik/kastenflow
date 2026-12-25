@@ -92,12 +92,12 @@ describe("the Inbox list from the keyboard", () => {
       await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
     };
     await pick("t", "Add tag", "clay");
-    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Tagged 2 cards #clay"));
-    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("2 cards picked");
+    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Tagged 2 notes #clay"));
+    expect(screen.getByRole("toolbar", { name: "Picked notes" }).textContent).toContain("2 notes picked");
     row("Second thought").focus();
     await pick("m", "Move to", "Pottery");
-    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Moved 2 cards to Pottery"));
-    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+    await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Moved 2 notes to Pottery"));
+    expect(screen.queryByRole("toolbar", { name: "Picked notes" })).toBeNull();
     expect((await vault.list()).filter((n) => n.project === "pottery" && n.kind === "card")).toHaveLength(2);
     await act(async () => undoLast());
     expect((await vault.list()).filter((n) => n.path.startsWith("inbox/"))).toHaveLength(3);
