@@ -109,6 +109,18 @@ export class MemoryDecks extends MemoryBoards {
       .join("");
   }
 
+  }
+
+  }
+
+    held.list.slides[slide] = { file: `${slide}.${kind}`, ms, clicks };
+  }
+
+    if (held) {
+      delete held.list.slides[slide];
+    }
+  }
+
   async mathMacros(): Promise<MathMacros> {
     const text = this.data.maths ?? "";
     return { text, hash: text ? contentHash(text) : "" };

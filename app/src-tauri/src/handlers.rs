@@ -290,6 +290,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::plugins::latex::vault_commands::latex_create,
         crate::plugins::latex::vault_commands::latex_set_engine,
         crate::plugins::latex::vault_commands::latex_export_pdf,
+        crate::plugins::latex::pack::latex_pack_check,
+        crate::plugins::latex::pack::latex_pack_save,
         crate::plugins::latex::send::latex_send,
         // --- the agents' bridge (1.2.2): the window's answers to what an agent asks of the app go here only
         crate::bridge::window::diagram_png_answer,

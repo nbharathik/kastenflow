@@ -153,6 +153,7 @@ mod latex_figures;
 mod latex_files;
 mod latex_files_more;
 mod latex_more_common;
+mod latex_pack;
 mod latex_polish;
 mod latex_preview;
 mod latex_safety;

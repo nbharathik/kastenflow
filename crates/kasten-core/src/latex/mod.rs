@@ -22,6 +22,7 @@ mod log_tests;
 mod log_text;
 mod macros;
 mod map;
+pub mod pack;
 mod save;
 mod sent;
 mod template;
