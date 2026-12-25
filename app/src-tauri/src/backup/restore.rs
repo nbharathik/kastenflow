@@ -30,6 +30,7 @@ fn clone_into(
     history::clone_backup(remote, token, into)
         .map_err(|e| history::redact(&e.to_string(), token))?;
     let kasten = Kasten::open(into).map_err(|e| e.to_string())?;
+    kasten.hold_restored_agents().map_err(|e| e.to_string())?;
     let mut config = kasten.config();
     if config.git.remote.as_deref() != Some(remote) {
         config.git.remote = Some(remote.to_owned());
@@ -137,6 +138,9 @@ pub async fn restore_from_file(app: AppHandle, file: String, path: String) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         crate::crash::caught(|| {
             history::restore_from_bundle(&bundle, &into).map_err(|e| e.to_string())?;
+            Kasten::open(&into)
+                .and_then(|k| k.hold_restored_agents())
+                .map_err(|e| e.to_string())?;
             Ok(())
         })
     })

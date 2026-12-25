@@ -10,7 +10,7 @@ use kasten_core::{Instant, Kasten, keep_trust_in, know_vaults};
 use crate::common::{TempVault, dev_vault};
 
 /// The answers of these tests, away from this computer's own.
-fn kept_here() {
+pub(crate) fn kept_here() {
     static KEPT: OnceLock<TempVault> = OnceLock::new();
     KEPT.get_or_init(|| {
         let folder = dev_vault();

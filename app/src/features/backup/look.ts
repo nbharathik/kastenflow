@@ -45,7 +45,7 @@ type Synced = Extract<SyncAnswer, { result: "synced" }>;
 
 /** What came in with a sync, in a sentence; null when nothing did. */
 export function describeSync({ brought, copies, setAside, captured, agentsFreer }: Synced): string | null {
-  if (agentsFreer) return "Settings from another computer let agents do more here than before";
+  if (agentsFreer) return "Settings from another computer would let agents do more here. They wait until you allow them";
   if (copies.length > 0) return `${many(copies.length, "page")} changed in the same place on two computers. Both versions are kept`;
   if (setAside.length > 0) return "Settings changed on two computers. This computer keeps its own, and the others are in the vault's folder, in .kasten/conflicts";
   const phone = captured.notes + captured.lines;
@@ -64,7 +64,7 @@ const HELD: Record<HeldWhy, string> = {
 };
 
 function showWhatCame(answer: Synced): { label: string; run: () => void } {
-  if (answer.agentsFreer) return { label: "Check settings", run: () => openSettingsAt({ group: "agents" }) };
+  if (answer.agentsFreer) return { label: "Look", run: () => openSettingsAt({ group: "agents" }) };
   const { go } = useWorkspace.getState();
   if (answer.copies.length > 0) return { label: "Choose", run: () => void import("../clashes/open").then((m) => m.openClash(answer.copies[0])) };
   if (answer.captured.notes > 0) return { label: "Open inbox", run: () => go({ view: "inbox" }) };

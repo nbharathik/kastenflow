@@ -69,6 +69,9 @@ KastenFlow looks for changes from elsewhere when it starts, every 5 minutes, and
 back. Different lines of one page, and different properties, simply go together. A notice says
 what came in, with **See changes**.
 
+Settings that let agents do more, such as Autonomous mode, wait on every other computer until you
+allow them there: **Settings → AI agents** says what they would change. Stricter ones hold at once.
+
 What you write [on your phone](on-your-phone.md) comes in the same way: notes to your Inbox, journal
 lines to the page of their day. **Undo** in the notice moves those lines to your Inbox instead.
 

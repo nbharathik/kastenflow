@@ -437,6 +437,7 @@ mod tests {
             "restore_project_to",
             "set_config",
             "set_agent_policy",
+            "allow_agents_waiting",
             "open_vault",
             "chat_send",
             "ai_write",

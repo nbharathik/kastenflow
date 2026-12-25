@@ -14,6 +14,7 @@ import { boxOf, MODE_NAMES, MODE_SENTENCES, TIME_BOXES, untilWords } from "../..
 import { useAgentMode } from "../../../agents/store";
 import { useWorkspace } from "../../store";
 import { goFromSettings } from "./jump";
+import { HeldAgents } from "./HeldAgents";
 import { Block, Extra, Group, Note, Row, Segmented } from "./parts";
 
 const NAME = "How much agents may do";
@@ -44,6 +45,7 @@ export function AgentModeSettings() {
 
   return (
     <Group title="Changes agents make" sub help="Review everything holds every change for you. Balanced lets small changes through. Autonomous lets agents work freely for a while; everything they do can be undone, and a restore point is saved first.">
+      <HeldAgents waiting={view?.waiting ?? []} />
       <Block id="agents.mode" titled modified={view !== null && mode !== "balanced"} onReset={() => useAgentMode.getState().setMode("balanced")}>
         <div role="radiogroup" aria-label={NAME} className="kasten-mode-cards">
           {AGENT_MODES.map((option) => (

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Kasten;
 use super::latest_apply::Stopped;
-use crate::config::{CONFIG_PATH, Config};
+use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split};
 use crate::history::{History, merging::unrelated, redacted};
@@ -253,6 +253,12 @@ impl Kasten {
     /// finished.
     fn write_latest(&self, history: &History, journal: &Journal, first: bool) -> Result<()> {
         let ours = history.tree_of(&journal.ours)?;
+        if let Err(err) = self.hold_agents(history, &journal.tree) {
+            if first {
+                self.clear_journal();
+            }
+            return Err(err);
+        }
         match self.apply_latest(history, &ours, &journal.tree) {
             Ok(()) => Ok(()),
             Err(Stopped::InTheWay(err)) => {
@@ -295,14 +301,8 @@ impl Kasten {
         }
         let ours = history.tree_of(&journal.ours)?;
         let changed = history.changed_between(&ours, &journal.tree)?;
-        let settings = |tree: &str| -> Result<Config> {
-            history
-                .blob_in_tree(tree, CONFIG_PATH)?
-                .map_or_else(|| Ok(Config::default()), |bytes| Config::parse(&bytes))
-        };
-        // Settings that do not read are never taken over (live_config), so they free nobody.
         let agents_freer = changed.iter().any(|path| path == CONFIG_PATH)
-            && matches!((settings(&ours), settings(&journal.tree)), (Ok(was), Ok(is)) if was.is_freer_in(&is));
+            && self.agents_held(history, &ours, &journal.tree);
         self.refresh_or_later(&changed);
         self.state().last_commit = Some(now.millis);
         Ok(Latest {
