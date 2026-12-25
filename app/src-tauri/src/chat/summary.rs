@@ -171,6 +171,14 @@ fn described(
             staged: false,
         };
     }
+    if let Some(told) = kasten_mcp::animation_words::told(name, input, value) {
+        return Described {
+            ok: true,
+            summary: told.summary,
+            paths: told.paths,
+            staged: false,
+        };
+    }
     // The widget tool.
     if let Some(told) = kasten_mcp::widget_words::told(name, input, value) {
         return Described {
