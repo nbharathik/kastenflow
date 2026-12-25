@@ -196,7 +196,7 @@ function withMath(text: string): string {
 function plainText(text: string): string {
   return text
     .replace(/(?<!\\)!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, t: string, a?: string) => (a ?? t).trim())
-    .replace(/(?<!\\)\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(?<!\\)!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, "")
     .replace(/\*\*|__|~~|`/g, "")
     // A single * or _ between a word and a space or edge marks emphasis,

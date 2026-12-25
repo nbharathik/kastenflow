@@ -4,7 +4,7 @@
 // can drive the audience's as well as follow it.
 
 import type { Deck } from "@kasten-slides/wasm";
-import { type JSX, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
 import { LaterPart } from "../render/Boundary.tsx";
@@ -99,6 +99,8 @@ export interface PresenterProps {
   kept?: KeptTalk;
   /** Something the presenter should know about the deck, said once and put away with a click. */
   note?: string | null;
+  /** A page the notes link to, open over them. */
+  page?: ReactNode;
   onNoteRead?: () => void;
   /** The ink on the slide: with it the view draws, shows the ink of the audience's screen, and has the pen, the highlighter and the laser. */
   ink?: InkStore;
@@ -117,7 +119,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
 }
 
 export function Presenter(props: PresenterProps): JSX.Element {
-  const { deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, voice, onVoice, kept, note, onNoteRead, ink, media, animations } = props;
+  const { page = null, deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, voice, onVoice, kept, note, onNoteRead, ink, media, animations } = props;
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -273,6 +275,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
   const notesPanel = show.notes ? (
     <section key="notes" className="ks-pv-notes" aria-label="Speaker notes">
       <SpokenNotes notes={spot?.slide.notes} slide={slideId} step={spot?.step ?? 0} size={size} scrolling={scrolling} />
+      {page ? <LaterPart on={[page]}>{page}</LaterPart> : null}
     </section>
   ) : null;
 

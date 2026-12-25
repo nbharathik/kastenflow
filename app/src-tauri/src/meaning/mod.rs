@@ -26,13 +26,13 @@ const WAIT: Duration = Duration::from_secs(90);
 /// Times a "slow down" is waited out before giving up.
 const RETRIES: u32 = 4;
 
-/// Where an OpenAI-compatible provider makes vectors, from its base URL.
+/// Where an OpenAI-compatible provider makes vectors, from its address.
 pub fn embeddings_url(base: &str) -> Result<String, String> {
     let base = base.trim().trim_end_matches('/');
     let base = base.strip_suffix("/chat/completions").unwrap_or(base);
     if base.is_empty() {
         return Err(
-            "Search by meaning needs the provider's base URL, such as https://api.openai.com/v1"
+            "Search by meaning needs the provider's address, such as https://api.openai.com/v1"
                 .into(),
         );
     }
@@ -136,8 +136,9 @@ impl Embedder {
                 return Err(http_error(&self.provider, status, &text));
             }
             let answer: Value = serde_json::from_str(&text).map_err(|e| {
+                eprintln!("The answer with the vectors could not be read: {e}");
                 format!(
-                    "“{}” answered something other than JSON: {e}",
+                    "“{}” gave an answer KastenFlow cannot read. Check its address and the model in Settings, then try again.",
                     self.provider
                 )
             })?;
@@ -147,6 +148,19 @@ impl Embedder {
             "“{}” kept asking to slow down; try again later",
             self.provider
         ))
+    }
+}
+
+/// What went wrong, for the person: the core's own sentence when it has one,
+/// and what to do when it is the disk or the index that failed.
+fn told(err: kasten_core::Error) -> String {
+    use kasten_core::Error;
+    match err {
+        Error::Io(_) | Error::Git(_) | Error::Index(_) => {
+            eprintln!("Search by meaning stopped: {err}");
+            "Search by meaning could not read or keep what it needs. Try again; if it goes on, close KastenFlow and open it again.".to_owned()
+        }
+        other => other.to_string(),
     }
 }
 
@@ -178,12 +192,11 @@ async fn make(
     batches: usize,
     progress: impl Fn(&EmbedStatus),
 ) -> Result<EmbedStatus, String> {
-    let fail = |e: kasten_core::Error| e.to_string();
     for _ in 0..batches {
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        let todo = kasten.to_embed(&embedder.model, BATCH).map_err(fail)?;
+        let todo = kasten.to_embed(&embedder.model, BATCH).map_err(told)?;
         if todo.is_empty() {
             break;
         }
@@ -199,10 +212,10 @@ async fn make(
                 vector,
             })
             .collect();
-        kasten.keep_vectors(&embedder.model, &made).map_err(fail)?;
-        progress(&kasten.embed_status(&embedder.model).map_err(fail)?);
+        kasten.keep_vectors(&embedder.model, &made).map_err(told)?;
+        progress(&kasten.embed_status(&embedder.model).map_err(told)?);
     }
-    kasten.embed_status(&embedder.model).map_err(fail)
+    kasten.embed_status(&embedder.model).map_err(told)
 }
 
 /// The notes nearest a question.
@@ -215,7 +228,7 @@ pub async fn search(
     let vector = embedder.embed(&[query.trim().to_owned()]).await?.remove(0);
     kasten
         .nearest(&embedder.model, &vector, limit)
-        .map_err(|e| e.to_string())
+        .map_err(told)
 }
 
 /// Whether vectors are being made, and a request to stop.
@@ -252,7 +265,7 @@ pub struct MeaningStatus {
 pub(crate) fn status_of(kasten: &Kasten, state: &MeaningState) -> Result<MeaningStatus, String> {
     let chosen = kasten.config().ai.embeddings;
     let model = chosen.as_ref().map(|e| e.model.clone()).unwrap_or_default();
-    let status = kasten.embed_status(&model).map_err(|e| e.to_string())?;
+    let status = kasten.embed_status(&model).map_err(told)?;
     Ok(MeaningStatus {
         provider: chosen.as_ref().map(|e| e.provider.clone()),
         model: chosen.map(|e| e.model),

@@ -1,5 +1,5 @@
-// The small questions a collection asks: its new name, and which projects'
-// overviews it is pinned to.
+// The small questions a collection asks: its new name, and which projects it
+// is pinned to.
 
 import { useId, useState } from "react";
 
@@ -69,7 +69,7 @@ export function PinDialog({ path, onClose }: { path: string; onClose(): void }) 
   return (
     <Modal labelledBy={`${id}-title`} onClose={onClose} className="ui-dialog">
       <h2 id={`${id}-title`} className="ui-dialog-title">
-        Pin to a project’s overview
+        Pin to a project
       </h2>
       <div className="ui-dialog-body">
         {list.length === 0 ? (

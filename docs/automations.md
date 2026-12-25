@@ -2,23 +2,23 @@
 
 An automation is something KastenFlow does for you by itself: put your week on a page every Friday, move a note when you give it a tag, or ask an agent to propose homes for what is in the Inbox.
 
-Open it with `Ctrl+K`, "Go to Automations". It is not in the sidebar at first; add it with "Customize sidebar".
+Open **Automations** from **All views**, or press `Ctrl+K` and type "Go to Automations". **Customize sidebar** puts it in the sidebar.
 
 ## Make one
 
-1. Choose "New automation". Start from an example or from "Your own".
-2. Say when it starts: at a time, when something is captured, when a note gets a tag, or only when you press "Run now".
+1. Choose **New automation**. Start from an example or from **Your own**.
+2. Say when it starts: at a time, when something is captured, when a note gets a tag, or only when you press **Run now**.
 3. Add steps: add or remove a tag, move the note, add a journal line, make a page from a template, fill in a report, or ask an agent. The sentence at the top always says what you have made, such as "Every Friday at 16:00: gather your week and propose a review page."
-4. "Try it" shows what it would do now. It changes nothing and asks no agent.
+4. **Try it** shows what it would do now. It changes nothing and asks no agent.
 5. Save, then turn it on. Before it is on you see when it runs next, about what it uses, and where its results go.
 
 A line or a title may hold `{{date}}`, and `{{title}}` and `{{link}}` for the note that started it.
 
 ## Look at what came of it
 
-A result waits until you look at it. The Inbox and Home say so in one line, and the automation's own page shows the changes. "Apply" writes them to your notes as one change; "Discard" throws them away. Notes that a run wants to move wait in Review instead.
+A result waits until you look at it. The Inbox and Home say so in one line, and the automation's own page shows the changes. **Apply** writes them to your notes as one change; **Discard** throws them away. Notes that a run wants to move wait in Review instead.
 
-Steps without an agent can also write at once: tick "Write without asking me". What an agent writes always waits for you.
+Steps without an agent can also write at once: tick **Write without asking me**. What an agent writes always waits for you.
 
 The last hundred runs, and every one that still waits, are in the history on the same page: when, why it began, what it used, and why it failed if it did. A run that was written can be undone there.
 
@@ -52,7 +52,7 @@ A run that meets a limit is stopped and its changes are thrown away. You can cha
 | Dollars in a run, where the engine tells its cost | 0.50 | 0.01 to 5 |
 | Runs in a day | 10 | 1 to 50 |
 
-"Run now" does not count towards the runs in a day. What was used before a run was stopped is still used: a limit cannot give it back.
+**Run now** does not count towards the runs in a day. What was used before a run was stopped is still used: a limit cannot give it back.
 
 ## What is never done
 

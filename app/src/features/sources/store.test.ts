@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Highlight } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
-import { undoLast } from "../workspace/undo";
+import { redoLast, undoLast } from "../workspace/undo";
 import { useSources } from "./store";
 import { FIRST, PRIMER, sampleVault, SECOND } from "./test-kit";
 
@@ -98,6 +98,23 @@ describe("the sources store", () => {
     await undoLast();
     expect(back).toHaveBeenCalledWith(PRIMER, parts);
     expect(useSources.getState().highlights[PRIMER]).toHaveLength(3);
+  });
+
+  it("takes back the passage just highlighted, but not once it was written on", async () => {
+    await sampleVault();
+    await useSources.getState().loadAll();
+    const { addParts, edit } = useSources.getState();
+    const texts = () => useSources.getState().highlights[PRIMER]!.map((h) => h.text);
+    const before = texts();
+    const parts = [1, 2].map((page) => ({ page, rects: [[72, 500, 300, 512]] as [number, number, number, number][], text: `Part ${page}`, color: "blue" as const }));
+    await addParts(PRIMER, parts);
+    await undoLast();
+    expect(texts()).toEqual(before);
+    await redoLast();
+    expect(texts()).toEqual([...before, "Part 1", "Part 2"]);
+    await edit(PRIMER, useSources.getState().highlights[PRIMER]!.at(-2)!.id, { comment: "Mine" });
+    await undoLast();
+    expect(texts()).toEqual([...before, "Part 1", "Part 2"]);
   });
 
   it("lets a PDF open whose highlights file cannot be read, and keeps the reason", async () => {

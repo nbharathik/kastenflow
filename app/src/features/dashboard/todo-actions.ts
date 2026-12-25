@@ -4,18 +4,26 @@
 
 import { loadReader } from "../../capture/reader";
 import { dayFrom, shortDay } from "../../lib/dates";
-import { withDay, withDayAndTime, withoutDay } from "../../lib/repeat";
+import { rowName, withDay, withDayAndTime, withoutDay } from "../../lib/repeat";
 import { appendTodos } from "../../lib/todo-section";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn, track } from "../workspace/page/open-page";
+import { openAt } from "../workspace/page/jump";
 import { usePrefs } from "../workspace/prefs";
-import { useWorkspace } from "../workspace/store";
+import { useWorkspace, type OpenHow } from "../workspace/store";
 import { setTaskText, tasksIn, type Task } from "../workspace/tasks";
 import { remember, type Say } from "../workspace/undo";
 import { placeOf, useTaskRows } from "./task-rows";
 
 export { hasHeading, TODO_HEADING } from "../../lib/todo-section";
+
+/** Opens the page a to-do stands on, with its words marked. */
+export function openTodo(row: TaskRow, how?: OpenHow): void {
+  // The page draws its words without their marks: only the run before the first mark is sure to be found.
+  const plain = rowName(row).split(/[[\]*_`~<>|\\]/)[0]!.trim();
+  openAt(row.path, plain ? { find: [plain] } : {}, how);
+}
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -55,7 +63,7 @@ export async function tickTask(row: TaskRow): Promise<void> {
   const told = await flip(row, undefined, true);
   if (told === null) return;
   const { now, next } = told;
-  remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
+  remember(`${row.done ? "Unticked" : "Ticked"} “${rowName(row)}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
   // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
   if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
@@ -90,7 +98,7 @@ export function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, sti
 /** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
 export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
   const put = await writeDay(row, day);
-  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put.back, again: put.again });
+  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${rowName(row)}”`, { run: put.back, again: put.again });
 }
 
 /** Writes the day, and the hour where `at` says one (null takes it away, without it the hour stays), and gives the ways back and

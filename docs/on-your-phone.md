@@ -73,7 +73,8 @@ It then opens like an app, full screen and without a connection.
 - **Android:** in Chrome, open the menu, then **Add to Home screen** or **Install app**.
 
 On Android you can then share a link or a text from any app: tap Share and choose
-KastenFlow. It waits in the note box until you save it.
+KastenFlow. It waits above the note box under **Shared with you**: **Add** puts it into the box,
+**Discard** removes it.
 
 When there is a new version, the page says so at the top and waits for your tap.
 
@@ -126,6 +127,7 @@ is then there without a connection.
 - Pictures from other websites are not loaded, because that would tell those websites what you
   read. You see their name instead.
 - The trash, templates, the history of a note and your settings are not shown and not fetched.
+  Only [your own maths commands](latex.md#your-own-maths-commands) are, for the formulas.
 
 ## Your privacy
 
@@ -142,9 +144,14 @@ is then there without a connection.
 
 Open Settings (the gear) → **Sign out and forget this device**. It deletes the token, the notes,
 the pictures and the search index from the device. Notes on GitHub and on your computer stay.
+The names of notes you opened may stay in your browser's history; clear it in the browser if you
+like.
 
-If something is still waiting to be sent, it says so first: signing out would lose it. Connect to
-the internet and let it be sent, then sign out.
+If something is still waiting to be sent, typed and not saved, or shared and not added, it says so
+first: signing out would lose it. Connect to the internet and let it be sent, then sign out.
+
+If it says that not everything could be deleted, close the other tabs with your notes and try
+again.
 
 If you do not need the token any more, delete it on GitHub as well.
 

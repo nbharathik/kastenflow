@@ -124,6 +124,42 @@ describe("the list", () => {
   });
 });
 
+describe("in a cell of a table", () => {
+  it("offers what a cell holds and the lines beside it, and goes on writing in the cell", async () => {
+    const { session, press, write, rows } = await open();
+    const cell = (t: string) => ({ text: { paragraphs: [{ runs: [{ t }] }] } });
+    let table = "";
+    act(() => void ([table] = session.elements.insert([{ type: "table", id: "", x: 40, y: 40, w: 400, h: 80, columns: [200, 200], rows: [{ height: 40, cells: [cell("a"), cell("b")] }, { height: 40, cells: [cell("c"), cell("d")] }] } as never]) as [string]));
+    act(() => session.startEditingCell({ table, anchor: { row: 0, col: 0 }, focus: { row: 0, col: 0 } }));
+    write(" /");
+    expect(rows()).toContain("Bulleted list");
+    expect(rows()).toContain("Insert row below");
+    expect(rows()).not.toContain("Chart");
+    write("row below");
+    press("Enter");
+    const now = session.slide.elements.find((e) => e.id === table)!;
+    expect(now.type === "table" && now.rows.map((row) => row.cells[0]?.text.paragraphs[0]?.runs.map((r) => r.t).join("").trim())).toEqual(["a", "", "c"]);
+    expect(session.state.editing).toBe(table);
+  });
+});
+
+describe("in a box for code", () => {
+  it("puts something else there while the box is empty, and is a slash after that", async () => {
+    const { session, press, write, slot, rows } = await open("code");
+    act(() => session.startEditing(slot("code").id));
+    write("/");
+    expect(rows()).toContain("Chart");
+    expect(rows()).not.toContain("Bulleted list");
+    write("chart");
+    press("Enter");
+    expect(session.slide.elements.map((e) => e.type)).toEqual(["text", "chart"]);
+    act(() => session.undo());
+    act(() => session.startEditing(slot("code").id));
+    write("cd /");
+    expect(rows()).toEqual([]);
+  });
+});
+
 describe("an empty slide", () => {
   it("offers layouts that one click takes, ready for the title, and one undo takes back", async () => {
     const { session, slot } = await open();
