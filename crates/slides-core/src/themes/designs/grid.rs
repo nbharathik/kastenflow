@@ -359,7 +359,7 @@ impl Grid {
                 ),
                 slot(
                     &Slot("label", "lead", "Click to add what it counts"),
-                    (self.left, y + 10.0, self.width().min(640.0), 128.0),
+                    (self.left, y + 10.0, self.width().min(640.0), 122.0),
                     VAlign::Top,
                 ),
             ],
@@ -415,7 +415,7 @@ impl Grid {
 
 /// A picture across the whole slide, with one line under it.
 fn image_full(grid: &Grid) -> Layout {
-    let foot = 100.0;
+    let foot = 108.0;
     let picture_h = SLIDE_HEIGHT - foot;
     let made = layout(
         "image-full",
@@ -424,7 +424,7 @@ fn image_full(grid: &Grid) -> Layout {
             picture((0.0, 0.0, SLIDE_WIDTH, picture_h)),
             slot(
                 &Slot("title", "lead", "Click to add one line about the picture"),
-                (grid.left, picture_h + 18.0, grid.width() - 96.0, 62.0),
+                (grid.left, picture_h + 16.0, grid.width() - 96.0, 62.0),
                 VAlign::Top,
             ),
         ],

@@ -83,6 +83,8 @@ describe("design ideas", () => {
       const layout = session.deck.theme.layouts.find((candidate) => candidate.name === name) as Layout;
       expect(layout.placeholders.map((slot) => slot.role)).toEqual(expect.arrayContaining(["title", "body"]));
       expect(idea.preview.layout).toBe(name);
+      // The preview marks the places that nothing fills yet.
+      expect(idea.gaps?.map((slot) => slot.role)).toEqual(layout.placeholders.map((slot) => slot.role).filter((role) => role !== "title" && role !== "body"));
     }
   });
 
