@@ -109,7 +109,7 @@ impl<'a> Flow<'a> {
                 rank: 0.0,
                 element: None,
                 message: format!("From slide {first} on, {length} slides in a row are a title and points in the same layout."),
-                hint: "Give one of them another shape: rearrange_slide shows its points as steps, a table or two columns, and apply_layout puts it beside a picture (then place_image).",
+                hint: "Give one of them another shape: show its points as steps, a table or two columns (rearrange_slide), or put it beside a picture (apply_layout, then place_image).",
             });
         }
         if let Some((_, points, all)) = self.bullets.filter(|(id, ..)| *id == slide.id) {

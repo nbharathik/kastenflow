@@ -113,7 +113,7 @@ fn meta_charset(head: &[u8]) -> Option<&'static Encoding> {
         let Some(name) = tag.find("charset") else {
             continue;
         };
-        let own = tag[..name].matches(['"', '\'']).count() % 2 == 0;
+        let own = tag[..name].matches(['"', '\'']).count().is_multiple_of(2);
         if (own || tag.contains("http-equiv"))
             && let Some(set) = charset_in(tag).and_then(named)
         {

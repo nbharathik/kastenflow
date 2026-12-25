@@ -27,9 +27,9 @@ pub fn empty_placeholders(scene: &Scene, sink: &mut Sink) {
             .layout(&scene.slide.layout)
             .map_or(scene.slide.layout.as_str(), |l| l.label.as_str());
         let fill = if matches!(leaf.el, Element::Image(_)) {
-            "place_image puts a picture in it"
+            "Put a picture in it (place_image)"
         } else {
-            "set_text fills it"
+            "Write in it (set_text)"
         };
         sink.add(Found {
             rule: "empty-placeholder",
@@ -38,7 +38,7 @@ pub fn empty_placeholders(scene: &Scene, sink: &mut Sink) {
             rank: 0.0,
             element: Some(element_of(scene, leaf.unit)),
             message: format!("The {role} slot of the \"{layout}\" layout is empty."),
-            hint: &format!("Fill it ({fill}), or delete the empty box. An empty slot shows nothing when presenting."),
+            hint: &format!("{fill}, or delete the empty box. An empty slot shows nothing when presenting."),
         });
     }
 }

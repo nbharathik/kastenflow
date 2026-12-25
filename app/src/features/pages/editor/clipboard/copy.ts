@@ -7,6 +7,7 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Schema } from "@milkdown/kit/prose/model";
 
 import { withoutBlankLines } from "../content";
+import { cellText } from "../tables/grid";
 import { COMMENT } from "../talk/model";
 import { withoutTaskSpace } from "../task-space";
 
@@ -55,9 +56,13 @@ export function inTheirList(slice: Slice, list: Node): Slice {
   return new Slice(Fragment.from(list.type.create(list.attrs, slice.content)), 0, 0);
 }
 
+/** Cells picked in a table, as a spreadsheet takes them: tabs between them, a line for each row. */
+const cellsAsText = (rows: Fragment): string => rows.content.map((row) => row.content.content.map(cellText).join("\t")).join("\n");
+
 /** The Markdown of what was copied; words from one line, or code, are only themselves. */
 export function copiedText(ctx: Ctx, slice: Slice): string {
   const { content } = slice;
+  if (/^table_(header_)?row$/.test(content.firstChild?.type.name ?? "")) return cellsAsText(content);
   let only = content;
   while (only.childCount === 1 && !only.firstChild!.isInline) only = only.firstChild!.content;
   const plain = only.childCount <= 1 && (!only.firstChild || (only.firstChild.isText && slice.openStart > 0 && slice.openEnd > 0));

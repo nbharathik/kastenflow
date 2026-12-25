@@ -134,7 +134,8 @@
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 
-  & > * + * {
+  /* Not `* + *`: src/test/page-wide-rules.test.ts says why. */
+  & > :where(:not(:first-child)) {
     margin-top: 8px;
   }
 }
