@@ -47,6 +47,9 @@ export function placeOf(el: Element | null | undefined): Place {
     out.push(item, ...beside(item, "nextElementSibling"), ...beside(item, "previousElementSibling"));
     if (!item.parentElement?.closest(ITEM) && item.parentElement) out.push(item.parentElement);
   }
+  // A list that has the keys itself and points at a row: its rows take no focus, and their buttons hide.
+  const list = el.closest('[role="tree"], [role="grid"], [role="listbox"]');
+  if (list) out.push(list);
   const view = el.closest("[data-scroll-root]");
   if (view) out.push(view);
   // What is in a menu or a dialog goes with it: back is then where that came from.

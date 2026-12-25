@@ -35,6 +35,23 @@ describe("the keyboard's place", () => {
     expect(document.activeElement?.textContent).toBe("one");
   });
 
+  it("goes to the list itself when its rows take no focus and their buttons hide", () => {
+    render(
+      <div role="tree" tabIndex={0} aria-label="Pages">
+        <div role="presentation">
+          <div role="treeitem">
+            <button>More</button>
+          </div>
+        </div>
+      </div>,
+    );
+    const more = screen.getByRole("button", { name: "More" });
+    const place = placeOf(more);
+    more.setAttribute("disabled", "");
+    expect(returnTo(place)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("tree"));
+  });
+
   it("is kept as a list loses the row that has it", async () => {
     const stop = keepPlaceInLists();
     const { rerender } = render(<Rows rows={["one", "two", "three"]} />);
