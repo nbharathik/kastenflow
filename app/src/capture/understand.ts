@@ -3,4 +3,5 @@
 
 export { readThought } from "../lib/read-thought";
 export { suggest } from "./suggest";
+export { TargetPicker } from "./TargetPicker";
 export { UnderstoodRow } from "./UnderstoodRow";

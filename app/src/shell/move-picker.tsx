@@ -5,11 +5,18 @@
 import { useLayoutEffect } from "react";
 
 import { useShell } from "../lib/store";
-import { warmLazy } from "../lib/warm-lazy";
+import { later } from "../lib/later";
 import { holdTyped } from "./held-typing";
 
-/** The picker, and what loads its code ahead of its first use. */
-export const [MovePicker, loadMovePicker] = warmLazy(() => import("../features/workspace/overlays/MovePicker").then((m) => m.MovePicker));
+const picker = later(() => import("../features/workspace/overlays/MovePicker").then((m) => m.MovePicker));
+
+/** Loads the picker's code ahead of its first use. */
+export const loadMovePicker = picker.fetch;
+
+export function MovePicker({ path }: { path: string }) {
+  const Picker = picker.useCode();
+  return Picker ? <Picker path={path} /> : <MovePickerSoon />;
+}
 
 /** Stands in for the picker until it is there: letters and Backspace are kept
  * for its field, Escape gives up. Enter does nothing, as there is no list to choose from. */

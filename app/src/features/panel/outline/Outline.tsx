@@ -6,6 +6,7 @@ import "./outline.css";
 import { memo, useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 
 import { relativeTime, stampDay } from "../../../lib/dates";
+import { whenIdle } from "../../../lib/idle";
 import { scrollMotion } from "../../../lib/motion";
 import type { NoteMeta } from "../../../lib/vault/types";
 import type { PageEditorHandle } from "../../pages/editor/page-handle";
@@ -33,12 +34,16 @@ function onPageSettled(page: HTMLElement, listener: () => void): () => void {
   let entry = watched.get(page);
   if (!entry) {
     const listeners = new Set<() => void>();
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let drop = () => {};
     const observer = new MutationObserver(() => {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
+      drop();
       timer = setTimeout(() => {
-        timer = null;
-        for (const each of [...listeners]) each();
+        // The headings and the words of the whole page: read when no key waits for an answer.
+        drop = whenIdle(() => {
+          for (const each of [...listeners]) each();
+        }, 1000);
       }, 200);
     });
     observer.observe(page, { childList: true, subtree: true, characterData: true });
@@ -46,7 +51,8 @@ function onPageSettled(page: HTMLElement, listener: () => void): () => void {
       listeners,
       stop: () => {
         observer.disconnect();
-        if (timer) clearTimeout(timer);
+        clearTimeout(timer);
+        drop();
       },
     };
     watched.set(page, entry);

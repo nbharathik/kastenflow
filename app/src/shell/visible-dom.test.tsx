@@ -11,7 +11,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { initialLayout } from "../features/workspace/tabs";
-import { useFindKeys } from "../features/pages/editor/find/FindBar";
+import { useFindKeys } from "../features/pages/editor/find/find-keys";
 import { useShell } from "../lib/store";
 import type { NoteMeta } from "../lib/vault/types";
 import { OpenMenuHost } from "./open-menu";

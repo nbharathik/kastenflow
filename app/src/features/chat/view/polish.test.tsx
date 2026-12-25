@@ -1,13 +1,11 @@
 // The chat's smaller comforts: asking the last question again or another way,
-// naming a chat, finding one, the model in the header, and the "/" list of AI
-// actions.
+// naming a chat, finding one.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { BUILT_IN_ACTIONS } from "../preview/actions";
 import { useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import { newThread, type Answer, type Thread } from "../thread";
@@ -21,7 +19,7 @@ async function show() {
   await useWorkspace.getState().connect({ client: new MemoryVault({}) });
   await store().loadProviders();
   const id = store().start({ open: true });
-  render(<Conversation id={id} variant="dock" page={null} onClose={() => {}} />);
+  render(<Conversation id={id} variant="dock" page={null} frame={{ form: "popup", fold: () => {}, full: () => {} }} />);
   return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement };
 }
 
@@ -43,20 +41,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("asking again", () => {
-  it("offers Regenerate on the newest answer only, and replaces that answer", async () => {
+  it("offers Try again on the newest answer only, and replaces that answer", async () => {
     const { id, box } = await show();
     await ask(id, box, "One", 1, "First answer.");
     await ask(id, box, "Two", 2, "Second answer.");
     const answers = screen.getAllByRole("article", { name: "Answer" });
-    expect(within(answers[0]!).queryByRole("button", { name: "Regenerate" })).toBeNull();
-    await act(async () => fireEvent.click(within(answers[1]!).getByRole("button", { name: "Regenerate" })));
+    expect(within(answers[0]!).queryByRole("button", { name: "Try again" })).toBeNull();
+    await act(async () => fireEvent.click(within(answers[1]!).getByRole("button", { name: "Try again" })));
     expect(chat.rewinds).toEqual([[id, 1]]);
     expect(chat.requests.map((r) => r.text)).toEqual(["One", "Two", "Two"]);
     // The old answer is gone; the new one is waiting for its text.
     expect(screen.queryByText("Second answer.")).toBeNull();
     expect(screen.getByText("First answer.")).toBeTruthy();
     // Nothing to regenerate while it answers.
-    expect(screen.queryByRole("button", { name: "Regenerate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("lets the newest question be edited and sent again, or left alone", async () => {
@@ -105,21 +103,24 @@ describe("a chat's name and header", () => {
     const header = screen.getByRole("banner");
     expect(within(header).getByText("What is a vector clock?")).toBeTruthy();
 
-    fireEvent.click(within(header).getByRole("button", { name: "Rename chat" }));
+    fireEvent.click(within(header).getByRole("button", { name: "Chat options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     let field = within(header).getByRole("textbox", { name: "Chat name" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Clocks" } });
     fireEvent.keyDown(field, { key: "Escape" });
     expect(store().threads[id]!.title).toBeUndefined();
     expect(within(header).getByText("What is a vector clock?")).toBeTruthy();
 
-    fireEvent.click(within(header).getByRole("button", { name: "Rename chat" }));
+    fireEvent.click(within(header).getByRole("button", { name: "Chat options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     field = within(header).getByRole("textbox", { name: "Chat name" }) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "  Clocks  " } });
     fireEvent.submit(field.closest("form")!);
     expect(store().threads[id]!.title).toBe("Clocks");
     expect(within(header).getByText("Clocks")).toBeTruthy();
 
-    fireEvent.click(within(header).getByRole("button", { name: "Rename chat" }));
+    fireEvent.click(within(header).getByRole("button", { name: "Chat options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
     field = within(header).getByRole("textbox", { name: "Chat name" }) as HTMLInputElement;
     expect(field.value).toBe("Clocks");
     fireEvent.change(field, { target: { value: "" } });
@@ -127,12 +128,20 @@ describe("a chat's name and header", () => {
     expect(within(header).getByText("What is a vector clock?")).toBeTruthy();
   });
 
-  it("says which model the chat answers with, and what is set for it", async () => {
-    const { id } = await show();
-    const header = screen.getByRole("banner");
-    expect(within(header).getByText("Claude · model-small")).toBeTruthy();
-    act(() => store().setSettings(id, { reasoningEffort: "high" }));
-    expect(within(header).getByText("Claude · model-small · High effort")).toBeTruthy();
+  it("opens the chats under the name, ready to search, and goes away once one is opened", async () => {
+    const { id, box } = await show();
+    await ask(id, box, "What is a vector clock?", 1, "A clock.");
+    const other = store().start();
+    await act(async () => void (await store().send(other, "Where do we stay?")));
+    const name = within(screen.getByRole("banner")).getByRole("button", { name: "What is a vector clock?" });
+    fireEvent.click(name);
+    const panel = screen.getByRole("dialog", { name: "Chats" });
+    const search = within(panel).getByRole("combobox", { name: "Search chats" });
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: "stay" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(store().active).toBe(other);
+    expect(screen.queryByRole("dialog", { name: "Chats" })).toBeNull();
   });
 });
 
@@ -150,43 +159,20 @@ describe("finding a chat", () => {
     const [a, b, c] = [thread("Clocks", "What is a vector clock?"), thread("Trip", "Where do we stay in Lisbon?"), thread("Budget", "How much is the train?")];
     useChat.setState({ threads: { [a.id]: a, [b.id]: b, [c.id]: c }, order: [a.id, b.id, c.id], active: a.id });
     render(<ThreadList active={a.id} />);
-    const search = screen.getByRole("searchbox", { name: "Search chats" });
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
+    const search = screen.getByRole("combobox", { name: "Search chats" });
+    const names = () => [...document.querySelectorAll(".ui-row .ui-row-title")].map((el) => el.textContent);
+    expect(names()).toHaveLength(3);
 
     fireEvent.change(search, { target: { value: "lisbon" } });
-    expect(within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("Trip")]);
+    expect(names()).toEqual(["Trip"]);
+    // With the line it was said in.
+    expect(screen.getByText("Where do we stay in Lisbon?")).toBeTruthy();
     expect(screen.getByText("1 found")).toBeTruthy();
     fireEvent.change(search, { target: { value: "CLOCK" } });
-    expect(within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("Clocks")]);
+    expect(names()).toEqual(["Clocks"]);
     fireEvent.change(search, { target: { value: "nothing like this" } });
-    expect(screen.getByText("0 found")).toBeTruthy();
+    expect(screen.getByText("No chat has those words")).toBeTruthy();
     fireEvent.change(search, { target: { value: "" } });
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
-  });
-});
-
-describe("the / list of AI actions", () => {
-  it("opens on a / in an empty box, and puts what the action does in the box", async () => {
-    const { box } = await show();
-    fireEvent.change(box, { target: { value: "/" } });
-    const list = await screen.findByRole("dialog", { name: "Run an AI action" });
-    await within(list).findByRole("option", { name: "Outline" });
-    // Every shipped action that is offered in the chat is in the list (the LaTeX editor's own is not).
-    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(BUILT_IN_ACTIONS.filter((a) => a.where.includes("chat")).map((a) => a.title));
-    await act(async () => fireEvent.click(within(list).getByRole("option", { name: "Outline" })));
-    expect(screen.queryByRole("dialog", { name: "Run an AI action" })).toBeNull();
-    expect(box.value).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!.instruction);
-  });
-
-  it("leaves the / alone when closed with Escape, and does not open in the middle of a message", async () => {
-    const { box } = await show();
-    fireEvent.change(box, { target: { value: "/" } });
-    const list = await screen.findByRole("dialog", { name: "Run an AI action" });
-    fireEvent.keyDown(within(list).getByRole("textbox", { name: "Run an AI action" }), { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Run an AI action" })).toBeNull();
-    expect(box.value).toBe("/");
-
-    fireEvent.change(box, { target: { value: "half a thought /" } });
-    expect(screen.queryByRole("dialog", { name: "Run an AI action" })).toBeNull();
+    expect(names()).toHaveLength(3);
   });
 });

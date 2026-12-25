@@ -25,6 +25,9 @@ export function loadNotePage(): Promise<typeof NotePageType> {
   return loading;
 }
 
+/** Whether that code is here: a page can be drawn at once. */
+export const notePageLoaded = (): boolean => loaded !== null;
+
 const Lazy = lazy(() => loadNotePage().then((component) => ({ default: component })));
 
 export function LazyNotePage(props: Props) {

@@ -11,6 +11,6 @@ export interface RowProps {
 }
 
 export function ThoughtRow(props: RowProps) {
-  const Row = props.field.Row;
-  return Row && <Row {...props} />;
+  const Row = props.field.code?.UnderstoodRow;
+  return Row ? <Row {...props} /> : null;
 }

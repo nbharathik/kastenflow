@@ -24,13 +24,14 @@ export interface Prefetcher {
   now(id: string): void;
 }
 
-export function createPrefetcher(load: Load, isOpen: (id: string) => boolean = () => false): Prefetcher {
+/** `fresh`: for how long a thing fetched is taken as still ready; 0 where `load` knows that itself. */
+export function createPrefetcher(load: Load, isOpen: (id: string) => boolean = () => false, fresh = FRESH_MS): Prefetcher {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = 0;
   const done = new Map<string, number>();
   const fetch = (id: string, always: boolean) => {
     const at = performance.now();
-    if (isOpen(id) || at - (done.get(id) ?? -Infinity) < FRESH_MS) return;
+    if (isOpen(id) || at - (done.get(id) ?? -Infinity) < fresh) return;
     // A press is about to need it, so it does not wait for a place.
     if (running >= AT_ONCE && !always) return;
     done.set(id, at);

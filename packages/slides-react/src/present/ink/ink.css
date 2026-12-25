@@ -66,7 +66,7 @@
   filter: drop-shadow(0 0 0.006px var(--ks-ink-laser));
 }
 
-/* The pen's colours, undo, clear and "keep ink": a small strip over the toolbar in the show, and in the presenter's view over the slide. */
+/* The pen's colours, undo, clear and "keep ink": a small strip over the toolbar in the show, and at the foot of the presenter's view. */
 .ks-ink-tools {
   display: flex;
   align-items: center;
@@ -147,21 +147,6 @@
 .ks-ink-button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-/* The presenter's view: the slide's tools sit in a row above it. */
-.ks-pv-now-wrap {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-  min-height: 0;
-}
-
-.ks-pv-ink-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .ks-presenter .ks-show-slide {

@@ -66,6 +66,9 @@ const HIDDEN: &[&str] = &[
     "add_part",
     "rearrange_slide",
     "split_slide",
+    // Brings slides up to date with their page, which the store reads: a step of `update_elements` that `get_deck` names
+    // when there is something to update.
+    "update_talk_slides",
 ];
 
 /// Whether `name` is an operation that is not a tool of its own (see `HIDDEN`): it works inside

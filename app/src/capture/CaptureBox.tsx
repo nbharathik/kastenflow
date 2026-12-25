@@ -15,7 +15,6 @@ import type { Thought } from "../lib/read-thought";
 import type { NoteMeta, VaultClient } from "../lib/vault/types";
 import type { Captured } from "./save";
 import { tagsByUse } from "./tags";
-import { TargetPicker } from "./TargetPicker";
 import { aimOf, INBOX, MAX_RECENT, nextTarget, orderedTargets, placeName, readRecent, remember, wheelStep, type Places, type Target } from "./targets";
 import { ThoughtRow } from "./ThoughtRow";
 import { useThought } from "./use-thought";
@@ -89,6 +88,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
     store(DRAFT, next);
   }, []);
   const field = useThought({ text, setText: write, box, reading });
+  const TargetPicker = field.code?.TargetPicker;
   /** Where it goes as it stands: a project it names comes first. */
   const aim = aimOf(target, field.thought);
 
@@ -217,7 +217,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
           spellCheck
           className="kasten-capture-text"
         />
-        {picking && <TargetPicker places={places} current={target} onPick={choose} onClose={closePicker} />}
+        {picking && TargetPicker && <TargetPicker places={places} current={target} onPick={choose} onClose={closePicker} />}
       </div>
       {/* The picker covers what stands above the footer. */}
       {!picking && <ThoughtRow field={field} clips={aim.kind === "inbox"} className="kasten-capture-row" />}

@@ -122,6 +122,18 @@ impl Run<'_> {
         self.d.events.emit(event);
     }
 
+    /// The vault's tool behind a `use_tool`, so the person sees what is really called.
+    fn behind(&self, name: String, input: Value) -> (String, Value) {
+        let through =
+            self.d.agent.is_kasten_tool(&name) && self.d.agent.strip_tool(&name) == "use_tool";
+        match through.then(|| kasten_mcp::tools::unwrapped(input.clone())) {
+            Some(Ok((tool, arguments))) => {
+                (name.replace("use_tool", &tool), Value::Object(arguments))
+            }
+            _ => (name, input),
+        }
+    }
+
     pub(super) fn card(&self, ask: &Ask, state: ApprovalState) {
         let label = self.d.agent.label();
         self.emit(EventKind::Approval, |e| {
@@ -148,6 +160,7 @@ impl Run<'_> {
                 self.emit(EventKind::Text, |e| e.text = Some(piece));
             }
             Item::Tool { id, name, input } => {
+                let (name, input) = self.behind(name, input);
                 let shown = self.d.agent.strip_tool(&name).to_owned();
                 self.calls.insert(id.clone(), (name, input.clone()));
                 self.emit(EventKind::Tool, |e| {

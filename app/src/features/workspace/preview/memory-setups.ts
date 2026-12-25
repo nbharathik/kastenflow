@@ -115,10 +115,12 @@ export function planSetup(id: string, target: SetupTarget, host: SetupHost, now:
   };
   const files = Object.entries(custom?.files ?? filesOf(id))
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([rel, text]) => ({ path: placed(folder, rel), text: fill(text, /\.(deck|canvas)$/.test(rel)) }));
+    .map(([rel, text]) => ({ path: placed(folder, rel), text: /\.drawio(\.svg)?$/.test(rel) ? text : fill(text, /\.(deck|canvas)$/.test(rel)) }));
   const projectPath = `projects/${folder}/_project.md`;
-  const create = files.filter((f) => !host.exists(f.path)).map((f) => f.path);
-  const keep = files.filter((f) => host.exists(f.path)).map((f) => f.path);
+  // A diagram's picture belongs to its source: one is not put beside another's.
+  const there = (path: string) => host.exists(path) || (path.endsWith(".drawio.svg") && host.exists(path.slice(0, -4)));
+  const create = files.filter((f) => !there(f.path)).map((f) => f.path);
+  const keep = files.filter((f) => there(f.path)).map((f) => f.path);
   const add = Object.fromEntries(Object.entries(m.props).filter(([key]) => !page || page[key] === undefined || page[key] === null));
   const isNew = target.kind === "new";
   const props = Object.keys(add);

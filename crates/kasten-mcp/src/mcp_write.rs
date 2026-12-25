@@ -36,7 +36,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds Markdown to a note, at its end or under a heading. Never removes text."
+        description = "Adds Markdown to a note, at its end or under a heading. Never removes text. The answer gives the blocks that are new and warnings."
     )]
     async fn append(
         &self,
@@ -47,7 +47,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review."
+        description = "Replaces the text under one heading, up to the next heading of the same level. For a paragraph or a few blocks use edit_page. Large removals wait for review."
     )]
     async fn replace_section(
         &self,
@@ -145,7 +145,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sends a full rewrite of a note's body to the user's review queue. Prefer replace_section or append."
+        description = "The last resort: a full rewrite of a note's body, which always waits for the user's review. For less than the whole note use edit_page, replace_section or append."
     )]
     async fn propose_edit(
         &self,

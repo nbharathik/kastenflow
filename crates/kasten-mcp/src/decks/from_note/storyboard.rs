@@ -1,6 +1,6 @@
 //! The storyboard side of `deck_from_note`: `draft` answers the slides a note would make as a storyboard (a title, a point, the evidence and the
 //! notes for each, with the section of the note it came from) without making anything, and `storyboard` makes the deck from entries the
-//! caller has changed. The deck is made with the editor's own operation (`add_storyboard_slides`), so the slides remember the sections they came
+//! caller has changed. Several notes are one storyboard, each opened by a slide that names it. The deck is made with the editor's own operation (`add_storyboard_slides`), so the slides remember the sections they came
 //! from, and it is made in the vault in one write, like every deck this tool makes.
 
 use serde_json::{Value, json};
@@ -8,12 +8,16 @@ use slides_core::agent::{Agent, Store, ToolError, ToolOutput, ToolResult};
 use slides_core::ops::Engine;
 use slides_core::page::{self, StoryEntry, StorySource};
 
-use super::plan::{MOST_SLIDES, Source, picture_path};
+use super::plan::{MOST_SLIDES, Source, name_of, picture_path};
 use super::text::pictures_in;
 use super::{KastenStore, summary};
 
-/// The entries a note would make, as a storyboard, for the caller to change and hand back.
-pub(super) fn draft(source: &Source, path: &str, split: u8) -> ToolResult {
+/// The entries one note would make.
+fn entries_of(
+    source: &Source,
+    path: &str,
+    split: u8,
+) -> Result<(StorySource, Vec<StoryEntry>), ToolError> {
     let note = source
         .read(path)
         .map_err(|e| ToolError::new(e.to_string()))?;
@@ -22,21 +26,73 @@ pub(super) fn draft(source: &Source, path: &str, split: u8) -> ToolResult {
         id: note.meta.id.clone(),
         title: Some(note.meta.title.trim().to_owned()),
         section: None,
-        markdown: note.text.clone(),
+        markdown: note.text,
     };
     let entries = page::draft(&page, split);
+    Ok((page, entries))
+}
+
+/// The entries of a note that is one of several, opened by a slide that names it. The words before its first heading are
+/// that slide's when they are prose alone; with a list or a picture among them they keep a slide of their own.
+/// (The app does the same when it makes a talk from several pages: `openedBy` in `storyboard/pages.ts`.)
+fn opened(page: &StorySource, mut entries: Vec<StoryEntry>) -> Vec<StoryEntry> {
+    if entries.is_empty() {
+        return entries;
+    }
+    let title = page.title.clone().unwrap_or_default();
+    let intro = entries.first_mut().filter(|e| {
+        e.title == title
+            && e.evidence.is_empty()
+            && e.sources.first().is_some_and(|s| s.section.is_none())
+    });
+    if let Some(intro) = intro {
+        intro.layout = Some("section".to_owned());
+        return entries;
+    }
+    let opening = StoryEntry {
+        title,
+        point: None,
+        evidence: Vec::new(),
+        notes: None,
+        layout: Some("section".to_owned()),
+        media: false,
+        sources: vec![StorySource {
+            markdown: String::new(),
+            ..page.clone()
+        }],
+    };
+    entries.insert(0, opening);
+    entries
+}
+
+/// The entries the notes would make, as a storyboard, for the caller to change and hand back.
+pub(super) fn draft(source: &Source, paths: &[String], split: u8) -> ToolResult {
+    let mut entries = Vec::new();
+    for path in paths {
+        let (page, drafted) = entries_of(source, path, split)?;
+        entries.extend(match paths.len() {
+            1 => drafted,
+            _ => opened(&page, drafted),
+        });
+    }
     if entries.is_empty() {
         return Err(ToolError::new(
             "That note has nothing to put on slides: it has no headings and no words.",
         ));
     }
-    Ok(ToolOutput::json(json!({
-        "note": path,
-        "title": note.meta.title.trim(),
+    let title = name_of(source, paths).map_err(ToolError::new)?;
+    let (key, named, same) = match paths {
+        [one] => ("note", json!(one), "the same note"),
+        several => ("notes", json!(several), "the same notes"),
+    };
+    let mut answer = json!({
+        "title": title,
         "slides": entries.len(),
         "entries": entries,
-        "next": "Change the entries as you like (reorder, merge, drop, rewrite title, point, evidence, notes or layout; evidence is one Markdown block each) and call deck_from_note again with the same note and `storyboard` set to them. The slides then remember the sections they came from.",
-    })))
+        "next": format!("Change the entries as you like (reorder, merge, drop, rewrite title, point, evidence, notes or layout; evidence is one Markdown block each) and call deck_from_note again with {same} and `storyboard` set to them. The slides then remember the sections they came from."),
+    });
+    answer[key] = named;
+    Ok(ToolOutput::json(answer))
 }
 
 /// The picture of an evidence block when it is one: `![alt](src)` or `![[name.png|alt]]` alone on its line.
@@ -78,7 +134,7 @@ fn resolve(source: &Source, note: &str, entry: &mut StoryEntry, warnings: &mut V
 pub(super) fn build(
     source: &Source,
     store: &mut KastenStore<'_>,
-    path: &str,
+    paths: &[String],
     title: Option<&str>,
     theme: Option<&str>,
     entries: Vec<StoryEntry>,
@@ -88,14 +144,10 @@ pub(super) fn build(
             "`storyboard` has no entries. Ask for the draft first (`draft`: true) and hand its entries back, changed or not.",
         ));
     }
-    let note = source
-        .read(path)
-        .map_err(|e| ToolError::new(e.to_string()))?;
-    let name = title
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| note.meta.title.trim())
-        .to_owned();
+    let name = match title.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(title) => title.to_owned(),
+        None => name_of(source, paths).map_err(ToolError::new)?,
+    };
     let mut warnings = Vec::new();
     let mut entries = entries;
     if entries.len() > MOST_SLIDES - 1 {
@@ -105,7 +157,15 @@ pub(super) fn build(
         entries.truncate(MOST_SLIDES - 1);
     }
     for entry in &mut entries {
-        resolve(source, path, entry, &mut warnings);
+        // Pictures are looked for beside the note the entry came from, when it is one of those named.
+        let from = entry
+            .sources
+            .first()
+            .and_then(|s| paths.iter().find(|p| **p == s.page))
+            .or(paths.first())
+            .cloned()
+            .unwrap_or_default();
+        resolve(source, &from, entry, &mut warnings);
     }
     // The pictures that are on the slides: the ones in the vault (the web's are left out by the operation).
     let pictures = entries
@@ -136,7 +196,7 @@ pub(super) fn build(
         "deck": saved.name,
         "hash": saved.hash,
         "title": name,
-        "from": [path],
+        "from": paths,
         "slides": slides,
         "pictures": pictures,
         "cited": Vec::<String>::new(),

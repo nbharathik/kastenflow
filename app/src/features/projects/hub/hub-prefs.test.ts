@@ -10,8 +10,8 @@ beforeEach(() => {
 });
 
 describe("what the hub remembers", () => {
-  it("starts as a gallery in the person's own order, showing every status", () => {
-    expect(DEFAULT_HUB).toEqual({ layout: "gallery", sort: "manual", status: "all" });
+  it("starts as a list in the person's own order, showing every status", () => {
+    expect(DEFAULT_HUB).toEqual({ layout: "list", sort: "manual", status: "all" });
   });
 
   it("reads only what is valid from what was stored", () => {
@@ -34,10 +34,10 @@ describe("what the hub remembers", () => {
 
   it("is read again after a reload", () => {
     useHubPrefs.getState().open("/notes/work");
-    useHubPrefs.getState().set({ layout: "list" });
+    useHubPrefs.getState().set({ layout: "gallery" });
     useHubPrefs.setState({ vault: "", prefs: DEFAULT_HUB });
     useHubPrefs.getState().open("/notes/work");
-    expect(useHubPrefs.getState().prefs.layout).toBe("list");
+    expect(useHubPrefs.getState().prefs.layout).toBe("gallery");
   });
 
   it("carries on when storage is full or blocked", () => {
@@ -47,8 +47,8 @@ describe("what the hub remembers", () => {
     };
     try {
       useHubPrefs.getState().open("/notes/work");
-      useHubPrefs.getState().set({ layout: "list" });
-      expect(useHubPrefs.getState().prefs.layout).toBe("list");
+      useHubPrefs.getState().set({ layout: "gallery" });
+      expect(useHubPrefs.getState().prefs.layout).toBe("gallery");
     } finally {
       Storage.prototype.setItem = real;
     }

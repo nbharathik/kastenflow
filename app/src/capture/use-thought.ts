@@ -30,8 +30,8 @@ export interface ThoughtField {
   thought: Thought | null;
   /** What is typed, read again now: midnight may have passed since the last letter. Waits for the reader. */
   read(): Promise<Thought>;
-  /** Draws the parts, once the reader is there. */
-  Row: Reader["UnderstoodRow"] | null;
+  /** What draws the parts and the places, once it is there. */
+  code: Reader | null;
   /** Leaves the part as the words it was. */
   leave(part: ThoughtPart): void;
   accept(suggestion: Suggestion): void;
@@ -79,7 +79,7 @@ export function useThought({ text, setText, box, reading, todo = false }: Option
     active,
     thought,
     read: async () => readWith(await loadReader()),
-    Row: reader?.UnderstoodRow ?? null,
+    code: reader,
     leave(part) {
       setOff((was) => new Set([...was, part.key]));
       box.current?.focus();

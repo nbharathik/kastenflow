@@ -10,7 +10,7 @@ use kasten_core::{Instant, Kasten, Outcome, Result};
 use serde_json::{Value, json};
 
 use super::lookup::{Lookup, STAGED_NOTE, Staged, Writes, locked};
-use super::today;
+use super::{today, told};
 use crate::params::*;
 
 /// Builds the op (resolving the notes it names) and runs it through the
@@ -21,8 +21,11 @@ pub(crate) fn agent(
     build: impl FnOnce(&Kasten) -> Result<AgentOp>,
 ) -> Result<Value> {
     let op = build(k)?;
+    let before = told::before(k, &op);
     let outcome = k.agent_run(session, &op, Instant::now())?;
     let mut out = serde_json::to_value(outcome).unwrap_or_default();
+    told::after(k, &op, before, &mut out);
+    told::remind(k, &session.id, &op, &mut out);
     out["session"] = json!(session.id);
     Ok(out)
 }
@@ -40,13 +43,21 @@ pub(crate) fn agent_in(
         Writes::Direct => agent(k, session, |k| build(k)),
         Writes::Staged(set) => {
             let mut set = locked(set);
-            let op = build(&Staged {
+            let was = Staged {
                 kasten: k,
                 set: &set,
-            })?;
+            };
+            let op = build(&was)?;
+            let before = told::before(&was, &op);
             let outcome = k.stage(&mut set, session, &op, Instant::now())?;
             let staged = matches!(outcome, Outcome::Staged { .. });
             let mut out = serde_json::to_value(outcome).unwrap_or_default();
+            let is = Staged {
+                kasten: k,
+                set: &set,
+            };
+            told::after(&is, &op, before, &mut out);
+            told::remind(k, &session.id, &op, &mut out);
             out["session"] = json!(session.id);
             if staged {
                 out["note"] = json!(STAGED_NOTE);

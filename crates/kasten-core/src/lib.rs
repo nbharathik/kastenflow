@@ -66,6 +66,7 @@ pub mod pages;
 pub mod policy;
 mod preimage;
 pub mod props;
+pub mod publish;
 mod readable;
 mod rename;
 pub mod repeat;
@@ -94,9 +95,11 @@ pub mod text_highlights;
 pub mod thought;
 mod time;
 mod trash;
+mod underway;
 mod vault;
 pub mod vectors;
 pub mod watch;
+pub mod widget;
 
 pub use aside::keep_aside;
 pub use config::Config;
@@ -117,7 +120,7 @@ pub use engine::{
 };
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
-    setups,
+    SetupThing, setups,
 };
 pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};

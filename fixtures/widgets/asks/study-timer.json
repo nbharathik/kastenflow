@@ -1,0 +1,16 @@
+{
+  "ask": "A study timer with 25 minutes and a counter for the rounds",
+  "good": "A timer and a counter, side by side.\n\n```widget\ncolumns: Study\n- countdown: Focus\n  timer: 25m\n  done: Take a break\n- counter: Rounds\n  value: 0\n  goal: 4\n```",
+  "sloppy": "columns: Study\n- timer: Focus\n  duration: 25 minutes\n  message: Take a break\n- counter: Rounds\n  value: 0\n  target: 4\n\nPress start when you are ready.",
+  "broken": "```json\n{\"kind\": \"columns\", \"title\": \"Study\", \"parts\": [{\"kind\": \"countdown\", \"title\": \"Focus\", \"timer\": \"25m\"}, {\"kind\": \"coun",
+  "expect": {
+    "kinds": [
+      "columns",
+      "countdown",
+      "counter"
+    ],
+    "sums": {
+      "rounds": 0
+    }
+  }
+}

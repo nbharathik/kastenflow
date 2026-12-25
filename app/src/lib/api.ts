@@ -131,6 +131,11 @@ export async function mcpSetupConnect(id: string): Promise<string> {
   return invoke<string>("mcp_setup_connect", { id });
 }
 
+/** Takes KastenFlow out of one app's settings again; says what was done. */
+export async function mcpSetupDisconnect(id: string): Promise<string> {
+  return invoke<string>("mcp_setup_disconnect", { id });
+}
+
 /** Shows a vault file in the system's file manager, or with no path the
  * vault's folder. Nothing in the browser preview, which has no folder. */
 export async function revealInFolder(path?: string): Promise<void> {
@@ -156,8 +161,10 @@ export async function vaultReady(): Promise<void> {
 }
 
 export interface VaultChoices {
-  /** The vault open now, if any. */
+  /** The vault the app is set to open, if any. */
   current: string | null;
+  /** Whether that one is open now. */
+  open: boolean;
   /** Vaults opened lately, newest first. */
   recent: string[];
   /** Where a new vault would go. */

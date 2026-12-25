@@ -3,7 +3,7 @@
 // agent may write above it while a day is typed.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stampDay } from "../../lib/dates";
 import { MemoryVault } from "../workspace/preview/memory-vault";
@@ -12,6 +12,10 @@ import { undoLast } from "../workspace/undo";
 import { useTaskRows } from "./task-rows";
 import { setTaskDay, tickTask } from "./todo-actions";
 import { TodoList } from "./TodoList";
+import { fetchPutOff } from "../../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const PATH = "library/home.md";
 const HEAD = "---\ntitle: Home\n---\n";

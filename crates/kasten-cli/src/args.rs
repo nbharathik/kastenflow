@@ -22,6 +22,11 @@ const SWITCHES: [&str; 10] = [
     "-h",
 ];
 
+/// `kasten tool NAME --json '{…}'` gives the tool its arguments; every other command prints JSON with `--json`.
+fn takes_json(positional: &[String], arg: &str) -> bool {
+    arg == "--json" && positional.first().is_some_and(|command| command == "tool")
+}
+
 impl Args {
     pub fn parse(raw: impl IntoIterator<Item = String>) -> Result<Args, String> {
         let mut positional = Vec::new();
@@ -35,7 +40,7 @@ impl Args {
             if let Some(flag) = arg.strip_prefix("--").filter(|f| !f.is_empty()) {
                 if let Some((name, value)) = flag.split_once('=') {
                     flags.push((format!("--{name}"), Some(value.to_owned())));
-                } else if SWITCHES.contains(&arg.as_str()) {
+                } else if SWITCHES.contains(&arg.as_str()) && !takes_json(&positional, &arg) {
                     flags.push((arg, None));
                 } else {
                     let value = iter.next().ok_or_else(|| format!("{arg} needs a value"))?;
@@ -114,5 +119,7 @@ mod tests {
         assert!(args.has("--json"));
         assert_eq!(args.number("--limit", 20).unwrap(), 5);
         assert!(Args::parse(["--tags".to_owned()]).is_err());
+        let tool = Args::parse(["tool", "search", "--json", "{}"].map(String::from)).unwrap();
+        assert_eq!(tool.value("--json"), Some("{}"));
     }
 }
