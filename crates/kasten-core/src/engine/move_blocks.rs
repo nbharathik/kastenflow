@@ -225,7 +225,7 @@ impl Kasten {
 
         // Footnotes whose words stay behind come along.
         let pieces = [
-            vec![cut.start..cut.end],
+            std::iter::once(cut.start..cut.end).collect(),
             vec![0..cut.start, cut.end..body.len()],
         ];
         let notes = along(body, &pieces).come;
