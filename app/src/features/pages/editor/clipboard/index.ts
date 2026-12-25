@@ -9,6 +9,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { milkdownCodec } from "../milkdown-codec";
+import { boxedLines } from "./boxes";
 import { copiedText, copySerializer, inTheirList } from "./copy";
 import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
 import { pasteCells } from "./grid";
@@ -37,7 +38,7 @@ function read(ctx: Ctx, text: string): Fragment {
   const rows = tabbedRows(text);
   if (rows) return Fragment.from(tableOf(schema, rows));
   const codec = milkdownCodec(ctx);
-  const blocks = codec.parse(text).filter((node) => !codec.isBlank?.(node));
+  const blocks = codec.parse(boxedLines(text)).filter((node) => !codec.isBlank?.(node));
   // Something Markdown shows nothing for, such as a link's address on its own, is still the words that were copied.
   return blocks.length > 0 ? Fragment.fromArray(blocks) : plainLines(schema, text);
 }
