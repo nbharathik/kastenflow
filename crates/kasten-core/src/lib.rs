@@ -116,7 +116,7 @@ pub use engine::{Digest, DigestSession};
 pub use engine::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
 };
-pub use engine::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use engine::{Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth};
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,
@@ -127,6 +127,7 @@ pub use engine::{NewStudio, StudioInfo};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use error::{Error, Result};
+pub use history::HistorySource;
 pub use id::ulid_at;
 pub use journal_path::{journal_path, journal_path_in, project_journal_of};
 pub use lock::WriteLock;

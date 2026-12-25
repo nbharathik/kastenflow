@@ -259,6 +259,7 @@ mod trash_subpages;
 mod undo;
 mod undo_commit;
 mod undo_rollback;
+mod vault_opens;
 mod vectors;
 mod verify;
 mod view_order;

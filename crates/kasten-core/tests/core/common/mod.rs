@@ -76,3 +76,29 @@ pub fn dev_vault() -> TempVault {
 pub const NOW: Instant = Instant {
     millis: 1_790_236_800_000,
 };
+
+/// Closes a folder to reading, as a folder of another account's is. False
+/// when that keeps nobody out here: root may read everything, and Windows
+/// has no such mark.
+pub fn close_folder(dir: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read_dir(dir).is_err() {
+            return true;
+        }
+        open_folder(dir);
+    }
+    let _ = dir;
+    false
+}
+
+pub fn open_folder(dir: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let _ = dir;
+}

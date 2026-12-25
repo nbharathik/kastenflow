@@ -1,0 +1,123 @@
+//! A vault whose history cannot be used: it opened without it, says so, and
+//! can start a new one or bring back the one its backup holds.
+
+use serde::Serialize;
+
+use super::Kasten;
+use crate::error::{Error, Result};
+use crate::history::{self, Found, History, HistorySource, redacted};
+use crate::time::Instant;
+
+/// Why the vault is open without its history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryTrouble {
+    /// What is wrong, as the rest of a sentence that starts with "History is
+    /// off:", without a full stop.
+    pub what: String,
+}
+
+/// What was found out about the history when the vault opened.
+#[derive(Debug, Default)]
+pub(super) struct HistoryNews {
+    trouble: Option<HistoryTrouble>,
+    /// A sentence about what was put right.
+    mended: Option<String>,
+}
+
+/// `found` as the history to go on with, and what to say about it.
+pub(super) fn opened(found: Found) -> (Option<History>, HistoryNews) {
+    match found {
+        Found::None => (None, HistoryNews::default()),
+        Found::Open(history, mended) => (
+            Some(history),
+            HistoryNews {
+                trouble: None,
+                mended,
+            },
+        ),
+        Found::Broken(what) => (
+            None,
+            HistoryNews {
+                trouble: Some(HistoryTrouble { what }),
+                mended: None,
+            },
+        ),
+    }
+}
+
+impl Kasten {
+    fn news(&self) -> std::sync::MutexGuard<'_, HistoryNews> {
+        self.history_news.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Why this vault is open without the history it has, if it is.
+    pub fn history_trouble(&self) -> Option<HistoryTrouble> {
+        self.news().trouble.clone()
+    }
+
+    /// What to tell the person about the history.
+    pub(super) fn history_notice(&self) -> Option<String> {
+        let news = self.news();
+        match (&news.trouble, &news.mended) {
+            (Some(trouble), _) => Some(format!(
+                "History is off: {}. Your pages open and save as always, but no version of them is kept",
+                trouble.what
+            )),
+            (None, mended) => mended.clone(),
+        }
+    }
+
+    /// Sets a damaged history aside and starts a new one with everything in
+    /// the vault. Returns the name the damaged one has now, in the vault's
+    /// folder; None when there was nothing left to set aside.
+    pub fn start_history_again(&self, now: Instant) -> Result<Option<String>> {
+        let name = self.config().name;
+        self.renew(|root| history::start_again(root, &name, now))
+    }
+
+    /// Sets a damaged history aside and brings back the one `source` holds.
+    /// No page changes: what the backup has not got becomes the next entry.
+    /// Returns what `start_history_again` does.
+    pub fn history_from_backup(
+        &self,
+        source: &HistorySource,
+        now: Instant,
+    ) -> Result<Option<String>> {
+        self.is_damaged()?;
+        let token = match source {
+            HistorySource::Remote { token, .. } => token.as_ref(),
+            HistorySource::File(_) => None,
+        };
+        let fetched = history::fetch_whole(self.vault.root(), source)
+            .map_err(|err| redacted(err, token))?;
+        let aside = self.renew(|root| history::put_in_place(root, fetched, now))?;
+        self.state().outside = Some(now.millis);
+        self.wake_workers();
+        Ok(aside)
+    }
+
+    /// Only a history that cannot be used is ever moved.
+    fn is_damaged(&self) -> Result<()> {
+        if self.has_history() || self.news().trouble.is_none() {
+            return Err(Error::Invalid(
+                "This vault's history is not damaged, so it stays as it is".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn renew(
+        &self,
+        make: impl FnOnce(&std::path::Path) -> Result<(History, Option<String>)>,
+    ) -> Result<Option<String>> {
+        let (history, aside) = self.lock.hold(|| {
+            self.is_damaged()?;
+            make(self.vault.root())
+        })?;
+        let _ = self.history.set(history);
+        *self.news() = HistoryNews::default();
+        self.wake_workers();
+        Ok(aside)
+    }
+}

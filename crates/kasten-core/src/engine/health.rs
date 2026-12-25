@@ -49,6 +49,8 @@ pub struct IndexHealth {
 #[serde(rename_all = "camelCase")]
 pub struct HistoryHealth {
     pub on: bool,
+    /// Why it is off though the vault has one.
+    pub trouble: Option<super::HistoryTrouble>,
     /// Edits waiting for their commit.
     pub pending: usize,
     /// Milliseconds since the Unix epoch.
@@ -94,6 +96,8 @@ pub struct Health {
     /// `(conflict …)` copies a save or a sync left, by path.
     pub conflicts: Vec<String>,
     pub last_check: Option<LastCheck>,
+    /// Folders that could not be read, by path: what is in them is in no list.
+    pub unread: Vec<String>,
     /// The sync app whose folder holds the vault, if any.
     pub synced: Option<String>,
     /// The vault's format version.
@@ -193,6 +197,7 @@ impl Kasten {
         let unindexed = self.state().unindexed.len();
         let schema = self.index().schema();
         let notices = self.notices();
+        let trouble = self.history_trouble();
         let pending = self.pending_edits().len();
         Health {
             revision: self.revision(),
@@ -215,6 +220,7 @@ impl Kasten {
             },
             history: HistoryHealth {
                 on: self.has_history(),
+                trouble,
                 pending,
                 last_commit,
                 busy: self
@@ -230,6 +236,7 @@ impl Kasten {
             trash: TrashHealth { items, bytes },
             conflicts,
             last_check: self.last_check(),
+            unread: self.vault.unread(),
             synced: crate::synced_by(self.root(), crate::home_folder().as_deref())
                 .map(str::to_owned),
             format: self.config().format,

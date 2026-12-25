@@ -91,6 +91,11 @@ const RULES: &[Rule] = &[
                 "a half-built restore in the hidden folder Kasten made for it",
             ),
             (
+                "crates/kasten-core/src/history/renew.rs",
+                1,
+                "the folder in the local cache a history from the backup was fetched into, once it took its place or could not",
+            ),
+            (
                 "crates/kasten-core/src/engine/stage/mod.rs",
                 1,
                 "a chat's staged changes in the local cache, never vault content",

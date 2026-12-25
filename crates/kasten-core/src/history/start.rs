@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use git2::{IndexAddOption, Repository, RepositoryInitOptions};
+use git2::{Repository, RepositoryInitOptions};
 
 use super::folder::{has_git_folder, ignore_local, stays_inside};
 use super::locks::Writing;
@@ -24,31 +24,14 @@ impl History {
         stays_inside(&repo, root)?;
         keep_line_endings(&repo)?;
         ignore_local(root)?;
-        let history = History {
-            repo: std::sync::Mutex::new(repo),
-            root: root.to_owned(),
-        };
-        {
-            let repo = history.repo();
-            let mut index = repo.index()?;
-            // Files too big for GitHub stay out of the first commit too.
-            let mut too_big = Vec::new();
-            let mut leave_out = |path: &Path, _: &[u8]| {
-                let path = path.to_string_lossy().replace('\\', "/");
-                if crate::backup::skip::too_big(root, &path) {
-                    too_big.push(path);
-                    1
-                } else {
-                    0
-                }
-            };
-            index.add_all(["*"], IndexAddOption::DEFAULT, Some(&mut leave_out))?;
-            if !too_big.is_empty() && crate::backup::skip::screen(root, &too_big).wrote {
-                index.add_path(Path::new(crate::backup::SKIP_PATH))?;
-            }
-            index.write()?;
-        }
-        history.commit_index(&format!("init: {name}"), &Actor::Human, "init", &[])?;
+        let history = History::over(repo, root);
+        history.commit_with(
+            &history.dirty()?,
+            &format!("init: {name}"),
+            &Actor::Human,
+            "init",
+            &[],
+        )?;
         Ok(history)
     }
 

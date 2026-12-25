@@ -12,7 +12,7 @@ use crate::time::Instant;
 
 /// A hidden name of its own, short whatever the target's name: a note named
 /// near the file system's limit can still be saved.
-fn temp_path(target: &Path) -> PathBuf {
+pub(crate) fn temp_path(target: &Path) -> PathBuf {
     target.with_file_name(format!(".kasten-{}.tmp", ulid_at(Instant::now().millis)))
 }
 

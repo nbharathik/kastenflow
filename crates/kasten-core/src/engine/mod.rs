@@ -60,6 +60,7 @@ mod generator_library;
 mod graph;
 mod health;
 mod highlight_cards;
+mod history_rescue;
 mod init;
 mod journals;
 mod kits;
@@ -176,6 +177,7 @@ pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
@@ -222,6 +224,9 @@ pub struct Kasten {
     config_watch: Mutex<live_config::ConfigWatch>,
     lock: WriteLock,
     history: OnceLock<History>,
+    /// Why there is none though the vault has one, or what was put right in
+    /// it (engine/history_rescue.rs).
+    history_news: Mutex<history_rescue::HistoryNews>,
     index: Mutex<Index>,
     state: Mutex<State>,
     /// Held while an agent op is weighed against the soft limits and run,
@@ -281,7 +286,7 @@ impl Kasten {
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = Config::load(vault.root());
+        let settings = live_config::read(vault.root(), Config::load);
         // Before anything is written: a newer format is left as it is, also
         // when its settings do not read here.
         let format = match &settings {
@@ -294,10 +299,11 @@ impl Kasten {
             )));
         }
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
-        let history = OnceLock::new();
-        if let Some(found) = History::open(vault.root())? {
-            let _ = history.set(found);
-        }
+        let lock = WriteLock::new(vault.root());
+        // Nor does a damaged history.
+        let (found, history_news) =
+            history_rescue::opened(crate::history::find(vault.root(), &lock));
+        let history = found.map_or_else(OnceLock::new, OnceLock::from);
         // Settings that do not read keep nobody from their notes.
         let (config, watch) = match settings {
             Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
@@ -305,12 +311,13 @@ impl Kasten {
         };
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
-            lock: WriteLock::new(vault.root()),
+            lock,
             agents_lock: WriteLock::for_agents(vault.root()),
             vault,
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
             history,
+            history_news: Mutex::new(history_news),
             index: Mutex::new(index),
             state: Mutex::new(State::default()),
             agent_turn: Mutex::new(()),
@@ -381,6 +388,9 @@ impl Kasten {
         if self.has_history() {
             return Ok(());
         }
+        if let Some(trouble) = self.history_trouble() {
+            return Err(Error::Invalid(format!("History is off: {}", trouble.what)));
+        }
         let name = self.config().name;
         let history = self.lock.hold(|| History::init(self.vault.root(), &name))?;
         let _ = self.history.set(history);
@@ -407,13 +417,14 @@ impl Kasten {
     }
 
     /// What to tell the person that went wrong with a file of the vault's own
-    /// and was put right, or waits for them: about the settings, and about the
-    /// search index. Nothing when all is as it should be.
+    /// and was put right, or waits for them: about its history,
+    /// the settings and the search index. Nothing when all is as it should be.
     pub fn notices(&self) -> Vec<String> {
         // Each lock is taken and let go on its own line.
+        let history = self.history_notice();
         let settings = self.config_notice();
         let index = self.index().notice();
-        settings.into_iter().chain(index).collect()
+        [history, settings, index].into_iter().flatten().collect()
     }
 
     /// Runs one op under the write lock, indexes what it touched, and

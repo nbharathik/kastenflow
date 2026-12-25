@@ -9,14 +9,17 @@ use git2::Repository;
 use crate::error::{Error, Result};
 
 /// The ignore lines for the files that belong to this computer.
-const LOCAL_FILES: &str = ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n";
+const LOCAL_FILES: &str =
+    ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n/.git-damaged-*\n";
 
 /// Kasten's files that belong to this computer, never to history: the
 /// cache (the index, with every note's text, and the MCP token), the
-/// write lock, and a temporary file a write stopped half way left.
+/// write lock, a history that was set aside, and a temporary file a write
+/// stopped half way left.
 pub(crate) fn local_only(path: &str) -> bool {
     path.starts_with(".kasten/cache/")
         || path == ".kasten/write.lock"
+        || path.starts_with(super::aside::ASIDE)
         || path
             .rsplit('/')
             .next()

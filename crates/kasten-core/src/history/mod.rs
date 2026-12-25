@@ -3,6 +3,8 @@
 //! their session in trailers. History is only ever added to: nothing here
 //! amends, rebases, resets or force-pushes.
 
+mod adding;
+mod aside;
 mod auth;
 mod bundle;
 mod changes;
@@ -11,25 +13,30 @@ mod folder;
 mod held;
 mod locks;
 mod log;
+mod mend;
 pub(crate) mod merging;
 mod named;
 mod plain;
 mod push;
 mod remote;
+mod renew;
 mod restage;
 mod start;
 mod trail;
 mod untrash;
+mod waiting;
 mod worktree;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use git2::{Repository, RepositoryOpenFlags, Signature, StatusOptions};
+use git2::{Repository, RepositoryOpenFlags, Signature};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
+pub use adding::LeftOut;
 pub use auth::{GitToken, SignIn, choose, https_origin, redact, redacted};
 pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_bundle};
 pub use changes::FileChange;
@@ -40,9 +47,12 @@ use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
 pub use named::{LABEL_MAX, clean_label};
+pub(crate) use mend::{Found, find};
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
+pub use renew::HistorySource;
+pub(crate) use renew::{fetch_whole, put_in_place, start_again};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 
@@ -88,6 +98,8 @@ impl From<git2::Error> for Error {
 pub struct History {
     repo: Mutex<Repository>,
     root: PathBuf,
+    /// The files no entry could take in, and why (history/adding.rs).
+    left_out: Mutex<BTreeMap<String, String>>,
 }
 
 impl std::fmt::Debug for History {
@@ -109,10 +121,15 @@ impl History {
         // Best effort: `dirty` leaves the local files out regardless.
         let _ = exclude_local(root);
         let _ = keep_line_endings(&repo);
-        Ok(Some(History {
+        Ok(Some(History::over(repo, root)))
+    }
+
+    fn over(repo: Repository, root: &Path) -> History {
+        History {
             repo: Mutex::new(repo),
             root: root.to_owned(),
-        }))
+            left_out: Mutex::default(),
+        }
     }
 
     pub(crate) fn repo(&self) -> MutexGuard<'_, Repository> {
@@ -133,7 +150,8 @@ impl History {
     }
 
     /// Commits the current state of `paths` (added, changed or gone).
-    /// Returns the new commit's id, or None when nothing changed.
+    /// Returns the new commit's id, or None when nothing changed. A file that
+    /// cannot be read is left out and named by `left_out`.
     pub fn commit(
         &self,
         paths: &[String],
@@ -164,14 +182,7 @@ impl History {
         {
             let repo = self.repo();
             let mut index = Self::fresh_index(&repo)?;
-            for path in paths.iter().filter(|p| !local_only(p)) {
-                let rel = Path::new(path);
-                if self.root.join(rel).is_file() {
-                    index.add_path(rel)?;
-                } else if index.get_path(rel, 0).is_some() {
-                    index.remove_path(rel)?;
-                }
-            }
+            self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
             // it would block every push.
@@ -243,25 +254,6 @@ impl History {
             &parents,
         )?;
         Ok(Some(id.to_string()))
-    }
-
-    /// Paths that differ from the last commit, ignored files aside.
-    pub fn dirty(&self) -> Result<Vec<String>> {
-        let repo = self.repo();
-        let mut options = StatusOptions::new();
-        options
-            .include_untracked(true)
-            .recurse_untracked_dirs(true)
-            .include_ignored(false);
-        let statuses = repo.statuses(Some(&mut options))?;
-        let mut out: Vec<String> = statuses
-            .iter()
-            .filter_map(|e| e.path().ok().map(str::to_owned))
-            .filter(|p| !local_only(p))
-            .collect();
-        out.sort();
-        out.dedup();
-        Ok(out)
     }
 
     /// The checked-out branch.
