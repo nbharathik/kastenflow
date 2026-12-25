@@ -1,6 +1,5 @@
 import type { Element, Text } from "@kasten-slides/wasm";
 import { type JSX, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
 import { Upright } from "../../render/elements/Upright.tsx";
 import { frameStyle } from "../../render/frame.ts";
@@ -161,21 +160,23 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
         </Upright>
       </div>
       {slash.list}
-      {link && handle.current
-        ? createPortal(
-            <LinkPopover
-              handle={handle.current}
-              mode={link.mode}
-              href={link.href}
-              anchor={link.anchor}
-              hasSelection={link.hasSelection}
-              onClose={() => setLink(null)}
-              onEdit={() => open("edit", link.href)}
-              actions={linkActions(session)}
-            />,
-            document.body,
-          )
-        : null}
+      {/* It draws itself over the page, and takes the editor's colours from where it stands here. */}
+      {link && handle.current ? (
+        <LinkPopover
+          handle={handle.current}
+          mode={link.mode}
+          href={link.href}
+          anchor={link.anchor}
+          hasSelection={link.hasSelection}
+          onClose={() => setLink(null)}
+          onEdit={() => open("edit", link.href)}
+          onMore={() => {
+            setLink(null);
+            ui.openDialog("link");
+          }}
+          actions={linkActions(session)}
+        />
+      ) : null}
     </div>
   );
 }
