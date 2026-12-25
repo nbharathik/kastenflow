@@ -247,8 +247,9 @@ pub(super) fn body_of(
 }
 
 pub(super) fn joined(mut tags: Vec<String>, more: &[String]) -> Vec<String> {
+    let mut seen: HashSet<String> = tags.iter().map(|t| t.to_lowercase()).collect();
     for tag in more {
-        if !tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
+        if seen.insert(tag.to_lowercase()) {
             tags.push(tag.clone());
         }
     }

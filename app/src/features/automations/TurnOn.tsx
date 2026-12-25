@@ -100,7 +100,7 @@ export function TurnOn({ automation, onClose }: { automation: Automation; onClos
               {engine.note}
             </Fact>
           )}
-          <Fact name="When it runs">Only while this computer and KastenFlow are on.{draft.when.kind === "time" && " A run that was missed is made up for once."}</Fact>
+          <Fact name="When it runs">Only while this computer and KastenFlow are on. Another computer runs it as well if you turn it on there.{draft.when.kind === "time" && " A run that was missed is made up for once."}</Fact>
           <Fact name="Its results">{draft.withoutReview ? "They are written at once, without your look. Undo takes a whole run back." : "They wait here and in the Inbox. Nothing is in your notes until you apply them."}</Fact>
         </dl>
         {problem && (

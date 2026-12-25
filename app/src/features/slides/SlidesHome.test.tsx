@@ -45,7 +45,7 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
-const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
+const cards = () => [...document.querySelectorAll<HTMLElement>(".sh-decks [data-row]")];
 /** The titles of the deck cards, in the order they are drawn. */
 const order = () => cards().map((card) => card.querySelector(".sh-title")!.textContent);
 const card = (title: string) => cards().find((each) => each.querySelector(".sh-title")!.textContent === title)!;
@@ -172,6 +172,13 @@ describe("the decks", () => {
     expect(screen.getByRole("status").textContent).toBe("3 of 4");
     fireEvent.click(screen.getByRole("button", { name: "show all" }));
     await waitFor(() => expect(order()).toHaveLength(4));
+  });
+
+  it("leave the kept slides to a section of their own, under the decks", async () => {
+    await open();
+    act(() => useDecks.setState(({ list }) => ({ list: [...list, { ...list[0]!, path: "library/kept-slides.deck", title: "Kept slides", kept: true }] })));
+    expect(order()).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Kept slides" })).toBeTruthy();
   });
 
   it("stand still while the pointer is among them, and take the new order when it leaves", async () => {

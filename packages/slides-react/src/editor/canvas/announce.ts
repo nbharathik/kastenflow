@@ -25,6 +25,14 @@ export function selectionLine(element: Element, place: number, count: number): s
   return `${head}: ${words.length > room ? `${words.slice(0, room - 1).trimEnd()}…` : words}`;
 }
 
+/** What is said when things came to the slide or went from it, by hand or by undo. Nothing when some took the place of others (a group, a thing turned into another). */
+export function changedLine(before: readonly Element[], after: readonly Element[]): string {
+  const gone = before.filter((element) => !after.some(({ id }) => id === element.id));
+  const come = after.filter((element) => !before.some(({ id }) => id === element.id));
+  if ((gone.length === 0) === (come.length === 0)) return "";
+  return gone.length > 0 ? `${describe(gone)} removed` : `${describe(come)} added`;
+}
+
 /** What is said once arrow keys have moved things: "Text box moved to 120, 80", or for several the top left corner of them all. Nothing when none has a place. */
 export function movedLine(elements: readonly Element[], boxOf: (element: Element) => { x: number; y: number } | null): string {
   const boxes = elements.flatMap((element) => boxOf(element) ?? []);

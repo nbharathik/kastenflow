@@ -83,7 +83,7 @@ const undoButton = () => screen.getByRole("button", { name: "Undo this chat's ch
 
 beforeEach(() => {
   localStorage.clear();
-  useSessionUi.setState({ dismissed: {}, undoAsked: {} });
+  useSessionUi.setState({ dismissed: {}, undoAsked: {}, undid: {} });
 });
 afterEach(cleanup);
 
@@ -123,6 +123,24 @@ describe("Undo this chat's changes", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
     expect(vault.undoneSession).toBe(1);
     expect((await screen.findByRole("status")).textContent).toContain("Undid 6 changes");
+  });
+
+  it("still offers the way back after the chat was folded and opened again", async () => {
+    await open(2);
+    await act(async () => fireEvent.click(undoButton()));
+    cleanup();
+    render(<Bar />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toEqual(["u-a1", "u-a2"]);
+    expect(screen.queryByRole("button", { name: "Undo the undo" })).toBeNull();
+  });
+
+  it("puts all of a very long undo back", async () => {
+    await open(400);
+    await act(async () => fireEvent.click(undoButton()));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo changes" })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toHaveLength(400);
   });
 
   it("is there for a coding agent too, and counts what it did beside another model", async () => {
@@ -243,5 +261,18 @@ describe("the quiet chip", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat options" })));
     expect(screen.queryByRole("menuitem", { name: /Undo this chat's changes/ })).toBeNull();
     expect(screen.getByRole("menuitem", { name: /See in History/ })).toBeTruthy();
+  });
+
+  it("can be tried again when taking the undo back did not run", async () => {
+    await open(2);
+    await act(async () => fireEvent.click(undoButton()));
+    const works = vault.undoCommit;
+    vault.undoCommit = async () => Promise.reject(new Error("The history is busy"));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo the undo" })));
+    expect((await screen.findByRole("alert")).textContent).toContain("The history is busy");
+    vault.undoCommit = works;
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo the undo" })));
+    expect(vault.undoneCommits).toEqual(["u-a1", "u-a2"]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

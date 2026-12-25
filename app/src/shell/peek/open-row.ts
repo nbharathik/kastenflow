@@ -33,5 +33,7 @@ export function backToRow(path: string | null): void {
   if (path === null || (activeElement && activeElement !== document.body)) return;
   const row = openRowOf(path);
   const list = row?.closest<HTMLElement>("[data-list-keys]");
-  (list ?? row)?.focus({ preventScroll: true });
+  // A whiteboard has no rows: the board itself has the keys.
+  const board = () => [...document.querySelectorAll<HTMLElement>(".kasten-pane .kasten-board")].find(isShown);
+  (list ?? row ?? board())?.focus({ preventScroll: true });
 }

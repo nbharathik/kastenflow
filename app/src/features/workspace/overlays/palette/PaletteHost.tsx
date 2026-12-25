@@ -16,6 +16,7 @@ import { useBoards } from "../../../boards/store";
 import type { MeaningApi } from "../../../meaning/client";
 import { useDecks } from "../../../slides/store";
 import { useSources } from "../../../sources/store";
+import { samePlace } from "../../layout";
 import { usePrefs } from "../../prefs";
 import { useWorkspace } from "../../store";
 import type { PaletteKey, PaletteProps } from "../Palette";
@@ -80,6 +81,19 @@ function PaletteWindow({ meaning }: { meaning?: MeaningApi }) {
   const field = useRef<HTMLInputElement>(null);
   const press = useRef<((key: PaletteKey) => boolean) | null>(null);
   const held = useRef<PaletteKey[]>([]);
+
+  // Going somewhere from here goes there with the keys too, not back to the row or button the box was opened on.
+  useEffect(() => {
+    const from = useWorkspace.getState().place;
+    return () =>
+      queueMicrotask(() => {
+        const held = document.activeElement;
+        if (!(held instanceof HTMLElement) || held === document.body || held.closest('[aria-modal="true"]') || samePlace(useWorkspace.getState().place, from)) return;
+        if (held.hasAttribute("data-focus-rests")) return;
+        held.dataset.focusRests = "";
+        held.addEventListener("blur", () => delete held.dataset.focusRests, { once: true });
+      });
+  }, []);
 
   useEffect(() => {
     if (Palette) return;

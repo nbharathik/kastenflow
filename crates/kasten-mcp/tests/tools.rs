@@ -106,7 +106,9 @@ fn lists_every_tool_with_an_object_schema() {
     // the twelve LaTeX tools among them; tests/parity_tools.rs and tests/latex_tools.rs name each one), slides-core's
     // tools for decks, and the one that makes a deck from a note.
     // The tools that draw slides are listed in every program: with no browser they draw in the app's window.
-    let decks = slides_core::agent::tools();
+    // An animation is put on a slide with `animation`, so that deck tool is not listed.
+    let mut decks = slides_core::agent::tools();
+    decks.retain(|tool| tool.name != "place_animation");
     assert_eq!(specs.len(), 115 + decks.len() + 1, "{names:?}");
     assert!(
         names.contains(&"deck_from_note"),

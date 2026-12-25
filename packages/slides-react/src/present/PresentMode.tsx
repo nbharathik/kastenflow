@@ -411,7 +411,7 @@ function SlideShow({ deck: given, start, step: from = 0, imageUrl, onExit, onSli
       {ended ? <EndScreen hints={!sync} onLeave={onExit} onBack={() => over.setEnded(false)} /> : null}
       {opened !== null || noted ? (
         <LaterPart on={[opened, noted]}>
-          <ShowOver over={over} deck={deck} plan={plan} spot={spot} imageUrl={imageUrl} onGo={toPosition} onQuestion={ask} onClosed={focusStage} />
+          <ShowOver over={over} deck={deck} plan={plan} spot={ended ? null : spot} imageUrl={imageUrl} onGo={toPosition} onQuestion={ask} onClosed={focusStage} />
         </LaterPart>
       ) : null}
     </div>

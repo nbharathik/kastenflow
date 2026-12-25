@@ -10,6 +10,8 @@ use super::plan::{MAX_FILE_BYTES, plural};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Warn {
     // Changed on the way.
+    /// Each told in the whole sentence that is its words.
+    Databases,
     Outline,
     TodoStates,
     TodoDates,
@@ -36,6 +38,7 @@ pub(crate) enum Warn {
     PropertyLinks,
     MissingBoardFile,
     TagKept,
+    NewColumns,
     BadBoard,
     LostBlocks,
     Queries,
@@ -43,6 +46,7 @@ pub(crate) enum Warn {
     Comments,
     PictureSizes,
     DateDetails,
+    TimeZones,
     AppData,
     Trashed,
     TimeLogs,
@@ -139,8 +143,16 @@ impl Warnings {
 
     /// Everything to tell, the changes first.
     pub fn told(&self) -> Vec<Told> {
-        self.by
+        let databases = self.by.get(&Warn::Databases).into_iter().flatten();
+        let databases = databases.map(|item| Told {
+            change: true,
+            sentence: self.shown(item).to_owned(),
+            items: Vec::new(),
+        });
+        let others = self
+            .by
             .iter()
+            .filter(|(warn, _)| **warn != Warn::Databases)
             .filter_map(|(warn, all)| {
                 let mut seen = HashSet::new();
                 let said: Vec<&Item> = all
@@ -159,8 +171,8 @@ impl Warnings {
                     sentence,
                     items,
                 })
-            })
-            .collect()
+            });
+        databases.chain(others).collect()
     }
 
     /// One sentence for each kind of thing, naming up to five of what it is
@@ -184,6 +196,7 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
     let notes = plural(n, "note", "notes");
     let pages = plural(items.len(), "page", "pages");
     match warn {
+        Warn::Databases => list,
         Warn::Outline => format!(
             "{} an outline of bullets. An outermost bullet is a paragraph now, with what was under it as a list below; a plain list, and one with to-dos in it, stays a list, nested as it was. Fold marks, block colours and block ids are left out.",
             plural(n, "page was", "pages were")
@@ -296,6 +309,10 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
             "{} already had a schema here, which is kept as it was: {list}.",
             plural(n, "tag", "tags")
         ),
+        Warn::NewColumns => format!(
+            "{} not among the properties the tag has here. The values are on the pages; add the property to the tag to see it in a view: {list}.",
+            plural(n, "column is", "columns are")
+        ),
         Warn::BadBoard => format!(
             "{} {is} damaged, so no whiteboard was made of {}. {} kept with the project's files as {}: {list}.",
             plural(n, "canvas", "canvases"),
@@ -328,6 +345,10 @@ fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
         Warn::DateDetails => format!(
             "A date property holds a day. The hour of {} is left out there and kept only here: {list}.",
             plural(n, "date", "dates")
+        ),
+        Warn::TimeZones => format!(
+            "{} a time zone by its letters, which a date property does not hold. The time stays as it was written, without the zone: {list}.",
+            plural(n, "date names", "dates name")
         ),
         Warn::AppData => {
             format!("The other app's own files, which hold no notes, were left out: {list}.")

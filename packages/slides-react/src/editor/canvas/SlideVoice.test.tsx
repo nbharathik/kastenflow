@@ -53,6 +53,20 @@ describe("the slide shown", () => {
   });
 });
 
+describe("what comes and goes", () => {
+  it("is said when a thing is deleted, and when undo brings it back", async () => {
+    const { session, said, wait } = await setup();
+    const box = session.slide.elements[0]!;
+    act(() => session.select([box.id]));
+    act(() => session.elements.remove());
+    wait(SLIDE_PAUSE);
+    expect(said()).toMatch(/ removed$/);
+    act(() => void session.undo());
+    wait(SLIDE_PAUSE);
+    expect(said()).toMatch(/ added$/);
+  });
+});
+
 describe("the arrow keys", () => {
   it("say where a thing went, once they rest", async () => {
     const { session, stage, said, wait } = await setup();

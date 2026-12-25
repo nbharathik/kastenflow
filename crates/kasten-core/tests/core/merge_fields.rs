@@ -134,3 +134,50 @@ fn a_day_each_computer_made_becomes_one_day_with_all_lines() {
     assert!(meet(&two).is_empty());
     assert!(read(&two.a, DAY).ends_with("\nMore here.\n\nMore there.\n"));
 }
+
+#[test]
+fn a_pdf_marked_on_two_computers_has_the_marks_of_both() {
+    const MARKS: &str = "sources/paper.highlights.json";
+    let mark = |id: &str, group: Option<&str>| {
+        let mut one = serde_json::json!({ "id": id, "page": 1, "text": id, "color": "yellow" });
+        if let Some(group) = group {
+            one["group"] = group.into();
+        }
+        one
+    };
+    let file = |marks: Vec<serde_json::Value>| {
+        let doc = serde_json::json!({ "title": "Paper", "highlights": marks });
+        serde_json::to_string_pretty(&doc).unwrap()
+    };
+    let two = two_computers();
+    let passage = || [mark("p1", Some("p1")), mark("p2", Some("p1"))];
+    let start = [vec![mark("one", None)], passage().to_vec()].concat();
+    write(&two.a, MARKS, &file(start.clone()));
+    meet(&two);
+
+    // One computer marks a sentence; the other marks another, and removes the
+    // passage over two pages.
+    write(
+        &two.a,
+        MARKS,
+        &file([start, vec![mark("from a", None)]].concat()),
+    );
+    write(
+        &two.b,
+        MARKS,
+        &file(vec![mark("one", None), mark("from b", None)]),
+    );
+    let copies = meet(&two);
+
+    assert_eq!(copies, Vec::<String>::new(), "no copy beside the file");
+    let doc: serde_json::Value = serde_json::from_str(&read(&two.a, MARKS)).unwrap();
+    let mut ids: Vec<&str> = doc["highlights"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["from a", "from b", "one"]);
+    assert_eq!(read(&two.a, MARKS), read(&two.b, MARKS));
+}

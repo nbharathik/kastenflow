@@ -95,6 +95,26 @@ afterEach(() => {
 });
 
 describe("Review", () => {
+  it("goes to the first card with J from anywhere in the view, and A decides only then", async () => {
+    vault.pending = [TRASH, proposal("01")];
+    await openReview();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(vault.pending).toHaveLength(2);
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(document.activeElement?.getAttribute("data-proposal")).toBe("01");
+    fireEvent.keyDown(document.activeElement!, { key: "a" });
+    await waitFor(() => expect(vault.pending.map((p) => p.id)).toEqual(["02"]));
+  });
+
+  it("heads a change to no single note with what it does, not with “New note”", async () => {
+    vault.pending = [proposal("03", { op: { kind: "rename_tag", tag: "paper", to: "papers" }, target: null, diff: "Rename the tag", before: null, after: null })];
+    await openReview();
+    expect(await screen.findByRole("heading", { level: 3, name: "Rename #paper to #papers everywhere" })).toBeTruthy();
+    expect(screen.queryByText("New note")).toBeNull();
+  });
+
   it("shows each proposal with its agent, note, change and reason, oldest first", async () => {
     // Every card is in view here.
     vi.stubGlobal("IntersectionObserver", undefined);

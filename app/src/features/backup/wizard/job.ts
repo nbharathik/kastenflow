@@ -6,6 +6,7 @@ import type { LinkOutcome, Protection, RepoRow } from "../../../lib/vault/backup
 import { writeEverything, writeEverythingOrStop } from "../../workspace/page/before-exit";
 import { useVaultStatus } from "../../workspace/status";
 import { useWorkspace } from "../../workspace/store";
+import { NO_KEYCHAIN } from "../parts";
 import { backupError, call, pushNow } from "./api";
 import { useBackupWizard, type Summary, type Verdict } from "./state";
 
@@ -113,7 +114,8 @@ export function backUpToHost(remote: string, username: string, token: string): P
       const config = await client.getConfig();
       await client.setConfig({ ...config, git: { ...config.git, remote } });
       if (token.trim()) {
-        await gitTokenSave(remote, token.trim(), username.trim() || undefined);
+        const kept = await gitTokenSave(remote, token.trim(), username.trim() || undefined);
+        if (!kept.remembered) useWorkspace.getState().toast(`Token works. ${NO_KEYCHAIN}`);
         // The keychain has it now: a retry needs no copy of the token in memory.
         wizard().patch({ retry: () => void backUpToHost(remote, username, "") });
       }

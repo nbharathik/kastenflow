@@ -14,16 +14,28 @@ export const SHIPPED: Record<string, string> = Object.fromEntries(
 
 const LONGEST_TITLE = 80;
 
+/** A first line without the signs of a heading, a quote, a list or a to-do, whether anything but a heading's sign was taken, and whether it is done. */
+function plainLine(line: string): { plain: string; cut: boolean; done: boolean } {
+  let [plain, cut, done] = [line.trim(), false, false];
+  for (;;) {
+    const sign = /^(#{1,6}|[>\-*+]|\[[ xX]\]) +/.exec(plain);
+    if (!sign) return { plain, cut, done };
+    if (!sign[1]!.startsWith("#")) cut = true;
+    if (/^\[[xX]/.test(sign[1]!)) done = true;
+    plain = plain.slice(sign[0].length);
+  }
+}
+
 /** A sticky's words as a note: its title and its text. */
 export function asNote(text: string, todo: boolean): { title: string; body: string } {
   const [first = "", ...others] = text.trim().split("\n");
   const rest = others.join("\n").replace(/^[\n\r]+|[\n\r]+$/g, "");
-  const plain = first.trim().replace(/^[#>\-*+ ]+/, "").replace(/^\[[ x]\] /, "").trim();
+  const { plain, cut, done } = plainLine(first);
   const named = plain.replace(/[[\]|]/g, "");
   let title = [...named].slice(0, LONGEST_TITLE).join("");
   if (title.length < named.length && title.lastIndexOf(" ") > LONGEST_TITLE / 2) title = title.slice(0, title.lastIndexOf(" "));
   title = title.trim() || "Untitled";
-  const body = todo ? `- [ ] ${plain}\n\n${rest}` : title === plain ? rest : `${first}\n\n${rest}`;
+  const body = todo ? `- [${done ? "x" : " "}] ${plain}\n\n${rest}` : title === plain && !cut ? rest : `${first}\n\n${rest}`;
   return { title, body: `${body.trimEnd()}\n` };
 }
 
@@ -34,6 +46,7 @@ export function asSticky(title: string, text: string): string {
   if (!body) return title;
   if (first === `# ${title}`) return body;
   if (first === `- [ ] ${title}`) return body.slice("- [ ] ".length);
+  if (plainLine(first).plain === title) return body;
   return `${title}\n\n${body}`;
 }
 

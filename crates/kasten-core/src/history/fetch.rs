@@ -143,6 +143,40 @@ impl History {
         Ok(Some(fetched.to_string()))
     }
 
+    /// Fetches the backup's copy of this vault's branch once more, whole, into
+    /// a new repository in `scratch_parent`, and reads back every object: a
+    /// fetch into the vault's own history leaves out what is here already, so
+    /// it never sees a damaged one. Answers how many there are.
+    pub(crate) fn read_whole(
+        &self,
+        url: &str,
+        token: Option<&GitToken>,
+        scratch_parent: &Path,
+    ) -> Result<usize> {
+        check_remote(url)?;
+        let branch = format!("refs/heads/{}", self.branch()?);
+        let scratch =
+            scratch_parent.join(format!("backup-check-{}", ulid_at(Instant::now().millis)));
+        let read = (|| {
+            let repo = Repository::init_bare(&scratch)?;
+            let config = super::auth::machine_config()?;
+            let mut options = FetchOptions::new();
+            options.remote_callbacks(callbacks(&config, token));
+            options.download_tags(AutotagOption::None);
+            repo.remote_anonymous(url)?
+                .fetch(
+                    &[format!("{branch}:{LATEST_REF}")],
+                    Some(&mut options),
+                    None,
+                )
+                .map_err(|err| plain::said(&err, url))?;
+            super::bundle::read_all(&repo, repo.refname_to_id(LATEST_REF)?)
+        })();
+        // Kasten's own scratch copy, never the person's files.
+        let _ = fs::remove_dir_all(&scratch);
+        read
+    }
+
     /// Puts a backup file's history into Kasten's own ref, as a fetch
     /// would, for getting the latest from a file.
     pub fn fetch_bundle(&self, path: &Path) -> Result<String> {

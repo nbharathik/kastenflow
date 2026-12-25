@@ -29,6 +29,17 @@ describe("the sync's one state", () => {
     expect(stateOf(facts({ syncing: true }), richer({ unpushed: 3 }))).toMatchObject({ state: "syncing", label: "Syncing" });
   });
 
+  it("counts a change just saved before the richer status is read again, and not one that has gone", () => {
+    expect(stateOf(facts({ unpushed: 1 }), richer({ unpushed: 0 })).label).toBe("1 change waiting");
+    expect(stateOf(facts({ unpushed: 0 }), richer({ unpushed: 1 })).state).toBe("upToDate");
+  });
+
+  it("says how many files are in no backup, beside the word that all is well", () => {
+    const skipped = [{ path: "film.mov", size: 120 * 1024 * 1024, since: "" }];
+    expect(stateOf(facts(), richer({ skipped }))).toMatchObject({ state: "upToDate", label: "Up to date, 1 file left out" });
+    expect(stateOf(facts({ leftOut: [{ path: "a.md", why: "it is locked" }] }), richer({ skipped })).label).toBe("Up to date, 2 files left out");
+  });
+
   it("goes by the last sync, not only by the last thing sent", () => {
     expect(stateOf(facts({ state: "stale", lastPush: NOW - 2 * DAY, lastSync: NOW - 5 * MIN }))).toMatchObject({ state: "upToDate", detail: "Synced 5 minutes ago." });
     expect(stateOf(facts({ state: "failing", lastPush: NOW - 9 * DAY, lastSync: NOW - 5 * MIN })).state).toBe("upToDate");

@@ -53,7 +53,7 @@ export function newsOf(env: PopupEnv): News {
 }
 
 function waitingList(clips: readonly Clip[], changed: (change: Promise<void>) => Promise<void>, { storage }: PopupEnv): HTMLElement {
-  const goOn = (clip: Clip) => changeClip(storage, clip.id, ({ held, why: _said, ...rest }) => ({ ...rest, request: held === "saved" ? { ...rest.request, again: true } : rest.request }));
+  const goOn = (clip: Clip) => changeClip(storage, clip.id, ({ held, why: _said, slow: _slow, ...rest }) => ({ ...rest, request: held === "saved" ? { ...rest.request, again: true } : rest.request }));
   const row = (clip: Clip) => {
     const title = titleOf(clip);
     const button = (label: string, name: string, act: () => Promise<void>) => h("button", { type: "button", class: "quiet", "aria-label": `${name}: ${title}`, onclick: () => void changed(act()) }, label);

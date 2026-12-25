@@ -2,14 +2,14 @@
 // kasten-core op (app/src-tauri/src/commands/notes.rs).
 
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
-import { tauriAutomations } from "./automations-tauri";
+import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
@@ -18,6 +18,7 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -266,7 +267,7 @@ export function tauriVault(label: string): VaultClient {
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
     cancelImport: () => invoke("cancel_import"),
     onImportProgress: (heard) => {
-      const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
+      const stop = listenHere<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
     undoCommit: (commit, watched = false) => invoke<Undone>("undo_commit", { commit, watched }),
@@ -288,8 +289,9 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
-    ...tauriAutomations,
+    ...laterAutomations,
     ...tauriRescue,
+    ...tauriDesk,
     ...tauriSearch,
     ...tauriAgentModes,
     ...tauriAgentsNow,
