@@ -11,6 +11,6 @@ pub mod sessions;
 pub use check::{Verdict, check_call, check_call_in};
 pub use files::{GuardFile, GuardFileState, for_copy, is_guard_file};
 pub use sessions::{
-    CopyChange, CopyPick, CopyReport, FileWhat, GuardChange, GuardKind, GuardReport, GuardSession,
-    GuardUndone, SESSION_ENV, TouchedFile, adopted,
+    COPY_OF_ENV, CopyChange, CopyPick, CopyReport, FileWhat, GuardChange, GuardKind, GuardReport,
+    GuardSession, GuardUndone, SESSION_ENV, TouchedFile, adopted, only_watched,
 };
