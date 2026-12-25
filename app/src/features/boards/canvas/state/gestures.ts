@@ -216,8 +216,8 @@ export function restyleLine(board: BoardController, id: string, style: { line?: 
 export type LayoutKind = Alignment | Axis | "tidy" | "cluster" | "mindmap";
 
 /** Lays out the selection, or the whole board when nothing is selected. */
-export function layout(board: BoardController, kind: LayoutKind): void {
-  const ids = new Set(selectedIds(board));
+export function layout(board: BoardController, kind: LayoutKind, whole = false): void {
+  const ids = new Set(whole ? [] : selectedIds(board));
   const all = board.doc.nodes;
   const chosen = ids.size ? all.filter((n) => ids.has(n.id)) : all;
   const notes = board.deps.notes();

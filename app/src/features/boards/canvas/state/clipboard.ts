@@ -54,11 +54,11 @@ function selection(board: BoardController): Copied {
 }
 
 /** The nearest corner to `box` where the copies cover nothing. A copied section may lie on no other one either, unless
- * it goes into it whole: each would hold what is in the other. */
-function cornerFor(board: BoardController, things: Copied, box: Rect): Point {
+ * it goes into it whole: each would hold what is in the other. In `view` when there is room in it. */
+function cornerFor(board: BoardController, things: Copied, box: Rect, view?: Rect | null): Point {
   const { nodes } = board.doc;
-  if (!things.nodes.some((n) => n.kind === "group")) return clearCorner(nodes, box);
-  return freeSpot(nodes.filter((n) => n.kind !== "group" || n.collapsed || !holds(rectOf(n), box)).map(rectOf), box);
+  if (!things.nodes.some((n) => n.kind === "group")) return clearCorner(nodes, box, view);
+  return freeSpot(nodes.filter((n) => n.kind !== "group" || n.collapsed || !holds(rectOf(n), box)).map(rectOf), box, view);
 }
 
 /** The words of what was copied, one thing a line, for a page. */
@@ -177,7 +177,7 @@ export async function pasteThings(board: BoardController, things: Copied, at: Po
   // Onto the same spot of the same board, it sits a step down and right.
   const same = things.nodes.every((n) => board.node(n.id)?.x === n.x && board.node(n.id)?.y === n.y);
   const step = same && !things.nodes.some((n) => n.kind === "group") && Math.hypot(at.x - from.x, at.y - from.y) < STEP;
-  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : cornerFor(board, things, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 });
+  const corner = step ? { x: box.x + STEP, y: box.y + STEP } : cornerFor(board, things, { ...box, x: at.x - box.width / 2, y: at.y - box.height / 2 }, board.view());
   const [dx, dy] = [corner.x - box.x, corner.y - box.y];
   report(board, await place(board, things, dx, dy));
 }

@@ -100,7 +100,6 @@ pub(crate) fn capture(_: &dyn Lookup, a: CaptureArgs) -> Result<AgentOp> {
 
 pub(crate) fn create_note(k: &dyn Lookup, a: CreateNoteArgs) -> Result<AgentOp> {
     let parent = a.parent.map(|p| k.resolve(&p)).transpose()?;
-    let project = a.project.filter(|p| !p.trim().is_empty());
     Ok(AgentOp::CreateNote {
         note_type: a.note_type,
         title: a.title,

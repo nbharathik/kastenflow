@@ -106,6 +106,14 @@ export class BoardHistory {
     return applied;
   }
 
+  /** A step that was not made with a batch, like the ideas of a brainstorm: `beside` alone takes it back, and it is not done again. */
+  add(beside: Beside): void {
+    this.stacks.redo = [];
+    this.stacks.undo.push({ changes: [], left: { items: new Map(), source: undefined }, beside, at: this.now(), n: ++this.pushed });
+    if (this.stacks.undo.length > MAX) this.stacks.undo.shift();
+    this.changed();
+  }
+
   undo(): Promise<Stepped> {
     const { refused } = this.queue;
     return this.inTurn(() => this.step("undo", "redo", refused));
