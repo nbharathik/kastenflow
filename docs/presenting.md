@@ -195,6 +195,26 @@ and against your last run. A run you keep is the plan for the time in the next t
 the foot of the slide list in the editor says how long the talk is ("About 9 minutes").
 Press that to see the runs. They stay on this computer.
 
+## A talk with your voice
+
+Turn on **Record my voice** while you rehearse, and what you say is kept for each slide. The
+switch is off each time you start. A bar beside it moves with the microphone, so you see that
+it hears you, and **Record this slide again** forgets what you said on the slide in front of you
+and starts it afresh.
+
+**Your voice…** (Slideshow, Options, or the palette) lists the slides with the length of each
+sound. Play one, record one slide again, choose a sound file from your computer, or remove it.
+The sounds are files in your vault and nothing is sent anywhere; an old recording stays in the
+vault's history.
+
+Export the deck as a **web page** to share the talk. The page asks whether to play it with your
+voice, plays each sound with its slide, shows the steps when you clicked them and moves on when
+the sound ends. A slide without a recording stays for five seconds. Leave **Your voice in the
+page** off to share only the slides.
+
+Recording works in KastenFlow on Windows. On a Mac and on Linux KastenFlow has no access to the microphone:
+record with another app and choose the file for its slide.
+
 ## If something goes wrong
 
 - *The window did not go full screen.* The show still runs in the window. Press **F**
