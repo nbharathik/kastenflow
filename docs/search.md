@@ -116,8 +116,9 @@ lines. Choose **Open graph** in `Ctrl+K`, or **Graph around this page** for one 
 neighbours.
 
 - **Whole vault**, **A project** and **Around a page** choose how much you see.
-- Click a dot to open it beside the graph. Drag from a dot onto empty space to make a page
-  that is linked from it.
+- Type a title in **Find** and press `Enter` to go to it.
+- Click a dot to open it beside the graph. Drag a dot onto another to link the two, or onto
+  empty space to make a page that is linked from it.
 - A hollow dot is a page that a link names and nobody has made yet. Click it to make the
   page.
 - **Filters** hides kinds, pages with no links and missing pages, or shows only some tags.
