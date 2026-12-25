@@ -1,4 +1,3 @@
-import type { RemarkProcessor } from "../remark-context";
 // `$…$` and `$$…$$`, read as Pandoc and Obsidian read them.
 // remark-math finds the candidates; an inline span whose dollars touch a space
 // on the inside, or whose closing dollar comes right before a digit, goes back
@@ -8,6 +7,7 @@ import type { RemarkProcessor } from "../remark-context";
 import { $remark } from "@milkdown/kit/utils";
 import remarkMath from "remark-math";
 
+import type { RemarkProcessor } from "../remark-context";
 import { eachParent, type MdNode } from "./mdast";
 
 /** How many dollars fence `raw`: two for `$$…$$`, else one. */
