@@ -1,9 +1,8 @@
 // The vault to walk through: the inbox, recent notes, projects, the library,
 // tags and other folders, each a list of its own.
 
-import { dayOf } from "../core/dates";
 import { byName, type FileInfo } from "../core/files";
-import { changedAt, type NoteInfo } from "../core/note";
+import { changedDay, type NoteInfo } from "../core/note";
 import { dayName, type Folder, type Vault } from "../core/vault";
 import { useApp, useSession, useToday } from "./context";
 import { FileRow } from "./FileRow";
@@ -17,14 +16,14 @@ export function NoteRow({ note, place = false }: { note: NoteInfo; /** Say where
   const today = useToday();
   const waiting = useSession((s) => s.waiting.has(note.path));
   const vault = useSession((s) => s.vault);
-  const at = changedAt(note);
+  const changed = changedDay(note);
   return (
     <Row
       to={{ at: "note", id: note.path }}
       icon={<NoteIcon note={note} />}
       title={<Title of={note.title} />}
       under={note.excerpt || undefined}
-      side={waiting ? <Unsent path={note.path} /> : place && vault.placeOf(note) ? vault.placeOf(note) : at ? dayName(dayOf(new Date(at)), today) : undefined}
+      side={waiting ? <Unsent path={note.path} /> : place && vault.placeOf(note) ? vault.placeOf(note) : changed ? dayName(changed, today) : undefined}
     />
   );
 }

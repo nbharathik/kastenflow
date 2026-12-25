@@ -133,8 +133,7 @@ export function EmptyState({ onAdd }: { onAdd(): void }) {
       <div className="min-w-0 flex-1">
         <h2 className="text-14 font-semibold">Nothing on the calendar yet</h2>
         <p className="mt-0.5 text-13 leading-relaxed text-muted">
-          Everything with a day shows up here: journal pages, notes with a date property (a task’s due date, a trip from its start to its end), to-dos that name a day, such as “call
-          Ana @2026-10-02”, and pages that link a day. Click a day to open its journal; its + adds a to-do, a task, a note or a page. Drag a note to another day to reschedule it.
+          Journal pages, dated notes and to-dos with a day show here. Click a day to open its journal.
         </p>
       </div>
       <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>

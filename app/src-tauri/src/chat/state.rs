@@ -192,7 +192,8 @@ impl ChatState {
         Arc::clone(&self.http)
     }
 
-    /// The client for web pages: the clipper and the update check.
+    /// The client for web pages: the clipper, a picture on the web and the
+    /// update check.
     pub(crate) fn web(&self) -> Result<reqwest::Client, String> {
         self.web.get_or_init(clients::web_client).clone()
     }

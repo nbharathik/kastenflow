@@ -3,9 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { dayOf } from "../core/dates";
 import { vaultPath } from "../render/index";
-import { changedAt, type NoteInfo } from "../core/note";
+import { changedDay, type NoteInfo } from "../core/note";
 import { dayName } from "../core/vault";
 import type { Drawn } from "../engine/library";
 import { useApp, useSession, useToday } from "./context";
@@ -91,7 +90,7 @@ function Head({ drawn: { info } }: { drawn: Drawn }) {
   const today = useToday();
   const picture = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i.test(info.cover) ? vaultPath(info.path, info.cover) : null;
   const paint = Object.hasOwn(COVERS, info.cover) ? COVERS[info.cover] : undefined;
-  const at = changedAt(info);
+  const changed = changedDay(info);
   const place = info.kind === "project" ? "Project" : vault.placeOf(info);
   const project = info.project && info.kind !== "project" ? vault.at(`projects/${info.project}/_project.md`) : undefined;
   const props = Object.entries(info.props).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value !== ""));
@@ -108,7 +107,7 @@ function Head({ drawn: { info } }: { drawn: Drawn }) {
       </h1>
       <p className="head-facts">
         {project ? <Go to={{ at: "note", id: project.path }}>{project.title}</Go> : place && <span>{place}</span>}
-        {at > 0 && <time dateTime={info.updated || info.created}>{dayName(dayOf(new Date(at)), today)}</time>}
+        {changed && <time dateTime={changed}>{dayName(changed, today)}</time>}
         {info.tags.map((tag) => (
           <Go key={tag} to={{ at: "tag", id: tag }} className="tag">
             {tag}

@@ -208,8 +208,8 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
         onBlur={onBlur}
       />
       {open && (
-        <Panel ref_={panel} id={`${own}-panel`} label={label} anchor={input} onBlur={onBlur} onEscape={undo}>
-          <Says id={`${own}-says`} text={draft?.trim() ?? ""} typing={typing} says={read?.says ?? null} time={time} />
+        <DayPanel ref_={panel} id={`${own}-panel`} label={label} anchor={input} onBlur={onBlur} onEscape={undo}>
+          <DaySays id={`${own}-says`} text={draft?.trim() ?? ""} typing={typing} says={read?.says ?? null} time={time} />
           {offered.length > 0 && (
             <div className="ui-days-words" role="group" aria-label="Days that move with today">
               {offered.map((word) => (
@@ -232,14 +232,14 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
               </button>
             )}
           </div>
-        </Panel>
+        </DayPanel>
       )}
     </>
   );
 }
 
 /** What the typed text means, or what can be typed. */
-function Says({ id, text, typing, says, time }: { id: string; text: string; typing: boolean; says: string | null; time: boolean }) {
+export function DaySays({ id, text, typing, says, time }: { id: string; text: string; typing: boolean; says: string | null; time: boolean }) {
   // Said once the typing pauses, so that a letter a time is not read out.
   const words = typing && text ? (says ?? "No day I can read") : null;
   useEffect(() => {
@@ -267,19 +267,19 @@ function Says({ id, text, typing, says, time }: { id: string; text: string; typi
   );
 }
 
-interface PanelProps {
+interface DayPanelProps {
   ref_: React.RefObject<HTMLDivElement | null>;
   id: string;
   label: string;
-  anchor: React.RefObject<HTMLInputElement | null>;
+  anchor: React.RefObject<HTMLElement | null>;
   onBlur(event: FocusEvent): void;
   onEscape(): void;
   children: React.ReactNode;
 }
 
-/** The panel under the field, drawn at the top of the page so that no table or
+/** The panel under the field, or under a day in a page's text, drawn at the top of the page so that no table or
  * list cuts it off. The field keeps the keyboard until ↓ is pressed. */
-function Panel({ ref_, id, label, anchor, onBlur, onEscape, children }: PanelProps) {
+export function DayPanel({ ref_, id, label, anchor, onBlur, onEscape, children }: DayPanelProps) {
   const [spot, setSpot] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   useLeaveGhost(ref_, EXIT_MS, true);
   // Over a browser tab's page it would be hidden behind it.
@@ -317,7 +317,9 @@ function Panel({ ref_, id, label, anchor, onBlur, onEscape, children }: PanelPro
       className="ui-days-panel"
       style={spot ? { left: spot.left, top: spot.top, maxHeight: spot.maxHeight } : { left: 0, top: 0, opacity: 0 }}
       // The keyboard stays in the field while the mouse is used here.
-      onMouseDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
       onFocus={(event) => event.stopPropagation()}
       onBlur={(event) => {
         event.stopPropagation();

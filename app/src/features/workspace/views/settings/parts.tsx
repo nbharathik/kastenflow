@@ -40,18 +40,18 @@ export function Marked({ text }: { text: string }) {
 }
 
 /** One card of a group's page. It has a small heading, unless it is the group's only one and named for it (`sub` gives it one).
- * `found` draws it in search results although none of its entries matched: the card has
+ * `heading` is what it says when that is not the name the index knows it by. `found` draws it in search results although none of its entries matched: the card has
  * something of its own to show (shortcut commands found by name). */
-export function Group({ title, sub = false, help, found = false, children }: { title: string; sub?: boolean; help?: ReactNode; found?: boolean; children: ReactNode }) {
+export function Group({ title, heading = title, sub = false, help, found = false, children }: { title: string; heading?: string; sub?: boolean; help?: ReactNode; found?: boolean; children: ReactNode }) {
   const view = useSettingsView();
   if (!found && !cardDrawn(view, title)) return null;
   const headed = sub || (view.group !== null && groupById(view.group).title !== title);
   return (
-    <section id={sectionId(title)} aria-label={title} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
+    <section id={sectionId(title)} aria-label={heading} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
       {headed && (
         <div className="kasten-set-sub">
-          <h3>{title}</h3>
-          {help && <HelpTip label={title}>{help}</HelpTip>}
+          <h3>{heading}</h3>
+          {help && <HelpTip label={heading}>{help}</HelpTip>}
         </div>
       )}
       <div className="kasten-set-card">{children}</div>

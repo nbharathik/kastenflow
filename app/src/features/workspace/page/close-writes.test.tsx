@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const app = vi.hoisted(() => ({ steps: [] as string[], heard: new Map<string, (event: { payload: unknown }) => void>() }));
-vi.mock("../../../lib/api", async (original) => ({ ...(await original<object>()), inTauri: () => true }));
+vi.mock("../../../lib/api", async (original) => ({ ...(await original<object>()), inTauri: () => true, inWindow: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, run: (event: { payload: unknown }) => void) => {
     app.heard.set(name, run);

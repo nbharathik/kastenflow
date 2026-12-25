@@ -7,42 +7,21 @@ use std::path::Path;
 use super::ops::title_of;
 use super::{Change, Kasten};
 use crate::error::{Error, Result};
-use crate::frontmatter::{Front, join, set_key, split};
 use crate::history::Actor;
-use crate::ops::eol_of;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// The endings of what can be kept this way: the files the app shows.
 const KINDS: [&str; 3] = [".md", ".canvas", ".deck"];
 
-/// The text of the copy at `copy` as the page it takes the place of: with that
-/// page's id, so that what points at it still does, and without what was
-/// added to the title to tell the two apart. None when nothing changes, or
-/// when one of them is no text.
-fn as_the_original(copy: &Path, original: &Path) -> Option<(String, String)> {
+/// The text of the copy at `copy` before and after it is made the page it
+/// takes the place of (clashes.rs). None when nothing changes, or when one of
+/// them is no text.
+fn as_the_original(copy: &Path, original: &Path, path: &str) -> Option<(String, String)> {
     let text = crate::note_text::read(copy).ok()?;
     let there = crate::note_text::read(original).ok()?;
-    let parts = split(&text);
-    let front = Front::read(parts.prefix);
-    let eol = eol_of(&text);
-    let mut prefix = parts.prefix.to_owned();
-    let id = Front::text(&Front::read(split(&there).prefix).id);
-    if let (Some(id), Some(own)) = (id, Front::text(&front.id))
-        && id != own
-    {
-        prefix = set_key(&prefix, "id", Some(&id), eol);
-    }
-    if let Some(title) = Front::text(&front.title)
-        && let Some(plain) = crate::copies::title_before(&title)
-    {
-        prefix = set_key(&prefix, "title", Some(plain), eol);
-    }
-    if prefix == parts.prefix {
-        return None;
-    }
-    let now = join(&prefix, parts.body, eol);
-    Some((text, now))
+    let now = crate::clashes::as_the_original(&text, &there, path);
+    (now != text).then_some((text, now))
 }
 
 impl Kasten {
@@ -72,7 +51,7 @@ impl Kasten {
             }
             let title = title_of(vault, original);
             let text = if crate::note_name::is_note(original) {
-                as_the_original(&from, &place)
+                as_the_original(&from, &place, original)
             } else {
                 None
             };

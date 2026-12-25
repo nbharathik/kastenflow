@@ -4,7 +4,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { GitHub, RepoInfo } from "../github/client";
-import { checkAccess, DEFAULT_BRANCH, type Access } from "./access";
+import { checkAccess, type Access } from "./access";
 import { Button, Icon } from "./parts";
 import type { Account } from "./session";
 
@@ -42,7 +42,7 @@ export function SignIn({ connect, onIn, onSample }: Props) {
 function TokenForm({ connect, onIn, onBack }: Omit<Props, "onSample"> & { onBack: () => void }) {
   const [token, setToken] = useState("");
   const [repo, setRepo] = useState("");
-  const [branch, setBranch] = useState(DEFAULT_BRANCH);
+  const [branch, setBranch] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<Access | null>(null);
   const [failed, setFailed] = useState("");
@@ -56,7 +56,7 @@ function TokenForm({ connect, onIn, onBack }: Omit<Props, "onSample"> & { onBack
     setBusy(false);
     setAnswer(found);
     if (found.ok && found.warnings.length === 0) await enter(found.account);
-    if (!found.ok && "about" in found && found.about !== "token" && more.current) more.current.open = true;
+    if (!found.ok && "about" in found && (found.about === "repo" || found.about === "branch") && more.current) more.current.open = true;
   };
   const enter = async (account: Account) => {
     setBusy(true);
@@ -126,7 +126,7 @@ function TokenForm({ connect, onIn, onBack }: Omit<Props, "onSample"> & { onBack
           )}
         </label>
         <details ref={more} className="more-fields">
-          <summary>Repository and branch</summary>
+          <summary>Advanced</summary>
           <label className="field">
             <span>Repository</span>
             <input value={repo} placeholder="Found from the token" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(event) => setRepo(event.target.value)} />
@@ -134,11 +134,16 @@ function TokenForm({ connect, onIn, onBack }: Omit<Props, "onSample"> & { onBack
           </label>
           <label className="field">
             <span>Branch</span>
-            <input value={branch} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(event) => setBranch(event.target.value)} />
+            <input value={branch} placeholder="Found by itself" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(event) => setBranch(event.target.value)} />
             {problem("branch") && <span className="field-error" role="alert">{problem("branch")}</span>}
           </label>
         </details>
         {answer && !answer.ok && "choose" in answer && <Choose repos={answer.choose} onChoose={(one) => (setRepo(one), void check({ repo: one }))} />}
+        {problem("notes") && (
+          <p className="notice" role="alert">
+            {problem("notes")}
+          </p>
+        )}
         {answer && !answer.ok && "branch" in answer && (
           <div className="notice" role="alert">
             <p>{answer.why}</p>
