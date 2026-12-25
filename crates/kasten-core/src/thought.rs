@@ -10,6 +10,7 @@
 //! The app reads the same (`app/src/lib/read-thought.ts`);
 //! `fixtures/days/thoughts.json` holds the cases both are held to.
 
+mod day_words;
 mod line;
 mod marks;
 mod when;

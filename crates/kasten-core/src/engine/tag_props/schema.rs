@@ -5,7 +5,7 @@
 use serde_json::{Map, Value};
 
 use crate::loose::Loose;
-use crate::tag_yaml::{add_list_items, replace_list_item, set_list};
+use crate::tag_yaml::{add_list_items, replace_list_item, set_items, set_list};
 use crate::tags::follow::{Names, formula, own_name};
 
 /// The items of a top-level list, as written; none when there is no such list.
@@ -92,7 +92,11 @@ pub(in crate::engine) fn rewritten(yaml: &str, key: &str, old: &[Value], new: &[
     {
         return out;
     }
-    set_list(yaml, key, new)
+    // Lines that lean on one another (an anchor and what names it) may not
+    // read the same apart: then the whole list is written.
+    set_items(yaml, key, old, new)
+        .filter(|out| items(out, key) == new)
+        .unwrap_or_else(|| set_list(yaml, key, new))
 }
 
 /// The properties to write: each of `new` over the lines it has now, its

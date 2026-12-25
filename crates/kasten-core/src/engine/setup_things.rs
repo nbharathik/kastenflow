@@ -125,7 +125,7 @@ impl Kept {
         let names = self
             .moves
             .iter()
-            .filter(|(old, _)| !old.ends_with(".md"))
+            .filter(|(old, _)| !crate::note_name::is_note(old))
             .map(|(old, new)| (old.rsplit('/').next().unwrap_or(old), new.as_str()));
         Places::new(None, self.moves.iter()).with_names(names)
     }

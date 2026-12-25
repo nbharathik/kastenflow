@@ -61,9 +61,11 @@ impl Kasten {
         if crate::note_name::is_note(r) && self.vault.exists(r) {
             return Ok(r.to_owned());
         }
-        if r.contains('/') && !crate::note_name::is_note(r) && self.vault.exists(&format!("{r}.md"))
+        if r.contains('/')
+            && !crate::note_name::is_note(r)
+            && let Some(path) = self.vault.note_at(r)
         {
-            return Ok(format!("{r}.md"));
+            return Ok(path);
         }
         if let Some(path) = self.path_of_id(r)? {
             return Ok(path);

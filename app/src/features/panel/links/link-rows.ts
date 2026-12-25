@@ -65,7 +65,7 @@ export function rowsOf(lists: LinkLists, notes: readonly NoteMeta[]): LinkRow[] 
   };
   const found = (path: string, title: string, icon: string | null): Omit<Making, "sides"> => {
     const note = noteAt(notes, path);
-    return { id: path, path, page: true, title, icon: { icon, kind: note?.kind ?? "page" }, where: note && whereIfShared(note, notes) };
+    return { id: path, path, page: true, title: note ? titleOf(note) : title, icon: { icon, kind: note?.kind ?? "page" }, where: note && whereIfShared(note, notes) };
   };
   const listed = (note: NoteMeta): Omit<Making, "sides"> => ({ id: note.path, path: note.path, page: true, title: titleOf(note), icon: note, where: whereIfShared(note, notes) });
 
@@ -87,7 +87,7 @@ export const similarRows = (found: readonly RelatedNote[], notes: readonly NoteM
   found.map((n) => {
     const note = noteAt(notes, n.path);
     const context = [n.linked && "linked", n.shared.length > 0 && `shares ${n.shared.join(", ")}`].filter(Boolean).join(" · ");
-    return { id: n.path, path: n.path, page: true, title: n.title, icon: { icon: n.icon, kind: note?.kind ?? "page" }, sides: new Set<Side>(["similar"]), where: note && whereIfShared(note, notes), ...(context ? { context } : {}) };
+    return { id: n.path, path: n.path, page: true, title: note ? titleOf(note) : n.title, icon: { icon: n.icon, kind: note?.kind ?? "page" }, sides: new Set<Side>(["similar"]), where: note && whereIfShared(note, notes), ...(context ? { context } : {}) };
   });
 
 const LABELS: Record<Filter, string> = { all: "All", to: "To this page", from: "From this page", mentions: "Mentions", boards: "Whiteboards", similar: "Similar" };

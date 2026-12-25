@@ -75,6 +75,26 @@ fn other_endings_are_pages_that_are_found_linked_saved_and_trashed() {
 }
 
 #[test]
+fn other_endings_are_found_by_a_path_without_them_and_followed_by_links() {
+    let (_t, k) = open();
+    put(&k, "library/Old.MD", b"Old words\n");
+    put(&k, "library/older.markdown", b"Older words\n");
+    let links = "[[library/older|One]] and [[library/older.markdown|two]]\n";
+    put(&k, "library/links.md", links.as_bytes());
+    assert_eq!(k.resolve("library/Old").unwrap(), "library/Old.MD");
+    assert_eq!(
+        k.resolve("library/older").unwrap(),
+        "library/older.markdown"
+    );
+    assert!(k.resolve("library/OLDER/../Old").is_err());
+
+    k.rename(&Actor::Human, "library/older.markdown", "Younger", NOW)
+        .unwrap();
+    let text = fs::read_to_string(k.root().join("library/links.md")).unwrap();
+    assert!(!text.contains("older"), "{text}");
+}
+
+#[test]
 fn a_page_in_another_encoding_stays_as_it_is_until_it_is_changed() {
     let (_t, k) = open();
     for (path, bytes, encoding) in [

@@ -4,9 +4,15 @@
   position: relative;
 }
 
-.kasten-tag-drop[data-over] {
+/* Over the rows, which have a ground of their own and would cover it. */
+.kasten-tag-drop[data-over]::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
   border-radius: var(--radius-lg);
   box-shadow: inset 0 0 0 2px var(--color-accent);
+  content: "";
+  pointer-events: none;
 }
 
 /* "Add tag #x", shown while the drag is over, before it is let go. */

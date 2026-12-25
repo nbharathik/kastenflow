@@ -51,6 +51,8 @@ export interface PropertyReport {
   schema: TagSchema;
   /** The one commit, for Undo; null for a plan, without history and in the browser preview. */
   commit: string | null;
+  /** What `undoTagChange` takes it back by, where there is no commit. */
+  undo?: string;
 }
 
 /** What giving a tag another name does. */
@@ -77,6 +79,8 @@ export interface TagRename {
   /** Properties both have with different types: the staying tag's holds. */
   differs: string[];
   commit: string | null;
+  /** What `undoTagChange` takes it back by, where there is no commit. */
+  undo?: string;
 }
 
 export interface TagChangeOps {
@@ -88,6 +92,8 @@ export interface TagChangeOps {
   planTagRename(from: string, to: string): Promise<TagRename>;
   /** Gives a tag another name everywhere, or makes it one with the tag called that: one commit, one Undo. */
   renameTag(from: string, to: string): Promise<TagRename>;
+  /** Takes the last of these changes back in a vault without history: all of it, or nothing when a file changed since. */
+  undoTagChange(id: string): Promise<void>;
 }
 
 /** What a call about a draft does, for each call of `TagChangeOps`. */
@@ -96,4 +102,5 @@ export const TAG_CHANGE_RULES = {
   changeTagProperties: "pass",
   planTagRename: "pass",
   renameTag: "pass",
+  undoTagChange: "pass",
 } as const satisfies Record<keyof TagChangeOps, DraftRule>;
