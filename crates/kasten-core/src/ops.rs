@@ -127,7 +127,11 @@ pub(crate) fn free_file_besides(
             || (ext == ".md" && crate::companions::name_taken(vault, rel))
             || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, rel))
     };
-    let mut n = 1;
+    let mut n = if ext == ".md" && crate::slug::read_as_rules(name) {
+        2
+    } else {
+        1
+    };
     loop {
         let candidate = join(if n == 1 {
             format!("{name}{ext}")

@@ -260,6 +260,23 @@ fn an_agent_at_the_command_line_is_seen_and_can_be_turned_off() {
         .unwrap();
     let (ok, said) = vault.try_tool("read_note", json!({"note": "Plan"}));
     assert!(!ok && said.contains("is turned off"), "{said}");
+    // Nor by the commands that only look.
+    for looks in [
+        vec!["search", "Plan"],
+        vec!["history"],
+        vec!["sessions"],
+        vec!["proposals", "--diff"],
+        vec!["verify"],
+        vec!["tools"],
+    ] {
+        let (ok, said) = vault.agent("codex", &looks);
+        assert!(!ok && said.contains("is turned off"), "{looks:?}: {said}");
+    }
+    assert!(vault.person(&["search", "Plan"]).0);
+    // A paused agent may still read.
+    k.set_agent_access(&Actor::Human, "codex", AgentAccess::Paused, Instant::now())
+        .unwrap();
+    assert!(vault.agent("codex", &["search", "Plan"]).0);
 }
 
 #[test]

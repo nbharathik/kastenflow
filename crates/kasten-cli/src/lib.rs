@@ -184,7 +184,7 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
         "stop-trusting" => agents::stop_trusting(&args),
-        "tools" => agent::tools(&args),
+        "tools" => agent::tools(&args, agent.as_deref()),
         "tool" => agent::tool(&args, agent),
         "backup-file" => backup::backup_file(&args),
         "clone-backup" => backup::clone(&args),
