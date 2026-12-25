@@ -2,6 +2,7 @@ import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, us
 
 import { useCalmOrder } from "../../lib/calm-order";
 import { useKeptList } from "../../lib/kept-list";
+import { useWidth } from "../../lib/use-width";
 import type { DeckInfo } from "../../lib/vault/types";
 import { PointMenu } from "../../shell/PointMenu";
 import { EmptyState, ErrorState } from "../../ui/States";
@@ -29,7 +30,6 @@ import { continueDeck, deckTabs } from "./return-to-slides";
 import { shelfOf } from "./shelf";
 import { useDecks } from "./store";
 import { useDeckFind } from "./use-deck-find";
-import { useWidth } from "./use-width";
 import "./home.css";
 
 const failed = (error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed");

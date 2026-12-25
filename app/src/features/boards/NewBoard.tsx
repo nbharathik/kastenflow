@@ -77,14 +77,17 @@ export function NewBoard() {
       onKeyDown={(e) => e.key === "Escape" && close()}
       className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas p-3 shadow-card"
     >
-      <input
-        autoFocus
-        aria-label="Title"
-        placeholder={from ? from.title : "Name it, e.g. Trip ideas"}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
-      />
+      {/* In a box of its own: the field shows its place itself, not the frame around the whole form. */}
+      <div className="flex min-w-[200px] flex-1">
+        <input
+          autoFocus
+          aria-label="Title"
+          placeholder={from ? from.title : "Name it, e.g. Trip ideas"}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-14 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
+        />
+      </div>
       <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className="h-9 rounded-lg border border-line bg-canvas px-2 text-13 outline-none focus:border-accent">
         <option value="">No project</option>
         {projects(notes).map((p) => (
