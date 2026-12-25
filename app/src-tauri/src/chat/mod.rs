@@ -41,6 +41,7 @@ pub mod limit;
 pub mod changes;
 pub mod model;
 pub(crate) mod odd_answer;
+mod offer;
 pub mod openai;
 pub mod parts;
 pub mod plan;

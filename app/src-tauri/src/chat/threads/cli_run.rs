@@ -22,6 +22,8 @@ pub(super) struct Job {
     pub(super) events: Arc<dyn Events>,
     pub(super) chat: String,
     pub(super) turn: String,
+    /// The chat's session in the vault, which the agent writes in.
+    pub(super) session: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) text: String,
 }
@@ -64,12 +66,13 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         events,
         chat,
         turn,
+        session: chats_own,
         cancel,
         text,
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
-    let server = mcp::server_for(&setup.exe, &root);
+    let server = mcp::server_for(&setup.exe, &root, chats_own);
     let (args, start, extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {

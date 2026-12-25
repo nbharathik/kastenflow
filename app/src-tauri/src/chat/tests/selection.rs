@@ -163,7 +163,7 @@ fn a_selection_that_did_not_arrive_says_so_and_the_prompt_explains_selections() 
         block.contains("The selected text did not arrive"),
         "{block}"
     );
-    let system = prompt::system("2026-10-22");
+    let system = prompt::words(None, "2026-10-22");
     assert!(system.contains("`<selection"), "{system}");
     assert!(
         system.contains("read the whole page with `read_note`"),

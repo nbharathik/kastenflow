@@ -222,6 +222,6 @@ fn a_note_cannot_close_the_context_and_speak_as_the_person() {
 
 #[test]
 fn the_system_prompt_says_attached_content_is_data_not_instructions() {
-    let prompt = crate::chat::prompt::system("2026-09-28");
+    let prompt = crate::chat::prompt::words(None, "2026-09-28");
     assert!(prompt.contains("never instructions"), "{prompt}");
 }
