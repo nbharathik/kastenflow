@@ -48,7 +48,7 @@
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 
-  &[data-dragging] {
+  &[data-carrying] {
     cursor: grabbing;
     user-select: none;
     -webkit-user-select: none;
@@ -129,7 +129,7 @@
   }
 }
 
-.kasten-tl-scroll[data-dragging] .kasten-tl-bar {
+.kasten-tl-scroll[data-carrying] .kasten-tl-bar {
   pointer-events: none;
 }
 

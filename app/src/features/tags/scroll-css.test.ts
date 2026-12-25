@@ -22,6 +22,15 @@ describe("table scrolling css", () => {
     }
   });
 
+  // The page editor has a rule for `[data-dragging] ::selection`, for anything inside: the browser then looks at the
+  // style of every element under whatever takes that name.
+  it("marks a board and a timeline that carry something with a name of their own", () => {
+    for (const path of ["kanban/use-drag.ts", "kanban/board.css", "kanban/cards.css", "timeline/use-bar-drag.ts", "timeline/timeline.css"]) {
+      expect(css(`features/tags/views/${path}`)).toContain("data-carrying");
+      expect(css(`features/tags/views/${path}`)).not.toContain("data-dragging");
+    }
+  });
+
   it("scrolls a markdown table sideways in a box of its own", () => {
     const text = css("features/pages/editor/tables/table.css");
     expect(text).toMatch(/\.kasten-page-table-scroll\s*\{[^}]*overflow-x:\s*auto/);

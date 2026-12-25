@@ -8,7 +8,7 @@
     padding-bottom: 6px;
   }
   /* While a card is carried, and as one goes back, the others glide to make room. */
-  .kasten-kanban:is([data-dragging], [data-returning]) :is(.kasten-kanban-slot, .kasten-kanban-foot) {
+  .kasten-kanban:is([data-carrying], [data-returning]) :is(.kasten-kanban-slot, .kasten-kanban-foot) {
     transition: translate var(--motion-base) var(--ease-standard);
   }
   .kasten-kanban-slot:is([data-carried], [data-landing]) {
@@ -35,7 +35,7 @@
   .ui-list[data-picking] .kasten-kanban-card {
     scroll-margin-bottom: calc(var(--bar-pane) + var(--space-6) + var(--space-3));
   }
-  .kasten-kanban:not([data-dragging]) .ui-list:not([data-by-keys]) .kasten-kanban-card:hover {
+  .kasten-kanban:not([data-carrying]) .ui-list:not([data-by-keys]) .kasten-kanban-card:hover {
     box-shadow: var(--shadow-ring-strong);
   }
   .kasten-kanban-card[data-open] {
