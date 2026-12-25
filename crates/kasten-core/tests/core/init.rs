@@ -118,7 +118,8 @@ fn a_vault_moved_away_while_it_is_open_is_not_made_again_where_it_was() {
     let dir = base.join("Notes");
     let k = Kasten::init(&dir, "Notes").unwrap();
     // Windows lets nobody move a folder with open files in it.
-    if fs::rename(&dir, base.join("Moved")).is_ok() {
+    let moved = fs::rename(&dir, base.join("Moved")).is_ok();
+    if moved {
         let now = Instant::now();
         let err = k.add_tour(&Actor::Human, now).unwrap_err().to_string();
         assert!(err.contains("moved or renamed"), "{err}");
@@ -127,7 +128,7 @@ fn a_vault_moved_away_while_it_is_open_is_not_made_again_where_it_was() {
         assert!(!dir.exists(), "nothing in the old place");
     }
     drop(k);
-    assert!(!dir.exists(), "nor when it is closed");
+    assert!(!moved || !dir.exists(), "nor when it is closed");
     let _ = fs::remove_dir_all(&base);
 }
 

@@ -5,7 +5,7 @@
 //! brings things in is the person's to do.
 
 use std::io::Read;
-use std::path::{Component, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use kasten_core::agent::{Session, Via, same_agent, terminal_session};
 use kasten_core::guard::{COPY_OF_ENV, SESSION_ENV, adopted, only_watched};
@@ -70,12 +70,20 @@ fn is_free(dir: &str) -> bool {
         Ok(mut entries) => entries.next().is_none(),
         Err(err) => err.kind() == std::io::ErrorKind::NotFound,
     };
+    // `missing/../vault` is not looked through, also where the system itself
+    // takes it for `vault` (Windows).
+    let mut walked = PathBuf::new();
+    for part in Path::new(dir).components() {
+        if part == Component::ParentDir && !walked.as_os_str().is_empty() && !walked.exists() {
+            return false;
+        }
+        walked.push(part);
+    }
     let Ok(mut there) = std::path::absolute(dir) else {
         return false;
     };
     // The folder it would stand in, wherever links lead.
     while !there.exists() {
-        // `missing/../vault` is not looked through.
         if !matches!(there.components().next_back(), Some(Component::Normal(_))) || !there.pop() {
             return false;
         }

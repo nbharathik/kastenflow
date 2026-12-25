@@ -56,8 +56,21 @@ struct Made {
 impl Drop for Made {
     fn drop(&mut self) {
         // Only the folder this run made in the cache.
-        let _ = fs::remove_dir_all(&self.work);
+        remove_work(&self.work);
     }
+}
+
+/// Removes a folder a run made in the cache, with the packs in it. Some
+/// systems remove no file that is marked read-only, as those are.
+fn remove_work(work: &Path) {
+    for entry in fs::read_dir(work.join("pack"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        clear(&entry.path());
+    }
+    let _ = fs::remove_dir_all(work);
 }
 
 /// The objects a pack's list names: after eight bytes that tell its kind and
@@ -120,12 +133,15 @@ fn read_back(folder: &Path, ids: &[Oid], stop: &dyn Fn() -> bool) -> Result<bool
     Ok(true)
 }
 
-/// Removes a small file whose contents are in a pack.
+/// Removes a file that is not needed: a small one whose contents are in a
+/// pack, or one of a pack in the cache.
 fn clear(file: &Path) -> bool {
-    if fs::remove_file(file).is_ok() {
-        return true;
-    }
-    // Git marks them read-only, which Windows takes as "not to be removed".
+    fs::remove_file(file).is_ok() || (unmark(file) && fs::remove_file(file).is_ok())
+}
+
+/// Takes the read-only mark off a file that goes a moment later. Git marks
+/// its files so, which Windows takes as "not to be removed or replaced".
+fn unmark(file: &Path) -> bool {
     let Ok(meta) = fs::metadata(file) else {
         return false;
     };
@@ -135,7 +151,7 @@ fn clear(file: &Path) -> bool {
         reason = "the file goes a moment later"
     )]
     rights.set_readonly(false);
-    fs::set_permissions(file, rights).is_ok() && fs::remove_file(file).is_ok()
+    fs::set_permissions(file, rights).is_ok()
 }
 
 fn stopped() -> Error {
@@ -284,7 +300,7 @@ impl History {
         for entry in fs::read_dir(&cache).into_iter().flatten().flatten() {
             let named = entry.file_name().to_string_lossy().starts_with(WORK);
             if named && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                let _ = fs::remove_dir_all(entry.path());
+                remove_work(&entry.path());
             }
         }
     }
@@ -367,6 +383,8 @@ impl History {
         if to.with_extension("idx").exists() {
             return Err(Error::Git("A damaged pack is in the way".to_owned()));
         }
+        // One whose list never got there counts for nothing, and is replaced.
+        unmark(&to.with_extension("pack"));
         for ending in ["pack", "idx"] {
             crate::in_use::rename(
                 &made.pack.with_extension(ending),
