@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { undoLast } from "../workspace/undo";
 import { addTag, addToBoard, cleanTag, moveTo, removeTag, sharedProject, trashAll, type BulkDeps } from "./bulk";
 
 const SEED = {
@@ -16,6 +17,7 @@ const SEED = {
 
 let vault: MemoryVault;
 let deps: BulkDeps;
+const say = vi.fn();
 let progress: [number, number][];
 const paths = async () => (await vault.list()).map((n) => n.path);
 
@@ -25,6 +27,7 @@ beforeEach(async () => {
   useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], recent: [], toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
   progress = [];
+  say.mockClear();
   const store = useWorkspace.getState();
   deps = {
     client: vault,
@@ -51,7 +54,7 @@ describe("addTag", () => {
       [3, 3],
     ]);
     // One Undo takes the tag off the two it went on, and only those.
-    await done.undo!();
+    await done.undo!(say);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual([]);
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual(["idea"]);
   });
@@ -83,7 +86,7 @@ describe("removeTag", () => {
     expect(done.text).toBe("Took #idea off 2 cards (1 didn't have it)");
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual([]);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual([]);
-    await done.undo!();
+    await done.undo!(say);
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual(["idea"]);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["Idea"]);
   });
@@ -102,7 +105,7 @@ describe("moveTo", () => {
     expect(await paths()).toEqual(expect.arrayContaining(["projects/demo/cards/idea.md", "projects/demo/pages/welcome.md", "projects/demo/pages/child.md"]));
     // No notice for each card: one for all, with one Undo that puts them back.
     expect(useWorkspace.getState().toasts).toEqual([]);
-    await undo!();
+    await undo!(say);
     expect(await paths()).toEqual(expect.arrayContaining(["inbox/idea.md", "library/welcome.md", "library/child.md"]));
   });
 
@@ -135,9 +138,38 @@ describe("trashAll", () => {
     expect(await paths()).not.toContain("inbox/idea.md");
     expect((await vault.listTrash()).map((t) => t.original).sort()).toEqual(["inbox/idea.md", "library/child.md"]);
     expect(useWorkspace.getState().toasts).toEqual([]);
-    await undo!();
+    await undo!(say);
     expect(await paths()).toEqual(expect.arrayContaining(["inbox/idea.md", "library/child.md"]));
     expect(useWorkspace.getState().notes.some((n) => n.path === "inbox/idea.md")).toBe(true);
+  });
+
+  it("brings back what it can when one is back already, and says which", async () => {
+    const { undo } = await trashAll(deps, ["inbox/idea.md", "library/child.md", "projects/demo/pages/roadmap.md"]);
+    const child = (await vault.listTrash()).find((t) => t.original === "library/child.md")!;
+    await vault.restore(child.trashed);
+    await undo!(say);
+    expect(say).toHaveBeenCalledWith("2 of 3 restored; “Child” was already back");
+    // The list shows them all, without a reload.
+    expect(useWorkspace.getState().notes.map((n) => n.path)).toEqual(expect.arrayContaining(["inbox/idea.md", "library/child.md", "projects/demo/pages/roadmap.md"]));
+  });
+
+  it("goes on past one that fails, and trying again takes only that one", async () => {
+    const { text, undo } = await trashAll(deps, ["inbox/idea.md", "library/child.md", "projects/demo/pages/roadmap.md"]);
+    const restore = vault.restore.bind(vault);
+    const held = vi.spyOn(vault, "restore").mockImplementation((t) => (t.includes("idea") ? Promise.reject(new Error("Another program holds the file")) : restore(t)));
+    const { toast } = useWorkspace.getState();
+    toast(text, { label: "Undo", run: undo! });
+    await undoLast();
+    const notice = useWorkspace.getState().toasts.at(-1)!;
+    expect(notice).toMatchObject({ failed: true, action: { label: "Try again" } });
+    expect(notice.text).toBe("Not undone: Moved 3 cards to the trash. 2 of 3 restored; “An idea” could not be: Another program holds the file");
+    expect(await paths()).toEqual(expect.arrayContaining(["library/child.md", "projects/demo/pages/roadmap.md"]));
+    held.mockClear();
+    held.mockImplementation(restore);
+    await notice.action!.run();
+    expect(held).toHaveBeenCalledTimes(1);
+    expect(await paths()).toContain("inbox/idea.md");
+    expect(useWorkspace.getState().toasts.at(-1)!.failed).toBeUndefined();
   });
 
   it("names one note, skips a sub-page gone with its page and counts unknown ones as failed", async () => {

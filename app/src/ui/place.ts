@@ -9,8 +9,10 @@ import { FOCUSABLE } from "./focus-trap";
 /** Where the focus may go back to, the best first. */
 export type Place = readonly HTMLElement[];
 
-/** One of many like it: a row, a tab, a card in a list. */
-const ITEM = 'li, tr, [role="row"], [role="option"], [role="treeitem"], [role="tab"], [data-row]';
+/** One of many like it: a row, a tab, a card in a list. `data-item` marks what has no such role, like a chip. */
+const ITEM = 'li, tr, [role="row"], [role="option"], [role="treeitem"], [role="tab"], [data-row], [data-item]';
+/** What takes the focus first in one of many: its title, or what `data-next` marks, so that a chip's × leads to the next ×. */
+const FIRST = "[data-next], [data-row-title]";
 /** Rows looked at on each side of one that is gone. */
 const NEAR = 3;
 
@@ -64,7 +66,7 @@ export function returnTo(place: Place): boolean {
   if (giveFocus(place[0])) return true;
   const found = place.some((el) => {
     if (!el.isConnected) return false;
-    if (giveFocus(el) || giveFocus(el.querySelector<HTMLElement>("[data-row-title]"))) return true;
+    if (giveFocus(el) || giveFocus(el.querySelector<HTMLElement>(FIRST))) return true;
     // A few tries: hidden buttons refuse, and a long list is not walked to its end.
     return [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].slice(0, 12).some(giveFocus);
   });

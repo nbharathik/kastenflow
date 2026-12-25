@@ -34,6 +34,8 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
   const folded = useFolded(note, adding);
   // A property just added is ready for its value: the form that had the focus is gone.
   const list = useRef<HTMLDListElement>(null);
+  // Cancelled, the form gives the keyboard back to the button it took the place of.
+  const [back, setBack] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const here = added !== null && added in props;
   useEffect(() => {
@@ -77,7 +79,10 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
       {adding ? (
         <NewProperty
           taken={Object.keys(props)}
-          onCancel={() => onAdding(false)}
+          onCancel={() => {
+            setBack(true);
+            onAdding(false);
+          }}
           onAdd={(key, value) => {
             onAdding(false);
             setAdded(key);
@@ -85,7 +90,7 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
           }}
         />
       ) : (
-        <button type="button" className="kasten-page-props-add" onClick={() => onAdding(true)}>
+        <button type="button" className="kasten-page-props-add" autoFocus={back} onClick={() => onAdding(true)}>
           <Icon name="plus" className="size-4" /> Add property
         </button>
       )}

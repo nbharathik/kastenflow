@@ -108,7 +108,7 @@ export function followToTheEnd(session: EditorSession, journal: RecoveryJournal)
     stop();
     // Also when a changed file made the save go to a copy: all of it is there.
     if (!session.unsaved) return void journal.clear(keyOf(session)).catch(() => undefined);
-    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`);
+    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`, "failed");
   });
 }
 

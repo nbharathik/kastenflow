@@ -88,7 +88,7 @@ export function DeckEmbedView({ path }: { path: string }) {
       const last = deck.slides.findIndex((one) => one.id === slide);
       if (last >= 0) setIndex(last);
     };
-    if (client) void presentFrom(client, path, deck, at, toast, land).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`));
+    if (client) void presentFrom(client, path, deck, at, toast, land).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`, "failed"));
   };
   return (
     <div

@@ -46,7 +46,7 @@ export function DeckView({ path }: { path: string }) {
     if (ready) return;
     let live = true;
     client.deck(path).then(
-      (file) => live && setRead({ of: wanted, loaded: { status: "ready", text: file.text, host: kastenHost(client, path, file.hash, (message) => toast(message)) } }),
+      (file) => live && setRead({ of: wanted, loaded: { status: "ready", text: file.text, host: kastenHost(client, path, file.hash, (message, how) => toast(message, how)) } }),
       (err: unknown) => live && setRead({ of: wanted, loaded: { status: "failed", message: err instanceof Error ? err.message : String(err) } }),
     );
     return () => {
@@ -100,7 +100,7 @@ export function DeckView({ path }: { path: string }) {
         // The window as it was left (panel, slide, picks, filmstrip), so a tab whose view was put away opens as it was.
         initialUi={deckUi(path)}
         onUiChange={(snapshot) => keepDeckUi(path, snapshot)}
-        onError={(message) => toast(message)}
+        onError={(message) => toast(message, "failed")}
         onSession={(session, ui) => {
           editing.current = session ? { session, of: wanted } : null;
           forgetEditor();

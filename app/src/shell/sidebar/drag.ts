@@ -56,7 +56,7 @@ async function land(landing: Landing, paths: readonly string[]): Promise<void> {
   if (!put) return;
   await moveBeside(put.meta.path, target, after, true);
   const into = noteAt(useWorkspace.getState().notes, holder);
-  ws.toast(`Put “${titleOf(put.meta)}” in “${into ? titleOf(into) : holder}”`, spot ? { label: "Undo", run: () => putBack(put.meta.path, spot) } : undefined);
+  ws.toast(`Put “${titleOf(put.meta)}” in “${into ? titleOf(into) : holder}”`, spot ? { label: "Undo", run: (say) => putBack(put.meta.path, spot, say) } : undefined);
 }
 
 /** A copy of the row for the pointer to carry, as wide as its words, with how many go along. */

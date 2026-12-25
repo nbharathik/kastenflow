@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useWorkspace } from "../../../workspace/store";
+import type { Say } from "../../../workspace/undo";
 import { propOf } from "../../../panel/properties/values";
 import { setValue } from "../../actions";
 import { columnKey, type Pending, type PendingMove } from "./model";
@@ -94,13 +95,13 @@ export function useMoves(): Moves {
 
   /** Writes one value after any write to the note still on its way. */
   const write = useCallback(
-    (path: string, move: PendingMove): Promise<Written> => {
+    (path: string, move: PendingMove, say: Say = useWorkspace.getState().toast): Promise<Written> => {
       const queue = queues.current.get(path) ?? { last: Promise.resolve(), count: 0 };
       const run = async (): Promise<Written> => {
         try {
           const now = useWorkspace.getState().notes.find((note) => note.path === path);
           if (now && holds(propOf(now.props, move.key), move.value)) return "same";
-          return (await setValue(path, move.key, move.value)) ? "written" : "refused";
+          return (await setValue(path, move.key, move.value, say)) ? "written" : "refused";
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
           show(path, null, move);
@@ -123,18 +124,18 @@ export function useMoves(): Moves {
       useWorkspace.getState().toast(`Moved “${title}” to ${to.label}`, {
         label: "Undo",
         fits: () => holdsNow(path, key, to.value),
-        run: async () => {
+        run: async (say) => {
           const back = { key, value: from };
           show(path, back);
-          const done = await write(path, back);
-          if (done === "written") useWorkspace.getState().toast(`Moved “${title}” back to ${fromLabel}`);
+          const done = await write(path, back, say);
+          if (done === "written") say(`Moved “${title}” back to ${fromLabel}`);
           return done !== "refused";
         },
         fitsAgain: () => holdsNow(path, key, from),
-        again: async () => {
+        again: async (say) => {
           const move = { key, value: to.value };
           show(path, move);
-          return (await write(path, move)) !== "refused";
+          return (await write(path, move, say)) !== "refused";
         },
       });
     },

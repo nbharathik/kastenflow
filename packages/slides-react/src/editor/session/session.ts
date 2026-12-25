@@ -83,7 +83,7 @@ export class EditorSession {
   constructor(engine: DeckEngine, host: SlidesHost, options: SessionOptions = {}) {
     this.engine = engine;
     this.host = host;
-    this.onError = options.onError ?? ((message) => host.notify?.(message));
+    this.onError = options.onError ?? ((message) => host.notify?.(message, "failed"));
     const first = engine.deck.slides[0];
     this.current = {
       deck: engine.deck,

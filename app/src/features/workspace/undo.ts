@@ -5,29 +5,43 @@
 // A notice with an Undo is a step here by itself (store.ts): `toast` takes the
 // action, and its button and the key run the same step, once. A step looks
 // first whether what it changed is still as it left it, and leaves it alone
-// and says so when it is not. Undoing something can often be done again: an
-// undo that offers an Undo of its own (renaming back is a rename) is that
-// way, and `again` names one for the rest.
+// and says so when it is not. One that fails for another reason (a file held
+// open by another program) stays, to be tried again.
+//
+// What a step says while it runs goes through the `say` it is given, not to the
+// window: that is how its words, its reason for failing and its own way back
+// are told from those of anything else done meanwhile. Undoing something can
+// often be done again: an undo that says an Undo of its own (renaming back is a
+// rename) is that way, and `again` names one for the rest.
 //
 // The list is this window's memory of this vault, not history: the vault
 // keeps every version whatever happens here.
 
 import { create } from "zustand";
 
+import { usePeek } from "../peek/store";
 import type { NoteMeta } from "../../lib/vault/types";
-import { flushOpenPage } from "./page/open-page";
+import { noticeOf, type Answered, type NoticeAction, type NoticeHow, type UndoNotice } from "./notices";
+import { flushOpenPage, pageHistory } from "./page/open-page";
+import type { PageHistory, PageMark } from "../pages/editor/page-history";
 import { useWorkspace } from "./store";
-import { NotUndone, takeBack } from "./take-back";
+import { NoLongerFits, takeBack } from "./take-back";
 import { noteAt } from "./tree";
+
+/** Says something: the window's `toast`, or, in a step that runs, what hears it for the step. */
+export type Say = <const H extends NoticeHow>(text: string, how?: Answered<H>) => void;
+
+/** What a step gives back: anything but false and null means that it worked. Nothing at all is no answer. */
+export type Worked = boolean | string | number | (object & { then?: undefined }) | null;
 
 /** How to take one thing back. */
 export interface UndoAction {
-  /** Takes it back. False, null or an error when that did not work. */
-  run: () => unknown;
+  /** Takes it back. False, null or an error when that did not work. Whatever it says, it says with `say`. */
+  run: (say: Say) => Worked | Promise<Worked>;
   /** Whether it still can be: nothing changed since what `run` would change. */
   fits?: () => boolean | Promise<boolean>;
   /** Does it again, where doing it a second time is safe. */
-  again?: () => unknown;
+  again?: (say: Say) => Worked | Promise<Worked>;
   /** Whether it can be done again: things are as they were before it. */
   fitsAgain?: () => boolean | Promise<boolean>;
 }
@@ -36,10 +50,16 @@ export interface Step extends UndoAction {
   id: number;
   /** What was done, in the notice's words. */
   text: string;
+  /** How often it failed. */
+  failures: number;
+  /** What was written by then in each page open, to know later which is newer. */
+  written: WeakMap<PageHistory, PageMark>;
 }
 
 /** Steps kept in each direction. */
 export const STEPS = 20;
+/** After this many failures Ctrl+Z goes on to the step before; its notice can still try it. */
+const TRIES = 2;
 
 interface UndoState {
   /** Done, the latest last. */
@@ -53,84 +73,134 @@ export const useUndo = create<UndoState>()(() => ({ done: [], undone: [] }));
 type Way = "done" | "undone";
 
 let nextId = 1;
-/** The step that is running, and the way back it offered meanwhile. */
-let running: { way: Way; offered: Step | null } | null = null;
-/** The one that runs, and those asked for since: one at a time, in that order. */
+/** How many things were done, and how many vaults were open: a step that runs sees that it is not alone. */
+let count = 0;
+let vaults = 0;
+/** The step that runs, and those asked for since: one at a time, in that order. */
 let line: Promise<unknown> | null = null;
 
 const push = (way: Way, step: Step) => useUndo.setState((s) => ({ [way]: [...s[way], step].slice(-STEPS) }));
 const drop = (way: Way, id: number) => useUndo.setState((s) => ({ [way]: s[way].filter((step) => step.id !== id) }));
 
+/** The pages in front, the nearest first, that have an undo of their own. */
+function pagesInFront(): PageHistory[] {
+  const paths = [usePeek.getState().peek?.path, useWorkspace.getState().place.path];
+  return paths.flatMap((path) => (path && pageHistory(path)) || []);
+}
+
+function stepOf(text: string, { run, fits, again, fitsAgain }: UndoAction): Step {
+  const written = new WeakMap(pagesInFront().map((page) => [page, page.mark()] as const));
+  return { id: nextId++, text, run, fits, again, fitsAgain, failures: 0, written };
+}
+
 /** Remembers something just done, and forgets what could have been done again: it would no longer follow. */
 export function remember(text: string, action: UndoAction): Step {
-  const { run, fits, again, fitsAgain } = action;
-  const step: Step = { id: nextId++, text, run, fits, again, fitsAgain };
+  const step = stepOf(text, action);
+  count++;
   push("done", step);
   useUndo.setState({ undone: [] });
   return step;
 }
 
 /** Forgets every step: they belong to the vault that was open. */
-export const forgetSteps = (): void => useUndo.setState({ done: [], undone: [] });
+export function forgetSteps(): void {
+  vaults++;
+  useUndo.setState({ done: [], undone: [] });
+}
 
-/** The button for a notice whose action is "Undo". While a step runs, the notice is about that step, and its way back is
- * the opposite of it: after an undo the button is "Redo". */
-export function offered(text: string, action: UndoAction): { step: number; action: { label: string; run: () => Promise<void> } } {
-  if (!running) {
-    const { id } = remember(text, action);
-    return { step: id, action: { label: "Undo", run: () => undoStep(id) } };
-  }
-  const { run, fits, again, fitsAgain } = action;
-  const id = nextId++;
-  running.offered = { id, text, run, fits, again, fitsAgain };
-  return { step: id, action: running.way === "done" ? { label: "Redo", run: () => redoStep(id) } : { label: "Undo", run: () => undoStep(id) } };
+const isUndo = (action: NoticeAction | undefined): action is UndoNotice => action?.label === "Undo" && action.step === undefined;
+
+/** The button for a notice whose action is "Undo": it is a step, which the button and the key take back. */
+export function offered(text: string, action: NoticeAction): { step: number; action: { label: string; run: () => Promise<void> } } | undefined {
+  if (!isUndo(action)) return undefined;
+  const { id } = remember(text, action);
+  return { step: id, action: { label: "Undo", run: () => undoStep(id) } };
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** The step Ctrl+Z takes: the latest, past those that failed again and again. */
+const latest = (steps: readonly Step[]): Step | undefined => steps.findLast((s) => s.failures < TRIES) ?? steps.at(-1);
+
+/** What "Undo: …" and "Redo: …" would take. */
+export const nextSteps = (): { undo: Step | undefined; redo: Step | undefined } => {
+  const { done, undone } = useUndo.getState();
+  return { undo: latest(done), redo: latest(undone) };
+};
+
+/** What a step said while it ran. */
+interface Said {
+  text: string;
+  how?: NoticeHow;
+}
+const failed = ({ text, how }: Said) => noticeOf(0, text, how, 0).failed === true;
+const actionOf = ({ how }: Said): NoticeAction | undefined => (typeof how !== "object" ? undefined : "label" in how ? how : how.action);
+
 /** What a step becomes once it ran: the same thing, the other way. */
-function opposite(step: Step, fromNotice: Step | null): Step | null {
-  if (fromNotice) return { ...fromNotice, text: step.text };
-  if (!step.again) return null;
+function opposite(way: Way, step: Step, said: readonly Said[]): Step | null {
+  const own = said.map(actionOf).find(isUndo);
+  // What was done a second time says best how to undo that: a page has another place in the trash now.
+  if (own && (way === "undone" || !step.again)) return stepOf(step.text, own);
   // Without a check of its own the way back is only offered while nothing else was done, which the list sees to.
-  return { id: nextId++, text: step.text, run: step.again, fits: step.fitsAgain, again: step.run, fitsAgain: step.fits };
+  return step.again ? stepOf(step.text, { run: step.again, fits: step.fitsAgain, again: step.run, fitsAgain: step.fits }) : null;
 }
 
 async function take(way: Way, id: number | null): Promise<void> {
   const from = useUndo.getState()[way];
-  const step = id === null ? from.at(-1) : from.find((s) => s.id === id);
-  const { toast } = useWorkspace.getState();
-  const word = way === "done" ? "undo" : "do again";
-  if (!step) return toast(id === null ? `Nothing to ${word}` : "That can no longer be undone here. Its earlier version is in the history.");
-  drop(way, step.id);
+  const step = id === null ? latest(from) : from.find((s) => s.id === id);
+  const { toast, dismiss, toasts } = useWorkspace.getState();
+  const undoing = way === "done";
+  if (!step) return toast(id === null ? `Nothing to ${undoing ? "undo" : "do again"}` : "That can no longer be undone here. Its earlier version is in the history.");
   // Its notice goes with it, whichever way it was asked for.
-  for (const t of useWorkspace.getState().toasts) if (t.step === step.id) useWorkspace.getState().dismiss(t.id);
+  for (const t of toasts) if (t.step === step.id) dismiss(t.id);
 
-  running = { way, offered: null };
-  const newest = () => useWorkspace.getState().toasts.at(-1)?.id ?? 0;
-  const before = newest();
+  const [before, vault] = [count, vaults];
+  const said: Said[] = [];
   let worked = false;
-  let back: Step | null = null;
+  let error: unknown;
   try {
     const fits = step.fits?.() ?? true;
-    if (!(typeof fits === "boolean" ? fits : await fits)) {
-      return toast(`Not ${way === "done" ? "undone" : "done again"}, because it changed since: ${step.text}`, "failed");
-    }
-    const result = await step.run();
-    worked = result !== false && result !== null;
-    if (worked) back = opposite(step, running.offered);
+    if (!(typeof fits === "boolean" ? fits : await fits)) throw new NoLongerFits(`Not ${undoing ? "undone" : "done again"}, because it changed since: ${step.text}`);
+    const result = await step.run((text, how) => void said.push({ text, how }));
+    worked = result !== undefined && result !== null && result !== false;
   } catch (err) {
-    toast(message(err), "failed");
-  } finally {
-    running = null;
+    error = err;
   }
-  const other: Way = way === "done" ? "undone" : "done";
-  if (back) push(other, back);
+  // The steps of a vault that is no longer open are not this one's.
+  if (vaults !== vault) return;
+  if (!worked && !(error instanceof NoLongerFits)) {
+    const last = said.findLast(failed);
+    return keep(way, step, error === undefined ? last?.text : message(error), typeof last?.how === "object" && "details" in last.how ? last.how.details : undefined);
+  }
+
+  drop(way, step.id);
+  const back = worked ? opposite(way, step, said) : null;
+  if (!undoing && back) push("done", back);
+  // What was done meanwhile comes after it, so it cannot be done again on top of that.
+  if (undoing && back && count === before) push("undone", back);
   // What was undone earlier rests on this one: with no way back to it, that is gone too.
-  else if (way === "done") useUndo.setState({ undone: [] });
-  if (!worked || newest() !== before) return;
-  const said = `${way === "done" ? "Undone" : "Done again"}: ${step.text}`;
-  toast(said, back ? { label: way === "done" ? "Redo" : "Undo", step: back.id, run: () => (way === "done" ? redoStep(back.id) : undoStep(back.id)) } : undefined);
+  else if (undoing) useUndo.setState({ undone: [] });
+  if (!worked) return toast(message(error), "failed");
+  for (const { text, how } of said.filter(failed)) toast(text, how);
+  const own = said.findLast((one) => !failed(one));
+  const offer = back && useUndo.getState()[undoing ? "undone" : "done"].includes(back);
+  const action = own && actionOf(own);
+  toast(
+    own?.text ?? `${undoing ? "Undone" : "Done again"}: ${step.text}`,
+    offer ? { label: undoing ? "Redo" : "Undo", step: back.id, run: () => (undoing ? redoStep(back.id) : undoStep(back.id)) } : isUndo(action) ? undefined : action,
+  );
+}
+
+/** A step that did not work, though it still fits: it stays where it was, and the notice can try it again. */
+function keep(way: Way, step: Step, why: string | undefined, details: string | undefined): void {
+  useUndo.setState((s) => ({ [way]: s[way].map((one) => (one.id === step.id ? { ...one, failures: one.failures + 1 } : one)) }));
+  const undoing = way === "done";
+  const what = `Not ${undoing ? "undone" : "done again"}: ${step.text.replace(/\.$/, "")}`;
+  useWorkspace.getState().toast(why ? `${what}. ${why}` : what, {
+    failed: true,
+    details,
+    action: { label: "Try again", step: step.id, run: () => (undoing ? undoStep(step.id) : redoStep(step.id)) },
+  });
 }
 
 function queued(way: Way, id: number | null): Promise<void> {
@@ -146,6 +216,17 @@ export const undoLast = (): Promise<void> => queued("done", null);
 export const redoLast = (): Promise<void> => queued("undone", null);
 export const undoStep = (id: number): Promise<void> => queued("done", id);
 export const redoStep = (id: number): Promise<void> => queued("undone", id);
+
+/** Ctrl+Z (and Ctrl+Shift+Z) with the focus outside the text: what was written in the page in front goes first when it is
+ * newer than the last step, so that things go back in the order they were done. */
+function newest(way: Way): Promise<void> {
+  const step = latest(useUndo.getState()[way]);
+  const own = way === "done" ? "undo" : "redo";
+  const written = !line && pagesInFront().some((page) => page.newer(own, step?.written.get(page)) && page.go(own));
+  return written ? Promise.resolve() : queued(way, null);
+}
+export const undoNewest = (): Promise<void> => newest("done");
+export const redoNewest = (): Promise<void> => newest("undone");
 
 /** Whether a step can still be taken back. */
 export const canUndo = (id: number | undefined): boolean => useUndo.getState().done.some((s) => s.id === id);
@@ -166,15 +247,15 @@ export async function untouched(made: { meta: NoteMeta; hash: string }, client =
 
 /** Undo for values set on a page (its status, its dates): puts back what they were, while the page still has what was set,
  * and sets them again. `write` is the op that set them. */
-export function undoValues(saved: NoteMeta, before: Record<string, unknown>, write: (values: Record<string, unknown>) => Promise<unknown>): UndoAction & { label: string } {
+export function undoValues(saved: NoteMeta, before: Record<string, unknown>, write: (values: Record<string, unknown>, say: Say) => Promise<Worked>): UndoNotice {
   const keys = Object.keys(before);
   const values = (n: NoteMeta) => keys.map((key) => n.props[key] ?? null);
   const after = Object.fromEntries(keys.map((key) => [key, saved.props[key] ?? null]));
   return {
     label: "Undo",
-    run: () => write(before),
+    run: (say) => write(before, say),
     fits: () => still(saved, values),
-    again: () => write(after),
+    again: (say) => write(after, say),
     fitsAgain: () => still({ ...saved, props: { ...saved.props, ...before } }, values),
   };
 }
@@ -182,29 +263,29 @@ export function undoValues(saved: NoteMeta, before: Record<string, unknown>, wri
 /** Undo for a change that is one commit: all of it goes back as a new commit, or, when a file changed since, none of it.
  * Undefined without a commit (history is off, or the browser preview). `then` runs once it is back, for what it has to
  * read again; without it the window's lists are read. `said` is what the person is told once it is back. */
-export function undoCommitted(commit: string | null | undefined, { said, then }: { said?: string; then?: () => unknown } = {}): { label: string; run: () => Promise<boolean> } | undefined {
+export function undoCommitted(commit: string | null | undefined, { said, then }: { said?: string; then?: () => unknown } = {}): UndoNotice | undefined {
   if (!commit) return undefined;
   return {
     label: "Undo",
-    run: async () => {
-      const { client, toast } = useWorkspace.getState();
+    run: async (say) => {
+      const { client } = useWorkspace.getState();
       if (!client) return false;
       // Typing waiting to be written is a change like any other, so it is seen as one.
       await flushOpenPage();
-      try {
-        await takeBack(client, commit);
-      } catch (err) {
-        if (!(err instanceof NotUndone)) throw err;
-        toast(err.message, "failed");
-        return false;
-      }
+      await takeBack(client, commit);
       try {
         await (then ?? (await import("./reload")).reloadLists)();
       } catch {
         // It is undone; what shows it is read again at the next change on disk.
       }
-      if (said) toast(said);
+      if (said) say(said);
       return true;
     },
   };
+}
+
+/** Whether what went to the trash as `trashed` is still there; true too when the trash cannot be read, as restoring says why then. */
+export async function inTrash(trashed: string): Promise<boolean> {
+  const list = await useWorkspace.getState().client?.listTrash().catch(() => null);
+  return !list || list.some((item) => item.trashed === trashed);
 }

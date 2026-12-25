@@ -36,7 +36,11 @@ export function ReviewScreens({ path }: { path?: string }) {
 
   const markReviewed = () => {
     const before = markDone(kind, today);
-    useWorkspace.getState().toast(`Marked the ${kind} review done for today`, { label: "Undo", run: () => void markDone(kind, before), again: () => void markDone(kind, today) });
+    const mark = (day: typeof before) => () => {
+      markDone(kind, day);
+      return true;
+    };
+    useWorkspace.getState().toast(`Marked the ${kind} review done for today`, { label: "Undo", run: mark(before), again: mark(today) });
   };
 
   const kinds = useMemo(

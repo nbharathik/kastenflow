@@ -21,6 +21,7 @@ type Make = (job: ExportJob) => Promise<Exported> | Exported;
 
 export function defaultActions(session: EditorSession, host: SlidesHost, ui?: EditorUi): EditorActions {
   const tell = (message: string): void => host.notify?.(message);
+  const failed = (what: string, error: unknown): void => host.notify?.(`${what} failed: ${error instanceof Error ? error.message : String(error)}`, "failed");
   /**
    * Makes a file. The deck is first looked over for the format of `check`, as a part of the export: it takes a while where the pictures
    * are large, so that shows and can be cancelled too. When the person is asked something, the file is made once they go on. Without the
@@ -42,11 +43,11 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
         // Loaded when it is first wanted: reveal.js and the presentation are not the editor's to carry at start.
         void import("../present/start.ts")
           .then(({ presentDeck }) => presentDeck(session, host, from, options))
-          .catch((error: unknown) => tell(`Presenting failed: ${error instanceof Error ? error.message : String(error)}`));
+          .catch((error: unknown) => failed("Presenting", error));
       });
     },
     print(options) {
-      unless(noPages(), () => void session.exports.print(options).catch((error: unknown) => tell(`Printing failed: ${error instanceof Error ? error.message : String(error)}`)));
+      unless(noPages(), () => void session.exports.print(options).catch((error: unknown) => failed("Printing", error)));
     },
     pdf(options) {
       // The dialog that asks for it has already looked the deck over.

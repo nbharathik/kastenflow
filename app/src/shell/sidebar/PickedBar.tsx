@@ -6,11 +6,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useBoards } from "../../features/boards/store";
-import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, moveTo, trashAll, type BulkDeps, type Done } from "../../features/library/bulk";
+import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, moveTo, putAllBack, trashAll, type BulkDeps, type Done } from "../../features/library/bulk";
 import { Picker, type PickerOption } from "../../features/library/Picker";
 import { ProjectsTake } from "../../features/projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../../features/workspace/names";
-import { nestable, nestNote, putBack, spotOf, type Spot } from "../../features/workspace/placing";
+import { nestable, nestNote, spotOf, type Spot } from "../../features/workspace/placing";
 import { isArchived } from "../../features/workspace/project-order";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt, projects } from "../../features/workspace/tree";
@@ -40,7 +40,7 @@ async function putInside(chosen: readonly string[], target: string): Promise<Don
   const left = chosen.length - going.length;
   return {
     text: `Put ${pages(going.length)} in “${titleOf(into)}”${left ? ` (${left} can't go there)` : ""}`,
-    undo: back.length ? async () => void (await Promise.all(back.map(([path, spot]) => putBack(path, spot)))) : undefined,
+    undo: back.length ? putAllBack(back, () => useWorkspace.getState().notes, (path) => spotOf(useWorkspace.getState().notes, path)?.parent === into.path) : undefined,
   };
 }
 

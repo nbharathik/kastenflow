@@ -9,6 +9,7 @@ import { titleAndText, type Clip } from "../../pages/page/title-paste";
 import { setPagePass } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
+import { rememberHeader } from "./value-steps";
 
 export function usePageHeader(loaded: LoadedNote, session: PageSession, journal: boolean, editor: RefObject<PageEditorHandle | null>) {
   const [header, setHeader] = useState<PageMeta>(() => readPageMeta(loaded.prefix));
@@ -20,7 +21,10 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
   const onHeader = (key: MetaKey, value: string | null) => {
     setHeader((h) => ({ ...h, [key]: value ?? "" }));
     if (key === "title") typedTitle.current = value ?? "";
-    else session.editHeader(key, value);
+    else {
+      rememberHeader(key, header[key], value ?? "", typedTitle.current, () => session.path);
+      session.editHeader(key, value);
+    }
   };
   // What was typed, not what is drawn: a paste goes on in the page before the title is drawn again.
   const onTitleDone = () => {

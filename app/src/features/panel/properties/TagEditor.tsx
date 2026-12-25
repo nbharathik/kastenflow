@@ -59,10 +59,12 @@ interface TagEditorProps {
 
 export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
   const [adding, setAdding] = useState(false);
+  // Closed with Escape, the field gives the keyboard back to the button it took the place of.
+  const [back, setBack] = useState(false);
   return (
     <div className="kasten-chips">
       {tags.map((tag) => (
-        <span key={tag} className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
+        <span key={tag} data-item="" className="kasten-chip" style={chipStyle(swatch(schemaOf(schemas, tag)?.color))}>
           <span className="kasten-chip-text">{tag}</span>
           <button type="button" className="kasten-chip-x" aria-label={`Remove tag ${tag}`} title={`Remove #${tag}`} onClick={() => onRemove(tag)}>
             ×
@@ -70,9 +72,17 @@ export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
         </span>
       ))}
       {adding ? (
-        <TagInput tags={tags} schemas={schemas} onAdd={onAdd} onDone={() => setAdding(false)} />
+        <TagInput
+          tags={tags}
+          schemas={schemas}
+          onAdd={onAdd}
+          onDone={(byKey) => {
+            setBack(byKey);
+            setAdding(false);
+          }}
+        />
       ) : (
-        <button type="button" className="kasten-chip-add" onClick={() => setAdding(true)}>
+        <button type="button" className="kasten-chip-add" autoFocus={back} onClick={() => setAdding(true)}>
           + Add tag
         </button>
       )}
@@ -82,7 +92,7 @@ export function TagEditor({ tags, schemas, onAdd, onRemove }: TagEditorProps) {
 
 /** The text field with its suggestions; mounted only while adding, so the
  * vault's tags are gathered only then. */
-function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: TagSchema[] | null; onAdd(tag: string): void; onDone(): void }) {
+function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: TagSchema[] | null; onAdd(tag: string): void; onDone(byKey: boolean): void }) {
   const notes = useWorkspace((s) => s.notes);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -111,7 +121,7 @@ function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: T
           setQuery(e.target.value);
           setActive(0);
         }}
-        onBlur={onDone}
+        onBlur={() => onDone(false)}
         onKeyDown={(e) => {
           if (composing(e.nativeEvent)) return;
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -123,7 +133,7 @@ function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: T
             pick(options[active]);
           } else if (e.key === "Escape") {
             e.preventDefault();
-            onDone();
+            onDone(true);
           }
         }}
       />
