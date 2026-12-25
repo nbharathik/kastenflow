@@ -114,9 +114,13 @@ describe("Home's projects row", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "projects" });
   });
 
-  it("draws nothing while there is no project", () => {
+  it("offers to make the first one while there is no project, once the vault is read", () => {
+    useWorkspace.setState({ ready: false });
     const view = render(<ProjectTiles />);
     expect(view.container.textContent).toBe("");
+    act(() => useWorkspace.setState({ ready: true }));
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    expect(useShell.getState().namingProject).toBe(true);
   });
 
   it("puts the pinned projects first and then the one changed most recently, and says which are paused or done", async () => {
