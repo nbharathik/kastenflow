@@ -14,6 +14,7 @@ mod query;
 mod related;
 mod search;
 mod store;
+mod things;
 mod usable;
 
 use std::collections::BTreeSet;
@@ -32,6 +33,7 @@ pub use narrow::{NoteFilter, TaskFilter};
 pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
+pub(crate) use things::{Thing, ThingsIn};
 pub(crate) use usable::InUse;
 
 pub struct Index {
@@ -183,6 +185,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
         }
         tx.commit()?;
     }
+    things::set_up(conn)?;
     store::settle_days(conn)
 }
 

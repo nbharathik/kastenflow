@@ -149,6 +149,7 @@ pub use engine::{
     ProjectSummary, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
+pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
@@ -170,7 +171,8 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
+    Span, ThingHit,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

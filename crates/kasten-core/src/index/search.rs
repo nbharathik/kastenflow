@@ -22,7 +22,7 @@ use crate::error::Result;
 use crate::search::Hit;
 
 /// The words as an FTS5 query: each a quoted prefix match, all required.
-fn match_expression(words: &[String]) -> Option<String> {
+pub(super) fn match_expression(words: &[String]) -> Option<String> {
     let parts: Vec<String> = words
         .iter()
         .map(|w| {

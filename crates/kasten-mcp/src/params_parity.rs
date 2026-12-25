@@ -334,6 +334,8 @@ pub enum BoardStep {
     CardSize { id: String, size: Option<String> },
     /// Folds a section to its label (true) or opens it again (false).
     Collapse { id: String, collapsed: bool },
+    /// Moves nodes to the `front` or the `back` of what overlaps them.
+    Stack { ids: Vec<String>, to: String },
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
