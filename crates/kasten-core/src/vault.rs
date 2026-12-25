@@ -133,6 +133,15 @@ impl Vault {
         self.committed_file(rel)
     }
 
+    /// The file a path in the vault's own files names (a board's card, a note
+    /// of work under way), if it is there. Anybody can have written such a
+    /// path, so it is held to the vault before the disk is asked: another
+    /// computer's share would be given this person's sign-in, and a pipe
+    /// never answers.
+    pub fn named_file(&self, rel: &str) -> Option<PathBuf> {
+        self.committed_file(rel).ok().filter(|file| file.is_file())
+    }
+
     /// `tracked_file` for a file that history says this vault had, under
     /// whatever name the system lets a file have: outside Windows a name may
     /// hold a `:` ("Screenshot 10:30.png") or a backslash.

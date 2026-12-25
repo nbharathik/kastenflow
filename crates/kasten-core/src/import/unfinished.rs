@@ -107,7 +107,9 @@ fn finished(vault: &Vault, history: Option<&History>, note: &Note) -> bool {
             .ok()
             .flatten()
             .is_some_and(|bytes| Mark::of(&bytes) == last.mark),
-        None => last.mark.fits(&vault.root().join(&last.path)),
+        None => vault
+            .named_file(&last.path)
+            .is_some_and(|file| last.mark.fits(&file)),
     }
 }
 
