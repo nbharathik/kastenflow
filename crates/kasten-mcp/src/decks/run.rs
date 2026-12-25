@@ -10,7 +10,7 @@ use slides_core::agent::{self, Image, ToolOutput, ToolSpec};
 
 use super::adapt;
 use super::store::{KastenStore, Request, Review, recorded_as};
-use crate::tools::{STAGED_NOTE, Writes};
+use crate::tools::{STAGED_NOTE, Staged, Writes, locked, project_folder};
 
 /// The most operations named in the words for a batch.
 const OPERATIONS_NAMED: usize = 3;
@@ -197,8 +197,15 @@ fn run(
         }
         _ => None,
     }
-    .and_then(|p| p.as_str().map(|p| p.trim().to_owned()))
-    .filter(|p| !p.is_empty());
+    .and_then(|p| p.as_str().map(str::to_owned));
+    let project = match writes {
+        Writes::Direct => project_folder(kasten, project),
+        Writes::Staged(set) => {
+            let set = &*locked(set);
+            project_folder(&Staged { kasten, set }, project)
+        }
+    }
+    .map_err(|e| e.to_string())?;
     let request = Request {
         tool: recorded_as(name, &args),
         summary: summary_of(name, &args),

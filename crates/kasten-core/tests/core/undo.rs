@@ -6,11 +6,14 @@ use crate::common;
 use std::fs;
 
 use common::{NOW, dev_vault};
-use kasten_core::agent::{AgentOp, Session};
+use kasten_core::agent::{AgentOp, Proposal, Session};
+use kasten_core::config_keys::{AgentMode, AgentsConfig};
 use kasten_core::history::{Actor, History};
-use kasten_core::{Kasten, Outcome, frontmatter};
+use kasten_core::{Instant, Kasten, Outcome, frontmatter};
 
 const WELCOME: &str = "library/welcome-to-kasten.md";
+/// A page whose file is named by its title, so a new title renames the file.
+const TRIP: &str = "library/seaside-trip.md";
 const SKETCH: &str = "projects/photo-organiser/cards/duplicate-score-sketch.md";
 
 fn open() -> (common::TempVault, Kasten, History) {
@@ -235,4 +238,139 @@ fn undoing_an_agent_keeps_typing_that_was_waiting_for_its_commit() {
     let after = k.read(WELCOME).unwrap().text;
     assert!(after.contains("Typed by the person.\n"));
     assert!(!after.contains("An agent line."));
+}
+
+#[test]
+fn a_session_whose_undo_was_taken_back_can_be_undone_again() {
+    let (_t, k, h) = open();
+    let before = h.tree_id("HEAD").unwrap();
+    let s = Session::start("claude-code", NOW);
+    for line in ["One.", "Two."] {
+        let op = AgentOp::Append {
+            path: WELCOME.into(),
+            markdown: line.into(),
+            heading: None,
+        };
+        run(&k, &s, op);
+    }
+    let after = h.tree_id("HEAD").unwrap();
+    let first = k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(first.reverted.len(), 2);
+    assert!(k.sessions(5).unwrap()[0].undone);
+
+    // The undo is undone, newest first.
+    let undos: Vec<String> = k.log(None, 2).unwrap().into_iter().map(|c| c.id).collect();
+    for undo in &undos {
+        assert!(k.undo_commit(undo, NOW).unwrap().conflict.is_none());
+    }
+    assert_eq!(h.tree_id("HEAD").unwrap(), after, "byte for byte");
+    assert!(!k.sessions(5).unwrap()[0].undone, "its changes stand again");
+
+    let again = k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(again.reverted, first.reverted);
+    assert_eq!(h.tree_id("HEAD").unwrap(), before);
+}
+
+fn set_mode(k: &Kasten, mode: AgentMode) {
+    let mut config = k.config();
+    config.agents = Some(AgentsConfig {
+        mode: Some(mode),
+        ..AgentsConfig::default()
+    });
+    k.set_config(config).unwrap();
+}
+
+/// Saves `edit` of the note's body as the person, a minute after the agent.
+fn edited_later(k: &Kasten, path: &str, edit: impl Fn(&str) -> String) {
+    let later = Instant {
+        millis: NOW.millis + 60_000,
+    };
+    let note = k.read(path).unwrap();
+    let body = edit(frontmatter::split(&note.text).body);
+    k.save_body(&Actor::Human, path, &body, &note.hash, later)
+        .unwrap();
+    k.commit_edits().unwrap();
+}
+
+#[test]
+fn the_time_of_a_later_edit_elsewhere_on_the_page_does_not_stop_an_undo() {
+    let (_t, k, _h) = open();
+    let s = Session::start("claude-code", NOW);
+    let op = AgentOp::Append {
+        path: WELCOME.into(),
+        markdown: "Agent line one.".into(),
+        heading: None,
+    };
+    run(&k, &s, op);
+    edited_later(&k, WELCOME, |body| {
+        format!("A person's first line.\n\n{body}")
+    });
+    let edited = k.read(WELCOME).unwrap();
+    let undone = k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(undone.conflict, None);
+    let now = k.read(WELCOME).unwrap();
+    assert!(!now.text.contains("Agent line one."));
+    assert!(now.text.contains("A person's first line."));
+    assert_eq!(now.meta.updated, edited.meta.updated, "the person's time");
+}
+
+#[test]
+fn a_page_edited_where_it_was_moved_or_renamed_to_goes_back_with_the_edit() {
+    let ops: [fn() -> AgentOp; 2] = [
+        || AgentOp::Rename {
+            path: TRIP.into(),
+            title: "Hello".into(),
+        },
+        || AgentOp::Move {
+            path: TRIP.into(),
+            project: Some("photo-organiser".into()),
+        },
+    ];
+    for op in ops {
+        let (_t, k, _h) = open();
+        set_mode(&k, AgentMode::Autonomous);
+        let before = k.read(TRIP).unwrap();
+        let s = Session::start("claude-code", NOW);
+        let done = run(&k, &s, op());
+        assert!(matches!(done, Outcome::Done { .. }), "{done:?}");
+        let there = k.resolve(before.meta.id.as_deref().unwrap()).unwrap();
+        assert_ne!(there, TRIP);
+        edited_later(&k, &there, |body| format!("Mine.\n\n{body}"));
+        let undone = k.undo_session(&s.id, NOW).unwrap();
+        assert_eq!(undone.conflict, None);
+        let now = k.read(TRIP).unwrap();
+        assert_eq!(now.meta.title, before.meta.title);
+        let body = |text: &str| frontmatter::split(text).body.to_owned();
+        assert_eq!(
+            body(&now.text),
+            format!("Mine.\n\n{}", body(&before.text)),
+            "nothing of the person's is lost"
+        );
+        assert!(!k.vault().exists(&there));
+    }
+}
+
+#[test]
+fn an_agents_undo_of_what_still_waits_can_be_accepted() {
+    let (_t, k, _h) = open();
+    set_mode(&k, AgentMode::Review);
+    let before = k.read(WELCOME).unwrap().text;
+    let s = Session::start("claude-code", NOW);
+    let append = AgentOp::Append {
+        path: WELCOME.into(),
+        markdown: "Agent line one.".into(),
+        heading: None,
+    };
+    run(&k, &s, append);
+    let undo = AgentOp::UndoSession {
+        session: s.id.clone(),
+    };
+    let Outcome::PendingReview { proposal, .. } = run(&k, &s, undo) else {
+        panic!("it waits");
+    };
+    k.accept_proposal(&proposal, "me", NOW).unwrap();
+    assert!(k.proposals().unwrap().is_empty(), "nothing waits any more");
+    assert_eq!(k.read(WELCOME).unwrap().text, before);
+    let kept = Proposal::archive_path(&proposal);
+    assert!(k.root().join(kept).exists(), "the decision is kept");
 }

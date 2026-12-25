@@ -26,8 +26,6 @@ import { Panel, type Everything } from "./Panels";
 import { TrashQuestion } from "./TrashQuestion";
 import { useBulk } from "./use-bulk";
 
-/** Room for each notice under the bar, so that neither hides the other. */
-const TOAST_ROOM = 44;
 const NONE: readonly PropDef[] = [];
 
 /** For a view whose list has no keys of its own yet: the bar's letters act on what is picked, and Escape lets go of it. An open panel or dialog takes them first. */
@@ -60,7 +58,6 @@ function useOwnKeys(on: boolean, bar: RefObject<HTMLElement | null>, actions: Pa
 export function Bar({ keys, rows, total, onPickAll, onClear, properties = NONE, noun = "page", place = "foot", asked, takeOut, more, putInView, tagColors, onDone }: PagesBarProps) {
   const own = usePageActions({ properties });
   const { ask, asking } = asked ?? own;
-  const toasts = useWorkspace((s) => s.toasts.length);
   const bulk = useBulk(noun);
   const { busy } = bulk;
   const bar = useRef<HTMLDivElement>(null);
@@ -154,7 +151,6 @@ export function Bar({ keys, rows, total, onPickAll, onClear, properties = NONE, 
         total={rows.length > 0 ? total : undefined}
         onPickAll={onPickAll}
         busy={busy !== null}
-        lift={toasts * TOAST_ROOM}
         onClear={rows.length > 0 ? clear : close}
         clearLabel={rows.length > 0 ? "Let go" : "Close"}
       >

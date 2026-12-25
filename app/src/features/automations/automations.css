@@ -266,6 +266,20 @@
     white-space: pre-wrap;
   }
 }
+.kasten-auto-glance {
+  margin-top: var(--space-4);
+}
+.kasten-auto-glance-why {
+  display: block;
+  color: var(--color-muted);
+}
+/* What the agent is asked can be long: its start says which one this is. */
+.kasten-auto-facts dd.kasten-auto-asked {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .kasten-auto-notes {
   display: inline-flex;
   flex-wrap: wrap;
