@@ -8,8 +8,9 @@ use rusqlite::{ToSql, params};
 
 use super::Index;
 use crate::dates::{days_in_month, is_real_day};
-use crate::days::{day_word, read_range};
+use crate::days::read_range;
 use crate::error::Result;
+use crate::slug::slugify;
 
 /// A span of days, `YYYY-MM-DD`, both ends included; an end left out is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +82,30 @@ pub struct Filters {
     pub under: Option<String>,
 }
 
+/// What a filter begins with; its value follows at once.
+const PREFIXES: [&str; 9] = [
+    "tag:", "project:", "type:", "before:", "after:", "on:", "created:", "updated:", "under:",
+];
+
+/// The filters whose value is a day.
+const DAYS: [&str; 5] = ["before:", "after:", "on:", "created:", "updated:"];
+
+/// The first piece of a query and what follows it. A filter's value with
+/// spaces is quoted, `under:"library/my page.md"`; the quotes are left out.
+fn next_token(rest: &str) -> (String, &str) {
+    for prefix in PREFIXES {
+        if let Some(after) = rest
+            .strip_prefix(prefix)
+            .and_then(|value| value.strip_prefix('"'))
+        {
+            let (value, tail) = after.split_once('"').unwrap_or((after, ""));
+            return (format!("{prefix}{value}"), tail.trim_start());
+        }
+    }
+    let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    (token.to_owned(), tail.trim_start())
+}
+
 /// Splits a query into search words (and "quoted phrases") and filters.
 pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
     let mut words = Vec::new();
@@ -93,17 +118,51 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
             rest = tail.trim_start();
             continue;
         }
-        // A path with spaces: `under:"library/my page.md"`.
-        if let Some(after) = rest.strip_prefix("under:\"") {
-            let (root, tail) = after.split_once('"').unwrap_or((after, ""));
-            if !root.is_empty() {
-                filters.under = Some(root.to_owned());
-            }
-            rest = tail.trim_start();
+        let quoted = PREFIXES
+            .iter()
+            .any(|p| rest.strip_prefix(p).is_some_and(|v| v.starts_with('"')));
+        let (token, tail) = next_token(rest);
+        rest = tail;
+        // `under:""` narrows by nothing.
+        if (quoted && PREFIXES.contains(&token.as_str())) || filters.read(&token) {
             continue;
         }
-        let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-        rest = tail.trim_start();
+        words.push(token);
+    }
+    (words, filters)
+}
+
+/// The filters of a query as they were written: those that narrow it, and
+/// those whose day cannot be read (`on:soon`), which are looked for as words.
+pub fn filters_in(query: &str) -> (Vec<String>, Vec<String>) {
+    let (mut read, mut unread) = (Vec::new(), Vec::new());
+    let mut rest = query.trim();
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('"') {
+            rest = after
+                .split_once('"')
+                .map_or("", |(_, tail)| tail)
+                .trim_start();
+            continue;
+        }
+        let (token, tail) = next_token(rest);
+        let written = rest[..rest.len() - tail.len()].trim_end().to_owned();
+        rest = tail;
+        if Filters::default().read(&token) {
+            read.push(written);
+        } else if DAYS
+            .iter()
+            .any(|p| token.strip_prefix(p).is_some_and(|v| !v.is_empty()))
+        {
+            unread.push(written);
+        }
+    }
+    (read, unread)
+}
+
+impl Filters {
+    /// Takes in `token` when it is a filter; false when it is a word.
+    fn read(&mut self, token: &str) -> bool {
         let value = |prefix: &str| {
             token
                 .strip_prefix(prefix)
@@ -112,37 +171,31 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
         };
         let range = |prefix: &str| token.strip_prefix(prefix).and_then(read_range);
         if let Some(tag) = value("tag:") {
-            filters
-                .tags
-                .push(tag.trim_start_matches('#').to_lowercase());
+            self.tags.push(tag.trim_start_matches('#').to_lowercase());
         } else if let Some(project) = value("project:") {
-            filters.project = Some(project.to_lowercase());
+            self.project = Some(project.to_lowercase());
         } else if let Some(kind) = value("type:") {
-            filters.kind = Some(kind.to_lowercase());
-        } else if let Some(day) = value("before:") {
-            // A word stands for its days: before the first, after the last.
-            filters.before = Some(match day_word(&day).and_then(read_range) {
-                Some(word) => word.from.unwrap_or_default(),
-                None => day,
-            });
-        } else if let Some(day) = value("after:") {
-            let word = day_word(&day).and_then(read_range).and_then(|r| r.to);
-            filters.after = Some(word.unwrap_or(day));
+            self.kind = Some(kind.to_lowercase());
+        // A month or a word stands for its days: before the first, after the last.
+        } else if let Some(day) = range("before:").and_then(|days| days.from) {
+            self.before = Some(day);
+        } else if let Some(day) = range("after:").and_then(|days| days.to) {
+            self.after = Some(day);
         } else if let Some(days) = range("on:") {
-            filters.on = Some(days);
+            self.on = Some(days);
         } else if let Some(days) = range("created:") {
-            filters.created = Some(days);
+            self.created = Some(days);
         } else if let Some(days) = range("updated:") {
-            filters.updated = Some(days);
+            self.updated = Some(days);
         } else if let Some(root) = value("under:") {
-            filters.under = Some(root);
+            self.under = Some(root);
         } else if let Some(tag) = token.strip_prefix('#').filter(|t| !t.is_empty()) {
-            filters.tags.push(tag.to_lowercase());
+            self.tags.push(tag.to_lowercase());
         } else {
-            words.push(token.to_owned());
+            return false;
         }
+        true
     }
-    (words, filters)
 }
 
 fn push(params: &mut Vec<Box<dyn ToSql>>, value: String) -> usize {
@@ -185,8 +238,10 @@ pub(super) fn filter_sql(filters: &Filters, params: &mut Vec<Box<dyn ToSql>>) ->
         ));
     }
     if let Some(project) = &filters.project {
-        params.push(Box::new(project.clone()));
-        sql.push_str(&format!(" AND lower(n.project) = ?{}", params.len()));
+        // By the folder's name, or by the title it was made from.
+        let folder = push(params, project.clone());
+        let title = push(params, slugify(project));
+        sql.push_str(&format!(" AND lower(n.project) IN (?{folder}, ?{title})"));
     }
     match &filters.kind {
         Some(kind) => {
@@ -352,6 +407,41 @@ mod tests {
         let (words, filters) = parse_query("under:\"library/my page.md\" notes");
         assert_eq!(filters.under.as_deref(), Some("library/my page.md"));
         assert_eq!(words, ["notes"]);
+    }
+
+    #[test]
+    fn a_month_or_a_year_ends_before_what_comes_after_it() {
+        let read = |query: &str| parse_query(query).1;
+        assert_eq!(read("after:2026-10").after.as_deref(), Some("2026-10-31"));
+        assert_eq!(read("after:2026").after.as_deref(), Some("2026-12-31"));
+        assert_eq!(read("before:2026-10").before.as_deref(), Some("2026-10-01"));
+        assert_eq!(
+            read("after:2026-10-06").after.as_deref(),
+            Some("2026-10-06")
+        );
+    }
+
+    #[test]
+    fn any_value_with_spaces_can_be_quoted() {
+        let (words, filters) =
+            parse_query("project:\"Kitchen Plans\" updated:\"2026-10\" tiles tag:\"\"");
+        assert_eq!(words, ["tiles"]);
+        assert_eq!(filters.project.as_deref(), Some("kitchen plans"));
+        assert_eq!(
+            filters.updated,
+            range(Some("2026-10-01"), Some("2026-10-31"))
+        );
+        assert!(filters.tags.is_empty());
+    }
+
+    #[test]
+    fn says_which_filters_it_could_not_read() {
+        let (read, unread) = filters_in(
+            "plan #idea under:\"a b.md\" before:soon after:today on:2026-13-01 \"on:hold\" created: 10:30",
+        );
+        assert_eq!(read, ["#idea", "under:\"a b.md\"", "after:today"]);
+        assert_eq!(unread, ["before:soon", "on:2026-13-01"]);
+        assert_eq!(parse_query("before:soon").1, Filters::default());
     }
 
     #[test]

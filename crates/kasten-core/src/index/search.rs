@@ -3,13 +3,16 @@
 //!
 //! - `tag:paper` or `#paper`, `project:photo-organiser`, `type:card`
 //! - `before:2026-10-01`, `after:2026-09-01`: the note's own date (its
-//!   `updated`, else `created`, else its file's time)
+//!   `updated`, else `created`, else its file's time), the day named left
+//!   out; a month or a year is left out whole
 //! - `on:2026-10-06`: made or changed on that day
 //! - `created:2026-10`, `updated:2026-09-01..2026-09-30`: a day, a month, a
 //!   year or a range `a..b` (`a..` and `..b` leave one end open); `created`
 //!   is the note's `created`, `updated` its own date as `before:` reads it
 //! - `under:<note id or path>`: that page and every page below it, through
-//!   the `parent` chain; a path with spaces is quoted, `under:"a b.md"`
+//!   the `parent` chain
+//!
+//! A value with spaces is quoted: `under:"a b.md"`, `project:"Kitchen plans"`.
 //!
 //! All narrow together, with words or alone (then the newest come first).
 
@@ -20,6 +23,9 @@ use super::filters::{Filters, filter_sql, parse_query};
 use super::query::{META_COLUMNS, meta_of};
 use crate::error::Result;
 use crate::search::Hit;
+
+/// Rows asked for beyond what is wanted, for the templates among them.
+const SPARE: usize = 8;
 
 /// The words as an FTS5 query: each a quoted prefix match, all required.
 fn match_expression(words: &[String]) -> Option<String> {
@@ -69,7 +75,7 @@ impl Index {
 
         let want = limit.saturating_sub(hits.len());
         let found = if filters == Filters::default() {
-            self.ranked_fast(&expression, want.saturating_add(seen.len() + 8))?
+            self.ranked_fast(&expression, want.saturating_add(seen.len() + SPARE))?
         } else {
             self.ranked_filtered(&expression, &filters, want.saturating_add(seen.len()))?
         };
@@ -115,6 +121,8 @@ impl Index {
 
     /// Full-text matches ranked inside FTS5 (`ORDER BY rank` stops after
     /// `limit` rows, so only those get snippets); templates dropped after.
+    /// When templates took places notes should have, the slower way that
+    /// leaves them out first is asked instead.
     fn ranked_fast(&self, expression: &str, limit: usize) -> Result<Vec<Hit>> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT n.path, n.title, n.icon, f.snip, n.kind FROM
@@ -134,11 +142,17 @@ impl Index {
             ))
         })?;
         let mut out = Vec::new();
+        let mut found = 0;
         for row in rows {
             let (hit, kind) = row?;
+            found += 1;
             if kind != "template" && kind != crate::note::AI_ACTION {
                 out.push(hit);
             }
+        }
+        // A few spare rows were asked for, so a few templates cost nothing.
+        if found == limit && out.len() + SPARE < limit {
+            return self.ranked_filtered(expression, &Filters::default(), limit);
         }
         Ok(out)
     }
