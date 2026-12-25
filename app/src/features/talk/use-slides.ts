@@ -38,8 +38,6 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
   const keys = useRef(0);
   /** How long the last reading took. */
   const took = useRef(0);
-  /** Reading the page has the editor hand over its words, which is no news from outside. */
-  const reading = useRef(false);
   const made = useMemo(() => {
     if (!maker) return null;
     return { deck: maker.deck(""), cache: new SlideCache((missing) => maker.slides(missing, sizesIn(missing))) };
@@ -57,10 +55,9 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
   const sync = useCallback(() => {
     if (!made) return;
     const from = performance.now();
-    reading.current = true;
     try {
-      editor.current?.flush();
-      const plan = talkPlan(body.get(), words.current);
+      // As the page shows them. A save would read the whole page again to be sure of it.
+      const plan = talkPlan(editor.current?.words() ?? body.get(), words.current);
       const slides = reconcile(last.current.slides, plan, made.cache.slides(plan, sizesMark), () => ++keys.current);
       const current = slides[slideAt(plan, place.spot())]?.key ?? null;
       const was = last.current;
@@ -71,7 +68,6 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
     }
-    reading.current = false;
     took.current = performance.now() - from;
   }, [made, body, editor, place, show]);
 
@@ -92,7 +88,7 @@ export function useTalkSlides({ maker, body, title, editor, place, ready }: Opti
     };
     // Once for all the letters of a frame, and less often in a page that takes long to read.
     const soon = () => {
-      if (waiting || reading.current) return;
+      if (waiting) return;
       waiting = true;
       const pause = restAfter(took.current);
       if (pause === 0) frame = requestAnimationFrame(read);

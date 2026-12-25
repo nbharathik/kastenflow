@@ -104,6 +104,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Write this page as a talk": "tool exists: set_note_meta; layout talk",
   "Show as a plain page": "tool exists: set_note_meta; layout without a value",
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
+  "Publish to the web…": "UI only: what others may see is the person's choice",
+  "Published on the web…": "UI only: what others may see is the person's choice",
   "Ask AI about this page": "UI only: opens the assistant panel",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
@@ -129,6 +131,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "smart-page-layout": "UI only: a person turns a page into a smart page",
   "smart-page-flip": "UI only: which side of a smart page is shown",
   "smart-page-history": "tool exists: get_history",
+  publish: "UI only: what others may see is the person's choice",
   "sections-deck": "tool exists: deck_from_note",
   "talk-page": "tool exists: set_note_meta; layout talk",
   "project-talk": "tool exists: deck_from_note; its `notes`",
