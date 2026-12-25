@@ -22,8 +22,8 @@ export function StatusChip({ status }: { status: StatusOrOther }) {
 /** The health as a dot and a word, so it never rests on colour alone. */
 export function HealthMark({ health }: { health: HealthOrOther }) {
   return (
-    <span className="kasten-health" data-health={health} title={`Health: ${health}`}>
-      <span className="kasten-health-dot" aria-hidden="true" />
+    <span className="kasten-state-health" data-health={health} title={`Health: ${health}`}>
+      <span className="kasten-state-health-dot" aria-hidden="true" />
       {health}
     </span>
   );
