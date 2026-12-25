@@ -188,13 +188,40 @@ fn a_note_somebody_takes_away_or_brings_back_after_a_save_is_news() {
     k.outside_changes(&told, now());
     assert_eq!(k.notes_at(&told).unwrap().len(), 1);
 
-    // Trashed here, brought back by hand and taken away again by hand.
+    // Trashed here: that is known. Brought back by hand and taken away again by hand: that is not.
     k.trash(&Actor::Human, NOTE, Instant::now()).unwrap();
+    let revision = k.revision();
+    k.outside_changes(&told, now());
+    assert_eq!(k.revision(), revision, "nothing new");
     std::fs::write(&file, &text).unwrap();
     k.rescan(now()).unwrap();
     std::fs::remove_file(&file).unwrap();
     k.outside_changes(&told, now());
     assert!(k.notes_at(&told).unwrap().is_empty());
+}
+
+#[test]
+fn a_page_renamed_here_leaves_nothing_to_look_for_outside() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.memo_walks();
+    let file = "inbox/first-name.md";
+    std::fs::write(t.vault.root().join(file), "Text\n").unwrap();
+    k.outside_changes(&[file.to_owned()], now());
+    let new = k
+        .rename(&Actor::Human, file, "Second name", Instant::now())
+        .unwrap()
+        .note
+        .meta
+        .path;
+    assert_ne!(new, file);
+    let revision = k.revision();
+    k.outside_changes(&[file.to_owned(), new.clone()], now());
+    assert_eq!(k.revision(), revision);
+    // The new file is another program's to change as before.
+    std::fs::write(t.vault.root().join(&new), "Other\n").unwrap();
+    k.outside_changes(&[new], now());
+    assert_eq!(k.revision().notes, revision.notes + 1);
 }
 
 #[test]
