@@ -22,7 +22,7 @@ import { takeAhead } from "./ahead";
 import { carriedView } from "./carry";
 import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt } from "./left-at";
-import { flushOpenPage, heldOpen, leftOn, pageView, passTyping, registerPage, shareSaved, showInPage, type PageView } from "./open-page";
+import { flushOpenPage, heldOpen, leftOn, pageView, passTyping, registerPage, sessionsOn, shareSaved, showInPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { sayNotSaved } from "./save-notice";
 import { saveStates, type SaveStates } from "./save-state";
@@ -70,6 +70,10 @@ function onNextFrame(run: () => void): () => void {
 
 /** Sessions that were closed (their page was left or put away): whatever their last writes find, the page that is open now is not theirs. */
 const retired = new WeakSet<PageSession>();
+
+/** Sessions with typing that waits while the same page, open once more in this window (beside itself, in a peek), saved its own. The
+ * two are joined by the next save, and there is nothing to tell: the person typed both. */
+const joining = new WeakSet<PageSession>();
 
 /** What says how each session's saves stand; what it said goes when the session ends with everything written. */
 const states = new WeakMap<PageSession, SaveStates>();
@@ -185,11 +189,15 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       let other = base.encoding ?? null;
       const next = new PageSession(client, note.meta.path, base, {
         onState: (state) => {
-          if (state === "saved") told = null;
+          if (state === "saved") {
+            told = null;
+            joining.delete(next);
+          }
           says.say(state);
         },
         onNote: (saved) => {
           workspace.noteChanged(saved.meta);
+          for (const other of sessionsOn(saved.meta.path)) if (other !== next && other.busy) joining.add(other);
           shareSaved(next, saved);
           if (other && !saved.encoding) {
             useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page. The file as it was is in the history`);
@@ -218,14 +226,15 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
         },
         onMerged: (merged, waiting) => {
           const ws = useWorkspace.getState();
+          const own = joining.delete(next);
           if (!isOpen(session, next)) {
-            ws.toast(`“${merged.meta.title}” also changed ${whereChanged(merged.meta.path)} as you left it; both edits were kept`);
+            if (!own) ws.toast(`“${merged.meta.title}” also changed ${whereChanged(merged.meta.path)} as you left it; both edits were kept`);
             // Typing that still waited goes on top of the merged page, as the page would have written it.
             if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "failed"));
             return;
           }
           if (!takeIn(next, merged, waiting ?? undefined)) start(merged, pageView(next), waiting);
-          ws.toast(`This page also changed ${whereChanged(merged.meta.path)}; both edits were kept`);
+          if (!own) ws.toast(`This page also changed ${whereChanged(merged.meta.path)}; both edits were kept`);
         },
         onLate: (before, typed) => {
           // A key pressed as the page started again: it goes on top of the page that took this one's place.
