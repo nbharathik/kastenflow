@@ -11,7 +11,8 @@ import { useRoomGlide } from "../lib/room-glide";
 /** How far a new pane comes in from. */
 const FROM = 32;
 
-const panesOf = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")];
+/** The panes that show; one hidden by focus mode has no place to glide from. */
+const panesOf = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")].filter((el) => el.style.display !== "none");
 
 /** Glides the panes in `row` whenever `order` (their ids) changes. One marked `data-glide="still"` does not move: a browser tab is a window of its own over it. */
 export function usePaneGlide(row: RefObject<HTMLElement | null>, order: string): void {

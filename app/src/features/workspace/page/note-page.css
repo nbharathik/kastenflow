@@ -2,13 +2,6 @@
    sub-pages and backlinks below, and the Markdown file's bar. The right
    panel has its own styles (features/panel). */
 
-.kasten-note-message {
-  padding: 96px 24px;
-  color: var(--notion-text-3);
-  font-size: var(--text-14);
-  text-align: center;
-}
-
 .kasten-note-banner {
   position: sticky;
   top: 0;

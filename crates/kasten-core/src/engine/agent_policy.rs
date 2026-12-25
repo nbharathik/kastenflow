@@ -37,6 +37,12 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             all.push(project_of(into));
             all
         }
+        // Blocks can go to a page of another project.
+        AgentOp::SplitPage {
+            path,
+            into: Some(into),
+            ..
+        } => vec![project_of(path), project_of(into)],
         AgentOp::Move { path, project } => vec![project_of(path), project.clone()],
         // The page stays in the stricter of where it is and where it goes.
         AgentOp::SetParent {

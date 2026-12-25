@@ -31,7 +31,8 @@ export function missingFor(view: TagView, properties: readonly PropDef[]): PropD
   // Tasks are charted by their status; pages can always be charted by when they were made.
   if (view.type === "kanban" || (view.type === "chart" && view.group_by === STATUS.key)) return has(properties, "select") ? [] : [STATUS];
   if (view.type === "timeline") return has(properties, "date") ? [] : [START, DUE];
-  if (view.type === "calendar") return has(properties, "date") ? [] : [DUE];
+  // A calendar of pages shows every day they hold, whichever property says it.
+  if (view.type === "calendar") return ofView(view) === "pages" || has(properties, "date") ? [] : [DUE];
   return [];
 }
 

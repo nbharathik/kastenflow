@@ -4,7 +4,7 @@
 // to write after it.
 
 import { nearWordStart } from "../../../workspace/overlays/match";
-import { findLink, findPage, foundPage, type LinkProvider, type PageLink } from "../links";
+import { findLink, findPage, foundPage, retarget, type LinkProvider, type PageLink } from "../links";
 import { dateItems } from "./mention-dates";
 import type { MenuItem, MenuSection } from "../ui/popover";
 
@@ -71,7 +71,7 @@ export function headingSections(query: string, links: LinkProvider, pick: (value
   const items: MenuItem[] = headings
     .filter((h) => h.toLowerCase().includes(part) && !/[|\]]/.test(h))
     .slice(0, MAX_PAGES)
-    .map((h) => ({ key: `heading:${h}`, label: h, hint: page.title, icon: "icon:heading-2", onPick: () => pick(`${target}#${h}`) }));
+    .map((h) => ({ key: `heading:${h}`, label: h, hint: page.title, icon: "icon:heading-2", onPick: () => pick(retarget(`#${h}`, target)) }));
   return [{ title: `Headings in ${page.title}`, items, empty: known ? "No headings match" : "Reading the headings…" }];
 }
 

@@ -3,6 +3,7 @@
 // mentions, settings and a simple check. Inside the app the core does all
 // of this with git and SQLite.
 
+import { nameLine } from "./name-line";
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
 import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
@@ -48,6 +49,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultGraph,
+  ProjectBack,
   VaultRestore,
   VaultStatus,
   WideReplace,
@@ -60,7 +62,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryAutomations } from "./memory-automations";
+import { MemoryMoves } from "./memory-moves";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -95,7 +97,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryAutomations implements VaultClient {
+export class MemoryVault extends MemoryMoves implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -176,6 +178,14 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
 
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
+  }
+
+  async projectBack(_project: string, _until: number): Promise<ProjectBack> {
+    throw new Error("Taking a project back to a day needs the desktop app; restore one page from its History tab");
+  }
+
+  async restoreProjectTo(_project: string, _until: number): Promise<VaultRestore> {
+    throw new Error("Taking a project back to a day needs the desktop app");
   }
 
   /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
@@ -528,6 +538,14 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, prefix + replaceSection(body, heading, markdown));
+  }
+
+  async nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }> {
+    const current = this.get(path);
+    if (current.hash !== base) throw new Error("This page changed since you read it, so nothing was changed");
+    const { prefix, body } = splitFrontmatter(current.text);
+    const named = nameLine(body, line);
+    return { name: named.name, note: named.body === body ? current : await this.put(path, prefix + named.body) };
   }
 
   async append(path: string, markdown: string, heading?: string | null): Promise<NoteFile> {

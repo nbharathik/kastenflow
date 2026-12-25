@@ -63,8 +63,21 @@ async function titled(view: EditorView, links: LinkProvider, id: number, kind: "
   view.dispatch(tr.scrollIntoView());
 }
 
+/** Shows the block that the link pasted as `id` goes to, in the link's place, and lets writing go on below it. */
+function shown(view: EditorView, id: number): void {
+  const pasted = pastedKey.getState(view.state)?.get(id);
+  const node = pasted && view.state.doc.nodeAt(pasted.from);
+  if (!pasted || node?.type.name !== "wiki_link") return;
+  const { state } = view;
+  const tr = state.tr.setNodeMarkup(pasted.from, undefined, { ...node.attrs, embed: true }).setMeta(pastedKey, { forget: id } satisfies PastedMeta);
+  const below = tr.doc.resolve(pasted.from).after();
+  const next = tr.doc.nodeAt(below);
+  if (!(next?.type.name === "paragraph" && next.content.size === 0)) tr.insert(below, state.schema.nodes.paragraph!.create());
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, below + 1)).scrollIntoView());
+}
+
 /** Opens the menu under the link pasted as `id`. Esc, or any key that is not for the menu, closes it and leaves the link. */
-export function openPasteMenu(view: EditorView, links: LinkProvider, id: number, kind: "bookmark" | "mention"): Popover {
+export function openPasteMenu(view: EditorView, links: LinkProvider, id: number, kind: "bookmark" | "mention" | "block"): Popover {
   const anchor = (): Rect => {
     const pasted = pastedKey.getState(view.state)?.get(id);
     try {
@@ -75,10 +88,12 @@ export function openPasteMenu(view: EditorView, links: LinkProvider, id: number,
     return view.dom.getBoundingClientRect();
   };
   const turn: MenuItem =
-    kind === "bookmark"
+    kind === "block"
+      ? { key: "show-block", label: "Show the block here", icon: "icon:text", description: "Show the block itself, as it is on its page", onPick: () => shown(view, id) }
+      : kind === "bookmark"
       ? { key: "bookmark", label: "Bookmark", icon: "icon:bookmark", description: "Show the page's title and site as a card", onPick: () => void titled(view, links, id, kind) }
       : { key: "mention", label: "Mention", icon: "icon:globe", description: "Show the page's title as the link", onPick: () => void titled(view, links, id, kind) };
-  const menu = new Popover([{ items: [{ key: "link", label: "Link", icon: "icon:link", description: "Keep the address as a link", onPick: () => {} }, turn] }], {
+  const menu = new Popover([{ items: [{ key: "link", label: "Link", icon: "icon:link", description: kind === "block" ? "Keep it as a link" : "Keep the address as a link", onPick: () => {} }, turn] }], {
     anchor,
     label: "Pasted link",
     onClose: () => window.removeEventListener("keydown", onKey, true),

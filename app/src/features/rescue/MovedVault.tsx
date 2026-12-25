@@ -52,7 +52,8 @@ export function MovedVault({ moved, onClose }: { moved: VaultMoved; onClose(): v
         <Button disabled={busy} onClick={() => void answer(false)}>
           No, leave it off
         </Button>
-        <Button tone="primary" autoFocus disabled={busy} onClick={() => void answer(true)}>
+        {/* Neither answer is only a way out, so neither has the focus: Escape leaves the question for later. */}
+        <Button tone="primary" disabled={busy} onClick={() => void answer(true)}>
           Go on as before
         </Button>
       </footer>

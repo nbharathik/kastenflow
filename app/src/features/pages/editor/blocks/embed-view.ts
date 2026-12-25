@@ -14,6 +14,7 @@ import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
 import { freshHost } from "./embed-host";
+import "./block-embed.css";
 import { embedTool } from "./embed-tools";
 import { isAnimationLink, LivingPicture } from "./animation-live";
 import { SmartEmbed } from "./smart-embed";
@@ -22,6 +23,9 @@ import { describe, PICTURES, siteOf, webAddress } from "../web-pictures/address"
 
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
+
+/** Whether the part of the page asked for is one block, by its name. */
+const isBlock = (heading: string) => heading.startsWith("^");
 
 /** A picture on the web in words: what it shows and its site. */
 function pictureSaid(img: HTMLImageElement, src: string): HTMLElement {
@@ -62,6 +66,7 @@ function drawBlocks(ctx: Ctx, blocks: Fragment, view?: EditorView): HTMLElement 
  * and whoever draws the content lets go of them. */
 export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view?: EditorView, alive: LivingPicture[] = []): Node {
   const markdown = heading ? sectionOf(page.markdown, heading) : page.markdown;
+  if (markdown === null && heading.startsWith("^")) return el("p", "kasten-embed-note", { textContent: `This block is no longer in “${page.title}”.` });
   if (markdown === null) return el("p", "kasten-embed-note", { textContent: `“${page.title}” has no section “${heading}”.` });
   if (!markdown.trim()) return el("p", "kasten-embed-note", { textContent: "An empty page." });
   let blocks: Fragment;
@@ -112,6 +117,7 @@ export class EmbedCard {
   private animations: LivingPicture[] = [];
   /** The widgets drawn live in the content, to take away with it. */
   private widgets: (() => void)[] = [];
+  private oneBlock = false;
 
   constructor(
     private readonly dom: HTMLElement,
@@ -126,8 +132,9 @@ export class EmbedCard {
     const key = `${value}\u0000${source?.stamp ?? "missing"}`;
     if (key === this.drawn) return;
     this.drawn = key;
+    this.oneBlock = isBlock(target.heading);
     const ticket = ++this.ticket;
-    const label = target.heading ? `${target.alias || target.title} › ${target.heading}` : target.alias || target.title;
+    const label = isBlock(target.heading) ? target.alias || target.title : target.heading ? `${target.alias || target.title} › ${target.heading}` : target.alias || target.title;
     if (!source) {
       this.smart?.unmount();
       // A file is never a page to make: its name says what it is.
@@ -170,7 +177,7 @@ export class EmbedCard {
   /** A page's content: a smart page as its live view (its `#view` named), any other as its Markdown. */
   private show(label: string, page: EmbeddedPage, heading: string): void {
     this.smart?.unmount();
-    if (page.smart) {
+    if (page.smart && !isBlock(heading)) {
       const body = el("div", "kasten-smart-embed-body");
       this.draw(label, page.icon, body);
       this.smart ??= new SmartEmbed(this.ctx);
@@ -197,15 +204,22 @@ export class EmbedCard {
 
   private draw(label: string, icon: string | undefined, content: Node): void {
     this.letGo();
+    const body = el("div", "kasten-embed-body");
+    body.append(content);
+    const open = embedTool("kasten-embed-open", "icon:arrow-up-right", "Open page", `Open “${label}”`);
+    // One block reads as part of the page: no frame and no title, only the way to where it stands.
+    if (this.oneBlock) {
+      const corner = el("span", "kasten-embed-head");
+      corner.append(open);
+      return this.dom.replaceChildren(body, corner);
+    }
     const head = el("span", "kasten-embed-head");
     head.append(
       withGlyph(el("span", "kasten-embed-icon"), icon ?? "icon:page", 16),
       el("span", "kasten-embed-title", { textContent: label }),
       // An icon, no words; the whole header opens the page too, so a click on it is the header's.
-      embedTool("kasten-embed-open", "icon:arrow-up-right", "Open page", `Open “${label}”`),
+      open,
     );
-    const body = el("div", "kasten-embed-body");
-    body.append(content);
     this.dom.replaceChildren(head, body);
   }
 }
