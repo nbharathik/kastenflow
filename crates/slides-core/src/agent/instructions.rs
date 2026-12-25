@@ -130,7 +130,7 @@ pub fn instructions_for(facts: &Facts) -> String {
     out.push_str("- One idea to a slide, at most 60 words, under a title that says it as a sentence. What is said goes into the speaker notes.\n");
     out.push_str("- Show it: a real picture, a chart or table with its message as the title, a diagram (add_diagram, not bullets with arrows), a design (steps, timeline, quote ...: build_deck, or add_part in a batch).\n");
     out.push_str("- Type of 14 pt or more and 24 units of margin: never shrink it. One accent colour: accent1 for what matters, text1, text2 and bg2 for the rest. No decoration. Every picture has alt text, every figure a citation.\n");
-    out.push_str("- A process, or a quantity to play with: place_animation, at most two a talk.\n");
+    out.push_str("- A process or a number to play with: place_animation, one or two.\n");
     out.push_str("- Build up an idea with steps (set_steps); show a change with Morph (duplicate_slide, change the copy, set_morph).\n");
     out.push_str("- Point something out without changing it with add_deck_comment; read theirs with list_deck_comments and settle one with resolve_deck_comment. Decoration takes empty alt text (\"\").\n\n");
     out.push_str(
