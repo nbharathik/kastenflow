@@ -24,13 +24,41 @@ fn toml_string(text: &str) -> String {
     out
 }
 
-/// The server as Codex reads it from `config.toml`, told its vault through the environment.
-pub fn codex_block(launch: &Launch) -> String {
+/// The settings KastenFlow writes for its server: how it is started, and its vault, told through the environment.
+fn wanted(launch: &Launch) -> [(&'static str, String); 3] {
+    [
+        ("command", toml_string(&launch.exe)),
+        ("args", "[\"--mcp\"]".to_owned()),
+        ("env.KASTEN_VAULT", toml_string(&launch.vault)),
+    ]
+}
+
+/// The server as Codex reads it from `config.toml`, with what the person or Codex set for it besides (`kept`: a time
+/// limit, the tools that may run without asking).
+fn codex_block(launch: &Launch, kept: &[(Vec<String>, String)]) -> String {
+    let [command, args, vault] = wanted(launch).map(|(_, value)| value);
+    let (mut own, mut env) = (String::new(), String::new());
+    for (key, value) in kept {
+        let (into, key) = match key.split_first() {
+            Some((first, rest)) if first == "env" && !rest.is_empty() => (&mut env, rest),
+            _ => (&mut own, &key[..]),
+        };
+        let key: Vec<String> = key.iter().map(|part| toml_key(part)).collect();
+        into.push_str(&format!("{} = {value}\n", key.join(".")));
+    }
     format!(
-        "[mcp_servers.kasten]\ncommand = {}\nargs = [\"--mcp\"]\n\n[mcp_servers.kasten.env]\nKASTEN_VAULT = {}\n",
-        toml_string(&launch.exe),
-        toml_string(&launch.vault),
+        "[mcp_servers.kasten]\ncommand = {command}\nargs = {args}\n{own}\n[mcp_servers.kasten.env]\nKASTEN_VAULT = {vault}\n{env}"
     )
+}
+
+/// One part of a TOML key: bare where it may be, else quoted.
+fn toml_key(part: &str) -> String {
+    let bare = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if !part.is_empty() && part.chars().all(bare) {
+        part.to_owned()
+    } else {
+        toml_string(part)
+    }
 }
 
 const INLINE: &str = "writes all of mcp_servers as one inline table, which KastenFlow cannot change safely, so it left the file as it is. Add the kasten server yourself.";
@@ -191,8 +219,21 @@ fn is_ours(path: &[String]) -> bool {
     path.len() >= 2 && path[0] == "mcp_servers" && path[1] == "kasten"
 }
 
-/// The file without KastenFlow's server, and that server's text; or why it cannot be told apart safely.
-fn split(text: &str) -> Result<(String, String), String> {
+/// The settings of KastenFlow's server in `ours`, each key without `mcp_servers.kasten` and its value as written.
+fn settings_of(ours: &[&Stmt]) -> Vec<(Vec<String>, String)> {
+    ours.iter()
+        .filter_map(|stmt| match &stmt.kind {
+            Kind::Key(path) => {
+                let value = stmt.text[equals(&stmt.text)? + 1..].trim();
+                Some((path[2..].to_vec(), value.to_owned()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The file without KastenFlow's server, and that server's settings; or why it cannot be told apart safely.
+fn split(text: &str) -> Result<(String, Option<Vec<(Vec<String>, String)>>), String> {
     let all = statements(text);
     let mut mine = vec![false; all.len()];
     let mut inside = false;
@@ -227,53 +268,89 @@ fn split(text: &str) -> Result<(String, String), String> {
             mine[comment.unwrap_or(at)..at].fill(false);
         }
     }
-    let (mut rest, mut ours) = (String::new(), String::new());
+    let (mut rest, mut ours) = (String::new(), Vec::new());
     for (stmt, mine) in all.iter().zip(mine) {
         if mine {
-            ours.push_str(&stmt.text)
+            ours.push(stmt)
         } else {
             rest.push_str(&stmt.text)
         }
     }
-    Ok((rest, ours))
+    let there = ours
+        .iter()
+        .any(|stmt| !matches!(stmt.kind, Kind::Blank { .. }));
+    Ok((rest, there.then(|| settings_of(&ours))))
 }
 
-/// Whether Codex's file starts this program on this vault.
+/// The line endings a file uses, for the lines KastenFlow adds to it.
+fn with_endings_of(text: &str, new: String) -> String {
+    if text.contains("\r\n") {
+        new.replace("\r\n", "\n").replace('\n', "\r\n")
+    } else {
+        new
+    }
+}
+
+/// Whether `there`, a value as written, is `value`, with a comment after it or not.
+fn is_value(there: &str, value: &str) -> bool {
+    there.strip_prefix(value).is_some_and(|rest| {
+        let rest = rest.trim_start();
+        rest.is_empty() || rest.starts_with('#')
+    })
+}
+
+/// Whether Codex's file starts this program on this vault, whatever else is set for the server.
 pub fn codex_found(text: Option<&str>, launch: &Launch) -> Found {
     let Ok((_, ours)) = split(text.unwrap_or("")) else {
         return Found::Other;
     };
-    if ours.trim().is_empty() {
-        Found::None
-    } else if ours.replace("\r\n", "\n").trim() == codex_block(launch).trim() {
-        Found::Same
-    } else {
-        Found::Other
-    }
+    let Some(ours) = ours else {
+        return Found::None;
+    };
+    let same = wanted(launch).iter().all(|(key, value)| {
+        ours.iter()
+            .any(|(name, there)| name.join(".") == *key && is_value(there, value))
+    });
+    if same { Found::Same } else { Found::Other }
 }
 
-/// Codex's file with KastenFlow's server replaced by `codex_block`, at the end; every other line as it was. A file that
-/// writes `mcp_servers` in a form that cannot be changed safely is refused, with the reason.
+/// Codex's file with KastenFlow's server put right, at the end; every other line as it was, and so is what was set for
+/// the server besides. A file that writes `mcp_servers` in a form that cannot be changed safely is refused, with the reason.
 pub fn codex_merge(text: Option<&str>, launch: &Launch) -> Result<String, String> {
-    let (rest, _) = split(text.unwrap_or(""))?;
+    let text = text.unwrap_or("");
+    let (rest, ours) = split(text)?;
+    if codex_found(Some(text), launch) == Found::Same {
+        return Ok(text.to_owned());
+    }
+    // `kasten` or its `env` written as one inline table holds our own settings too, so it is written anew.
+    let kept: Vec<_> = ours
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(key, _)| {
+            !matches!(
+                key.join(".").as_str(),
+                "" | "command" | "args" | "env" | "env.KASTEN_VAULT"
+            )
+        })
+        .collect();
     let rest = rest.trim_end();
-    let block = codex_block(launch);
+    let block = with_endings_of(text, codex_block(launch, &kept));
     Ok(if rest.is_empty() {
         block
     } else {
-        format!("{rest}\n\n{block}")
+        format!("{rest}{}{block}", with_endings_of(text, "\n\n".to_owned()))
     })
 }
 
 /// Codex's file without KastenFlow's server; every other line as it was.
 pub fn codex_without(text: &str) -> Result<String, String> {
     let (rest, ours) = split(text)?;
-    if ours.trim().is_empty() {
+    if ours.is_none() {
         return Ok(text.to_owned());
     }
     // The blank line that parted our tables from the rest goes with them.
     Ok(match rest.trim_end() {
         "" => String::new(),
-        rest => format!("{rest}\n"),
+        rest => format!("{rest}{}", with_endings_of(text, "\n".to_owned())),
     })
 }
