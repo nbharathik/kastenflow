@@ -35,11 +35,11 @@ describe("Export", () => {
     pick("PowerPoint");
     pick("A slide for every step");
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { steps: "expand", notes: true });
+    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { steps: "expand", notes: true, animations: "still" });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { steps: "expand", notes: true });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { steps: "expand", notes: true, animations: "still" });
   });
 
   it("leaves the notes out of a web page each time, unless they are asked for", async () => {

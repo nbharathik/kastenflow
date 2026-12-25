@@ -28,6 +28,19 @@ export function fit(table: ChartTable): ChartTable {
 export const addCategory = (table: ChartTable, points = false): ChartTable =>
   fit({ categories: [...table.categories, points ? String((numberOf(table.categories.at(-1) ?? "") ?? -1) + 1) : `Category ${table.categories.length + 1}`], series: table.series.map((s) => ({ ...s, values: [...s.values, 0] })) });
 
+/** A new row before the row `at`: a category to name, or a point halfway between its neighbours. */
+export function insertCategory(table: ChartTable, at: number, points = false): ChartTable {
+  if (at >= table.categories.length) return addCategory(table, points);
+  const next = numberOf(table.categories[at] ?? "") ?? at;
+  const last = numberOf(table.categories[at - 1] ?? "") ?? next - 1;
+  const place = (last + next) / 2;
+  const into = <T>(list: readonly T[], item: T): T[] => [...list.slice(0, at), item, ...list.slice(at)];
+  return {
+    categories: into(table.categories, points ? String(place) : `Category ${table.categories.length + 1}`),
+    series: fit(table).series.map((s) => ({ ...s, values: into(s.values, 0), ...(s.x?.length ? { x: into(s.x, place) } : {}) })),
+  };
+}
+
 export const removeCategory = (table: ChartTable, at: number): ChartTable => ({
   categories: table.categories.filter((_, i) => i !== at),
   series: table.series.map((s) => ({ ...s, values: s.values.filter((_, i) => i !== at), ...(s.x?.length ? { x: s.x.filter((_, i) => i !== at) } : {}) })),
@@ -50,7 +63,9 @@ export function tablePatch(chart: ChartElement, table: ChartTable): Patch {
   if (!isPoints(chart)) return { categories: json(table.categories), series: json(table.series) };
   const before = withPlaces({ categories: chart.categories ?? [], series: chart.series }).categories;
   const alike = before.length === table.categories.length;
-  const series = table.series.map((s) => ({ ...s, x: table.categories.map((name, i) => (alike && name === before[i] && s.x?.[i] !== undefined ? s.x[i] : (numberOf(name) ?? s.x?.[i] ?? i))) }));
+  // A row keeps the places of its points while its name is still the place it had, also when rows came or went above it.
+  const unmoved = (name: string, i: number): boolean => String(table.series[0]?.x?.[i]) === name || (alike && name === before[i]);
+  const series = table.series.map((s) => ({ ...s, x: table.categories.map((name, i) => (s.x?.[i] !== undefined && unmoved(name, i) ? s.x[i] : (numberOf(name) ?? s.x?.[i] ?? i))) }));
   return { categories: json(table.categories), series: json(series) };
 }
 
@@ -64,6 +79,23 @@ export function placesPatch(chart: ChartElement): Patch {
 export const addSeries = (table: ChartTable): ChartTable => ({
   categories: table.categories,
   series: [...table.series, { name: `Series ${table.series.length + 1}`, values: table.categories.map(() => 0) }],
+});
+
+/** A new column of zeros before the column `at`. */
+export function insertSeries(table: ChartTable, at: number): ChartTable {
+  const more = addSeries(table);
+  const fresh = more.series[more.series.length - 1] as ChartSeries;
+  return { categories: table.categories, series: [...table.series.slice(0, at), fresh, ...table.series.slice(at)] };
+}
+
+/** The column in another colour; null gives it the theme's colour for its place again. */
+export const setSeriesColor = (table: ChartTable, at: number, color: string | null): ChartTable => ({
+  categories: table.categories,
+  series: table.series.map((s, i) => {
+    if (i !== at) return s;
+    const { color: _, ...rest } = s;
+    return color === null ? rest : { ...rest, color };
+  }),
 });
 
 export const removeSeries = (table: ChartTable, at: number): ChartTable => ({ categories: table.categories, series: table.series.filter((_, i) => i !== at) });
@@ -120,6 +152,20 @@ export function numberOf(cell: string, delimiter = "\t"): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * A number as a person types it, or as a cell of a table holds it: "1,234" and "1.234,5" with their thousands, "2,5" with a decimal comma,
+ * "12%", "$5". Null for anything else, a number that is only half typed ("-", "1e") included.
+ */
+export function typedNumber(text: string): number | null {
+  let s = text.replace(/[%$€£\s]/g, "").replace(/\u2212/g, "-");
+  if (/^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) s = s.replace(/,/g, "");
+  else if (/^[-+]?\d{1,3}(\.\d{3})+,\d*$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^[-+]?\d*,\d+$/.test(s)) s = s.replace(",", ".");
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** The rows of pasted text, and above them the names of the series when its first row is those. */
 function readRows(text: string): { head: string[] | null; rows: string[][]; delimiter: string } {
   const { rows: all, delimiter } = splitRows(text);
@@ -132,15 +178,29 @@ function readRows(text: string): { head: string[] | null; rows: string[][]; deli
 
 const widest = (rows: readonly string[][]): number => rows.reduce((most, row) => Math.max(most, row.length), 0);
 
-/** What of the table in pasted text a chart has no room for, in words; "" when all of it goes in. */
-export function leftOut(text: string): string {
-  const { rows } = readRows(text);
+/** That so many rows and columns had no room in a chart, in words; "" when all of them had. */
+export function leftOutWords(rows: number, columns: number): string {
   const over = [
-    { count: rows.length - MOST_CATEGORIES, of: "row" },
-    { count: widest(rows) - 1 - MOST_SERIES, of: "column" },
+    { count: rows, of: "row" },
+    { count: columns, of: "column" },
   ].filter(({ count }) => count > 0);
   if (over.length === 0) return "";
   return `A chart holds ${MOST_CATEGORIES} rows and ${MOST_SERIES} columns of numbers. The rest was left out: ${over.map(({ count, of }) => `${count} ${of}${count === 1 ? "" : "s"}`).join(" and ")}.`;
+}
+
+/** What of the table in pasted text a chart has no room for, in words; "" when all of it goes in. */
+export function leftOut(text: string): string {
+  const { rows } = readRows(text);
+  return leftOutWords(rows.length - MOST_CATEGORIES, widest(rows) - 1 - MOST_SERIES);
+}
+
+/** That so many cells hold no number and are drawn as 0, in words; "" for none. */
+export const noNumberWords = (count: number): string => (count === 0 ? "" : count === 1 ? "1 cell holds no number and stands as 0." : `${count} cells hold no number and stand as 0.`);
+
+/** How many cells of the table in pasted text have something in them that is not a number, where a number goes. */
+export function notNumbers(text: string): number {
+  const { rows, delimiter } = readRows(text);
+  return rows.slice(0, MOST_CATEGORIES).reduce((sum, row) => sum + row.slice(1, MOST_SERIES + 1).filter((cell) => cell.trim() !== "" && numberOf(cell, delimiter) === null).length, 0);
 }
 
 /**

@@ -1,12 +1,12 @@
-import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { ImportButton } from "./ImportButton";
+import { MINE, makeDeck } from "./make-deck";
+import { PurposeRow, PurposeStrip } from "./PurposeRow";
 import { useDecks } from "./store";
-import { MINE, TemplateGallery, slideShapes } from "./TemplateGallery";
-import { deckFromTemplate } from "./templates";
+import { TemplateGallery, slideShapes } from "./TemplateGallery";
 
 /** Title, project, template and shape for a new deck; it opens once made. */
 export function NewDeck() {
@@ -16,6 +16,7 @@ export function NewDeck() {
   const [template, setTemplate] = useState("Light");
   const [shape, setShape] = useState("16:9");
   const [examples, setExamples] = useState(true);
+  const [purpose, setPurpose] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const close = () => useDecks.setState({ creating: false, draftProject: null });
@@ -27,21 +28,11 @@ export function NewDeck() {
 
   const create = async () => {
     const client = useWorkspace.getState().client;
-    const name = title.trim();
-    if (!client || !name || busy) return;
+    if (!client || busy) return;
     setBusy(true);
     try {
-      await loadSlides();
-      let text: string;
-      if (own) {
-        text = await deckFromTemplate(client, template.slice(MINE.length), name, examples);
-      } else {
-        const engine = DeckEngine.create(name, template, undefined, { size: { w: size.w, h: size.h }, examples });
-        text = engine.save();
-        engine.dispose();
-      }
-      const path = await client.createDeck(name, project || null, text);
-      await useDecks.getState().load();
+      // A deck nobody named takes its name from what is written on its first slide.
+      const path = await makeDeck(client, { ...(title.trim() ? { title: title.trim() } : {}), project: project || null, template, size: { w: size.w, h: size.h }, examples, ...(purpose ? { purpose } : {}) });
       close();
       useWorkspace.getState().openPath(path);
     } catch (err) {
@@ -80,9 +71,15 @@ export function NewDeck() {
         </select>
       </div>
 
+      <section aria-label="What is it for?" className="flex flex-col gap-2">
+        <h2 className="text-12 font-medium text-muted">What is it for?</h2>
+        <PurposeRow value={purpose} onPick={setPurpose} />
+        {purpose ? <PurposeStrip purpose={purpose} template={template} size={size} /> : null}
+      </section>
+
       <section aria-label="Template" className="flex flex-col gap-2">
         <h2 className="text-12 font-medium text-muted">Template</h2>
-        <TemplateGallery value={template} onPick={setTemplate} size={size} />
+        <TemplateGallery value={template} onPick={setTemplate} size={size} purpose={purpose} />
       </section>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -105,10 +102,12 @@ export function NewDeck() {
             ))}
           </div>
         )}
-        <label className="flex items-center gap-2 text-13">
-          <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
-          Include example slides
-        </label>
+        {purpose ? null : (
+          <label className="flex items-center gap-2 text-13">
+            <input type="checkbox" checked={examples} onChange={(e) => setExamples(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+            Include example slides
+          </label>
+        )}
         <span className="flex-1" />
         <ImportButton project={project || null} title={title} onFailed={setError} className="h-9 rounded-lg border border-line bg-canvas px-3 text-13 text-ink transition hover:bg-hover disabled:opacity-50">
           Import PowerPoint…
@@ -116,7 +115,7 @@ export function NewDeck() {
         <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
           Cancel
         </button>
-        <button type="submit" disabled={!title.trim() || busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
           Create
         </button>
       </div>

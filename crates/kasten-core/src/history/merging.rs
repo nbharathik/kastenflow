@@ -329,6 +329,7 @@ impl History {
             Oid::from_str(from)?,
             message,
         )?;
+        Self::guard_follow(&repo, Some(Oid::from_str(from)?), Oid::from_str(to)?);
         Ok(())
     }
 
@@ -360,6 +361,7 @@ impl History {
             &tree,
             &[&o, &t],
         )?;
+        Self::guard_follow(&repo, Some(o.id()), id);
         Ok(id.to_string())
     }
 

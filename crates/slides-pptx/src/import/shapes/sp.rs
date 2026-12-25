@@ -7,7 +7,7 @@ use super::base::{base_of, nv_of};
 use super::frame::{self, Frame};
 use super::ph::{self, PhMatch};
 use super::text::{PLAIN, text_of};
-use super::{pic, raw, style};
+use super::{adjust, pic, raw, style};
 use crate::import::cx::Cx;
 use crate::import::dom::Node;
 use crate::import::master::ph_element;
@@ -178,7 +178,7 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
         out.push(Element::Shape(ShapeEl {
             base,
             shape: prst,
-            adjust: Vec::new(),
+            adjust: geometry.map(adjust::read).unwrap_or_default(),
             text: text.filter(|t| !is_blank(t)),
             extra: slides_core::Extra::new(),
         }));
