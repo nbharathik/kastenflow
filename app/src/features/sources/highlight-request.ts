@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { activeTab, focusedPane, type Pane } from "../workspace/layout";
 import { useWorkspace, type OpenHow } from "../workspace/store";
 
 export interface Spot {
@@ -19,8 +20,22 @@ type Take = (spot: Spot) => boolean;
 let pending: Spot | null = null;
 const readers = new Set<Take>();
 
-export function showSpot(spot: Spot, how?: OpenHow): void {
-  useWorkspace.getState().go({ view: "highlights", path: spot.source }, how);
+/** The pane beside the page that already shows `source`; none when the page's own pane does. */
+function paneShowing(source: string): string | undefined {
+  const { layout } = useWorkspace.getState();
+  const shows = (pane: Pane) => {
+    const { place } = activeTab(pane);
+    return place.view === "highlights" && place.path === source;
+  };
+  if (shows(focusedPane(layout))) return undefined;
+  return layout.panes.find(shows)?.id;
+}
+
+export function showSpot(spot: Spot, how: OpenHow = "here"): void {
+  // A PDF open beside the page is gone to there, not opened a second time. Who asks for it beside gets it.
+  const beside = how === "here" || how === "tab" ? paneShowing(spot.source) : undefined;
+  if (beside) useWorkspace.getState().focusPane(beside);
+  else useWorkspace.getState().go({ view: "highlights", path: spot.source }, how);
   pending = [...readers].some((take) => take(spot)) ? null : spot;
 }
 

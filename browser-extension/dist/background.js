@@ -7,7 +7,7 @@ import { buildPicture, MOST_PICTURE } from "./area.js";
 import { MENU_ITEMS, requestFromMenu } from "./capture.js";
 import { sendClip, sendWaiting } from "./deliver.js";
 import { loadSettings } from "./settings.js";
-import { FULL, keepClip, makeClip, tell, waitingClips } from "./waiting.js";
+import { FULL, keepClip, makeClip, tell, titleOf, waitingClips } from "./waiting.js";
 /** The browser's own pages, its store and its PDF viewer let no extension draw on them. */
 export const NO_AREA = "This page does not let an extension take a picture of an area.";
 /** How long a tick stays on the toolbar button. */
@@ -89,6 +89,6 @@ async function keepAndSend(env, clip) {
     // There is no room to keep it: it goes now, or not at all.
     const outcome = await sendClip(env, clip);
     const sent = outcome.kind === "sent";
-    await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? FULL : `${outcome.text}. Nothing was sent.`);
+    await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? `“${titleOf(clip)}” was not kept. ${FULL}` : `${outcome.text}. Nothing was sent.`);
     say(env, sent);
 }

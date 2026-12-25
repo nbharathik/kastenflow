@@ -39,7 +39,7 @@ function OpenFile({ backend, path }: { backend: LatexBackend; path: string }) {
       .docs()
       .then((list) => {
         if (stale) return;
-        rememberDocs(list.map((d) => d.folder));
+        rememberDocs(list);
         setDocs(list);
       })
       .catch((err: unknown) => {
