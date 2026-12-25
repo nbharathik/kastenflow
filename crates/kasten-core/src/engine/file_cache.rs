@@ -51,6 +51,8 @@ pub(crate) struct DeckFacts {
     /// The deck's title, else the file's name without `.deck`.
     pub title: String,
     pub slides: usize,
+    /// It is the deck of kept slides.
+    pub kept: bool,
     /// Why the deck cannot be opened, when it cannot.
     pub problem: Option<String>,
     /// The pictures of each slide and of the theme; none when the text could not be read.
@@ -140,6 +142,7 @@ fn parse_deck(kasten: &Kasten, path: &str) -> DeckFacts {
             return DeckFacts {
                 title: stem(path, ".deck"),
                 slides: 0,
+                kept: false,
                 problem: Some(err.to_string()),
                 images: None,
             };
@@ -153,12 +156,14 @@ fn parse_deck(kasten: &Kasten, path: &str) -> DeckFacts {
                 .filter(|t| !t.trim().is_empty())
                 .unwrap_or_else(|| stem(path, ".deck")),
             slides: head.slides,
+            kept: head.kept,
             problem: None,
             images,
         },
         Err(err) => DeckFacts {
             title: stem(path, ".deck"),
             slides: 0,
+            kept: false,
             problem: Some(err.to_string()),
             images,
         },

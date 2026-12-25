@@ -12,7 +12,6 @@ mod pictures;
 
 use std::sync::Arc;
 
-use kasten_core::assets::AddedAsset;
 use kasten_core::clip::{Existing, web_pictures};
 use kasten_core::{Instant, NoteFile};
 use serde::Serialize;
@@ -105,14 +104,4 @@ pub async fn fetch_source(
 ) -> Result<FetchedSource, String> {
     let title = title.unwrap_or_default();
     keep_pdf(&chat, vault.require()?, &url, &title).await
-}
-
-/// Fetches one web picture into `assets/`, once a person asked to keep it.
-#[tauri::command]
-pub async fn fetch_picture(
-    vault: State<'_, OpenVault>,
-    chat: State<'_, ChatState>,
-    url: String,
-) -> Result<AddedAsset, String> {
-    pictures::keep_picture(&chat, vault.require()?, &url).await
 }

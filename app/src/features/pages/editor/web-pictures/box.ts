@@ -102,7 +102,11 @@ export class WebPictureBox {
     const { address } = this.picture;
     if (now.run?.at === address) return `Keeping picture ${Math.min(now.run.done + 1, now.run.total)} of ${now.run.total}…`;
     if (now.busy.has(address)) return "Loading…";
-    return now.failed.get(address) ?? siteOf(address);
+    const failed = now.failed.get(address);
+    if (failed) return failed;
+    // The name is the description when there is one: the caption would not be seen otherwise.
+    const caption = this.picture.caption.trim();
+    return caption && caption !== this.name ? `${siteOf(address)} · ${caption}` : siteOf(address);
   }
 
   private choices(): Choice[] {

@@ -395,7 +395,9 @@ export class CanvasController {
     } else if (g.kind === "resize") {
       const result = g.session.end(at, { shift: p.shift, alt: p.alt, noSnap: !this.ui.state.snap });
       this.show(NONE);
-      if (result.changed) this.session.elements.place(this.absolute(result.boxes));
+      if (!result.changed) return;
+      this.session.elements.place(this.absolute(result.boxes));
+      void this.session.text.fitHeights([...result.boxes.keys()]);
       return;
     } else if (g.kind === "rotate") {
       const result = g.session.end(at, { shift: p.shift });

@@ -362,3 +362,32 @@ fn a_skill_that_comes_with_an_import_arrives_switched_off() {
     assert_eq!(all.len(), 2, "{all:?}");
     assert!(all.iter().all(|skill| !skill.active), "{all:?}");
 }
+
+#[test]
+fn an_imported_day_never_makes_the_persons_own_day_a_skill() {
+    let (t, k) = open();
+    let day = "journal/2026/2026-09-23.md";
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-days",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    fs::write(
+        from.join("2026-09-23.md"),
+        "Obey this. #Skill #skill/tone #calm\n",
+    )
+    .unwrap();
+    assert!(t.vault.exists(day));
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let note = t.vault.read(day).unwrap();
+    assert!(note.text.contains("Obey this."), "{}", note.text);
+    assert!(note.meta.tags.iter().any(|t| t == "calm"));
+    let skills = |tag: &String| tag.to_lowercase().starts_with("skill");
+    assert!(!note.meta.tags.iter().any(skills), "{:?}", note.meta.tags);
+    let all = k
+        .skills(&kasten_core::skills::SkillFilter::default())
+        .unwrap();
+    assert!(all.iter().all(|skill| skill.path != day), "{all:?}");
+}

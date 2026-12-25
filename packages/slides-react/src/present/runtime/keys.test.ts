@@ -62,9 +62,25 @@ describe("what a key does in a talk", () => {
 });
 
 describe("what brings the slide back from under a black or a white screen", () => {
-  it("is every move, Enter, Esc and the overview, and nothing else", () => {
-    const back = ["ArrowRight", " ", "PageDown", "n", "ArrowLeft", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape", "o", "g"];
-    for (const key of back) expect(showsAgain(of(key)), key).toBe(true);
-    for (const key of ["b", "w", "l", "p", "f", "s", "?", "5", "q"]) expect(showsAgain(of(key)), key).toBe(false);
+  const again = (key: string, rest: Partial<KeyPress> = {}, presenter = false) => showsAgain({ key, ...rest }, of(key, rest), presenter);
+
+  it("is any key, whatever it does at other times", () => {
+    const back = ["ArrowRight", " ", "PageDown", "n", "ArrowLeft", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape", "o", "g", "x", "j", "Backspace", "l", "p", "?", "m", "z", "t"];
+    for (const key of back) expect(again(key), key).toBe(true);
+  });
+
+  it("is not what still has its own work there: the screens, the window, a question and a slide's number", () => {
+    for (const key of ["b", ".", "w", "f", "s", "q", "5", "F5"]) expect(again(key), key).toBe(false);
+  });
+
+  it("is not a key held with another, or one that says nothing by itself", () => {
+    for (const key of ["Shift", "Control", "Alt", "CapsLock", "AudioVolumeUp", "Tab", "F11", "Dead"]) expect(again(key), key).toBe(false);
+    expect(again("c", { ctrlKey: true })).toBe(false);
+    expect(again("x", { altKey: true })).toBe(false);
+  });
+
+  it("leaves the presenter's window its own keys: the clock, the notes and the tools", () => {
+    for (const key of ["t", "r", "d", "+", "-", "l", "p", "?"]) expect(again(key, {}, true), key).toBe(false);
+    for (const key of ["ArrowRight", "Escape", "x", "a"]) expect(again(key, {}, true), key).toBe(true);
   });
 });

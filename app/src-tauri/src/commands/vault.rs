@@ -166,6 +166,15 @@ pub fn name_version(
     state.run(|k| k.name_version(&Actor::Human, &path, &label, rev.as_deref(), Instant::now()))
 }
 
+/// Every version of the file that was given a name, newest first, however long ago.
+#[tauri::command(async)]
+pub fn named_versions(
+    state: State<'_, OpenVault>,
+    path: String,
+) -> Result<Vec<CommitInfo>, String> {
+    state.run(|k| k.named_versions(&path))
+}
+
 /// Puts the whole vault back as it was at `rev`, as one commit that undo
 /// takes back; files made since go to the trash.
 #[tauri::command(async)]

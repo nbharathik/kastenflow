@@ -19,6 +19,8 @@ import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
 import type { OverStore } from "./show-over.ts";
 import type { PresentStore } from "./store.ts";
+import type { PageAccess } from "../embed/usePageText.ts";
+import { answerNotePage } from "./note-page.ts";
 import type { PresentSync } from "./sync.ts";
 import { withCitationsWritten } from "./written-citations.ts";
 
@@ -43,14 +45,16 @@ export interface ShowSyncInput {
   over: OverStore;
   /** The presenter's window took down a question. */
   onQuestion(text: string, slide: string | null): void;
+  /** The host's pages, for a link in the notes. */
+  pages?: Partial<PageAccess> | undefined;
   latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
-export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, animations, over, onQuestion, latest }: ShowSyncInput): void {
+export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, animations, over, onQuestion, pages, latest }: ShowSyncInput): void {
   const maker = useRef(new PatchMaker());
   // The deck as it is now, for a window that asks for it later.
-  const current = useRef({ deck, imageUrl, note, onQuestion });
-  current.current = { deck, imageUrl, note, onQuestion };
+  const current = useRef({ deck, imageUrl, note, onQuestion, pages });
+  current.current = { deck, imageUrl, note, onQuestion, pages };
 
   // The presenter's window: it gets the deck when it comes and when it asks, and after that only where the talk is.
   useEffect(() => {
@@ -95,6 +99,8 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       else if (message.type === "magnify") over.setLarger(message.at, true);
       else if (message.type === "question") {
         if (message.text !== undefined) current.current.onQuestion(message.text, message.slide ?? null);
+      } else if (message.type === "page") {
+        if (message.page.markdown === undefined) void answerNotePage(current.current.pages, message.page).then((page) => sync.post({ type: "page", page }));
       } else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
       else if (message.type === "state") {
         applying.current = true;

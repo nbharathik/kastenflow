@@ -12,15 +12,18 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 
 import { boxOf } from "../../browser/bounds";
 import { useOccludes, useOcclusion } from "../../browser/occlusion";
+import { useWebInView } from "../../browser/web-in-view";
 import { useShowing } from "../../browser/show";
 import { isReminding, useReminders } from "../../reminders/store";
 import { useNoticeLog } from "../notices";
+import { usePrefs } from "../prefs";
 import { useWorkspace, type Toast } from "../store";
 import { useNoticeSpot } from "./use-notice-spot";
 import { useFlip } from "../../../lib/flip";
 import { laterPart } from "../../../lib/later";
 import { useLeaveGhost } from "../../../lib/presence";
 import { say } from "../../../lib/say";
+import { useShell } from "../../../lib/store";
 import { placeOf, returnTo, type Place } from "../../../ui/place";
 import { Icon } from "../../../ui/Icon";
 
@@ -55,7 +58,12 @@ export function Toasts() {
   // With a browser tab's page on show, the toasts keep to the bottom left,
   // which its native view does not cover (the page is drawn above them); where
   // one would still be under it, the page steps aside while they show.
-  const browsing = useOcclusion((s) => Object.keys(s.areas).length > 0);
+  // The tab counts, not only the page: one that stepped aside must not send them back over itself.
+  const web = useWebInView();
+  const browsing = useOcclusion((s) => Object.keys(s.areas).length > 0) || web;
+  // As wide as the sidebar under them, so that the page can stay.
+  const sidebar = usePrefs((s) => s.sidebarWidth);
+  const beside = useShell((s) => s.sidebarOpen && !s.focusMode);
   // While a slide show fills the window nothing of the app's own shows over it: what arrives waits and is shown once the show ends.
   const presenting = useShowing((s) => s.count > 0);
   // The list in the status bar has all of them, in the same corner.
@@ -110,7 +118,7 @@ export function Toasts() {
       role="region"
       aria-label="Notices"
       className={`kasten-toasts${browsing ? " is-left" : ""}`}
-      style={spot}
+      style={browsing && beside ? { ...spot, width: sidebar - 22 } : spot}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={(e) => setHeld(e.currentTarget.contains(document.activeElement))}
       onFocus={onFocus}
@@ -183,18 +191,22 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
           Open
         </button>
       )}
-      {toast.action && (
-        <button
-          type="button"
-          className="kasten-toast-action"
-          onClick={() => {
-            giveBack();
-            dismiss(toast.id);
-            void toast.action!.run();
-          }}
-        >
-          {toast.action.label}
-        </button>
+      {[toast.also, toast.action].map(
+        (action) =>
+          action && (
+            <button
+              key={action.label}
+              type="button"
+              className="kasten-toast-action"
+              onClick={() => {
+                giveBack();
+                dismiss(toast.id);
+                void action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ),
       )}
       <button type="button" aria-label="Dismiss" className="kasten-toast-close" onClick={close}>
         <Icon name="close" className="size-3" />
