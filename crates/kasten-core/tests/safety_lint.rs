@@ -136,6 +136,11 @@ const RULES: &[Rule] = &[
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (
+                "crates/kasten-core/benches/core/database.rs",
+                1,
+                "the benchmark's own generated vault under the system temp folder",
+            ),
+            (
                 "crates/kasten-core/benches/core/finding.rs",
                 1,
                 "the benchmark's own generated vault under the system temp folder",

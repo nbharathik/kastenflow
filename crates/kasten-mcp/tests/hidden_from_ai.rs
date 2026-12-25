@@ -743,7 +743,19 @@ fn work_for_an_ai_starts_only_behind_the_door() {
             "list_prompts",
             "get_prompt",
             "on_initialized",
+            "initialize",
+            "discover",
             "get_info",
         ]
     );
+    // `discover` tells a client the same words as `initialize`, which the test above reads.
+    for name in ["initialize", "discover"] {
+        let from = server.find(&format!("    async fn {name}(")).unwrap();
+        let to = from + server[from..].find("\n    }\n").unwrap();
+        let body = &server[from..to];
+        assert!(
+            body.contains("instructions = Some(self.told_to("),
+            "{name} says something of its own"
+        );
+    }
 }

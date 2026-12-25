@@ -81,3 +81,12 @@ describe("pages that may belong here", () => {
     }
   });
 });
+
+describe("two windows", () => {
+  it("a change in one leaves what another changed meanwhile", async () => {
+    const own = await open({ font: "serif", sidebarWidth: 240 });
+    localStorage.setItem(KEY, JSON.stringify({ ...kept(), sidebarWidth: 300, accent: "green" }));
+    own.getState().set({ font: "mono" });
+    expect(kept()).toMatchObject({ font: "mono", sidebarWidth: 300, accent: "green" });
+  });
+});

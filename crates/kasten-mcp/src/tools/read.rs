@@ -3,8 +3,7 @@
 
 use std::time::Duration;
 
-use kasten_core::dates::is_real_day;
-use kasten_core::days::{DAY_WORDS, moment};
+use kasten_core::days::moment;
 use kasten_core::index::filters_in;
 use kasten_core::note_name::is_note;
 use kasten_core::tag_query::board_columns;
@@ -93,14 +92,6 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     }
     let mut query = args.query;
     let project = project_folder(k, args.project)?;
-    for day in [&args.after, &args.before].into_iter().flatten() {
-        let day = day.trim();
-        if !day.is_empty() && !is_real_day(day) && !DAY_WORDS.contains(&day) {
-            return Err(Error::Invalid(format!(
-                "after and before are days written YYYY-MM-DD, not “{day}”"
-            )));
-        }
-    }
     let tag = args.tag.filter(|tag| !tag.trim().is_empty());
     if let Some(tag) = tag {
         query.push_str(&format!(" tag:\"{}\"", tag_asked(k, &tag)?));

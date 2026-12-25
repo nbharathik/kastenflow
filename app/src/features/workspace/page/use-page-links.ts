@@ -13,6 +13,7 @@ import type { VaultClient } from "../../../lib/vault/types";
 import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { pageOfHref } from "./page-href";
 import { showSpot, spotOfLink } from "../../sources/highlight-request";
 import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
@@ -59,7 +60,10 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
       openFile: (href, how) => {
         const spot = spotOfLink(href, session.path);
         if (spot) showSpot(spot, how);
-        return Boolean(spot);
+        if (spot) return true;
+        const page = pageOfHref(href, session.path, useWorkspace.getState().notes);
+        if (page) useWorkspace.getState().openPath(page.path, how);
+        return Boolean(page);
       },
       copyLocation: ({ text, nth }) => {
         const { toast, notes } = useWorkspace.getState();

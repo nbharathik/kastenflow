@@ -13,7 +13,7 @@ import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-re
 import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
-import { names } from "./saved";
+import { names, readSaved } from "./saved";
 import { ACCENTS, applyAccent, applyTheme, loadTheme, type Accent, type ThemePref } from "./theme";
 import { keep, listsIn, NO_LISTS, sharedLists, type VaultLists } from "./vault-window";
 
@@ -322,9 +322,13 @@ function load(): Stored {
 const settingsOf = (state: Stored): Partial<Stored> =>
   Object.fromEntries((Object.keys(DEFAULTS) as (keyof Stored)[]).filter((key) => !(key in NO_LISTS)).map((key) => [key, state[key]]));
 
-function save(state: Stored): void {
+/** Keeps what `patch` changed. The rest stays as it was last kept: another window can have changed it since this one read it. */
+function save(state: Stored, patch: Partial<Stored>): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...sharedLists(), ...settingsOf(state) }));
+    const kept = readSaved(KEY) ?? {};
+    const settings = settingsOf(state);
+    const lasting = Object.entries(kept).filter(([key]) => key in settings && !(key in patch));
+    localStorage.setItem(KEY, JSON.stringify({ ...sharedLists(), ...settings, ...Object.fromEntries(lasting) }));
   } catch {
     // Preferences fall back to their defaults next time.
   }
@@ -341,7 +345,7 @@ export const usePrefs = create<PrefsState>()((set, get) => {
     if (Object.keys(patch).some((key) => key in EASY_READ)) applyEasyRead(get());
     const lists = listsIn(patch);
     if (Object.keys(lists).length > 0) keep(lists);
-    save(get());
+    save(get(), patch);
   };
   const stored = load();
   applyAgentTint(stored.agentTint);
