@@ -17,6 +17,9 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   // The status bar is a setting, off to begin with. Whoever had it keeps it.
   // Properties begin folded to one line: whoever never chose keeps "auto".
   (saved) => ({ propsFold: "auto", ...saved, statusBar: true }),
+  // Slides stands among the sidebar's views. A list that is the usual one of
+  // then gets it once; one that somebody arranged stays as it is.
+  (saved) => (String(saved.navPinned) === "inbox,journal,tasks,calendar" ? { ...saved, navPinned: ["inbox", "journal", "tasks", "calendar", "slides"] } : saved),
 ];
 
 /** The settings saved under `key`, brought up to date: the moves they have
