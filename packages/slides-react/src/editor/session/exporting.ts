@@ -5,6 +5,7 @@
 
 import { type Deck, DeckEngine, type ExportOptions, type ExportWarning, picturePaths } from "@kasten-slides/wasm";
 
+import { decidedDeck } from "../../animation/undecided.ts";
 import { hasAnimations } from "../../animation/use.ts";
 import type { AnimationsAs } from "../../export/animation-pictures.ts";
 import type { PicturedDeck, StudioTools } from "../../export/animation-studio.ts";
@@ -84,7 +85,9 @@ export class Exports {
   };
 
   /** The deck with its living animations as pictures of them, or films. What makes those is loaded with the first deck that has one. */
-  private async pictured(deck: Deck, as: AnimationsAs, job: ExportJob, how: Pick<StudioTools, "png" | "shown"> = {}): Promise<PicturedDeck> {
+  private async pictured(whole: Deck, as: AnimationsAs, job: ExportJob, how: Pick<StudioTools, "png" | "shown"> = {}): Promise<PicturedDeck> {
+    // An animation that still waits beside what it was made of is not in a file: the original is.
+    const deck = decidedDeck(whole);
     if (!hasAnimations(deck.slides)) return { deck, pictures: new Map(), warnings: [] };
     const { withAnimationPictures } = await import("../../export/animation-studio.ts");
     return withAnimationPictures(deck, as, { animations: this.s.host.animations, read: this.read, ...how }, job);
@@ -216,7 +219,8 @@ export class Exports {
 
   /** The deck as one web page that shows it offline. It is loaded when first wanted: it carries reveal.js. */
   async html(options: { notes?: boolean } = {}, job: ExportJob = {}): Promise<Exported> {
-    const { deck, host } = this.s;
+    const { host } = this.s;
+    const deck = decidedDeck(this.s.deck);
     const { exportHtml } = await import("../../export/html.ts");
     return exportHtml(deck, host, { name: fileNameOf(deck.title, "html"), notes: options.notes === true }, job);
   }
