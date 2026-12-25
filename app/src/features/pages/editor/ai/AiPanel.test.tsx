@@ -111,6 +111,19 @@ describe("AI in a page", () => {
     expect(editor.save()).toBe("Pack the tent. Check the poles.\n\nA clearer sentence.\n\nThe tent goes last.\n");
   });
 
+  it("closes with Escape in the page's own text, once a menu over it is closed", async () => {
+    select("Check the poles.");
+    await opened("ask", "Ask AI");
+    const menu = document.body.appendChild(document.createElement("div"));
+    menu.setAttribute("role", "menu");
+    fireEvent.keyDown(editor.view.dom, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    menu.remove();
+    fireEvent.keyDown(editor.view.dom, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(editor.save()).toBe(BODY);
+  });
+
   it("continues from the caret, and Escape or Discard leave the page as it was", async () => {
     editor.caret("The tent goes last.", true);
     let panel = await opened("continue", "Continue writing");

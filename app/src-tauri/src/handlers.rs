@@ -415,6 +415,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         chat::commands::chat_rewind,
         chat::commands::chat_continue,
         chat::harness::chat_threads,
+        chat::harness::chat_search,
         chat::harness::chat_load,
         chat::harness::chat_save_ui,
         chat::harness::chat_state,

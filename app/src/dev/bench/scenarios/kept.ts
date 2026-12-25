@@ -1,39 +1,26 @@
-// Going back to a page kept open in another tab: how long until it is shown.
+// Going back to a page kept open in another tab: how long until its text can be
+// read, and how long the page stood empty before that.
 
-import { useWorkspace } from "../../../features/workspace/store";
-import { nextMark } from "../../../lib/trace";
-import { openAndWait, sleep } from "../open-page";
+import { openTwo, showTab, timedTab, closeShown } from "../tabs";
 import { otherPages, type BenchOpts } from "../pages";
-import { environment, round, summarise, type Report, type Run } from "../report";
-
-const frame = () => new Promise<number>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now()))));
+import { sleep } from "../open-page";
+import { environment, summarise, type Report, type Run } from "../report";
+import { shownText, whenShown } from "../watch-page";
 
 export async function kept(opts: BenchOpts = {}): Promise<Report> {
-  const store = useWorkspace.getState();
-  if (typeof store.openTab !== "function" || typeof store.selectTab !== "function") {
-    return summarise("kept", environment(), [], { skipped: "The workspace store has no tab actions" });
-  }
-  const chosen = opts.paths && opts.paths.length >= 2 ? opts.paths : otherPages(2);
-  const a = chosen[0] ?? "";
-  const b = chosen[1] ?? "";
+  const [a = "", b = ""] = opts.paths && opts.paths.length >= 2 ? opts.paths : otherPages(2);
+  await openTwo(a, b);
+  const textB = shownText() ?? "";
+  showTab(a);
+  await whenShown((text) => text !== textB);
+  await sleep(300);
+  const textA = shownText() ?? "";
   const runs: Run[] = [];
-  const how: string[] = [];
   for (let i = 0; i < (opts.runs ?? 10); i++) {
-    await openAndWait(a);
-    store.openPath(b, "tab");
-    await sleep(600);
-    const { layout } = useWorkspace.getState();
-    const pane = layout.panes.find((p) => p.id === layout.focus) ?? layout.panes[0];
-    const tab = pane?.tabs.find((t) => t.place.path === a);
-    if (!pane || !tab) return summarise("kept", environment(), runs, { skipped: `The tab of ${a} was not found after opening ${b} in a tab` });
-    const from = performance.now();
-    const painted = nextMark("open:painted", { timeoutMs: 1500 }).then((t) => ({ t, by: "open:painted" }), () => null);
-    useWorkspace.getState().selectTab(pane.id, tab.id);
-    const next = frame().then((t) => ({ t, by: "frame" }));
-    const done = await Promise.race([painted, next]);
-    runs.push({ ms: round((done?.t ?? performance.now()) - from), marks: [] });
-    how.push(done?.by ?? "none");
-    await sleep(300);
+    await timedTab(b, textB);
+    runs.push(await timedTab(a, textA));
   }
-  return summarise("kept", environment(), runs, { pages: [a, b], endedBy: how });
+  showTab(b);
+  closeShown();
+  return summarise("kept", environment(), runs, { pages: [a, b] });
 }
