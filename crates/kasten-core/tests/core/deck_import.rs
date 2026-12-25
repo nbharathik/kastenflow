@@ -229,9 +229,34 @@ fn an_import_is_a_new_deck_for_the_sessions_note_limit() {
         .to_string();
     assert!(err.contains("last 10 minutes"), "{err}");
     assert_eq!(kept(t.vault.root()), before, "nothing was imported");
+    assert!(err.contains("Try again in a few minutes"), "{err}");
     // A session a person trusts is not held to the soft limits.
     k.trust_session(&s.id, NOW.millis + 3_600_000).unwrap();
     assert!(import(&k, &s, "Kickoff", None, &pictures(), NOW).is_ok());
+}
+
+/// When a person looks at every change, waiting does not help: an import cannot
+/// be kept for review, and the agent is told what does.
+#[test]
+fn in_review_mode_an_import_says_that_trying_again_does_not_help() {
+    let (t, k, s) = open();
+    let mut config = k.config();
+    config.agents = Some(kasten_core::config_keys::AgentsConfig {
+        mode: Some(kasten_core::config_keys::AgentMode::Review),
+        ..Default::default()
+    });
+    k.set_config(config).unwrap();
+    let before = kept(t.vault.root());
+    let err = import(&k, &s, "Kickoff", None, &pictures(), NOW)
+        .unwrap_err()
+        .to_string();
+    assert!(err.starts_with("Review everything is on"), "{err}");
+    assert!(
+        err.contains("do not try it again") && err.contains("import the file in the app"),
+        "{err}"
+    );
+    assert!(!err.contains("in a few minutes"), "{err}");
+    assert_eq!(kept(t.vault.root()), before);
 }
 
 #[test]

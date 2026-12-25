@@ -1,8 +1,10 @@
 import type { Crop, Mask } from "@kasten-slides/wasm";
+import { useRef } from "react";
 
 import { DEFAULT_MASK_RADIUS } from "../../../render/elements/ImageView.tsx";
 import { presetShapeNames } from "../../../render/shapes/index.ts";
 import { cropMode } from "../../aids/crop-mode.ts";
+import { useFieldFocus } from "../../field-focus.ts";
 import { TextButton } from "../../ui/Button.tsx";
 import { NumberField, Segmented, Toggle } from "../../ui/Fields.tsx";
 import { chooseImage } from "./background.ts";
@@ -48,8 +50,21 @@ function cropWith(crop: Crop | null | undefined, side: Side, opposite: Side, cut
 }
 
 /** How a picture is cut: the shape it shows through, and how much is cropped from each edge. */
-export function ImageSection({ session, elements }: SectionProps) {
+export function ImageSection({ session, ui, elements }: SectionProps) {
   const images = only(elements, "image");
+  // "Description" in the small bar over a picture comes to the box for it.
+  const described = useRef<HTMLDivElement>(null);
+  useFieldFocus(
+    ui,
+    images.map((image) => image.id),
+    () => {
+      described.current?.closest(".ks-sp-section")?.querySelector<HTMLElement>('.ks-sp-section-toggle[aria-expanded="false"]')?.click();
+      requestAnimationFrame(() => {
+        described.current?.scrollIntoView?.({ block: "center" });
+        described.current?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+      });
+    },
+  );
   const mask = agree(images.map((i) => i.mask ?? "none"), "none");
   const rounded = images.filter((i) => i.mask === "roundRect");
   const cropped = images.some((i) => i.crop);
@@ -173,7 +188,9 @@ export function ImageSection({ session, elements }: SectionProps) {
         </div>
         <Toggle label="Greyscale" on={images.length > 0 && images.every((i) => Boolean(i.style?.adjust?.greyscale))} onChange={(on) => styleEach(session, images, () => ({ adjust: { greyscale: on ? true : null } }))} />
       </div>
-      <AltText session={session} elements={images} />
+      <div ref={described}>
+        <AltText session={session} elements={images} />
+      </div>
     </PanelSection>
   );
 }

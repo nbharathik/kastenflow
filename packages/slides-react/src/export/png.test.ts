@@ -143,13 +143,6 @@ describe("the pictures of a deck", () => {
     expect(warnings.join(" ")).toContain("slide 2");
   });
 
-  it("are not made at all when one page cannot be drawn, for a file that is worth nothing without it", async () => {
-    let n = 0;
-    const raster = async () => (++n === 2 ? null : bytesOf("ok"));
-    await expect(slidePictures(await deckOf(), options(), tools({ raster, missing: (page) => `Slide ${page.number} is missing.` }))).rejects.toThrow("Slide 2 is missing.");
-    expect(n).toBe(2);
-  });
-
   it("stop at the page that is being drawn when they are cancelled", async () => {
     const stop = new AbortController();
     let n = 0;

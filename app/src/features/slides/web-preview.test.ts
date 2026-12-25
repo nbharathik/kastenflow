@@ -10,6 +10,7 @@ import { resetBrowserPrefs, useBrowserPrefs } from "../browser/prefs";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
+import { useSettingsJump } from "../workspace/views/settings/jump";
 import { webPreviewHost } from "./web-preview";
 
 vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import("../../lib/api")>()), openUrl: vi.fn(() => Promise.resolve()) }));
@@ -86,7 +87,7 @@ describe("when there is a preview", () => {
   it("offers to switch the browser on, in Settings", () => {
     const host = webPreviewHost();
     host.turnOn?.();
-    expect(useWorkspace.getState().place.view).toBe("settings");
+    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "browser", row: "browser.enabled" } });
   });
 });
 

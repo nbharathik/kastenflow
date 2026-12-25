@@ -85,7 +85,7 @@ fn what_is_printed_is_ready_to_paste_and_names_the_token() {
     assert_eq!(Target::parse("claude-code"), Some(Target::ClaudeCode));
     assert_eq!(Target::parse("claude-desktop"), Some(Target::ClaudeDesktop));
     assert_eq!(Target::parse("http"), Some(Target::Http));
-    assert_eq!(Target::parse("cursor"), None);
+    assert_eq!(Target::parse("emacs"), None);
 }
 
 /// What a TOML reader finds in the block: tables and their `key = value`

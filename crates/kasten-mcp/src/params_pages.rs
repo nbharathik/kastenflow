@@ -16,6 +16,11 @@ pub struct ReadPageBlocksArgs {
     pub from: Option<usize>,
     /// At most this many blocks (default 300, at most 1000).
     pub limit: Option<usize>,
+    /// Only the blocks under this heading.
+    pub heading: Option<String>,
+    /// Each block's whole text, not its first 400 characters: before you rewrite one.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

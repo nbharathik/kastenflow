@@ -5,14 +5,19 @@
 mod common;
 
 use slides_core::Deck;
-use slides_pptx::{Options, export};
+use slides_pptx::{Options, StepsMode, export};
 
 use common::inspect;
 use common::{Files, decks, variety};
 
-/// The parts of the exported package that hold a slide number field.
+/// The parts of the exported package that hold a slide number field. Each slide is one page here, so
+/// PowerPoint counts as the deck does.
 fn parts_with_number(deck: &Deck, files: &Files) -> Vec<String> {
-    let exported = export(deck, files, &Options::default()).unwrap_or_else(|e| panic!("{e}"));
+    let options = Options {
+        steps: StepsMode::Animate,
+        ..Options::default()
+    };
+    let exported = export(deck, files, &options).unwrap_or_else(|e| panic!("{e}"));
     let package = inspect::open(&exported.bytes);
     package
         .parts
@@ -64,7 +69,11 @@ fn a_new_deck_exports_without_numbers_and_one_that_asks_for_them_has_them_on_the
 
 #[test]
 fn a_number_a_slide_holds_as_its_own_text_is_written_whatever_the_deck_says() {
-    let (deck, files) = with_numbers(variety::text_heavy(), false);
+    let (mut deck, files) = with_numbers(variety::text_heavy(), false);
+    // With a hidden slide on the way the number is written as words: PowerPoint would count that slide.
+    for slide in &mut deck.slides {
+        slide.hidden = false;
+    }
     let found = parts_with_number(&deck, &files);
     assert!(
         found.iter().any(|name| name.starts_with("ppt/slides/")),
@@ -74,4 +83,43 @@ fn a_number_a_slide_holds_as_its_own_text_is_written_whatever_the_deck_says() {
         found.iter().all(|name| name.starts_with("ppt/slides/")),
         "{found:?}"
     );
+}
+
+/// The words of the slide parts that are only a number, by part.
+fn numbers_of(deck: &Deck, files: &Files, steps: StepsMode) -> Vec<String> {
+    let options = Options {
+        steps,
+        ..Options::default()
+    };
+    let exported = export(deck, files, &options).unwrap_or_else(|e| panic!("{e}"));
+    let package = inspect::open(&exported.bytes);
+    (1..)
+        .map_while(|n| package.parts.get(&format!("ppt/slides/slide{n}.xml")))
+        .map(|bytes| {
+            let xml = String::from_utf8_lossy(bytes).into_owned();
+            let last = xml.rfind("<a:t>").map_or("", |at| &xml[at + 5..]);
+            last.split('<').next().unwrap_or_default().to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_slide_keeps_its_number_when_its_steps_are_pages_and_a_hidden_one_is_not_counted() {
+    let (mut deck, files) = with_numbers(decks::every_element("Light"), true);
+    deck.slides.truncate(3);
+    let ids: Vec<String> = deck.slides.iter().map(|s| s.id.clone()).collect();
+    assert_eq!(ids.len(), 3);
+    for slide in &mut deck.slides {
+        slide.steps = 0;
+        slide.hidden = false;
+        slide.elements.clear();
+        slide.layout = "title-body".to_owned();
+    }
+    deck.slides[0].steps = 2;
+    assert_eq!(
+        numbers_of(&deck, &files, StepsMode::Expand),
+        ["1", "1", "1", "2", "3"]
+    );
+    deck.slides[1].hidden = true;
+    assert_eq!(numbers_of(&deck, &files, StepsMode::Final), ["1", "2", "2"]);
 }

@@ -146,7 +146,11 @@ pub fn write(cx: &mut Cx, layouts: usize) -> Vec<u8> {
         .theme
         .master
         .iter()
-        .filter(|e| cx.deck.present.slide_numbers || !shows_field(e, "slideNumber"))
+        // So is the number, where the pages of the file are not numbered as the slides are.
+        .filter(|e| {
+            !shows_field(e, "slideNumber")
+                || (cx.deck.present.slide_numbers && !cx.shared.plain_numbers)
+        })
         // The section is written on the slides themselves: it is another on each.
         .filter(|e| !shows_field(e, SECTION_FIELD))
         .cloned()
