@@ -15,6 +15,7 @@ import { loadActive, saveActive } from "./active-view";
 import { useViews } from "./bar/use-views";
 import { DatabaseViews } from "./DatabaseViews";
 import { notesWith } from "./model";
+import { useSteady } from "./steady";
 import { useTags } from "./store";
 
 export { ViewBody } from "./ViewBody";
@@ -31,7 +32,7 @@ export function TagDatabase({ tag }: { tag: string }) {
   const schema = schemaOf(schemas, tag) ?? null;
   const name = schema?.name ?? tag;
   const views = useViews(name, schema, loadActive(name), (view) => saveActive(name, view));
-  const carrying = useMemo(() => notesWith(notes, name), [notes, name]);
+  const carrying = useSteady(useMemo(() => notesWith(notes, name), [notes, name]));
 
   return (
     <ViewFrame title={`#${name}`} count={carrying.length} className={`kasten-tagdb${WIDE.includes(views.view.type) ? " is-wide" : ""}`}>
