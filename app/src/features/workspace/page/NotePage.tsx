@@ -284,7 +284,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         </WithBody>
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
-      <PagePresenter root={frame} scroller={scroller} />
+      <PagePresenter root={frame} scroller={scroller} place={tab === null ? null : `${tab}:${live.id || live.path}`} />
     </div>
   );
 }
