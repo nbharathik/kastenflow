@@ -118,7 +118,10 @@ is then there without a connection.
 
 ## What opens only on your computer
 
-- Slides are shown by the titles of their slides. Whiteboards, diagrams, LaTeX documents and
+- Slides are drawn as on your computer: swipe through them, or make one as large as the screen.
+  Under them stand their words and your notes. The part that draws them (about 4 MB) is loaded the
+  first time you open slides. You change them on your computer.
+- Whiteboards, diagrams, LaTeX documents and
   smart pages are shown by name, in the library, the project or the folder they lie in. A LaTeX
   document lists its files, so a PDF kept with it can be saved to your phone.
 - A table, board or calendar of a tag is shown as a list of its notes.
