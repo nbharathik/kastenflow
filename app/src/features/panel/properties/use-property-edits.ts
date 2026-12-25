@@ -4,6 +4,7 @@
 import { useReducer, useRef } from "react";
 
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
+import { VIEW_KEYS } from "../../workspace/page/properties-fold";
 import { asItIs, rememberTags, rememberValues } from "../../workspace/page/value-steps";
 import { useWorkspace } from "../../workspace/store";
 import { namedByPath } from "../links/related";
@@ -38,13 +39,6 @@ function adjustTags(tags: string[], add: string[], remove: string[]): string[] {
   for (const tag of add.map(cleanTag)) if (tag && !out.some((t) => t.toLowerCase() === tag.toLowerCase())) out.push(tag);
   return out;
 }
-
-/**
- * Properties Kasten keeps for a page's own views: a project's home sections and its saved overview tables.
- * They are changed in those views (Customize, the overview's tables), so the property list does not offer
- * them as text; they stay in the file as they are.
- */
-export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview"]);
 
 /** A note's tags and properties with edits on their way applied, and how
  * to change them: each edit sends just its key and shows at once, rolls

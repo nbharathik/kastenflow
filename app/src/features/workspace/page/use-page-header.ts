@@ -11,7 +11,7 @@ import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
 import { rememberHeader } from "./value-steps";
 
-export function usePageHeader(loaded: LoadedNote, session: PageSession, journal: boolean, editor: RefObject<PageEditorHandle | null>) {
+export function usePageHeader(loaded: LoadedNote, session: PageSession, journal: boolean, editor: RefObject<PageEditorHandle | null>, editorReady: number) {
   const [header, setHeader] = useState<PageMeta>(() => readPageMeta(loaded.prefix));
   const committed = useRef(header.title);
   const typedTitle = useRef(header.title);
@@ -58,5 +58,18 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
     return () => setPagePass(session, null);
   }, [session, journal]);
 
-  return { header, freshPage, onHeader, onTitleDone, onTitlePaste };
+  // Enter in the title of a page whose editor is still loading: the text takes the keyboard once it is there,
+  // if the title still has it.
+  const entering = useRef<Element | null>(null);
+  const onEnterBody = () => {
+    if (editor.current) editor.current.focusStart();
+    else entering.current = document.activeElement;
+  };
+  useEffect(() => {
+    if (!editor.current || !entering.current) return;
+    if (document.activeElement === entering.current) editor.current.focusStart();
+    entering.current = null;
+  }, [editor, editorReady]);
+
+  return { header, freshPage, onEnterBody, onHeader, onTitleDone, onTitlePaste };
 }

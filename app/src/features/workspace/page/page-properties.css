@@ -7,23 +7,44 @@
   font-family: var(--notion-font);
   font-size: var(--text-13);
 
+  /* Two columns from 560px of room on, one below that, read across and then
+     down as Tab goes. By the room itself and not a container query: a
+     container would be the frame of the pickers that float from the rows. */
+  & .kasten-props {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(268px, (100% - 24px) / 2)), 1fr));
+    gap: 1px 24px;
+  }
+
   & .kasten-prop {
-    grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
+    /* As wide in the tags' row, which takes the whole width, as in the columns below it. */
+    grid-template-columns: minmax(0, min(38%, 104px)) minmax(0, 1fr);
+
+    &.is-tags {
+      grid-column: 1 / -1;
+    }
 
     & dt {
-      display: flex;
-      align-items: center;
-      gap: 6px;
       padding-top: 0;
-      min-height: 30px;
-      color: var(--notion-text-3);
+      color: var(--notion-text-2);
+      line-height: 30px;
+
+      & svg {
+        display: inline;
+        margin-right: 4px;
+        vertical-align: -3px;
+      }
     }
+  }
+
+  & :is(.kasten-pill, .kasten-chip, .kasten-chip-open, .kasten-prop-raw) {
+    font-size: var(--text-13);
   }
 }
 
 /* In a narrow pane a value stands below its name. */
 @container pane (max-width: 480px) {
-  .kasten-page-props .kasten-prop {
+  .kasten-page-column.kasten-page-props .kasten-prop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -61,12 +82,12 @@
   max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 14px;
+  gap: 0 6px;
   text-align: left;
 
   /* Its arrow waits for the pointer or the keyboard; its room is kept. */
   & .kasten-props-fold-chevron {
-    margin-left: -10px;
+    margin-left: -2px;
     opacity: 0;
     transition: transform var(--motion-fast) var(--ease-standard);
   }
@@ -86,10 +107,19 @@
   }
 }
 
-.kasten-props-fold-value {
+.kasten-props-fold-value,
+.kasten-props-fold-rest {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+
+  .kasten-props-fold-value + &::before {
+    color: var(--notion-text-3);
+    content: "·";
+  }
+}
+
+.kasten-props-fold-value {
   color: var(--notion-text);
 }
 
@@ -121,4 +151,26 @@
 .kasten-page-props:hover .kasten-page-props-add,
 .kasten-page-props-add:focus-visible {
   opacity: 1;
+}
+
+/* "Customize layout" (CustomizeLayout.tsx): the page's style, then its properties. */
+.kasten-popup.kasten-customize {
+  position: static;
+  width: 248px;
+  padding: 4px;
+  overflow-y: auto;
+
+  & > :last-child {
+    margin-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+.kasten-customize-props {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px;
+  font-size: var(--text-13);
 }
