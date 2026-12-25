@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchPutOff } from "../../lib/later";
-import { useOpenMenu } from "../../shell/open-menu/store";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
@@ -38,7 +37,7 @@ afterEach(() => {
 });
 
 // Plain DOM queries, as the view's other tests do.
-const titles = () => [...document.querySelectorAll('[data-library-item]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
+const titles = () => [...document.querySelectorAll("[data-row][aria-label]")].map((row) => row.getAttribute("aria-label"));
 const choose = (control: string, option: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${control}:`) }));
   fireEvent.click(within(screen.getByRole("listbox", { name: control })).getByRole("option", { name: option }));
@@ -156,30 +155,31 @@ describe("date filters", () => {
   });
 });
 
-describe("the Open menu", () => {
-  it("shows for a card and a table row on a right-click", () => {
-    const card = within(screen.getByRole("listbox", { name: "Cards" })).getByRole("option", { name: "Wednesday note" });
-    expect(fireEvent.contextMenu(card, { clientX: 40, clientY: 50 })).toBe(false);
-    expect(useOpenMenu.getState().menu).toEqual({ x: 40, y: 50, target: "library/wed.md" });
-    useOpenMenu.getState().close();
+describe("a card's menu", () => {
+  it("shows for a card and a table row on a right-click, with the ways to open it and what the bar can do", async () => {
+    const grid = () => screen.getByRole("grid", { name: "Cards" });
+    const names = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent);
+    expect(fireEvent.contextMenu(within(grid()).getByRole("row", { name: "Wednesday note" }), { clientX: 40, clientY: 50 })).toBe(false);
+    expect(names()).toEqual(expect.arrayContaining(["New tab", expect.stringMatching(/^Add a tag/), expect.stringMatching(/^Move to trash/)]));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
-    const row = within(screen.getByRole("table", { name: "Cards" })).getByRole("button", { name: /Sunday note/ }).closest("tr")!;
-    expect(fireEvent.contextMenu(row, { clientX: 7, clientY: 9 })).toBe(false);
-    expect(useOpenMenu.getState().menu).toEqual({ x: 7, y: 9, target: "library/sun.md" });
-    useOpenMenu.getState().close();
+    expect(fireEvent.contextMenu(within(grid()).getByText("Sunday note"), { clientX: 7, clientY: 9 })).toBe(false);
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /^Add a tag/ }));
+    // The bar stands for that one card.
+    expect((await screen.findByRole("toolbar", { name: "Picked cards" })).textContent).toContain("“Sunday note”");
   });
 });
 
 describe("groups", () => {
   it("head the cards by month, newest first, with counts", () => {
     choose("Group by", "Month");
-    const headings = [...document.querySelectorAll("section[aria-label] button[aria-expanded]")].map((b) => b.textContent);
+    const headings = [...document.querySelectorAll("[role=rowgroup] button[aria-expanded]")].map((b) => b.textContent);
     expect(headings).toHaveLength(2);
     expect(headings[0]).toMatch(/2026.*3$/);
     expect(headings[1]).toMatch(/2026.*1$/);
     expect(stored().group).toBe("month");
-    // Each group's cards sit in a list of their own.
-    expect(screen.getAllByRole("listbox")).toHaveLength(2);
+    // Each group's cards sit under their heading.
+    expect(document.querySelectorAll("[role=rowgroup][aria-label]")).toHaveLength(2);
   });
 
   it("fold and unfold a group, keeping its heading and count", () => {
@@ -198,18 +198,18 @@ describe("groups", () => {
   it("group the table too, and select only what is on show", () => {
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     choose("Group by", "Type");
-    const table = screen.getByRole("table", { name: "Cards" });
+    const table = screen.getByRole("grid", { name: "Cards" });
     expect(within(table).getByRole("button", { name: /^Projects/ })).toBeTruthy();
     fireEvent.click(within(table).getByRole("button", { name: /^Pages/ }));
     expect(within(table).queryByText("Old note")).toBeNull();
-    fireEvent.click(within(table).getByRole("checkbox", { name: "Select all shown" }));
+    fireEvent.click(within(table).getByRole("checkbox", { name: "Pick all shown" }));
     expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("1 picked");
   });
 
   it("go back to one list with no groups", () => {
     choose("Group by", "Month");
     choose("Group by", "No groups");
-    expect(screen.getByRole("listbox", { name: "Cards" })).toBeTruthy();
-    expect(document.querySelectorAll("section[aria-label] button[aria-expanded]")).toHaveLength(0);
+    expect(screen.getByRole("grid", { name: "Cards" })).toBeTruthy();
+    expect(document.querySelectorAll("[role=rowgroup] button[aria-expanded]")).toHaveLength(0);
   });
 });

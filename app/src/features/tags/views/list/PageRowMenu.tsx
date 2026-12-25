@@ -19,22 +19,25 @@ export interface RowMenuAt {
 interface Props {
   at: RowMenuAt;
   asked: PageActions;
+  /** Ctrl+click picks in this list, so the menu does not name it as a way to open. */
+  ctrlPicks?: boolean;
   takeOut?(paths: readonly string[]): void;
   onClose(): void;
 }
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
-export function PageRowMenu({ at: { paths, x, y }, asked, takeOut, onClose }: Props) {
+export function PageRowMenu({ at: { paths, x, y }, asked, ctrlPicks = false, takeOut, onClose }: Props) {
   const items = useMemo(() => {
     const act = (label: string, name: IconName, menu: PickMenu, hint: string): MenuEntry => ({ label, icon: icon(name), hint, onSelect: () => asked.ask(menu, paths) });
-    const out: MenuEntry[] = paths.length === 1 ? [...openItems(paths[0]!), "divider"] : [{ heading: `${paths.length} picked pages` }];
+    const opens = (): MenuEntry[] => openItems(paths[0]!).map((item) => (ctrlPicks && item !== "divider" && item.hint === "Ctrl+click" ? { ...item, hint: undefined } : item));
+    const out: MenuEntry[] = paths.length === 1 ? [...opens(), "divider"] : [{ heading: `${paths.length} picked pages` }];
     if (asked.actions.status) out.push(act("Set the status", "circle-dot", "status", "S"));
     if (asked.actions.date) out.push(act("Set the date", "calendar", "date", "D"));
     out.push(act("Add a tag", "hash", "tag", "T"), act("Move to…", "move-to", "move", "M"), act("Everything else…", "more", "all", "Ctrl+K"), "divider");
     if (takeOut) out.push({ label: "Take out of this view", icon: icon("remove"), onSelect: () => takeOut(paths) });
     out.push({ label: "Move to trash", icon: icon("trash"), hint: "Del", danger: true, onSelect: () => asked.ask("trash", paths) });
     return out;
-  }, [paths, asked, takeOut]);
+  }, [paths, asked, ctrlPicks, takeOut]);
   return <PointMenu x={x} y={y} label={paths.length === 1 ? "Page" : "Picked pages"} items={items} onClose={onClose} />;
 }

@@ -32,7 +32,7 @@ function scope(pages: NoteMatches[] = PAGES): SubPageFind & { find: ReturnType<t
     replace: vi.fn(async () => ({ commit: "c0ffee", notes: [["trip.md", 4] as [string, number]], total: 12 })),
     open: vi.fn(),
     openMenu: vi.fn(() => true),
-    rename: vi.fn(),
+    rename: vi.fn(async () => true),
   };
 }
 
@@ -156,6 +156,9 @@ describe("looking through sub-pages", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(pages.rename).toHaveBeenCalledWith("trip/title-only.md", "Packing list");
     expect(within(row).queryByRole("textbox")).toBeNull();
+    // The list is read again, so it says the page's new title.
+    const before = pages.find.mock.calls.length;
+    await vi.waitFor(() => expect(pages.find.mock.calls.length).toBeGreaterThan(before));
   });
 
   it("says when nothing is found, or what went wrong", async () => {

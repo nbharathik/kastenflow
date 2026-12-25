@@ -203,6 +203,7 @@ mod merge_fields;
 mod move_blocks;
 mod move_rollback;
 mod moving;
+mod named_paths;
 mod named_versions;
 mod nesting;
 mod note_refs_cache;
