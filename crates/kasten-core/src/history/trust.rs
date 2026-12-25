@@ -59,19 +59,25 @@ pub fn keep_trust_in(folder: &Path) {
     *KEPT_IN.write().unwrap_or_else(PoisonError::into_inner) = Some(folder.to_owned());
 }
 
-fn place() -> Option<PathBuf> {
+/// The folder of this computer, outside every vault, where a person's answers are kept.
+pub(crate) fn kept_here() -> Option<PathBuf> {
     let set = KEPT_IN
         .read()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    Some(set.or_else(crate::app_settings_dir)?.join(TRUSTED))
+    set.or_else(crate::app_settings_dir)
+}
+
+fn place() -> Option<PathBuf> {
+    Some(kept_here()?.join(TRUSTED))
 }
 
 fn opened() -> MutexGuard<'static, Option<HashSet<PathBuf>>> {
     OPENED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn key(root: &Path) -> String {
+/// How an answer names the vault at `root`.
+pub(crate) fn key(root: &Path) -> String {
     root.canonicalize()
         .unwrap_or_else(|_| root.to_owned())
         .display()

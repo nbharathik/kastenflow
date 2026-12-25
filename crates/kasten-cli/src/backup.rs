@@ -65,6 +65,9 @@ pub fn clone(args: &Args) -> Outcome {
         clone_backup(source, None, &target)
     }
     .map_err(|e| e.to_string())?;
+    kasten_core::Kasten::open(&target)
+        .and_then(|k| k.hold_restored_agents())
+        .map_err(|e| e.to_string())?;
     if args.has("--json") {
         say!(
             "{}",
@@ -110,7 +113,7 @@ pub fn get_latest(args: &Args) -> Outcome {
     }
     if latest.agents_freer {
         say!(
-            "Settings from another computer let agents do more here than before. Look at them in Settings, Agents."
+            "Settings from another computer would let agents do more here. They wait until you allow them in Settings, Agents."
         );
     }
     match latest.outcome {

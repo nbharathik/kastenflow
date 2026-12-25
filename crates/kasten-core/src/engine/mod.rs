@@ -87,6 +87,7 @@ mod graph;
 mod guard;
 mod happened;
 mod health;
+mod held_agents;
 mod hidden;
 mod highlight_cards;
 mod history_rescue;
@@ -461,6 +462,7 @@ impl Kasten {
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
         let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
+        let config = held_agents::in_force(vault.root(), config);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let old_texts = crate::old_text::OldTexts::new(vault.root());
         let kasten = Kasten {

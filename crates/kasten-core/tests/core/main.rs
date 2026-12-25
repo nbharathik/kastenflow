@@ -156,6 +156,7 @@ mod half_written;
 mod happened;
 mod has_any_deck;
 mod health;
+mod held_agents;
 mod hidden_from_ai;
 mod highlight_cards;
 mod highlights;

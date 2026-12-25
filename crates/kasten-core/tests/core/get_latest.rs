@@ -30,7 +30,7 @@ impl Drop for Beside {
 /// Two computers with one vault: `a`, the original, and `b`, restored from
 /// the backup remote both push to.
 pub(crate) struct Two {
-    a: Kasten,
+    pub(crate) a: Kasten,
     pub(crate) b: Kasten,
     pub(crate) b_root: PathBuf,
     _t: common::TempVault,

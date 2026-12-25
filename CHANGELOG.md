@@ -120,6 +120,8 @@ vault from 1.2.5 opens as it is.
 - **Sync with GitHub** runs by itself. When two computers change the same lines, you see
   both side by side and choose.
 - **A project goes to the trash whole** and comes back whole.
+- **Your yes on every computer.** Settings from another computer that let agents do more
+  wait until you allow them.
 - **Stricter limits** for agents, web pages, imported vaults and LaTeX documents. A
   document that came from elsewhere asks once before it is built.
 

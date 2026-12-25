@@ -18,7 +18,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::Kasten;
+use super::{Kasten, held_agents};
 use crate::config::{CONFIG_PATH, Config, FORMAT, is_blank};
 use crate::config_keys::{AgentMode, AgentsConfig};
 use crate::error::{Error, Result};
@@ -187,6 +187,8 @@ struct Problem {
 /// The engine's memory of the config file.
 pub(super) struct ConfigWatch {
     seen: Stamp,
+    /// When the agent settings that wait were last seen to change.
+    held_seen: Option<SystemTime>,
     looked: Instant,
     /// Why the file on disk is not in force, if it is not.
     problem: Option<Problem>,
@@ -206,6 +208,7 @@ impl ConfigWatch {
     pub(super) fn new(root: &Path) -> ConfigWatch {
         ConfigWatch {
             seen: stamp_of(root),
+            held_seen: held_agents::stamp(),
             looked: Instant::now(),
             problem: None,
             kept: None,
@@ -295,14 +298,18 @@ impl Kasten {
         }
         match Config::load(self.vault.root()) {
             Err(Error::Invalid(_)) => Ok(self.config()),
-            read => read,
+            read => read.map(|file| held_agents::in_force(self.vault.root(), file)),
         }
     }
 
     /// Writes `config`, for a caller that holds the write lock, and gives the
     /// vault paths written: the file, and the copy of a damaged one.
     pub(super) fn write_config(&self, config: &Config) -> Result<Vec<String>> {
+        let (config, answered) = held_agents::for_file(self.vault.root(), config.clone());
         let kept = config.save(self.vault.root())?;
+        if answered {
+            held_agents::answered(self.vault.root())?;
+        }
         let mut paths = vec![CONFIG_PATH.to_owned()];
         if let Some(copy) = kept {
             self.watch().kept = Some(copy.clone());
@@ -337,9 +344,11 @@ impl Kasten {
         }
         watch.looked = Instant::now();
         let now = stamp_of(self.vault.root());
-        if now == watch.seen && !watch.doubtful {
+        let held = held_agents::stamp();
+        if now == watch.seen && held == watch.held_seen && !watch.doubtful {
             return;
         }
+        watch.held_seen = held;
         // A file that turns empty or vanishes may be an editor between
         // truncating and writing: the config before stays in force for one
         // look, and one still empty at the next is said to be damaged.
@@ -368,6 +377,7 @@ impl Kasten {
             }
             Ok(config) => {
                 keep_last_good(self.vault.root());
+                let config = held_agents::in_force(self.vault.root(), config);
                 watch.problem = None;
                 let mut held = self.config.write().unwrap_or_else(|p| p.into_inner());
                 if *held != config {
@@ -400,6 +410,7 @@ impl Kasten {
     /// when that is nothing.
     pub(super) fn config_from_file(&self) {
         if let Ok(config) = Config::load(self.vault.root()) {
+            let config = held_agents::in_force(self.vault.root(), config);
             *self.config.write().unwrap_or_else(|p| p.into_inner()) = config;
             self.config_saved();
         }
@@ -411,6 +422,7 @@ impl Kasten {
         keep_last_good(self.vault.root());
         let mut watch = self.watch();
         watch.seen = stamp_of(self.vault.root());
+        watch.held_seen = held_agents::stamp();
         watch.looked = Instant::now();
         watch.problem = None;
         watch.doubtful = false;

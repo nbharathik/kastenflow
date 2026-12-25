@@ -271,6 +271,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         // --- agent modes and checkpoints (1.2.2)
         commands::agent_modes::agent_policy,
         commands::agent_modes::set_agent_policy,
+        commands::agent_modes::allow_agents_waiting,
         commands::agent_modes::list_checkpoints,
         commands::agent_modes::restore_to_checkpoint,
         // --- hidden from AI

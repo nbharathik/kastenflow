@@ -84,6 +84,7 @@ pub(crate) use span::{LINK_FOLLOWING_OPS, SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub use trust::{GitAsks, keep_trust_in, know_vaults};
 pub(crate) use trust::{clean, trust as trust_folder};
+pub(crate) use trust::{kept_here, key as vault_key};
 pub(crate) use worktree::blob_id;
 
 /// Who made a change.

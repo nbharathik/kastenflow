@@ -92,6 +92,14 @@ pub struct AgentsConfig {
     pub extra: Extra,
 }
 
+fn named(mode: AgentMode) -> &'static str {
+    match mode {
+        AgentMode::Review => "Review everything",
+        AgentMode::Balanced => "Balanced",
+        AgentMode::Autonomous => "Autonomous",
+    }
+}
+
 fn ranked(mode: AgentMode) -> u8 {
     match mode {
         AgentMode::Review => 0,
@@ -101,36 +109,50 @@ fn ranked(mode: AgentMode) -> u8 {
 }
 
 impl Config {
-    /// Whether agents may do more under `after` than under this one: a freer
-    /// mode, a wider limit, an agent let in again, a hidden place shown.
-    /// Settings that another computer sends are told of when they do that.
-    pub(crate) fn is_freer_in(&self, after: &Config) -> bool {
-        let mode = |config: &Config, project: Option<&str>| ranked(config.agent_mode_for(project));
+    /// What agents may do more under `after` than under this one, a sentence
+    /// each: a freer mode, a wider limit, an agent let in again, a hidden place
+    /// shown. Settings that another computer sends wait when they do that.
+    pub(crate) fn freer_in(&self, after: &Config) -> Vec<String> {
+        let freer = |project: Option<&str>| {
+            let (was, is) = (self.agent_mode_for(project), after.agent_mode_for(project));
+            (ranked(was) < ranked(is)).then(|| (named(was), named(is)))
+        };
+        let mut more = Vec::new();
+        let vault = freer(None);
+        if let Some((was, is)) = vault {
+            more.push(format!("Agents work in {is} instead of {was}"));
+        }
         let none = AgentsConfig::default();
         let was = self.agents.as_ref().unwrap_or(&none);
         let is = after.agents.as_ref().unwrap_or(&none);
-        let projects = was.projects.keys().chain(is.projects.keys());
-        let clients = was.clients.iter().any(|(name, had)| {
-            let has = is.clients.get(name);
+        let projects: std::collections::BTreeSet<&String> =
+            was.projects.keys().chain(is.projects.keys()).collect();
+        for project in projects {
+            if let Some((was, is)) = freer(Some(project)) {
+                more.push(format!("In the project {project}, {is} instead of {was}"));
+            }
+        }
+        let clients = was.clients.iter().filter(|(name, had)| {
+            let has = is.clients.get(*name);
             let strict = |mode: Option<AgentMode>| mode.map_or(u8::MAX, ranked);
             has.and_then(|c| c.access).unwrap_or_default() < had.access.unwrap_or_default()
                 || strict(has.and_then(|c| c.mode)) > strict(had.mode)
         });
-        let shown = was.hidden.iter().any(|(path, had)| {
-            had.as_bool() == Some(true)
-                && is.hidden.get(path).and_then(|v| v.as_bool()) != Some(true)
-        }) || is.hidden.iter().any(|(path, has)| {
-            has.as_bool() == Some(false)
-                && was.hidden.get(path).and_then(|v| v.as_bool()) != Some(false)
+        more.extend(clients.map(|(name, _)| format!("{name} may do more")));
+        let hides = |hidden: &Extra, path: &str| hidden.get(path).and_then(|v| v.as_bool());
+        let unhidden = was.hidden.iter().filter(|(path, had)| {
+            had.as_bool() == Some(true) && hides(&is.hidden, path) != Some(true)
         });
+        let shown = is.hidden.iter().filter(|(path, has)| {
+            has.as_bool() == Some(false) && hides(&was.hidden, path).is_none()
+        });
+        more.extend(
+            unhidden
+                .chain(shown)
+                .map(|(path, _)| format!("AI sees {path}, which is hidden from it here")),
+        );
         let (a, b) = (&self.guardrails, &after.guardrails);
-        mode(self, None) < mode(after, None)
-            || projects
-                .into_iter()
-                .any(|p| mode(self, Some(p)) < mode(after, Some(p)))
-            || clients
-            || shown
-            || a.max_removed_fraction < b.max_removed_fraction
+        let wider = a.max_removed_fraction < b.max_removed_fraction
             || a.max_notes_per_session_10min < b.max_notes_per_session_10min
             || a.max_trash_per_session < b.max_trash_per_session
             || a.max_board_nodes_removed < b.max_board_nodes_removed
@@ -138,7 +160,11 @@ impl Config {
             || a.max_write_bytes < b.max_write_bytes
             || a.max_asset_bytes < b.max_asset_bytes
             || a.max_assets_per_session_10min < b.max_assets_per_session_10min
-            || a.max_asset_bytes_per_session_10min < b.max_asset_bytes_per_session_10min
+            || a.max_asset_bytes_per_session_10min < b.max_asset_bytes_per_session_10min;
+        if wider {
+            more.push("Changes may be larger, or more at once, before they wait for you".into());
+        }
+        more
     }
 
     /// Whether plugin `id` is on: diagrams unless turned off, LaTeX only
@@ -215,13 +241,13 @@ mod tests {
             "agents:\n  hidden:\n    diary: true\n".to_owned(),
             "agents:\n  clients:\n    codex:\n      access: off\n".to_owned(),
         ] {
-            assert!(was.is_freer_in(&parse(&freer)), "{freer}");
+            assert_eq!(was.freer_in(&parse(&freer)).len(), 1, "{freer}");
         }
         for not in [
             format!("name: Other\nagents:\n{same}"),
             format!("agents:\n  mode: review\n{same}"),
         ] {
-            assert!(!was.is_freer_in(&parse(&not)), "{not}");
+            assert!(was.freer_in(&parse(&not)).is_empty(), "{not}");
         }
     }
 
