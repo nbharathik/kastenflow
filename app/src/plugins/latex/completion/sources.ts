@@ -6,6 +6,9 @@
 
 import { type Completion, type CompletionContext, type CompletionResult, snippet, snippetCompletion } from "@codemirror/autocomplete";
 
+import type { EditorView } from "@codemirror/view";
+
+import { cite } from "../insert-citation";
 import { assist } from "./binding";
 import { allCommands } from "./commands";
 import { argContext, commandBeingTyped, inComment, openEnvironments } from "./context";
@@ -68,7 +71,7 @@ export async function argumentSource(context: CompletionContext): Promise<Comple
     case "cite": {
       if (!index) return null;
       const cites = await index.cites();
-      return { from, validFor: valid, options: cites.map((c) => ({ label: c.key, detail: c.detail, info: c.title || undefined, type: "text" })) };
+      return { from, validFor: valid, options: cites.map((c) => ({ label: c.key, detail: c.detail, info: c.title || undefined, type: "text", apply: (view: EditorView, _: Completion, start: number, end: number) => cite(view, start, end, c.key, c.key) })) };
     }
     case "environment": {
       if (arg.command === "begin") return { from, validFor: valid, options: beginOptions() };

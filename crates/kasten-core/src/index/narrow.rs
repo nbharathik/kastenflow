@@ -79,7 +79,7 @@ impl Index {
         };
         let mut stmt = self.conn.prepare_cached(&format!(
             "SELECT {META_COLUMNS} FROM notes n
-             WHERE n.kind NOT IN ('template', 'ai-action'){} ORDER BY {order}",
+             WHERE n.kind NOT IN ('template', 'ai-action', 'automation'){} ORDER BY {order}",
             narrow.sql
         ))?;
         let rows = stmt.query_map(params_from_iter(&narrow.values), meta_of)?;
@@ -102,7 +102,7 @@ impl Index {
         let mut stmt = self.conn.prepare_cached(&format!(
             "SELECT n.id, n.path, n.title, n.icon, t.line, t.done, t.text, t.due, t.at
              FROM tasks t JOIN notes n ON n.num = t.num
-             WHERE n.kind NOT IN ('template', 'ai-action'){}
+             WHERE n.kind NOT IN ('template', 'ai-action', 'automation'){}
              ORDER BY n.modified DESC, n.path, t.line",
             narrow.sql
         ))?;

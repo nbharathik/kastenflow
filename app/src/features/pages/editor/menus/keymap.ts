@@ -136,8 +136,9 @@ function bindings(ctx: Ctx): Record<string, Command> {
 /** Ctrl+/ opens the block menu for the block around the caret, or for the blocks selected. */
 function openMenuHere(view: EditorView): boolean {
   const picked = pickedBlocks(view.state.selection);
-  const block = currentBlock(view.state);
-  if (!block) return false;
+  // Several blocks picked have no one block around them.
+  const at = picked?.from ?? currentBlock(view.state)?.pos;
+  if (at === undefined) return false;
   const caret = (() => {
     try {
       return view.coordsAtPos(view.state.selection.from);
@@ -145,7 +146,7 @@ function openMenuHere(view: EditorView): boolean {
       return view.dom.getBoundingClientRect();
     }
   })();
-  openBlockMenu(view, picked?.from ?? block.pos, () => caret, picked && picked.count > 1 ? picked : undefined);
+  openBlockMenu(view, at, () => caret, picked && picked.count > 1 ? picked : undefined);
   return true;
 }
 

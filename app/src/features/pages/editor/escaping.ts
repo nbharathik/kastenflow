@@ -101,11 +101,12 @@ function openingDollars(value: string, parent?: { children?: { type: string; val
 }
 
 /** Takes out backslashes that change nothing, so that what was typed is what the file says: a `*` with a space
- * on both sides, an `_` inside a word, a `[` whose `]` no address or name follows. */
+ * on both sides, an `_` inside a word, an `@` with no site after it, a `[` whose `]` no address or name follows. */
 export function leaner(out: string): string {
   if (!out.includes("\\")) return out;
   return out
     .replace(/(?<=[^\s\\][^\S\n]+)\\\*(?=[^\S\n])/g, "*")
+    .replace(/(?<!\\)\\@(?![a-z0-9_-]+\.)/gi, "@")
     .replace(/(?<=[\p{L}\p{N}])(?:\\_)+(?=[\p{L}\p{N}])/gu, (run) => run.replaceAll("\\", ""))
     .replace(/(?<=[^\s[!\\][^\S\n]*)\\\[(?=[^[\]^@\\\n][^[\]\\\n]*\](?![[(:]|$))/g, "[");
 }

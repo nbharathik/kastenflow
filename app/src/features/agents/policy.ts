@@ -84,6 +84,38 @@ export function scopeWords(view: AgentPolicyView, titleOf: (folder: string) => s
   return view.autonomousProjects.map(titleOf).join(", ");
 }
 
+const WAITS: Record<AgentMode, string> = {
+  review: "Every change an agent makes waits here until you accept it.",
+  balanced: "An agent's change waits here when it is big or risky: rewriting a whole note, removing much of one, or changing many at once. The rest is in History, where it can be undone.",
+  autonomous: "Agents may work by themselves now, so what they change is saved at once. It is in History, where it can be undone.",
+};
+const WAITS_THERE: Record<AgentMode, string> = {
+  review: "every change waits here",
+  balanced: "only big or risky changes wait here",
+  autonomous: "agents may work by themselves now",
+};
+/** Projects named before "and 2 more". */
+const NAMED = 3;
+
+/** What waits for a person, as it holds now: the vault's rule, then the projects with another rule. `titleOf` is null for a project that is gone. */
+export function waitWords(view: AgentPolicyView | null, titleOf: (folder: string) => string | null): string[] {
+  const here = view?.active ?? "balanced";
+  const said = [WAITS[here]];
+  for (const mode of ["review", "balanced", "autonomous"] as const) {
+    if (mode === here) continue;
+    const titles = Object.entries(view?.projects ?? {})
+      // Autonomous that does not hold (its time is over) is balanced.
+      .filter(([folder, set]) => (set === "autonomous" && !view?.autonomousProjects.includes(folder) ? "balanced" : set) === mode)
+      .map(([folder]) => titleOf(folder))
+      .filter((title) => title !== null)
+      .sort((a, b) => a.localeCompare(b));
+    if (titles.length === 0) continue;
+    const more = titles.length > NAMED ? ` and ${titles.length - NAMED} more` : "";
+    said.push(`In ${titles.slice(0, NAMED).join(", ")}${more}, ${WAITS_THERE[mode]}.`);
+  }
+  return said;
+}
+
 /** The policy with every autonomous scope turned down to balanced, for "Turn off". */
 export function turnedOff(policy: AgentPolicy): AgentPolicy {
   const projects = Object.fromEntries(Object.entries(policy.projects).filter(([, mode]) => mode !== "autonomous"));

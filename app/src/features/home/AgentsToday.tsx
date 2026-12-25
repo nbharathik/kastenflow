@@ -20,6 +20,7 @@ import { message, useReview } from "../review/store";
 import { TODAY_BY_AGENTS } from "../review/today-by-agents";
 import { ClientBadge, Pill } from "../review/ui";
 import { count } from "../review/words";
+import { WaitingLater } from "../automations/WaitingLater";
 import { useWorkspace } from "../workspace/store";
 import { useAgentDigest } from "./agents-digest";
 import { changeLine, notesLine, SESSION_LIMIT, summaryLine, waitingFirst, waitingLine } from "./agents-today";
@@ -34,6 +35,7 @@ export function AgentsToday() {
   const rest = sessions.slice(SESSION_LIMIT);
   return (
     <DashCard title="Agents today" icon="agent" count={sessions.length} actions={seeAll}>
+      <WaitingLater />
       {error ? (
         <DashEmpty>
           Could not read what agents did: {error}{" "}

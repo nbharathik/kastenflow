@@ -8,11 +8,22 @@ import "./cards.css";
 
 import { Icon } from "../../ui/Icon";
 import { TODAY_BY_AGENTS } from "../review/today-by-agents";
+import { WaitingLater } from "../automations/WaitingLater";
 import { useWorkspace } from "../workspace/store";
 import { useAgentDigest } from "./agents-digest";
 import { stripLine } from "./agents-today";
 
+/** The line, and the one that says results of automations wait. */
 export function AgentStrip() {
+  return (
+    <>
+      <Changed />
+      <WaitingLater />
+    </>
+  );
+}
+
+function Changed() {
   const { digest } = useAgentDigest();
   if (!digest || digest.changes === 0) return null;
   const go = useWorkspace.getState().go;

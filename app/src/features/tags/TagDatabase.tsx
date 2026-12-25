@@ -20,7 +20,7 @@ import { useTags } from "./store";
 export { ViewBody } from "./ViewBody";
 
 /** Views that use all the width there is; a list and a gallery stay easy to read across. */
-const WIDE: readonly TagViewKind[] = ["table", "kanban", "timeline", "calendar"];
+const WIDE: readonly TagViewKind[] = ["table", "kanban", "timeline", "calendar", "chart"];
 
 export function TagDatabase({ tag }: { tag: string }) {
   const schemas = useTags((s) => s.schemas);
