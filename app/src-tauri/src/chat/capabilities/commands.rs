@@ -40,7 +40,7 @@ pub async fn model_capabilities(
         // Asked only where notes may go too; else what is remembered.
         let known = if state.confirmed(&provider) {
             let key = state.key(&provider).await.unwrap_or_default();
-            ask::known(&facts, &state.http()?, &url, &model, key.as_deref()).await
+            ask::known(&facts, &state.http_to(&url)?, &url, &model, key.as_deref()).await
         } else {
             facts.of(&origin, &model)
         };
