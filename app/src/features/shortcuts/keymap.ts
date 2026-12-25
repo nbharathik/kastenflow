@@ -49,6 +49,7 @@ export const DEFAULT_KEYS: Keymap = {
   settings: ["Mod+,"],
   "new-tab": ["Mod+T"],
   "close-tab": ["Mod+W"],
+  quit: ["Mod+Q"],
   "reopen-tab": ["Mod+Shift+T"],
   "next-tab": ["Ctrl+Tab", "Mod+PageDown"],
   "prev-tab": ["Ctrl+Shift+Tab", "Mod+PageUp"],

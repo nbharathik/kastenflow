@@ -144,14 +144,18 @@ export function renamePath(layout: Layout, from: string, to: string): Layout {
   };
 }
 
-/** Forgets a note that went to the trash: tabs showing it step back, or go home, and a tab opened from it goes back to where that page came from. */
+/** Forgets a note that went to the trash: a tab in the background that shows it closes, the one in front of its pane steps back, or
+ * goes home, and a tab opened from it goes back to where that page came from. */
 export const forgetPath = (layout: Layout, path: string): Layout => forgetPaths(layout, (p) => p === path);
 
 /** `forgetPath` for every path that `gone` picks out, such as all that was in a project. */
 export function forgetPaths(layout: Layout, gone: (path: string) => boolean): Layout {
   const keep = (place: Place) => !place.path || !gone(place.path);
+  const closing = new Set(layout.panes.flatMap((p) => p.tabs.filter((t) => t.id !== p.active && !keep(t.place)).map((t) => t.id)));
+  const next = withTabs(handOn(layout, (step) => !keep(step) || closing.has(step.tab ?? "")), (t) => without(t, keep));
   return {
-    ...withTabs(handOn(layout, (step) => !keep(step)), (t) => without(t, keep)),
+    ...next,
+    panes: next.panes.map((p) => ({ ...p, tabs: p.tabs.filter((t) => !closing.has(t.id)) })),
     closed: layout.closed.filter(keep).map((c) => ({ ...c, back: c.back?.filter(keep), forward: c.forward?.filter(keep) })),
   };
 }

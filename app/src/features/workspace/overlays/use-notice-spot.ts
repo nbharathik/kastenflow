@@ -7,6 +7,7 @@
 
 import { useEffect, useState, type CSSProperties, type RefObject } from "react";
 
+import { useShell } from "../../../lib/store";
 import { useBackupPopover } from "../../backup/popover-state";
 import { useWorkspace } from "../store";
 
@@ -65,6 +66,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
   const toasts = useWorkspace((s) => s.toasts);
   const layout = useWorkspace((s) => s.layout);
   const place = useWorkspace((s) => s.place);
+  const chat = useShell((s) => s.chatOpen);
   const backup = useBackupPopover((s) => s.open);
 
   useEffect(() => {
@@ -86,6 +88,12 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     // A reminder grows once its code is there.
     if (stack.current) sizes?.observe(stack.current);
     window.addEventListener("resize", measure);
+    // One that opens by growing out of its button stands in its place only at the end.
+    const ended = (event: Event) => {
+      if (event.target instanceof Element && event.target.matches(COLUMN)) measure();
+    };
+    document.addEventListener("animationend", ended);
+    document.addEventListener("transitionend", ended);
     window.addEventListener("kasten-corner", measure);
     // A chat that was still loading takes the keyboard once it is there. A press on a notice focuses it too: it must not move away under the pointer, or the press is lost.
     const onFocus = (event: FocusEvent) => {
@@ -97,10 +105,12 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
       sizes?.disconnect();
       moves?.disconnect();
       window.removeEventListener("resize", measure);
+      document.removeEventListener("animationend", ended);
+      document.removeEventListener("transitionend", ended);
       window.removeEventListener("kasten-corner", measure);
       document.removeEventListener("focusin", onFocus);
     };
-  }, [showing, left, stack, toasts, layout, place, backup]);
+  }, [showing, left, stack, toasts, layout, place, chat, backup]);
 
   return showing && spot ? spot : undefined;
 }

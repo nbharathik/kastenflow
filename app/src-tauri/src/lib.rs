@@ -1,6 +1,8 @@
 //! Kasten desktop app. Every Tauri command is a thin wrapper over a kasten-core
 //! op; the frontend never touches the filesystem.
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod app_menu;
 mod app_settings;
 mod automations;
 mod backup;
@@ -134,6 +136,12 @@ pub fn run() {
             }
         }));
     }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .menu(app_menu::build)
+            .on_menu_event(|app, event| app_menu::chosen(app, &event));
+    }
     let can_install = update_install::signing_key(context.config()).is_some();
     if can_install {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -240,7 +248,8 @@ pub fn run() {
             // opened on a thread of its own so the window never waits.
             let handle = app.handle().clone();
             let chat_settings = settings.clone();
-            let vault = open_vault::OpenVault::start(settings, move |kasten| {
+            let data = app.path().app_local_data_dir().ok();
+            let vault = open_vault::OpenVault::start(settings, data, move |kasten| {
                 startup::mark("vault");
                 smart::settings::vault_opened(&handle, kasten);
                 let chat = handle.state::<chat::commands::ChatState>();

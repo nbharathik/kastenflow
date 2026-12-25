@@ -11,6 +11,7 @@ use crate::note::NoteMeta;
 
 mod files;
 pub mod keep;
+pub(crate) mod paths;
 mod plain;
 pub(crate) mod redirect;
 pub(crate) mod relations;
@@ -19,6 +20,8 @@ pub(crate) mod scan;
 
 #[cfg(test)]
 mod keep_tests;
+#[cfg(test)]
+mod paths_tests;
 #[cfg(test)]
 mod tests;
 

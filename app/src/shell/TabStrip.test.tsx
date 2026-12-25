@@ -61,6 +61,16 @@ describe("the tab strip", () => {
     expect(list.className).not.toContain("is-clipped-end");
   });
 
+  it("takes the focus along when the next tab is asked for by its key", () => {
+    const view = render(strip());
+    act(() => useWorkspace.getState().openTab({ view: "inbox" }));
+    view.rerender(strip());
+    screen.getByRole("tab", { name: /Inbox/ }).focus();
+    act(() => useWorkspace.getState().cycleTab(1));
+    view.rerender(strip());
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Home/ }));
+  });
+
   it("moves and closes tabs without the pointer, and closes a pane with its last tab", () => {
     const view = render(strip());
     act(() => useWorkspace.getState().openTab({ view: "inbox" }));

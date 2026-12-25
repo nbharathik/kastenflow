@@ -1,7 +1,7 @@
 // A number box for Settings that keeps what you type as a draft, so typing 1
 // then 5 is 15 and not two saves (the first clamped to the minimum). It saves,
 // clamped to its range, when you leave the box or press Enter; an empty or
-// unreadable box puts the saved number back.
+// unreadable box puts the saved number back, and one left as it was saves nothing.
 
 import { useState } from "react";
 
@@ -30,7 +30,7 @@ export function NumberBox({ value, min, max, step, label, disabled = false, clas
 
   const commit = () => {
     const typed = draft.trim() === "" ? Number.NaN : Number(draft);
-    if (!Number.isFinite(typed)) return setDraft(String(value));
+    if (!Number.isFinite(typed) || typed === value) return setDraft(String(value));
     const next = Math.max(min, Math.min(max, Math.round(typed)));
     setDraft(String(next));
     if (next !== value) onSave(next);

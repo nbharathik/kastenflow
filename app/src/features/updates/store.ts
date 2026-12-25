@@ -58,6 +58,9 @@ export const useUpdates = create<UpdatesState>()((set, get) => ({
     set({ checking: true, error: null });
     try {
       const info = await run();
+      // A download that failed, or was for an older release than the one out now, starts afresh.
+      const { phase, info: before } = get();
+      if (phase === "failed" || (phase === "ready" && info?.latest !== before?.latest)) set({ phase: "idle", progress: null, installError: null });
       set({ info, checking: false, checkedAt: Date.now() });
       return info;
     } catch (err) {

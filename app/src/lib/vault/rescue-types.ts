@@ -17,6 +17,10 @@ export interface RescueOps {
   startHistoryAgain(): Promise<string | null>;
   /** Sets a damaged history aside and brings back the one in the backup, or in the backup file at `file`. */
   historyFromBackup(file: string | null): Promise<string | null>;
+  /** Lets the vault's `.git` folder do what it holds, on this computer; `mark` is of what the person was shown. */
+  trustGitFolder(mark: string): Promise<void>;
+  /** Goes on with the history without those settings and hooks, which are kept beside under another name. */
+  cleanGitFolder(mark: string): Promise<void>;
   /** Writes the settings in force to the settings file again; what a damaged one held is kept beside it. */
   writeSettingsAgain(): Promise<void>;
   /** Puts the text of the copy in the place of the original, which goes to the trash; the history entry, for Undo. */
@@ -31,6 +35,8 @@ export interface RescueOps {
 export const RESCUE_RULES = {
   startHistoryAgain: "pass",
   historyFromBackup: "pass",
+  trustGitFolder: "pass",
+  cleanGitFolder: "pass",
   writeSettingsAgain: "pass",
   keepCopy: "pass",
   vaultMoved: "pass",

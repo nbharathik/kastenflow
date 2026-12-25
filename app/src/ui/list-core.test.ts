@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { commandOf, EMPTY, findRow, goFrom, goTo, letGo, pickTo, repeats, run, settle, shapeOf, subjects, type Direction, type ListState } from "./list-core";
+import { commandOf, EMPTY, findRow, follow, goFrom, goTo, letGo, pickTo, repeats, run, settle, shapeOf, subjects, type Direction, type ListState } from "./list-core";
 
 const press = (key: string, held: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...held });
 const CAN = { pick: true, peek: true, fold: true };
@@ -170,6 +170,16 @@ describe("when the rows change", () => {
     // The last one there: its group's empty header.
     const one = shapeOf([{ id: "todo", items: ["a"] }, { id: "done", items: ["d"], folded: true }]);
     expect(settle(goTo(EMPTY, one, "a"), ticked("a", []), one).current).toBe("todo");
+  });
+
+  it("goes along with a row that has another id now, and with the picks and the page beside", () => {
+    const now = shapeOf(["b", "c", "d", "z"]);
+    const wentTo = (id: string) => (id === "a" ? "z" : null);
+    const was = on("a", { picked: new Set(["a", "b"]), peek: "a" });
+    expect(settle(follow(was, now, wentTo), now, flat)).toMatchObject({ current: "z", place: 3, picked: new Set(["z", "b"]), peek: "z" });
+    // One that is still there is not taken for another, nor one that went where the list does not show it.
+    expect(follow(on("a"), flat, wentTo).current).toBe("a");
+    expect(settle(follow(on("a"), shapeOf(["b", "c"]), wentTo), shapeOf(["b", "c"]), flat).current).toBe("b");
   });
 
   it("drops picked rows that are gone, so no action reaches what is not shown", () => {

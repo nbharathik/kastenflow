@@ -8,7 +8,9 @@
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use kasten_core::app_settings_dir;
 
 #[cfg(windows)]
 #[path = "token_windows.rs"]
@@ -20,27 +22,6 @@ pub const TOKEN: &str = ".kasten/cache/mcp-token";
 /// The tokens issued on this computer, by vault folder, in the app's
 /// settings folder.
 const ISSUED: &str = "mcp-tokens-v2.json";
-
-/// The desktop app's identifier, which names its settings folder.
-const APP_ID: &str = "io.github.nbharathik.kasten";
-
-/// The app's settings folder on this computer, outside every vault: the
-/// one the desktop app keeps its own settings in.
-pub(crate) fn settings_dir() -> Option<PathBuf> {
-    let var = |name: &str| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    let base = if cfg!(windows) {
-        var("APPDATA")
-    } else if cfg!(target_os = "macos") {
-        var("HOME").map(|home| home.join("Library/Application Support"))
-    } else {
-        var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|home| home.join(".config")))
-    };
-    base.map(|dir| dir.join(APP_ID))
-}
 
 /// Cryptographic bytes from the OS; no fallback when it fails.
 fn random_bytes() -> io::Result<[u8; 32]> {
@@ -128,7 +109,7 @@ fn remember(record: &Path, vault: &str, token: &str) -> io::Result<()> {
 
 /// The vault's MCP token, made on first use.
 pub fn token(root: &Path) -> io::Result<String> {
-    token_with(root, settings_dir().as_deref())
+    token_with(root, app_settings_dir().as_deref())
 }
 
 /// `token`, with this computer's issuance record in `settings`.
@@ -185,7 +166,7 @@ mod tests {
         // without the other would split the record of issued tokens.
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../../../app/src-tauri/tauri.conf.json")).unwrap();
-        assert_eq!(conf["identifier"], APP_ID);
+        assert_eq!(conf["identifier"], kasten_core::APP_ID);
     }
 
     #[test]

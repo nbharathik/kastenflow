@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { Menu } from "../shell/Menu";
 import { Modal } from "./Modal";
-import { keepPlaceInLists, placeOf, returnTo } from "./place";
+import { keepPlaceInLists, placeOf, returnFrom, returnTo } from "./place";
 
 afterEach(cleanup);
 
@@ -50,6 +50,23 @@ describe("the keyboard's place", () => {
     more.setAttribute("disabled", "");
     expect(returnTo(place)).toBe(true);
     expect(document.activeElement).toBe(screen.getByRole("tree"));
+  });
+
+  it("closes to the pane that is in use now, not back to the one a menu was opened in", () => {
+    const pane = (name: string, used: boolean) => (
+      <section data-pane-id={name} className={used ? "is-focused" : ""}>
+        <button role="tab" aria-selected="true">{`${name} tab`}</button>
+        <button>{`${name} menu`}</button>
+      </section>
+    );
+    const both = (used: string) => [pane("left", used === "left"), pane("right", used === "right")].map((one, i) => <div key={i}>{one}</div>);
+    const { rerender } = render(<>{both("left")}</>);
+    const place = placeOf(screen.getByRole("button", { name: "left menu" }));
+    returnFrom(place);
+    expect(document.activeElement?.textContent).toBe("left menu");
+    rerender(<>{both("right")}</>);
+    returnFrom(place);
+    expect(document.activeElement?.textContent).toBe("right tab");
   });
 
   it("puts the caret back where it was in a text", () => {

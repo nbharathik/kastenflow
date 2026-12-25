@@ -79,7 +79,7 @@ export const ENTRIES: SettingEntry[] = [
   ...make(
     "pages",
     [
-      ["links", "Links and sub-pages", "Where a click on a link or a sub-page opens it. Ctrl, Shift and Alt clicks keep their own ways.", "open page same tab full page side peek center peek stack right new tab"],
+      ["links", "Links and sub-pages", "Where a click on a link or a sub-page opens it. Ctrl, Shift and Alt clicks keep their own ways, and the search (Ctrl+K) opens a page in full.", "open page same tab full page side peek center peek stack right new tab"],
       ["peek", "Pages in views", "A page picked in the calendar, a table, a board of cards or Tasks.", "open peek center side full page beside list"],
       ["sidebar", "Pages in the sidebar", "Where a click on a page in the sidebar opens it.", "open peek center side full page same tab right new tab"],
       ["project", "Project overview", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "open project home dashboard panel tab side peek full size status progress"],

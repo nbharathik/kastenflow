@@ -31,6 +31,10 @@ pub struct Placed {
     /// old place. The move stands, and the app tells the person.
     #[serde(rename = "notRelinked")]
     pub not_relinked: Vec<String>,
+    /// The commit that holds all of it, for `undo_commit`: only that gives
+    /// back the folder a note came from and every byte that was changed.
+    /// None without history, or when nothing changed.
+    pub commit: Option<String>,
 }
 
 /// The paths a placing op touched: every move's two ends and the rest.
@@ -150,6 +154,19 @@ fn unsettle<T>(
 }
 
 impl Kasten {
+    /// Runs one placing op as one commit, which its answer names.
+    fn place(
+        &self,
+        actor: &Actor,
+        op: &str,
+        now: u64,
+        run: impl FnOnce(&Vault) -> Result<Change<Placed>>,
+    ) -> Result<Placed> {
+        let (mut placed, commit) = self.apply_committing(actor, op, false, now, &[], run)?;
+        placed.commit = commit;
+        Ok(placed)
+    }
+
     /// Moves a note, with its sub-pages, into `project` or the library.
     pub fn move_note(&self, actor: &Actor, path: &str, project: Option<&str>) -> Result<NoteFile> {
         self.move_placed(actor, path, project).map(|p| p.note)
@@ -157,7 +174,7 @@ impl Kasten {
 
     /// `move_note`, saying where every file went.
     pub fn move_placed(&self, actor: &Actor, path: &str, project: Option<&str>) -> Result<Placed> {
-        self.apply(actor, "move_note", false, Instant::now().millis, |vault| {
+        self.place(actor, "move_note", Instant::now().millis, |vault| {
             let notes = self.index().notes()?;
             let was = saved(vault, &[path]);
             let (note, moves) = crate::moving::move_note_among(vault, path, project, &notes)?;
@@ -185,6 +202,7 @@ impl Kasten {
                         moves: moves.clone(),
                         relinked,
                         not_relinked: skipped,
+                        commit: None,
                     },
                 })
             })();
@@ -195,7 +213,7 @@ impl Kasten {
     /// Moves the note at `path`, with its sub-pages, back into the inbox;
     /// links keep going where they went. One commit.
     pub fn move_to_inbox(&self, actor: &Actor, path: &str) -> Result<Placed> {
-        self.apply(actor, "move_note", false, Instant::now().millis, |vault| {
+        self.place(actor, "move_note", Instant::now().millis, |vault| {
             let notes = self.index().notes()?;
             let was = saved(vault, &[path]);
             let (note, moves) = crate::moving::move_to_inbox_among(vault, path, &notes)?;
@@ -219,6 +237,7 @@ impl Kasten {
                         moves: moves.clone(),
                         relinked,
                         not_relinked: skipped,
+                        commit: None,
                     },
                 })
             })();
@@ -246,7 +265,7 @@ impl Kasten {
         parent: Option<&str>,
         now: Instant,
     ) -> Result<Placed> {
-        self.apply(actor, "nest_note", false, now.millis, |vault| {
+        self.place(actor, "nest_note", now.millis, |vault| {
             let notes = self.index().notes()?;
             let was = saved(
                 vault,
@@ -290,6 +309,7 @@ impl Kasten {
                         moves: moves.clone(),
                         relinked,
                         not_relinked: skipped,
+                        commit: None,
                     },
                 })
             })();
@@ -326,9 +346,10 @@ impl Kasten {
                 moves: Vec::new(),
                 relinked: Vec::new(),
                 not_relinked: Vec::new(),
+                commit: None,
             });
         }
-        self.apply(actor, "convert_note", false, now.millis, |vault| {
+        self.place(actor, "convert_note", now.millis, |vault| {
             // Read again under the lock, with the notes the op works from, so
             // both are the ones it then changes (a change made since the
             // first look is seen, not overwritten).
@@ -342,6 +363,7 @@ impl Kasten {
                         moves: Vec::new(),
                         relinked: Vec::new(),
                         not_relinked: Vec::new(),
+                        commit: None,
                     },
                 });
             }
@@ -373,6 +395,7 @@ impl Kasten {
                         moves: moves.clone(),
                         relinked,
                         not_relinked: skipped,
+                        commit: None,
                     },
                 })
             })();

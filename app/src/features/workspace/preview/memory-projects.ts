@@ -251,6 +251,14 @@ export class MemoryProjects extends MemoryAnimations {
   }
 
   // The preview keeps no history, settings file or backup that could need this.
+  async trustGitFolder(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async cleanGitFolder(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
   async startHistoryAgain(): Promise<string | null> {
     throw new Error(DESKTOP_ONLY);
   }

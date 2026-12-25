@@ -1,13 +1,14 @@
 // Back to the usual, for a whole group of settings: each row that differs tells
 // the group how it goes back, and the group's button runs them one after the
-// other. One at a time, because several rows write the same file.
+// other. What writes a file is waited for, because several rows write the same
+// one; what this window keeps goes back in one step, drawn once.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Reset } from "./view";
 import { useSettingsView } from "./view";
 
-/** Tells the group that the setting `id` differs from the usual, and what brings it back. */
+/** Tells the group that the setting `id` differs from the usual, and what brings it back: a promise when it is only stored later. */
 export function useReset(id: string | undefined, label: string, modified: boolean, run: (() => unknown) | undefined): void {
   const { way } = useSettingsView();
   const latest = useRef(run);
@@ -38,7 +39,9 @@ export function useResets() {
   }, []);
   const all = useCallback(async () => {
     for (const id of [...latest.current.keys()]) {
-      await latest.current.get(id)?.run();
+      const done = latest.current.get(id)?.run();
+      if (!(done instanceof Promise)) continue;
+      await done;
       await drawn();
     }
   }, []);

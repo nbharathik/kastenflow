@@ -13,6 +13,7 @@ import { syncStateOf } from "../backup/sync-state";
 import { triedWords } from "../backup/trial";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
+import { missingTitle, stillThere } from "./problems";
 
 export type Level = "ok" | "info" | "warn" | "fail";
 export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "automations" | "references" | "linked" | "meaning" | "capability";
@@ -28,6 +29,8 @@ export type Repair =
   | { kind: "start-history"; backedUp?: boolean }
   | { kind: "history-from-backup" }
   | { kind: "history-from-file" }
+  | { kind: "clean-git"; mark: string }
+  | { kind: "trust-git"; mark: string }
   | { kind: "write-settings" };
 
 export interface Issue {
@@ -112,8 +115,11 @@ function saving({ health, saves, commitError }: HealthInput): Section {
 }
 
 /** The ways back to a history, when the vault's own cannot be used. */
-function damagedHistory({ what, off }: HistoryTrouble, inBackup: boolean): Section {
-  const issues: Issue[] = [
+function damagedHistory({ what, off, asks }: HistoryTrouble, inBackup: boolean): Section {
+  const issues: Issue[] = asks ? [
+    { id: "clean-git", text: "Open without these settings", detail: "The right one for a vault somebody gave you.", repair: { kind: "clean-git", mark: asks.mark } },
+    { id: "trust-git", text: "Trust this folder", detail: `Only when you set this up yourself: ${asks.found.join(", ")}.`, repair: { kind: "trust-git", mark: asks.mark } },
+  ] : [
     ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", detail: "The best way: every version it holds is there at once.", repair: { kind: "history-from-backup" } as const }] : []),
     { id: "history-from-file", text: "Bring the history back from a backup file", repair: { kind: "history-from-file" } },
     { id: "start-history", text: "Start a new history", repair: { kind: "start-history", backedUp: inBackup } },
@@ -232,13 +238,10 @@ function automations({ health, now }: HealthInput): Section[] {
   return [{ id: "automations", title: "Automations", level: "warn", summary: `${plural(issues.length, "automation", "automations")} could not finish the last run. Nothing of it was written.`, issues }];
 }
 
-/** The file named by a link that points to no file, or the note it points to no note. */
-const MISSING_NOTE = /^\[\[(.+?)\]\] points to no note$/;
-
 function problemIssue(problem: Problem, id: string, notes: readonly NoteMeta[]): Issue {
   const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history", row: "history.check" } }) };
-  if (problem.kind === "unresolved-link" && problem.path) {
-    const title = MISSING_NOTE.exec(problem.detail)?.[1]?.split("#")[0]?.trim();
+  if (problem.path) {
+    const title = missingTitle(problem);
     if (title) return { ...base, repair: { kind: "create-page", title, project: notes.find((n) => n.path === problem.path)?.project ?? null } };
   }
   if (problem.kind === "diagram-picture" && problem.path) {
@@ -261,13 +264,14 @@ function problemIssues(problems: readonly Problem[], notes: readonly NoteMeta[])
 
 function references({ health, report, notes, now }: HealthInput): Section {
   if (report) {
-    const n = report.problems.length;
+    const problems = stillThere(report.problems, notes);
+    const n = problems.length;
     return {
       id: "references",
       title: "References and files",
       level: n > 0 ? "warn" : "ok",
       summary: n > 0 ? `${plural(n, "problem", "problems")} in ${plural(report.notes, "note", "notes")}.` : `All ${plural(report.notes, "note", "notes")} look fine.`,
-      issues: problemIssues(report.problems, notes),
+      issues: problemIssues(problems, notes),
     };
   }
   const last = health.lastCheck;

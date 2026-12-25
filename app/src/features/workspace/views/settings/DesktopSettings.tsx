@@ -60,6 +60,10 @@ export function DesktopSettings() {
               <>
                 This desktop doesn't let apps take a shortcut everywhere. Add one in your desktop's keyboard settings that runs <code className="font-mono text-12">{shortcut.command}</code>.
               </>
+            ) : shortcut.taken ? (
+              <span role="status" className="text-warning">
+                Another app or the system has {shortcut.label}, so it does nothing here. Choose another.
+              </span>
             ) : undefined
           }
         >

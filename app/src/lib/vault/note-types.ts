@@ -55,6 +55,8 @@ export interface Placed extends NoteFile {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still point at the old place. */
   notRelinked?: string[];
+  /** The one commit that holds all of it; `undoCommit` takes it back to the byte. Null without history. */
+  commit?: string | null;
 }
 
 export type Saved =
@@ -150,6 +152,8 @@ export interface Renamed {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still name the old title. */
   notRelinked?: string[];
+  /** As in `Placed`. */
+  commit?: string | null;
 }
 
 /** What a project holds besides its own page, as the trash takes it. */

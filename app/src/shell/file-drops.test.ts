@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useWorkspace } from "../features/workspace/store";
 import { refuseStrayDrop } from "./file-drops";
 
 function drag(type: string, types: string[], taken = false): DragEvent {
@@ -40,5 +41,26 @@ describe("stray file drops", () => {
     expect(over("text/markdown")).toBe("copy");
     expect(over("application/pdf")).toBe("copy");
     expect(over("image/png")).toBe("none");
+  });
+
+  const dropped = (own: boolean, ...names: string[]) => {
+    const toast = vi.fn();
+    useWorkspace.setState({ toast });
+    const event = new Event("drop", { cancelable: true }) as DragEvent;
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: names.map((name) => new File(["x"], name)), items: [] } });
+    refuseStrayDrop(event, own);
+    expect(event.defaultPrevented).toBe(true);
+    return toast.mock.calls.map((call) => call[0] as string);
+  };
+  const { toast } = useWorkspace.getState();
+  afterEach(() => useWorkspace.setState({ toast }));
+
+  it("say so when nothing keeps the file, and where it can be kept", () => {
+    expect(dropped(false, "words.txt")).toEqual(["“words.txt” was not kept. Drop it on a page or a whiteboard to keep it there"]);
+    expect(dropped(false, "a.txt", "b.png")).toEqual(["2 files were not kept. Drop them on a page or a whiteboard to keep them there"]);
+  });
+
+  it("leave a page's own window on its page", () => {
+    for (const name of ["Trip.md", "paper.pdf"]) expect(dropped(true, name)).toEqual(["Drop this on the main window to bring it in"]);
   });
 });

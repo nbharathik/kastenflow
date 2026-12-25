@@ -9,8 +9,8 @@ import { focusComposer, rememberPage } from "./focus";
 
 export type ChatForm = "popup" | "side";
 
-/** The form the chat has now, which is the pop-up wherever there is no room for a column. */
-export const useFrame = create<{ form: ChatForm }>()(() => ({ form: "popup" }));
+/** The form the chat has now, which is the pop-up wherever there is no room for a column. `sheet`: a very narrow window, where the pop-up goes from edge to edge at the bottom. */
+export const useFrame = create<{ form: ChatForm; sheet: boolean }>()(() => ({ form: "popup", sheet: false }));
 
 /** What the frame gives the conversation's header to press; what is not there cannot be done now. */
 export interface ChatFrameActions {

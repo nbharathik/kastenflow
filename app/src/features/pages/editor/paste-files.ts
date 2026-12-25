@@ -9,6 +9,7 @@ import { Plugin, PluginKey, type EditorState } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { holdsFolder } from "../../../lib/dropped-folder";
 import { isImageFile } from "../../../lib/vault/assets";
 import { filesOf, type FileProvider } from "./files";
 
@@ -152,6 +153,8 @@ export const pasteFiles = $prose(
             const files = Array.from(event.dataTransfer?.files ?? []);
             // A block dragged within the page carries no files.
             if (view.dragging || !provider || !files.length || !view.editable) return false;
+            // A folder is for Import: the window takes it, and the editor does nothing with it.
+            if (holdsFolder(event.dataTransfer)) return true;
             event.preventDefault();
             const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
             void insertFiles(view, provider, files, pos);

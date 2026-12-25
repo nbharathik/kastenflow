@@ -87,7 +87,11 @@ impl Dropped {
     /// Writes the next piece of the file at `rel`: its first makes the file,
     /// the others go to its end.
     fn piece(&mut self, rel: &str, first: bool, bytes: &[u8]) -> Result<(), String> {
-        let rel = clean_rel(rel).ok_or("A dropped file has a name KastenFlow can't use")?;
+        let rel = clean_rel(rel).ok_or_else(|| {
+            format!(
+                "KastenFlow can't use the name “{rel}”. Rename that file, then drop it all again"
+            )
+        })?;
         self.bytes += bytes.len() as u64;
         self.files += usize::from(first);
         if self.files > MOST_FILES || self.bytes > MOST_BYTES {
@@ -217,6 +221,9 @@ mod tests {
         );
         assert!(trip.folder.join("img/map.png").is_file());
         assert!(trip.piece("../out.md", true, b"no").is_err());
+        // The one in the way is named, so that it can be found among many.
+        let why = trip.piece("a/12:30.md", true, b"no").unwrap_err();
+        assert!(why.contains("a/12:30.md"), "{why}");
 
         let next = Dropped::start(&drops, "").unwrap();
         assert!(next.folder.ends_with("Dropped notes"));

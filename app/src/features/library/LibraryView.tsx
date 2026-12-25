@@ -5,6 +5,7 @@ import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { freeKey, inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { Button } from "../../ui/Button";
 import { FilterButton, FilterChips } from "../../ui/FilterChips";
+import { startsInField } from "../../ui/place";
 import { RowList } from "../../ui/RowList";
 import { SearchField } from "../../ui/SearchField";
 import { Segmented, type Choice } from "../../ui/Segmented";
@@ -225,7 +226,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             keys="/"
             className="min-w-[200px] flex-1"
             input={{
-              autoFocus: true,
+              autoFocus: startsInField(),
               role: "searchbox",
               "aria-keyshortcuts": "Control+F /",
               onKeyDown: (event) => {

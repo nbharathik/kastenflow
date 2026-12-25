@@ -85,3 +85,8 @@ export const useHealth = create<HealthState>()((set, get) => ({
     if (report) set({ report: { ...report, problems: report.problems.filter((problem) => !putRight(repair, problem)) } });
   },
 }));
+
+// What was read of one vault says nothing about the next one opened.
+useWorkspace.subscribe((now, was) => {
+  if (now.client !== was.client) useHealth.setState({ health: null, activity: null, report: null, error: null });
+});

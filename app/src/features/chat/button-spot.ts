@@ -1,5 +1,6 @@
 // How far the AI button moves up so that it covers nothing: a bar over a
-// list's picked rows, or what stands at the foot of the graph. Anything else
+// list's picked rows, what stands at the foot of the graph, or the box of a
+// page's own AI panel with its Send button. Anything else
 // that stands in the window's lower right corner says so with `data-corner-bar`,
 // and one that comes or goes by itself with `cornerChanged`. The bar for picked
 // rows sends the same event (ui/PickBar.tsx).
@@ -9,7 +10,7 @@ import { useEffect, useState } from "react";
 import { useWorkspace } from "../workspace/store";
 
 /** Not the copy of a bar that is fading out: its place is free. */
-const IN_THE_CORNER = ".ui-pickbar:not([data-ghost]), .kasten-graph-foot > *, [data-corner-bar]";
+const IN_THE_CORNER = ".ui-pickbar:not([data-ghost]), .kasten-graph-foot > *, .kasten-ai-panels .kasten-chat-composer, [data-corner-bar]";
 export const CORNER_CHANGED = "kasten-corner";
 const SIZE = 40;
 const EDGE = 16;
@@ -57,11 +58,17 @@ export function useButtonSpot(on: boolean): number {
       if (!(writes && target instanceof HTMLElement && target.isContentEditable)) later();
     };
     window.addEventListener("resize", soon);
+    // The box of a panel takes the keyboard once it is there, and the panes are wider again when the panel goes.
+    document.addEventListener("focusin", soon);
+    const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
+    for (const pane of document.querySelectorAll(".kasten-pane")) sizes?.observe(pane);
     window.addEventListener(CORNER_CHANGED, soon);
     window.addEventListener("click", later);
     window.addEventListener("keyup", afterKey);
     return () => {
       cancelAnimationFrame(frame);
+      sizes?.disconnect();
+      document.removeEventListener("focusin", soon);
       window.removeEventListener("resize", soon);
       window.removeEventListener(CORNER_CHANGED, soon);
       window.removeEventListener("click", later);

@@ -29,6 +29,10 @@ impl Kasten {
         for title in titles {
             out.extend(index.linking(title)?);
         }
+        if !notes.is_empty() {
+            let paths: Vec<&str> = notes.iter().map(|n| n.path.as_str()).collect();
+            out.extend(index.linking_by_path(&paths)?);
+        }
         out.sort();
         out.dedup();
         Ok(out)

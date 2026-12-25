@@ -143,10 +143,16 @@ impl AppSettings {
         Ok(out)
     }
 
-    /// Makes `vault` the one to open, first among the recent ones.
+    /// Makes `vault` the one to open, first among the recent ones. One folder
+    /// is there once, also when it was chosen with a slash at its end before.
     pub fn choose(&mut self, vault: &str) {
+        let same = |other: &String| {
+            Path::new(other)
+                .components()
+                .eq(Path::new(vault).components())
+        };
         self.vault = Some(vault.to_owned());
-        self.recent.retain(|v| v != vault);
+        self.recent.retain(|v| !same(v));
         self.recent.insert(0, vault.to_owned());
         self.recent.truncate(MAX_RECENT);
     }

@@ -1,15 +1,27 @@
 import { afterEach, expect, it } from "vitest";
-
 import { printInLight } from "./theme";
 
-afterEach(() => void delete document.documentElement.dataset.theme);
+const root = document.documentElement;
+let stop = () => {};
+afterEach(() => {
+  stop();
+  delete root.dataset.theme;
+});
 
-it("prints in the light colours, and gives the window its own back", () => {
-  const { dataset } = document.documentElement;
-  dataset.theme = "dark";
-  printInLight(() => "dark");
+it("prints a dark window in the light theme, and is dark again afterwards", () => {
+  stop = printInLight();
+  root.dataset.theme = "dark";
   window.dispatchEvent(new Event("beforeprint"));
-  expect(dataset.theme).toBe("light");
+  expect(root.dataset.theme).toBe("light");
   window.dispatchEvent(new Event("afterprint"));
-  expect(dataset.theme).toBe("dark");
+  expect(root.dataset.theme).toBe("dark");
+});
+
+it("is dark again with the first key where nothing says that the dialog closed", () => {
+  stop = printInLight();
+  root.dataset.theme = "dark";
+  window.dispatchEvent(new Event("beforeprint"));
+  window.dispatchEvent(new Event("beforeprint"));
+  window.dispatchEvent(new KeyboardEvent("keydown"));
+  expect(root.dataset.theme).toBe("dark");
 });

@@ -396,6 +396,12 @@ export class MemoryVault extends MemoryHidden implements VaultClient {
       else if (meta.id) ids.set(meta.id, meta.path);
       for (const target of wikiLinks(splitFrontmatter(this.data.files[meta.path]!.text).body)) {
         if (isDay(target)) continue;
+        // A diagram is kept elsewhere (memory-diagrams.ts); a whiteboard or a tag's database shown in the page is a file.
+        if (/\.drawio$/i.test(target)) continue;
+        if (/\.(canvas|yaml)$/.test(target)) {
+          if (this.data.boards?.[target] === undefined && this.data.tags?.[target] === undefined) problems.push({ kind: "unresolved-link", path: meta.path, detail: `[[${target}]] points to no file` });
+          continue;
+        }
         const found = dir.resolve(target, placeOf(meta));
         if (found && "choices" in found) {
           const among = found.choices.map((n) => n.path).join(", ");
@@ -559,7 +565,7 @@ export class MemoryVault extends MemoryHidden implements VaultClient {
     const wanted = props && Object.keys(props).length ? props : null;
     // Checked before anything is made, as the core does.
     if (wanted) {
-      const template = base.template ? this.data.files[`templates/${slugify(base.template)}.md`] : undefined;
+      const template = base.template ? this.data.files[this.templateFile(base.template)] : undefined;
       const from = template ? splitFrontmatter(template.text).prefix : "";
       const templateTags = /^tags:\s*\[(.*)\]\s*$/m.exec(from)?.[1]?.split(",").map((t) => t.trim()).filter(Boolean) ?? [];
       checkProps(await this.tagSchemas(), [...templateTags, ...(tags ?? [])], wanted);

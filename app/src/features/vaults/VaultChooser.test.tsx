@@ -95,6 +95,25 @@ describe("Choosing the vault", () => {
     await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Notes/My notes", true, "My notes", "daily-planner"));
   });
 
+  it("goes through folders with the keys alone, and says where it is after each step", async () => {
+    render(<VaultChooser onCancel={() => {}} />);
+    const open = await screen.findByRole("region", { name: "Open a folder" });
+    fireEvent.click(await within(open).findByRole("button", { name: "Browse…" }));
+    const picker = await screen.findByRole("dialog", { name: "Open a folder" });
+    const row = (name: RegExp) => within(picker).getByRole("button", { name });
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Notes/)));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(row(/^Work/));
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Enter" }));
+    // An empty folder: its list has the keys, so the way back up is a key too.
+    expect(await within(picker).findByText("No folders here")).toBeTruthy();
+    const list = within(picker).getByRole("list", { name: "Folders" });
+    expect(document.activeElement).toBe(list);
+    await act(async () => fireEvent.keyDown(list, { key: "Backspace" }));
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Notes/)));
+  });
+
   it("starts a new vault with the kit picked, or blank, and opens the kit's page after", async () => {
     localStorage.clear();
     render(<VaultChooser onCancel={() => {}} />);

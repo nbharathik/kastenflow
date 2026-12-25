@@ -46,6 +46,7 @@ This list is made from the app's own.
 | `Shift+F6` | Go to the previous part of the window |
 | `F4 or Ctrl+;` | Letters on everything that can be pressed |
 | `Ctrl+Shift+/` | Keyboard shortcuts |
+| `Ctrl+Q` | Quit KastenFlow |
 | `?` | This list, when not in a text |
 
 ### Tabs and panes

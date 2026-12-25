@@ -200,8 +200,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             (/\.pdf$/i.test(path) && (!sources || sources.some((s) => s.path === path))) ||
             // What names no file of these kinds is a place in a view (the Inbox one note at a time, a collection): it is no page that went.
             !/\.(md|markdown|canvas|deck|drawio|pdf)$/i.test(path);
-          let layout = get().layout;
-          for (const path of tabs.openPaths(layout)) if (!kept(path)) layout = tabs.forgetPath(layout, path);
+          // Left out, with a pane that had nothing else: a row of Home tabs in their place would be tabs nobody opened.
+          const layout = tabs.dropPlaces(get().layout, ({ path }) => path !== undefined && !kept(path));
           if (layout !== get().layout) apply(layout);
         });
       }

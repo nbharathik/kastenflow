@@ -7,6 +7,7 @@ import { askToExport } from "../../../projects/export/request";
 import { showInFolder } from "../../page/page-file";
 import { askToSwitchVault } from "../../../vaults/switch";
 import { useWorkspace } from "../../store";
+import { copiedConfig } from "./copied-config";
 import { closeSettings, goFromSettings } from "./jump";
 import { Group, Row } from "./parts";
 
@@ -60,7 +61,7 @@ export function CopySettingsRow() {
     const { toast } = useWorkspace.getState();
     try {
       const config = await client.getConfig();
-      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      await navigator.clipboard.writeText(copiedConfig(config));
       toast("Copied the vault's settings");
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "failed");

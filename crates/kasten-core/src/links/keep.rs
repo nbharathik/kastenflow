@@ -4,7 +4,8 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use super::files::{file_link, keep_file_links};
+use super::files::file_link;
+use super::paths::{Files, Follow};
 use super::relations::Change;
 use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
@@ -106,8 +107,8 @@ pub(super) fn split_rest(inner: &str) -> (Option<&str>, Option<&str>, &'static s
     (head.split_once('#').map(|(_, heading)| heading), alias, bar)
 }
 
-/// Runs `keep_links` over the notes at `paths` (as they are after the op),
-/// writing each that changes. `before` and `after` are every note's
+/// Runs `keep_links`, and the same for links by path, over the notes at
+/// `paths` (as they are after the op), writing each that changes. `before` and `after` are every note's
 /// metadata on either side of the op; `moved` maps old paths to new ones.
 /// Returns the paths written.
 pub fn keep_in_vault(
@@ -160,6 +161,22 @@ pub(crate) fn keep_in_vault_report(
         .collect();
     let was_at: HashMap<&str, &NoteMeta> = before.iter().map(|n| (n.path.as_str(), n)).collect();
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
+    // Links by path break only when a file moved.
+    let there = |path: &str| vault.root().join(path).exists();
+    let was_there = |path: &str| there(path) && !back.contains_key(path);
+    let (was_files, now_files) = if moved.is_empty() {
+        (Files::new([], &was_there), Files::new([], &there))
+    } else {
+        (
+            Files::new(before.iter().map(|n| n.path.as_str()), &was_there),
+            Files::new(after.iter().map(|n| n.path.as_str()), &there),
+        )
+    };
+    let follow = Follow {
+        before: &was_files,
+        after: &now_files,
+        moved,
+    };
     let mut seen = HashSet::new();
     let mut kept = Kept::default();
     let change = Change {
@@ -205,17 +222,16 @@ pub(crate) fn keep_in_vault_report(
             Place::of(was),
             Place::of(now),
         );
-        // A page in another folder reaches its pictures and files another way.
+        // Links by path go on leading there, to pages and to other files.
+        let filed = if moved.is_empty() {
+            None
+        } else {
+            follow.body(linked.as_deref().unwrap_or(parts.body), &was.path, path)
+        };
         let place = |at: &str| match moved.get(at) {
             Some(to) => Some(to.clone()),
-            None => vault.root().join(at).exists().then(|| at.to_owned()),
+            None => there(at).then(|| at.to_owned()),
         };
-        let filed = keep_file_links(
-            linked.as_deref().unwrap_or(parts.body),
-            &was.path,
-            &now.path,
-            &place,
-        );
         let cover = now
             .cover
             .as_deref()

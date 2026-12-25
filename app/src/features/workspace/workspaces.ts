@@ -11,7 +11,7 @@ import { isPanelTab, usePanel } from "../panel/panel-store";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { setsOfProject, withoutSet, withSet, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
-import { focusedPane, MAX_PANES, samePlace, type Place } from "./tabs";
+import { focusedPane, MAX_PANES, samePlace, type Pane, type Place } from "./tabs";
 import { isPagePath, withoutPageEnding } from "../../lib/vault/note-name";
 
 export interface ResolvedTab {
@@ -54,7 +54,14 @@ function shell(layout: SetLayout, paneId: string): void {
   }
 }
 
-/** Opens a set's tabs: in the focused pane, or, for a set saved with its layout, in the panes it had (a pane that already holds the first of a saved pane's tabs is used instead of a new one, so a set restored twice is the same window). */
+/** The pane that holds the first of `places`: of several, the one whose tabs are most like them, as one page may be open in two panes. */
+function holderOf(panes: readonly Pane[], places: readonly Place[]): Pane | undefined {
+  const has = (pane: Pane, place: Place) => pane.tabs.some((tab) => samePlace(tab.place, place));
+  const unlike = (pane: Pane) => places.filter((place) => !has(pane, place)).length + pane.tabs.filter((tab) => !places.some((place) => samePlace(tab.place, place))).length;
+  return panes.filter((pane) => has(pane, places[0]!)).sort((a, b) => unlike(a) - unlike(b))[0];
+}
+
+/** Opens a set's tabs: in the focused pane, or, for a set saved with its layout, in the panes it had (a pane that already holds the first of a saved pane's tabs is used instead of a new one, so a set restored twice is the same window; no pane is used for two of the set's). */
 export function restoreSet(set: TabSet): Restored {
   const workspace = useWorkspace.getState();
   const resolved = set.tabs.map((tab) => resolveTab(tab, workspace.notes));
@@ -79,12 +86,13 @@ export function restoreSet(set: TabSet): Restored {
     const places = paneOrder(saved.tabs.map((i) => resolved[i]!.place));
     const pinned = pinnedIn(saved.tabs);
     const layout = useWorkspace.getState().layout;
-    const holder = layout.panes.find((pane) => pane.tabs.some((tab) => samePlace(tab.place, places[0]!)));
+    const holder = holderOf(layout.panes.filter((pane) => !touched.some((t) => t.id === pane.id)), places);
     // The first pane of the set goes in the pane in front; a later one in its own, unless it is there already.
     if (holder) useWorkspace.getState().focusPane(holder.id);
     else if (touched.length > 0) useWorkspace.getState().splitRight(places[0]!);
     useWorkspace.getState().openTabs(places, pinned);
-    show(places[0]!);
+    const front = saved.front === undefined ? undefined : resolved[saved.front]?.place;
+    show(front && front.view !== "web" ? front : places[0]!);
     touched.push({ id: useWorkspace.getState().layout.focus, size: saved.size });
   }
   const arranged = useWorkspace.getState().layout;

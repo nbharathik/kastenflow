@@ -29,7 +29,7 @@ import { ShowSidebar } from "./ShowSidebar";
 import { isDeckPlace } from "./sidebar/shown";
 import { Trouble } from "./StatusAway";
 import { useScrollEdges } from "./scroll-edges";
-import { moveTabBy, sendTabAcross } from "./tab-actions";
+import { moveTabBy, openHome, sendTabAcross } from "./tab-actions";
 import { isSettling, pressTab } from "./tab-drag";
 import { useTabFace, type TabFace } from "./tab-face";
 import { TabSets } from "./TabSets";
@@ -77,10 +77,10 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
     return () => watch.disconnect();
   }, [pane.active, pane.tabs.length, clipped]);
 
-  // The keyboard stays in the row when the tab it was on is closed or moved with a key.
+  // The keyboard stays in the row when the tab it was on is closed or moved with a key, and goes along to the tab shown next (Ctrl+Tab).
   const held = useRef(false);
   useLayoutEffect(() => {
-    if (!held.current) return;
+    if (!held.current && !list.current?.contains(document.activeElement)) return;
     held.current = false;
     list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   }, [order, pane.active]);
@@ -171,7 +171,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
       <div className="kasten-tab-more" data-flip="+">
         <NewTabButton />
       </div>
-      <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => ws.openTab({ view: "home" })} />
+      <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => openHome()} />
       {alone && <AutonomousMark />}
       {alone && <Trouble />}
       <TabSets pane={pane} />

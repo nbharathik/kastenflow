@@ -90,6 +90,15 @@ describe("removeTag", () => {
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual(["idea"]);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["Idea"]);
   });
+
+  it("puts the tag back at the place it had among the others", async () => {
+    await vault.setTags("inbox/idea.md", ["first", "second", "third"], []);
+    await useWorkspace.getState().refresh();
+    const before = (await vault.read("inbox/idea.md")).meta.tags;
+    const done = await removeTag(deps, ["inbox/idea.md"], "first");
+    await done.undo!(say);
+    expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(before);
+  });
 });
 
 describe("moveTo", () => {

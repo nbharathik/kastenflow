@@ -5,6 +5,7 @@
 import { useLayoutEffect } from "react";
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { startsInField } from "../../ui/place";
 import { useWorkspace } from "../workspace/store";
 import { activeTab } from "../workspace/tabs";
 import { noteAt } from "../workspace/tree";
@@ -38,7 +39,7 @@ export function ChatView() {
   return (
     <div className="kasten-chat-view">
       <ThreadList active={active} />
-      <Conversation id={active} variant="full" page={page} autoFocus />
+      <Conversation id={active} variant="full" page={page} autoFocus={startsInField()} />
     </div>
   );
 }

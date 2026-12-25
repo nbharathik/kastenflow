@@ -4,7 +4,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { useFocusOnOpen } from "./page-focus";
+import { useWorkspace } from "../features/workspace/store";
+import { useFocusOnOpen, useFocusOnPane } from "./page-focus";
 
 let frames: FrameRequestCallback[] = [];
 /** A frame, with the moment after it was drawn. */
@@ -66,6 +67,44 @@ it("goes on to the page a link led to, though the link had the focus", async () 
   rerender(<Pane place="b" shown="b" />);
   await frame();
   expect(at()).toBe("b");
+});
+
+/** The window's panes, the one in use named by the store. */
+function Panes({ focus, ids }: { focus: string; ids: string[] }) {
+  useFocusOnPane(focus, ids.join(" "));
+  return (
+    <>
+      <div tabIndex={0} data-testid="list" />
+      {ids.map((id) => (
+        <section key={id} className={`kasten-pane ${id === focus ? "is-focused" : ""}`} data-pane-id={id}>
+          <div data-scroll-root="">
+            <div className="kasten-page-main" data-page={id} tabIndex={-1} />
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+const inUse = (focus: string) => useWorkspace.setState((s) => ({ layout: { ...s.layout, focus } }));
+
+it("gives the keys to the pane that is in use once the other one closed", async () => {
+  vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([{}] as never);
+  inUse("b");
+  const { rerender } = render(<Panes focus="b" ids={["a", "b"]} />);
+  inUse("a");
+  rerender(<Panes focus="a" ids={["a"]} />);
+  await frame();
+  expect(at()).toBe("a");
+});
+
+it("leaves the keys in a list that opened a page in another pane by keys", async () => {
+  inUse("a");
+  const { rerender, getByTestId } = render(<Panes focus="a" ids={["a", "b"]} />);
+  getByTestId("list").focus();
+  inUse("b");
+  rerender(<Panes focus="b" ids={["a", "b"]} />);
+  await frame();
+  expect(document.activeElement).toBe(getByTestId("list"));
 });
 
 it("goes on into a page from the box of the view it was opened from", async () => {

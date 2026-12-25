@@ -211,12 +211,13 @@ export class PageSession {
 
   /** Takes in a change made to the note outside the editor, such as its
    * properties or tags from the side panel, so the next save builds on it.
-   * Returns false when the body differs or edits are waiting: then the
-   * page should reload instead. */
+   * Returns false when the page would show something else (its text, its
+   * title or its icon) or edits are waiting: then the page should reload
+   * instead. */
   adopt(note: NoteFile): boolean {
     if (note.meta.path !== this.notePath || this.busy) return false;
     const { prefix, body } = splitFrontmatter(note.text);
-    if (body !== this.savedBody) return false;
+    if (body !== this.savedBody || drawn(prefix) !== drawn(this.front)) return false;
     this.hash = note.hash;
     this.front = prefix;
     this.events.onNote(note);
@@ -538,9 +539,10 @@ export class PageSession {
       if (await this.recovered()) return;
       // A title that was not taken is kept beside the text, should the app end before the next try.
       if (this.title !== null) this.events.onUnsaved?.(this.keeps ?? this.shown, this.hash);
+      // First, so that whoever hears of it can tell that another try is on its way (`failing`).
+      this.tryAgainLater();
       this.events.onState("failed");
       this.events.onError(err instanceof Error ? err.message : String(err));
-      this.tryAgainLater();
     } finally {
       this.inflight = null;
       this.running = false;

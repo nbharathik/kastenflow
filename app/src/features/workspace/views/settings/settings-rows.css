@@ -118,6 +118,7 @@
 .kasten-set-control {
   display: flex;
   min-width: 0;
+  /* Never wider than its row: what does not fit goes on the next line. */
   max-width: 100%;
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -487,4 +488,11 @@
   .kasten-set-pair {
     justify-content: flex-start;
   }
+}
+
+/* The place a link leads to has the focus when nothing in it can: the mark that fades says where, not a frame. */
+.kasten-set-group:focus,
+.kasten-set-row:focus,
+.kasten-set-block:focus {
+  outline: none;
 }

@@ -14,6 +14,7 @@ interface FoldBoxProps extends HTMLAttributes<HTMLElement> {
   head?: "box";
   "data-flip"?: string;
   "data-agent"?: string;
+  "data-item"?: string;
   as?: "div" | "li" | "section" | "article" | "tbody";
   /** The box itself, for who asks. */
   boxRef?: RefObject<HTMLElement | null>;

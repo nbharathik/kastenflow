@@ -26,12 +26,24 @@ fn arg<'a>(args: &'a Args, what: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("Which {what}? Pass its id"))
 }
 
-/// `kasten start-history`: git history for a vault that has none.
+/// `kasten start-history [--trust-git]`: git history for a vault that has
+/// none, or the word on a `.git` folder that can start programs.
 pub fn start_history(args: &Args) -> Outcome {
     let kasten = open(args)?;
     let already = kasten.has_history();
     if !already {
-        kasten.start_history().map_err(|e| e.to_string())?;
+        match kasten.history_trouble().and_then(|trouble| trouble.asks) {
+            Some(asks) if args.has("--trust-git") => kasten.trust_git_folder(&asks.mark, Instant::now()),
+            Some(asks) => {
+                return Err(format!(
+                    "The vault's .git folder can start programs or read files elsewhere: {}. If you set this up yourself, run `{} start-history --trust-git`. Otherwise open the vault in KastenFlow and choose “Open without these settings” in Vault health",
+                    asks.found.join(", "),
+                    crate::program()
+                ));
+            }
+            None => kasten.start_history(),
+        }
+        .map_err(|e| e.to_string())?;
     }
     if args.has("--json") {
         say!("{}", json_text(json!({ "history": true })));

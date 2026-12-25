@@ -102,6 +102,17 @@ describe("applying a repair", () => {
     expect(useDiagramHost.getState().queue).toEqual([]);
   });
 
+  it("answers for a .git folder that can start programs, with what was seen", async () => {
+    const clean = vi.spyOn(vault, "cleanGitFolder").mockResolvedValue();
+    const trust = vi.spyOn(vault, "trustGitFolder").mockResolvedValue();
+    const without = planRepair({ kind: "clean-git", mark: "m1" }, { editorInstalled: true });
+    expect(without.leaves).toContain("nothing is deleted");
+    expect(await without.apply()).toBe("History is on again.");
+    expect(clean).toHaveBeenCalledWith("m1");
+    await planRepair({ kind: "trust-git", mark: "m1" }, { editorInstalled: true }).apply();
+    expect(trust).toHaveBeenCalledWith("m1");
+  });
+
   it("brings the history back or starts a new one, and names where the damaged one went", async () => {
     const start = vi.spyOn(vault, "startHistoryAgain").mockResolvedValue(".git-damaged-20261224-1405");
     const bring = vi.spyOn(vault, "historyFromBackup").mockResolvedValue(null);

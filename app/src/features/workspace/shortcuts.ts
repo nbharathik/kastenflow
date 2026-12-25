@@ -58,9 +58,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   settings: () => openSettingsAt({ focusSearch: true }),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
-  // With no peek open there is no list to go along.
-  "peek-next": () => void import("../peek/order").then((m) => m.peekStep(1)),
-  "peek-prev": () => void import("../peek/order").then((m) => m.peekStep(-1)),
+  "peek-next": () => void import("../peek/order").then((m) => m.stepFromKey(1)),
+  "peek-prev": () => void import("../peek/order").then((m) => m.stepFromKey(-1)),
   // At once, before the commands are loaded: what is typed next belongs in the chat, not in the page.
   "chat-dock": chatShortcut,
   letters: toggleLetters,

@@ -15,7 +15,7 @@ import { hasUnsavedEdits, lookOnce, tellLook } from "./look";
 import { popoverView } from "./popover-model";
 import { WHEN, whenOf } from "./schedule";
 import { StatusPopover } from "./StatusPopover";
-import { cardPutAway, CARD_RETURNS_MS, putCardAway } from "./told-up-front";
+import { BackupCard, cardPutAway, CARD_RETURNS_MS, putCardAway } from "./told-up-front";
 import { LOST_WHY } from "./sync-state";
 import { useBackupStatus } from "./use-backup-status";
 
@@ -239,6 +239,18 @@ describe("looking for other computers' changes", () => {
 });
 
 describe("the Home card", () => {
+  it("shows only while history is kept without a backup, and goes with Not now", () => {
+    useVaultStatus.setState({ status: vault() });
+    render(<BackupCard />);
+    const card = () => screen.queryByRole("region", { name: "Keep your notes safe" });
+    expect(card()).toBeNull();
+    act(() => useVaultStatus.setState({ status: vault({ state: "off" }) }));
+    expect(card()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(card()).toBeNull();
+    localStorage.clear();
+  });
+
   it("stays away for 7 days once put away, then returns", () => {
     expect(cardPutAway(NOW)).toBe(false);
     putCardAway(NOW);

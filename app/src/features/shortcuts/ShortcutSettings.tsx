@@ -12,7 +12,7 @@ import { leavesOnEscape } from "../workspace/views/settings/drafts";
 import { rowDomId } from "../workspace/views/settings/index";
 import { Block, Group, Row, Switch } from "../workspace/views/settings/parts";
 import { useSettingsView } from "../workspace/views/settings/view";
-import { KEY_SECTIONS, commandLabel } from "./catalog";
+import { KEY_SECTIONS, commandLabel, isCommand } from "./catalog";
 import { CommandHits } from "./CommandHits";
 import { bindingOf, canBind, DEFAULT_KEYS, formatBinding, isMac } from "./keymap";
 import { textUseOf } from "./sheet";
@@ -31,7 +31,7 @@ export function ShortcutSettings() {
 
   const sections = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    const shown = (id: string) => (!onlyChanged || id in overrides) && (!q || commandLabel(id).toLowerCase().includes(q) || keyLabel(keymap, id).toLowerCase().includes(q));
+    const shown = (id: string) => isCommand(id) && (!onlyChanged || id in overrides) && (!q || commandLabel(id).toLowerCase().includes(q) || keyLabel(keymap, id).toLowerCase().includes(q));
     return KEY_SECTIONS.map((s) => ({ ...s, ids: s.ids.filter(shown) })).filter((s) => s.ids.length > 0);
   }, [filter, keymap, onlyChanged, overrides]);
 
@@ -62,6 +62,12 @@ export function ShortcutSettings() {
             placeholder="Find a command or key"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              // Escape clears it first, as it does the window's own search, and closes Settings the next time.
+              if (e.key !== "Escape" || !filter) return;
+              e.preventDefault();
+              setFilter("");
+            }}
             className="ui-field kasten-set-find"
           />
           {changed > 0 && (

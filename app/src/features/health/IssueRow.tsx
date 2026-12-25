@@ -5,18 +5,19 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { FoldBox } from "../../lib/FoldBox";
 import { Button } from "../../ui/Button";
+import { giveFocus } from "../../ui/place";
 import { Words } from "../../ui/Words";
 import { openClash } from "../clashes/open";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
-import { openSettingsAt } from "../workspace/views/settings/jump";
+import { openFromSettings, openSettingsAt } from "../workspace/views/settings/jump";
 import type { Goto, Issue, Level } from "./health-sections";
 import { useHealth } from "./health-store";
 import { planRepair, type RepairContext } from "./repairs";
 
 /** Opens what an issue points at: a file, the Review or Automations view, or a place in Settings. */
 export function open(to: Goto): void {
-  if ("path" in to) useWorkspace.getState().openPath(to.path, "tab");
+  if ("path" in to) openFromSettings(to.path);
   else if ("view" in to) useWorkspace.getState().go({ view: to.view });
   else openSettingsAt({ group: to.settings, ...(to.row ? { row: to.row } : {}) });
 }
@@ -42,6 +43,8 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
+  /** What the fix did, for one that leaves the row standing for a while. */
+  const [done, setDone] = useState<string | null>(null);
   const plan = issue.repair ? planRepair(issue.repair, context) : null;
 
   const row = useRef<HTMLLIElement>(null);
@@ -49,7 +52,10 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   useLayoutEffect(() => {
     const li = row.current;
     return () => {
-      if (li?.contains(document.activeElement)) (fixButton(li.nextElementSibling ?? li.previousElementSibling) ?? li.closest(".kasten-health")?.querySelector<HTMLElement>(".kasten-health-bar button:last-of-type"))?.focus({ preventScroll: true });
+      if (!li?.contains(document.activeElement)) return;
+      const next = fixButton(li.nextElementSibling ?? li.previousElementSibling) ?? li.closest(".kasten-health")?.querySelector<HTMLElement>(".kasten-health-bar button:last-of-type");
+      if (next) next.focus({ preventScroll: true });
+      else giveFocus(li.closest("section")?.querySelector<HTMLElement>(".kasten-health-title"));
     };
   }, []);
   /** Folds the preview up, with the focus back on the button that opened it. */
@@ -60,10 +66,12 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
 
   const apply = async () => {
     if (!plan || !issue.repair) return;
+    // The button pressed goes quiet while the fix runs, and the row can go before it is through.
+    fixButton(row.current)?.focus({ preventScroll: true });
     setBusy(true);
     setProblem(null);
     try {
-      await plan.apply(typed);
+      setDone(await plan.apply(typed));
       fold();
       useHealth.getState().repaired(issue.repair);
       onRepaired();
@@ -80,6 +88,11 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
         {issue.detail && <span className="kasten-health-issue-detail">{issue.detail}</span>}
+        {done && !previewing && (
+          <span role="status" className="kasten-health-issue-detail">
+            {done}
+          </span>
+        )}
         {plan && previewing && (
           <div data-fold-body="" className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>

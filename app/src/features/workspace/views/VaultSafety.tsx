@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { inDemo } from "../../../demo/flag";
 import { useGone } from "../../../lib/use-gone";
@@ -7,13 +7,14 @@ import { BackupFileRow } from "../../backup/BackupFileRow";
 import { GitHubRow } from "../../backup/GitHubRow";
 import { LatestRow } from "../../backup/LatestRow";
 import { useHealth } from "../../health/health-store";
+import { kindWords, stillThere } from "../../health/problems";
 import type { RowComponent } from "../../backup/parts";
 import { PreviewBackup } from "../../backup/PreviewBackup";
 import { RemoteRow } from "../../backup/RemoteRow";
 import { syncedWords } from "../../vaults/SyncedNote";
 import { useVaultStatus } from "../status";
 import { useWorkspace } from "../store";
-import { openSettingsAt } from "./settings/jump";
+import { openFromSettings, openSettingsAt } from "./settings/jump";
 import { Words } from "../../../ui/Words";
 
 const button = "ui-btn";
@@ -27,7 +28,9 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
   const [busy, setBusy] = useState<string | null>(null);
   // The check's answer is kept where the health page reads it too.
   const report = useHealth((s) => s.report);
-  const { toast, openPath } = useWorkspace.getState();
+  const notes = useWorkspace((s) => s.notes);
+  const problems = useMemo(() => (report ? stillThere(report.problems, notes) : []), [report, notes]);
+  const { toast } = useWorkspace.getState();
 
   useEffect(() => {
     if (client) void useVaultStatus.getState().refresh();
@@ -112,20 +115,20 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
       </Row>
       )}
       {history && report && (
-        <div className="py-3 text-13" role="status">
-          {report.problems.length === 0 ? (
+        <div className="px-4 py-3 text-13" role="status">
+          {problems.length === 0 ? (
             <p className="text-success">All {report.notes} notes look fine.</p>
           ) : (
             <>
               <p>
-                {report.problems.length} {report.problems.length === 1 ? "thing" : "things"} to look at in {report.notes} notes:
+                {problems.length} {problems.length === 1 ? "thing" : "things"} to look at in {report.notes} notes:
               </p>
               <ul className="mt-2 max-h-64 space-y-1 overflow-auto">
-                {report.problems.map((p, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="shrink-0 rounded bg-line/60 px-1.5 text-12 leading-5 text-muted">{p.kind}</span>
+                {problems.map((p, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <span className="shrink-0 rounded bg-line/60 px-1.5 text-12 leading-5 text-muted">{kindWords(p.kind)}</span>
                     {p.path ? (
-                      <button type="button" className="truncate text-left hover:underline" onClick={() => openPath(p.path!)}>
+                      <button type="button" className="max-w-[45%] shrink-0 truncate text-left hover:underline" onClick={() => openFromSettings(p.path!)}>
                         {p.path}
                       </button>
                     ) : null}

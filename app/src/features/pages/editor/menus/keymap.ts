@@ -174,6 +174,8 @@ const keys = $prose((ctx) => {
           if (composing(event)) return false;
           // Escape and then Tab leaves the text everywhere, a list too, where Tab would else move the picked item in.
           if (event.key === "Tab" && view.state.selection instanceof NodeSelection && !view.state.selection.node.isInline) return true;
+          // In a peek the second Escape, with the block picked, is the peek's: it closes.
+          if (event.key === "Escape" && view.state.selection instanceof NodeSelection && view.dom.closest(".kasten-peek-body")) return true;
           handle ??= keydownHandler({ ...bindings(ctx), "Mod-/": (_s, _d, v) => (v ? openMenuHere(v) : false) });
           const used = guardSelectedBlock(view, event) || handle(view, event);
           // Returning true only stops ProseMirror; the browser's own action must stop too.

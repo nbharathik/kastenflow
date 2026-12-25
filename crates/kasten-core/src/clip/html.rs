@@ -42,14 +42,31 @@ impl Element {
     /// All the text below, as it is; a line break is one in the text too.
     pub fn text(&self) -> String {
         let mut out = String::new();
+        self.text_into(&mut out);
+        out
+    }
+
+    fn text_into(&self, out: &mut String) {
         for child in &self.children {
             match child {
                 Node::Text(t) => out.push_str(t),
                 Node::Element(e) if e.name == "br" => out.push('\n'),
-                Node::Element(e) => out.push_str(&e.text()),
+                Node::Element(e) => e.text_into(out),
             }
         }
-        out
+    }
+
+    /// Every text below, and what pictures are described by, as `change` makes it.
+    pub fn change_words(&mut self, change: &dyn Fn(&str) -> String) {
+        for (_, value) in self.attrs.iter_mut().filter(|(key, _)| key == "alt") {
+            *value = change(value);
+        }
+        for child in &mut self.children {
+            match child {
+                Node::Text(text) => *text = change(text),
+                Node::Element(e) => e.change_words(change),
+            }
+        }
     }
 }
 
@@ -91,11 +108,13 @@ fn closes(open: &str, starting: &str) -> bool {
         "tr" => starting == "tr",
         "td" | "th" => matches!(starting, "td" | "th" | "tr"),
         "option" => starting == "option",
+        // A link holds no other link.
+        "a" => starting == "a",
         _ => false,
     }
 }
 
-const ENTITIES: [(&str, &str); 26] = [
+const ENTITIES: [(&str, &str); 30] = [
     ("amp", "&"),
     ("lt", "<"),
     ("gt", ">"),
@@ -122,7 +141,24 @@ const ENTITIES: [(&str, &str); 26] = [
     ("uuml", "ü"),
     ("ouml", "ö"),
     ("auml", "ä"),
+    ("lrm", "\u{200E}"),
+    ("rlm", "\u{200F}"),
+    ("zwnj", "\u{200C}"),
+    ("zwj", "\u{200D}"),
 ];
+
+/// What the entity `name` (without its `&` and `;`) stands for.
+pub(super) fn entity(name: &str) -> Option<String> {
+    let Some(number) = name.strip_prefix('#') else {
+        let known = ENTITIES.iter().find(|(n, _)| *n == name);
+        return known.map(|(_, v)| (*v).to_owned());
+    };
+    let code = match number.strip_prefix(['x', 'X']) {
+        Some(hex) => u32::from_str_radix(hex, 16).ok(),
+        None => number.parse().ok(),
+    };
+    code.and_then(char::from_u32).map(String::from)
+}
 
 /// Text with its entities read: `&amp;`, `&#233;`, `&#x2014;` and the common names.
 pub(crate) fn decode(text: &str) -> String {
@@ -131,26 +167,10 @@ pub(crate) fn decode(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let end = rest[1..].find(';').map(|i| i + 1).filter(|&i| i <= 12);
-        let decoded = end.and_then(|end| {
-            let name = &rest[1..end];
-            let code =
-                if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
-                    u32::from_str_radix(hex, 16).ok()
-                } else if let Some(dec) = name.strip_prefix('#') {
-                    dec.parse().ok()
-                } else {
-                    None
-                };
-            let found = match code {
-                Some(code) => char::from_u32(code).map(String::from),
-                None => ENTITIES
-                    .iter()
-                    .find(|(n, _)| *n == name)
-                    .map(|(_, v)| (*v).to_owned()),
-            };
-            found.map(|s| (s, end + 1))
-        });
+        // Looked for close by only: the next `;` may be a whole page away.
+        let mut near = rest.as_bytes()[1..].iter().take(12);
+        let end = near.position(|b| *b == b';').map(|i| i + 1);
+        let decoded = end.and_then(|end| entity(&rest[1..end]).map(|s| (s, end + 1)));
         match decoded {
             Some((s, len)) => {
                 out.push_str(&s);
@@ -315,7 +335,10 @@ pub(crate) fn parse(html: &str) -> Element {
                 close_to(&mut stack, at);
             }
         }
-        if VOID.contains(&name.as_str()) || tag.ends_with('/') || stack.len() >= MAX_DEPTH {
+        // `<a name=top>` marks a place, and is often left open.
+        let place = name == "a" && element.attr("href").is_none();
+        if VOID.contains(&name.as_str()) || place || tag.ends_with('/') || stack.len() >= MAX_DEPTH
+        {
             push_node(&mut stack, Node::Element(element));
         } else {
             stack.push(element);

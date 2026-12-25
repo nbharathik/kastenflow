@@ -58,9 +58,6 @@ pub fn forget(root: &Path, id: &str) -> Result<()> {
 
 fn save(root: &Path, all: &[Checkpoint]) -> Result<()> {
     let path = root.join(CHECKPOINTS_PATH);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string_pretty(all).unwrap_or_else(|_| "[]".to_owned());
     write_atomic(&path, text.as_bytes())?;
     Ok(())
@@ -83,6 +80,7 @@ mod tests {
     #[test]
     fn records_in_order_and_keeps_the_newest() {
         let dir = std::env::temp_dir().join(format!("kasten-checkpoints-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
         assert!(load(&dir).is_empty());
         for n in 0..(KEEP as u64 + 5) {
             record(&dir, at(n)).unwrap();

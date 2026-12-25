@@ -9,9 +9,9 @@ use serde_json::{Map, json};
 
 use super::address::{address, extra_tags, site_of};
 use super::capture_schema::schema;
-use super::escape::{plain, target as link_target};
+use super::escape::{paragraph, plain, target as link_target, text as words};
 use super::own_words::{OwnWords, Understood};
-use super::{MAX_MARKDOWN, clip, shown_title};
+use super::{MAX_MARKDOWN, clip, shown_title, without_hidden};
 use crate::engine::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, set_key_raw, split, still_readable, yaml_list};
@@ -103,12 +103,12 @@ pub(super) type BodyFn<'a> =
 /// Plain text as Markdown: paragraphs apart, line breaks kept, and nothing
 /// that forms a link, a tag, a heading, a list or a quote.
 fn paragraphs(text: &str) -> String {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let text = without_hidden(&text.replace("\r\n", "\n").replace('\r', "\n"));
     let mut out: Vec<String> = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let flush = |run: &mut Vec<String>, out: &mut Vec<String>| {
         if !run.is_empty() {
-            out.push(run.join("  \n"));
+            out.push(paragraph(&run.join("  \n")));
             run.clear();
         }
     };
@@ -117,36 +117,11 @@ fn paragraphs(text: &str) -> String {
         if line.is_empty() {
             flush(&mut run, &mut out);
         } else {
-            run.push(block_safe(&plain(line)));
+            run.push(words(line));
         }
     }
     flush(&mut run, &mut out);
     out.join("\n\n")
-}
-
-/// `line` with a backslash at the sign that would start a block.
-fn block_safe(line: &str) -> String {
-    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
-    let numbered =
-        (1..10).contains(&digits) && [". ", ") "].iter().any(|m| line[digits..].starts_with(m));
-    let marked = [
-        "# ", "## ", "### ", "#### ", "##### ", "###### ", "> ", "- ", "* ", "+ ", "```", "~~~",
-        "---", "***", "___", "===",
-    ]
-    .iter()
-    .any(|mark| line.starts_with(mark))
-        || line == "#"
-        || line == ">"
-        || line == "-"
-        || line.starts_with('|');
-    if numbered {
-        // A digit takes no backslash: it would be read as one.
-        format!("{}\\{}", &line[..digits], &line[digits..])
-    } else if marked {
-        format!("\\{line}")
-    } else {
-        line.to_owned()
-    }
 }
 
 impl WebCapture {
@@ -245,7 +220,7 @@ impl WebCapture {
 pub(super) fn source_line(how: &str, checked: &Checked, day: &str) -> String {
     format!(
         "{how} from [{}]({}) on {day}.\n",
-        checked.site,
+        plain(&checked.site),
         link_target(&checked.url, &checked.url).unwrap_or_else(|| checked.url.clone())
     )
 }
@@ -254,7 +229,7 @@ pub(super) fn source_line(how: &str, checked: &Checked, day: &str) -> String {
 fn quote(checked: &Checked, day: &str) -> String {
     let source = format!(
         "[{}]({}), {day}",
-        checked.title,
+        plain(&checked.title),
         link_target(&checked.url, &checked.url).unwrap_or_else(|| checked.url.clone())
     );
     let Some(markdown) = &checked.markdown else {

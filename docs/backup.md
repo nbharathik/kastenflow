@@ -172,7 +172,26 @@ history as a copy there**, or **Carry on with the backup as it is now**.
 ### You moved or renamed the vault's folder
 
 KastenFlow knows the vault again and asks once: **Go on as before** keeps the same backup, **No, leave
-it off** starts without one. A copy of a vault starts without a backup.
+it off** starts without one. Your tabs, favourites, pins, words not saved yet and saved chats come
+along to the new place either way. A copy of a vault starts without a backup.
+
+### If a vault's `.git` folder can start programs
+
+A vault you got from somebody can bring a `.git` folder whose settings or hooks
+start programs, or have git read files on another computer. KastenFlow looks at
+that folder before git does. When it finds such things and you have not allowed
+them on this computer, your pages open as always, and the history waits for your
+answer. Settings → Vault health names what was found and offers two ways:
+
+- **Open without these settings** takes them out and goes on with the history.
+  Nothing is deleted: what was there stays in the `.git` folder with `.before`
+  after its name.
+- **Trust this folder** leaves everything as it is. Choose it when you set this up
+  yourself, for example Git LFS or your own hooks. The answer stays on this
+  computer, and you are asked again when these settings change.
+
+Vaults you used before this version are trusted as they are. On a computer without
+the app, `kastenflow start-history --trust-git` gives the second answer.
 
 ### The history on this computer is damaged
 

@@ -17,7 +17,7 @@ export function PreviewBackup({ Row }: { Row: RowComponent }) {
           Sign in with GitHub
         </button>
       </Row>
-      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent 2 minutes after you make them, and at least once an hour. Nothing on the server is ever overwritten.">
+      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent about 30 seconds after you pause, and at least once an hour. Nothing on the server is ever overwritten.">
         <button type="button" className={BUTTON} onClick={tell}>
           Set up…
         </button>

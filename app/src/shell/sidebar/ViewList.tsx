@@ -2,7 +2,7 @@
 // order, and any other that is open or in which something waits. One stop in
 // the Tab order: the arrows go between them, and on down into the tree.
 
-import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
 import { howFrom, useWorkspace } from "../../features/workspace/store";
@@ -10,9 +10,10 @@ import { keyTitle } from "../../features/shortcuts/store";
 import { useFlip } from "../../lib/flip";
 import { usePluginsVersion } from "../../plugins/registry";
 import { Icon } from "../../ui/Icon";
-import { sidebarNav, type NavItem } from "../nav";
+import { focusIsLost } from "../../ui/place";
+import { sidebarNav } from "../nav";
 import { useNavPins } from "../nav-pins";
-import { openView, useActive, useNavMenu } from "../NavRow";
+import { HOME, openView, useActive, useNavMenu, type ViewItem } from "../NavRow";
 import { countWords, useViewCounts } from "./view-counts";
 import { dragView, takesViews } from "./view-drag";
 
@@ -20,15 +21,13 @@ import { dragView, takesViews } from "./view-drag";
 const openNow = (s: ReturnType<typeof useWorkspace.getState>): string =>
   s.place.view === "page" && s.place.path?.startsWith("journal/") ? "journal" : s.place.view === "web" ? "browser" : s.place.view;
 
-const HOME = { id: "home", label: "Home", icon: "home" } as const;
-
 interface RowProps {
-  item: Pick<NavItem, "id" | "label" | "icon"> | typeof HOME;
+  item: ViewItem;
   count?: number;
   pinned: boolean;
   /** The one Tab goes to. */
   stop: boolean;
-  onMenu?: (event: MouseEvent) => void;
+  onMenu: (event: MouseEvent) => void;
 }
 
 function ViewRow({ item, count = 0, pinned, stop, onMenu }: RowProps) {
@@ -83,6 +82,21 @@ export function ViewList({ onBelow }: { onBelow: () => void }) {
 
   const ids = ["home", ...shown.map((item) => item.id)];
   const stop = [last, open].find((id) => id !== null && ids.includes(id)) ?? "home";
+  // The view that had the keys was unpinned: the one that took its place has them.
+  const names = ids.join(" ");
+  const before = useRef(names);
+  useEffect(() => {
+    const at = before.current.split(" ").indexOf(last ?? "");
+    before.current = names;
+    if (at < 0 || names.split(" ").includes(last!) || !focusIsLost()) return;
+    const views = box.current?.querySelectorAll<HTMLElement>("[data-nav-main]");
+    views?.[Math.min(at, views.length - 1)]?.focus();
+  }, [names, last]);
+  const onFocus = (event: FocusEvent) => {
+    // The menu of a view is drawn elsewhere, but what happens in it comes by here too.
+    const { view } = (event.target as HTMLElement).dataset;
+    if (view) setLast(view);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const at = ids.indexOf((event.target as HTMLElement).dataset.view ?? "");
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
@@ -96,8 +110,8 @@ export function ViewList({ onBelow }: { onBelow: () => void }) {
   };
 
   return (
-    <div ref={box} role="group" aria-label="Views" className="side-views" onKeyDown={onKeyDown} onFocus={(event) => setLast((event.target as HTMLElement).dataset.view ?? null)} {...takes}>
-      <ViewRow item={HOME} pinned={false} stop={stop === "home"} />
+    <div ref={box} role="group" aria-label="Views" className="side-views" onKeyDown={onKeyDown} onFocus={onFocus} {...takes}>
+      <ViewRow item={HOME} pinned={false} stop={stop === "home"} onMenu={(event) => onMenu(event, HOME)} />
       {shown.map((item) => (
         <ViewRow key={item.id} item={item} count={counts[item.id]} pinned={pins.pinned.includes(item.id)} stop={stop === item.id} onMenu={(event) => onMenu(event, item)} />
       ))}

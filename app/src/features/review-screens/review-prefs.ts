@@ -12,6 +12,7 @@ import { create } from "zustand";
 import { dayFrom, dayOf } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
+import { onVaultWindow } from "../workspace/vault-window";
 import type { ReviewKind } from "./assemble";
 
 export interface ReviewPrefs {
@@ -71,7 +72,9 @@ export const useReviewPrefs = create<ReviewPrefsState>()((set, get) => ({
       // The choices last until the window closes.
     }
   },
-}));
+}));// What a vault had where it was before is under its folder now only once it is open.
+onVaultWindow(() => useReviewPrefs.setState({ saved: load() }));
+
 
 /** The day of the newest review of `kind` saved as a page, up to `today`. */
 export function lastSaved(notes: readonly Pick<NoteMeta, "kind" | "props">[], kind: ReviewKind, today: string): string | null {

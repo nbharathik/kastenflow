@@ -73,6 +73,12 @@ export function peekStep(step: 1 | -1): boolean {
   return true;
 }
 
+/** The same from its key, which says what is missing while no page is open beside. */
+export function stepFromKey(step: 1 | -1): void {
+  if (usePeek.getState().peek) peekStep(step);
+  else useWorkspace.getState().toast("Open a page beside a list first");
+}
+
 /** What a list of rows needs to open beside: spread the result into `useListKeys`. `pathOf` where a row's id is not its page's path (null: it has none). Give the same function on every draw. */
 export function useListPeek(rows: Paths, pathOf?: (id: string) => string | null) {
   const paths = useMemo(() => (pathOf ? rows.map((id) => pathOf(id)).filter((path) => path !== null) : rows), [rows, pathOf]);

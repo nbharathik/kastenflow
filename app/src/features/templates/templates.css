@@ -360,7 +360,7 @@
 .kasten-kits {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -426,10 +426,13 @@
 .kasten-gallery-kits {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
+}
+
+/* The kits scroll under their heading. */
+.kasten-gallery-kits > .kasten-kits {
   overflow: auto;
-  padding-bottom: 16px;
+  padding: 16px;
 }
 
 .kasten-gallery-kits .kasten-kits {

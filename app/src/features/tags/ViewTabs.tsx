@@ -7,6 +7,7 @@ import "./bar/bar.css";
 
 import { useLayoutEffect, useState, type KeyboardEvent } from "react";
 
+import { scrollAcross } from "../../lib/scroll-column";
 import type { TagSchema, TagView, TagViewKind } from "../../lib/vault/types";
 import { Menu, openRowMenu, type MenuEntry } from "../../shell/Menu";
 import { Icon } from "../../ui/Icon";
@@ -42,12 +43,8 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   // scrollIntoView would take the page along to a database further down on it.
   const chosen = views[active]?.name;
   useLayoutEffect(() => {
-    const row = list.current;
-    const tab = row?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
-    if (!row || !tab) return;
-    const { left, right } = row.getBoundingClientRect();
-    if (tab.left < left) row.scrollLeft += tab.left - left;
-    else if (tab.right > right) row.scrollLeft += tab.right - right;
+    const tab = list.current?.querySelector('[aria-selected="true"]');
+    if (tab && list.current) scrollAcross(tab, list.current);
   }, [chosen, list]);
 
   /** Runs `make` with a schema that has a date: a timeline places pages by one, so a database without gets one first. */

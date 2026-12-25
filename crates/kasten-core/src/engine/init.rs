@@ -88,6 +88,7 @@ impl Kasten {
             )));
         }
         super::own_folders_in_place(&root)?;
+        // Nothing is added to a vault a newer version made.
         super::refuse_newer(&root, &Config::load(&root))?;
         for folder in FOLDERS {
             crate::local_paths::check(&root.join(folder))?;

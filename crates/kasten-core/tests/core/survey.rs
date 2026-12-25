@@ -38,10 +38,15 @@ fn knows_a_kasten_vault_by_its_config() {
     fs::write(&config, text.replace("format: 1", "format: 9")).unwrap();
     let newer = survey(&dir).unwrap().kasten.unwrap();
     assert_eq!((newer.format, newer.readable), (9, false));
-    // Also when its settings do not read here.
-    fs::write(&config, "name: [Later\nformat: 9\n").unwrap();
-    let newer = survey(&dir).unwrap().kasten.unwrap();
-    assert_eq!((newer.format, newer.readable), (9, false));
+    // Also when its settings are written in a way this one cannot read.
+    for later in [
+        "format: 9\ngit: [a, new, shape]\n",
+        "name: [Later\nformat: 9\n",
+    ] {
+        fs::write(&config, later).unwrap();
+        let newer = survey(&dir).unwrap().kasten.unwrap();
+        assert_eq!((newer.format, newer.readable), (9, false));
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 

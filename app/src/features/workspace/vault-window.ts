@@ -44,6 +44,12 @@ export const readLists = (saved: Saved): VaultLists => ({
 export const listsIn = (settings: object): Partial<VaultLists> => Object.fromEntries(Object.entries(settings).filter(([key]) => key in NO_LISTS));
 
 const PREFIX = "kasten.window:";
+/** Where the record of the vault in `folder` is. */
+export const windowKey = (folder: string): string => PREFIX + folder;
+const opens = new Set<() => void>();
+/** Runs `run` whenever another vault's record is opened: for what keeps its part of it in memory. */
+export const onVaultWindow = (run: () => void): void => void opens.add(run);
+
 /** Where the open vault's record is. */
 let open: string | null = null;
 
@@ -109,7 +115,7 @@ function shared(): Saved | null {
 export function openVaultWindow(folder: string, id: string | null = null): { kept: Saved | null; fresh: boolean } {
   // A page's own window has no tabs to keep, and what the main window keeps is not its to change.
   if (inOwnWindow) return { kept: null, fresh: false };
-  const key = PREFIX + (id ?? folder);
+  const key = windowKey(id ?? folder);
   if (open === key) return { kept: null, fresh: false };
   const another = open !== null;
   // Before, the record was kept by the folder. It stays there, for an earlier version of the app.
@@ -118,6 +124,7 @@ export function openVaultWindow(folder: string, id: string | null = null): { kep
   const taken = own || anyRecord() ? null : shared();
   open = key;
   if (taken ?? byFolder) keep((taken ?? byFolder)!);
+  for (const run of opens) run();
   // From another vault the window begins anew.
   return { kept: own ?? taken ?? (another ? {} : null), fresh: !own && !taken };
 }

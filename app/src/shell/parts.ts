@@ -5,7 +5,7 @@
 // editor goes through those first and then hands the key on (LEAVES below).
 
 import { placeOf, returnTo, type Place } from "../ui/place";
-import { isShown } from "./visible-dom";
+import { firstVisible, isShown } from "./visible-dom";
 
 interface Part {
   /** Where the part is on the page. */
@@ -54,8 +54,8 @@ function shownParts(): Shown[] {
 const last = new WeakMap<Element, Place>();
 
 /** Gives the focus to a part, and shows what has it: a row may have been scrolled away since. */
-function goTo(shown: Shown, step?: 1 | -1): boolean {
-  if (!land(shown, step)) return false;
+function goTo(shown: Shown, step?: 1 | -1, asked = true): boolean {
+  if (!land(shown, step, asked)) return false;
   // A tree has the keys itself and points at its row.
   const row = document.activeElement?.getAttribute("aria-activedescendant");
   const now = (row && document.getElementById(row)) || document.activeElement;
@@ -65,20 +65,23 @@ function goTo(shown: Shown, step?: 1 | -1): boolean {
   return true;
 }
 
-/** Where the keyboard was in the part, else its usual place, else the part itself, so that the arrows scroll it. */
-function land({ el, part }: Shown, step?: 1 | -1): boolean {
+/** Where the keyboard was in the part, else its usual place, else the part itself (a page's own box, which is what scrolls), so that the arrows scroll it. */
+function land({ el, part }: Shown, step: 1 | -1 | undefined, asked: boolean): boolean {
   if (step && el.querySelector(".ks-editor")) {
     for (const own of step > 0 ? DECK : [...DECK].reverse()) if (returnTo([...el.querySelectorAll<HTMLElement>(own)].filter(isShown).slice(0, 1))) return true;
   }
   const was = (last.get(el) ?? []).filter((one) => one !== el && el.contains(one));
   if (returnTo(was)) return true;
   for (const first of part.first.split(", ")) if (returnTo([...el.querySelectorAll<HTMLElement>(first)].filter(isShown).slice(0, 1))) return true;
-  if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+  const box = part === PAGE ? (firstVisible<HTMLElement>(".kasten-page-main", el) ?? el) : el;
+  if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
   // Only a part that was gone to has a ring round all of it, not one that has the focus because it was opened.
-  el.dataset.gone = "";
-  el.addEventListener("blur", () => delete el.dataset.gone, { once: true });
-  el.focus({ preventScroll: true });
-  return document.activeElement === el;
+  if (asked) {
+    box.dataset.gone = "";
+    box.addEventListener("blur", () => delete box.dataset.gone, { once: true });
+  } else box.dataset.focusRests = "";
+  box.focus({ preventScroll: true });
+  return document.activeElement === box;
 }
 
 /** F6 (1) and Shift+F6 (-1): the next part that takes the focus, round from the last to the first. */
@@ -94,11 +97,11 @@ export function goToPart(step: 1 | -1): void {
   }
 }
 
-/** The page of the pane in use takes the focus ("Go to the page"). */
-export function goToPage(): void {
+/** The page of the pane in use takes the focus ("Go to the page"). `asked`: by the person, who is shown where the keys are now. */
+export function goToPage(asked = true): void {
   const parts = shownParts().filter((p) => p.part === PAGE);
   const inUse = parts.find((p) => p.el.closest(".kasten-pane.is-focused")) ?? parts[0];
-  if (inUse) goTo(inUse);
+  if (inUse) goTo(inUse, undefined, asked);
 }
 
 /** The sidebar takes the focus, where the keyboard last was in it. */
