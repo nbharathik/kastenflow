@@ -8,6 +8,7 @@ use crate::chat::context::fence_tags;
 use crate::chat::model::{Call, Message, Model, Stop};
 use crate::chat::plan::PlanItem;
 use crate::chat::toolbox;
+use crate::chat::veil;
 
 impl Turn<'_> {
     /// One extra request that writes the record of the older rounds.
@@ -21,7 +22,7 @@ impl Turn<'_> {
             messages: &thread,
             tools: &[],
         };
-        let reply = model.reply(&call, &|_| {}, self.cancel).await;
+        let reply = veil::ask(model, self.kasten, &call, &|_| {}, self.cancel).await;
         self.count(model);
         let reply = reply.map_err(|f| f.message)?;
         match reply.stop {
@@ -76,6 +77,10 @@ impl Turn<'_> {
             .map(|c| compact::staged_lines(&c.lock().unwrap_or_else(|p| p.into_inner())))
             .unwrap_or_default();
         let left_out = compact::attachments_in(&messages[1..cut]);
+        let summary = match veil::pages_in(&messages[1..cut]) {
+            Some(pages) => format!("{}\n\n{pages}", summary.trim()),
+            None => summary,
+        };
         let message = compact::summary_message(&summary, plan, &staged, &left_out);
         compact::replace_older(messages, cut, message);
         room.tried(messages.len());

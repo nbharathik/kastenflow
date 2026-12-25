@@ -13,7 +13,7 @@ import type { Happened, HappenedAsk } from "../../../lib/vault/happened-types";
 import type { Brainstormed, Idea } from "../../chat/types";
 import { blame } from "./agent-blame";
 import type { Held, StandIn } from "./agents-at-work";
-import { chatFile, digestIn, sessionEdits, sessionsIn, type Agent } from "./agent-sessions";
+import { chatFile, digestIn, sessionEdits, sessionsIn, trustedAt, type Agent } from "./agent-sessions";
 import { happenedIn } from "./happened";
 import { deckHead } from "./memory-decks";
 import { MemoryDiagrams } from "./memory-diagrams";
@@ -314,19 +314,30 @@ export class MemoryAgents extends MemoryDiagrams {
   /** Who seems to be at work (agents-at-work.ts), set by whoever opens the preview. */
   atWork: StandIn[] = [];
   /** What the person set for them, kept while the page is open. */
-  protected readonly held: Held = { access: new Map(), own: new Set(), trusted: new Map() };
+  protected readonly held: Held = { access: new Map(), own: new Set() };
 
   protected withTrust(session: SessionInfo): SessionInfo {
-    const until = this.held.trusted.get(session.id) ?? 0;
-    return until > this.now() ? { ...session, trustedUntil: until } : session;
+    const until = trustedAt(this.data.trust, this.now())[session.id];
+    return until ? { ...session, trustedUntil: until } : session;
   }
 
   async trustSession(session: string, minutes = 60): Promise<void> {
-    this.held.trusted.set(session, this.now() + minutes * 60_000);
+    const now = this.now();
+    this.keepTrust({ ...trustedAt(this.data.trust, now), [session]: now + minutes * 60_000 });
+  }
+
+  async trustedSessions(): Promise<Record<string, number>> {
+    return trustedAt(this.data.trust, this.now());
+  }
+
+  /** Trust outlives a reload, as the core's file of it does. */
+  private keepTrust(trust: Record<string, number>): void {
+    this.data.trust = trust;
+    this.persist();
   }
 
   async untrustSession(session: string): Promise<void> {
-    this.held.trusted.delete(session);
+    this.keepTrust(Object.fromEntries(Object.entries(this.data.trust ?? {}).filter(([id]) => id !== session)));
   }
 
   async setAgentAccess(client: string, access: AgentAccess): Promise<void> {

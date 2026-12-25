@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VaultClient } from "../../lib/vault/types";
 import type { PagesViewApi } from "../pages/editor/links";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { useTags } from "../tags/store";
 import { useWorkspace } from "../workspace/store";
 import { makeForm, readForm } from "./form";
 import { PagesView } from "./PagesView";
@@ -61,6 +62,16 @@ describe("a view in a page", () => {
     expect(two.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await act(async () => void (await useWorkspace.getState().create({ kind: "page", title: "Lost" }, false)));
     expect(screen.queryByText("1 page is not here right now")).toBeNull();
+  });
+
+  it("shows what the tags of its pages calculate", async () => {
+    useTags.setState({ schemas: [{ name: "trip", color: null, path: "tags/trip.yaml", views: [], properties: [{ key: "left", type: "formula", options: [], formula: "1 + 2" }] }] });
+    vi.spyOn(vault, "tagFormulas").mockResolvedValue({ values: { "library/four.md": { left: 3 } }, problems: {} });
+    await act(async () => void (await useWorkspace.getState().create({ kind: "page", title: "Four", tags: ["trip"] }, false)));
+    const { api } = block(makeForm("table", ["Four", "One"]));
+    render(<PagesView api={api} page={page} />);
+    expect(await screen.findByRole("gridcell", { name: "3" })).toBeTruthy();
+    expect(vault.tagFormulas).toHaveBeenCalledWith("trip", expect.any(String));
   });
 
   it("adds picked pages as links, and leaves them as they were", async () => {

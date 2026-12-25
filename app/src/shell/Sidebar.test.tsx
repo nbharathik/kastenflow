@@ -357,7 +357,7 @@ describe("All views", () => {
     fireEvent.change(field(), { target: { value: "zzz" } });
     expect(screen.getByText(/No view is called/)).toBeTruthy();
     fireEvent.change(field(), { target: { value: "ta" } });
-    expect(listed()).toEqual(["Tag Database", "Tasks"]);
+    expect(listed()).toEqual(["Tags", "Tasks"]);
     fireEvent.change(field(), { target: { value: "trash" } });
     fireEvent.keyDown(field(), { key: "Enter" });
     expect(state().place.view).toBe("trash");

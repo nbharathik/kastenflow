@@ -532,3 +532,40 @@ fn what_add_page_contents_made_cannot_tell_whether_it_was_edited_and_is_updated(
         "it stays an element that is not tracked"
     );
 }
+
+#[test]
+fn what_a_page_cites_stands_at_the_foot_of_its_slide_and_not_in_its_words() {
+    const CITED: &str = "## Plan\n\nBook early [@ahrens2017, p. 4]. Then pack.\n\n- flights [@luhmann1981; @ahrens2017]\n- guesthouse\n";
+    let mut e = engine();
+    let slide = ids(&make(&mut e, story(CITED)))[0].clone();
+    let cites = |e: &Engine| -> Vec<Vec<String>> {
+        let slide = e.deck().slide(&slide).unwrap();
+        slide
+            .elements
+            .iter()
+            .filter_map(|x| match x {
+                Element::Citation(c) => Some(c.keys.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let body = body_of(&e, &slide);
+    let words = body.text().unwrap().plain_text();
+    assert!(!words.contains('@') && !words.contains('['), "{words}");
+    assert!(words.contains("Book early.") && words.contains("flights"));
+    assert_eq!(cites(&e), [["ahrens2017", "luhmann1981"]]);
+    // Nobody touched the slide, so a changed page updates it, and a work cited anew joins the others.
+    let changed = CITED.replace("guesthouse", "guesthouse [@new2020]");
+    let section = section_markdown(&changed, "Plan").unwrap();
+    let id = body.id().to_owned();
+    let out = update(&mut e, &slide, &id, &section, true);
+    assert_eq!(out["changed"], true);
+    assert_eq!(out["edited"], Value::Null);
+    assert_eq!(cites(&e), [["ahrens2017", "luhmann1981", "new2020"]]);
+    let before = bytes(e.deck());
+    assert_eq!(
+        update(&mut e, &slide, &id, &section, true)["changed"],
+        false
+    );
+    assert_eq!(bytes(e.deck()), before);
+}

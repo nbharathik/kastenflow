@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BundleExported, BundlePlan } from "../../../lib/vault/bundle-types";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { ExportProject } from "./ExportProject";
+import ExportWindow from "../../export/window/ExportWindow";
 import { useExportRequest } from "./request";
 
 const PLAN: BundlePlan = {
@@ -56,8 +56,8 @@ let vault: Bundling;
 
 async function open(project: string | null, client: MemoryVault = vault) {
   await useWorkspace.getState().connect({ client });
-  useExportRequest.setState({ request: { project } });
-  render(<ExportProject />);
+  useExportRequest.setState({ request: { project, as: "bundle" } });
+  render(<ExportWindow />);
 }
 
 beforeEach(() => {

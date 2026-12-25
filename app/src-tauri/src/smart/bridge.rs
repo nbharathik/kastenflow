@@ -49,7 +49,7 @@ fn read_tool(
     args: Value,
     now: Instant,
 ) -> Result<Value, String> {
-    kasten_mcp::tools::call(kasten, &runtime.session(path, now), name, args)
+    kasten_mcp::tools::call_for_page(kasten, &runtime.session(path, now), name, args)
 }
 
 /// Runs one call of the smart page at `page_path`.

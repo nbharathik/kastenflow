@@ -329,7 +329,7 @@ fn a_filled_slot_is_a_picture_placeholder() {
 }
 
 #[test]
-fn raw_content_is_its_preview_or_nothing() {
+fn raw_content_is_its_preview_or_a_box_that_says_what_it_was() {
     let raw = |preview: Option<&str>| {
         Element::Raw(RawEl {
             base: Base::new("e-raw").place(0.0, 0.0, 100.0, 50.0),
@@ -342,7 +342,11 @@ fn raw_content_is_its_preview_or_nothing() {
     let shown = run_element(raw(Some("assets/wide.png")), false);
     assert!(shown.xml.starts_with("<p:pic>"), "{}", shown.xml);
     let none = run_element(raw(None), false);
-    assert_eq!(none.xml, "");
+    assert!(
+        none.xml.starts_with("<p:sp>") && none.xml.contains("<a:t>Chart</a:t>"),
+        "{}",
+        none.xml
+    );
     assert!(
         none.warnings[0].contains("pptx:chart"),
         "{:?}",

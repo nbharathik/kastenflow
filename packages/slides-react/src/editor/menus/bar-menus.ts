@@ -5,7 +5,7 @@ import { chromeOf } from "../chrome/chrome.ts";
 import { type CommandContext, textFormat } from "../commands/index.ts";
 import { seeAsItems } from "../see-as/items.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
-import { SEPARATOR, commandItem, groups, submenu } from "./build.ts";
+import { SEPARATOR, commandItem, groups, plainItem, submenu } from "./build.ts";
 import { historyLabel } from "./history-label.ts";
 import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems, togetherItems } from "./items-arrange.ts";
 import { tableItems } from "./items-cells.ts";
@@ -24,7 +24,7 @@ export interface BarMenu {
 }
 
 function fileItems(ctx: CommandContext): MenuItem[] {
-  const { exportAs, print, home } = ctx.ui.actions;
+  const { exportAs, print, home, fileItems: hostItems } = ctx.ui.actions;
   return groups(
     home ? [commandItem("view.home", ctx)] : [],
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx)],
@@ -35,6 +35,8 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     // The saved versions of the deck (needs a host that keeps them).
     [commandItem("deck.history", ctx), ...(ctx.session.host.keep?.version ? [commandItem("deck.keep-version", ctx)] : []), commandItem("deck.scripts", ctx)],
     [commandItem("file.export", ctx, { disabledIf: !exportAs }), commandItem("file.print", ctx, { disabledIf: !print })],
+    // What the host does with the deck's file.
+    hostItems?.().map(({ id, label, run, ...more }) => plainItem(id, label, run, more)),
   );
 }
 

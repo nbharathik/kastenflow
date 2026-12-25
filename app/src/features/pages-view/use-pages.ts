@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../lib/vault/types";
 import type { PagesViewApi } from "../pages/editor/links";
+import type { CellProblems } from "../tags/formula/rows";
+import { useFormulasOf } from "../tags/formula/use-formulas-of";
 import { useTags } from "../tags/store";
 import type { ViewSource } from "../tags/views/types";
 import { placeOf } from "../workspace/links";
@@ -17,7 +19,7 @@ import { addLinks, readForm, reorder, takeOut, withKind, withSettings, type Page
 import { changeView, known } from "./live";
 import { changeOf, orderOf, pagesOf, viewFor, type PagesShown } from "./pages";
 import { linksTo, refusal } from "./place";
-import { ownAfter, propertiesOf, readProperties, schemaFor } from "./schema";
+import { changesFormula, ownAfter, propertiesOf, readProperties, schemaFor } from "./schema";
 import type { Settings } from "./settings";
 
 const NOT_NOW = "This page cannot be changed right now.";
@@ -26,6 +28,8 @@ const NONE: readonly TagSchema[] = [];
 export interface Pages {
   form: PagesForm;
   shown: PagesShown;
+  /** Why calculated cells have no value. */
+  problems: CellProblems;
   schema: TagSchema;
   view: TagView;
   source: Required<Pick<ViewSource, "add" | "takeOut" | "reorder" | "saveProperties">>;
@@ -53,14 +57,16 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
   const form = useMemo(() => readForm(source), [source]);
   // Read on every draw: a rename or a move changes the notes, which draws.
   const path = page();
-  const shown = useMemo(() => {
+  const linked = useMemo(() => {
     const here = noteAt(notes, path);
     return pagesOf(form?.items ?? [], notes, here ? placeOf(here) : { path, project: null });
   }, [form, notes, path]);
-  const found = useMemo(() => propertiesOf(shown.notes, schemas ?? NONE), [shown.notes, schemas]);
+  const found = useMemo(() => propertiesOf(linked.notes, schemas ?? NONE), [linked.notes, schemas]);
   const kept = form?.settings.properties;
   const own = useMemo(() => readProperties(kept), [kept]);
   const schema = useMemo(() => schemaFor(found, own), [found, own]);
+  const calculated = useFormulasOf(schemas ?? NONE, schema.properties, linked.notes);
+  const shown = useMemo(() => ({ ...linked, notes: calculated.notes }), [linked, calculated.notes]);
   const view = useMemo(() => (form ? viewFor(form, schema) : null), [form, schema]);
 
   /** Changes the view's text, or says why not. */
@@ -81,10 +87,14 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
         useWorkspace.getState().toast(`“${lost.key}” is a property of the pages themselves. Hide it here instead.`, "failed");
         return false;
       }
+      if (changesFormula(schema.properties, next)) {
+        useWorkspace.getState().toast("A formula belongs to a tag. Add or change it in the tag's database, and it shows here too.", "failed");
+        return false;
+      }
       const mine = ownAfter(found, own, next);
       return change((text) => withSettings(text, { properties: mine.length > 0 ? mine : undefined }));
     };
-    const linked = (paths: readonly string[]) => {
+    const linksOf = (paths: readonly string[]) => {
       const { notes } = useWorkspace.getState();
       const here = page();
       return linksTo(here, paths.filter((p) => p !== here && !shown.places.has(p)).flatMap((p) => noteAt(notes, p) ?? []));
@@ -92,6 +102,7 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
     return {
       form,
       shown,
+      problems: calculated.problems,
       schema,
       view,
       set: (settings) => change((text) => withSettings(text, settings)),
@@ -101,17 +112,17 @@ export function usePages(api: PagesViewApi, page: () => string): Pages | null {
         change((text) => withSettings(kind ? withKind(text, kind) : text, settings));
       },
       addPages: (paths) => {
-        const links = linked(paths);
+        const links = linksOf(paths);
         if (links.length > 0) change((text) => addLinks(text, links));
       },
       source: {
-        add: (title, props = {}) => addPage(title, props, page, (path) => change((text) => addLinks(text, linked([path])))),
+        add: (title, props = {}) => addPage(title, props, page, (path) => change((text) => addLinks(text, linksOf([path])))),
         takeOut: (paths) => void change((text) => takeOut(text, paths.flatMap((p) => shown.places.get(p) ?? []))),
         reorder: (paths) => void change((text) => reorder(text, orderOf(paths, shown.places, form.items.length))),
         saveProperties,
       },
     };
-  }, [form, view, shown, schema, found, own, change, page]);
+  }, [form, view, shown, calculated.problems, schema, found, own, change, page]);
 }
 
 /** Makes a page where one made in the page the view stands in goes, and has it linked. */

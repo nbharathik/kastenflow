@@ -3,7 +3,7 @@
 // and so does whatever cannot be shown in place. What was changed is written
 // down for the preview.
 
-import { plainText, type Block, type Inline, type Item, type Page, type Picture, type Target } from "@kastenflow/web-viewer/render";
+import { plainText, siteOf, type Block, type Inline, type Item, type Page, type Picture, type Target } from "@kastenflow/web-viewer/render";
 
 import { lastPart } from "./resolve";
 
@@ -57,13 +57,31 @@ function pictureOfFile(target: Target): string | null {
 
 const nameOf = (path: string) => (path.split("/").pop() ?? path).toLowerCase();
 
-/** A picture's description, unless it is only the name of its file or the size the editor keeps there. */
+/** Letters and digits only, as a file's name keeps them when it comes into the vault. */
+const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** A file's name is cut when it comes into the vault; one shorter than this was not. */
+const CUT_FROM = 40;
+
+/** Words under a picture, unless they are only the name of its file or the size the editor keeps there. */
 function described(alt: string, path: string): string {
   const words = alt.trim();
   const name = nameOf(path);
   const isName = [name, name.replace(/\.[^.]+$/, ""), name.replace(/(?:\.[^.]+){1,2}$/, "")].includes(words.toLowerCase());
   return isName || /^\d+(?:\.\d+)?(?:x\d+)?$/.test(words) || /^\S+\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i.test(words) ? "" : words;
 }
+
+/** The description that is not seen on the page, so a file's name in it would go out unnoticed: also the name the file had before it came into the vault ("Scan of Sam" for `scan-of-sam-2.png`). */
+function unseen(alt: string, path: string): string {
+  const words = described(alt, path);
+  const stem = nameOf(path).replace(/(?:\.drawio)?\.[^.]+$/, "");
+  const said = letters(words);
+  if (/\.(?:png|jpe?g|gif|webp|avif|svg|bmp|heic)$/i.test(words)) return "";
+  const names = [letters(stem), letters(stem.replace(/-\d+$/, ""))].filter(Boolean);
+  return names.some((name) => said === name || (name.length >= CUT_FROM && said.startsWith(name))) ? "" : words;
+}
+
+/** A formula without its comments (`% …`), which nobody sees in the page. */
+const withoutComments = (tex: string) => tex.replace(/((?:^|[^\\])(?:\\\\)*)%.*$/gm, "$1");
 
 const FILES: Record<string, string> = { deck: "The deck", board: "The whiteboard", diagram: "The diagram", database: "The table", pdf: "The PDF", picture: "The picture", latex: "The LaTeX file", other: "The file" };
 const COMMENT = /^\s*<!--/;
@@ -158,6 +176,8 @@ export function clean(page: Page, ask: Asked): Cleaned {
         const bare = node.target.to !== "web" && only?.type === "text" && isAddress(only.text, node.target);
         const children: Inline[] = bare ? [{ type: "text", text: node.target.to === "note" ? node.target.title : lastPart(only.text) }] : inline(node.children);
         if (leads(node.target)) {
+          // A link whose picture stays here still has to be seen.
+          if (children.length === 0 && node.children.length > 0) children.push({ type: "text", text: nameFor(node.target) });
           // A title is only kept on a link to the web: on others it may be a path.
           const { title, ...link } = node;
           return [{ ...link, ...(title && node.target.to === "web" ? { title } : {}), children }];
@@ -180,8 +200,10 @@ export function clean(page: Page, ask: Asked): Cleaned {
         const path = shown.from === "vault" ? shown.path : "";
         const { title, ...rest } = node;
         const words = described(title ?? "", path);
-        return [{ ...rest, picture: shown, alt: described(node.alt, path), ...(words ? { title: words } : {}) }];
+        return [{ ...rest, picture: shown, alt: unseen(node.alt, path), ...(words ? { title: words } : {}) }];
       }
+      case "math":
+        return [{ ...node, tex: formula(node.tex) }];
       case "raw":
         markup(node.text);
         return [];
@@ -190,8 +212,14 @@ export function clean(page: Page, ask: Asked): Cleaned {
     }
   }
 
+  function formula(tex: string): string {
+    const bare = withoutComments(tex);
+    if (bare !== tex) dropped.add("Hidden comments");
+    return bare;
+  }
+
   function altOf(target: Target, label: string, path: string): string {
-    const own = target.to === "file" && label === target.title ? "" : described(label, path);
+    const own = target.to === "file" && label === target.title ? "" : unseen(label, path);
     return own || (target.to === "file" && target.kind === "diagram" ? "Diagram" : "");
   }
 
@@ -243,8 +271,15 @@ export function clean(page: Page, ask: Asked): Cleaned {
         const shown = picture(node.picture);
         if (!shown) return [];
         const path = shown.from === "vault" ? shown.path : "";
-        return [{ ...node, picture: shown, alt: described(node.alt, path), caption: described(node.caption, path) }];
+        return [{ ...node, picture: shown, alt: unseen(node.alt, path), caption: described(node.caption, path) }];
       }
+      case "math":
+        return [{ ...node, tex: formula(node.tex) }];
+      case "code":
+        // A widget that can be read is words by now. Of any other only the lines behind it are left, which the page never showed.
+        if (node.lang.toLowerCase() !== "widget") return [node];
+        dropped.add("A widget that cannot be read");
+        return [];
       case "raw":
         markup(node.text);
         return [];
@@ -252,6 +287,12 @@ export function clean(page: Page, ask: Asked): Cleaned {
         return [node];
     }
   }
+}
+
+/** What a link reads that has no words of its own. */
+function nameFor(target: Target): string {
+  if (target.to === "web") return siteOf(target.href) || target.href.replace(/^[a-z]+:/i, "");
+  return "title" in target ? target.title : target.to === "heading" ? target.heading : "";
 }
 
 /** Whether a link's words are only its address. */

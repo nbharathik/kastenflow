@@ -6,7 +6,9 @@
 // person to review.
 
 import { useWorkspace } from "../workspace/store";
+import { loadHidden, useHiddenStore } from "../hidden-from-ai/store";
 import { openChat } from "./frame";
+import { notSent } from "./hidden-chips";
 import { prefillMessage } from "./message-drafts";
 import { fieldsFor } from "./saved-actions/dialogs";
 import { useChat } from "./store";
@@ -32,12 +34,22 @@ export async function runInChat(slug: string, chips: Chip[], passage = ""): Prom
     useWorkspace.getState().toast(`There is no AI action called “${slug}”`);
     return false;
   }
+  if (passage.trim()) {
+    // The words of the message hold the passage, so it cannot be left out of it.
+    await loadHidden();
+    if (chips.some((chip) => notSent(chip, useHiddenStore.getState().paths))) {
+      useWorkspace.getState().toast("This page is hidden from AI, so nothing was sent");
+      return false;
+    }
+  }
   const asked = await fieldsFor(action);
   if (asked === null) return false;
   const words = passage.trim() ? `${asked}\n\nThe passage I mean:\n\n${quoted(passage.trim())}` : asked;
   const id = chat.start({ context: chips, open: true, follow: false });
   openChat();
   if (useChat.getState().providers === null) await useChat.getState().loadProviders();
-  if (!(await useChat.getState().send(id, words))) prefillMessage(id, words);
+  // The words quote the passage: they say where it is from, so nothing of a page hidden from AI goes. One nobody can place is said to be so.
+  const from = passage.trim() ? (chips.length > 0 ? chips.flatMap((chip) => chip.ref.slice(0, 1)) : [""]) : [];
+  if (!(await useChat.getState().send(id, words, [], from))) prefillMessage(id, words);
   return true;
 }

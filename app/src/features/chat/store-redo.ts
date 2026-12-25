@@ -39,7 +39,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
     const before = get().threads[id]!;
     update(id, (t) => forkAt(t, place));
     // What went with the question goes with it again.
-    const went = await get().send(id, text, asked.attachments);
+    const went = await get().send(id, text, asked.attachments, asked.from);
     // Not sent after all: the conversation is as it was.
     if (!went) update(id, (t) => (t.messages.length === place ? before : t));
     return went;
@@ -75,7 +75,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
       if (failed.parts.length === 0 || empty) update(id, (t) => ({ ...t, messages: t.messages.slice(0, -2) }));
       // The provider's own model failed: what is set there by now is asked, not the name that did not work.
       if (failed.byDefault) update(id, (t) => (t.provider === failed.provider && t.model === failed.model ? { ...t, model: null } : t));
-      const went = await get().send(id, asked.text, asked.attachments);
+      const went = await get().send(id, asked.text, asked.attachments, asked.from);
       // Not sent after all: the failed answer is there to be asked again.
       if (!went) update(id, () => before);
       return went;

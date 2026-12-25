@@ -108,7 +108,7 @@ function watch(): () => void {
       look();
       if (!open("link")) return;
       const was = new Set(before.notes);
-      const changed = state.notes.filter((n) => !was.has(n) && n.kind !== "template" && !had.has(n.path) && n.path !== TOUR);
+      const changed = state.notes.filter((n) => !was.has(n) && n.kind !== "template" && !had.has(n.path));
       // One or two are what somebody wrote; more came from outside.
       if (changed.length > 2) return;
       for (const note of changed) {
