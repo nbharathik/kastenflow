@@ -4,6 +4,7 @@
 import { useState, type RefObject } from "react";
 
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { showInFolder } from "../workspace/page/page-file";
 import { Popup } from "../pages/page/Popup";
 import { useVaultStatus } from "../workspace/status";
@@ -97,7 +98,7 @@ export function StatusPopover({ anchor, side = "right", onClose }: { anchor?: Re
         )}
         {canSync && (
           <Button size="sm" tone={action && action.id !== "sync" ? "secondary" : "primary"} disabled={busy !== null || running} onClick={() => void guard("sync", runSync)}>
-            {running ? "Syncing…" : action?.id === "sync" ? action.label : "Sync now"}
+            <Words room="Syncing…">{running ? "Syncing…" : action?.id === "sync" ? action.label : "Sync now"}</Words>
           </Button>
         )}
         {githubPage(view.remote) && (

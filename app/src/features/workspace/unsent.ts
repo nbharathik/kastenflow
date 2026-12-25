@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { usePlaceState } from "./place-state";
 import { useWorkspace } from "./store";
 
 const unsent = new Map<string, string>();
@@ -35,4 +36,19 @@ export function useUnsent(key: string): [string, (words: string | ((now: string)
     keep(key, now.text);
   }, [key]);
   return [text, write];
+}
+
+/** Where a field for new things is open (null: nowhere), kept for Back while its `words` are half written. `back` says it is
+ * open because of them, not because it was just asked for: then it does not take the focus. */
+export function useUnsentAt<T>(name: string, words: string): [at: T | null, open: (at: T | null) => void, back: boolean] {
+  const [kept, setKept] = usePlaceState<T | null>(name, null);
+  const [came, setCame] = useState<"open" | "shut" | null>(kept === null ? null : words ? "open" : "shut");
+  const open = useCallback(
+    (at: T | null) => {
+      setCame(null);
+      setKept(() => at);
+    },
+    [setKept],
+  );
+  return [came === "shut" ? null : kept, open, came === "open"];
 }

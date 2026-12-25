@@ -7,7 +7,7 @@ import { RowWindow } from "../../ui/RowWindow";
 import type { ListKeys } from "../../ui/useListKeys";
 import { DeckCard, type DeckItemProps, DeckRow } from "./DeckCard";
 import type { DeckView } from "./home-prefs";
-import { CARD_GAP, linesOf, type Shelf } from "./shelf";
+import { CARD_GAP, type Shelf } from "./shelf";
 
 /** A row's height in the list view (home.css). */
 const ROW = 40;
@@ -53,8 +53,7 @@ export function DeckGrid({ decks, keys, view, shelf, projects, open, naming, ...
 /** The cards in lines of one height, of which those in view are drawn. */
 function CardLines({ ids, keys, shelf, item }: { ids: readonly string[]; keys: ListKeys; shelf: Shelf; item(id: string): ReactNode }) {
   const { columns, line, picture } = shelf;
-  const lines = useMemo(() => linesOf(ids, columns), [ids, columns]);
-  const { list, range, before, after, reveal } = useWindow<HTMLDivElement>(lines.length, line, true, { top: CARD_GAP, bottom: CARD_GAP });
+  const { list, range, before, after, reveal } = useWindow<HTMLDivElement>(Math.ceil(ids.length / columns), line, true, { top: CARD_GAP, bottom: CARD_GAP });
   const latest = useRef({ ids, columns, reveal });
   useLayoutEffect(() => {
     latest.current = { ids, columns, reveal };
@@ -75,11 +74,10 @@ function CardLines({ ids, keys, shelf, item }: { ids: readonly string[]; keys: L
   }, [keys, range.start, range.end]);
   return (
     <div ref={list} role="presentation" style={{ paddingTop: before, paddingBottom: after, "--sh-picture": `${picture}px` } as React.CSSProperties}>
-      {lines.slice(range.start, range.end).map((cards) => (
-        <div key={cards[0]} role="presentation" className="sh-cards" style={{ height: line, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-          {cards.map(item)}
-        </div>
-      ))}
+      {/* One grid for all of them: a card that moves to another line stays the same card, and keeps its picture. */}
+      <div role="presentation" className="sh-cards" style={{ gridAutoRows: line, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        {ids.slice(range.start * columns, range.end * columns).map(item)}
+      </div>
     </div>
   );
 }
