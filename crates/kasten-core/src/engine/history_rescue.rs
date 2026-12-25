@@ -33,7 +33,7 @@ pub(super) fn opened(found: Found) -> (Option<History>, HistoryNews) {
     match found {
         Found::None => (None, HistoryNews::default()),
         Found::Open(history, mended) => (
-            Some(history),
+            Some(*history),
             HistoryNews {
                 trouble: None,
                 mended,
