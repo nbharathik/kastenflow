@@ -1,0 +1,35 @@
+/* The card with the letters that follow G. */
+.kasten-go {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  z-index: var(--z-popover);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 12px 16px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  translate: -50% 0;
+  animation: kasten-fade var(--motion-base) var(--ease-standard);
+}
+.kasten-go > p {
+  margin-bottom: 8px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-go > dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 6px 20px;
+  width: min(464px, calc(100vw - 58px));
+}
+.kasten-go > dl > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}

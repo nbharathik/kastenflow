@@ -132,7 +132,7 @@ describe("the collections place", () => {
     vi.spyOn(vault, "search").mockResolvedValue([]);
     useWorkspace.setState({ client: vault, notes: await vault.list(), toast, go, openPath });
     render(<CollectionsView />);
-    expect(await screen.findByRole("heading", { name: "Keep a search" })).toBeTruthy();
+    expect(await screen.findByText("A collection keeps a search, and follows your notes.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New collection" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByRole("heading", { name: "Save as collection" })).toBeTruthy();

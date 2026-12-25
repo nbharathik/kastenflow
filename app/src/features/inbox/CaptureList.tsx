@@ -14,6 +14,7 @@ import { BoardAction, TagAction, TOOL } from "./CardActions";
 import { isFromPhone } from "./from-phone";
 import { PickedBar } from "./PickedBar";
 import { deferredUntil } from "./queue";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 
@@ -88,14 +89,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   };
 
   if (cards.length === 0) {
-    return (
-      <div className="mt-8 rounded-xl border border-line bg-canvas px-4 py-12 text-center shadow-card">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-          <Icon name="sparkle" className="size-6" />
-        </span>
-        <p className="mt-2 text-14 text-muted">Nothing waiting. Enjoy the quiet.</p>
-      </div>
-    );
+    return <EmptyState icon="inbox" title="Nothing waiting. Enjoy the quiet." />;
   }
   const shown = cards.slice(0, limit);
   return (
