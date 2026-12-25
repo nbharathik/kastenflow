@@ -23,19 +23,16 @@ import { toneOf } from "../kanban/values";
 import { Bar } from "./Bar";
 import { Header, Lines } from "./Header";
 import { daysOf, laneDef, lanesOf, newDatesTarget, readItems, targetOf, withPending, type Item, type Keys } from "./items";
-import { actionOf, neighbour, type Rows } from "./keys";
-import { DAY_WIDTH, SCALES, SCALE_LABELS, boxOf, carry, packRows, scaleOf, viewSpan, widthOf, xOf, type Grip, type Scale } from "./layout";
+import { actionOf, neighbour } from "./keys";
+import { DAY_WIDTH, SCALES, SCALE_LABELS, carry, scaleOf, viewSpan, widthOf, xOf, type Grip, type Scale } from "./layout";
 import { NoDates } from "./NoDates";
+import { barsIn, drawnWhole, LANE_PAD, placeLanes, ROW_H, rowsOf } from "./place";
+import { useArea } from "./use-area";
 import { useBarDrag } from "./use-bar-drag";
 import type { ViewProps } from "../types";
 
-/** Width of the lane labels, row height and room above and below a lane's rows. */
+/** Width of the lane labels. */
 export const LABEL_W = 168;
-const ROW_H = 30;
-const LANE_PAD = 6;
-
-/** The room a marker's title takes beside it, estimated from its length. */
-const labelRoom = (title: string) => Math.min(180, title.length * 7) + 18;
 
 interface TimelineProps extends Pick<ViewProps, "tag" | "schema" | "notes" | "onChange" | "label"> {
   view: TagView;
@@ -50,6 +47,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
   const hint = useId();
   const [active, setActive] = useState<string | null>(null);
   const follow = useRef<string | null>(null);
+  const goTo = useRef<string | null>(null);
   const touched = useRef(false);
 
   const { dated, undated } = useMemo(() => readItems(notes, keys), [notes, keys]);
@@ -60,42 +58,15 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
   const paint = colorDef(view, schema) ?? (def?.type === "relation" ? null : def);
 
   // The days the grid covers change only when the first or last date does.
-  const first = shown.reduce((a, i) => (i.dates!.start < a ? i.dates!.start : i.dates!.end !== null && i.dates!.end < a ? i.dates!.end : a), today);
-  const last = shown.reduce((a, i) => (i.dates!.start > a ? i.dates!.start : i.dates!.end !== null && i.dates!.end > a ? i.dates!.end : a), today);
+  const [first, last] = useMemo(() => reach(shown, today), [shown, today]);
   const span = useMemo(() => viewSpan([first, last], today, scale), [first, last, today, scale]);
   const width = widthOf(span, scale);
 
   // Each lane's bars in rows, and all the rows in order for the arrow keys.
-  const placed = useMemo(
-    () =>
-      lanes.map((lane) => {
-        const boxes = lane.items.map((item) => {
-          const dates = item.dates!;
-          const box = boxOf(dates.start, dates.end, span.from, scale);
-          const point = dates.end === null || dates.end < dates.start;
-          return { item, left: box.left, right: box.left + (point ? DAY_WIDTH[scale] + labelRoom(item.title) : box.width) };
-        });
-        const { rows, count } = packRows(boxes.map((b) => ({ id: b.item.id, left: b.left, right: b.right })));
-        return { lane, count, bars: boxes.map((b) => ({ item: b.item, row: rows.get(b.item.id)! })) };
-      }),
-    [lanes, span.from, scale],
-  );
-  const rows: Rows = useMemo(
-    () =>
-      placed.flatMap((p) =>
-        Array.from({ length: p.count }, (_, r) =>
-          p.bars
-            .filter((b) => b.row === r)
-            .map((b) => {
-              const box = boxOf(b.item.dates!.start, b.item.dates!.end, span.from, scale);
-              return { id: b.item.id, centre: box.left + box.width / 2 };
-            })
-            .sort((a, b) => a.centre - b.centre),
-        ),
-      ),
-    [placed, span.from, scale],
-  );
-  const activeId = active && shown.some((i) => i.id === active) ? active : (rows.find((r) => r.length > 0)?.[0]?.id ?? null);
+  const placed = useMemo(() => placeLanes(lanes, span.from, scale), [lanes, span.from, scale]);
+  const rows = useMemo(() => rowsOf(placed), [placed]);
+  const ids = useMemo(() => new Set(shown.map((i) => i.id)), [shown]);
+  const activeId = active && ids.has(active) ? active : (rows.find((r) => r.length > 0)?.[0]?.id ?? null);
 
   // Handlers read the latest state from here, so the bars are not redrawn for nothing.
   const latest = useRef({ shown, keys, rows, move: moves.move });
@@ -115,7 +86,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
     [def, scale, span.from, today],
   );
   // Today, or the notes nearest to it while its month has none.
-  const opens = openingDay(shown.map((i) => ({ start: i.dates!.start, end: i.dates!.end ?? i.dates!.start })), today);
+  const opens = useMemo(() => openingDay(shown.map((i) => ({ start: i.dates!.start, end: i.dates!.end ?? i.dates!.start })), today), [shown, today]);
   // Opening, and changing the scale, centre that day; a grid that grows to the left keeps what is in view.
   const origin = useRef<{ from: string; scale: Scale } | null>(null);
   useLayoutEffect(() => {
@@ -129,6 +100,17 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
       el.scrollLeft += daysBetween(span.from, was.from) * DAY_WIDTH[scale];
     }
   }, [span.from, scale, centre, opens]);
+
+  // After the place is set above: only the bars in view are drawn.
+  const area = useArea(scroller, placed);
+  const whole = useMemo(() => drawnWhole(placed), [placed]);
+
+  // The bar an arrow key went to is drawn by now, wherever it stands.
+  useLayoutEffect(() => {
+    const id = goTo.current;
+    goTo.current = null;
+    if (id) barElement(scroller.current, id)?.focus();
+  });
 
   // A bar moved by key may leave the screen: it is brought back into view.
   useLayoutEffect(() => {
@@ -164,8 +146,8 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
     if (action.kind === "shift") return change(id, action.grip, action.days, true);
     const next = neighbour(latest.current.rows, id, action.step);
     if (next && next !== id) {
+      goTo.current = next;
       setActive(next);
-      barElement(scroller.current, next)?.focus();
     }
   }, []);
   const setDates = useCallback((item: Item) => {
@@ -216,16 +198,16 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
             <Lines span={span} scale={scale} today={today} left={def ? LABEL_W : 0} />
             <div className="kasten-tl-corner" />
             <Header span={span} scale={scale} />
-            {placed.map(({ lane, count, bars }) => (
-              <div key={lane.key} className="kasten-tl-lane" role="presentation">
+            {placed.map((place) => (
+              <div key={place.lane.key} className="kasten-tl-lane" role="presentation">
                 {def && (
-                  <div className="kasten-tl-label" title={lane.label}>
-                    <span>{lane.label}</span>
-                    <span className="kasten-tl-count">{lane.items.length}</span>
+                  <div className="kasten-tl-label" title={place.lane.label}>
+                    <span>{place.lane.label}</span>
+                    <span className="kasten-tl-count">{place.lane.items.length}</span>
                   </div>
                 )}
-                <div className="kasten-tl-track" role="group" aria-label={lane.label || "Notes"} style={{ height: count * ROW_H + LANE_PAD * 2 }}>
-                  {bars.map(({ item, row }) => (
+                <div className="kasten-tl-track" role="group" aria-label={place.lane.label || "Notes"} style={{ height: place.height }}>
+                  {barsIn(place, area, [activeId, drag.preview?.id], whole).map(({ item, row }) => (
                     <Bar
                       key={item.id}
                       item={item}
@@ -252,6 +234,19 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
       </div>
     </div>
   );
+}
+
+/** The first and last day any of the items holds, today among them. */
+function reach(items: readonly Item[], today: string): [string, string] {
+  let [first, last] = [today, today];
+  for (const { dates } of items) {
+    const { start, end } = dates!;
+    for (const day of end === null ? [start] : [start, end]) {
+      if (day < first) first = day;
+      if (day > last) last = day;
+    }
+  }
+  return [first, last];
 }
 
 function barElement(root: HTMLElement | null, id: string): HTMLElement | undefined {

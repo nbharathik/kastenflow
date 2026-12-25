@@ -65,7 +65,9 @@ export function itemOf(note: NoteMeta, keys: Keys): Item {
   return { id: note.path, note, title: titleOf(note), dates, reversed: dates?.end != null && dates.end < dates.start, locked: keys.startLocked || (dates?.end != null && keys.endLocked) };
 }
 
-const byDate = (a: Item, b: Item) => (a.dates?.start ?? "").localeCompare(b.dates?.start ?? "") || (a.dates?.end ?? "").localeCompare(b.dates?.end ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+/** Days are plain text in one form, so they need no word order of a language. */
+const byDay = (a = "", b = "") => (a < b ? -1 : a > b ? 1 : 0);
+const byDate = (a: Item, b: Item) => byDay(a.dates?.start, b.dates?.start) || byDay(a.dates?.end ?? "", b.dates?.end ?? "") || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 
 /** The notes split into those with a start date, by start, and those without, in the order given. */
 export function readItems(notes: readonly NoteMeta[], keys: Keys): { dated: Item[]; undated: Item[] } {
