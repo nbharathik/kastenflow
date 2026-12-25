@@ -113,7 +113,7 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
     const back = place.current;
     if (root) openedFrom(root, back);
     if (root && !root.contains(document.activeElement)) {
-      const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), [tabindex='0']") : null;
+      const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled], [aria-disabled='true']), [tabindex='0']") : null;
       (first ?? root).focus({ preventScroll: true });
     }
     return () => {
