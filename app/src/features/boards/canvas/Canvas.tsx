@@ -8,6 +8,7 @@
 import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, useStoreApi, type Viewport } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
+import { useShell } from "../../../lib/store";
 import { Kbd } from "../../../ui/Kbd";
 import { useBoardPrefs } from "../board-prefs";
 import { useMapSync } from "../map-live";
@@ -18,6 +19,7 @@ import { EdgeMarkers } from "./edges/markers";
 import { editable, useBoardKeys } from "./hooks/useBoardKeys";
 import { useBoardMarks } from "./hooks/useBoardMarks";
 import { useBoardSync } from "./hooks/useBoardSync";
+import { useClipboard } from "./hooks/useClipboard";
 import { useFocusPeek } from "./hooks/useFocusPeek";
 import { useKeepInView } from "./hooks/useKeepInView";
 import { useLinkedNode } from "./hooks/useLinkedNode";
@@ -31,7 +33,6 @@ import { NODE_TYPES } from "./nodes/node-types";
 import { setFocus } from "./state/focus";
 import { addSticky, newCard } from "./state/making";
 import { present } from "./state/present";
-import { BoardHelp } from "./toolbar/BoardHelp";
 import { FindOnBoard } from "./toolbar/FindOnBoard";
 import { Breadcrumb } from "./toolbar/Breadcrumb";
 import { CanvasActions } from "./toolbar/CanvasActions";
@@ -83,7 +84,6 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
     };
   }, [board.path, drawing]);
   const handlers = useFlowHandlers(board);
-  const [help, setHelp] = useState(false);
   const [finding, setFinding] = useState(false);
   const drop = useNoteDrop(board);
   const tool = useBoardState((s) => s.tool);
@@ -91,6 +91,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const presentation = usePresentation(board, wrapper, ownView);
   const presenting = presentation.on;
   const selecting = tool === "select" && !presenting;
+  useClipboard(board, wrapper, presenting);
   const connecting = tool === "connect" && !presenting;
   const rightClick = useRightClick(board, { presenting, onPaneContextMenu: handlers.onPaneContextMenu });
   useBoardSync(board);
@@ -112,7 +113,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   // The board takes the keys when it opens, unless something else has them
   // (or it is a page's, which keeps them until the board is clicked).
   useEffect(() => {
-    if (!embedded && document.activeElement === document.body) wrapper.current?.focus({ preventScroll: true });
+    if (!embedded && (document.activeElement ?? document.body).contains(wrapper.current)) wrapper.current?.focus({ preventScroll: true });
   }, [embedded]);
 
   // The embed's header asks the board to present its sections, or to undo and redo.
@@ -160,15 +161,12 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   };
 
   const toggleMinimap = () => useBoardPrefs.getState().set({ minimap: !minimap });
-  const closeHelp = () => {
-    setHelp(false);
-    wrapper.current?.focus({ preventScroll: true });
-  };
+  const showKeys = () => useShell.getState().setShortcuts(true, "board");
   const closeFind = () => {
     setFinding(false);
     wrapper.current?.focus({ preventScroll: true });
   };
-  const onKeyDown = useBoardKeys(board, { centre, toggleMinimap, toggleHelp: () => setHelp((h) => !h), helpOpen: () => help, closeHelp, find: () => setFinding(true) });
+  const onKeyDown = useBoardKeys(board, { centre, toggleMinimap, help: showKeys, find: () => setFinding(true) });
 
   return (
     <div
@@ -264,7 +262,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         <>
           <ToolBar centre={centre} />
           <ViewControl minimap={minimap} onMinimap={toggleMinimap} />
-          <CanvasActions embedded={embedded} onFind={() => setFinding(true)} onHelp={() => setHelp((h) => !h)} onFocus={() => setFocus(board, true)} />
+          <CanvasActions embedded={embedded} onFind={() => setFinding(true)} onHelp={showKeys} onFocus={() => setFocus(board, true)} />
           {focus && (
             <button type="button" className="kasten-focus-hint" onClick={() => setFocus(board, false)} aria-label="Leave focus mode" title="Leave focus mode">
               Focus mode <Kbd keys="\" />
@@ -272,8 +270,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
           )}
         </>
       )}
-      <ContextMenu onMinimap={toggleMinimap} minimap={minimap} onHelp={() => setHelp(true)} onFind={() => setFinding(true)} />
-      {help && !presenting && <BoardHelp onClose={closeHelp} />}
+      <ContextMenu onMinimap={toggleMinimap} minimap={minimap} onHelp={showKeys} onFind={() => setFinding(true)} />
       {finding && !presenting && <FindOnBoard onClose={closeFind} />}
     </div>
   );

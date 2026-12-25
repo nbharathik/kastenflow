@@ -4,6 +4,8 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
 
+import { hasMathMacros, mathMacros, onMathCommands } from "@kasten-slides/animation/maths";
+
 import { provideMath } from "./math-slot.ts";
 
 export { MATH_POINTS, hasFormula, mathSize } from "./math-size.ts";
@@ -35,11 +37,18 @@ export function renderMath(latex: string, inline: boolean, output: MathOutput = 
   const key = `${output === "html" ? "h" : "m"}${inline ? "i" : "d"}${latex}`;
   const known = kept.get(key);
   if (known) return known;
-  let made: Rendered;
-  try {
-    made = { ok: true, html: katex.renderToString(latex, { ...LIMITS, displayMode: !inline, output, throwOnError: true }) };
-  } catch (thrown) {
-    made = { ok: false, message: messageOf(thrown) };
+  const draw = (macros: Record<string, string>): Rendered => {
+    try {
+      return { ok: true, html: katex.renderToString(latex, { ...LIMITS, displayMode: !inline, output, throwOnError: true, macros }) };
+    } catch (thrown) {
+      return { ok: false, message: messageOf(thrown) };
+    }
+  };
+  let made = draw(mathMacros());
+  // A formula that defines for itself what the person's commands define too is drawn without them.
+  if (!made.ok && hasMathMacros()) {
+    const alone = draw({});
+    if (alone.ok) made = alone;
   }
   if (kept.size >= KEPT) {
     const oldest = kept.keys().next();
@@ -51,3 +60,8 @@ export function renderMath(latex: string, inline: boolean, output: MathOutput = 
 
 // Slides draw formulas through this, once the code is here (see `math-slot.ts`).
 provideMath({ renderMath });
+// Other commands draw other formulas: what was kept goes, and every slide on screen asks again.
+onMathCommands(() => {
+  kept.clear();
+  provideMath({ renderMath });
+});

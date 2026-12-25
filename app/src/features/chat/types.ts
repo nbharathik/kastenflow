@@ -5,6 +5,7 @@
 
 import type { AttachmentRef } from "./agent-types";
 import type { Approval } from "./agents/types";
+import type { LiveBlocks } from "./panel-prefs";
 
 /** The kinds of provider an API key goes with. */
 export type ProviderKind = "anthropic" | "openai";
@@ -67,8 +68,9 @@ export interface WriteRequest {
   provider: string;
   /** Empty means the provider's own model. */
   model: string;
-  action: WriteAction;
-  /** What the person asked, for "ask". */
+  /** "block" answers with one ```widget fence, or with a line `needs code: why`; its `selection` is a block to change, if any. */
+  action: WriteAction | "block";
+  /** What the person asked, for "ask" and "block". */
   instruction: string;
   title: string;
   /** The selected Markdown; for "summarize", the whole page. */
@@ -213,6 +215,8 @@ export interface ChatRequest {
   writes?: WriteMode;
   /** Files kept with `chat_attach` that go with this message. */
   attachments?: AttachmentRef[];
+  /** Whether the answer may hold live blocks; left out, when they help. */
+  blocks?: LiveBlocks;
 }
 
 /** `preview` holds the chat's writes as staged changes for the person to review

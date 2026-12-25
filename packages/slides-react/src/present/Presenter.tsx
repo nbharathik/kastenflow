@@ -8,6 +8,8 @@ import { type JSX, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 
 import type { ImageUrl } from "../render/index.ts";
 import { LaterPart } from "../render/Boundary.tsx";
+import type { AnimationLink } from "./animation/channel.ts";
+import { playsAgain } from "./animation/SlideAnimations.tsx";
 import type { LaserAt } from "./ink/model.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { KeptTalk } from "./kept-talk.ts";
@@ -24,6 +26,7 @@ import { HeadNote, PresenterHead } from "./PresenterHead.tsx";
 import { NextPanel } from "./PresenterPanels.tsx";
 import { target, usePresenterKeys } from "./presenter-keys.ts";
 import { PvIcon } from "./PvIcon.tsx";
+import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { ShowLook } from "./show-look.ts";
 import { SlideNow } from "./SlideNow.tsx";
 import { SpokenNotes } from "./SpokenNotes.tsx";
@@ -89,6 +92,9 @@ export interface PresenterProps {
   asked?: number;
   /** Where rehearsals are kept. With it the view can time a run-through; without it there are no rehearsal controls. */
   rehearsal?: RehearsalSetup;
+  /** How the recording of the person's voice stands, and how to ask for something of it; without them there is no switch for it. */
+  voice?: VoiceNow | null;
+  onVoice?: (ask: VoiceAsk) => void;
   /** Where the timer is kept, for a view that is made again in the middle of the talk. */
   kept?: KeptTalk;
   /** Something the presenter should know about the deck, said once and put away with a click. */
@@ -98,6 +104,8 @@ export interface PresenterProps {
   ink?: InkStore;
   /** The videos' link to the audience's window: with it the slide's embeds and videos are live here (muted) and play together with that window's. */
   media?: MediaChannel;
+  /** The animations' link to the audience's window: with it they live here too, and do what they do there. */
+  animations?: AnimationLink;
 }
 
 export { elapsedText } from "./PresenterClock.tsx";
@@ -109,7 +117,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
 }
 
 export function Presenter(props: PresenterProps): JSX.Element {
-  const { deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, kept, note, onNoteRead, ink, media } = props;
+  const { deck, imageUrl, position, paused, white = false, silent = false, last = false, over = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, magnified = null, onMagnify, onQuestion, asked = 0, rehearsal, voice, onVoice, kept, note, onNoteRead, ink, media, animations } = props;
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -159,6 +167,12 @@ export function Presenter(props: PresenterProps): JSX.Element {
 
   const running = rehearsing?.phase === "running" || rehearsing?.phase === "paused";
   const finish = rehearsing?.finish;
+  // The recording waits while the run does, and ends with it.
+  const phase = rehearsing?.phase;
+  const voiced = voice?.on === true;
+  useEffect(() => {
+    if (voiced) onVoice?.(phase === "paused" ? "pause" : phase === "running" ? "resume" : "off");
+  }, [phase, voiced, onVoice]);
   useEffect(() => {
     if (over) finish?.();
   }, [over, finish]);
@@ -199,6 +213,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
   }, []);
+  const again = useMemo(() => animations !== undefined && playsAgain(deck.slides), [animations, deck]);
   // Past the last step the audience sees the calm end of the talk; a move back from there shows the last slide again.
   const atEnd = samePosition(move(plan, position, "right"), position);
   const hasEnd = onLook !== undefined && deck.present.loop !== true;
@@ -232,6 +247,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
     onQuestion: onQuestion && toggle("question"),
     open: open !== null || Boolean(rehearsing?.finished),
     ...(onLook ? { onWhite: (on: boolean) => onLook({ white: on }), onFullscreen: () => onLook({ fullscreen: true }) } : {}),
+    ...(again ? { onAgain: () => slideId !== null && animations?.again(slideId) } : {}),
   });
 
   // While the audience looks at a black or a white screen, Back and Next bring the slide back first, as their keys do. A slide that is
@@ -251,7 +267,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
   const showSide = show.next || show.notes;
   const together = show.now && showSide;
   const nowPanel = show.now ? (
-    <SlideNow key="now" deck={deck} plan={plan} spot={spot} imageUrl={imageUrl} ink={ink} media={media} mirror={mirror} inHand={inHand} zoomed={zoomed} onZoom={onZoom} magnified={magnified} onMagnify={onMagnify} onPlace={(at) => (place.current = at)} />
+    <SlideNow key="now" deck={deck} plan={plan} spot={spot} imageUrl={imageUrl} ink={ink} media={media} animations={animations} mirror={mirror} inHand={inHand} zoomed={zoomed} onZoom={onZoom} magnified={magnified} onMagnify={onMagnify} onPlace={(at) => (place.current = at)} />
   ) : null;
   const nextPanel = show.next ? <NextPanel key="next" deck={deck} plan={plan} imageUrl={imageUrl} position={position} next={next} then={layout.then} onNext={toNext} /> : null;
   const notesPanel = show.notes ? (
@@ -318,7 +334,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
         rehearsal={
           rehearsing && running ? (
             <LaterPart on={[slideId]}>
-              <RehearsalBar rehearsing={rehearsing} />
+              <RehearsalBar rehearsing={rehearsing} voice={voice} onVoice={onVoice} />
             </LaterPart>
           ) : null
         }
@@ -379,7 +395,7 @@ export function Presenter(props: PresenterProps): JSX.Element {
           {open === "slides" ? (
             <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={pick} onClose={close} />
           ) : open === "keys" ? (
-            <KeyList ink={ink !== undefined} show={onLook !== undefined} onClose={close} />
+            <KeyList ink={ink !== undefined} show={onLook !== undefined} again={again} onClose={close} />
           ) : (
             <QuestionLine onKeep={(text) => onQuestion?.(text, slideId)} onClose={close} />
           )}

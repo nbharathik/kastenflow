@@ -15,18 +15,21 @@ use crate::import::link_path;
 
 /// Where the files that a text may name are now.
 #[derive(Default)]
-pub(super) struct Places {
+pub(crate) struct Places {
     /// A folder's path before and now, each ending in `/`.
     folder: Option<(String, String)>,
     /// A file's path before and now.
     files: HashMap<String, String>,
+    /// A file's bare name before and now, where `[[name]]` says which file is
+    /// meant.
+    names: HashMap<String, String>,
 }
 
 /// A stretch of a text and what to write there.
 type Edit = (Range<usize>, String);
 
 impl Places {
-    pub(super) fn new<'a>(
+    pub(crate) fn new<'a>(
         project: Option<(&str, &str)>,
         files: impl Iterator<Item = &'a (String, String)>,
     ) -> Places {
@@ -35,6 +38,7 @@ impl Places {
         let mut out = Places {
             folder,
             files: HashMap::new(),
+            names: HashMap::new(),
         };
         for (old, new) in files {
             out.files.insert(old.clone(), new.clone());
@@ -46,7 +50,22 @@ impl Places {
         out
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    /// The same, with `[[name]]` following too, where a bare file name can only
+    /// mean one file: each name, and what to write for it. Of two files with
+    /// one name the first counts.
+    pub(crate) fn with_names<'a>(
+        mut self,
+        names: impl Iterator<Item = (&'a str, &'a str)>,
+    ) -> Places {
+        for (old, new) in names {
+            self.names
+                .entry(old.to_owned())
+                .or_insert_with(|| new.to_owned());
+        }
+        self
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
         self.folder.is_none() && self.files.is_empty()
     }
 
@@ -98,7 +117,7 @@ impl Places {
     }
 
     /// The new text of the page `text`; None when it names nothing that moved.
-    pub(super) fn in_page(&self, text: &str) -> Option<String> {
+    pub(crate) fn in_page(&self, text: &str) -> Option<String> {
         let parts = split(text);
         let mut edits = Vec::new();
         for (start, line) in lines(parts.prefix, 0) {
@@ -170,7 +189,8 @@ impl Places {
             let end = text.find(['|', '#']).unwrap_or(len);
             let target = text[..end].trim_end_matches('\\').trim();
             let at = offset(line, target);
-            if let Some((at, new)) = self.at(line, at..at + target.len()) {
+            let named = || Some((at..at + target.len(), self.names.get(target)?.clone()));
+            if let Some((at, new)) = self.at(line, at..at + target.len()).or_else(named) {
                 edits.push((at.start + start..at.end + start, new));
             }
         }
@@ -211,7 +231,7 @@ impl Places {
 
     /// The new text of the JSON file `text` (a board, a deck, comments); None
     /// when it names nothing that moved. Every other byte stays.
-    pub(super) fn in_json(&self, text: &str) -> Option<String> {
+    pub(crate) fn in_json(&self, text: &str) -> Option<String> {
         let mut edits = Vec::new();
         let mut key = String::new();
         for at in strings(text) {
@@ -372,6 +392,23 @@ mod tests {
         assert_eq!(
             plan().in_page("[[projects/trip/pages/my plan#a]] [b](../projects/trip/pages/my%20plan.md) [[projects/trip/pages/my plan b]]\n"),
             Some("[[projects/trip-2/pages/my plan#a]] [b](../projects/trip-2/pages/my%20plan.md) [[projects/trip/pages/my plan b]]\n".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_bare_name_follows_only_where_it_says_which_file_is_meant() {
+        let files = [("assets/fig.png".to_owned(), "assets/fig-2.png".to_owned())];
+        let page = "![[fig.png|300]] [[fig.png#x]] [[fig.png.old]] `![[fig.png]]` fig.png ![a](../../assets/fig.png) assets/fig.png [b](https://x.org/assets/fig.png)\n";
+        assert_eq!(
+            Places::new(None, files.iter()).in_page(page),
+            Some(page.replace("../../assets/fig.png", "../../assets/fig-2.png"))
+        );
+        assert_eq!(
+            Places::new(None, files.iter())
+                .with_names([("fig.png", "fig-2.png")].into_iter())
+                .in_page(page)
+                .unwrap(),
+            "![[fig-2.png|300]] [[fig-2.png#x]] [[fig.png.old]] `![[fig.png]]` fig.png ![a](../../assets/fig-2.png) assets/fig.png [b](https://x.org/assets/fig.png)\n"
         );
     }
 

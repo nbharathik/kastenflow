@@ -49,6 +49,8 @@ describe("the bundle calls", () => {
     await tauriBundles.planExport("trip");
     expect(invoke).toHaveBeenLastCalledWith("plan_export", { project: "trip" });
     await tauriBundles.exportProject("trip", "D:/Exports/trip");
-    expect(invoke).toHaveBeenLastCalledWith("export_project", { project: "trip", dest: "D:/Exports/trip" });
+    expect(invoke).toHaveBeenLastCalledWith("export_project", { project: "trip", dest: "D:/Exports/trip", unlinked: true });
+    await tauriBundles.exportProject("trip", "D:/Exports/trip", false);
+    expect(invoke).toHaveBeenLastCalledWith("export_project", { project: "trip", dest: "D:/Exports/trip", unlinked: false });
   });
 });

@@ -1,6 +1,7 @@
 // What a right click offers: on an element, on the empty slide, on a slide in the filmstrip, on the cells of a table, on the empty room of the
 // filmstrip and on a side panel.
 
+import { kindOf } from "../animation/animate-kinds.ts";
 import { copyHere } from "../clipboard/commands.ts";
 import { ungroupable } from "../commands/composites.ts";
 import { croppable } from "../commands/crop.ts";
@@ -45,6 +46,8 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       commandItem("edit.duplicate", ctx, { run: () => session.elements.duplicate() }),
       commandItem("edit.delete", ctx, { run: () => session.elements.remove() }),
     ],
+    // Only for what can be animated, with an assistant to ask.
+    ctx.session.host.animations?.ask && kindOf(picked) ? [commandItem("animation.animate-this", ctx)] : [],
     [
       submenu("order", "Order", orderItems(ctx), "bring-to-front"),
       // Several things align to each other; one aligns to the slide.

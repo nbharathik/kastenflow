@@ -9,7 +9,8 @@ use kasten_core::agent::{AgentOp, Session};
 use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{
-    CallToolResult, ContentBlock, ErrorData, Implementation, ListResourcesResult, ListToolsResult,
+    CallToolResult, ContentBlock, ErrorData, GetPromptRequestParams, GetPromptResponse,
+    Implementation, ListPromptsResult, ListResourcesResult, ListToolsResult,
     PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
     ServerConfig, Tool,
 };
@@ -30,6 +31,7 @@ const REST: &str = "Slide decks are built and changed with the deck tools (`crea
 run `lint_deck` after every batch of changes and fix what it reports. \
 What the user does with menus has a tool too (sub-pages, tasks, comments, saved searches, references, projects, the trash): look in the tool list. \
 For whiteboards, `read_board` with kind `help` says how to lay one out. \
+Small live things in a page (counter, clock, countdown, progress, list of tasks, calculator, chart) are a `widget`: action `help` first when not sure. \
 A Studio is a project whose page you write whole as html, css and js: call the `studio` tool with kind `help` first. \
 Before writing pages, slides or boards, call `skills` (list) and follow the active ones for that kind of work. \
 `undo_session` takes back your own session. Some writes come back as `pending_review` with a proposal id; the user decides those. Locked notes are read-only.";
@@ -230,6 +232,7 @@ impl KastenServer {
                 + Self::write_tools()
                 + Self::board_tools()
                 + Self::page_tools()
+                + Self::widget_tools()
                 + Self::structure_tools()
                 + Self::studio_tools()
                 + Self::skills_tools()
@@ -444,6 +447,23 @@ impl ServerHandler for KastenServer {
         )
     }
 
+    /// The skills in use, which clients show as commands.
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        crate::mcp_prompts::listed(&self.kasten)
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetPromptResponse, ErrorData> {
+        Ok(crate::mcp_prompts::read(&request, &self.kasten)?.into())
+    }
+
     /// An HTTP client that has finished its handshake hears of changes to the tools, as a stdio client does (`stdio` starts that
     /// watch for its one client): the task ends with this session's server.
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
@@ -474,6 +494,8 @@ impl ServerHandler for KastenServer {
                 .enable_tools()
                 .enable_tool_list_changed()
                 .enable_resources()
+                .enable_prompts()
+                .enable_prompts_list_changed()
                 .build(),
         )
         .with_server_info(

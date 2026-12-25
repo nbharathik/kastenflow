@@ -204,3 +204,33 @@ fn the_chat_reads_the_call_in_words() {
     assert_eq!(told.summary, "Saved the setup “Study kit”");
     assert_eq!(told.paths, ["templates/setups/study-kit.yaml"]);
 }
+
+#[test]
+fn whiteboards_decks_and_diagrams_are_kept_when_named_by_path() {
+    let (v, k, s) = open();
+    set_mode(&k, AgentMode::Autonomous);
+    let person = Actor::Human;
+    let project = Some("note-taking-study");
+    let diagram = k
+        .create_diagram_drawn(&person, "Flow", project, None, Instant::now())
+        .unwrap();
+    let deck = "projects/note-taking-study/decks/kit.deck";
+    std::fs::create_dir_all(v.0.join(deck).parent().unwrap()).unwrap();
+    std::fs::write(
+        v.0.join(deck),
+        r#"{"format": "kasten-deck", "formatVersion": 1, "id": "d-4b1e0x9a", "title": "Kit", "slides": []}"#,
+    )
+    .unwrap();
+    let made = call(
+        &k,
+        &s,
+        "save_project_setup",
+        json!({ "project": "note-taking-study", "name": "Kit", "pages": [DRAFT, diagram, deck] }),
+    )
+    .unwrap();
+    assert_eq!(made["result"]["pages"], 1, "{made}");
+    assert_eq!(made["result"]["things"], 2, "{made}");
+    let missing = json!({ "project": "note-taking-study", "name": "Kit 2", "pages": ["projects/note-taking-study/decks/gone.deck"] });
+    let refused = call(&k, &s, "save_project_setup", missing).unwrap_err();
+    assert!(refused.to_string().contains("decks/gone.deck"), "{refused}");
+}

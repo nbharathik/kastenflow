@@ -25,10 +25,13 @@ fn a_working_provider_answers_and_is_timed() {
     assert!(!result.reply.is_empty());
     assert!(result.message.contains("local-model"), "{}", result.message);
     let asked = server.join().unwrap();
-    // A test sends the tools a chat sends, so it fails where a chat would.
+    // A test sends the tools a chat sends: it fails where a chat would.
     let tools = asked.body["tools"].as_array().unwrap();
-    assert!((10..=128).contains(&tools.len()), "{}", tools.len());
-    assert_eq!(tools[0]["function"]["name"], "search");
+    let chat = crate::chat::offer::tools(&[]);
+    assert_eq!(tools.len(), chat.len());
+    for (sent, tool) in tools.iter().zip(&chat) {
+        assert_eq!(sent["function"]["name"], tool.name.as_str());
+    }
     assert_eq!(
         asked.body["messages"].as_array().unwrap().last().unwrap()["role"],
         "user"

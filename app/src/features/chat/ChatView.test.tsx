@@ -161,7 +161,7 @@ describe("Chat view", () => {
     expect(box.placeholder).toBe("Set up an AI to chat");
     fireEvent.click(screen.getByRole("button", { name: "Set up AI" }));
     // Settings opens as a window over the chat, at the AI providers.
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("says so when the providers cannot be read", async () => {

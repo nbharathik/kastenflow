@@ -7,6 +7,7 @@
 //! so everything an agent does is one undoable step, and nothing is deleted.
 
 mod build;
+mod build_design;
 mod build_spec;
 mod bulk;
 mod catalog;
@@ -18,6 +19,7 @@ mod edit;
 mod embeds;
 mod figures;
 mod files;
+mod glance;
 mod images;
 mod instructions;
 mod look;
@@ -32,9 +34,11 @@ mod script_run;
 mod script_starters;
 mod scripts;
 mod session;
+mod settle;
 mod specs;
 mod steps;
 mod store;
+mod talk_pages;
 mod template;
 #[cfg(test)]
 mod tests;
@@ -43,6 +47,7 @@ use std::fmt;
 
 use serde_json::Value;
 
+pub use glance::with_glance;
 pub use images::{Kind as ImageKind, base64_encode, dimensions, sniff};
 pub use instructions::{Facts, instructions, instructions_for};
 pub use memory::{MemoryStore, hash_of};
@@ -51,7 +56,7 @@ pub use scripts::{DESIGN_FILE, RESUME_FILE, is_script_name};
 pub use session::Agent;
 pub use specs::{ToolSpec, tools};
 pub use store::{
-    AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
+    AgentPage, AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
     GeneratorJob, Imported, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult,
     StoredScript, Written,
 };

@@ -5,7 +5,7 @@
 
 import type { DemoClock } from "../../../demo/clock";
 import type { LatexBackend } from "../backend";
-import type { BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, SendRequest, Sent, SourceFile, SourceSaved } from "../types";
+import type { BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved } from "../types";
 import { blankSource, DEMO_FOLDER, DEMO_SOURCE, DEMO_TITLE } from "./source";
 import { build } from "./typeset";
 
@@ -133,6 +133,15 @@ export class LatexDemo implements LatexBackend {
 
   async exportPdf(folder: string): Promise<string> {
     return `${folder}/main.pdf`;
+  }
+
+  async packCheck(folder: string): Promise<PackReport> {
+    const text = this.disk.get(`${folder}/main.tex`) ?? "";
+    return { files: [{ name: "main.tex", bytes: text.length }], leftOut: [], findings: [], comments: 0, cited: 0, works: 0 };
+  }
+
+  async packSave(folder: string): Promise<string> {
+    return `${folder.slice(folder.lastIndexOf("/") + 1)}.zip`;
   }
 
   async engines(_folder?: string): Promise<EnginesView> {

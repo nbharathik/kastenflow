@@ -8,14 +8,17 @@ import { said } from "../lib/said";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
-import { homeItem, saveSetupItem, smartProjectItems, templateItems } from "../features/projects/home-menu";
+import { hasSkillTag, toggleSkill } from "../features/skills/page";
+import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
+import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
 import { publishItem } from "../features/publish/request";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
+import { openInOwnWindow } from "../features/workspace/own-window";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
 import { foldKey, foldProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
@@ -40,6 +43,8 @@ export interface PageMenuState {
   smart: boolean;
   /** The page is a smart page (`layout: smart`). */
   smartPage?: boolean;
+  /** The page is a talk (`layout: talk`), with its slides beside it. */
+  talk?: boolean;
   hasMap: boolean;
   sourceOpen: boolean;
   /** Opens "Open links from this page in…". */
@@ -54,6 +59,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "New tab": "new-tab",
   "Split view": "split",
   "Side peek": "peek-page",
+  "Own window": "own-window",
   "Open links from this page in…": "page-opens",
   "Publish to the web…": "publish",
   "Published on the web…": "publish",
@@ -67,6 +73,8 @@ export const PALETTE_IDS: Record<string, string> = {
   // The sections layout keeps its old command id, so keys a person set for it still work.
   "Sections layout": "smart-layout",
   "Smart layout": "smart-page-layout",
+  "Write this page as a talk": "talk-page",
+  "Show as a plain page": "talk-page",
   "Turn into smart page…": "smart-turn-into",
   "Edit code": "smart-edit-code",
   "Back to a normal page": "smart-back",
@@ -82,6 +90,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Open mind map": "page-mind-map",
   "Present this page": "present-page",
   "Turn sections into a deck": "sections-deck",
+  "Make a talk from pages…": "project-talk",
   "Copy as Markdown": "copy-markdown",
   "Print or save as PDF": "print",
   "Show in folder": "reveal-page",
@@ -95,8 +104,16 @@ export const PALETTE_IDS: Record<string, string> = {
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Use as an AI skill": "page-skill",
+  "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
 };
+
+/** Has the assistant follow this page, or no longer; the skills' code loads when it is used. */
+function skillItem(note: NoteMeta): MenuItem {
+  const skill = hasSkillTag(note);
+  return { label: skill ? "Stop using as a skill" : "Use as an AI skill", icon: icon("wand"), onSelect: () => toggleSkill(note) };
+}
 
 const smartFlows = () => import("../features/smart/author/flows");
 
@@ -148,7 +165,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -159,6 +176,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
 
   const view: MenuEntry[] = [
     { label: sourceOpen ? "Hide Markdown file" : "Show Markdown file", icon: icon("code"), onSelect: shell.toggleSource },
+    ...(canBeTalk(note) && !smartPage ? [{ label: talk ? "Show as a plain page" : "Write this page as a talk", icon: icon(talk ? "page" : "present"), onSelect: () => toggleTalk(note) }] : []),
     { label: "Sections layout", checked: smart, onSelect: () => toggleSmartLayout(note) },
     ...(smartOn || smartPage ? [{ label: "Smart layout", checked: smartPage, onSelect: () => toggleSmartPage(note) }] : []),
     ...smartRows(note, smartPage, smartOn),
@@ -207,6 +225,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
+    ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
     "divider",
     { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
   ];
@@ -221,9 +240,10 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

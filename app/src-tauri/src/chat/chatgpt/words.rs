@@ -8,7 +8,7 @@ use crate::chat::errors::{FailKind, Told, codes, comes_back, told_http};
 
 /// Where the person sees and sets how much of their plan apps may use.
 pub const USAGE_PAGE: &str = "ChatGPT, Settings, Usage";
-const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again in Settings, AI providers.";
+const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again in Settings, AI.";
 
 /// What a code means, when it is one ChatGPT documents; `body` may say when a
 /// limit resets.
@@ -149,7 +149,7 @@ mod tests {
             (
                 403,
                 "",
-                "ChatGPT refused this request. Sign in with ChatGPT again in Settings, AI providers.",
+                "ChatGPT refused this request. Sign in with ChatGPT again in Settings, AI.",
                 "HTTP 403",
             ),
             (

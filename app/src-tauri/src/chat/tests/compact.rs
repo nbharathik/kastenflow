@@ -63,9 +63,10 @@ fn filling(share: usize, text: &str) -> String {
         count: None,
         window: WINDOW,
     };
-    let sent = toolbox::ToolBox::new(kasten_mcp::tools::specs(), limits, false).sent();
-    let fixed = sent.iter().map(toolbox::weight).sum::<usize>()
-        + compact::estimate(&prompt::system("2026-09-24"), &[]);
+    let tools = toolbox::ToolBox::new(&[], limits, false);
+    let prompt = prompt::words(None, "2026-09-24", prompt::Blocks::default());
+    let fixed =
+        tools.sent().iter().map(toolbox::weight).sum::<usize>() + compact::estimate(&prompt, &[]);
     let room = (WINDOW * share / 100 - fixed) * 4;
     format!("{text}{}", " ".repeat(room - text.len() - 1) + ".")
 }

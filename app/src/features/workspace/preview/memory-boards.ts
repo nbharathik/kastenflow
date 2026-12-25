@@ -2,12 +2,22 @@
 // edits (board-changes.ts), and boards in the trash. Inside the app the
 // core does this (kasten-core's board module and engine/boards.rs).
 
-import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView, NoteFile, Trashed } from "../../../lib/vault/types";
+import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView, NoteFile, Trashed } from "../../../lib/vault/types";
 import { applyChanges, connect } from "./board-changes";
-import { sourceOf, takenOff } from "./board-extras";
+import { extras, relinkBoards, sourceOf, takenOff } from "./board-extras";
+import { followBoard, followOnBoards, nameOf } from "./board-names";
 import { addFiles, addSticky, boardTitle, findNode, group, readCanvas, viewBoard, writeCanvas } from "./memory-extras";
 import { MemoryNesting } from "./memory-nesting";
+import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { slugify } from "./vault-text";
+
+const folderOf = (project: string | null) => (project ? `projects/${project}/boards` : "library");
+
+function checkedTitle(title: string): string {
+  const name = title.trim();
+  if (!name || /[[\]|\n\r]/.test(name)) throw new Error("A title needs some text and no [ ] or | characters");
+  return name;
+}
 
 export class MemoryBoards extends MemoryNesting {
   protected canvas(path: string) {
@@ -116,14 +126,70 @@ export class MemoryBoards extends MemoryNesting {
     return { made, ...(taken ? { taken } : {}), board: await this.board(board) };
   }
 
+  private freeBoard(dir: string, stem: string): string {
+    let path = `${dir}/${stem}.canvas`;
+    for (let n = 2; this.data.boards?.[path] !== undefined; n++) path = `${dir}/${stem}-${n}.canvas`;
+    return path;
+  }
+
   async createBoard(title: string, project: string | null): Promise<string> {
-    const name = title.trim();
-    if (!name || /[[\]|\n\r]/.test(name)) throw new Error("A title needs some text and no [ ] or | characters");
-    const dir = project ? `projects/${project}/boards` : "library";
-    let path = `${dir}/${slugify(name)}.canvas`;
-    for (let n = 2; this.data.boards?.[path]; n++) path = `${dir}/${slugify(name)}-${n}.canvas`;
+    const name = checkedTitle(title);
+    const path = this.freeBoard(folderOf(project), slugify(name));
     this.saveCanvas(path, { nodes: [], edges: [], "x-kasten": { title: name } });
     return path;
+  }
+
+  /** Puts the board at `target` as `title`, and what named it goes there. */
+  private async resettle(path: string, target: string, title: string): Promise<BoardMoved> {
+    const boards = this.data.boards!;
+    const canvas = this.canvas(path);
+    const was = { path, title: boardTitle(path, canvas) };
+    const follow = followBoard(was, target, (await this.boards()).filter((b) => b.path !== path));
+    if (title !== was.title || boardTitle(target, canvas) !== title) extras(canvas).title = title;
+    delete boards[path];
+    boards[target] = writeCanvas(canvas);
+    const relinked = new Set<string>();
+    for (const [note, file] of Object.entries(this.data.files)) {
+      const parts = splitFrontmatter(file.text);
+      const body = follow(parts.body);
+      if (body === null) continue;
+      this.put(note, parts.prefix + body);
+      relinked.add(note);
+    }
+    for (const changed of [...relinkBoards(boards, [[path, target]]), ...followOnBoards(boards, follow)]) relinked.add(changed);
+    this.persist();
+    return { path: target, moves: path === target ? [] : [[path, target]], relinked: [...relinked] };
+  }
+
+  async renameBoard(path: string, title: string): Promise<BoardMoved> {
+    const name = checkedTitle(title);
+    if (boardTitle(path, this.canvas(path)) === name) return { path, moves: [], relinked: [] };
+    const stem = slugify(name);
+    const now = nameOf(path).replace(/\.canvas$/, "").toLowerCase();
+    const keeps = now === stem || (now.startsWith(`${stem}-`) && /^\d{1,3}$/.test(now.slice(stem.length + 1)));
+    return this.resettle(path, keeps ? path : this.freeBoard(path.slice(0, path.lastIndexOf("/")), stem), name);
+  }
+
+  async moveBoard(path: string, project: string | null): Promise<BoardMoved> {
+    const title = boardTitle(path, this.canvas(path));
+    const dir = folderOf(project);
+    if (path.slice(0, path.lastIndexOf("/")) === dir) return { path, moves: [], relinked: [] };
+    return this.resettle(path, this.freeBoard(dir, nameOf(path).replace(/\.canvas$/, "")), title);
+  }
+
+  async duplicateBoard(path: string): Promise<string> {
+    const canvas = this.canvas(path);
+    const title = boardTitle(path, canvas);
+    const taken = new Set((await this.boards()).map((b) => b.title.toLowerCase()));
+    let name = `${title} copy`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${title} copy ${n}`;
+    const all = extras(canvas);
+    all.title = name;
+    // A copy of a page's mind map is a board of its own.
+    delete all.source;
+    const target = this.freeBoard(path.slice(0, path.lastIndexOf("/")), slugify(name));
+    this.saveCanvas(target, canvas);
+    return target;
   }
 
   async addToBoard(board: string, notes: string[]): Promise<BoardAdded> {

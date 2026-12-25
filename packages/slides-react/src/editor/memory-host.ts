@@ -1,7 +1,10 @@
 import type { ComponentType } from "react";
 
+import type { VoiceHost } from "../voice/voice.ts";
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
+import type { AnimationHost } from "./animation-host.ts";
+import { animationsOnImages } from "./animation/image-store.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { DecksHost } from "./decks-host.ts";
 import type { AiPanelProps, AiStatusSource, DeliveredFile, HostImage, ImageEdit, ImageUse, SaveOutcome, SlidesHost } from "./host.ts";
@@ -42,10 +45,14 @@ export class MemoryHost implements SlidesHost {
   ai?: EditorAiHost;
   /** The host's web preview, for a test to give: none unless it does. */
   webPreview?: WebPreviewHost;
+  /** The living animations, among the images added; a test takes them away or gives its own. */
+  animations?: AnimationHost = animationsOnImages(this, (path, bytes) => this.replaceImage(path, bytes));
   /** The scripts saved beside the deck, for a test to give: none unless it does. */
   scripts?: ScriptsHost;
   /** Where rehearsals are kept, for a test to give: the page's local storage unless it does. */
   rehearsals?: RehearsalStore;
+  /** Where voices are kept, for a test to give: none unless it does. */
+  voice?: VoiceHost;
   /** Where the deck is kept, for a test to give. */
   deckPath?: string;
   /** The name comments are written under, for a test to give. */
@@ -91,6 +98,15 @@ export class MemoryHost implements SlidesHost {
     this.stored.set(path, { image: { path, name, bytes: bytes.length, added: this.last, source: options?.source ?? "file", ...(options?.deck ? { deck: options.deck } : {}), createdBy: "person", tags: [] }, url, bytes });
     for (const watcher of [...this.watchers]) watcher();
     return path;
+  }
+
+  private replaceImage(path: string, bytes: Uint8Array): void {
+    const entry = this.stored.get(path);
+    if (!entry) return;
+    // An address of its own, so that whoever shows the picture loads it again.
+    const url = entry.url.startsWith("blob:") ? URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/svg+xml" })) : entry.url;
+    this.stored.set(path, { image: { ...entry.image, bytes: bytes.length }, url, bytes });
+    for (const watcher of [...this.watchers]) watcher();
   }
 
   async readImage(path: string): Promise<Uint8Array | undefined> {

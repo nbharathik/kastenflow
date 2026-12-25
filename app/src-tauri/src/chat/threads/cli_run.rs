@@ -13,6 +13,7 @@ use crate::chat::cli::drive::{Drive, Outcome, drive};
 use crate::chat::cli::process::{Process, Spec};
 use crate::chat::cli::{Agent, args, claude, env, mcp, prefs, resume};
 use crate::chat::event::{ChatEvent, EventKind, Events};
+use crate::chat::prompt::Blocks;
 use crate::chat::summary;
 use crate::chat::turn::Ending;
 
@@ -22,10 +23,13 @@ pub(super) struct Job {
     pub(super) events: Arc<dyn Events>,
     pub(super) chat: String,
     pub(super) turn: String,
+    /// The chat's session in the vault, which the agent writes in.
+    pub(super) session: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) text: String,
     /// The chat only looks: the agent gets no tool that writes.
     pub(super) look: bool,
+    pub(super) blocks: Blocks,
 }
 
 pub(super) fn failed(message: String) -> Outcome {
@@ -68,13 +72,15 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         events,
         chat,
         turn,
+        session: chats_own,
         cancel,
         text,
         look,
+        blocks,
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
-    let mut server = mcp::server_for(&setup.exe, &root);
+    let mut server = mcp::server_for(&setup.exe, &root, chats_own);
     if *look {
         server = mcp::looking(server);
     }
@@ -86,18 +92,26 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
             };
             let args = args::claude_args(&mcp::plain(&config), session);
             (
-                if *look {
-                    args::claude_looks(args)
-                } else {
-                    args
-                },
+                args::told_too(
+                    if *look {
+                        args::claude_looks(args)
+                    } else {
+                        args
+                    },
+                    blocks.line(),
+                ),
                 vec![claude::initialize_line(), claude::user_line(text)],
                 Vec::new(),
             )
         }
         Agent::OpenCode => (
             args::opencode_args(session),
-            vec![text.replace("\r\n", "\n")],
+            // It has no option for instructions: they go with the message.
+            vec![format!(
+                "{}\n\n(KastenFlow says: {})",
+                text.replace("\r\n", "\n"),
+                blocks.line()
+            )],
             if *look {
                 args::opencode_looks(&server)
             } else {

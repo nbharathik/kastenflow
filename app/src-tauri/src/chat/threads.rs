@@ -33,6 +33,7 @@ use super::event::Log;
 use super::limit::{ChatLimits, Gate};
 use super::model::{Message, ToolOutput, Used};
 use super::plan::PlanItem;
+use super::prompt::Blocks;
 use super::store::{Status, Store};
 use super::{CLIENT, WriteMode};
 
@@ -239,19 +240,21 @@ impl Chats {
         system: impl FnOnce() -> String,
     ) -> Result<Begun, String> {
         let mut system = Some(system);
-        self.begin_on(chat, now, "", |_| {
+        self.begin_on(chat, now, "", None, |_| {
             system.take().map(|f| f()).unwrap_or_default()
         })
     }
 
     /// `begin`, on the day `today`: a thread whose prompt names another day
     /// gets the prompt written again, so a chat kept for days is not told it is
-    /// still the day it began. An empty `today` leaves the prompt as it is.
+    /// still the day it began. So does one that says other than `blocks` of
+    /// live blocks. An empty `today` leaves the prompt as it is.
     pub fn begin_on(
         &self,
         chat: &str,
         now: Instant,
         today: &str,
+        blocks: Option<Blocks>,
         mut system_for: impl FnMut(&str) -> String,
     ) -> Result<Begun, String> {
         let mut inner = self.lock();
@@ -262,7 +265,8 @@ impl Chats {
             .threads
             .entry(chat.to_owned())
             .or_insert_with(|| new_thread(now, today, system_for(today)));
-        if !today.is_empty() && thread.day != today {
+        let other = blocks.is_some() && Blocks::told_in(&thread.system) != blocks;
+        if !today.is_empty() && (thread.day != today || other) {
             thread.system = system_for(today);
             thread.day = today.to_owned();
         }

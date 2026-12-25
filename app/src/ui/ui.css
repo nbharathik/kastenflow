@@ -330,10 +330,16 @@
     font-size: var(--text-12);
     line-height: 1.4;
     pointer-events: none;
-    animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      scale var(--motion-fast) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+      scale: var(--motion-pop-from);
+    }
   }
   .kasten-tip[data-state="closing"] {
-    animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+    opacity: 0;
   }
   .kasten-tip kbd {
     padding: 0 4px;

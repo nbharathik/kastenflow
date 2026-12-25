@@ -215,6 +215,7 @@ pub async fn chat_continue(
             provider: facts.provider,
             text: super::turn::RESUME.to_owned(),
             writes: facts.writes,
+            blocks: facts.blocks,
             ..ChatRequest::default()
         };
         let events: Arc<dyn Events> = Arc::new(Window(app));

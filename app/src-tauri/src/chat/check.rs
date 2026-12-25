@@ -98,7 +98,7 @@ async fn before_the_request(
     }
 }
 
-/// Asks `model` (named `name`) for one word, with a tool, and reports how it
+/// Asks `model` (named `name`) for one word, with a chat's tools, and reports how it
 /// went.
 pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
     let started = Instant::now();
@@ -109,8 +109,7 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
         return stopped;
     }
     let messages = [Message::User("Reply with the one word OK.".to_owned())];
-    // The very tools a chat sends: a list too long, or a schema the service
-    // does not take, fails here and not at the first question.
+    // The very list a chat sends: a server that refuses it would refuse every chat.
     model.try_tools_again();
     let caps = super::capabilities::of(model);
     let profile = Profile::of(&caps);
@@ -118,11 +117,11 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
         count: profile.most_tools,
         window: profile.window,
     };
-    let tools = ToolBox::new(kasten_mcp::tools::specs(), limits, false).sent();
+    let tools = ToolBox::new(&messages, limits, false);
     let call = Call {
-        system: "You are answering a connection test. Reply with one word.",
+        system: "You are answering a connection test. Reply with one word and call no tool.",
         messages: &messages,
-        tools: &tools,
+        tools: tools.sent(),
     };
     let bare = Call { tools: &[], ..call };
     let cancel = AtomicBool::new(false);

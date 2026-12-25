@@ -25,7 +25,7 @@ export type { PreviewStorage, Stored, Version } from "./stored";
 
 export { metaFor };
 
-const HEADER_KEYS = ["title", "icon", "cover"];
+const HEADER_KEYS = ["title", "icon", "cover", "slides-theme"];
 /** Texts kept by hash, as merge bases (the core keeps 64). */
 const MAX_BASES = 64;
 const OWN_KEYS = ["id", "title", "type", "created", "updated", "parent", "icon", "cover"];
@@ -67,6 +67,11 @@ export class MemoryNotes {
       decks: Object.fromEntries(pick((p) => p.endsWith(".deck"))),
       tags: Object.fromEntries(pick((p) => p.startsWith("tags/") && p.endsWith(".yaml"))),
     };
+  }
+
+  /** Takes in what another window of the preview saved: its storage is the one both have. */
+  catchUp(): void {
+    this.data = readStored(this.storage?.load()) ?? this.data;
   }
 
   protected persist(): void {

@@ -42,6 +42,7 @@ describe("what a project holds", () => {
   it("counts pages, whiteboards and decks, in words, leaving out what is none", () => {
     expect(contentsText(summary("a", { notes: 12, boards: 2, decks: 1 }))).toBe("12 pages · 2 boards · 1 deck");
     expect(contentsText(summary("b", { notes: 1, boards: 0, decks: 3 }))).toBe("1 page · 3 decks");
+    expect(contentsText(summary("d", { diagrams: 1 }))).toBe("1 diagram");
     expect(contentsText(summary("c"))).toBe("Nothing in it yet");
   });
 });

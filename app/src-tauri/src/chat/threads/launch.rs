@@ -111,7 +111,13 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         writes,
         mode,
     } = job;
-    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, prompt::system)?;
+    let blocks = match &mode {
+        Mode::Send(sending) => Some(sending.request.blocks),
+        Mode::Resume => None,
+    };
+    let begun: Begun = chats.begin_on(&chat, Instant::now(), &today, blocks, |day| {
+        prompt::system(&kasten, day, blocks.unwrap_or_default())
+    })?;
     match &mode {
         Mode::Send(sending) => {
             let request = &sending.request;
@@ -206,7 +212,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             count: profile.most_tools,
             window: profile.window,
         };
-        let tools = ToolBox::new(kasten_mcp::tools::specs(), limits, look);
+        let tools = ToolBox::new(&messages, limits, look);
         let system = prompt::for_turn(&begun.system, &today, profile.window, look);
         let plain_system = prompt::without_tools(&today);
         let link = Linked {

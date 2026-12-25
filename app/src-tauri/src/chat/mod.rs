@@ -42,6 +42,7 @@ pub mod local;
 pub mod changes;
 pub mod model;
 pub(crate) mod odd_answer;
+mod offer;
 pub mod openai;
 pub mod parts;
 pub mod plan;
@@ -110,6 +111,10 @@ pub struct ChatRequest {
     /// go with the message to a model that reads them.
     #[serde(default)]
     pub attachments: Vec<AttachmentRef>,
+    /// Whether the answer may hold live blocks: `automatic` (what a request
+    /// that says nothing gets), `fewer` or `off`.
+    #[serde(default)]
+    pub blocks: prompt::Blocks,
 }
 
 /// How a chat's writes reach the vault.

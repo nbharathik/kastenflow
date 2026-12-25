@@ -396,3 +396,6 @@ export function resetChat(client: ChatClient): void {
   useChat.setState({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false });
   useChat.getState().connect(client);
 }
+
+/** The button that opens the chat. A page's editor, once loaded, has an "Ask AI" too, on the bar it shows at picked text. */
+export const chatButton = (name: string, element: Element | null) => name === "Ask AI" && !element?.closest(".milkdown");

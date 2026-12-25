@@ -21,6 +21,8 @@ export interface PageParts {
   data: Record<string, unknown>;
   /** The pictures, each a data URL written as JSON; the script finds them in the facts as `images`. */
   pictures?: readonly BlobPart[];
+  /** The sounds, written as the pictures are; the script finds them as `sounds`. */
+  sounds?: readonly BlobPart[];
   /** The script, whole. */
   script: string;
 }
@@ -29,7 +31,7 @@ export interface PageParts {
  * The page in pieces, one after the other. Each picture is a piece of its own, so that a page of many large pictures is never one string:
  * a browser has no room for a very long one, and each copy of it would take as much memory again.
  */
-export function pagePieces({ title, css, slides, data, pictures, script }: PageParts): BlobPart[] {
+export function pagePieces({ title, css, slides, data, pictures, sounds, script }: PageParts): BlobPart[] {
   const before = [
     "<!doctype html>",
     '<html lang="en">',
@@ -51,5 +53,6 @@ export function pagePieces({ title, css, slides, data, pictures, script }: PageP
   ].join("\n");
   const after = ["}</script>", `<script>${inScript(script)}</script>`, "</body>", "</html>", ""].join("\n");
   if (!pictures) return [before, after];
-  return [`${before},"images":[`, ...pictures.flatMap((picture, i) => (i === 0 ? [picture] : [",", picture])), `]${after}`];
+  const listed = (parts: readonly BlobPart[]): BlobPart[] => parts.flatMap((part, i) => (i === 0 ? [part] : [",", part]));
+  return [`${before},"images":[`, ...listed(pictures), ...(sounds ? ['],"sounds":[', ...listed(sounds)] : []), `]${after}`];
 }

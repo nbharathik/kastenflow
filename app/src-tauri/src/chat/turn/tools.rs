@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kasten_mcp::tools::{Called, Writes, call_full};
+use kasten_mcp::tools::{Called, Writes, call_full, told_arguments, unwrapped};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -87,6 +87,22 @@ fn content(value: &Value, window: usize) -> String {
     }
 }
 
+/// The tool behind a `use_tool`, so the person sees, and the loop guard counts,
+/// what is really called. A call that names none is left for the tool to refuse.
+fn real(call: &ToolCall) -> ToolCall {
+    if call.name != "use_tool" {
+        return call.clone();
+    }
+    match call.input().map(unwrapped) {
+        Ok(Ok((name, arguments))) => ToolCall {
+            name,
+            arguments: Value::Object(arguments).to_string(),
+            ..call.clone()
+        },
+        _ => call.clone(),
+    }
+}
+
 /// What a call whose arguments are not JSON comes to. As Anthropic suggests:
 /// the input back, so the model can mend it.
 fn invalid(call: &ToolCall) -> Ran {
@@ -124,6 +140,7 @@ impl Turn<'_> {
         watch: &mut LoopGuard,
         plan: &mut Vec<PlanItem>,
     ) -> (Vec<ToolOutput>, Option<Pause>) {
+        let calls: Vec<ToolCall> = calls.iter().map(real).collect();
         let mut outputs = Vec::with_capacity(calls.len());
         let mut pause = None;
         let mut at = 0;
@@ -131,13 +148,6 @@ impl Turn<'_> {
             let call = &calls[at];
             if call.name == plan::TOOL {
                 let output = self.plan_call(call, plan);
-                watch.saw(call, &output);
-                outputs.push(output);
-                at += 1;
-                continue;
-            }
-            if self.tools.answers(call) {
-                let output = self.find_call(call);
                 watch.saw(call, &output);
                 outputs.push(output);
                 at += 1;
@@ -157,7 +167,6 @@ impl Turn<'_> {
                 at += 1;
                 continue;
             }
-            self.tools.used(&call.name);
             if self.stopped() {
                 outputs.push(not_run(call, "the user stopped this turn"));
                 at += 1;
@@ -217,20 +226,6 @@ impl Turn<'_> {
                 is_error: true,
                 images: Vec::new(),
             },
-        }
-    }
-
-    /// `find_tools`: what it finds is sent with the next request.
-    fn find_call(&self, call: &ToolCall) -> ToolOutput {
-        let found = call
-            .input()
-            .map_err(|_| "find_tools' arguments were not valid JSON".to_owned())
-            .and_then(|input| self.tools.find(&input));
-        ToolOutput {
-            id: call.id.clone(),
-            is_error: found.is_err(),
-            content: found.unwrap_or_else(|why| why),
-            images: Vec::new(),
         }
     }
 
@@ -322,6 +317,18 @@ impl Turn<'_> {
         outputs
     }
 
+    /// The error, with the arguments the tool takes when the ones given could
+    /// not be read and the model was never sent them.
+    fn with_arguments(&self, call: &ToolCall, error: String) -> String {
+        if self.tools.sent().iter().any(|t| t.name == call.name) {
+            return error;
+        }
+        match told_arguments(&call.name, &error) {
+            Some(arguments) => format!("{error}\n{arguments}"),
+            None => error,
+        }
+    }
+
     /// Tells the person how a call went and builds what the model reads.
     fn report(
         &self,
@@ -356,7 +363,7 @@ impl Turn<'_> {
             },
             Err(error) => ToolOutput {
                 id: call.id.clone(),
-                content: error,
+                content: self.with_arguments(call, error),
                 is_error: true,
                 images: Vec::new(),
             },

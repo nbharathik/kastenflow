@@ -16,6 +16,7 @@ import { EmojiDialog } from "./EmojiDialog.tsx";
 import { FindDialog } from "./FindDialog.tsx";
 import { LayoutsDialog } from "./LayoutsDialog.tsx";
 import { LinkDialog } from "./LinkDialog.tsx";
+import { VoiceDialog } from "./VoiceDialog.tsx";
 import { KeepInkDialog } from "../keep-ink/KeepInkDialog.tsx";
 import { ExportDialog } from "../export-dialog/ExportDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
@@ -49,6 +50,14 @@ import { ReviewSourcesDialog } from "../sources/ReviewSourcesDialog.tsx";
 const LayoutDesigner = lazy(() => import("../layouts/LayoutDesigner.tsx").then((module) => ({ default: module.LayoutDesigner })));
 /** The scripts panel (code area, Run, the design and resume notes) is loaded when first asked for. */
 const ScriptsDialog = lazy(() => import("../scripts/ScriptsDialog.tsx").then((module) => ({ default: module.ScriptsDialog })));
+/** The gallery of animations brings the player with it, so it is loaded when first asked for. */
+const AnimationDialog = lazy(() => import("../animation/gallery/AnimationDialog.tsx").then((module) => ({ default: module.AnimationDialog })));
+const AnimateThisDialog = lazy(() => import("../animation/AnimateThisDialog.tsx").then((module) => ({ default: module.AnimateThisDialog })));
+const AnimationCodeDialog = lazy(() => import("../animation/code/AnimationCodeDialog.tsx").then((module) => ({ default: module.AnimationCodeDialog })));
+const AnimationFilmDialog = lazy(() => import("../animation/code/AnimationFilmDialog.tsx").then((module) => ({ default: module.AnimationFilmDialog })));
+
+/** The review of a new design is loaded when there is one to look at. */
+const DesignReviewDialog = lazy(() => import("../design-review/DesignReviewDialog.tsx").then((module) => ({ default: module.DesignReviewDialog })));
 
 export interface DialogSwitchProps {
   session: EditorSession;
@@ -99,6 +108,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <SpellingDialog {...props} />;
     case "export":
       return <ExportDialog {...props} />;
+    case "voice":
+      return <VoiceDialog {...props} />;
     case "keep-ink":
       return <KeepInkDialog {...props} />;
     case "import":
@@ -109,12 +120,42 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <MasterDialog {...props} />;
     case "code-picture":
       return <CodePictureDialog {...props} />;
+    case "animation":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <AnimationDialog {...props} />
+        </Suspense>
+      );
+    case "animate-this":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <AnimateThisDialog {...props} />
+        </Suspense>
+      );
+    case "animation-code":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <AnimationCodeDialog {...props} />
+        </Suspense>
+      );
+    case "animation-film":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <AnimationFilmDialog {...props} />
+        </Suspense>
+      );
     case "deck-history":
       return <DeckHistoryDialog {...props} />;
     case "deck-scripts":
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
+        </Suspense>
+      );
+    case "design-review":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <DesignReviewDialog {...props} />
         </Suspense>
       );
     case "header-footer":

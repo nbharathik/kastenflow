@@ -505,8 +505,8 @@ pub enum AgentOp {
     RestoreNote {
         path: String,
     },
-    /// One page header key: `icon`, `cover`, `font`, `width`, `text` or
-    /// `layout`. No value takes the key off.
+    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `layout`
+    /// or `slides-theme`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,
@@ -571,6 +571,19 @@ pub enum AgentOp {
         #[serde(default)]
         allow_duplicate: bool,
     },
+    /// A board's new title: its file, links, embeds and cards follow.
+    RenameBoard {
+        path: String,
+        title: String,
+    },
+    MoveBoard {
+        path: String,
+        #[serde(default)]
+        project: Option<String>,
+    },
+    DuplicateBoard {
+        path: String,
+    },
     RenameDiagram {
         path: String,
         title: String,
@@ -592,7 +605,8 @@ pub enum AgentOp {
     /// A project saved as a setup new projects can start from: `project` is
     /// its folder or its page's path, `title` the setup's name, `slug` its
     /// file name (blank makes one of the title), `pages` the vault paths of
-    /// the pages kept (none: those directly under the project's `pages/`).
+    /// the pages, whiteboards, decks and diagrams kept (none: the pages
+    /// directly under the project's `pages/`).
     SaveProjectSetup {
         project: String,
         #[serde(default)]
@@ -639,6 +653,7 @@ impl AgentOp {
                 | AgentOp::JournalDay { .. }
                 | AgentOp::CreateCollection { .. }
                 | AgentOp::DuplicateDiagram { .. }
+                | AgentOp::DuplicateBoard { .. }
                 | AgentOp::Template { base: None, .. }
         ) || matches!(self, AgentOp::SaveSource { base, .. } if base.is_empty())
     }

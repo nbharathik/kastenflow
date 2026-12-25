@@ -13,15 +13,17 @@ import { loadMarkdown } from "./lossless";
 export interface Arrival<N> {
   /** The block the next ones come before; none when they come last in the note. */
   before: Unit<N> | null;
-  /** The Markdown of what is not in yet; null when all of it is in. */
-  readonly rest: () => Rest | null;
+  /** The Markdown of what is not in yet; nothing when all of it is in. */
+  readonly rest: () => Rest<N>[];
 }
 
 /** Markdown still to come, and the whitespace before it. With `joins` it goes on with the block before it, a long list. */
-export interface Rest {
+export interface Rest<N> {
   gap: string;
   src: string;
   joins: boolean;
+  /** Its blocks, for a note that is saved with them among its own; none when they are known only once they are read. */
+  nodes: readonly N[];
 }
 
 /** Blocks with the Markdown they were pasted as, when it was pasted as text. */
@@ -31,7 +33,7 @@ export interface Pasted<N> {
   context: string;
 }
 
-/** A block this long, in characters, is taken to read back as it was written when nothing can run into it. */
+/** A block this long, in characters, is not read back when it is sure to be what was written. */
 const LONG_BLOCK = 20_000;
 
 export class Arrivals<N> {
@@ -51,8 +53,8 @@ export class Arrivals<N> {
   get snapshot(): Snapshot<N> {
     let units = this.units;
     for (const one of this.going) {
-      const rest = one.rest();
-      if (rest) units = put(units, one.before, [{ gap: rest.joins ? this.ended(rest.gap) : this.spaced(rest.gap), src: this.ended(rest.src), nodes: [], from: one, joins: rest.joins }]);
+      const more = one.rest().map(({ gap, src, joins, nodes }) => ({ gap: joins ? this.ended(gap) : this.spaced(gap), src: this.ended(src), nodes: [...nodes], from: one, joins }));
+      units = put(units, one.before, more);
     }
     return { ...this.opened, units, context: this.context };
   }
@@ -159,8 +161,8 @@ export class Arrivals<N> {
     const shown = nodes.filter((node) => !isBlank(this.codec, node));
     if (shown.length === 0) return [];
     const src = this.codec.serialize(shown).trim();
-    // A long table is all of that text, and reading it again would hold the page.
-    if (shown.length === 1 && src.length > LONG_BLOCK && this.codec.ends?.(shown[0]!)) return [{ gap: "", src, nodes: shown }];
+    // A long table or list is all of that text, and reading it again would hold the page.
+    if (shown.length === 1 && src.length > LONG_BLOCK && this.codec.sure?.(shown[0]!)) return [{ gap: "", src, nodes: shown }];
     return this.holding(loadMarkdown(this.codec, src).snapshot.units, shown);
   }
 

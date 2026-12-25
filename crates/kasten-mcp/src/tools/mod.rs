@@ -14,6 +14,8 @@ mod extras;
 mod figure;
 mod finders;
 mod finding;
+mod happened;
+mod highlights;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -39,6 +41,7 @@ mod studio_help;
 mod studio_lint;
 mod templates;
 mod told;
+mod widget;
 mod write;
 
 use std::sync::atomic::AtomicBool;
@@ -66,6 +69,7 @@ pub use finding::unwrapped;
 pub(crate) use finding::{
     arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
 };
+pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -92,6 +96,7 @@ pub(crate) use structure::*;
 pub(crate) use studio::studio;
 pub(crate) use templates::*;
 pub use told::knows_skills;
+pub(crate) use widget::{widget, widget_op};
 pub(crate) use write::*;
 
 use crate::server::KastenServer;
@@ -385,6 +390,18 @@ pub fn call_full(
             let a = parse(args)?;
             agent_in(k, s, writes, |l| board_edit(l, a))
         }
+        "rename_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_board(l, a))
+        }
+        "move_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| move_board(l, a))
+        }
+        "duplicate_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| duplicate_board(l, a))
+        }
         "rename_diagram" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| rename_diagram(l, a))
@@ -419,6 +436,7 @@ pub fn call_full(
         "list_comments" => list_comments(k, parse(args)?),
         "list_collections" => list_collections(k),
         "list_references" => list_references(k, parse(args)?),
+        "list_highlights" => list_highlights(k, parse(args)?),
         "list_sessions" => list_sessions(k, parse(args)?),
         "activity_digest" => activity_digest(k, parse(args)?),
         "trash_note" => {
@@ -506,6 +524,7 @@ pub fn call_full(
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),
+        "widget" => widget(k, s, writes, parse(args)?),
         "server_status" => status::server_status(k, Some(s)),
         // The deck tools: slides-core's, on the vault (see decks/).
         other if crate::decks::is_tool(other) => {

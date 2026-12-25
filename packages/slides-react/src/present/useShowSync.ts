@@ -3,11 +3,13 @@
 // editing, what changed in the deck. The two follow each other, play the same videos together, show each other's laser and ink, and the
 // show says every 2 s that it is there.
 
+import { mathCommandsText } from "@kasten-slides/animation/maths";
 import { type Deck, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import type { RevealApi } from "reveal.js";
 import { type MutableRefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
+import type { AnimationLink } from "./animation/channel.ts";
 import { PatchMaker } from "./deck-patch.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { MediaLink } from "./media.ts";
@@ -37,13 +39,14 @@ export interface ShowSyncInput {
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
+  animations: AnimationLink;
   over: OverStore;
   /** The presenter's window took down a question. */
   onQuestion(text: string, slide: string | null): void;
   latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
-export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, over, onQuestion, latest }: ShowSyncInput): void {
+export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, animations, over, onQuestion, latest }: ShowSyncInput): void {
   const maker = useRef(new PatchMaker());
   // The deck as it is now, for a window that asks for it later.
   const current = useRef({ deck, imageUrl, note, onQuestion });
@@ -57,7 +60,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       const shown = withCitationsWritten(now);
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
-      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white, ended: over.getSnapshot().ended }, since: since.current });
+      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white, ended: over.getSnapshot().ended }, since: since.current, maths: mathCommandsText() });
       // Said with every deck: the presenter's window may open after the talk began, or be loaded again in the middle of it, and then has what
       // it would have had from the start.
       if (rehearse) sync.post({ type: "rehearse" });
@@ -79,6 +82,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
         if (message.target === "swap") where?.swap();
         else where?.moveTo(message.target);
       } else if (message.type === "media") media.receive(message.media);
+      else if (message.type === "animation") animations.receive(message.word);
       else if (message.type === "ink") ink.receive(message.ink);
       else if (message.type === "pointer") ink.receiveLaser(message.at);
       // The presenter's mouse. The reveal.js element is asked for only when it is used.
@@ -112,7 +116,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       unwatch();
       stop();
     };
-  }, [reveal, sync, rehearse, since, applying, media, ink, over, latest]);
+  }, [reveal, sync, rehearse, since, applying, media, ink, animations, over, latest]);
 
   useEffect(() => {
     if (reveal && sync && note) sync.post({ type: "note", text: note });

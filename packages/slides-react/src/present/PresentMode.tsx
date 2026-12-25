@@ -8,8 +8,13 @@ import type { RevealApi } from "reveal.js";
 import { type CSSProperties, type JSX, lazy, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+import { decidedDeck } from "../animation/undecided.ts";
+import type { AnimationHost } from "../editor/animation-host.ts";
 import type { PageAccess } from "../embed/usePageText.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { createAnimationLink } from "./animation/channel.ts";
+import { withAgain } from "./animation/extras.ts";
+import { playsAgain } from "./animation/SlideAnimations.tsx";
 import { PresentContext } from "./context.ts";
 import { DeckTree } from "./DeckTree.tsx";
 import { inkExtras } from "./ink/extras.ts";
@@ -38,6 +43,8 @@ import { useShowSync } from "./useShowSync.ts";
 import { EndScreen } from "./EndScreen.tsx";
 import { OverStore, bothExtras, overExtras } from "./show-over.ts";
 import { showIcon } from "./show-icons.ts";
+import type { TalkVoice } from "../voice/talk-voice.ts";
+import { useTalkVoice } from "../voice/useTalkVoice.ts";
 import { useLarger } from "./useLarger.ts";
 import { LaterPart } from "../render/Boundary.tsx";
 import { AudioLayer } from "./audio/AudioLayer.tsx";
@@ -64,6 +71,8 @@ export interface PresentModeProps {
   onPresenter?: () => void;
   /** The talk is a rehearsal: the presenter's window is told, with the deck, to start timing it. This window shows nothing of it. */
   rehearse?: boolean;
+  /** Records what is said on each slide of a rehearsal, once the presenter's window asks for it. */
+  voice?: TalkVoice;
   /** When the talk began, in milliseconds; now when left out. A show that is put up again after it threw is still the same talk. */
   since?: number;
   /** Something for the person presenting to know: it goes to their window, and is not shown here. */
@@ -91,6 +100,10 @@ export interface PresentModeProps {
    * in a panel at the side when a link to it is followed. Without it those links do nothing (a web address opens a window).
    */
   pages?: Partial<PageAccess>;
+  /** What the living animations of the deck are opened with. Without it they show their stills. */
+  animations?: AnimationHost | undefined;
+  /** Something went wrong that only the person presenting should hear of. */
+  onTrouble?: ((words: string) => void) | undefined;
 }
 
 export { BEAT_MS, imagesOf };
@@ -98,7 +111,9 @@ export { BEAT_MS, imagesOf };
 /** The events of reveal.js that change where the person is. */
 const MOVES = ["ready", "slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "overviewhidden", "paused", "resumed"] as const;
 
-function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages }: PresentModeProps): JSX.Element {
+function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, voice, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages, animations: files, onTrouble }: PresentModeProps): JSX.Element {
+  // An animation nobody has decided about does not stand in front of an audience: the original does.
+  const deck = useMemo(() => decidedDeck(given), [given]);
   const plan = useMemo(() => planOf(deck), [deck]);
   // One store for the whole show: an edit of the deck makes a new plan, and the show stays where it is (kept inside the new plan).
   const [store] = useState(() => new PresentStore(startPosition(plan, start)));
@@ -136,6 +151,10 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   );
   const { ended, open: opened, notes: noted } = useSyncExternalStore(over.subscribe, over.getSnapshot);
   const [media] = useState(() => createMediaLink((event) => latest.current.sync?.post({ type: "media", media: event })));
+  const [animations] = useState(() =>
+    createAnimationLink({ leads: true, host: files, post: (word) => latest.current.sync?.post({ type: "animation", word }), onTrouble: (words) => latest.current.onTrouble?.(words) }),
+  );
+  useEffect(() => () => animations.close(), [animations]);
   // Read when used: reveal.js's handlers are made once, and the plan, the store and the link change under them.
   // What the presenter's toolbar asks of this showing (see show-look.ts) goes to reveal.js and the chrome once they are up.
   const looks = useRef<((look: ShowLook) => void) | null>(null);
@@ -143,13 +162,15 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   const chrome = useRef<Chrome | null>(null);
   const uncover = useCallback(() => chrome.current?.uncover() ?? false, []);
   const size = deck.size;
+  const here = spotAt(plan, snapshot.position)?.slide.id;
+  const again = useMemo(() => playsAgain(deck.slides), [deck]);
   const tellEnded = useCallback(
     (on: boolean) => {
       if (reveal && !applying.current) sync?.post({ type: "state", state: { ...reveal.getState(), white: store.getSnapshot().white, ended: on } });
     },
     [reveal, sync, store],
   );
-  const now = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, uncover, size, tellEnded, onInk };
+  const now = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, uncover, size, tellEnded, onInk, onTrouble, animations, here: here ?? null, playsAgain: again };
   const latest = useRef(now);
   useEffect(() => {
     latest.current = now;
@@ -164,11 +185,11 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
     if (!samePosition(kept, now.position)) store.set({ ...now, position: kept });
     ink.setSlide(spotAt(plan, kept)?.slide.id ?? null);
   }, [plan, store, ink]);
-  const here = spotAt(plan, snapshot.position)?.slide.id;
   useEffect(() => {
     if (here !== undefined) onSlide?.(here);
   }, [here, onSlide]);
   useLarger(stage, over, ink, here);
+  useTalkVoice(voice, sync, here, spotAt(plan, snapshot.position)?.step ?? 0);
   const focusStage = useCallback(() => stage.current?.focus({ preventScroll: true }), []);
   const toPosition = useCallback(
     (at: Position) => {
@@ -204,7 +225,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
 
   const links = useShowLinks({ deck, plan, reveal, pages, stage });
   const { follow } = links;
-  const context = useMemo(() => ({ pages, onLink: follow, media: media.channel, ink }), [pages, follow, media, ink]);
+  const context = useMemo(() => ({ pages, onLink: follow, media: media.channel, animations: animations.channel, ink }), [pages, follow, media, animations, ink]);
 
   useLinkTabs(stage, snapshot.position, deck);
   useStageFocus(stage);
@@ -258,9 +279,13 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
     instance.on("slidechanged", arrives);
     const made = attachChrome(instance, tools.current as HTMLElement, {
       locate: (number) => locator(latest.current.plan)(number),
-      extras: bothExtras(
-        overExtras(over, () => latest.current.ink.getSnapshot().slide, true),
-        inkExtras(latest.current.ink),
+      extras: withAgain(
+        bothExtras(
+          overExtras(over, () => latest.current.ink.getSnapshot().slide, true),
+          inkExtras(latest.current.ink),
+        ),
+        latest.current.playsAgain,
+        () => latest.current.here !== null && latest.current.animations.again(latest.current.here),
       ),
       ...(endScreen ? { onEnd: () => over.setEnded(true) } : {}),
       // With one screen the tools come with the pointer; with a presenter's window they are there, and a mouse over the slide leaves it bare.
@@ -342,7 +367,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   const onBroken = useCallback((slide: string) => setBroken(`Slide ${latest.current.plan.numbers.get(slide) ?? ""} could not be drawn. The audience still sees the one before it.`), []);
 
   // The presenter's window: the deck when it comes, then where the talk is and what changed in the deck (useShowSync.ts).
-  useShowSync({ reveal, sync, deck, imageUrl, rehearse, note: broken ?? note, since, applying, media, ink, over, onQuestion: asked, latest });
+  useShowSync({ reveal, sync, deck, imageUrl, rehearse, note: broken ?? note, since, applying, media, ink, animations, over, onQuestion: asked, latest });
 
   // The slide is whole and centred at its own proportions whatever the screen is; what is left round it is the matte.
   const bars = useMemo(() => matteColor(deck, matte), [deck.theme, matte]);

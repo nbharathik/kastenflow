@@ -194,13 +194,12 @@ impl Turn<'_> {
     /// dropped and is tried again) is told as it comes.
     async fn ask(&self, model: &impl Model, messages: &[Message]) -> Result<Reply, Box<Failure>> {
         let text = |piece: &str| self.emit(EventKind::Text, |e| e.text = Some(piece.to_owned()));
-        let (tools, told);
+        let told;
         let call = if model.takes_tools() {
-            tools = self.tools.sent();
             Call {
                 system: self.system,
                 messages,
-                tools: &tools,
+                tools: self.tools.sent(),
             }
         } else {
             told = toolless::plain(messages);
@@ -251,7 +250,6 @@ impl Turn<'_> {
         let mut meter = Meter::new(self.budgets, self.spent);
         let mut watch = LoopGuard::default();
         let mut room = compact::State::default();
-        self.tools.recall(messages);
         if !model.takes_tools() && messages.len() == 1 {
             self.say_no_tools();
         }

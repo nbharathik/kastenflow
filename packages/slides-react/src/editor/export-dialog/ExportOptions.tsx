@@ -3,6 +3,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 import type { JSX, ReactNode } from "react";
 
+import { hasAnimations } from "../../animation/use.ts";
 import type { PngScale } from "../../export/png.ts";
 import { pixelsOf } from "../../export/raster.ts";
 import { Segmented, Toggle } from "../ui/Fields.tsx";
@@ -12,6 +13,8 @@ interface OptionsProps {
   deck: Deck;
   kind: ExportKind;
   choices: ExportChoices;
+  /** How many slides have a sound of the person's voice. */
+  voiced: number;
   onChange(choices: ExportChoices): void;
 }
 
@@ -43,7 +46,14 @@ const POWERPOINT: Record<ExportChoices["pptx"]["steps"], string> = {
   final: "One slide as it stands after the last click.",
 };
 
-export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): JSX.Element {
+/** PowerPoint cannot run a living animation: what one becomes there. */
+const LIVING: Record<ExportChoices["pptx"]["animations"], string> = {
+  still: "Each animation is one picture, in the colours of the deck.",
+  steps: "A slide for each step of an animation, so you can click through it.",
+  film: "Each animation plays as a film. Making the films can take a few minutes.",
+};
+
+export function ExportOptions({ deck, kind, choices, voiced, onChange }: OptionsProps): JSX.Element {
   const stepped = deck.slides.some((slide) => !slide.hidden && (slide.steps ?? 0) > 0);
   const set = <K extends "pdf" | "handout" | "pptx" | "png" | "html" | "print">(key: K, change: Partial<ExportChoices[K]>): void => onChange({ ...choices, [key]: { ...choices[key], ...change } });
   switch (kind) {
@@ -81,6 +91,20 @@ export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): 
               />
             </Field>
           ) : null}
+          {hasAnimations(deck.slides) ? (
+            <Field label="Living animations" hint={LIVING[choices.pptx.animations]}>
+              <Segmented
+                label="Living animations"
+                value={choices.pptx.animations}
+                options={[
+                  { value: "still", label: "Picture", title: "One picture of each animation" },
+                  { value: "steps", label: "One slide per step", title: "A slide for each step of an animation" },
+                  { value: "film", label: "Film", title: "A film of each animation" },
+                ]}
+                onPick={(animations) => set("pptx", { animations })}
+              />
+            </Field>
+          ) : null}
           <Toggle label="Speaker notes in the file" on={choices.pptx.notes} onChange={(notes) => set("pptx", { notes })} />
         </>
       );
@@ -109,9 +133,16 @@ export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): 
     }
     case "html":
       return (
-        <Field label="" hint="With the notes in, anyone who has the file can read them.">
-          <Toggle label="Speaker notes in the page" on={choices.html.notes} onChange={(notes) => set("html", { notes })} />
-        </Field>
+        <>
+          <Field label="" hint="With the notes in, anyone who has the file can read them.">
+            <Toggle label="Speaker notes in the page" on={choices.html.notes} onChange={(notes) => set("html", { notes })} />
+          </Field>
+          {voiced > 0 ? (
+            <Field label="" hint={`${voiced === 1 ? "One slide has" : `${voiced} slides have`} a recording. The page plays each with its slide and goes on by itself.`}>
+              <Toggle label="Your voice in the page" on={choices.html.voice} onChange={(voice) => set("html", { voice })} />
+            </Field>
+          ) : null}
+        </>
       );
     default:
       return <></>;

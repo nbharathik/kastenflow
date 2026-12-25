@@ -114,7 +114,7 @@ fn a_second_401_is_an_error_that_says_to_sign_in_again() {
     let failure = ask(&model(&account, &format!("{base}/v1/responses")), "").unwrap_err();
     assert_eq!(
         failure.message,
-        "Sign in with ChatGPT again in Settings, AI providers."
+        "Sign in with ChatGPT again in Settings, AI."
     );
     assert_eq!(server.join().unwrap().len(), 4, "one renewal, no more");
 }

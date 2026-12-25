@@ -1,6 +1,6 @@
 // The few parts of the browser's extension API this extension uses, as Chrome
-// and Edge give them (promises, in Manifest V3). Only the two entry files and
-// `browser.ts` use `chrome`; everything else is written against `env.ts`.
+// and Edge give them (promises, in Manifest V3). Only the two entry files,
+// `browser.ts` and the overlay in `area-pick.ts` use `chrome`; everything else is written against `env.ts`.
 
 interface ChromeEvent<Listener> {
   addListener(listener: Listener): void;
@@ -10,6 +10,7 @@ interface ChromeTab {
   id?: number;
   url?: string;
   title?: string;
+  windowId?: number;
 }
 
 interface ChromeMenuClick {
@@ -25,7 +26,7 @@ declare const chrome: {
     onInstalled: ChromeEvent<() => void>;
     onStartup: ChromeEvent<() => void>;
     /** A listener that answers later returns true. */
-    onMessage: ChromeEvent<(message: unknown, sender: unknown, answer: (value: unknown) => void) => boolean>;
+    onMessage: ChromeEvent<(message: unknown, sender: { tab?: ChromeTab }, answer: (value: unknown) => void) => boolean>;
     sendMessage(message: unknown): Promise<unknown>;
   };
   storage: {
@@ -35,7 +36,10 @@ declare const chrome: {
       remove(keys: string[]): Promise<void>;
     };
   };
-  tabs: { query(info: { active: boolean; currentWindow: boolean }): Promise<ChromeTab[]> };
+  tabs: {
+    query(info: { active: boolean; currentWindow: boolean }): Promise<ChromeTab[]>;
+    captureVisibleTab(windowId: number | undefined, options: { format: "png" }): Promise<string>;
+  };
   scripting: { executeScript(injection: { target: { tabId: number }; func: () => unknown }): Promise<{ result?: unknown }[]> };
   contextMenus: {
     create(properties: { id: string; title: string; contexts: string[] }): void;

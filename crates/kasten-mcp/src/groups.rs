@@ -21,9 +21,10 @@ pub(crate) const SLIDES: &str = "slides";
 pub(crate) const GROUPS: [Group; 11] = [
     Group {
         name: "notes",
-        about: "Find, read, write, file and trash notes; many changes at once; the rules for changing things",
+        about: "Find, read, write, file and trash notes; the user's highlights; many changes at once; the rules for changing things",
         tools: &[
             "search",
+            "list_highlights",
             "read_note",
             "list_notes",
             "find_duplicates",
@@ -47,10 +48,11 @@ pub(crate) const GROUPS: [Group; 11] = [
     },
     Group {
         name: "pages",
-        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, sub-pages, icon, cover, font, width, templates",
+        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, widgets (counter, clock, chart, calculator), sub-pages, icon, cover, font, width, templates",
         tools: &[
             "read_page_blocks",
             "edit_page",
+            "widget",
             "set_parent",
             "reorder_children",
             "set_note_meta",
@@ -127,6 +129,9 @@ pub(crate) const GROUPS: [Group; 11] = [
             "connect",
             "group_on_board",
             "board_edit",
+            "rename_board",
+            "move_board",
+            "duplicate_board",
         ],
     },
     Group {
@@ -222,7 +227,7 @@ pub(crate) const FINDERS: [&str; 2] = ["find_tools", "use_tool"];
 
 /// What an agent is sent when it does not get every tool: enough to find,
 /// read, write and tidy notes, and the two that reach the others.
-pub(crate) const CORE: [&str; 28] = [
+pub(crate) const CORE: [&str; 29] = [
     "search",
     "read_note",
     "read_page_blocks",
@@ -234,6 +239,7 @@ pub(crate) const CORE: [&str; 28] = [
     "get_selection",
     "skills",
     "edit_page",
+    "widget",
     "replace_section",
     "append",
     "capture",
