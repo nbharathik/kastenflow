@@ -9,7 +9,7 @@ import "../../dashboard/dashboard.css";
 import "../../tags/tags.css";
 import "./views.css";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { isDoneIn } from "../../../lib/done";
 import { useToday } from "../../../lib/use-today";
@@ -22,7 +22,9 @@ import { NoteHomeContext } from "../../tags/home";
 import { applyView, findInView, groupDef } from "../../tags/model";
 import { ViewBody } from "../../tags/TagDatabase";
 import { useTags } from "../../tags/store";
+import { MadeContext, RevealedLine, withRevealed } from "../../tags/use-membership";
 import { ViewBar } from "../../tags/ViewBar";
+import { fillOf } from "../../tags/views/table/prefill";
 import type { ColumnFoot } from "../../tags/views/types";
 import { schemaOf } from "../../panel/properties/schemas";
 import { titleOf } from "../../workspace/names";
@@ -30,7 +32,7 @@ import { usePlaceState } from "../../workspace/place-state";
 import { useWorkspace } from "../../workspace/store";
 import { ofView, readOverview } from "../overview/overview";
 import { openProjectTab } from "../overview/open";
-import { makeProjectPage } from "../overview/overview-actions";
+import { makeProjectPage, propsFor } from "../overview/overview-actions";
 import { BoardLines, useProjectLines } from "../tasks/lines";
 import { addMissing } from "./add-property";
 import { coveredBy, missingFor, pagesSchema, showing, START, TASK_TAG, withDates } from "./shows";
@@ -71,10 +73,20 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
   const rows = useFormulaRows(TASK_TAG, of === "tasks" ? task : null, of === "tasks" ? covered : NO_NOTES);
   const all = of === "tasks" ? rows.notes : covered;
   const shown = useMemo(() => findInView(applyView(all, view, schema), query), [all, view, schema, query]);
+  // A note made here that the filters would hide stays in sight until the view is left.
+  const [revealed, reveal] = useState<readonly string[]>([]);
+  const listed = useMemo(() => withRevealed(shown, all, revealed), [shown, all, revealed]);
+  const made = useCallback(
+    (path: string) => {
+      const now = applyView(coveredBy(useWorkspace.getState().notes, view, folder), view, schema);
+      if (!now.some((n) => n.path === path)) reveal((was) => [...was, path]);
+    },
+    [view, folder, schema],
+  );
   const home = useMemo(() => ({ project: folder, parent: null }), [folder]);
   const add = useMemo(
-    () => (of === "tasks" ? (title: string, props?: Record<string, unknown>) => addNote(TASK_TAG, title, props, { project: folder }).then((note) => note?.meta ?? null) : (title: string, props?: Record<string, unknown>) => makeProjectPage(folder, title, props)),
-    [of, folder],
+    () => (of === "tasks" ? (title: string, props?: Record<string, unknown>) => addNote(TASK_TAG, title, propsFor(view, props ?? fillOf(view, task)), { project: folder }).then((note) => note?.meta ?? null) : (title: string, props?: Record<string, unknown>) => makeProjectPage(folder, title, view, props)),
+    [of, folder, view, task],
   );
   const foot = useColumnFoot(view, schema, of === "tasks" ? folder : null);
 
@@ -105,7 +117,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 />
               )
             )}
-            {missing.length === 0 && <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} onChange={onChange} find={{ query, onQuery: setQuery }} />}
+            {missing.length === 0 && <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} find={{ query, onQuery: setQuery }} />}
             {after}
           </div>
         )}
@@ -113,13 +125,15 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
           <Missing project={project} view={saved} of={of} schema={schema} />
         ) : (
           <div className="kasten-tagdb-body">
+            <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={() => reveal([])} />
             <FormulaProblems value={rows.problems}>
+              <MadeContext.Provider value={made}>
               <ViewBody
                 key={`${of} ${view.name}`}
                 tag={table ? `${folder}/${view.name}` : tag}
                 schema={table && of === "pages" ? null : schema}
                 view={view}
-                notes={shown}
+                notes={listed}
                 onChange={onChange}
                 project={folder}
                 bare
@@ -127,6 +141,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 foot={foot}
                 label={`${view.name} in ${titleOf(project)}`}
               />
+              </MadeContext.Provider>
             </FormulaProblems>
             {view.type === "timeline" && of === "tasks" && <TimelineFoot project={project} view={view} schema={schema} />}
           </div>

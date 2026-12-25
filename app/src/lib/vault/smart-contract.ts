@@ -2,6 +2,8 @@
 // field, the Rust types in crates/kasten-core/src/smart/ (camelCase on the wire).
 // Import them from "./smart-types", which also holds the message table.
 
+import { isPagePath } from "./note-name";
+
 /** The folder beside a page `<name>.md` is `<name>.smart`. */
 export const SMART_DIR_SUFFIX = ".smart";
 export const MANIFEST_FILE = "smart.yaml";
@@ -70,8 +72,9 @@ export function isAllowedPath(rel: string): boolean {
 
 /** The folder beside a page: `a/b.md` gives `a/b.smart`; null for a path that is not a page. */
 export function sidecarDir(pagePath: string): string | null {
-  if (!pagePath.endsWith(".md")) return null;
-  const stem = pagePath.slice(0, -3);
+  if (!isPagePath(pagePath)) return null;
+  // Another ending than `.md` stays in the name, so two pages never share a folder.
+  const stem = pagePath.endsWith(".md") ? pagePath.slice(0, -3) : pagePath;
   if (stem.slice(stem.lastIndexOf("/") + 1) === "") return null;
   return stem + SMART_DIR_SUFFIX;
 }

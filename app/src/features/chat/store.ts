@@ -15,6 +15,7 @@ import { forgetCapabilities } from "./capabilities";
 import { autoApplyIfSmall } from "./changes/auto";
 import { connectChat, type ChatClient } from "./client";
 import { giveBack } from "./message-drafts";
+import { onOtherVault } from "./other-vault";
 import { chatModelFor, keepModel, keepSettings } from "./prefs";
 import { outcomeOf, touched } from "./store-events";
 import { fieldActions } from "./store-fields";
@@ -434,3 +435,5 @@ export const useChat = create<ChatState>()((set, get, api) => {
     },
   };
 });
+
+onOtherVault(() => useChat.getState().forgetThreads());

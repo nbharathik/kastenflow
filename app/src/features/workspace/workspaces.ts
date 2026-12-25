@@ -12,6 +12,7 @@ import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { setsOfProject, withoutSet, withSet, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
 import { focusedPane, MAX_PANES, samePlace, type Place } from "./tabs";
+import { isPagePath, withoutPageEnding } from "../../lib/vault/note-name";
 
 export interface ResolvedTab {
   place: Place;
@@ -23,7 +24,7 @@ export interface ResolvedTab {
 /** Where a saved tab is now: a page that has an id is found by it, whatever its path has become; one without is where it was. */
 export function resolveTab(tab: SetTab, notes: readonly NoteMeta[]): ResolvedTab {
   const { place } = tab;
-  if (!place.path?.endsWith(".md")) return { place, pinned: tab.pinned, missing: false };
+  if (!isPagePath(place.path ?? "")) return { place, pinned: tab.pinned, missing: false };
   const byId = tab.id ? notes.find((n) => n.id === tab.id) : undefined;
   const there = byId ?? notes.find((n) => n.path === place.path);
   return { place: there && there.path !== place.path ? { ...place, path: there.path } : place, pinned: tab.pinned, missing: !there };
@@ -41,7 +42,7 @@ export interface Restored {
   missing: string[];
 }
 
-const nameOf = (tab: SetTab) => tab.place.path?.split("/").pop()?.replace(/\.md$/, "") ?? tab.place.view;
+const nameOf = (tab: SetTab) => (tab.place.path ? withoutPageEnding(tab.place.path.split("/").pop()!) : tab.place.view);
 
 function shell(layout: SetLayout, paneId: string): void {
   if (layout.sidebarOpen !== undefined) useShell.setState({ sidebarOpen: layout.sidebarOpen });

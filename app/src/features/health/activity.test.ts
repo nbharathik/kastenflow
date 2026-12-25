@@ -62,7 +62,7 @@ describe("the activity indicator", () => {
     const now = activityOf(calm({ health: healthy({ conflicts: ["a (conflict 2026-10-11 09-30).md", "b (conflict 2026-10-11 09-31).md"] }) }));
     expect(now.state).toBe("external");
     expect(now.label).toBe("External changes");
-    expect(now.detail).toContain("2 copies");
+    expect(now.detail).toContain("2 pages have a second version");
     expect(now.target).toBe("history");
   });
 
@@ -104,12 +104,24 @@ describe("the activity indicator", () => {
     expect(now.state).toBe("failed");
     expect(now.also.map((c) => c.state)).toEqual(["external", "proposed", "saving", "indexing", "stale"]);
     // Each state has one label, and the order is the one the others are listed in.
-    expect(ACTIVITY_ORDER).toEqual(["failed", "external", "proposed", "saving", "indexing", "stale"]);
+    expect(ACTIVITY_ORDER).toEqual(["failed", "off", "external", "proposed", "saving", "indexing", "stale"]);
     for (const state of [...ACTIVITY_ORDER, "saved"] as const) expect(ACTIVITY_LABELS[state].length).toBeGreaterThan(0);
   });
 
   it("works with no health report yet (the first moments, or the preview)", () => {
     expect(activityOf({ saves: {}, commitError: null, health: null }).state).toBe("saved");
     expect(activityOf({ saves: { "library/a.md": "saving" }, commitError: null, health: null }).state).toBe("saving");
+  });
+
+  it("says that history is off, after what failed and before the rest, and that pages still save", () => {
+    const health = { ...healthy({ proposals: 1 }), historyTrouble: { what: "its files are damaged" } };
+    const now = activityOf(calm({ health }));
+    expect(now.state).toBe("off");
+    expect(now.label).toBe("History is off");
+    expect(now.detail).toContain("its files are damaged");
+    expect(now.detail).toContain("open and save as always");
+    expect(now.target).toBe("history");
+    expect(now.also.map((c) => c.state)).toEqual(["proposed"]);
+    expect(activityOf(calm({ health, commitError: "disk full" })).state).toBe("failed");
   });
 });

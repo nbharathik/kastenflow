@@ -6,7 +6,7 @@ import { say as speak } from "../../../lib/say";
 import type { Status } from "../../../ui/StatusMark";
 import { addTodo, setTaskDays, tickTasks } from "../../dashboard/todo-actions";
 import { trashAll } from "../../library/bulk";
-import { setCell } from "../../tags/actions";
+import { setCell } from "../../tags/save-value";
 import { moveChanges, setPropertyChanges, tagChanges, tooMany, type Planned } from "../../tags/views/table/bulk-changes";
 import { announce, bulkDeps } from "../../tags/views/table/bulk-extra";
 import { runAndTell } from "../../tags/views/table/bulk-run";

@@ -7,12 +7,14 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/open";
 import { usePanels } from "../features/chat/panels/state";
-import { useChat } from "../features/chat/store";
+import { forgetChats } from "../features/chat/other-vault";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
+import { watchAhead } from "./watch-ahead";
 import { useWindowTitle } from "./window-title";
 import { useActivityWatch } from "../features/health/activity-now";
 import { useBackupWatch } from "../features/backup/use-backup-status";
+import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { startBackupLook } from "../features/backup/look";
@@ -46,6 +48,7 @@ import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
+import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { usePaperDialog } from "../features/references/add-state";
@@ -81,6 +84,7 @@ const ResearchOverlays = lazy(() => import("../features/references/ResearchOverl
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
+const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 /** A project's overview over the view at hand. */
@@ -99,6 +103,7 @@ const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
+const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -148,11 +153,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
+  const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
+  const rescuing = useRescue((s) => s.asking !== null);
   useGlobalShortcuts();
   useActivityWatch();
   useBackupWatch();
@@ -178,7 +185,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -193,6 +200,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
           stopLook = startBackupLook();
+          void askAboutMove(connection.client);
         }
         if (!cancelled) {
           preloadEditor();
@@ -202,7 +210,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           forgetProjectSmart();
           // The AI panels and chats belong to the vault they were opened in (a page of the same path in this one is another page).
           usePanels.getState().clear();
-          useChat.getState().forgetThreads();
+          forgetChats();
           void usePlugins.getState().sync();
         }
       },
@@ -337,6 +345,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <TrashProject />
         </Suspense>
       )}
+      {renamingTag && (
+        <Suspense fallback={null}>
+          <RenameTag />
+        </Suspense>
+      )}
       {savingSetup && (
         <Suspense fallback={null}>
           <SaveSetup />
@@ -355,6 +368,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {lookingAtKept && (
         <Suspense fallback={null}>
           <KeptWords />
+        </Suspense>
+      )}
+      {rescuing && (
+        <Suspense fallback={null}>
+          <RescueOverlays />
         </Suspense>
       )}
       {leaving && (

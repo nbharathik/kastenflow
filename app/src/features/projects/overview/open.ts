@@ -6,6 +6,7 @@ import type { OpenHow } from "../../workspace/store";
 import { useWorkspace } from "../../workspace/store";
 import type { Place } from "../../workspace/tabs";
 import { noteAt } from "../../workspace/tree";
+import { showOverviewTab } from "./overview-tab";
 
 /** The overview of the project whose page is at `path`. */
 export const overviewPlace = (path: string): Place => ({ view: "overview", path });
@@ -33,11 +34,8 @@ export const tableTab = (name: string): string => `table:${name}`;
 /** Goes to a tab of a project: `page` (the project's own page), `tasks`, `board`, `timeline`, `all`, `captures`, `graph` or `tableTab(name)`. */
 export function openProjectTab(project: Pick<NoteMeta, "path" | "project">, tab: string, how: OpenHow = "here"): void {
   if (tab === "page") return useWorkspace.getState().openPath(project.path, how);
-  // What the overview remembers loads with it: nothing of it is in the window's start.
-  void import("./overview-prefs").then(({ showOverviewTab }) => {
-    showOverviewTab(project.project ?? "", tab);
-    openOverview(project, how);
-  });
+  showOverviewTab(project.project ?? "", tab);
+  openOverview(project, how);
 }
 
 /** The palette's "Open project overview": the project of where the person is, or a hint when there is none. */

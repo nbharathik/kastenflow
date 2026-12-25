@@ -9,7 +9,7 @@
 import type { MouseEvent } from "react";
 
 import { useOpenMenu, type OpenTarget } from "./store";
-import { openAs } from "./target";
+import { openAs, pathOf } from "./target";
 
 export type { OpenTarget } from "./store";
 export { copyLink, linkText, openItems } from "./items";
@@ -23,9 +23,11 @@ export function showOpenMenu(event: { clientX: number; clientY: number; preventD
 
 /** Props for any element that stands for something to open: right-click
  * shows the Open menu, middle-click opens it in a new tab. Spread them on
- * the element next to its own click handler. */
+ * the element next to its own click handler. What it names is also got ready
+ * while the pointer rests on it (watch-ahead.ts). */
 export function openMenuHandlers(target: OpenTarget) {
   return {
+    "data-ahead": pathOf(target),
     onContextMenu: (event: MouseEvent) => showOpenMenu(event, target),
     onAuxClick: (event: MouseEvent) => {
       if (event.button !== 1) return;

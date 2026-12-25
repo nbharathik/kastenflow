@@ -78,7 +78,7 @@ use crate::history::Actor;
 use crate::slug::slugify;
 use crate::time::Instant;
 
-pub(crate) use markdown::{Link, link_path, relative, rewrite_links, without_title};
+pub(crate) use markdown::{Link, link_path, percent_decode, relative, rewrite_links, without_title};
 pub(crate) use plan::clean_title;
 pub use types::{
     ImportConflict, ImportConflictKind, ImportKind, ImportOptions, ImportSummary, Imported,

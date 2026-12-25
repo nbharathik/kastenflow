@@ -5,12 +5,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ProjectContents } from "../../../lib/vault/types";
+import { goToPage } from "../../../shell/parts";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
+import { focusIsLost } from "../../../ui/place";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt, projects } from "../../workspace/tree";
 import { goesWords } from "./contents";
 import { useTrashRequest } from "./request";
+
+/** Where the keyboard was may have gone with the project (its page, its card): then the page that is in front now has it. */
+function keepTheKeyboard(): void {
+  requestAnimationFrame(() => focusIsLost() && goToPage());
+}
 
 export default function TrashProject() {
   const asked = useTrashRequest((s) => s.request?.path ?? null);
@@ -50,6 +57,7 @@ export default function TrashProject() {
     setBusy(true);
     await useWorkspace.getState().trash(path);
     close();
+    keepTheKeyboard();
   };
 
   return (

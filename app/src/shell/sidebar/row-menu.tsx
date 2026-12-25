@@ -22,7 +22,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
 import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
-import { showOverviewTab } from "../../features/projects/overview/overview-prefs";
+import { showOverviewTab } from "../../features/projects/overview/overview-tab";
 import type { SideRow } from "./rows";
 import { setOpen } from "./tree-state";
 

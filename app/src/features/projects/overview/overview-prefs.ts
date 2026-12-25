@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { readDateFilter } from "../../library/date-filter";
+import { ASKED, KEY } from "./overview-tab";
 import { DEFAULT_SORT, NO_FILTERS, type ItemFilters, type Sort, type SortKey } from "./items";
 
 export type Mode = "table" | "gallery";
@@ -19,7 +20,6 @@ export interface OverviewPrefs {
 
 export const DEFAULT_PREFS: OverviewPrefs = { tab: "all", mode: "table", sort: DEFAULT_SORT, filters: NO_FILTERS };
 
-const KEY = (folder: string) => `kasten.overview:${folder}`;
 const SORT_KEYS: readonly SortKey[] = ["updated", "created", "title", "type"];
 const KINDS = ["all", "page", "card", "board", "deck", "diagram"] as const;
 
@@ -47,19 +47,6 @@ function load(folder: string): OverviewPrefs {
   } catch {
     return DEFAULT_PREFS;
   }
-}
-
-/** What a tab is asked to be shown on, from outside the overview: `showOverviewTab`. */
-const ASKED = "kasten-overview-tab";
-
-/** Makes the overview of the project in `folder` show `tab`, whether it is open already or opens next. */
-export function showOverviewTab(folder: string, tab: string): void {
-  try {
-    localStorage.setItem(KEY(folder), JSON.stringify({ ...load(folder), tab }));
-  } catch {
-    // An overview that is open hears it below.
-  }
-  window.dispatchEvent(new CustomEvent(ASKED, { detail: { folder, tab } }));
 }
 
 /** The project's overview preferences and a way to change some of them. */
