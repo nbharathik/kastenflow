@@ -88,7 +88,9 @@ impl Kasten {
         })?;
         let set: ChangeSet =
             serde_json::from_str(&text).map_err(|e| Error::Invalid(e.to_string()))?;
-        if set.id != id {
+        // The pictures lie in the set's own folder, under plain names.
+        let elsewhere = |file: &str| file.contains(['/', '\\', ':', '\0']) || file.starts_with('.');
+        if set.id != id || set.assets.iter().any(|asset| elsewhere(&asset.file)) {
             return Err(Error::Invalid(format!("Not a change set: {id}")));
         }
         Ok(set)
