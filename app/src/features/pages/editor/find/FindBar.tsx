@@ -17,6 +17,7 @@ import { Segmented } from "../../../../ui/Segmented";
 import { clearFind, findState, onFindChange, replaceAll, replaceCurrent, setFindBar, setOptions, setQuery, showMatch, step, type FindOptions } from "./find";
 import { FindResults } from "./FindResults";
 import type { FindOpen } from "./find-keys";
+import { OptionButtons, optionsAfter } from "./OptionButtons";
 import { readFindOptions, writeFindOptions } from "./options";
 import type { SubPageFind } from "./sub-pages";
 import { replaceable, summary, useSubPageReplace, useSubPageResults } from "./use-sub-page-find";
@@ -102,12 +103,11 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
     } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
       enter();
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyC") {
+    } else {
+      const next = optionsAfter(event, options);
+      if (!next) return;
       event.preventDefault();
-      choose({ ...options, matchCase: !options.matchCase });
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyW") {
-      event.preventDefault();
-      choose({ ...options, wholeWord: !options.wholeWord });
+      choose(next);
     }
   };
   const going = replaceable(results.pages);
@@ -132,14 +132,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
         <span className="kasten-find-count" aria-live="polite">
           {here}
         </span>
-        <button type="button" className="ui-icon-btn is-sm kasten-find-option" aria-pressed={options.matchCase} aria-label="Match case" title="Match case (Alt+C)" onClick={() => choose({ ...options, matchCase: !options.matchCase })}>
-          <span aria-hidden="true">Aa</span>
-        </button>
-        <button type="button" className="ui-icon-btn is-sm kasten-find-option" aria-pressed={options.wholeWord} aria-label="Whole word" title="Whole word (Alt+W)" onClick={() => choose({ ...options, wholeWord: !options.wholeWord })}>
-          <span aria-hidden="true" className="kasten-find-word">
-            ab
-          </span>
-        </button>
+        <OptionButtons options={options} onChoose={choose} />
         <IconButton icon="chevron-up" size="sm" label="Previous match" disabled={matches.length === 0} onClick={() => step(view, -1)} />
         <IconButton icon="chevron-down" size="sm" label="Next match" disabled={matches.length === 0} onClick={() => step(view, 1)} />
         <IconButton icon="close" size="sm" label="Close find" onClick={close} />
