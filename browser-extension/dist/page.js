@@ -9,13 +9,45 @@ export function readPage() {
         for (const picture of from.querySelectorAll('img[src^="data:" i]'))
             picture.removeAttribute("src");
     };
+    const seen = (element) => !element || getComputedStyle(element).visibility === "visible";
+    // Copies what lies within `range`, as the browser's own copy does, but without what the page does not show: the
+    // person never saw it. Read from the page itself, since only there is it known how an element is drawn.
+    const shown = (from, range) => {
+        if (from instanceof Text) {
+            if (!seen(from.parentElement))
+                return null;
+            const end = from === range.endContainer ? range.endOffset : from.data.length;
+            return document.createTextNode(from.data.slice(from === range.startContainer ? range.startOffset : 0, end));
+        }
+        if (!(from instanceof Element))
+            return null;
+        // The brackets around a reading are for whatever cannot draw it above the words, as a note cannot.
+        const bracket = from.localName === "rp" && (from.textContent ?? "").trim().length === 1;
+        if (!bracket && getComputedStyle(from).display === "none")
+            return null;
+        const copy = from.cloneNode(false);
+        for (const child of from.childNodes) {
+            const part = range.intersectsNode(child) ? shown(child, range) : null;
+            if (part)
+                copy.appendChild(part);
+        }
+        // An element that is not seen can still hold one that is.
+        return seen(from) || copy.hasChildNodes() ? copy : null;
+    };
     const selection = window.getSelection();
     let selectionHtml = "";
     let selectionText = "";
     if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
         const box = document.createElement("div");
-        for (let i = 0; i < selection.rangeCount; i++)
-            box.appendChild(selection.getRangeAt(i).cloneContents());
+        for (let i = 0; i < selection.rangeCount; i++) {
+            const range = selection.getRangeAt(i);
+            const all = range.commonAncestorContainer;
+            for (const node of all instanceof Text ? [all] : all.childNodes) {
+                const part = range.intersectsNode(node) ? shown(node, range) : null;
+                if (part)
+                    box.appendChild(part);
+            }
+        }
         lighten(box);
         selectionHtml = box.innerHTML;
         selectionText = selection.toString();

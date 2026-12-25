@@ -95,6 +95,10 @@ fn reads_markdown_lines_as_text() {
         "Read the Photo organiser roadmap"
     );
     assert_eq!(readable("> [!note] Title"), "Title");
+    assert_eq!(
+        readable("See ![A chart](../assets/a.png) here!"),
+        "See A chart here!"
+    );
     // A line may start with any character, one byte long or four.
     assert_eq!(
         readable("> 💡 Everything important"),

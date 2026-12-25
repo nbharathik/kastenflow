@@ -6,6 +6,7 @@
 
 import type { AddedAsset, AssetEdit, AssetInfo, AssetUsage, ClipRect, DeckUse, NewAsset, TableFile } from "../../../lib/vault/asset-types";
 import { resolveLink } from "../../../lib/vault/assets";
+import { pictureAddress } from "../../../lib/picture-address";
 import { keepFileUrl } from "../../../lib/vault/file-url";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { type Fence, fenceAfter } from "../links";
@@ -235,7 +236,7 @@ export class MemoryAssets {
 
   private show(path: string, bytes: Uint8Array): void {
     try {
-      keepFileUrl(path, URL.createObjectURL(new Blob([bytes as BlobPart], { type: typeOf(path) })));
+      keepFileUrl(path, pictureAddress(bytes, typeOf(path)));
     } catch {
       // Kept, but shown as a missing picture.
     }

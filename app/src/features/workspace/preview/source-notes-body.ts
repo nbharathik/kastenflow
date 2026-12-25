@@ -117,9 +117,11 @@ function underChapter(body: string, chapters: SourceChapter[], at: number, block
   }
   const over = up < 0 ? undefined : all[heading(up)];
   const end = over ? all.find((h) => h.start > over.start && h.level <= over.level)?.start : undefined;
-  const level = over ? over.level + 1 : 2;
+  // Before the chapter that comes after it, when that is on the page.
+  const after = chapters.flatMap((_, n) => (n > missing[0]! && parent(n) === parent(missing[0]!) ? (all[heading(n)] ?? []) : [])).find((h) => h.start < (end ?? body.length) && h.start > (over?.start ?? -1));
+  const level = after?.level ?? (over ? over.level + 1 : 2);
   const titles = missing.map((of, n) => `${"#".repeat(Math.min(6, level + n))} ${plain(chapters[of]!.title)}\n\n`);
-  return insert(body, end ?? body.length, titles.join("") + block);
+  return insert(body, after?.start ?? end ?? body.length, titles.join("") + block);
 }
 
 /** `body` with the passages put in, each under its chapter: the last one that starts on its page or before. */

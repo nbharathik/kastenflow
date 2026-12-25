@@ -194,7 +194,7 @@ again on the new computer. More ways to back up are under
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options. A new name goes into every page that has the option, as one change with **Undo**. A page that holds a removed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
 - **Collections** keep a search under a name, in the `views` folder. In Search or **All notes**, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
-- The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
+- The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint circle. Click a page to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a faint circle to make that page, drag a page onto another to link it, and drag it onto empty space to make a page linked from it; Undo takes either back. Show the whole vault, one project, or the pages around one page, and filter by pages with no links, missing pages, kind or tag. Type a title in **Find** and press Enter to go to it, and Enter again to open it. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
   - A review opens filled in, from the vault's own history and files: the pages written and changed, journal days, to-dos ticked, projects that moved on, and what agents changed. Below that are the open ends: to-dos whose day has passed, the Inbox's count, and pages begun and left. **Ahead** has what is due next, decisions (pages tagged `#decision`) and a few highlights to revisit. At most three plain questions follow, for you to answer or leave.
   - Everything is kept at first: untick what you do not want, and **Save as note** writes it as an ordinary page. Opening a review changes nothing; a page is written only when you press the button. **Mark the review done** only notes the day: in this window, or for a project on its own page.
@@ -521,12 +521,12 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 - From the web: with a page open in the browser tab, **Save as paper** in the browser bar (or **Browser: save the page as a paper** in the palette) reads the page's own citation tags and opens the form filled in; a page without them gives only its title and address, and says so. The browser extension's popup has the same **Save as paper** when the page offers tags: it opens the form in KastenFlow and makes no note in the Inbox. After you import a single PDF, a notice offers **Add paper…**: the form is filled from the PDF's own information and a DOI or arXiv number on its first page, and the PDF is linked to the reference, so **Open the PDF** appears in References.
 
 **Cite in a page.**
-- Pick **Citation** from the `/` menu, or **Insert citation…** in the palette, and choose a paper by key, author, title or year (add `, p. 4` for a page). It writes `[@key]`, or `[@key, p. 4]`, `[see @a; @b]` and `[-@key]` (the year alone) as plain text in the page; the file keeps exactly that.
+- Type `@` or `[@` and a few letters, pick **Citation** from the `/` menu, or choose **Insert citation…** in the palette, and choose a paper by key, author, title or year (add `, p. 4` for a page). It writes `[@key]`, or `[@key, p. 4]`, `[see @a; @b]` and `[-@key]` (the year alone) as plain text in the page; the file keeps exactly that.
 - The page shows each citation as a chip such as "(Vaswani et al., 2017)", and a card with the title, venue, a link and **Copy citation** when you point at it. A key that is in no `.bib` file shows in a warning colour. The words come back while the cursor is in a citation, so you can edit them. **Ctrl+click** a chip, or press **Ctrl+Enter** inside a citation, to open the reference.
 - **Rename a key** in References shows what the change will touch (the `.bib` file, pages, decks, and pictures clipped from papers that name the key) before it makes it as one change, with **Undo**. Only a managed work can be renamed, and not to a key already used. A citation in a deck's master or layouts is reported and left alone.
 
 **Compare papers.**
-- **Compare papers…** (the palette, the Highlights page, or two or more papers ticked in References) lists your papers that have a PDF, then PDFs without a reference. Tick the papers, choose highlights to start the Evidence column from, name the columns (Question, Method, Evidence, Limitations and Relevance to begin with), and **Create comparison page** makes a table, or **Create outline** makes an outline, as ordinary pages. Every quotation carries its citation and a link back to its PDF page and highlight.
+- **Compare papers…** (the palette, the Highlights page, or two or more papers ticked in References) lists your papers that have a PDF, then PDFs without a reference, then references without a PDF. Tick the papers, choose highlights to start the Evidence column from, name the columns (Question, Method, Evidence, Limitations and Relevance to begin with), and **Create comparison page** makes a table, or **Create outline** makes an outline, as ordinary pages. Every quotation carries its citation and a link back to its PDF page and highlight.
 - In the PDF reader, **Insert in page** on a highlight adds the quotation, its `[@key, p. 3]` and the link back to the page open beside the PDF (if none is open, to a new "Notes on" page beside it).
 - **Get a first draft from AI** is optional and sends nothing until you press **Ask AI for a draft**: **Show what would be sent** lists the exact passages, each with a checkbox. The answer sets quotations apart from the AI's own words ("Written by AI, to check"), marks a quotation it cannot find in the passages and a `[@key]` that is not among the papers sent, and goes into a page only when you ask, under "Draft by AI: check every claim against the source". It is for you to check that a cited passage supports each claim.
 
@@ -845,7 +845,8 @@ AI is optional, and you bring the model.
   opens a picker where a few letters reach any page, and Enter adds the
   note to it. Ctrl+Enter keeps it and opens it in KastenFlow. Days, `#tags`,
   `[]` and `>project` are read as everywhere, and pasted pictures are kept. A web address alone is clipped to the Inbox, or added to a
-  page or the journal as a link. Esc closes it and keeps what you typed
+  page or the journal as a link. A page that is saved already is not saved twice: the notice offers **Open** and
+  **Save another snapshot**. When the page will not come, its link is kept and the notice says why. Esc closes it and keeps what you typed
   for next time. Change the shortcut in Settings → Quick note and notifications.
 - On Linux with Wayland, apps can't claim a global shortcut. Bind
   `kasten-app --capture` in your desktop's keyboard settings instead;
@@ -883,7 +884,8 @@ a page or on its own (it is off until you turn it on). Its cookies and history
 are kept apart from KastenFlow's, no page in it can reach your notes, and it only
 opens web pages. Type an address or something to search for (Ctrl+L), and drag
 the tab to the side, or open a link from a page there (Settings → Browser, **Open
-web links in**; Shift+click uses the other way).
+web links in**; Shift+click uses the other way). An address the browser does not
+open stays in the box, with the reason under it, to be corrected.
 
 - **Capture page** and **Capture selection** read what you are looking at and
   show what would be kept: a title you can change, the start of the text and
@@ -894,8 +896,14 @@ web links in**; Shift+click uses the other way).
   database with views by site and by day. A page you have already kept is
   said so ("Already saved on 2026-09-01 · Open · Save another snapshot"); a
   snapshot is a second card that points back at the first, which is not touched.
+  The notice after **Save** has **Open** and **Undo**: a new card goes to the
+  trash, a quote is taken out of the page again.
+- **Favourite sites.** The star beside the address keeps the page on the start
+  page of a new browser tab; pressing it again takes it off. Settings → Browser
+  has the list, where you can also add a site by its address.
 - **New tabs and keys.** The **+** beside the address box opens a new browser
-  tab with the cursor in the address box. **Ctrl+T** does the same when a
+  tab with the cursor in the address box, and a link that wants a window of
+  its own opens in a tab beside the page. **Ctrl+T** does the same as **+** when a
   browser tab is the one in front (anywhere else it opens Home, as before).
   **Ctrl+T**, **Ctrl+W** (close the tab) and **Ctrl+L** (the address box) keep
   working while a web page has the keyboard, so you need not click out of the
@@ -937,12 +945,12 @@ Browser. What you send while KastenFlow is closed waits in the browser.
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
 - **Pair it once.** Settings → Browser → **Pair** shows a code of eight
-  letters and digits. Open the extension, press **Pair** and type the code. It works
+  letters and digits. Open the extension, type the code and press **Pair**. It works
   once, for two minutes and five tries. You can revoke a paired extension in the same
   place, and it never works again.
 - **Send.** Press the extension's button, or right-click a page, a selection, a link
   or a picture and choose **Send to KastenFlow**. The popup lets you pick where it goes
-  (Captures, a project or a page), and add tags and a **Note**: why you keep it, or a
+  (Captures, a project or a page; **Another page…** finds any page by words of its title), and add tags and a **Note**: why you keep it, or a
   to-do. Your note is written above the page's text, and "read again tomorrow #work" in
   it becomes a to-do with a day and gives the tag. A page sent to a page becomes a quote
   with a link to its source; nothing in the page is changed. A page you already sent is

@@ -12,7 +12,6 @@ import { dayFrom } from "../lib/dates";
 import type { Thought } from "../lib/read-thought";
 import { withoutDay } from "../lib/repeat";
 import { appendTodos } from "../lib/todo-section";
-import { PdfAddress } from "../lib/vault/collection-types";
 import type { VaultClient } from "../lib/vault/types";
 import { aimOf, firstLine, placeName, type Target } from "./targets";
 
@@ -23,6 +22,18 @@ export interface Captured {
   place: string;
   /** It is to be opened, to go on writing. */
   open?: boolean;
+  /** A card was made for it, which Undo can take away. */
+  made?: boolean;
+  /** Only the link was kept: why the page would not come. */
+  why?: string;
+  /** The page is saved already, in the card at `path`: nothing was saved now. */
+  already?: AlreadySaved;
+}
+
+export interface AlreadySaved {
+  url: string;
+  /** The day it was saved, when its card says. */
+  day: string | null;
 }
 
 /** How long a page's title is waited for before the site's name does. */
@@ -47,27 +58,32 @@ async function projectPage(client: VaultClient, slug: string): Promise<string | 
   return (await client.list()).find((n) => n.kind === "project" && n.project === slug)?.path ?? null;
 }
 
-/** The page at `address` as a card; for a PDF's address, the PDF among the PDFs. */
+/** The page at `address` as a card, or the card it is saved in already; for a PDF's address, the PDF among the PDFs. */
 async function clip(client: VaultClient, address: string, place: string): Promise<Captured> {
-  try {
-    const { meta } = await client.clipUrl(address);
-    return { path: meta.path, title: meta.title || hostName(address), place };
-  } catch (err) {
-    if (!(err instanceof PdfAddress)) throw err;
-    const { path } = await client.fetchSource(err.url);
-    return { path, title: path.slice(path.lastIndexOf("/") + 1), place: "your PDFs" };
+  const outcome = await client.clipPage(address);
+  if (outcome.kind === "existing") {
+    const { path, title, captured } = outcome.existing[0]!;
+    return { path, title, place, already: { url: address, day: captured } };
   }
+  if (outcome.kind === "saved") {
+    const { meta } = outcome.note;
+    return { path: meta.path, title: meta.title || hostName(address), place, made: true };
+  }
+  const { path } = await client.fetchSource(outcome.url);
+  return { path, title: path.slice(path.lastIndexOf("/") + 1), place: "your PDFs" };
 }
 
 /** Keeps `thought` at `target`; throws what the core says when it cannot. */
 export async function saveCapture(client: VaultClient, target: Target, thought: Thought): Promise<Captured> {
   const aim = aimOf(target, thought);
   const place = placeName(aim);
+  let why: string | undefined;
   if (aim.kind === "inbox" && isAddress(thought.markdown)) {
     try {
       return await clip(client, thought.markdown.trim(), place);
-    } catch {
+    } catch (err) {
       // The page would not come (offline, refused, not a page): the link is kept as it was typed.
+      why = err instanceof Error ? err.message : String(err);
     }
   }
   const path = aim.kind === "page" ? aim.path : aim.kind === "journal" ? (await client.journal(dayFrom(0))).meta.path : aim.kind === "project" && thought.todo ? await projectPage(client, aim.slug) : null;
@@ -76,5 +92,5 @@ export async function saveCapture(client: VaultClient, target: Target, thought: 
     return { path: note.meta.path, title: note.meta.title || place, place };
   }
   const note = await client.capture(thought.markdown, thought.tags, aim.kind === "project" ? aim.slug : null);
-  return { path: note.meta.path, title: note.meta.title || nameOf(thought), place };
+  return { path: note.meta.path, title: note.meta.title || nameOf(thought), place, made: true, ...(why ? { why } : {}) };
 }
