@@ -227,3 +227,36 @@
   width: 28px;
   height: 28px;
 }
+
+/* ---- The sections in the right panel ------------------------------------ */
+
+.kasten-side-panel .kasten-outline button.kasten-board-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+
+  & i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-xs);
+  }
+
+  & span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & small {
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &[aria-current] {
+    background: var(--color-soft);
+  }
+}

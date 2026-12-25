@@ -110,23 +110,23 @@ describe("the tool strip", () => {
     expect(strip.hasAttribute("data-solid")).toBe(true);
   });
 
-  it("puts a sticky in the middle of the view from its button, and cards and links behind +", async () => {
+  it("puts a sticky in the middle of the view from its button, and the pen and links behind More", async () => {
     await open();
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Tools" })).getByRole("button", { name: "Sticky" }));
     await waitFor(async () => expect((await vault.board(MAIN)).nodes.filter((n) => n.kind === "text")).toHaveLength(2));
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    const menu = screen.getByRole("menu", { name: "Add to the board" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["New cardC", "Link…", "Note…or drag notes in", "Board inside this board…"]);
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
+    const menu = screen.getByRole("menu", { name: "More tools" });
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["PenD", "EraserX", "HandH", "Link…", "Note…or drag notes in", "Board inside this board…"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Link…" }));
     expect(screen.getByRole("dialog", { name: "Add a link" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Web address" }), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Add a link" })).toBeNull();
   });
 
-  it("makes a card or a sticky on a double-click, as chosen in + and kept", async () => {
+  it("makes a card or a sticky on a double-click, as chosen in More and kept", async () => {
     const { view } = await open();
     const pane = view.container.querySelector(".react-flow__pane")!;
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "More tools" }));
     const choice = screen.getByRole("group", { name: "Double-click makes" });
     expect(within(choice).getByRole("button", { name: "Card" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(choice).getByRole("button", { name: "Sticky" }));
@@ -158,6 +158,8 @@ describe("the top of the board", () => {
       "Find on this boardCtrl+F",
       "Focus mode\\",
       "Rename…",
+      "Save as a template…",
+      "Save as a picture or PDF…",
       "Export as an outlineas Markdown",
       "Board keys?",
       "Whiteboard settings",

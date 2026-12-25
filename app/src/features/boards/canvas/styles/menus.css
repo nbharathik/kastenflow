@@ -24,6 +24,17 @@
   transform-origin: 50% 0;
 }
 
+/* Drawn over the window, where it was measured to fit (FloatingPanel.tsx). */
+.kasten-pop.is-floating {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 60;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  transform: none;
+}
+
 /* Beside a button on the strip, level with its top. */
 .kasten-pop.kasten-beside,
 .kasten-beside {

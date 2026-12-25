@@ -6,7 +6,7 @@
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange, type XYPosition } from "@xyflow/react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import type { BoardNode } from "../../../../lib/vault/types";
+import type { BoardNode, NoteFile } from "../../../../lib/vault/types";
 import type { BoardDoc } from "../model/apply";
 import { Z, resized, toFlowEdges, toFlowNodes, type FlowEdge, type FlowNode } from "../model/flow";
 import { carried, hiddenIds } from "../model/sections";
@@ -35,6 +35,10 @@ export interface BoardState {
   /** An expanded card whose editor takes the focus once it shows: in its
    * title (a new card) or at the end of its text. */
   focusCard: { id: string; at: "title" | "end" } | null;
+  /** A new card nobody wrote on yet, and its step in the undo history: it goes when it is left like that (fresh-card.ts). */
+  fresh: { id: string; note: NoteFile; group: string } | null;
+  /** What was just added and may be out of view: the board moves to show it. */
+  reveal: string | null;
   /** More than one node is selected: no resize handles. */
   multi: boolean;
   menu: Menu | null;
@@ -46,6 +50,15 @@ export interface BoardState {
    * they show their side handles. */
   hovered: string | null;
   linking: string | null;
+  /** The thing the keys are on (by-keys.ts), and whether they chose last: it then has the focus ring. */
+  cursor: string | null;
+  byKeys: boolean;
+  /** A connection being made with the keys: where it starts, and the end chosen so far. */
+  link: { from: string; to: string | null } | null;
+  /** What is typed while the field it is meant for is still being made. */
+  ahead: string | null;
+  /** A sticky made to go on writing: the one before it, and its step in the undo history. */
+  nextSticky: { id: string; after: string; group: string } | null;
   /** The view is being panned or zoomed: heavy things wait. */
   viewMoving: boolean;
   /** Notes on the board with agent writing not yet edited or accepted. */
@@ -73,6 +86,8 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     editing: null,
     lost: null,
     focusCard: null,
+    fresh: null,
+    reveal: null,
     multi: false,
     menu: null,
     canUndo: false,
@@ -80,6 +95,11 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     moving: false,
     hovered: null,
     linking: null,
+    cursor: null,
+    byKeys: false,
+    link: null,
+    ahead: null,
+    nextSticky: null,
     viewMoving: false,
     marked: new Set(),
     unsaved: new Set(),

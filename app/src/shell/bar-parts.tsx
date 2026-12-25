@@ -123,8 +123,9 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
 }
 
 /** A whiteboard's: its star and menu, and on a page's map what brings it in step with the page. */
-export function useBoardParts(path: string | null): BarParts {
+export function useBoardParts(path: string | null, paneId: string): BarParts {
   const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  const panelOpen = useShell((s) => s.panels.includes(paneId));
   if (path === null) return NONE;
   const { go, openPath, trash } = useWorkspace.getState();
   return {
@@ -134,6 +135,7 @@ export function useBoardParts(path: string | null): BarParts {
       </Suspense>
     ),
     actions: [star(path, favourite)],
+    panel: { open: panelOpen, onToggle: () => useShell.getState().togglePanel(paneId), keys: keyHint("panel") },
     more: [
       { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
       { label: "All whiteboards", command: "boards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },

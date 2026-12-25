@@ -3,6 +3,7 @@
 // Ctrl+Alt+4 makes a to-do here, not a level-4 heading. Keys the page itself
 // handles (Ctrl+K without a selection opens search) fall through.
 
+import { LEAVE_EDITOR } from "../../leave-editor";
 import { useShell } from "../../../../lib/store";
 import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, type CmdKey } from "@milkdown/kit/core";
@@ -112,7 +113,8 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Shift-ArrowUp": extendBlockSelection(-1),
     "Shift-ArrowDown": extendBlockSelection(1),
     // In focus mode it is the way out, also with the caret in the text.
-    Escape: (state, dispatch, view) => backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
+    Escape: (state, dispatch, view) =>
+      backToCaret(state, dispatch, view) || leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || leaveEditor(dispatch && view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
     Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
@@ -145,6 +147,9 @@ function leaveFocus(run: boolean): boolean {
   if (focusMode && run) toggleFocus();
   return focusMode;
 }
+
+/** Goes back to what the note is shown in, where that takes the keys (a card on a whiteboard). */
+const leaveEditor = (view: EditorView | undefined): boolean => Boolean(view) && !view!.dom.dispatchEvent(new CustomEvent(LEAVE_EDITOR, { bubbles: true, cancelable: true }));
 
 const keys = $prose((ctx) => {
   let handle: ((view: EditorView, event: KeyboardEvent) => boolean) | null = null;

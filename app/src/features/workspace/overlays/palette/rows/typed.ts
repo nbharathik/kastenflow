@@ -17,6 +17,7 @@ import { tagRows } from "./prefixes";
 import { settingsRows } from "./settings";
 import { taskRows } from "./tasks";
 import { textRows } from "./text";
+import { thingRows } from "./things";
 
 /** How many of each kind stand under "Go to", and how many in all. */
 const PAGES = 8;
@@ -82,6 +83,7 @@ export function typedGroups(input: PaletteInput, q: string): PaletteGroup[] {
     { id: "settings", name: "Settings", rows: settingsRows(q) },
     { id: "shortcuts", name: "Shortcuts", rows: shortcutRows(q) },
     { id: "text", name: "Text", rows: textRows(input, q, shown) },
+    { id: "things", name: "On whiteboards and in diagrams", rows: thingRows(input.things ?? [], q) },
     { id: "more", name: null, rows: moreRows(input, q) },
   ];
 }
