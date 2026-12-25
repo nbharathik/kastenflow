@@ -1,6 +1,7 @@
 /* The box for a quick note: a text area over what was understood and a quiet
-   line saying where it goes. */
-.kasten-capture {
+   line saying where it goes. The form of the Inbox and the pages has the same
+   class and a height of its own, so only the box is meant here. */
+div.kasten-capture {
   display: flex;
   height: 100%;
   flex-direction: column;
