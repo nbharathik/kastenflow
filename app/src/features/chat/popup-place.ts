@@ -75,6 +75,15 @@ export function sizeIn(place: PopupPlace, area: Area, button: boolean): { width:
   return { width: Math.min(place.width, maxWidth), height: Math.min(place.height, maxHeight) };
 }
 
+/** The corners beside this one, as the chat's menu names them. */
+export function otherCorners(corner: Corner): { label: string; corner: Corner }[] {
+  const [y, x] = [corner[0], corner[1]];
+  return [
+    { label: x === "r" ? "Move to the left" : "Move to the right", corner: `${y}${x === "r" ? "l" : "r"}` as Corner },
+    { label: y === "b" ? "Move to the top" : "Move to the bottom", corner: `${y === "b" ? "t" : "b"}${x}` as Corner },
+  ];
+}
+
 /** The corner a pop-up let go with its middle at `x`, `y` goes to. */
 export function cornerAt(x: number, y: number, area: Area): Corner {
   return `${y < area.height / 2 ? "t" : "b"}${x < area.width / 2 ? "l" : "r"}` as Corner;

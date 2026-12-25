@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 
 import { motionMs } from "../../lib/motion";
 import { holdWhile } from "../browser/occlusion";
-import { cornerAt, edgesOf, GAP, keepPlace, limitsIn, readPlace, SHEET_BELOW, sizeIn, type Area, type PopupPlace } from "./popup-place";
+import { cornerAt, edgesOf, GAP, keepPlace, limitsIn, readPlace, SHEET_BELOW, sizeIn, type Area, type Corner, type PopupPlace } from "./popup-place";
 
 /** Moved less than this, a press on the header is a press. */
 const DRAG_FROM = 5;
@@ -22,6 +22,8 @@ export interface Popup {
   button: boolean;
   /** In a very narrow window it has the whole width and stays where it is. */
   canMove: boolean;
+  /** To another corner, without dragging. */
+  moveTo(corner: Corner): void;
   style: CSSProperties;
   grip: HTMLAttributes<HTMLElement>;
   /** A new size, while its edge is dragged. */
@@ -78,6 +80,26 @@ export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, butto
   const latest = useRef({ place, area });
   latest.current = { place, area };
 
+  /** Stands at `next` from now on, and gets there from where it was. */
+  const glide = useCallback(
+    (before: DOMRect, next: PopupPlace) => {
+      flushSync(() => setPlace(next));
+      keepPlace(next);
+      const box = el.current;
+      const ms = motionMs(GLIDE_MS);
+      if (!box || !ms || typeof box.animate !== "function") return;
+      const after = box.getBoundingClientRect();
+      box.animate([{ translate: `${before.left - after.left}px ${before.top - after.top}px` }, { translate: "0 0" }], { duration: ms, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    },
+    [el],
+  );
+  const moveTo = useCallback(
+    (corner: Corner) => {
+      if (el.current) glide(el.current.getBoundingClientRect(), { ...latest.current.place, corner });
+    },
+    [el, glide],
+  );
+
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       const box = el.current;
@@ -113,12 +135,7 @@ export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, butto
         const corner = e.type === "pointercancel" ? was.corner : cornerAt(before.left + before.width / 2 - origin.left, before.top + before.height / 2 - origin.top, now);
         delete box.dataset.dragging;
         box.style.translate = "";
-        const next = { ...was, corner };
-        flushSync(() => setPlace(next));
-        keepPlace(next);
-        const after = box.getBoundingClientRect();
-        const ms = motionMs(GLIDE_MS);
-        if (ms && typeof box.animate === "function") box.animate([{ translate: `${before.left - after.left}px ${before.top - after.top}px` }, { translate: "0 0" }], { duration: ms, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+        glide(before, { ...was, corner });
       };
       const stop = () => {
         window.removeEventListener("pointermove", move);
@@ -129,7 +146,7 @@ export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, butto
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);
     },
-    [el],
+    [el, glide],
   );
 
   const { top, bottom } = edgesOf(place.corner, button);
@@ -147,6 +164,7 @@ export function usePopup(el: RefObject<HTMLElement | null>, { on, closing, butto
     area,
     button,
     canMove,
+    moveTo,
     style,
     grip: { onPointerDown },
     resize: setPlace,

@@ -28,7 +28,8 @@ is being written.
   folded chat goes on with its answer.
 - **The button** shows a dot while an answer is written, and a number when chats
   have finished or need you.
-- **Move and resize.** Drag the chat by its top to another corner, and drag its
+- **Move and resize.** Drag the chat by its top to another corner, or choose **Move
+  to the left** or **Move to the top** in its ••• menu, and drag its
   edges to change its size (the arrow keys work on an edge too). Both are
   remembered.
 - **Open at the side** and **Open in the Chat view** at the top of the chat change
