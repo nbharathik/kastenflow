@@ -183,6 +183,7 @@ again on the new computer. More ways to back up are under
 What you type is saved as you go, and it is saved first whenever something else is about to change, move, export or hand on the page it is in. When a file cannot be written (the disk is full, the vault's folder is away), KastenFlow keeps trying and says which page it is.
 
 - **Quitting waits for the save.** When it cannot be made, KastenFlow names the page and asks: **Try again**, **Stay here**, or **Keep the words and quit**, which keeps them on this computer. An update and opening another vault stop there instead, and name the page.
+- **A whiteboard keeps them in place.** Words its file did not take stay on the sticky, the section or the line you wrote them on, marked **Not saved**. A click on the mark tries again, and moving things about does not lose them.
 - **Words that were kept are offered when it next opens**, after a crash too: "Words from 2 pages were not saved last time", with **Look**. The list says where each is from and how it starts. **Open** puts the words back where they belong (in a copy beside the page when both changed the same lines), **Copy** copies them, and **Drop** lets them go, with **Undo**. Opening the page itself puts them back as well. **Words that were not saved** in the palette opens the list for as long as there is something in it.
 
 ## Coming from another app
