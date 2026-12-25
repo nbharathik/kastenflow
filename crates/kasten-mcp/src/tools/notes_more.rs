@@ -60,7 +60,7 @@ pub(crate) fn list_trash(k: &Kasten) -> Result<Value> {
     let notes: Vec<_> = k
         .list_trash()?
         .into_iter()
-        .filter(|t| t.original.ends_with(".md"))
+        .filter(|t| kasten_core::note_name::is_note(&t.original))
         .collect();
     Ok(json!({ "total": notes.len(), "trash": as_json(notes)? }))
 }
@@ -86,7 +86,23 @@ fn place_of(path: &str) -> String {
     }
 }
 
-fn choice<'a>(
+/// The place asked for. One there is not is refused: an empty list would say
+/// that nothing is left to do there.
+fn asked_place(k: &Kasten, given: Option<&str>) -> Result<String> {
+    let place = given.map_or("all", str::trim);
+    if let Some(name) = place.strip_prefix("project:") {
+        return Ok(format!("project:{}", k.project_folder(name)?));
+    }
+    match place {
+        "" => Ok("all".to_owned()),
+        "all" | "journal" | "other" => Ok(place.to_owned()),
+        _ => Err(Error::Invalid(
+            "where is one of: all, journal, other, project:<folder name>".to_owned(),
+        )),
+    }
+}
+
+pub(super) fn choice<'a>(
     given: &'a Option<String>,
     ok: &[&str],
     default: &'a str,
@@ -112,7 +128,7 @@ pub(crate) fn list_tasks(k: &Kasten, a: ListTasksArgs) -> Result<Value> {
         .chain(DAY_WORDS)
         .collect();
     let due = choice(&a.due, &kinds, "any", "due")?;
-    let place = a.place.as_deref().map_or("all", str::trim);
+    let place = asked_place(k, a.place.as_deref())?;
     let day = a.today.clone().unwrap_or_else(today);
     // `week` is the next seven days, by its older name.
     let word = if due == "week" { "next-7-days" } else { due };
