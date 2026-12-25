@@ -18,6 +18,7 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
 import { tauriProjects } from "./projects-tauri";
@@ -274,6 +275,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriBundles,
     ...tauriHealth,
     ...tauriRescue,
+    ...tauriDesk,
     ...tauriAgentModes,
     ...tauriAgentsNow,
     ...tauriBatch,

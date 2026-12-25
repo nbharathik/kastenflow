@@ -27,6 +27,7 @@ import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
+import { DESK_FILE, followDesk, leaveDesk, openDesk } from "./desk";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
@@ -121,7 +122,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // What could be undone belongs to the vault that was open.
       forgetSteps();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
-      const { kept, fresh } = client ? openVaultWindow(client.label) : { kept: null, fresh: false };
+      leaveDesk();
+      const id = client ? await client.vaultId().catch(() => null) : null;
+      if (get().client !== client) return;
+      const { kept, fresh } = client ? openVaultWindow(client.label, id) : { kept: null, fresh: false };
       if (kept) {
         const { layout, stack, stackOpen } = readLayout(kept);
         // Someone may have gone somewhere while the vault was opening: that stays in front.
@@ -137,6 +141,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (kept) keepYesterday(get().layout, get().notes, true);
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
+      if (client) void openDesk(client, get().toast);
       if (client) reportStartup();
       // Tabs and stack cards for notes that are gone (deleted meanwhile) close.
       if (client) {
@@ -193,6 +198,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     async filesChanged(paths) {
+      if (paths.length > 200 || paths.includes(DESK_FILE)) void followDesk();
       // A big change (a pull, a bulk edit) or a folder moved as a whole
       // (reported without its files) reloads everything at once.
       const folder = paths.some((p) => !/\.[a-z0-9]+$/i.test(p.slice(p.lastIndexOf("/") + 1)));

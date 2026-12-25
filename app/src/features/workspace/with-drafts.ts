@@ -18,6 +18,7 @@ import { HEALTH_RULES } from "../../lib/vault/health-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
+import { DESK_RULES } from "../../lib/vault/desk-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
@@ -202,6 +203,7 @@ const RULES = {
   ...BUNDLE_RULES,
   ...HEALTH_RULES,
   ...RESCUE_RULES,
+  ...DESK_RULES,
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,
   ...BATCH_RULES,

@@ -12,6 +12,7 @@ use super::undo_projects::ProjectMove;
 use super::undo_steps::{Stop, in_order, plan, write_one};
 use super::{Change, Kasten};
 use crate::config::CONFIG_PATH;
+use crate::desk::DESK_PATH;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
 use crate::publish::RECORD_PATH;
@@ -199,6 +200,12 @@ impl Kasten {
                     .to_owned(),
             ));
         }
+        if !changes.is_empty() && changes.iter().all(|c| c.path == DESK_PATH) {
+            return Err(Error::Invalid(
+                "This is where you keep your favourites, pins and tab sets. Change them where they are shown"
+                    .to_owned(),
+            ));
+        }
         if let Some(conflict) = self.revert(history, &commit, now, &[])? {
             return Ok(Undone {
                 reverted: Vec::new(),
@@ -230,7 +237,8 @@ impl Kasten {
         let mut changes = history.changes(&commit.id)?;
         // What is on the web does not change by an undo here, so the record
         // of it stays, also when a commit of outside changes holds it.
-        changes.retain(|change| change.path != RECORD_PATH);
+        // Neither do favourites and pins, which went in with somebody's typing.
+        changes.retain(|change| change.path != RECORD_PATH && change.path != DESK_PATH);
         let mut trailers = vec![("Kasten-Undo", commit.id.clone())];
         trailers.extend(by.iter().cloned());
         // Files that went along with a project and that History does not hold.

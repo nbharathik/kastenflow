@@ -54,6 +54,7 @@ mod deck_limits;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
+mod desk;
 mod diagram_agent;
 mod diagram_edit;
 mod diagram_picture;

@@ -16,7 +16,11 @@ use crate::time::Instant;
 use crate::trash::free_stamp;
 
 /// What a restore of the vault leaves as it is now.
-pub(super) const KEPT: [&str; 2] = [crate::config::CONFIG_PATH, crate::publish::RECORD_PATH];
+pub(super) const KEPT: [&str; 3] = [
+    crate::config::CONFIG_PATH,
+    crate::publish::RECORD_PATH,
+    crate::desk::DESK_PATH,
+];
 
 /// What a vault restore changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]

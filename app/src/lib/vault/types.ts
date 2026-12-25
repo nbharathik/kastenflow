@@ -18,6 +18,7 @@ import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
+import type { DeskOps } from "./desk-types";
 import type { RescueOps } from "./rescue-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
@@ -147,6 +148,7 @@ export interface VaultClient
     BundleOps,
     HealthOps,
     RescueOps,
+    DeskOps,
     AgentModeOps,
     AgentsNowOps,
     BatchOps,
