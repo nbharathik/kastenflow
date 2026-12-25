@@ -12,7 +12,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
 import { MemoryAnimations } from "./memory-animations";
 import { parseSchema, propsBlock } from "./memory-extras";
-import { isConflictCopy, previewHealth } from "./memory-health";
+import { isConflictCopy, originalOf, previewHealth } from "./memory-health";
 import { eolOf } from "./memory-notes";
 import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
@@ -21,6 +21,8 @@ import { checkProps } from "./props-check";
 import { findTask, stateProps } from "./project-state";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
+
+const DESKTOP_ONLY = "Putting a vault right needs the desktop app";
 
 export class MemoryProjects extends MemoryAnimations {
   /** Made when first asked for or first written to (see `persist`). */
@@ -54,7 +56,7 @@ export class MemoryProjects extends MemoryAnimations {
 
   async projectSummaries(today: string = dayFrom()): Promise<ProjectSummary[]> {
     const notes = await this.list();
-    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), today });
+    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), diagrams: await this.diagrams(), today });
   }
 
   async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
@@ -99,7 +101,9 @@ export class MemoryProjects extends MemoryAnimations {
   }
 
   private async sourceHost(): Promise<SourceHost> {
-    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
+    const { boards, decks, diagrams, drawings } = this.data;
+    const fileOf = (path: string) => boards?.[path] ?? decks?.[path] ?? diagrams?.[path] ?? drawings?.[path];
+    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", things: [...(await this.boards()), ...(await this.decks()), ...(await this.diagrams())], fileOf, tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
   }
 
   async previewProjectSetup(project: string): Promise<SetupSource> {
@@ -148,8 +152,8 @@ export class MemoryProjects extends MemoryAnimations {
 
   /** Whether the preview holds a file of any kind at `path`. */
   private hasFile(path: string): boolean {
-    const { files, boards, decks, tags } = this.data;
-    return Boolean(files[path] || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
+    const { files, boards, decks, diagrams, drawings, tags } = this.data;
+    return Boolean(files[path] || diagrams?.[path] !== undefined || drawings?.[path] !== undefined || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
   }
 
   async previewSetup(id: string, target: SetupTarget): Promise<SetupPlan> {
@@ -168,6 +172,8 @@ export class MemoryProjects extends MemoryAnimations {
     for (const { path, text } of planned.files) {
       if (path.endsWith(".canvas")) (this.data.boards ??= {})[path] = text;
       else if (path.endsWith(".deck")) (this.data.decks ??= {})[path] = text;
+      else if (path.endsWith(".drawio")) (this.data.diagrams ??= {})[path] = text;
+      else if (path.endsWith(".drawio.svg")) (this.data.drawings ??= {})[path] = text;
       else if (path.endsWith(".yaml")) (this.data.tags ??= {})[path] = text;
       else this.put(path, text);
     }
@@ -192,6 +198,7 @@ export class MemoryProjects extends MemoryAnimations {
       trash: trash.length,
       conflicts: notes.map((n) => n.path).filter(isConflictCopy),
       indexed: notes.length,
+      held: new Set(notes.map((n) => n.path)),
     });
   }
 
@@ -202,4 +209,32 @@ export class MemoryProjects extends MemoryAnimations {
 
   /** The preview keeps no index and no watcher: nothing to read again. */
   async rescanVault(): Promise<void> {}
+
+  async keepCopy(copy: string, original: string): Promise<string | null> {
+    if (!isConflictCopy(copy) || originalOf(copy) !== original) throw new Error(`${copy} is no copy of ${original}`);
+    const { body } = splitFrontmatter(this.get(copy).text);
+    const page = this.get(original);
+    await this.saveBody(original, body, page.hash);
+    await this.trash(copy);
+    return null;
+  }
+
+  // The preview keeps no history, settings file or backup that could need this.
+  async startHistoryAgain(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async historyFromBackup(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async writeSettingsAgain(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async vaultMoved(): Promise<null> {
+    return null;
+  }
+
+  async answerVaultMoved(): Promise<void> {}
 }

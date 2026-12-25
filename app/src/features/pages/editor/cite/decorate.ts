@@ -6,7 +6,7 @@
 // touches the citation. A key the bibliography lacks is drawn as the key, in a
 // warning colour. No node, mark or schema is added.
 
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
@@ -15,7 +15,7 @@ import { openReference } from "../../../references/requests";
 import { el } from "../ui/dom";
 import { bookReady, ensureBook, lookup, onBook } from "./book";
 import { cardOwner, hideCard, scheduleCard, scheduleHide } from "./card";
-import { changedBlocks } from "../changed-span";
+import { changedBlocks, remarked, type Span } from "../changed-span";
 import { groupAt, rescanGroups, scanDoc, type DocGroup } from "./doc-groups";
 import { groupLabel } from "./label";
 import { registerCiter } from "./registry";
@@ -30,10 +30,13 @@ interface CiteState {
   decorations: DecorationSet;
 }
 
+/** Whether the selection is in or beside a group: its words show then. */
+const isEdited = (g: DocGroup, selection: EditorState["selection"]) => selection.from <= g.to && selection.to >= g.from;
+
 function editingOf(groups: readonly DocGroup[], selection: EditorState["selection"]): string {
   let out = "";
   groups.forEach((g, i) => {
-    if (selection.from <= g.to && selection.to >= g.from) out += `${i},`;
+    if (isEdited(g, selection)) out += `${i},`;
   });
   return out;
 }
@@ -85,13 +88,12 @@ function chip(view: EditorView, getPos: () => number | undefined, group: DocGrou
   return span;
 }
 
-function decorate(state: Pick<EditorState, "doc" | "selection">, groups: readonly DocGroup[]): DecorationSet {
-  if (groups.length === 0) return DecorationSet.empty;
-  const { selection } = state;
+/** What is drawn for `groups`: a chip each, or the words of one that is edited. */
+function marksOf(groups: readonly DocGroup[], selection: EditorState["selection"]): Decoration[] {
   const marks: Decoration[] = [];
   for (const group of groups) {
     // The words are shown while the caret or a selection is in or beside the citation.
-    if (selection.from <= group.to && selection.to >= group.from) {
+    if (isEdited(group, selection)) {
       marks.push(Decoration.inline(group.from, group.to, { class: "kasten-cite-src is-editing" }));
       continue;
     }
@@ -112,7 +114,21 @@ function decorate(state: Pick<EditorState, "doc" | "selection">, groups: readonl
       }),
     );
   }
-  return DecorationSet.create(state.doc, marks);
+  return marks;
+}
+
+function decorate({ doc, selection }: Pick<EditorState, "doc" | "selection">, groups: readonly DocGroup[]): DecorationSet {
+  return groups.length === 0 ? DecorationSet.empty : DecorationSet.create(doc, marksOf(groups, selection));
+}
+
+/** `old` after `tr`: what was drawn moves along, and only the groups in the changed blocks, and those the selection came to
+ * or left, are drawn again. */
+function redrawn(old: CiteState, groups: readonly DocGroup[], tr: Transaction, span: Span | null, before: EditorState, state: EditorState): DecorationSet {
+  const { selection } = state;
+  const wereOpen = new Set(old.groups.filter((g) => isEdited(g, before.selection)).map((g) => tr.mapping.map(g.from, 1)));
+  const inSpan = (g: DocGroup) => span !== null && g.from >= span.from && g.to <= span.to;
+  const again = groups.filter((g) => inSpan(g) || wereOpen.has(g.from) !== isEdited(g, selection));
+  return remarked(old.decorations.map(tr.mapping, tr.doc), tr.doc, span ? [span, ...again] : again, marksOf(again, selection));
 }
 
 export const citeState = (state: EditorState): CiteState | undefined => key.getState(state);
@@ -127,7 +143,7 @@ export const citePlugin = $prose(
           const groups = scanDoc(state.doc);
           return { groups, editing: editingOf(groups, state.selection), decorations: decorate(state, groups) };
         },
-        apply: (tr, old, _before, state) => {
+        apply: (tr, old, before, state) => {
           const asked = tr.getMeta(key) !== undefined;
           if (!tr.docChanged && !tr.selectionSet && !asked) return old;
           // Only the blocks the change touched are read again; the other groups are moved along.
@@ -136,7 +152,9 @@ export const citePlugin = $prose(
           const editing = editingOf(groups, state.selection);
           // A caret that moves between words, outside every citation, draws nothing new.
           if (!span && !asked && editing === old.editing) return old;
-          return { groups, editing, decorations: decorate(state, groups) };
+          // What the bibliography says changed: every label may have.
+          const decorations = asked ? decorate(state, groups) : redrawn(old, groups, tr, span, before, state);
+          return { groups, editing, decorations };
         },
       },
       props: {

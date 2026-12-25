@@ -32,7 +32,6 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
   const [picked, setPicked] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(false);
   const texts = useRef(new Map<string, string | null>());
-  const loaded = versions !== null;
   const asked = usePanel((s) => (s.before?.path === note.path ? s.before.commit : null));
   // Once a version far back was asked for, the list keeps reaching to it.
   const [limit, setLimit] = useState(LIMIT);
@@ -58,29 +57,32 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
       live = false;
     };
   }, [client, note.path, asked]);
+  // Counts the restores: each is a version of its own, and shows without the pause.
+  const [restores, setRestores] = useState(0);
+  const read = useRef(-1);
 
   useEffect(() => {
     let live = true;
-    // At once when the tab opens; after a pause while the page is being edited.
+    // At once when the tab opens and after a restore; after a pause while the page is being edited.
     const timer = setTimeout(
       () => {
         client.history(note.path, limit).then(
           (found) => {
             if (!live) return;
+            read.current = restores;
             setVersions(found);
             setError(null);
           },
           (err: unknown) => live && setError(errorText(err)),
         );
       },
-      loaded ? 1000 : 0,
+      read.current === restores ? 1000 : 0,
     );
     return () => {
       live = false;
       clearTimeout(timer);
     };
-    // `loaded` only picks the delay; it is no reason to fetch again.
-  }, [client, note.path, note.modified, status, limit]);
+  }, [client, note.path, note.modified, status, restores, limit]);
 
   const index = versions ? Math.max(0, versions.findIndex((v) => v.id === picked)) : 0;
   const selected = useRef<HTMLLIElement | null>(null);
@@ -159,6 +161,10 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
         texts={texts.current}
         showChanges={showChanges}
         onShowChanges={setShowChanges}
+        onRestored={() => {
+          setPicked(null);
+          setRestores((n) => n + 1);
+        }}
         page={page}
       />
     </div>

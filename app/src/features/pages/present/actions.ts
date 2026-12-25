@@ -5,7 +5,10 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { pageFor } from "../../workspace/page/open-page";
 import { setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { useWorkspace } from "../../workspace/store";
+import { isTalk, presentTalkPage } from "../../talk/state";
+import { currentProject } from "../../projects/overview/open";
 import { presentPage } from "../editor/sections/registry";
+import { useStoryboard } from "./storyboard/state";
 import { setSmartSide, type SmartSide } from "../../smart/use-smart-side";
 
 /** What the editor knows a page by: its note id, or its path while it is a draft. */
@@ -19,6 +22,7 @@ export function presentThisPage(note: NoteMeta): void {
     void import("../../smart/author/flows").then((m) => m.togglePresentSmart());
     return;
   }
+  if (isTalk(note.path)) return presentTalkPage(note);
   if (presentPage(pageKeyOf(note)) === 0) useWorkspace.getState().toast("Nothing to present yet. Each section is a slide: a line of --- starts the next one.");
 }
 
@@ -55,6 +59,13 @@ export function toggleSmartPage(note: NoteMeta): void {
 export function showSmartSide(note: NoteMeta, side: SmartSide): void {
   const session = pageFor(note.path);
   if (session && usePageLayouts.getState().of.get(session)?.layout === "smart") setSmartSide(pageKeyOf(note), side);
+}
+
+/** Asks which pages of the project the person is in to make a talk from. */
+export function talkFromProject(): void {
+  const { place, notes } = useWorkspace.getState();
+  const project = currentProject(place, notes);
+  if (project) useStoryboard.getState().choose(project);
 }
 
 /** Makes a deck of the sections of `note` (loaded when first asked, with the slide engine). */

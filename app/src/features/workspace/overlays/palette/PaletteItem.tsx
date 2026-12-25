@@ -7,7 +7,7 @@ import type { PaletteRow } from "./types";
 /** One row: its icon, name, details, a fact and its key. The list hears the mouse for all of them. */
 export const PaletteItem = memo(function PaletteItem({ row, index, id, chosen }: { row: PaletteRow; index: number; id: string; chosen: boolean }) {
   return (
-    <div role="option" id={id} data-index={index} aria-selected={chosen} title={row.title ?? (row.detail ? `${row.label}\n${row.detail}` : row.label)} className="kasten-palette-item">
+    <div role="option" id={id} data-index={index} data-ahead={row.path} aria-selected={chosen} title={row.title ?? (row.detail ? `${row.label}\n${row.detail}` : row.label)} className="kasten-palette-item">
       <span className="kasten-palette-item-icon" aria-hidden="true">
         <IconOrEmoji icon={row.icon} />
       </span>

@@ -1,5 +1,5 @@
 //! The searches kept outside a tag's own file: collections, a project's
-//! tables and the queries of smart pages. When a tag, a property or an option
+//! views and the queries of smart pages. When a tag, a property or an option
 //! gets another name they are found and followed here, each file changed only
 //! in the lines that name it.
 
@@ -21,7 +21,8 @@ use crate::vault::Vault;
 pub(super) enum Search {
     /// `query`, `filter`, `sort` and `display`.
     Collection,
-    /// A table view, with its `filter`, `sort` and `columns`.
+    /// A project's saved view: its `filter`, `sort` and `columns`, and the
+    /// properties it groups and dates by. Over its tasks when `of` is `tasks`.
     Table,
     /// `tag`, `filter` and `sort`.
     Smart,
@@ -96,7 +97,7 @@ impl Followed {
         Ok(())
     }
 
-    /// A project's tables, each a line of JSON in the page's `overview`.
+    /// A project's saved views, each a line of JSON in the page's `overview`.
     fn tables(
         &mut self,
         vault: &Vault,

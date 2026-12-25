@@ -56,6 +56,7 @@ import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
 import { MemorySearch } from "./memory-search";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { setUpSkills } from "./memory-skills";
+import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
@@ -186,7 +187,7 @@ export class MemoryVault extends MemorySearch implements VaultClient {
 
   /** Each page is written as its own version; there is no one commit to undo (`commit` is null). */
   async replaceUnder(request: ReplaceRequest): Promise<Replaced> {
-    return this.written(planReplace(await this.list(), (path) => this.get(path), request));
+    return this.writtenOut(planReplace(await this.list(), (path) => this.get(path), request));
   }
 
   async findWithin(scope: ReplaceScope, spec: FindSpec, maxNotes = 200): Promise<NoteMatches[]> {
@@ -195,7 +196,7 @@ export class MemoryVault extends MemorySearch implements VaultClient {
 
   async replaceWithin(request: WideReplace): Promise<Replaced> {
     const paths = await this.scoped(request.scope);
-    return this.written(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
+    return this.writtenOut(planAmong(() => paths, (path) => this.get(path), request, "in that place"));
   }
 
   /** The notes a project, a list of pages or the vault holds, templates aside. */
@@ -207,7 +208,7 @@ export class MemoryVault extends MemorySearch implements VaultClient {
     return notes.filter((n) => among.has(n.path)).map((n) => n.path);
   }
 
-  private written(edits: { path: string; text: string; count: number }[]): Replaced {
+  private writtenOut(edits: { path: string; text: string; count: number }[]): Replaced {
     for (const edit of edits) this.put(edit.path, edit.text);
     return { commit: null, notes: edits.map((e): [string, number] => [e.path, e.count]), total: edits.reduce((sum, e) => sum + e.count, 0) };
   }
@@ -364,6 +365,12 @@ export class MemoryVault extends MemorySearch implements VaultClient {
     return this.setTagList(name, "properties", properties);
   }
 
+  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
+  planTagProperties = this.tagHost.planTagProperties;
+  changeTagProperties = this.tagHost.changeTagProperties;
+  planTagRename = this.tagHost.planTagRename;
+  renameTag = this.tagHost.renameTag;
+
   /** The browser preview has no formula engine: cells stay empty. */
   async tagFormulas(_tag: string, _today: string): Promise<FormulaFill> {
     return { values: {}, problems: {} };
@@ -396,6 +403,11 @@ export class MemoryVault extends MemorySearch implements VaultClient {
       const items = props[key];
       if (Array.isArray(items)) props[key] = relationIds(items as string[], notes, (p) => this.parentId(p));
     }
+    return this.putProps(path, props);
+  }
+
+  /** Writes values as they are; `updateProps` holds them to the tags' schemas first. */
+  private async putProps(path: string, props: Record<string, unknown>): Promise<NoteFile> {
     // Read after: a note given an id may be this one.
     const current = this.get(path);
     const eol = eolOf(current.text);

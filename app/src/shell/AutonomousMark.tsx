@@ -46,12 +46,13 @@ export function AutonomousMark() {
     window.addEventListener("focus", look);
     return () => window.removeEventListener("focus", look);
   }, []);
-  // The clock stands still while nothing is on: a new answer is held against the time it came.
+  // The clock is watched only while there is an end to wait for.
+  const shown = view !== null && autonomousOn(view, now);
+  useInterval(() => setNow(Date.now()), TICK_MS, shown);
+  // What was just read is held against the time now, not against the last tick.
   useEffect(() => {
     setNow(Date.now());
   }, [view]);
-  // Without a scope that is on there is nothing for the clock to end.
-  useInterval(() => setNow(Date.now()), TICK_MS, Boolean(view && autonomousOn(view, now)));
 
   useEffect(() => {
     if (!pinned) return;
@@ -62,7 +63,7 @@ export function AutonomousMark() {
     return () => document.removeEventListener("pointerdown", away, true);
   }, [pinned]);
 
-  if (!view || !autonomousOn(view, now)) return null;
+  if (!shown) return null;
   const open = pinned || hover || focus;
   const close = () => {
     setPinned(false);

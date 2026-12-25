@@ -75,8 +75,6 @@ const DIALOGS: DialogName[] = [
   "table",
   "link",
   "export",
-  "png",
-  "web",
   "about",
   "import",
   "lint",
@@ -198,11 +196,11 @@ describe("5. closing a toolbar dropdown or popover", () => {
     const made = await audit();
     for (const how of ["escape", "outside", "row"] as const) {
       made.stage().focus();
-      click(button("Zoom"));
+      click(button("Layout"));
       await nextFrame();
       if (how === "escape") fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
       else if (how === "outside") fireEvent.pointerDown(document.body, { button: 0 });
-      else click(row("50%"));
+      else click(row("Two columns"));
       expect(screen.queryByRole("menu"), how).toBeNull();
       expectFocusIn(made.root);
     }

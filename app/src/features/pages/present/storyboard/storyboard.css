@@ -1,0 +1,273 @@
+/* The storyboard: a row for each slide, its picture first and the words beside it. Fields show their edge only while they are used, and a
+   row's actions come with the pointer or the focus, in room that is always kept. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .sb-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 34%) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+    padding: var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--color-line);
+    scroll-margin: var(--space-3);
+  }
+  .sb-row:last-child {
+    border-bottom: 0;
+  }
+  .sb-row[data-out] :is(.sb-frame, .sb-title, .sb-number) {
+    opacity: 0.45;
+  }
+  .sb-picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    text-align: left;
+  }
+  .sb-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    box-shadow: var(--shadow-ring-strong);
+    pointer-events: none;
+  }
+  /* The slide covers the frame's own ring, so the line is drawn over it. */
+  .sb-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-ring-strong);
+  }
+  .sb-number {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sb-words {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sb-title {
+    min-width: 0;
+    height: 32px;
+    flex: 1;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    background: transparent;
+    font-size: var(--text-15);
+    font-weight: 600;
+    outline: none;
+    text-overflow: ellipsis;
+  }
+  .sb-title::placeholder {
+    color: var(--color-faint);
+    font-weight: 400;
+  }
+  .sb-title:hover:not(:disabled),
+  .sb-line:hover {
+    background: var(--color-hover);
+  }
+  .sb-title:focus,
+  .sb-line:focus {
+    background: transparent;
+    box-shadow: var(--shadow-ring-strong);
+  }
+  .sb-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .sb-row:is(:hover, :focus-within, [data-out]) .sb-actions,
+  .sb-actions:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .sb-actions {
+      opacity: 1;
+    }
+  }
+
+  .sb-line {
+    min-height: 24px;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-md);
+    font-size: var(--text-13);
+    line-height: 20px;
+    outline: none;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .sb-line.is-point {
+    font-size: var(--text-14);
+  }
+  .sb-line:empty::before {
+    content: attr(data-placeholder);
+    color: var(--color-faint);
+    pointer-events: none;
+  }
+  .sb-line [data-link] {
+    color: var(--color-accent);
+  }
+  .sb-line code {
+    padding: 0 3px;
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+  .sb-lines > li {
+    display: flex;
+    align-items: flex-start;
+  }
+  .sb-bullet {
+    display: grid;
+    width: 20px;
+    height: 24px;
+    flex-shrink: 0;
+    place-items: center end;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    font-variant-numeric: tabular-nums;
+  }
+  .sb-task {
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid var(--color-faint);
+    border-radius: var(--radius-sm);
+  }
+  .sb-task[data-done] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+  .sb-empty {
+    display: block;
+    width: 100%;
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-faint);
+    font-size: var(--text-13);
+    text-align: left;
+  }
+  .sb-empty:hover {
+    background: var(--color-hover);
+  }
+
+  .sb-still {
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+  }
+  .sb-still > .ui-icon-btn {
+    opacity: 0;
+  }
+  .sb-still:is(:hover, :focus-within) > .ui-icon-btn {
+    opacity: 1;
+  }
+  .sb-piece {
+    min-width: 0;
+    max-height: 180px;
+    flex: 1;
+    overflow: auto;
+    border-radius: var(--radius-sm);
+  }
+  .sb-piece:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .sb-image {
+    max-width: 100%;
+    max-height: 96px;
+    border-radius: var(--radius-sm);
+  }
+  .sb-table {
+    border-collapse: collapse;
+    font-size: var(--text-12);
+  }
+  .sb-table :is(th, td) {
+    padding: 2px var(--space-2);
+    border: 1px solid var(--color-line-strong);
+    text-align: left;
+    vertical-align: top;
+  }
+  .sb-code {
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    font-family: var(--font-mono);
+    font-size: var(--text-12);
+    white-space: pre;
+  }
+
+  .sb-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-1);
+    padding: 0 var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+  .sb-notes {
+    display: flex;
+    height: 24px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+    border-radius: var(--radius-sm);
+  }
+  .sb-notes:hover {
+    color: var(--color-ink);
+  }
+  .sb-said {
+    padding-left: var(--space-4);
+  }
+
+  .sb-layouts {
+    top: 100%;
+    right: 0;
+    width: 340px;
+    margin-top: var(--space-1);
+    padding: var(--space-3);
+  }
+  .sb-layout {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--radius-md);
+    font-size: var(--text-12);
+    text-align: left;
+  }
+  .sb-layout:hover {
+    background: var(--color-hover);
+  }
+  .sb-layout[aria-checked="true"] {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+
+  /* Choosing pages: the pages at the left, their sections at the right. */
+  .sb-choose {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-6);
+  }
+  .sb-choose .ui-row-check {
+    opacity: 1;
+  }
+}

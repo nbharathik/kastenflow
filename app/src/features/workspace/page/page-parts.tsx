@@ -1,0 +1,50 @@
+// The parts beside a page that most openings do not show. Their code loads
+// when they are first shown, or ahead of that while the window rests, once
+// the page can be read. Until it is here their room is kept, so the page does
+// not move.
+
+import { Suspense, type ComponentProps } from "react";
+
+import { whenIdle } from "../../../lib/idle";
+import { fetchPutOff, laterPart } from "../../../lib/later";
+import { lazyNow } from "../../../lib/lazy-now";
+import { editorReady } from "../../pages/editor/pool";
+import { PANEL_SHARE, usePanelWidth } from "../../panel/panel-store";
+import { usePaneId } from "../pane-context";
+
+const Panel = lazyNow(() => import("../../panel/RightPanel").then((m) => m.RightPanel));
+const Comments = laterPart(() => import("../../pages/comments/CommentsColumn").then((m) => m.CommentsColumn));
+const Source = laterPart(() => import("./SourcePanel").then((m) => m.SourcePanel));
+
+/** The right panel's room, as wide as the panel was left. */
+function PanelPlace() {
+  const width = usePanelWidth(usePaneId());
+  return <div className="kasten-panel-place" style={{ width, maxWidth: `${PANEL_SHARE * 100}%` }} aria-hidden="true" />;
+}
+
+export function RightPanel(props: ComponentProps<typeof Panel>) {
+  return (
+    <Suspense fallback={<PanelPlace />}>
+      <Panel {...props} />
+    </Suspense>
+  );
+}
+
+export function CommentsColumn(props: ComponentProps<typeof Comments>) {
+  return <Comments {...props} waiting={<div className="kasten-comments-place" aria-hidden="true" />} />;
+}
+
+export function SourcePanel(props: ComponentProps<typeof Source>) {
+  return <Source {...props} waiting={<div className="kasten-page-source" aria-hidden="true" />} />;
+}
+
+/** The code of all of them, with everything else that was put off (and for tests that look at once). */
+export const pageParts = (): Promise<unknown> => Promise.all([Panel.load(), fetchPutOff()]);
+
+/** Fetches it when the first page can be read. A development build compiles each file when it is asked for, so there it waits for the first use. */
+export function fetchPageParts(): void {
+  if (import.meta.env.MODE === "test" || import.meta.env.DEV) return;
+  const rest = editorReady().then(() => new Promise<void>((resolve) => void whenIdle(resolve, 4000)));
+  // Ahead of need: each part is fetched again, and says what is wrong, when it is shown.
+  void rest.then(pageParts).catch(() => {});
+}

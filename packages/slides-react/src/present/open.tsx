@@ -24,6 +24,12 @@ export interface PresentRequest {
   controls?: boolean;
   /** Whether the mouse toolbar shows at the bottom left while the pointer moves (off when left out). */
   toolbar?: boolean;
+  /** The calm last screen after the last slide; on when left out. */
+  endScreen?: boolean;
+  /** Keeps a question from the audience, with the slide it was asked at. */
+  onQuestion?: (text: string, slide: string | null) => void;
+  /** Called with each slide that comes on the screen. */
+  onSlide?: (slide: string) => void;
   /** The displays the show may be on (the toolbar's screen menu). */
   screens?: PresentModeProps["screens"];
   /** The link to a presenter's window that is already open. */
@@ -38,6 +44,12 @@ export interface PresentRequest {
   fullscreen?: () => void;
   /** What the host gives the slides to do with its own pages (a presentation's links to them, and the pages a deck embeds). */
   pages?: PresentModeProps["pages"];
+  /** What the living animations of the deck are opened with. */
+  animations?: PresentModeProps["animations"];
+  /** Something went wrong that only the person presenting should hear of. */
+  onTrouble?: PresentModeProps["onTrouble"];
+  /** Given what was drawn in the show, by slide, before `onClosed`. */
+  onInk?: PresentModeProps["onInk"];
   /** Called once the presentation has closed, with the id of the last slide it showed (null when it showed none). */
   onClosed?: (slide: string | null) => void;
 }
@@ -88,9 +100,10 @@ export function openPresentation(request: PresentRequest): Presentation {
   let slide: string | null = null;
   const onSlide = (id: string): void => {
     slide = id;
+    props.onSlide?.(id);
   };
   const draw = () => {
-    const { onClosed: _closed, ...shown } = props;
+    const { onClosed: _closed, onSlide: _told, ...shown } = props;
     // The page under the show is inert: without a boundary a show that throws would leave an empty window that takes no key.
     root.render(
       <Boundary

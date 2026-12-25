@@ -7,6 +7,8 @@ import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
 import { useDelayed } from "../../../ui/useDelayed";
 import type { MeaningApi } from "../../meaning/client";
+import { REST_MS } from "../../../ui/usePrefetch";
+import { getReady } from "../page/get-ready";
 import { usePrefs } from "../prefs";
 import { howFrom, type OpenHow } from "../store";
 import { ActionList } from "./palette/ActionList";
@@ -193,6 +195,14 @@ export function Palette({ query, setQuery, picked, field, press, held, meaning }
     const timer = setTimeout(() => say(rows.length === 0 ? "Nothing found" : rows.length === 1 ? "1 result" : `${rows.length} results`, { about: "palette" }), SAY_MS);
     return () => clearTimeout(timer);
   }, [query, pending, acting, rows.length]);
+
+  // What Enter would open is got ready once the arrows or the typing rest on it.
+  const next = row?.path;
+  useEffect(() => {
+    if (!next) return;
+    const timer = setTimeout(() => void getReady(next), REST_MS);
+    return () => clearTimeout(timer);
+  }, [next]);
 
   const indexUnder = (event: MouseEvent): number | null => {
     const el = (event.target as Element).closest<HTMLElement>("[data-index]");

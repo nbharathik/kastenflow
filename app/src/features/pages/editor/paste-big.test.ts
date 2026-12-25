@@ -9,7 +9,7 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { findText, useTestEditor } from "../../../test/editor";
-import { BIG_PASTE_CHARS, bigPasteBusy, finishBigPaste, onBigPasteSettled } from "./paste-big";
+import { BIG_PASTE_CHARS, bigPasteBusy, onBigPaste, spellAhead } from "./paste-big";
 
 const editor = useTestEditor();
 // jsdom has no ClipboardEvent, which the editor makes for a paste it is given as HTML.
@@ -203,7 +203,7 @@ describe("the page while it goes in", () => {
       dispatch(tr);
     });
     const ends: boolean[] = [];
-    const stop = onBigPasteSettled(editor.view, () => ends.push(bigPasteBusy(editor.view)));
+    const stop = onBigPaste(editor.view, { settled: () => ends.push(bigPasteBusy(editor.view)) });
     paste({ "text/plain": notes("Paragraph", BIG_PASTE_CHARS * 4) });
     await settled();
     await turn();
@@ -284,9 +284,11 @@ describe("a page saved while it goes in", () => {
     editor.open("<details><summary>Toggle</summary>\n\nInside.\n\n</details>\n").caret("Inside.", true);
     paste({ "text/plain": `One.\n\n${"Words of a paragraph that goes on.\n\n".repeat(900)}Last.` });
     await halfWay();
-    // The toggle is written as one: the rest goes in at once.
-    finishBigPaste(editor.view);
-    expect(bigPasteBusy(editor.view)).toBe(false);
+    // The toggle is written as one, with what is still to come in it.
+    const saved = editor.save();
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    await settled();
+    expect(editor.save()).toBe(saved);
     expect(editor.doc.child(0).type.name).toBe("toggle");
     expect(editor.doc.child(0).textContent).toMatch(/^ToggleInside\.One\..*Last\.$/);
     expect(editor.save().match(/Words of/g)).toHaveLength(900);
@@ -311,6 +313,38 @@ describe("what comes after", () => {
     editor.caret("Under.", true).type("!");
     expect(editor.save()).toContain("Under.!");
     expect(written).toBeLessThan(3000);
+  });
+
+  it("is quick to save under a long list, which is not read again", async () => {
+    const parser = editor.ctx.get(parserCtx);
+    let read = 0;
+    editor.ctx.set(parserCtx, (text) => ((read += text.length), parser(text)));
+    const items = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`).join("\n");
+    editor.open(`${items}\n\nUnder.\n`);
+    editor.ctx.set(parserCtx, parser);
+    editor.caret("Under.", true).type("!");
+    read = 0;
+    expect(editor.save()).toBe(`${items}\n\nUnder.!\n`);
+    expect(read).toBeLessThan(200);
+  });
+
+  it("is quick to save when a long list was put under another, and is written so that they stay two, once", async () => {
+    const parser = editor.ctx.get(parserCtx);
+    let read = 0;
+    editor.ctx.set(parserCtx, (text) => ((read += text.length), parser(text)));
+    editor.open("- one\n- two\n\nx\n\nUnder.\n").caret("x");
+    editor.ctx.set(parserCtx, parser);
+    const { view } = editor;
+    view.dispatch(view.state.tr.delete(view.state.selection.from, view.state.selection.from + 1));
+    paste({ "text/html": `<ul>${Array.from({ length: 900 }, (_, i) => `<li>Item ${i} of the list</li>`).join("")}</ul>`, "text/plain": "x" });
+    await settled();
+    editor.caret("Under.", true).type("!");
+    const saved = editor.save();
+    expect(saved).toMatch(/^- one\n- two\n\n\* Item 0 of/);
+    editor.type("!");
+    read = 0;
+    expect(editor.save()).toBe(saved.replace("Under.!", "Under.!!"));
+    expect(read).toBeLessThan(200);
   });
 
   it("takes two large pastes at once, each where it was put", async () => {
@@ -357,8 +391,8 @@ describe("formatted text", () => {
     editor.open("Above.\n\nUnder.\n").caret("Above.", true);
     paste({ "text/html": formatted(200), "text/plain": "x" });
     await halfWay();
-    finishBigPaste(editor.view);
     const saved = editor.save();
+    expect(bigPasteBusy(editor.view)).toBe(true);
     await settled();
     expect(editor.save()).toBe(saved);
     expect(saved.match(/Paragraph \d+:/g)).toHaveLength(160);
@@ -384,15 +418,49 @@ describe("formatted text", () => {
     const rows = editor.doc.child(1).childCount;
     expect(rows).toBeLessThan(100);
     // Saved now, it has all of the table and the list, though neither can be written by halves.
-    finishBigPaste(editor.view);
     const saved = editor.save();
+    expect(editor.doc.child(1).childCount).toBe(rows);
     await settled();
     expect(editor.types()).toEqual(["paragraph", "table", "bullet_list", "paragraph"]);
     expect(editor.doc.child(1).childCount).toBe(150);
     expect(editor.doc.child(2).childCount).toBe(400);
-    expect(saved).toBe(editor.save());
+    expect(saved.replace(/ +|-+/g, " ")).toBe(editor.save().replace(/ +|-+/g, " "));
+    // In pieces, its columns are filled up to the widest cell of each piece.
     expect(saved.match(/^\| r\d+ c0/gm)).toHaveLength(150);
     editor.run(undo);
     expect(editor.doc.textContent).toBe("");
+  });
+
+  it("has what is written meanwhile in a table that is there in part, and all of its rows", async () => {
+    const rows = (n: number, cell: (r: number) => string) => Array.from({ length: n }, (_, r) => `${cell(r)}\tb${r}\tsome words in a cell ${r}`).join("\n");
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true).press("Enter");
+    paste({ "text/plain": rows(900, (r) => `a${r}`) });
+    await halfWay();
+    editor.caret("a1", true).type(" mine");
+    // Written once, then when more of it has landed.
+    for (let i = 0; i < 2; i++) {
+      const saved = editor.save();
+      expect(saved.match(/^\| a\d+/gm)).toHaveLength(900);
+      expect(saved).toMatch(/^\| a1 mine +\| b1/m);
+      if (i === 0) await halfWay();
+    }
+    const halfway = editor.save();
+    await settled();
+    expect(editor.save().replace(/ +|-+/g, " ")).toBe(halfway.replace(/ +|-+/g, " "));
+    expect(halfway).toMatch(/^Above\.\n\n\| a0 .*\n\nUnder\.\n$/s);
+  });
+
+  it("is prepared for a save a little at a time, and is the same text then", async () => {
+    const html = `<p>Start</p><ol start="4">${Array.from({ length: 700 }, (_, i) => `<li>Item ${i} of it</li>`).join("")}</ol>${formatted(150)}<blockquote>${"<p>Quoted words of somebody.</p>".repeat(300)}</blockquote><p>End</p>`;
+    editor.open("Above.\n");
+    editor.caret("Above.", true);
+    paste({ "text/html": html, "text/plain": "x" });
+    let times = 0;
+    while (spellAhead(editor.view)) times++;
+    expect(times).toBeGreaterThan(5);
+    const saved = editor.save();
+    await settled();
+    expect(editor.save()).toBe(saved);
+    expect(saved).toContain("\n703. Item 699 of it\n");
   });
 });

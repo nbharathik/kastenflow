@@ -15,6 +15,7 @@ import { sourceFilesChanged } from "../sources/events";
 import { useBoards } from "../boards/store";
 import { forgetSchemas } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
+import { forgetAhead } from "./page/ahead";
 import { checkOpenPages, filesChanged } from "./page/open-page";
 import { startInterval } from "../../lib/use-interval";
 import { onWake } from "../../lib/wake";
@@ -114,12 +115,14 @@ export function startLive(client: VaultClient): () => void {
   let waiting = new Set<string>();
   // The lists the window holds, read again, and the open pages looked at again.
   const readAgain = () => {
+    forgetAhead();
     void reloadLists();
     checkOpenPages();
   };
   const stop = client.watch?.({
     rescanned: readAgain,
     changed(paths) {
+      forgetAhead(paths);
       filesChanged(paths);
       boardFilesChanged(paths);
       deckFilesChanged(paths);

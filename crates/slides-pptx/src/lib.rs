@@ -15,6 +15,7 @@ mod color;
 mod cx;
 mod elements;
 mod error;
+mod film;
 mod fonts;
 pub mod import;
 mod kept;
@@ -152,7 +153,12 @@ pub fn export_with(
     let deck = &expanded;
     let pages = pages(deck, options);
     let layouts = layouts_of(deck);
+    let numbers = steps::numbers(deck);
     let mut shared = Shared::new(media);
+    shared.plain_numbers = pages
+        .iter()
+        .enumerate()
+        .any(|(n, page)| numbers[page.slide] as usize != n + 1);
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
         // A link to a slide lands on the first page written for it.
@@ -213,7 +219,7 @@ pub fn export_with(
         let (xml, rels) = part(deck, &mut shared, |cx| {
             cx.slide = Some(slide.id.clone());
             cx.layout = layout_name;
-            cx.number = number as u32;
+            cx.number = numbers[page.slide];
             cx.step = page.step;
             cx.animate = options.steps == StepsMode::Animate;
             cx.rels.add(
@@ -351,9 +357,14 @@ pub fn export_with(
         images,
         warnings,
         kept,
+        animation_tags,
         ..
     } = shared;
     images.add_to(&mut package);
+    for (n, xml) in animation_tags.into_iter().enumerate() {
+        let name = format!("ppt/tags/animation{}.xml", n + 1);
+        package.add(&name, package::CT_TAGS, xml);
+    }
     kept.add_to(&mut package);
     Ok(Exported {
         bytes: package.finish()?,

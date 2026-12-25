@@ -1,6 +1,6 @@
-//! Rewriting the text of files that come in from a bundle, or back from the trash, so
-//! that what refers to a note, a folder, a file or a key keeps referring to it after a
-//! name that was taken was settled. Each function changes only the references it is given.
+//! Rewriting the text of files that come in from a bundle, so that what refers to a note,
+//! a folder, a file or a key keeps referring to it after a name that was taken was
+//! settled. Each function changes only the references it is given.
 
 use crate::import::link_path;
 
@@ -90,22 +90,27 @@ pub fn file(text: &str, old: &str, new: &str) -> String {
         old.rsplit('/').next().unwrap_or(old),
         new.rsplit('/').next().unwrap_or(new),
     );
-    let mut out = String::with_capacity(encoded.len());
+    named(&encoded, old_name, new_name)
+}
+
+/// `text` with `new` written for the bare file name `old` in `[[name]]` and `![[name|size]]`.
+pub fn named(text: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut from = 0;
-    let open = format!("[[{old_name}");
-    while let Some(found) = encoded[from..].find(&open) {
+    let open = format!("[[{old}");
+    while let Some(found) = text[from..].find(&open) {
         let start = from + found;
         let end = start + open.len();
         from = end;
-        if !matches!(encoded[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
+        if !matches!(text[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
             continue;
         }
-        out.push_str(&encoded[copied..start]);
-        out.push_str(&format!("[[{new_name}"));
+        out.push_str(&text[copied..start]);
+        out.push_str(&format!("[[{new}"));
         copied = end;
     }
-    out.push_str(&encoded[copied..]);
+    out.push_str(&text[copied..]);
     out
 }
 
@@ -136,19 +141,6 @@ mod tests {
                 "assets/my fig-2.png"
             ),
             "![](../assets/my%20fig-2.png)"
-        );
-    }
-
-    #[test]
-    fn a_note_that_moved_is_renamed_with_and_without_its_ending() {
-        let text = "[[projects/trip/pages/plan|Plan]] [[projects/trip/pages/plan#Day 1]] \"projects/trip/pages/plan.md\" [[projects/trip/pages/plan-2]] [[plan]] ![[plan.md]]";
-        assert_eq!(
-            moved(
-                text,
-                "projects/trip/pages/plan.md",
-                "projects/trip/pages/plan-3.md"
-            ),
-            "[[projects/trip/pages/plan-3|Plan]] [[projects/trip/pages/plan-3#Day 1]] \"projects/trip/pages/plan-3.md\" [[projects/trip/pages/plan-2]] [[plan]] ![[plan.md]]"
         );
     }
 

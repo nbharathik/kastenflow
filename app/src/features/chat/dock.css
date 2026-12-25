@@ -1,62 +1,122 @@
-/* The window's chat, docked at the right (ChatDock): as wide as the person
-   drags it, or the whole area where the window is too narrow to keep the
-   panes beside it. */
+/* The window's chat (ChatDock): a pop-up in a corner over the page, or a
+   column at the side, as wide as the person drags it. */
 
 .kasten-chat-dock {
   position: relative;
   display: flex;
-  width: var(--chat-dock-width, 420px);
   min-width: 0;
-  flex-shrink: 0;
   flex-direction: column;
-  border-left: 1px solid var(--color-line);
   background: var(--notion-bg);
 }
 
-.kasten-chat-dock-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-
-  &[hidden] {
-    display: none;
-  }
+.kasten-chat-dock[data-form="side"] {
+  width: var(--chat-dock-width, 420px);
+  flex-shrink: 0;
+  border-left: 1px solid var(--color-line);
 }
 
-/* Too narrow for both: the dock takes the area, and the panes are hidden
-   (not covered: a web page is a native view that draws above anything else). */
-.kasten-chat-dock[data-layout="expanded"] {
-  flex: 1 1 auto;
-  width: auto;
-  border-left: 0;
-}
-
-.kasten-chat-expanded > :not(.kasten-chat-dock) {
-  display: none !important;
-}
-
-/* The panes, looked at for a moment: the dock is a slim bar that comes back. */
-.kasten-chat-dock[data-layout="collapsed"] {
-  width: 2.5rem;
-  align-items: center;
-  padding-top: 8px;
-}
-
-.kasten-chat-reopen {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-lg);
-  color: var(--notion-text-2);
+/* It grows out of the AI button and folds back into it: use-popup.ts sets where that is, and `data-shown`. */
+.kasten-chat-dock[data-form="popup"] {
+  position: absolute;
+  /* Over a page beside (55), under dialogs. */
+  z-index: calc(var(--z-surface) + 1);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-modal);
+  opacity: 0;
+  transform: scale(0.2);
   transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
+    opacity var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
 
-  &:hover {
-    background: var(--notion-hover);
-    color: var(--notion-text);
+  /* The surface round it does not cut off the menus that open in it. */
+  & > .kasten-chat {
+    border-radius: inherit;
   }
+
+  &[data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+
+  &:not([data-shown]) {
+    pointer-events: none;
+  }
+
+  & .kasten-chat-head {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  &[data-dragging] {
+    transition: none;
+
+    & .kasten-chat-head {
+      cursor: grabbing;
+    }
+  }
+}
+
+:root[data-motion-reduced] .kasten-chat-dock[data-form="popup"] {
+  transform: none;
+}
+
+/* A very narrow window: the whole width, from the bottom. */
+.kasten-chat-dock[data-sheet] {
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+
+  & .kasten-chat-head {
+    cursor: auto;
+  }
+}
+
+/* The free edges of the pop-up, which set its size. */
+.kasten-chat-edge {
+  position: absolute;
+  z-index: 1;
+  outline-offset: var(--focus-inset);
+  touch-action: none;
+
+  &[data-edge="width"] {
+    top: 12px;
+    bottom: 12px;
+    width: 8px;
+    cursor: ew-resize;
+  }
+
+  &[data-edge="height"] {
+    right: 12px;
+    left: 12px;
+    height: 8px;
+    cursor: ns-resize;
+  }
+
+  &[data-edge="both"] {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.kasten-chat-dock:is([data-corner="br"], [data-corner="tr"]) > .kasten-chat-edge:not([data-edge="height"]) {
+  left: -4px;
+}
+
+.kasten-chat-dock:is([data-corner="bl"], [data-corner="tl"]) > .kasten-chat-edge:not([data-edge="height"]) {
+  right: -4px;
+}
+
+.kasten-chat-dock:is([data-corner="br"], [data-corner="bl"]) > .kasten-chat-edge:not([data-edge="width"]) {
+  top: -4px;
+}
+
+.kasten-chat-dock:is([data-corner="tr"], [data-corner="tl"]) > .kasten-chat-edge:not([data-edge="width"]) {
+  bottom: -4px;
+}
+
+.kasten-chat-dock:is([data-corner="br"], [data-corner="tl"]) > .kasten-chat-edge[data-edge="both"] {
+  cursor: nwse-resize;
+}
+
+.kasten-chat-dock:is([data-corner="bl"], [data-corner="tr"]) > .kasten-chat-edge[data-edge="both"] {
+  cursor: nesw-resize;
 }

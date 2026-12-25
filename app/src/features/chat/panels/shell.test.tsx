@@ -10,6 +10,7 @@ import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
+import { usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
 import { resetChat, scriptedChat } from "../test-kit";
 import { forgetPageThreads } from "./page-thread";
@@ -52,24 +53,21 @@ describe("the panels in the window", () => {
     expect(screen.queryByRole("complementary", { name: "AI panels" })).toBeNull();
   });
 
-  it("are counted in the room the chat dock shares with the pages", async () => {
+  it("are counted in the room the chat at the side shares with the pages: without it, the chat is the pop-up", async () => {
+    usePanelPrefs.getState().set({ form: "side" });
     await openShell();
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "AI panel" })));
     await screen.findByRole("complementary", { name: "AI panels" }, { timeout: 20_000 });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat" })));
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }, { timeout: 20_000 })));
     const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
-    expect(dock.getAttribute("data-layout")).toBe("docked");
+    expect(dock.getAttribute("data-form")).toBe("side");
     // 1000 px of room: the dock fits beside the pages alone, but not once the panels take 360 of it.
     const room = dock.parentElement!;
     Object.defineProperty(room, "clientWidth", { value: 1000, configurable: true });
     act(() => void window.dispatchEvent(new Event("resize")));
-    expect(dock.getAttribute("data-layout")).toBe("docked");
+    expect(dock.getAttribute("data-form")).toBe("side");
     Object.defineProperty(screen.getByRole("complementary", { name: "AI panels" }), "offsetWidth", { value: 360, configurable: true });
     act(() => void window.dispatchEvent(new Event("resize")));
-    expect(dock.getAttribute("data-layout")).toBe("expanded");
-    // Hidden while the dock takes the area, the panels measure nothing: their width is not forgotten, so the layout does not flicker back.
-    Object.defineProperty(screen.getByRole("complementary", { name: "AI panels" }), "offsetWidth", { value: 0, configurable: true });
-    act(() => void window.dispatchEvent(new Event("resize")));
-    expect(dock.getAttribute("data-layout")).toBe("expanded");
+    expect(dock.getAttribute("data-form")).toBe("popup");
   });
 });

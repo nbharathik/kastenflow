@@ -93,11 +93,17 @@ impl Kasten {
     /// committed after a quiet spell. The engine's own writes come back this
     /// way too, and are let go (engine/echoes.rs).
     pub fn outside_changes(&self, paths: &[String], now: u64) {
+        // A program ended in the middle of its change writes no more: the
+        // files it left are put back now, not kept as somebody's edit.
+        let _ = self.lock.mend_if_free();
         let paths = &self.news_among(paths)[..];
         if paths.is_empty() {
             return;
         }
         let _ = self.index().refresh(&self.vault, paths);
+        if let Some(revision) = self.follow_put_back() {
+            self.announce(revision);
+        }
         self.state().outside = Some(now);
         // The quiet spell before its commit starts now.
         self.wake_workers();
@@ -120,6 +126,7 @@ impl Kasten {
         if self.unfinished_get_latest() {
             return Ok(None);
         }
+        let _ = self.follow_put_back();
         let waiting: Vec<String> = self.state().edits.keys().cloned().collect();
         // A file too big for GitHub that the list already names (at the size
         // it has now) has nothing to commit: it stays in `dirty`, which tells

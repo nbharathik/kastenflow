@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { OpenMenuHost } from "./open-menu";
 import { usePrefs } from "../features/workspace/prefs";
@@ -13,6 +13,10 @@ import { useShell } from "../lib/store";
 import { Sidebar } from "./Sidebar";
 import { choose, click, current, key, noRow, press, row, section, titles, unfold } from "./sidebar/test-tree";
 import { forgetTree } from "./sidebar/tree-state";
+import { fetchPutOff } from "../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 function note(path: string, extra: Partial<NoteMeta> = {}): NoteMeta {
   const parts = path.split("/");

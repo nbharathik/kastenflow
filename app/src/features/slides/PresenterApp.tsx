@@ -16,8 +16,9 @@ export default function PresenterApp({ name }: { name: string }) {
     document.title = "Presenter view";
     let live = true;
     let made: PresentSync | null = null;
-    // The desktop link (the window API and the frame guard) is loaded once the page is up, not with it.
-    void (inTauri() ? import("./presenter-link").then((m) => m.tauriLink()) : Promise.resolve(broadcastSync(name))).then((next) => {
+    // The desktop link (the window API and the frame guard) is loaded once the page is up, not with it, and with it where the closed
+    // frame of a deck's animations comes from.
+    void (inTauri() ? Promise.all([import("./presenter-link"), import("../animations/setup")]).then(([m]) => m.tauriLink()) : Promise.resolve(broadcastSync(name))).then((next) => {
       if (!live) {
         next.close();
         return;

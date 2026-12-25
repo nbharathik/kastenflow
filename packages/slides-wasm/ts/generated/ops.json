@@ -518,6 +518,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "talk": {
+              "description": "The page this slide was written in, for a slide made from a talk.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageTalk"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -6135,6 +6146,55 @@
               }
             }
           }
+        },
+        "PageTalk": {
+          "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "The page, as the host names pages.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The host's stable name for the page, so a moved page is found again.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "section": {
+              "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+              "type": "string",
+              "default": ""
+            },
+            "nth": {
+              "description": "Which of the headings that read so it is, from 1.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "part": {
+              "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "hash": {
+              "description": "A fingerprint of what the page said when the slide was made.",
+              "type": "string"
+            },
+            "made": {
+              "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "hash",
+            "made"
+          ]
         },
         "Size": {
           "description": "Width and height in slide units (1/96 inch).",
@@ -12117,6 +12177,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "talk": {
+              "description": "The page this slide was written in, for a slide made from a talk.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageTalk"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -12378,6 +12449,55 @@
               }
             }
           }
+        },
+        "PageTalk": {
+          "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "The page, as the host names pages.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The host's stable name for the page, so a moved page is found again.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "section": {
+              "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+              "type": "string",
+              "default": ""
+            },
+            "nth": {
+              "description": "Which of the headings that read so it is, from 1.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "part": {
+              "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "hash": {
+              "description": "A fingerprint of what the page said when the slide was made.",
+              "type": "string"
+            },
+            "made": {
+              "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "hash",
+            "made"
+          ]
         },
         "Section": {
           "description": "A named stretch of the deck, from one slide to the next section.",
@@ -12751,6 +12871,17 @@
               "anyOf": [
                 {
                   "$ref": "#/$defs/SlideAccess"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "talk": {
+              "description": "The page this slide was written in, for a slide made from a talk.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageTalk"
                 },
                 {
                   "type": "null"
@@ -18373,6 +18504,55 @@
               }
             }
           }
+        },
+        "PageTalk": {
+          "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "The page, as the host names pages.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The host's stable name for the page, so a moved page is found again.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "section": {
+              "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+              "type": "string",
+              "default": ""
+            },
+            "nth": {
+              "description": "Which of the headings that read so it is, from 1.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "part": {
+              "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "hash": {
+              "description": "A fingerprint of what the page said when the slide was made.",
+              "type": "string"
+            },
+            "made": {
+              "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "hash",
+            "made"
+          ]
         }
       }
     },
@@ -18749,7 +18929,7 @@
   },
   {
     "name": "set_slide_steps",
-    "about": "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps a code block's lines in focus need.",
+    "about": "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps that a code block's lines in focus or an animation's own steps need.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SetSlideSteps",
@@ -19472,6 +19652,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "talk": {
+              "description": "The page this slide was written in, for a slide made from a talk.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageTalk"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -25089,6 +25280,55 @@
               }
             }
           }
+        },
+        "PageTalk": {
+          "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "The page, as the host names pages.",
+              "type": "string"
+            },
+            "id": {
+              "description": "The host's stable name for the page, so a moved page is found again.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "section": {
+              "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+              "type": "string",
+              "default": ""
+            },
+            "nth": {
+              "description": "Which of the headings that read so it is, from 1.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "part": {
+              "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0,
+              "default": 0
+            },
+            "hash": {
+              "description": "A fingerprint of what the page said when the slide was made.",
+              "type": "string"
+            },
+            "made": {
+              "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "hash",
+            "made"
+          ]
         }
       }
     },
@@ -43504,6 +43744,120 @@
       },
       "required": [
         "hash"
+      ]
+    }
+  },
+  {
+    "name": "update_talk_slides",
+    "about": "Bring slides that were made from a page up to date with it. `keys` names the changes to make: `update:<slide>` for a slide whose page words changed, `edited:<slide>` for one that was changed by hand too (its content is replaced), `new:<section>` for a section with no slide yet, `gone:<slide>` to delete one whose section is no longer in the page. A slide keeps its id, comments, steps, transition and whether it is hidden. `keep` names changes to leave alone until the page changes again. Slides that were not made from the page are never touched.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "UpdateTalkSlides",
+      "description": "Brings slides that were made from a page up to date with the page as it reads now.",
+      "type": "object",
+      "properties": {
+        "markdown": {
+          "description": "The page's Markdown, as the host reads it now.",
+          "type": "string"
+        },
+        "title": {
+          "description": "What the page is called now.",
+          "type": "string",
+          "default": ""
+        },
+        "page": {
+          "description": "The page, as the slides name it; the one the first of them names when absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys": {
+          "description": "The changes to make, by their keys: a slide is made again, a new one added, one whose section is gone deleted.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "keep": {
+          "description": "The changes to leave: the slide stays as it is, and is not offered again until the page changes again.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sizes": {
+          "description": "The size in pixels of each picture the page shows, by its path, so pictures keep their shape.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "format": "double"
+              },
+              {
+                "type": "number",
+                "format": "double"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "required": [
+        "markdown"
+      ]
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "UpdatedTalkSlides",
+      "type": "object",
+      "properties": {
+        "updated": {
+          "description": "The slides made again.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "added": {
+          "description": "The new slides.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "description": "The slides that were deleted.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kept": {
+          "description": "The slides kept as they are.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipped": {
+          "description": "The keys that name no change any more, such as a slide changed by hand since it was looked at. Nothing was done for them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "updated",
+        "added",
+        "removed",
+        "kept",
+        "skipped"
       ]
     }
   },

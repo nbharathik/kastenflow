@@ -7,14 +7,15 @@ import { create } from "zustand";
 import { useShell } from "../../lib/store";
 import { useWorkspace } from "../workspace/store";
 
-/** Three tabs: the page's details (properties, outline and links, one under
- * the other), its history and its comments. */
-export type PanelTab = "details" | "history" | "comments";
+/** The page's details (properties, outline and links, one under the other),
+ * its history, its comments, and the overview of the project it is in. */
+export type PanelTab = "details" | "history" | "comments" | "project";
 
 export const PANEL_TABS: { id: PanelTab; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "history", label: "History" },
   { id: "comments", label: "Comments" },
+  { id: "project", label: "Project" },
 ];
 
 export const PANEL_WIDTH = { min: 240, max: 520, initial: 320 } as const;
@@ -99,6 +100,9 @@ export const usePanel = create<PanelState>()((set) => ({
 
 /** The tab `pane`'s panel shows. */
 export const usePanelTab = (pane: string) => usePanel((s) => s.tabs[pane] ?? s.tab);
+
+/** The tabs of a page's panel: a page outside projects has no Project tab. */
+export const tabsFor = (inProject: boolean) => (inProject ? PANEL_TABS : PANEL_TABS.filter((t) => t.id !== "project"));
 
 /** The width `pane`'s panel asks for; its page may show less (PANEL_SHARE). */
 export const usePanelWidth = (pane: string) => usePanel((s) => s.widths[pane] ?? s.width);

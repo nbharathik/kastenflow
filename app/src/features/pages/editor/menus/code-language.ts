@@ -4,12 +4,11 @@
 // one searches names and aliases, moves with the arrows, picks with Enter and
 // stores the short name GitHub and other editors read, such as `rust`.
 
-import { codeBlockConfig } from "@milkdown/kit/component/code-block";
-import type { Ctx } from "@milkdown/kit/ctx";
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { codeLanguages } from "../blocks/code-view";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
 
@@ -169,7 +168,7 @@ function codeBlockAt(view: EditorView, button: Element): number | null {
   return found;
 }
 
-export const codeLanguagePicker = $prose((ctx: Ctx) => {
+export const codeLanguagePicker = $prose(() => {
   let open: LanguagePicker | null = null;
   return new Plugin({
     key: new PluginKey("kasten-code-language"),
@@ -183,8 +182,7 @@ export const codeLanguagePicker = $prose((ctx: Ctx) => {
         if (open) return open.close();
         const pos = codeBlockAt(view, button);
         if (pos === null) return;
-        const languages = (ctx.get(codeBlockConfig.key).languages ?? []) as readonly Language[];
-        open = new LanguagePicker(view, pos, languages, button as HTMLElement, () => (open = null));
+        open = new LanguagePicker(view, pos, codeLanguages(), button as HTMLElement, () => (open = null));
       };
       view.dom.addEventListener("click", onClick, true);
       return {

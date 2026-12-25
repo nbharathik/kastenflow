@@ -3,16 +3,19 @@
 // with the marks gone and the page saved as edited.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../../../lib/store";
 import { NotePage } from "../../../workspace/page/NotePage";
+import { pageParts } from "../../../workspace/page/page-parts";
 import { MemoryVault } from "../../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../../workspace/store";
 
 const PATH = "library/trip.md";
 let vault: MemoryVault;
 
+// The panel, the find bar and their like are at hand, as in a window that has been at rest.
+beforeAll(pageParts);
 beforeEach(async () => {
   localStorage.clear();
   vault = new MemoryVault({ [PATH]: "---\ntitle: Trip\n---\nPack the tent. Check the tent poles.\n\nThe Tent goes last.\n" });

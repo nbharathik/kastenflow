@@ -32,7 +32,7 @@ export function activityText(latest: ProjectSummary["latest"], now: number): str
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "12 pages · 2 boards · 1 deck": what the project holds, leaving out what is none. */
-export function contentsText(s: Pick<ProjectSummary, "notes" | "boards" | "decks">): string {
-  const parts = [s.notes ? plural(s.notes, "page") : "", s.boards ? plural(s.boards, "board") : "", s.decks ? plural(s.decks, "deck") : ""].filter(Boolean);
+export function contentsText(s: Pick<ProjectSummary, "notes" | "boards" | "decks" | "diagrams">): string {
+  const parts = [s.notes ? plural(s.notes, "page") : "", s.boards ? plural(s.boards, "board") : "", s.decks ? plural(s.decks, "deck") : "", s.diagrams ? plural(s.diagrams, "diagram") : ""].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "Nothing in it yet";
 }

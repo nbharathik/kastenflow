@@ -1,18 +1,19 @@
 // The review queue: proposals waiting for the owner. The MCP server writes them
-// from another process and tells no one, so the app asks: every 20 s while the
-// window is visible, when the window gets focus, after every decision, and when
-// the vault watcher reports a proposal file.
+// from another process. The vault watcher reports a proposal file as it appears;
+// in case it missed one, the app also asks every minute while the window is
+// visible, when the window gets focus and after every decision.
 
 import { useEffect } from "react";
 import { create } from "zustand";
 
+import { keepSame } from "../../lib/keep-same";
 import { startInterval } from "../../lib/use-interval";
 import type { Proposal, VaultClient } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { oldestFirst } from "./group";
 
 /** How often the list is read where nothing reports a proposal's file. */
-export const POLL_MS = 20_000;
+export const POLL_MS = 60_000;
 /** With a watcher, which reports each one, this is only for what it missed. */
 export const WATCHED_POLL_MS = 5 * 60_000;
 
@@ -44,7 +45,7 @@ export const useReview = create<ReviewState>()((set) => ({
     if (!client) return set({ proposals: [], loaded: false, error: null });
     try {
       const found = await client.proposals();
-      if (read === reads) set({ proposals: oldestFirst(found.filter((p) => p.status === "pending")), loaded: true, error: null });
+      if (read === reads) set((s) => ({ proposals: keepSame(s.proposals, oldestFirst(found.filter((p) => p.status === "pending"))), loaded: true, error: null }));
     } catch (err) {
       if (read === reads) set({ loaded: true, error: message(err) });
     }
