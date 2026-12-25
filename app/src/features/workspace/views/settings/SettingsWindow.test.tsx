@@ -122,7 +122,7 @@ describe("the Settings window", () => {
     render(<App />);
     act(() => openSettingsAt("ai"));
     fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add an AI" }));
-    const key = () => within(dialog()!).getByLabelText(/^API key/) as HTMLInputElement;
+    const key = () => within(dialog()!).getByLabelText("Key") as HTMLInputElement;
     fireEvent.change(key(), { target: { value: "sk-half" } });
     search().focus();
     fireEvent.change(search(), { target: { value: "zoom" } });

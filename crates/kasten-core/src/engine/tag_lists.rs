@@ -108,21 +108,19 @@ pub(super) fn check_properties(tag: &str, properties: &[Value]) -> Result<()> {
 }
 
 impl Kasten {
-    /// Timeline views read the tag's date and choice properties, and table
-    /// views group and calculate by them; they are checked against the tag's
+    /// Timeline views read the tag's date and choice properties, and table and
+    /// chart views group and calculate by them; they are checked against the tag's
     /// schema as it is saved.
     fn check_timelines(&self, tag: &str, views: &[Value]) -> Result<()> {
-        let timelines = || {
+        let of_kind = |kind: &'static str| {
             views
                 .iter()
-                .filter(|v| v.get("type").and_then(Value::as_str) == Some("timeline"))
+                .filter(move |v| v.get("type").and_then(Value::as_str) == Some(kind))
         };
-        let tables = || {
-            views
-                .iter()
-                .filter(|v| v.get("type").and_then(Value::as_str) == Some("table"))
-        };
-        if timelines().next().is_none() && tables().next().is_none() {
+        if ["timeline", "table", "chart"]
+            .iter()
+            .all(|kind| of_kind(kind).next().is_none())
+        {
             return Ok(());
         }
         let schemas = self.tag_schemas()?;
@@ -135,12 +133,16 @@ impl Kasten {
         let stored: &[Value] = known.map_or(&[], |s| s.views.as_slice());
         let changed = |view: &&Value| !stored.contains(view);
         let kind_of = |key: &str| props.iter().find(|p| p.key == key).map(|p| p.kind.as_str());
-        for view in timelines().filter(changed) {
+        for view in of_kind("timeline").filter(changed) {
             crate::tags::timeline::check_view(view, &kind_of)
                 .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
         }
-        for view in tables().filter(changed) {
+        for view in of_kind("table").filter(changed) {
             crate::tags::table_options::check_view(view, &kind_of)
+                .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
+        }
+        for view in of_kind("chart").filter(changed) {
+            crate::tags::chart::check_view(view, &kind_of)
                 .map_err(|why| Error::Invalid(format!("Views of “{tag}”: {why}")))?;
         }
         Ok(())

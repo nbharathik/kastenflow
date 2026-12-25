@@ -83,6 +83,16 @@ describe("the name of a deck", () => {
     expect(name()).toBe("Finding");
   });
 
+  it("goes back in one step when words are replaced in the whole deck", async () => {
+    const { session, write, name } = await open();
+    write("The cat");
+    expect(session.elements.replaceAll("cat", "lion")).toBe(1);
+    expect(name()).toBe("The lion");
+    session.undo();
+    expect(name()).toBe("The cat");
+    expect(JSON.stringify(session.slide.elements)).toContain("The cat");
+  });
+
   it("does not follow another slide, or a title that is emptied", async () => {
     const { session, write, name } = await open();
     write("Search");

@@ -1,0 +1,318 @@
+/* The dialog of a plan: the changes at the left, the project's tree now and after at the right. What stays as it is steps back, so that what
+   changes is seen without colour. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .or-dialog {
+    width: min(1400px, 100%);
+    height: 90vh;
+  }
+  .ui-overlay:has(> .or-dialog) {
+    padding-top: 5vh;
+  }
+  .or-head,
+  .or-foot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+  }
+  .or-head {
+    padding-top: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .or-foot {
+    border-top: 1px solid var(--color-line);
+  }
+  .or-sides {
+    display: none;
+  }
+  .or-body {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .or-changes {
+    min-height: 0;
+    overflow: auto;
+    border-right: 1px solid var(--color-line);
+  }
+  .or-beside {
+    position: relative;
+    min-height: 0;
+  }
+
+  /* The list: every tick shows, as the ticks are what it is for. */
+  .or-list .ui-row {
+    --row-h: 48px;
+    padding: 0 var(--space-6);
+  }
+  .or-list .ui-row[data-picked],
+  .or-list:not([data-by-keys]) .ui-row[data-picked]:hover {
+    background: transparent;
+  }
+  .or-list:not([data-by-keys]) .ui-row[data-picked]:hover {
+    background: var(--color-hover);
+  }
+  .or-list .ui-row[data-current],
+  .or-list:not([data-by-keys]) .ui-row[data-current]:hover {
+    background: var(--color-selected);
+  }
+  .or-list .ui-row .ui-row-check {
+    opacity: 1;
+  }
+  .or-list .ui-row:not([data-picked]) .ui-row-title {
+    color: var(--color-muted);
+  }
+  .or-list .ui-row-detail {
+    font-size: var(--text-12);
+  }
+  .or-list .ui-row.is-refused .ui-row-check {
+    visibility: hidden;
+  }
+  .or-list .ui-group-head {
+    padding: 0 var(--space-6);
+  }
+  /* The tick of a group stands over those of its rows. */
+  .or-list .ui-group-head > .ui-row-actions {
+    order: -1;
+    margin: 0;
+    visibility: visible;
+    opacity: 1;
+  }
+  .or-group-tick {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    margin: 0 -5px;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+  .or-group-tick .ui-row-check {
+    opacity: 1;
+  }
+  .or-group-tick .ui-row-check[aria-checked="mixed"] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .or-trees {
+    display: grid;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .or-tree {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .or-tree + .or-tree {
+    border-left: 1px solid var(--color-line);
+  }
+  .or-tree-head {
+    display: flex;
+    height: var(--row-group);
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+    font-size: var(--text-13);
+    font-weight: 600;
+  }
+  .or-tree-head > span {
+    color: var(--color-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .or-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+    padding: 0 var(--space-2);
+  }
+  .or-scroll:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .or-line,
+  .or-line > button {
+    display: flex;
+    min-width: 0;
+    height: 28px;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-13);
+    text-align: left;
+  }
+  .or-line {
+    padding-right: var(--space-2);
+    border-radius: var(--radius-md);
+    color: var(--color-muted);
+  }
+  .or-line > button {
+    flex: 1;
+  }
+  .or-line:has(> button):hover {
+    background: var(--color-hover);
+  }
+  .or-line[data-mark] {
+    color: var(--color-ink);
+  }
+  .or-line[data-lit],
+  .or-line[data-lit]:hover {
+    background: var(--color-soft);
+  }
+  .or-icon {
+    display: grid;
+    width: 16px;
+    flex-shrink: 0;
+    place-items: center;
+    color: var(--color-muted);
+  }
+  .or-name {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .or-line[data-mark="trash"] {
+    color: var(--color-muted);
+  }
+  .or-line[data-mark="trash"] .or-name {
+    text-decoration: line-through;
+  }
+  .or-said {
+    max-width: 55%;
+    flex-shrink: 0;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .or-line[data-mark="new"] .or-said {
+    color: var(--color-accent);
+  }
+
+  /* A look at the pages, over the trees. */
+  .or-look {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-canvas);
+  }
+  .or-look > header {
+    display: flex;
+    height: var(--row-group);
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+    font-size: var(--text-13);
+  }
+  .or-pages {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .or-pages > article {
+    min-width: 0;
+    overflow: auto;
+    padding: var(--space-4) var(--space-6);
+    font-size: var(--text-13);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .or-pages > article + article {
+    border-left: 1px solid var(--color-line);
+  }
+  .or-pages > article:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .or-pages h3:first-child {
+    margin-bottom: var(--space-3);
+    font-size: var(--text-17);
+    font-weight: 600;
+  }
+
+  .or-trash {
+    position: relative;
+  }
+  .or-trash > button {
+    height: 24px;
+    margin-left: calc(-1 * var(--space-2));
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+  }
+  .or-trash > button:is(:hover, [aria-expanded="true"]) {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+  .or-trash-list {
+    bottom: 100%;
+    left: calc(-1 * var(--space-2));
+    width: 300px;
+    max-height: 50vh;
+    margin-bottom: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    overflow: auto;
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    line-height: 24px;
+  }
+  .or-trash-list li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .or-left {
+    max-height: 40vh;
+    margin-top: var(--space-2);
+    overflow: auto;
+  }
+  .or-left > li {
+    padding: var(--space-1) 0;
+  }
+  .or-left span {
+    display: block;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+
+  /* Narrow: one of the two at a time. A look opens under the list, which keeps the keys. */
+  @media (max-width: 1000px) {
+    .or-sides {
+      display: inline-flex;
+    }
+    .or-body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .or-changes {
+      border-right: 0;
+    }
+    .or-body[data-side="trees"] > .or-changes,
+    .or-body[data-side="changes"]:not([data-looking]) > .or-beside {
+      display: none;
+    }
+    .or-body[data-side="changes"][data-looking] {
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .or-body[data-side="changes"][data-looking] > .or-beside {
+      border-top: 1px solid var(--color-line);
+    }
+  }
+}

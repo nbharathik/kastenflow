@@ -42,6 +42,17 @@ pub fn journal_day_from(
     if vault.exists(&path) {
         return vault.read(&path);
     }
+    create_note(vault, &new_journal_day(vault, project, date, chosen)?, now)
+}
+
+/// The day `journal_day_from` makes when it is not there yet: which template
+/// it starts from. A staged change plans the day from the same.
+pub(crate) fn new_journal_day(
+    vault: &Vault,
+    project: Option<&str>,
+    date: &str,
+    chosen: Option<&str>,
+) -> Result<NewNote> {
     let Some((day, _)) = day_and_time(date) else {
         return Err(Error::Invalid(format!("Not a day: {date}")));
     };
@@ -56,7 +67,7 @@ pub fn journal_day_from(
         (vault.exists("templates/journal.md") && !old_journal_template(vault))
             .then(|| "journal".to_owned())
     });
-    let new = NewNote {
+    Ok(NewNote {
         kind: Kind::Journal,
         title: day.to_owned(),
         date: date.to_owned(),
@@ -64,8 +75,7 @@ pub fn journal_day_from(
         parent: None,
         template,
         icon: None,
-    };
-    create_note(vault, &new, now)
+    })
 }
 
 /// Whether the vault's journal template is the one vaults were given until

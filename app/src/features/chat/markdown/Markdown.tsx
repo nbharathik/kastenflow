@@ -11,6 +11,7 @@ import { Fragment, memo, useMemo, useRef, type MouseEvent, type ReactNode } from
 import { isWidget, LiveFence } from "../../widgets/ask/LiveFence";
 import { howFrom, type OpenHow } from "../../workspace/store";
 import type { Block, SourcedBlock } from "./blocks";
+import { AnimationBlock } from "./AnimationBlock";
 import { CodeBlock } from "./CodeBlock";
 import { parseInline, unsaidDestination, type Inline } from "./inline";
 import { MathView } from "./Math";
@@ -68,8 +69,10 @@ function BlockView({ block, open }: { block: Block; open: OpenTitle }): ReactNod
       return <Tag className={`kasten-md-h${Math.min(block.level, 4)}`}>{inlines(parseInline(block.text), open)}</Tag>;
     }
     case "code": {
+      const src = "src" in block ? (block as SourcedBlock).src : undefined;
+      if (block.lang.toLowerCase() === "animation") return <AnimationBlock text={block.text} src={src} />;
       const code = <CodeBlock lang={block.lang} text={block.text} />;
-      return isWidget(block.lang) ? <LiveFence text={block.text} src={"src" in block ? (block as SourcedBlock).src : undefined} code={code} /> : code;
+      return isWidget(block.lang) ? <LiveFence text={block.text} src={src} code={code} /> : code;
     }
     case "math":
       return <MathView tex={block.text} display block />;

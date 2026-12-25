@@ -52,8 +52,8 @@ describe("with no plugin on", () => {
   it("contributes nothing, and the window's lists are the app's own", () => {
     expect([views(), commands(), slashItems(), newItems(), sidebarRows(), pageMenuItems(), settingsSections()]).toEqual([[], [], [], [], [], [], []]);
     // Besides the commands that turn the catalogue's plugins on and off.
-    // Those of a view, a table and a timeline are the open database's own, added by its view bar.
-    expect(allCommands().filter((c) => !/^(plugin|view-|table-|timeline-)/.test(c.id))).toEqual(COMMANDS);
+    // The table, timeline and view commands are the open database's own, added by its view bar.
+    expect(allCommands().filter((c) => !/^(plugin|table-|timeline-|view-)/.test(c.id))).toEqual(COMMANDS);
     expect(slashChoices()).toEqual(SLASH_CHOICES);
     expect(fileHandlerFor("a.dummy")).toBeUndefined();
     expect(availableNav().some((n) => n.id.startsWith("plugin:"))).toBe(false);

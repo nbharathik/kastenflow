@@ -88,7 +88,7 @@ pub(crate) fn ask(spec: &Spec, wait: Duration) -> Result<(Option<i32>, String), 
     loop {
         match process.recv(Duration::from_millis(40)) {
             Recv::Out(line) | Recv::Err(line) => {
-                if out.len() < 8000 {
+                if out.len() < 32_000 {
                     out.push_str(&line);
                     out.push('\n');
                 }

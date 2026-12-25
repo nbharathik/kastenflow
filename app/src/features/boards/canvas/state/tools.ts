@@ -1,6 +1,6 @@
 // What a pointer does on the board: select and move (the
 // default), pan by hand, draw, erase drawings, place a shape, or join
-// things with a connection (dragging from a side's dot, nothing moves).
+// things with a connection (from one thing to another, nothing moves).
 
 import type { ShapeKind } from "../../../../lib/vault/types";
 import type { BoardController } from "./controller";

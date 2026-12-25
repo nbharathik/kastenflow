@@ -2,7 +2,7 @@
 //! when the person hasn't switched them off in Settings: the backup has
 //! started failing, the backup file has, the backup is paused because its
 //! repository is public, a backup asked for from the tray is done, a new
-//! version is ready, and, once, that closing the window left Kasten running.
+//! version is ready, an automation has changes to look at or failed, and, once, that closing the window left Kasten running.
 //! The words never carry a note's title or text.
 
 use tauri::{AppHandle, Manager};
@@ -31,6 +31,10 @@ pub enum Notice {
     ChatNeedsYou,
     /// A chat could not finish.
     ChatFailed,
+    /// An automation left changes to look at.
+    AutomationWaiting,
+    /// An automation could not finish.
+    AutomationFailed,
 }
 
 impl Notice {
@@ -71,6 +75,14 @@ impl Notice {
                 "KastenFlow could not finish a chat",
                 "Open KastenFlow to see why.".into(),
             ),
+            Notice::AutomationWaiting => (
+                "KastenFlow has changes for you to look at",
+                "An automation ran. Nothing is written until you say so.".into(),
+            ),
+            Notice::AutomationFailed => (
+                "KastenFlow could not finish an automation",
+                "Open Automations to see why.".into(),
+            ),
         }
     }
 }
@@ -82,7 +94,7 @@ pub fn wanted(switched_on: bool, in_front: bool) -> bool {
 }
 
 fn in_front(app: &AppHandle) -> bool {
-    app.get_webview_window(MAIN)
+    app.get_window(MAIN)
         .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
 }
 
@@ -149,6 +161,8 @@ mod tests {
             Notice::ChatAnswered,
             Notice::ChatNeedsYou,
             Notice::ChatFailed,
+            Notice::AutomationWaiting,
+            Notice::AutomationFailed,
         ] {
             let (title, body) = notice.words();
             assert!(title.starts_with("KastenFlow "), "{title}");

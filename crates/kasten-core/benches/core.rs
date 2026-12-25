@@ -18,6 +18,8 @@ mod actions;
 mod diagrams;
 #[path = "core/files.rs"]
 mod files;
+#[path = "core/finding.rs"]
+mod finding;
 #[path = "core/saves.rs"]
 mod saves;
 
@@ -354,6 +356,7 @@ criterion_group!(
     diagrams::group,
     saves::group,
     actions::group,
+    finding::group,
     rebuild,
     marks,
     long_history

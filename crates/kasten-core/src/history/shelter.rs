@@ -81,6 +81,21 @@ impl History {
         Ok(())
     }
 
+    /// Whether the vault's history has entries after the newest one `dir`
+    /// holds. Not so for one that was rewritten: that is mended first.
+    pub(crate) fn has_grown_since(&self, dir: &Path) -> bool {
+        type Found<T> = std::result::Result<T, git2::Error>;
+        let newest = |repo: &git2::Repository| -> Found<git2::Oid> {
+            Ok(repo.head()?.peel_to_commit()?.id())
+        };
+        let grown = || -> Found<bool> {
+            let held = newest(&git2::Repository::open(dir)?)?;
+            let repo = self.repo();
+            repo.graph_descendant_of(newest(&repo)?, held)
+        };
+        grown().unwrap_or(false)
+    }
+
     /// Whether the vault's history has all that `dir` holds, by its newest entry.
     pub(crate) fn has_sheltered(&self, dir: &Path) -> bool {
         let newest =

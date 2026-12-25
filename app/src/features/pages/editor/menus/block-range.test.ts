@@ -331,6 +331,16 @@ describe("what it does to all the blocks", () => {
     expect(editor.save()).toBe("- x\n- P\n- Q\n- y\n");
   });
 
+  it("opens their menu with Ctrl+/", () => {
+    editor.open(BODY);
+    select(rangeBetween(editor.doc, unit("B"), unit("C")));
+    editor.press("/", { ctrlKey: true });
+    const menu = document.querySelector('.kasten-menu[aria-label="Block menu"]');
+    expect(menu?.textContent).toContain("Group into toggle");
+    menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    menu?.remove();
+  });
+
   it("also moves with Ctrl+Shift+arrow, as the handle does by dragging", () => {
     editor.open(BODY);
     select(rangeBetween(editor.doc, unit("B"), unit("C")));

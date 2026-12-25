@@ -95,6 +95,7 @@ My notes/
     ai/                          AI actions: Markdown prompts the chat and the editor run
     setups/                      project setups you saved (see Saved setups)
     smart/                       smart page templates you saved
+  automations/                   what happens by itself, one file each (see Automations)
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
   assets/                        pasted and dropped images and files, and animations (name.animation.svg)
@@ -268,7 +269,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
 
 ### New names and types
 
@@ -312,7 +313,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 
 | Key | Views | Meaning |
 | --- | --- | --- |
-| `group_by` | kanban, table, timeline | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline. |
+| `group_by` | kanban, table, timeline, chart | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline, any property (or `created`, `updated`) for a chart. |
 | `sort` | table and others | A list of `{key, dir}` with `dir` `asc` or `desc`; later entries break ties. |
 | `filter`, `filter_mode` | all | A list of `{key, op, value}`; `filter_mode: any` matches a row that meets any filter, otherwise it must meet all. |
 | `sub_items` | table | `true` shows sub-pages as rows inside their parent. `hide_sub_items: true` on other views hides them. |
@@ -322,10 +323,15 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
+| `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
+| `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
+| `color_by` | chart, kanban | A second property told apart by colour. |
+| `largest_first`, `hide_empty`, `numbers` | chart | `true` puts the largest group first, leaves out empty ones, shows the numbers under the chart. |
 
 ```yaml
 views:
   - {name: Plan, type: timeline, start: begin, end: finish, group_by: status, scale: month}
+  - {name: Spent, type: chart, chart: column, group_by: day, interval: month, measure: sum, value: price, color_by: status}
   - {name: Work, type: table, group_by: status, sub_items: true, calcs: {points: sum}, wrap: true, density: compact, filter_mode: any}
 ```
 
@@ -405,7 +411,7 @@ KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_a
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
-**Sorting the Inbox and reviews** use ordinary properties and pages. A note put off while sorting carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the notes to sort until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
+**The Inbox and reviews** use ordinary properties and pages. A note put off in the Inbox carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the Inbox's list until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
 A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 
@@ -515,9 +521,10 @@ play(ball.to({ r: 120 }));
 </svg>
 ```
 
+- **In a page** it is a picture. A width a person gave it stands behind the title, as a part of its usual size: `![A ball that grows|0.75](assets/ball.animation.svg)`.
 - **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
 - **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
-- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`. A table's `value` can have a `from` beside it that says where it was read, so newer numbers can be brought in: `{ "kind": "table", "page": "<id>", "index": 0, "heading": "Sales" }` for a table of a page (its id, or its path when it has none; the tables of the page counted from 0; the heading above it) or `{ "kind": "tag", "tag": "paper" }` for the rows of a tag. `value` is always what the program is given, so a reader can pass `from` over, and it has no part in `still.of`.
 - **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
 - Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
 - The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
@@ -592,7 +599,7 @@ props:
     - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
 ```
 
-- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
 - `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
@@ -617,6 +624,50 @@ Without `layout: talk` the comments mean nothing, and stay as they are.
 
 - `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. The keys `boards`, `decks` and `diagrams` are there when it keeps any. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Whiteboards, decks and diagrams stand in `boards/`, `decks/` and `diagrams/` with `.txt` after their name (`boards/map.canvas.txt`, `diagrams/flow.drawio.txt` with its picture `diagrams/flow.drawio.svg.txt`), so they are not taken for whiteboards, decks and diagrams of the vault; the manifest names them without it. Links between the kept files lead to the new project's own copies, a deck gets an id of its own, and a diagram is copied byte for byte. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB, and 40 whiteboards, decks and diagrams of 2 MB each and 8 MB together; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
 - `templates/smart/<name>/` is a smart page you saved as a template: the page's code folder as it was, and its text as `page.txt`. A folder that holds any file a smart page may not have is refused as a whole.
+
+## Automations
+
+An automation is one Markdown file in `automations/`: when it starts, what it does, and, when it asks an agent, what it asks. The app makes and changes these files; they can also be written by hand.
+
+```markdown
+---
+id: 01KA8Z6V3M5Q9T2R7W4X1Y0BCD
+type: automation
+title: Weekly review
+when: {kind: time, every: week, days: [friday], at: "16:00"}
+do:
+  - {kind: fill, what: weekly-review, into: page}
+  - {kind: ask, engine: claude-code}
+limits: {turns: 20, minutes: 10, tokens: 200000, dollars: 0.5, runs-a-day: 10}
+created: 2026-10-01T09:00:00+02:00
+---
+
+Look at the week's page and add what I should do next.
+```
+
+- **`type: automation`** makes it one, in this folder and right in it. Any other file here is an ordinary note, and a note elsewhere that says `type: automation` is a page.
+- **`when`** has a `kind`:
+  - `time`: `at` is the time of day where you are, `HH:MM`. `every` is `day`, `week` (with `days`, such as `[monday, friday]`) or `month` (with `day`, 1 to 31; in a shorter month its last day);
+  - `button`: only when you press Run;
+  - `capture`: a new note in the Inbox;
+  - `tag`: a note is given the tag named by `tag`.
+- **`do`** is a list of steps, done in order:
+  - `add-tag` and `remove-tag` (`tag`), and `move` (`project`, a project's folder; without it, the Inbox) change the note that started it, so they go with `capture` and `tag` only;
+  - `journal` adds a line (`text`) to the day's journal;
+  - `create` makes a page from a `template`, with a `title` and an optional `project`;
+  - `fill` writes something the app puts together itself: `what` is `weekly-review`, `sleeping-projects`, `link-suggestions` or `day-summary`, and `into` is `page` or `journal`;
+  - `ask` asks an agent the text below the frontmatter: `engine` is `claude-code`, `codex` or `chat`, with an optional `model`, and for `chat` an optional `provider`. There is one at most, and it comes last.
+- Texts may hold `{{date}}` and, when a note started it, `{{title}}` and `{{link}}`.
+- **`limits`** (optional) stop a run that goes too far: `turns` (1 to 50), `minutes` (1 to 30), `tokens` (1000 to 1000000), `dollars` (0.01 to 5) and `runs-a-day` (1 to 50, a press of Run not counted). The example shows what holds without them.
+- **`review: false`** (optional) lets the steps write at once instead of waiting for you to look. It is refused with an `ask` step: what an agent writes is always looked at first.
+
+**What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
+
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+
+**What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
+
+**When it runs.** Only while the app is open. A time that passed meanwhile is caught up once, with the newest one; none from before it was turned on is. When the clocks change, a time that does not exist that day is the first moment after it, and one that comes twice counts once. Notes that were there when it was turned on do not start it, nor do notes an automation wrote.
 
 ## Files left out of the backup
 

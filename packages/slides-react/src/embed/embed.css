@@ -16,6 +16,8 @@
   width: 100%;
   height: 100%;
   border: 0;
+  /* A page that names no ground of its own is on white, as in a browser, and not on the poster under it. */
+  background: #fff;
 }
 
 /* Over a page that is not showing (refused, slow, offline): why, and a way out. */
@@ -87,20 +89,16 @@
   opacity: 1;
 }
 
-/* The words of a Kasten page, drawn from the deck's theme. */
+/* The words of a Kasten page, drawn from the deck's theme, or in the colours the place round it names (`--pv-ink` and the like). They are
+   not set here: a value of its own would win over the one it is given from outside. */
 .ks-pv {
-  --pv-ink: #000;
-  --pv-muted: #555;
-  --pv-accent: #06c;
-  --pv-line: rgb(128 128 128 / 0.35);
-  --pv-wash: rgb(128 128 128 / 0.12);
   box-sizing: border-box;
   width: 100%;
   min-height: 100%;
   padding: 22px 28px 28px;
   font-size: 18px;
   line-height: 1.5;
-  color: var(--pv-ink);
+  color: var(--pv-ink, #000);
   overflow-wrap: anywhere;
 }
 
@@ -156,23 +154,23 @@
 .ks-pv .ks-pv-mark {
   flex: none;
   min-width: 1.2em;
-  color: var(--pv-muted);
+  color: var(--pv-muted, #555);
   text-align: right;
 }
 
 .ks-pv .ks-pv-quote {
   margin: 0.7em 0;
   padding: 0.2em 0 0.2em 0.9em;
-  border-left: 3px solid var(--pv-line);
-  color: var(--pv-muted);
+  border-left: 3px solid var(--pv-line, rgb(128 128 128 / 0.35));
+  color: var(--pv-muted, #555);
 }
 
 .ks-pv .ks-pv-quote[data-callout] {
   padding: 0.55em 0.9em;
-  border-left-color: var(--pv-accent);
+  border-left-color: var(--pv-accent, #06c);
   border-radius: 4px;
-  background: var(--pv-wash);
-  color: var(--pv-ink);
+  background: var(--pv-wash, rgb(128 128 128 / 0.12));
+  color: var(--pv-ink, #000);
 }
 
 .ks-pv pre {
@@ -180,7 +178,7 @@
   padding: 0.7em 0.9em;
   overflow: auto;
   border-radius: 4px;
-  background: var(--pv-wash);
+  background: var(--pv-wash, rgb(128 128 128 / 0.12));
   font-size: 0.85em;
   line-height: 1.45;
 }
@@ -192,7 +190,7 @@
 .ks-pv .ks-pv-code {
   padding: 0.05em 0.3em;
   border-radius: 3px;
-  background: var(--pv-wash);
+  background: var(--pv-wash, rgb(128 128 128 / 0.12));
   font-size: 0.9em;
 }
 
@@ -220,23 +218,23 @@
 .ks-pv th,
 .ks-pv td {
   padding: 0.35em 0.6em;
-  border: 1px solid var(--pv-line);
+  border: 1px solid var(--pv-line, rgb(128 128 128 / 0.35));
   text-align: left;
   vertical-align: top;
 }
 
 .ks-pv th {
-  background: var(--pv-wash);
+  background: var(--pv-wash, rgb(128 128 128 / 0.12));
 }
 
 .ks-pv hr {
   margin: 1em 0;
   border: 0;
-  border-top: 1px solid var(--pv-line);
+  border-top: 1px solid var(--pv-line, rgb(128 128 128 / 0.35));
 }
 
 .ks-pv .ks-pv-link {
-  color: var(--pv-accent);
+  color: var(--pv-accent, #06c);
   text-decoration: underline;
   text-underline-offset: 0.15em;
   cursor: pointer;
@@ -246,8 +244,8 @@
   position: absolute;
   inset: auto 0 0 0;
   padding: 6px 12px;
-  background: var(--pv-wash);
-  color: var(--pv-muted);
+  background: var(--pv-wash, rgb(128 128 128 / 0.12));
+  color: var(--pv-muted, #555);
   font-size: 14px;
   text-align: center;
 }

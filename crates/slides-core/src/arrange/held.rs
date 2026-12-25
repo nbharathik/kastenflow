@@ -12,7 +12,8 @@ pub(super) struct Held {
     pub(super) others: usize,
 }
 
-pub(super) fn is_empty_slot(element: &Element) -> bool {
+/// Whether an element is a slot of the slide's layout that nothing has been put in.
+pub(crate) fn is_empty_slot(element: &Element) -> bool {
     let empty = match element {
         Element::Text(t) => t.text.says_nothing(),
         Element::Image(i) => i.src.trim().is_empty(),

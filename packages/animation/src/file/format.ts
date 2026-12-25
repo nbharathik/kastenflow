@@ -15,6 +15,10 @@ const VERSION = 1;
 /** The largest of each part. */
 export const LIMITS = { code: 200_000, settings: 1_000_000, still: 4_000_000, file: 5_000_000, side: 4096, leastSide: 100, steps: 60, inputs: 30 } as const;
 
+/** Where the `value` of a table was read, so newer numbers can be brought in: a table of a page (`page` is the page's id, which a rename
+ * keeps, or its path when it has none; `index` counts its tables from 0; `heading` is the one above it), or the rows of a tag. */
+export type InputSource = { kind: "table"; page: string; index: number; heading?: string } | { kind: "tag"; tag: string };
+
 /** Something the program is given: words, a number, a table (CSV) or a picture. Held in the file, or a file of `assets/`. */
 export interface AnimationInput {
   name: string;
@@ -22,6 +26,8 @@ export interface AnimationInput {
   value?: string;
   asset?: string;
   label?: string;
+  /** Beside a `value`, which stays what the program is given: every reader works without looking here. */
+  from?: InputSource;
 }
 
 /** A step as it was found when the program last ran: what a list or an export can say without running it. */

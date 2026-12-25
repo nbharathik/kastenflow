@@ -67,3 +67,11 @@ it("goes on to the page a link led to, though the link had the focus", async () 
   await frame();
   expect(at()).toBe("b");
 });
+
+it("takes a page that is there at once for the new one", async () => {
+  const { rerender, container } = render(<Pane place="a" shown="a" />);
+  container.querySelector("a")!.focus();
+  rerender(<Pane place="b" shown="b" />);
+  await frame();
+  expect(at()).toBe("b");
+});

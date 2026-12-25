@@ -38,12 +38,12 @@ export function GuidesDialog({ session, onClose }: DialogProps): JSX.Element {
       <section className="ks-dg-section" aria-label="Rulers and grid">
         <Toggle label="Show rulers" on={Boolean(guides?.rulers)} onChange={(on) => session.aids.setRulers(on)} />
         <Toggle label="Show gridlines" on={Boolean(guides?.showGrid)} onChange={(on) => session.aids.setShowGrid(on)} />
-        <NumberField label="Grid spacing" unit="in" min={inches(4)} max={inches(480)} step={0.125} decimals={3} width={80} value={inches(guides?.grid ?? 48)} onCommit={(value) => session.aids.setGrid(Math.round(value * UNITS_PER_INCH))} />
-        <p className="ks-dg-note">Boxes snap to the grid, and to the guides, while they are dragged; Alt held switches it off. Neither is shown when presenting or exported.</p>
+        {guides?.showGrid ? <NumberField label="Grid spacing" unit="in" min={inches(4)} max={inches(480)} step={0.125} decimals={3} width={80} value={inches(guides?.grid ?? 48)} onCommit={(value) => session.aids.setGrid(Math.round(value * UNITS_PER_INCH))} /> : null}
+        <p className="ks-dg-note">Boxes snap to the grid and the guides, unless Snap to guides in the View menu is off. Neither is shown when presenting or exported.</p>
       </section>
       <section className="ks-dg-section" aria-label="Guides">
         <h3 className="ks-dg-heading">Guides</h3>
-        <div>
+        <div className="ks-dg-row">
           <TextButton onClick={() => session.aids.addGuide("vertical", w / 2)}>Add vertical guide</TextButton>
           <TextButton onClick={() => session.aids.addGuide("horizontal", h / 2)}>Add horizontal guide</TextButton>
         </div>
