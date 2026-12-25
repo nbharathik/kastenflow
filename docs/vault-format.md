@@ -181,7 +181,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
-| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
+| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed, and the name of a saved view is rewritten when the view is renamed in the app; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
@@ -618,7 +618,7 @@ props:
 ```
 
 - A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
-- `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
+- `tab` says that the line is the **Board** (`board`), the **Timeline** (`timeline`) or the list of pages that `![[Trip#view:Pages]]` shows (`pages`), which every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
 - When a property or an option of `#task` is renamed, the views over tasks follow; views over pages do not, since the property there is another one.

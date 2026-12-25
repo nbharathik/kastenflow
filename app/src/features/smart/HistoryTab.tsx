@@ -11,6 +11,7 @@ import { relativeTime } from "../../lib/dates";
 import { sidecarDir } from "../../lib/vault/smart-types";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
 import { Words } from "../../ui/Words";
 import { Wait } from "../../ui/Wait";
 import { describeChange } from "../review/change-words";
@@ -67,7 +68,7 @@ export function HistoryTab({ pagePath, backend, changes, onRestored }: Props) {
     };
   }, [backend, pagePath, round, limit]);
 
-  if (problem) return <p className="kasten-smart-note">The history of this page’s code could not be read: {problem}</p>;
+  if (problem) return <ErrorLine className="kasten-smart-note" message={`The history of this page’s code could not be read: ${problem}`} onRetry={() => setRound((n) => n + 1)} />;
   if (!versions) return <Wait label="Reading the history" />;
   if (versions.length === 0) {
     return (

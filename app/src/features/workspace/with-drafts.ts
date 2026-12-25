@@ -25,7 +25,7 @@ import type { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import type { REVISION_RULES } from "../../lib/vault/revision-types";
 import type { SEARCH_RULES } from "../../lib/vault/search-types";
 import type { TASK_RULES } from "../../lib/vault/task-types";
-import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
+import type { NewNote, NoteFile, Placed, Saved, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
 
@@ -125,11 +125,24 @@ export interface DraftHooks {
   today?: () => string;
 }
 
+/** What a draft of a journal day needs; loaded with the first one. */
+const days = () => import("../journal/day-draft");
+
 const placed = (note: NoteFile): Placed => ({ ...note, moves: [], relinked: [] });
 
 export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient {
   const making = new Map<string, Promise<NoteFile>>();
   const today = hooks.today ?? (() => localStamp());
+  /** The body each journal day's draft was shown with (its template's): what is typed is typed on that. */
+  const shown = new Map<string, string>();
+
+  /** The empty page a draft is, or what the day's page will start with. */
+  async function blank(path: string): Promise<NoteFile> {
+    const day = draftSpec(path)?.day;
+    const starts = day ? await days().then((d) => d.dayText(client, day)) : "";
+    if (day) shown.set(path, splitFrontmatter(starts).body);
+    return draftFile(path, starts);
+  }
 
   /** Makes the draft's page, once, with what its first input brings. */
   function make(path: string, first: Partial<NewNote> = {}): Promise<NoteFile> {
@@ -138,7 +151,9 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     let pending = making.get(path);
     if (!pending) {
       const spec = draftSpec(path) ?? { kind: "page", title: "" };
-      pending = client.create({ ...spec, date: today(), ...first }).then((note) => {
+      const { day, ...plain } = spec;
+      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first)) : client.create({ ...plain, date: today(), ...first });
+      pending = page.then((note) => {
         markMade(path, note);
         hooks.onMade(path, note);
         return note;
@@ -162,12 +177,16 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
   const own: Pick<VaultClient, Own> = {
     notesAt: (paths) => client.notesAt(known(paths)),
     agentMarked: (paths) => client.agentMarked(known(paths)),
-    read: async (path) => (untouched(path) ? draftFile(path) : client.read(await real(path))),
-    noteTasks: async (path) => (untouched(path) ? { note: draftFile(path), tasks: [] } : client.noteTasks(await real(path))),
+    read: async (path) => (untouched(path) ? blank(path) : client.read(await real(path))),
+    noteTasks: async (path) => (untouched(path) ? { note: await blank(path), tasks: [] } : client.noteTasks(await real(path))),
     create: async (note) => client.create(note.parent && isDraft(note.parent) ? { ...note, parent: await real(note.parent) } : note),
     async saveBody(path, body, base) {
-      if (untouched(path)) return { status: "written", note: await make(path, { body }) };
+      // A day another way made meanwhile has more in its page than what was typed here.
+      const done = (note: NoteFile): Saved => ({ status: shown.has(path) && splitFrontmatter(note.text).body !== body ? "merged" : "written", note });
+      if (untouched(path)) return done(await make(path, { body }));
       const at = await real(path);
+      const was = shown.get(path);
+      if (base === DRAFT_HASH && was !== undefined) return done(await days().then((d) => d.saveDay(client, at, was, body)));
       // Typed on the empty draft while another input made the page: it
       // builds on the page as it is, when that has no text yet.
       if (base === DRAFT_HASH) {
@@ -177,7 +196,7 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       return client.saveBody(at, body, base);
     },
     async setMeta(path, key, value, baseHash) {
-      if (untouched(path) && (key === "icon" || key === "title")) return value === null ? draftFile(path) : make(path, key === "icon" ? { icon: value } : { title: value });
+      if (untouched(path) && (key === "icon" || key === "title")) return value === null ? blank(path) : make(path, key === "icon" ? { icon: value } : { title: value });
       return client.setMeta(await real(path), key, value, baseOf(path, baseHash));
     },
     rename: async (path, title, baseHash) => (untouched(path) ? { note: await make(path, { title }), relinked: [] } : client.rename(await real(path), title, baseOf(path, baseHash))),

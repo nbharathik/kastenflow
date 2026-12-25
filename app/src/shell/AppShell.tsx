@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useRef, useState } from "react";
 
 import { useRoomGlide } from "../lib/room-glide";
 import { lazyNow } from "../lib/lazy-now";
@@ -316,14 +316,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                 <Panes />
                 {peeked && <PagePeek />}
               </div>
-              {stackOpen && !focusMode && (
-                <SideStack />
-              )}
-              {panelsOpen && !focusMode && (
-                <ViewBoundary place="ai-panels">
-                  <AiPanels />
-                </ViewBoundary>
-              )}
+              {/* Out of sight in focus mode, and as they were after it. */}
+              <Activity mode={focusMode ? "hidden" : "visible"}>
+                {stackOpen && <SideStack />}
+                {panelsOpen && (
+                  <ViewBoundary place="ai-panels">
+                    <AiPanels />
+                  </ViewBoundary>
+                )}
+              </Activity>
               <ChatHost />
             </div>
           )}

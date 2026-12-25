@@ -28,7 +28,7 @@ export const DAY_KEY = "date";
 
 interface Context {
   /** A tag database's calendar: its tag, and the date property it shows. */
-  scope?: Pick<CalendarScope, "tag" | "date" | "add" | "fill">;
+  scope?: Pick<CalendarScope, "tag" | "date" | "dates" | "add" | "fill">;
   /** Told the note made in a tag database's calendar. */
   made?(path: string): void;
   schemas: readonly TagSchema[] | null;
@@ -45,7 +45,7 @@ export async function addOnDay(kind: AddKind, day: string, title: string, { scop
   if (scope || kind === "task") {
     const tag = scope?.tag ?? "task";
     const schema = schemas?.find((s) => s.name.toLowerCase() === tag.toLowerCase());
-    const dateKey = scope?.date ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
+    const dateKey = scope?.date ?? (scope?.dates ? (scope.dates[0] ?? DAY_KEY) : undefined) ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
     // Its view's filters give the other values, so it shows up here.
     const props = scope ? { ...scope.fill, [dateKey]: day } : newTaskProps(schema, day);
     // One commit: the page carries its tag and its day from the start.

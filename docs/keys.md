@@ -28,6 +28,7 @@ This list is made from the app's own.
 | `Ctrl+Shift+C` | Copy the last chat answer |
 | `Alt+←` | Back |
 | `Alt+→` | Forward |
+| `Ctrl+Alt+E` | Go to where you last typed |
 | `Ctrl+\` | Show or hide the sidebar |
 | `Ctrl+.` | Show or hide the right panel |
 | `Ctrl+Shift+Y` | Page history |
@@ -77,8 +78,12 @@ This list is made from the app's own.
 | `G then S` | Go to Slides |
 | `G then L` | Go to All notes |
 | `G then D` | Go to Tag Database |
+| `G then G` | Open graph |
 | `G then R` | Go to References |
+| `G then K` | Go to Collections |
+| `G then M` | Go to Highlights |
 | `G then A` | Go to Chat |
+| `G then Y` | Go to History |
 
 ### Make and change
 
@@ -446,3 +451,16 @@ This list is made from the app's own.
 | --- | --- |
 | `Esc` | Stop the running answer (message box empty or not in use) |
 | `↑ (empty message box)` | Change your last question |
+
+## In the calendar
+
+### Calendar
+
+| Keys | What they do |
+| --- | --- |
+| `← →` | Earlier, later |
+| `T` | Today |
+| `M W A` | Month, week, agenda |
+| `H` | The hours of the week |
+| `Alt+← ↑ → ↓` | Move the chip in use by a day or a week |
+| `Alt+Shift+← →` | Move the end of its dates |
