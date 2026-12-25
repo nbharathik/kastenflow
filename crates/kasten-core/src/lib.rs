@@ -42,6 +42,7 @@ pub mod frontmatter;
 #[doc(hidden)]
 pub mod generate;
 pub mod graph;
+pub mod guard;
 mod hard_links;
 pub mod history;
 mod id;

@@ -18,7 +18,7 @@ use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// How far back history is searched for a session's commits.
-const LOOK_BACK: usize = 20_000;
+pub(super) const LOOK_BACK: usize = 20_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -201,7 +201,7 @@ impl Kasten {
         })
     }
 
-    fn history_for_undo(&self) -> Result<&History> {
+    pub(super) fn history_for_undo(&self) -> Result<&History> {
         self.history.get().ok_or_else(|| {
             Error::Invalid("This vault keeps no history, so there is nothing to undo".to_owned())
         })
@@ -210,7 +210,7 @@ impl Kasten {
     /// Takes one commit's changes out as a new commit, keeping later edits
     /// to other lines. A later edit on the same lines is a conflict, and
     /// then nothing is written.
-    fn revert(
+    pub(super) fn revert(
         &self,
         history: &History,
         commit: &CommitInfo,

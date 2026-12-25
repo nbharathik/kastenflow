@@ -74,6 +74,10 @@ zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
 # LaTeX: reads the `.synctex.gz` a build writes. Already in the tree (the
 # lock file has it), so no new package comes with it.
 flate2 = "1.1.10"
+# The terminal: a pseudo terminal on every system (ConPTY on Windows).
+portable-pty = "0.9.0"
+# The `kasten` command inside the app, for the agents that work in its terminal.
+kasten-cli = { path = "../../crates/kasten-cli" }
 
 
 [lints]

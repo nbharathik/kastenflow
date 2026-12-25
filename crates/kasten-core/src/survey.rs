@@ -70,7 +70,7 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
             if found.notes > before {
                 found.folders.push(name);
             }
-        } else if is_note(&path) {
+        } else if is_note(&path) && !crate::guard::files::is_guide(&name) {
             add(&mut found);
         }
     }

@@ -3,6 +3,7 @@
 //! the help and in errors as the person typed it.
 
 mod agent;
+mod agent_check;
 mod agents;
 mod args;
 mod backup;
@@ -120,13 +121,17 @@ fn usage(program: &str) -> String {
 /// Runs the command line as `program` (`kastenflow` or `kasten`) with this
 /// process's arguments.
 pub fn run(program: &'static str) -> ExitCode {
+    run_with(program, std::env::args().skip(1).collect())
+}
+
+/// The same with `raw` as the arguments: the app runs this when it is started as the command.
+pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
     let program = *PROGRAM.get_or_init(|| program);
     // The day a note is made on is the person's, not UTC's.
     kasten_core::use_zone(|at| {
         jiff::Timestamp::from_second(at)
             .map_or(0, |at| jiff::tz::TimeZone::system().to_offset(at).seconds())
     });
-    let raw: Vec<String> = std::env::args().skip(1).collect();
     if matches!(raw.first().map(String::as_str), Some("-V" | "--version")) {
         say!("{program} {}", kasten_core::VERSION);
         return ExitCode::SUCCESS;
@@ -153,6 +158,8 @@ pub fn run(program: &'static str) -> ExitCode {
         return finished(outcome);
     }
     let outcome = match command {
+        // Not in the help: an agent's own tool asks it.
+        agent_check::NAME => agent_check::check(&args),
         "init" => commands::init(&args),
         "capture" => commands::capture(&args),
         "search" => commands::search(&args),

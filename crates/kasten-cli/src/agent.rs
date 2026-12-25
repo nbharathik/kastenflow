@@ -67,8 +67,15 @@ fn is_empty(dir: &str) -> bool {
 
 fn rule(command: &str, args: &Args) -> Rule {
     match command {
-        "tool" | "tools" | "search" | "history" | "sessions" | "proposals" | "backup-status"
-        | "reindex" => Rule::Allowed,
+        "tool"
+        | "tools"
+        | "search"
+        | "history"
+        | "sessions"
+        | "proposals"
+        | "backup-status"
+        | "reindex"
+        | crate::agent_check::NAME => Rule::Allowed,
         // Reaching the backup's address is the person's choice.
         "verify" if !args.has("--remote") => Rule::Allowed,
         // A new vault in an empty folder changes no notes there are.
