@@ -242,6 +242,7 @@ impl Kasten {
                     result,
                     ..
                 } => {
+                    names.after(op, &result);
                     paths.extend(staged);
                     results.push(result);
                 }
