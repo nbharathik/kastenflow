@@ -60,7 +60,7 @@ Credit, as it appears in the app: **Diagram editor: draw.io (diagrams.net), Apac
 
 KastenFlow draws and edits diagrams with draw.io, an open source editor by JGraph Ltd. It is not part of the
 KastenFlow download. It is installed once, when you press **Install diagram editor** in Diagrams (or in
-Settings, Diagrams), and KastenFlow works without it: diagrams already in your vault show as pictures in pages
+Settings, Plugins), and KastenFlow works without it: diagrams already in your vault show as pictures in pages
 and whiteboards, and their SVG pictures can be exported, with no editor. Drawing and
 changing a diagram, and making a PNG of one, need it.
 
