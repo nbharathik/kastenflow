@@ -21,25 +21,37 @@ export function canOrder(view: TagView, where: Where): boolean {
   return view.type === "table" && (view.sort?.length ?? 0) === 0 && !where.grouped && !where.subItems && !where.custom;
 }
 
-/** The index a row dragged from `from` ends at when dropped before or after the row at `target`. */
-export function dropIndex(from: number, target: number, after: boolean): number {
-  if (from === target) return from;
-  const at = after ? target + 1 : target;
-  return from < at ? at - 1 : at;
+/** `scope` with the pages in `moving` gathered, in their order, before or after `over`; null when nothing moves. */
+export function gatheredAt(scope: readonly NoteMeta[], moving: ReadonlySet<string>, over: string, after: boolean): NoteMeta[] | null {
+  if (moving.has(over)) return null;
+  const rest = scope.filter((n) => !moving.has(n.path));
+  const target = rest.findIndex((n) => n.path === over);
+  return target < 0 ? null : gathered(scope, moving, rest, after ? target + 1 : target);
+}
+
+/** `scope` with the pages in `moving` gathered and one place further up (-1) or down (1); null at the end of the list. */
+export function movedBy(scope: readonly NoteMeta[], moving: ReadonlySet<string>, by: -1 | 1): NoteMeta[] | null {
+  const rest = scope.filter((n) => !moving.has(n.path));
+  const edge = by < 0 ? scope.findIndex((n) => moving.has(n.path)) : scope.findLastIndex((n) => moving.has(n.path));
+  if (edge < 0) return null;
+  const before = scope.slice(0, edge).filter((n) => !moving.has(n.path)).length;
+  return gathered(scope, moving, rest, Math.max(0, Math.min(rest.length, before + by)));
+}
+
+function gathered(scope: readonly NoteMeta[], moving: ReadonlySet<string>, rest: readonly NoteMeta[], at: number): NoteMeta[] | null {
+  const next = [...rest.slice(0, at), ...scope.filter((n) => moving.has(n.path)), ...rest.slice(at)];
+  return next.every((n, i) => n === scope[i]) ? null : next;
 }
 
 /**
- * The ids of the whole pool after the row at `from` of `scope` (the rows shown)
- * moves to `to`: rows a filter hides keep their places, since the shown rows
- * only trade the places they held. Null when nothing moves, a row has no id to
- * keep, or the list would be longer than the core takes. Rows without an id
- * are left out (they follow the others, by title).
+ * The ids of the whole pool once the rows shown (`scope`) stand as in `next`:
+ * rows a filter hides keep their places, since the shown rows only trade the
+ * places they held. Null when a row has no id to keep, or the list would be
+ * longer than the core takes. Rows without an id are left out (they follow the
+ * others, by title).
  */
-export function reorderIds(pool: readonly NoteMeta[], scope: readonly NoteMeta[], from: number, to: number): string[] | null {
-  if (from === to || from < 0 || to < 0 || from >= scope.length || to >= scope.length) return null;
+export function idsAfter(pool: readonly NoteMeta[], scope: readonly NoteMeta[], next: readonly NoteMeta[]): string[] | null {
   if (scope.some((n) => !n.id)) return null;
-  const next = scope.slice();
-  next.splice(to, 0, ...next.splice(from, 1));
   const inScope = new Set(scope.map((n) => n.id!));
   const queue = next.map((n) => n.id!);
   const out: string[] = [];

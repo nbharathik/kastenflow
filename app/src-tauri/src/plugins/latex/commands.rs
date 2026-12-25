@@ -19,11 +19,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use super::build::{Job, built_places, execute, stem_of};
 use super::collect::{pdf_path, pdf_stamp};
 use super::ended::EndedLog;
+use super::engine_choice;
 use super::engines::{
     Engine, Found, Next, NoEngine, Origin, Resolved, choose, find_program, payload_program,
     search_path,
 };
-use super::lua_choice;
 use super::paths::{clean_rel, plain_folders_below, really_inside};
 use super::service::{BuildError, EVENT, Event, Host, Outcome, Service};
 use super::snapshot::{Buffer, check_buffers, read_plain};
@@ -126,13 +126,29 @@ fn detect(app: &AppHandle) -> Found {
     Found { payload, latexmk }
 }
 
-/// The file with the documents the person chose LuaLaTeX for.
-pub(super) fn lua_file(app: &AppHandle) -> Result<PathBuf, BuildError> {
+/// The file with the documents that may build with an engine that reaches outside their folder.
+fn allowed_file(app: &AppHandle) -> Result<PathBuf, BuildError> {
     let local = app.path().app_local_data_dir().map_err(|err| {
         let why = format!("KastenFlow has no folder for it: {err}");
         BuildError::new("internal", why)
     })?;
-    Ok(local.join(lua_choice::FILE))
+    Ok(local.join(engine_choice::FILE))
+}
+
+/// Notes that the person lets the document in `folder` build with `engine`.
+pub(super) fn allow(
+    app: &AppHandle,
+    vault: &OpenVault,
+    folder: &str,
+    engine: Engine,
+) -> Result<(), String> {
+    let file = allowed_file(app).map_err(|e| e.message)?;
+    engine_choice::allow(&file, vault.require()?.root(), folder, engine)
+}
+
+/// Whether a document whose settings name `named` builds with `engine` as it is.
+pub(super) fn builds_with(app: &AppHandle, named: Option<&str>, engine: Engine) -> bool {
+    choose(named, &detect(app)).is_ok_and(|found| found.engine == engine)
 }
 
 /// The engine a document (the vault's folder and its own) builds with here.
@@ -141,9 +157,13 @@ fn resolve(
     named: Option<&str>,
     of: Option<(&Path, &str)>,
 ) -> Result<Resolved, BuildError> {
-    let engine = choose(named, &detect(app)).map_err(no_engine)?;
+    let found = detect(app);
+    let engine = choose(named, &found).map_err(no_engine)?;
     match of {
-        Some((root, folder)) => lua_choice::checked(engine, &lua_file(app)?, root, folder),
+        Some((root, folder)) => {
+            let other = found.latexmk.is_some();
+            engine_choice::checked(engine, &allowed_file(app)?, root, folder, other)
+        }
         None => Ok(engine),
     }
 }
