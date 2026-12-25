@@ -109,7 +109,9 @@ export function InlineInput({ value, label, onCommit, type = "text", placeholder
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          // The focus stays: Tab goes on from here.
+          // The focus stays: Tab goes on from here. The key does nothing more: a value read as a day now
+          // has another field here, and Enter would press whatever took the focus from this one.
+          e.preventDefault();
           commit();
         } else if (e.key === "Escape") {
           cancelled.current = true;
