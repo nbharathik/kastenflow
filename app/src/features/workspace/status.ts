@@ -16,7 +16,7 @@ import { forgetSchemas } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
 import { hearOtherWindows } from "./own-window";
 import { forgetAhead } from "./page/ahead";
-import { checkOpenPages, filesChanged } from "./page/open-page";
+import { checkOpenPages, filesChanged, pagesMoved } from "./page/open-page";
 import { startInterval } from "../../lib/use-interval";
 import { onWake } from "../../lib/wake";
 import { reloadLists } from "./reload";
@@ -94,8 +94,13 @@ export function startLive(client: VaultClient): () => void {
     revised: applyRevision,
   };
   const stop = client.watch?.(events);
-  const stopHearing = hearOtherWindows((paths) => {
+  const stopHearing = hearOtherWindows((paths, moves) => {
     (client as { catchUp?(): void }).catchUp?.();
+    // A page renamed or moved there goes on here in the same file: typing sent to where it was would become a second page.
+    if (moves.size > 0) {
+      pagesMoved(moves);
+      useWorkspace.getState().followMoves(moves);
+    }
     if (paths.length > 0) changed(paths, false);
     else readAgain();
   });

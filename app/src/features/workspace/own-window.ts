@@ -47,32 +47,38 @@ export async function openInOwnWindow(path: string): Promise<void> {
 let channel: BroadcastChannel | null | undefined;
 const line = (): BroadcastChannel | null => (channel ??= typeof BroadcastChannel === "undefined" || import.meta.env.MODE === "test" ? null : new BroadcastChannel(CHANNEL));
 
-/** Tells the other windows that these files were saved here; with none named, that any may have changed. */
-export function tellOtherWindows(paths: readonly string[]): void {
+/** What a window says it did: the files it saved, and those that are somewhere else now, each with where it was. */
+interface Told {
+  paths: string[];
+  moves: [string, string][];
+}
+
+/** Tells the other windows that these files were saved here; with none named, that any may have changed. `moves` are those that were
+ * renamed or moved, so that a page open there goes on in the same file. */
+export function tellOtherWindows(paths: readonly string[], moves: ReadonlyMap<string, string> = new Map()): void {
+  const told: Told = { paths: [...paths], moves: [...moves].filter(([from, to]) => from !== to && !isDraft(from)) };
   // The files are saved whether or not this arrives; a window with older text is told so when it saves.
-  if (inTauri()) void invoke("tell_windows", { paths }).catch(() => {});
-  else line()?.postMessage(paths);
+  if (inTauri()) void invoke("tell_windows", { ...told }).catch(() => {});
+  else line()?.postMessage(told);
 }
 
 /** How long a file counts as just saved by another window, in milliseconds. */
 const JUST = 10_000;
 const savedAt = new Map<string, number>();
 
-/** Hears which files the other windows saved; none named means that any may have changed. */
-export function hearOtherWindows(heard: (paths: string[]) => void): () => void {
-  const take = (said: unknown): void => {
-    if (!Array.isArray(said)) return;
-    const paths = said.filter((path): path is string => typeof path === "string");
+/** Hears which files the other windows saved and moved; none named means that any may have changed. */
+export function hearOtherWindows(heard: (paths: string[], moves: ReadonlyMap<string, string>) => void): () => void {
+  const take = ({ paths, moves }: Told): void => {
     for (const path of paths) savedAt.set(path, Date.now());
-    heard(paths);
+    heard(paths, new Map(moves));
   };
   if (inTauri()) {
-    const listening = hear<unknown>("kasten://window-saved", (event) => take(event.payload));
+    const listening = hear<Told>("kasten://window-saved", (event) => take(event.payload));
     return () => void listening.then((stop) => stop(), () => {});
   }
   const from = line();
   if (!from) return () => {};
-  const message = (event: MessageEvent<unknown>): void => take(event.data);
+  const message = (event: MessageEvent<Told>): void => take(event.data);
   from.addEventListener("message", message);
   return () => from.removeEventListener("message", message);
 }
