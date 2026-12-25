@@ -25,7 +25,7 @@ export interface AgentActions {
   history(session: string): void;
 }
 
-const NOTHING: AgentActions = { accept: async () => {}, undo: async () => {}, history: () => {} };
+export const NOTHING: AgentActions = { accept: async () => {}, undo: async () => {}, history: () => {} };
 
 export const agentActionsCtx = $ctx<AgentActions, "kastenAgent">(NOTHING, "kastenAgent");
 

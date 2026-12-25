@@ -10,7 +10,7 @@ import { DecorationSet } from "@milkdown/kit/prose/view";
 import { foldDecorations, NONE } from "./decorate";
 import { readFolds } from "./folds";
 import { touched } from "./guards";
-import { LOAD_META, sectionsKey, type HiddenRange, type SectionsMeta, type SectionsState } from "./key";
+import { fromFile, sectionsKey, type HiddenRange, type SectionsMeta, type SectionsState } from "./key";
 import { firstDivider, keyOf, sectionNames, sectionsOf, START } from "./model";
 import { EMPTY_SMART, nextSmart } from "./smart";
 
@@ -88,7 +88,7 @@ export function nextState(prev: SectionsState, tr: Transaction, page: () => stri
 /** The folds after `tr`; `page` says what they are kept under, asked only when a page is opened. */
 function nextFolds(prev: SectionsState, tr: Transaction, page: () => string | null): SectionsState {
   const meta = tr.getMeta(sectionsKey) as SectionsMeta | undefined;
-  const loaded = tr.getMeta(LOAD_META) === true;
+  const loaded = fromFile(tr);
   if (!loaded && !meta && !tr.docChanged) return prev;
   let folded = loaded ? restore(tr.doc, page()) : tr.docChanged ? carry(prev.folded, tr.mapping) : new Set(prev.folded);
   if (!loaded && !meta) {

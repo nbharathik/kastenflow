@@ -53,6 +53,12 @@ export function useTestEditor(options: KastenCrepeOptions = {}) {
       note = openNote(crepe, body);
       return editor;
     },
+    /** Shows what the note's file says now, in the page that is open. */
+    show(body: string) {
+      if (!note) throw new Error("no note open");
+      note.show(body);
+      return editor;
+    },
     /** What would be written for the open note. */
     save(): string {
       if (!note) throw new Error("no note open");

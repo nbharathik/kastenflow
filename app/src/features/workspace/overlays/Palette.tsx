@@ -12,6 +12,7 @@ import { iconOf, readable, titleOf } from "../names";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
 import { Modal } from "../../../ui/Modal";
+import { REST_MS } from "../../../ui/usePrefetch";
 import { usePrefs } from "../prefs";
 import { isArchived } from "../project-order";
 import { whereIfShared } from "../where";
@@ -21,6 +22,7 @@ import { searchLibrary } from "../../library/request";
 import { tagPlace } from "../../tags/place";
 import { findByTitle, noteAt, tagCounts } from "../tree";
 import { useSources } from "../../sources/store";
+import { getReady } from "../page/get-ready";
 import { openAt, searchedWords } from "../page/jump";
 import { openSettingsAt } from "../views/settings/jump";
 import { usePluginsVersion } from "../../../plugins/registry";
@@ -145,6 +147,14 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
     list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
+  // The row Enter would open is got ready once the arrows or the typing rest on it.
+  const next = aheadOf(rows[current]);
+  useEffect(() => {
+    if (!next) return;
+    const timer = setTimeout(() => void getReady(next), REST_MS);
+    return () => clearTimeout(timer);
+  }, [next]);
+
   const run = (row: Row | undefined, how: OpenHow = "here") => {
     if (!row) return;
     if (!row.stay) {
@@ -193,6 +203,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
             role="option"
             id={`kasten-palette-row-${i}`}
             data-index={i}
+            data-ahead={aheadOf(row)}
             aria-selected={i === current}
             title={row.detail ? `${row.label}\n${row.detail}` : row.label}
             className="kasten-palette-row"
@@ -220,6 +231,9 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
     </Modal>
   );
 }
+
+/** The file a row opens: its key names it. */
+const aheadOf = (row: Row | undefined) => /^(?:page|text|board|meaning):(.+)/.exec(row?.key ?? "")?.[1];
 
 /** The heading above row `i` while the box is empty: "Recent" over the pages, "Commands" over the commands. */
 function heading(rows: Row[], i: number): string | null {

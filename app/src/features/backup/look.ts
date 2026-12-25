@@ -11,6 +11,7 @@ import { useShell } from "../../lib/store";
 import { startInterval } from "../../lib/use-interval";
 import type { AutoPull, BackupStatus, LookDue } from "../../lib/vault/backup-types";
 import { useVaultStatus } from "../workspace/status";
+import { unsavedNow } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp } from "./api";
 import { runGetLatest } from "./latest";
@@ -23,9 +24,9 @@ const FIRST_MS = 4_000;
 /** How often the window asks the engine whether a look is due. */
 const TICK_MS = 60_000;
 
-/** Whether any open page has edits that are not saved yet (waiting, being written, or failed). */
+/** Whether anything open has edits that are not saved yet (waiting, being written, or failed). */
 export function hasUnsavedEdits(): boolean {
-  return Object.values(useShell.getState().saveStates).some((state) => state !== "saved");
+  return Object.values(useShell.getState().saveStates).some((state) => state !== "saved") || unsavedNow().length > 0;
 }
 
 const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
