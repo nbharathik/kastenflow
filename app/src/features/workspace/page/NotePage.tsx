@@ -20,6 +20,7 @@ import { PageHeader } from "../../pages/page/PageHeader";
 import { PagePresenter } from "../../pages/present/PagePresenter";
 import { SectionStrip } from "../../pages/present/SectionStrip";
 import { usePresenting } from "../../pages/present/use-presenting";
+import { hasSkillTag } from "../../skills/page";
 import { useTags } from "../../tags/store";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
@@ -61,6 +62,8 @@ import { useStudios } from "../../studio/studios";
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+/** The line under the title of a page the assistant follows. */
+const SkillMark = lazy(() => import("../../skills/SkillMark"));
 /** The row of tabs over a project's page, and what an empty project can start from. */
 const ProjectTabs = lazy(() => import("../../projects/views/ProjectTabs").then((m) => ({ default: m.ProjectTabs })));
 const ProjectStart = lazy(() => import("../../projects/ProjectStart").then((m) => ({ default: m.ProjectStart })));
@@ -208,7 +211,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
-  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
   const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
@@ -282,6 +285,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
         )}
+        {!headless && hasSkillTag(live) && live.kind !== "template" && (
+          <Suspense fallback={null}>
+            <SkillMark note={live} />
+          </Suspense>
+        )}
         {showProps && <PageProperties note={live} page={panelPage} adding={addingProp} onAdding={setAddingProp} />}
         {!headless && source && <SourceStrip spot={source} />}
         {!headless && !compact && live.kind === "project" && (
@@ -298,7 +306,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={first.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}

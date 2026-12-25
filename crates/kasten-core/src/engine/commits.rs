@@ -152,6 +152,27 @@ impl Kasten {
         Ok(id)
     }
 
+    /// Before a person's change: what another program wrote goes into history
+    /// as an entry of its own. The entry of the change would hold it
+    /// otherwise, and undoing the change would take a page away that somebody
+    /// else had just put there. Looked for only when something was seen, or
+    /// when nobody watches. It never stands in the way of the change.
+    pub(super) fn outside_goes_first(&self, history: &History) {
+        let (seen, unwatched) = {
+            let state = self.state();
+            (state.outside, state.unwatched)
+        };
+        if seen.is_none() && !unwatched || self.unfinished_get_latest() {
+            return;
+        }
+        if self.commit_external_held(history).is_ok() {
+            let mut state = self.state();
+            if state.outside == seen {
+                state.outside = None;
+            }
+        }
+    }
+
     /// Runs the schedule: batched edits and outside changes are committed
     /// after `QUIET_MS` without changes, and the remote gets a push when due.
     pub fn tick(&self, now: u64) -> Result<Tick> {

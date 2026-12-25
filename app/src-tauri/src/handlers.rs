@@ -466,6 +466,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::projects::preview_setup,
         commands::projects::apply_setup,
         commands::projects::setup_skills,
+        commands::projects::add_skill,
+        commands::projects::use_as_skill,
         commands::projects::preview_project_setup,
         commands::projects::save_project_setup,
         commands::projects::rename_setup,

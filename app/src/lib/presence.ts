@@ -46,6 +46,21 @@ export function originFor(anchor: Pick<DOMRect, "left" | "width" | "top">, box: 
   return `${Math.round(x)}px ${anchor.top >= box.bottom ? "bottom" : "top"}`;
 }
 
+/** How `el` and what is in it are seen half-way through opening, put on their copies: closed again before it was open, a
+ * panel fades from there and does not flash up whole first. */
+function asSeen(el: HTMLElement, copy: HTMLElement): void {
+  const moving = el.getAnimations?.({ subtree: true }) ?? [];
+  if (moving.length === 0) return;
+  const from = [el, ...el.querySelectorAll<HTMLElement>("*")];
+  const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
+  for (const target of new Set(moving.map((a) => (a.effect as KeyframeEffect | null)?.target))) {
+    const at = from.indexOf(target as HTMLElement);
+    if (at < 0) continue;
+    const { opacity, translate, scale } = getComputedStyle(from[at]!);
+    Object.assign(to[at]!.style, { opacity, translate, scale });
+  }
+}
+
 /** A copy of `el`, left on the page to fade out as `el` goes. `pin` fixes it
  * where `el` was, for panels that sit inside another box. */
 export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
@@ -54,6 +69,7 @@ export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
   const rect = el.getBoundingClientRect();
   const z = getComputedStyle(el).zIndex;
   const ghost = el.cloneNode(true) as HTMLElement;
+  asSeen(el, ghost);
   // The copy must not be found, focused, clicked or announced, nor taken for an open dialog: a key pressed as one fades is the page's.
   for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>("[id], [aria-modal]")]) {
     node.removeAttribute("id");

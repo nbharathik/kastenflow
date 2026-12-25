@@ -388,6 +388,10 @@ impl Kasten {
             if let Some(origin) = origin {
                 props.insert("snapshot_of".to_owned(), json!(origin));
             }
+            // Words from the web instruct an assistant only once the person has switched them on.
+            if tags.iter().any(|t| crate::skills::is_skill_tag(t)) {
+                props.insert("Status".to_owned(), json!("draft"));
+            }
             let prefix = set_key_raw(parts.prefix, "tags", Some(&yaml_list(&tags)), eol);
             let prefix = crate::props::set_props(&prefix, &props, eol)?;
             let prefix = set_key(&prefix, "url", Some(&checked.url), eol);

@@ -97,7 +97,7 @@ function checkedRanges<N>(codec: MarkdownCodec<N>, body: string, atOnce: boolean
 /** Last resort when the tokenizer's ranges cannot be trusted: one block. */
 function wholeBodyFallback<N>(codec: MarkdownCodec<N>, body: string, eol: "\n" | "\r\n"): Loaded<N> {
   const lead = /^\s*/.exec(body)![0];
-  const trimmed = body.slice(lead.length).replace(/\s+$/, "");
+  const trimmed = body.slice(lead.length).trimEnd();
   if (trimmed === "") return { nodes: [], snapshot: { units: [], tail: body, eol, context: "" } };
   const nodes = parseVisible(codec, body);
   const unit = { gap: lead, src: trimmed, nodes };

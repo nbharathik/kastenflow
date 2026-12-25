@@ -107,6 +107,7 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};

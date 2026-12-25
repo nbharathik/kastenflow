@@ -7,7 +7,9 @@ import { Fragment, Slice, type Node } from "@milkdown/kit/prose/model";
 
 import type { Pasted, Rest } from "../markdown/arrivals";
 import { loadMarkdown, type MarkdownCodec } from "../markdown/lossless";
+import { isList } from "./clipboard/fit";
 import { cutsOf, definitionsOf, named, type Cut } from "./paste-cuts";
+import { spelling } from "./paste-spell";
 
 export interface Part {
   nodes: Node[];
@@ -28,8 +30,14 @@ export interface Feed {
   /** How many of the blocks handed out last can only be written together with what is still to come: one that is not complete, and
    * the lists right before it. */
   readonly open: number;
-  /** The Markdown of what is still to come. */
-  rest(): Rest | null;
+  /** The Markdown of what is still to come, from the first block that is not complete on. */
+  rest(): Rest<Node>[];
+  /** Writes some of that ahead, so that `rest` has it at once; false when there is no more to write. */
+  spell(): boolean;
+  /** All that is still to come, read at once: nothing of it is handed out by this. */
+  left(): Part[];
+  /** Its blocks are known only once they are read: `rest` is the text as it was pasted, without them. */
+  readonly unread: boolean;
 }
 
 /** Lines of one paragraph are parted only when no block ends within this many times the size asked for, and a last block larger than
@@ -97,13 +105,18 @@ export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () =
       ({ at, kind } = to);
       return { nodes: part.nodes, joins, own: { units, context: part.context } };
     },
-    rest: () => (at >= end ? null : { gap, src: text.slice(at, end).trimEnd(), joins: kind === "item" }),
+    rest: () => (at >= end ? [] : [{ gap, src: text.slice(at, end).trimEnd(), joins: kind === "item", nodes: [] }]),
+    spell: () => false,
+    left() {
+      const { nodes } = at >= end ? { nodes: [] } : read(at, end);
+      return nodes.length > 0 ? [{ nodes, joins: kind === "item", own: null }] : [];
+    },
+    unread: true,
   };
 }
 
 /** Blocks that are handed out by what is in them when they are large. */
 const DIVIDED = new Set(["bullet_list", "ordered_list", "table", "blockquote"]);
-const LISTS = new Set(["bullet_list", "ordered_list"]);
 
 /** What a block costs to draw, told in characters: each block in it is about as much work as a line of text. */
 export function weightOf(node: Node): number {
@@ -118,11 +131,12 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
   slice.content.forEach((node) => void nodes.push(node));
   const weights = nodes.map(weightOf);
   const small = (i: number) => weights[i]! < size * STRETCH || !DIVIDED.has(nodes[i]!.type.name);
-  const list = (i: number) => LISTS.has(nodes[i]?.type.name ?? "");
+  const list = (i: number) => isList(nodes[i]);
 
   // Two lists one after the other are written as two only when they are written together, so nothing is cut between them.
   let end = nodes.length;
   const last = end > 1 && weights[end - 1]! < size * STRETCH && !(list(end - 1) && list(end - 2)) ? nodes[--end]! : null;
+  const written = spelling(codec, nodes, end, weightOf, size);
   let i = 0;
   /** How many children of the large block `nodes[i]` are handed out, and their weight. */
   let inside = 0;
@@ -171,9 +185,15 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
       while (list(from) && list(from - 1)) from--;
       return i - from + 1;
     },
-    rest() {
-      if (i >= end) return null;
-      return { gap: "", src: codec.serialize(nodes.slice(i, end)).trim(), joins: false };
+    rest: () => (i >= end ? [] : written.runs(i).map(({ from, to, src }) => ({ gap: "", src, joins: false, nodes: nodes.slice(from, to) }))),
+    spell: () => written.more(i),
+    left() {
+      if (i >= end) return [];
+      const part = inside > 0 ? nodes[i]! : null;
+      const more: Part[] = part ? [{ nodes: [part.copy(Fragment.from(part.content.content.slice(inside)))], joins: true, own: null }] : [];
+      const others = nodes.slice(part ? i + 1 : i, end);
+      return others.length > 0 ? [...more, { nodes: others, joins: false, own: null }] : more;
     },
+    unread: false,
   };
 }

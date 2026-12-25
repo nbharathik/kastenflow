@@ -20,7 +20,7 @@
 import { $remark } from "@milkdown/kit/utils";
 
 import { eachParent, htmlBlockValue, type MdNode } from "../blocks/mdast";
-import { remembering } from "./recent";
+import { remembering } from "../../markdown/recent";
 
 // The ratio may be spelled with spaces around the slashes (`40 / 60`); it is read without them.
 const OPENER = /^<!--\s*columns(?:\s+(\d+(?:\s*\/\s*\d+)*))?\s*-->$/i;
