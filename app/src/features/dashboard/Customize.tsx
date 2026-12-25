@@ -3,12 +3,12 @@
 // set a click away. `extra` adds actions at the foot, such as hiding a
 // project's home.
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Popup } from "../pages/page/Popup";
-import { moved, sameList, shifted, toggled, type SectionDef } from "./sections";
+import { moved, sameList, toggled, type SectionDef } from "./sections";
 
 interface CustomizeProps<Id extends string> {
   /** What is customized, e.g. "Project home". */
@@ -27,8 +27,24 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
   // The row being dragged, and the one it is over.
   const [drag, setDrag] = useState<{ id: Id; over: Id | null } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  // Shown sections first, in their order, then the rest as defs has them.
-  const rows = [...sections.map((id) => defs.find((d) => d.id === id)!).filter(Boolean), ...defs.filter((d) => !sections.includes(d.id))];
+  const zoneOf = (id: Id) => defs.find((d) => d.id === id)?.zone;
+  // Shown sections first, in their order (the main column's, then the side's), then the rest as defs has them.
+  const arranged = [...sections.filter((id) => zoneOf(id) !== "side"), ...sections.filter((id) => zoneOf(id) === "side")];
+  const rows = [...arranged.map((id) => defs.find((d) => d.id === id)!).filter(Boolean), ...defs.filter((d) => !sections.includes(d.id))];
+  // One place in its own column: past a section of the other one nothing would be seen to move.
+  const beside = (id: Id, step: 1 | -1): Id | undefined => {
+    const column = arranged.filter((other) => zoneOf(other) === zoneOf(id));
+    return column[column.indexOf(id) + step];
+  };
+  const shift = (event: MouseEvent<HTMLButtonElement>, id: Id, to: Id | undefined) => {
+    if (to === undefined) return;
+    const pair = event.currentTarget.parentElement;
+    onChange(moved(sections, id, to));
+    // At the end of the column the button pressed is off: the keyboard goes on at the other one.
+    requestAnimationFrame(() => {
+      if (pair && !pair.querySelector("button:focus:not(:disabled)")) pair.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    });
+  };
   return (
     <span className="relative inline-flex">
       <IconButton ref={button} icon="sliders" label={`Customize ${label.toLowerCase()}`} size="sm" active={open} onClick={() => setOpen((o) => !o)} />
@@ -38,7 +54,7 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
           <ul>
             {rows.map((def) => {
               const on = sections.includes(def.id);
-              const at = sections.indexOf(def.id);
+              const [above, below] = [beside(def.id, -1), beside(def.id, 1)];
               return (
                 <li
                   key={def.id}
@@ -50,13 +66,13 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                     setDrag({ id: def.id, over: null });
                   }}
                   onDragOver={(event) => {
-                    if (!drag || !on) return;
+                    if (!drag || !on || zoneOf(drag.id) !== def.zone) return;
                     event.preventDefault();
                     if (drag.over !== def.id) setDrag({ id: drag.id, over: def.id });
                   }}
                   onDrop={(event) => {
                     event.preventDefault();
-                    if (drag && on && drag.id !== def.id) onChange(moved(sections, drag.id, def.id));
+                    if (drag && on && drag.id !== def.id && zoneOf(drag.id) === def.zone) onChange(moved(sections, drag.id, def.id));
                     setDrag(null);
                   }}
                   onDragEnd={() => setDrag(null)}
@@ -76,8 +92,8 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                   </label>
                   {on && (
                     <span className="kasten-dash-customize-move">
-                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={at === 0} onClick={() => onChange(shifted(sections, def.id, -1))} />
-                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={at === sections.length - 1} onClick={() => onChange(shifted(sections, def.id, 1))} />
+                      <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={above === undefined} onClick={(event) => shift(event, def.id, above)} />
+                      <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={below === undefined} onClick={(event) => shift(event, def.id, below)} />
                     </span>
                   )}
                 </li>
