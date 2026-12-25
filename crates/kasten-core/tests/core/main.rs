@@ -196,6 +196,7 @@ mod note_refs_cache;
 mod notes_at;
 mod old_notes;
 mod old_text;
+mod opened_from_1_2_5;
 mod ops;
 mod page_layout;
 mod page_lock;
