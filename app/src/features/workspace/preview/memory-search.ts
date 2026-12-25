@@ -4,48 +4,11 @@
 // app in a browser.
 
 import type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "../../../lib/vault/search-types";
-import { dayOf } from "../../../lib/dates";
-import { inSpan } from "../../../lib/day-words";
-import type { Hit, NoteMeta } from "../../../lib/vault/types";
+import type { Hit } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { spanOfValue } from "../../library/date-filter";
 import { MemoryMarks } from "./memory-marks";
 import { oldSamples } from "./old-samples";
-
-/** Text to compare: lower case, without accents, each letter still where it was. */
-export const fold = (text: string): string => text.replace(/[\u0080-\uffff]/g, (c) => c.normalize("NFD")[0]!).toLowerCase();
-
-interface Asked {
-  words: string[];
-  /** Whether a note passes the filters. */
-  fits(note: NoteMeta): boolean;
-  /** Whether it asks for more than words. */
-  filtered: boolean;
-}
-
-/** Takes the filters the preview knows out of a query. */
-export function readQuery(query: string): Asked {
-  const tests: ((note: NoteMeta) => boolean)[] = [];
-  const words: string[] = [];
-  for (const [, key, quoted, plain, word] of query.matchAll(/(\w+:|#)(?:"([^"]*)"|(\S*))|(\S+)/g)) {
-    const value = fold(quoted ?? plain ?? "");
-    const kind = key?.replace(":", "").toLowerCase();
-    if (word !== undefined) words.push(fold(word.replace(/"/g, "")));
-    else if (!value) continue;
-    else if (kind === "#" || kind === "tag") tests.push((n) => n.tags.some((t) => fold(t) === value));
-    else if (kind === "project") tests.push((n) => fold(n.project ?? "") === value);
-    else if (kind === "type") tests.push((n) => n.kind === value);
-    else if (kind === "after") tests.push((n) => new Date(n.modified).toISOString().slice(0, 10) >= value);
-    else if (kind === "before") tests.push((n) => new Date(n.modified).toISOString().slice(0, 10) < value);
-    else if (kind === "updated" || kind === "created" || kind === "on") {
-      const span = spanOfValue(value);
-      const within = (day: string | null) => day !== null && span !== null && inSpan(day, span);
-      if (!span) words.push(value);
-      else tests.push((n) => (kind !== "created" && within(dayOf(n.updated) ?? dayOf(n.modified))) || (kind !== "updated" && within(dayOf(n.created))));
-    } else words.push(value);
-  }
-  return { words: words.filter(Boolean), fits: (note) => tests.every((test) => test(note)), filtered: tests.length > 0 };
-}
+import { fold, readQuery } from "./read-query";
 
 /** Every place one of `words` stands in `text`, in order, without overlaps. */
 export function marksOf(text: string, words: readonly string[]): Span[] {
