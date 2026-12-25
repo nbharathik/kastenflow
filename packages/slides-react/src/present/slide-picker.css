@@ -163,6 +163,10 @@
   background: var(--ks-pv-raised);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
   transform: translateX(-50%);
+  transition: opacity 90ms;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .ks-pv-question .ks-pv-find {
@@ -182,6 +186,10 @@
   padding: 16px clamp(20px, 8vw, 120px) 44px;
   border-top: 1px solid var(--ks-pv-line);
   background: rgb(15 16 17 / 0.94);
+  transition: opacity 90ms;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 /* The list of keys, in the grid's frame. */
