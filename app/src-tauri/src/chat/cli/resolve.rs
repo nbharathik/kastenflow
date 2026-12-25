@@ -64,7 +64,7 @@ pub fn shim_refuses(program: &Path, args: &[String]) -> Option<String> {
     let bad = args.iter().find(|a| a.contains(CMD_SPECIAL))?;
     let shown: String = bad.chars().take(40).collect();
     Some(format!(
-        "{} is a batch file, which Windows runs through its command interpreter, and an argument for it (“{shown}”) has a character that interpreter reads as a command. Set the program's own file (the .exe) in Settings, Agents, or remove that argument.",
+        "{} is a batch file, which Windows runs through its command interpreter, and an argument for it (“{shown}”) has a character that interpreter reads as a command. Set the program's own file (the .exe) in Settings, AI agents, or remove that argument.",
         program.display()
     ))
 }
