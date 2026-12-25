@@ -147,9 +147,10 @@ describe("presenting in reveal.js", () => {
   it("leaves on Esc, and Esc first puts away the overview", async () => {
     const onExit = await show(deckOf(slide("a"), slide("b")));
     await key(79, "o");
-    expect(host.querySelector(".reveal.overview")).not.toBeNull();
-    await key(27, "Escape");
-    expect(host.querySelector(".reveal.overview")).toBeNull();
+    const grid = () => host.querySelector('.ks-show [role="dialog"]');
+    await vi.waitFor(() => expect(grid()).not.toBeNull(), { timeout: 4_000 });
+    await act(async () => void grid()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true })));
+    expect(grid()).toBeNull();
     expect(onExit).not.toHaveBeenCalled();
     await key(27, "Escape");
     expect(onExit).toHaveBeenCalledTimes(1);

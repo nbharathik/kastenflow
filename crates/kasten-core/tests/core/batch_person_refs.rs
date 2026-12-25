@@ -178,14 +178,13 @@ fn a_table_that_changed_since_it_was_read_refuses_the_whole_database() {
 }
 
 #[test]
-fn a_second_page_edit_whose_ids_moved_refuses_the_batch() {
+fn a_second_page_edit_whose_ids_moved_still_finds_its_block_by_its_words() {
     // Block ids are those of the page before the batch: after one edit that
-    // takes a block out, the second edit's ids no longer match.
+    // takes a block out, the second edit's block stands elsewhere, unchanged.
     let (t, k) = with_page();
     let blocks = k.read_page_blocks(PAGE, 1, 100).unwrap();
     let heading = &blocks.blocks[0];
     let table = table_block(&k);
-    let files = snapshot(t.vault.root());
     let del = AgentOp::EditPage {
         path: PAGE.into(),
         steps: vec![PageStep::Delete {
@@ -196,14 +195,15 @@ fn a_second_page_edit_whose_ids_moved_refuses_the_batch() {
         }],
         reason: None,
     };
-    let err = person(
+    person(
         &k,
         vec![del, replace_table(table, "![[tags/books.yaml#Table]]")],
     )
-    .unwrap_err()
-    .to_string();
-    assert!(err.contains("Change 2 of 2 (edit_page)"), "{err}");
-    assert_eq!(snapshot(t.vault.root()), files);
+    .unwrap();
+    let text = std::fs::read_to_string(t.vault.root().join(PAGE)).unwrap();
+    assert!(text.contains("![[tags/books.yaml#Table]]"), "{text}");
+    let left = k.read_page_blocks(PAGE, 1, 100).unwrap().blocks;
+    assert!(left.iter().all(|b| b.hash != heading.hash), "{text}");
 }
 
 #[test]

@@ -23,6 +23,14 @@ export const presentCommands: Command[] = [
     run: ({ ui }) => ui.actions.present?.("start", { presenter: true, rehearse: true }),
   },
   {
+    // For a call where one window is shared: the show stays in this window, and the notes are in another.
+    id: "view.present-window",
+    label: "In a window, for a call",
+    icon: "app-window",
+    scope: "global",
+    run: ({ ui }) => ui.actions.present?.("current", { presenter: true, windowed: true }),
+  },
+  {
     id: "view.rehearsals",
     label: "Past rehearsals…",
     icon: "clock",

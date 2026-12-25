@@ -6,12 +6,13 @@
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
-import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $ctx, $prose } from "@milkdown/kit/utils";
 
 import type { AgentMark } from "../../../../lib/vault/types";
 import { markedBlocks, type LoadedBlock } from "../../markdown/marked-blocks";
+import { changedBlocks, insideOneBlock } from "../changed-span";
 import { topLevel } from "../milkdown-codec";
 import { agentBadge } from "./agent-badge";
 
@@ -75,6 +76,19 @@ function decorate(ctx: Ctx, doc: Node, { blocks, marks }: Change): DecorationSet
   return DecorationSet.create(doc, decorations);
 }
 
+/** Whether `tr` only changed words in blocks that were not as loaded before it and are not as loaded after it. Such
+ * blocks have no part in which blocks show a mark, so the marks stay on theirs. */
+function touchesNone(tr: Transaction, blocks: MarksState["blocks"]): boolean {
+  const span = changedBlocks(tr);
+  if (!span || !insideOneBlock(tr)) return false;
+  const loaded = (node: Node) => blocks.some((b) => b.nodes.some((own) => own === node || (own.nodeSize === node.nodeSize && own.eq(node))));
+  const last = tr.doc.childBefore(span.to).index;
+  for (let i = tr.doc.childAfter(span.from).index; i <= last; i++) {
+    if (loaded(tr.before.child(i)) || loaded(tr.doc.child(i))) return false;
+  }
+  return true;
+}
+
 export const agentMarks = $prose(
   (ctx) =>
     new Plugin<MarksState>({
@@ -84,6 +98,9 @@ export const agentMarks = $prose(
         apply(tr, value, _old, state) {
           const change = tr.getMeta(key) as Change | undefined;
           if (!change && !tr.docChanged) return value;
+          // Nothing to mark, or nothing marked by it: a key typed costs no look at the page.
+          if (!change && (value.blocks.length === 0 || value.marks.length === 0)) return value;
+          if (!change && touchesNone(tr, value.blocks)) return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc) };
           const next = { ...value, ...change };
           return { ...next, decorations: decorate(ctx, state.doc, next) };
         },
