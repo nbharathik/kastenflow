@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use rusqlite::Connection;
 
 use super::{Index, SCHEMA_VERSION, set_up, version_in};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::sqlite_file::{self, Trouble, take_trouble};
 use crate::vault::Vault;
 
@@ -38,7 +38,13 @@ impl Index {
     /// The index of `vault`, whose file is `path`, in step with the notes.
     /// Only a link in the file's place is refused.
     pub(crate) fn for_vault(vault: &Vault, path: &Path) -> Result<Index> {
-        sqlite_file::check(path)?;
+        match sqlite_file::check(path) {
+            // The system's own error: its folder is closed to this account, or no folder.
+            Err(Error::Io(err)) if err.raw_os_error().is_some() => {
+                return Index::in_memory(vault, &err.to_string());
+            }
+            checked => checked?,
+        }
         take_trouble();
         let mut index = match sqlite_file::connect(path) {
             Ok(conn) => Index::over(conn),
@@ -190,6 +196,24 @@ impl DerefMut for InUse<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The folder of the index may be in the way as well as its file.
+    #[test]
+    fn a_file_where_the_folder_should_be_leaves_the_index_in_memory() {
+        let id = crate::ulid_at(crate::Instant::now().millis);
+        let dir = std::env::temp_dir().join(format!("kasten-index-folder-{id}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::local_paths::resolve_root(&dir).unwrap();
+        std::fs::write(dir.join("a.md"), "# A\n").unwrap();
+        std::fs::write(dir.join("cache"), "").unwrap();
+        let vault = Vault::open(&dir).unwrap();
+
+        let index = Index::for_vault(&vault, &dir.join("cache/index.sqlite")).unwrap();
+
+        assert_eq!(index.len().unwrap(), 1);
+        assert!(index.notice().unwrap().contains("kept in memory"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A program that goes on writing for longer than anyone waits keeps its
     /// file, with what it wrote in it.

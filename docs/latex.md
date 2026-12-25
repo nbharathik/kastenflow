@@ -228,9 +228,17 @@ LaTeX needs a TeX program. KastenFlow supports two:
 If the Tectonic download is not offered by your version, the card says "The
 Tectonic download is not available in this version" and gives you **Use my TeX**.
 
-Builds run with the limits a TeX program from your computer should have: a time
-limit (2 minutes by default), no access outside the document's own folder, and no
-special files such as `latexmkrc` or programs copied into the build.
+Builds run with limits: a time limit (2 minutes by default), no other programs
+started by the document, and no special files such as `latexmkrc`.
+
+Which files a document can reach depends on the engine:
+
+- **pdfLaTeX and XeLaTeX** from your own TeX stay inside the document's own folder.
+- **LuaLaTeX** does not: a document can read and change files anywhere your account
+  can. KastenFlow asks you before it builds a document with LuaLaTeX, once for each
+  document on each computer, also when its settings file names it.
+- **Tectonic** does not keep a document inside its folder either. Before you build a
+  document from someone you do not know, switch it to `latexmk-pdf`.
 
 ## Settings for one document
 

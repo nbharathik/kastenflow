@@ -19,6 +19,7 @@ import type { HEALTH_RULES } from "../../lib/vault/health-types";
 import type { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import type { PLAN_RULES } from "../../lib/vault/plan-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
+import type { DESK_RULES } from "../../lib/vault/desk-types";
 import type { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import type { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import type { REVISION_RULES } from "../../lib/vault/revision-types";
@@ -68,6 +69,7 @@ type Passed =
   | AllPass<typeof BUNDLE_RULES>
   | AllPass<typeof COLLECTION_RULES>
   | AllPass<typeof HEALTH_RULES>
+  | AllPass<typeof DESK_RULES>
   | AllPass<typeof JOURNAL_RULES>
   | AllPass<typeof PLAN_RULES>
   | AllPass<typeof REFERENCE_RULES>
