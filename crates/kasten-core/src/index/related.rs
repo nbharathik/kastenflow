@@ -180,7 +180,7 @@ impl Index {
             .collect::<std::result::Result<_, _>>()?;
         let mut note = self.conn.prepare_cached(
             "SELECT path, title, icon, title_key, words FROM notes
-             WHERE num = ?1 AND kind != 'template'",
+             WHERE num = ?1 AND kind NOT IN ('template', 'ai-action', 'automation')",
         )?;
         let mut found = Vec::new();
         for (other, score) in ranked {

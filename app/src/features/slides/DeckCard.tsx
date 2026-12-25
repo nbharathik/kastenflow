@@ -125,6 +125,7 @@ export const DeckCard = memo(function DeckCard({ info, project, open, naming, on
       id={keys?.domId(info.path)}
       role="row"
       data-row={info.path}
+      data-flip={info.path}
       data-card=""
       data-current={current ? "" : undefined}
       data-picked={picked ? "" : undefined}

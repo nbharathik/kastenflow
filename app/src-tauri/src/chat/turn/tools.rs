@@ -11,6 +11,7 @@ use std::time::Duration;
 use kasten_core::agent::Via;
 use kasten_mcp::presence;
 use kasten_mcp::tools::{Called, Writes, call_full, told_arguments, unwrapped};
+use kasten_mcp::unattended::{self, call_unattended};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -160,7 +161,11 @@ impl Turn<'_> {
             if self.tools.get(&call.name).is_none() {
                 let output = ToolOutput {
                     id: call.id.clone(),
-                    content: self.tools.refusal(&call.name),
+                    content: if self.unattended {
+                        unattended::refusal(&call.name)
+                    } else {
+                        self.tools.refusal(&call.name)
+                    },
                     is_error: true,
                     images: Vec::new(),
                 };
@@ -238,21 +243,31 @@ impl Turn<'_> {
         let name = call.name.clone();
         let staging = self.changes.map(Arc::clone);
         let withdrawn = Arc::clone(stop);
+        let unattended = self.unattended;
         tokio::task::spawn_blocking(move || {
-            let writes = match &staging {
-                Some(set) => Writes::Staged(set.as_ref()),
-                None => Writes::Direct,
-            };
             presence::here(&kasten, &session, Via::App);
             presence::begins(&kasten, &session, &name, &input);
-            let called = call_full(
-                &kasten,
-                &session,
-                writes,
-                Some(withdrawn.as_ref()),
-                &name,
-                input.clone(),
-            );
+            let called = match &staging {
+                Some(set) if unattended => {
+                    call_unattended(&kasten, &session, set.as_ref(), &name, input.clone())
+                }
+                // Without a set to hold its writes, a run nobody watches does nothing.
+                None if unattended => Err("This run has nowhere to keep its changes".to_owned()),
+                staging => {
+                    let writes = match staging {
+                        Some(set) => Writes::Staged(set.as_ref()),
+                        None => Writes::Direct,
+                    };
+                    call_full(
+                        &kasten,
+                        &session,
+                        writes,
+                        Some(withdrawn.as_ref()),
+                        &name,
+                        input.clone(),
+                    )
+                }
+            };
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
             if let Ok(answer) = &result {

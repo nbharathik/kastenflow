@@ -712,7 +712,8 @@ fn work_for_an_ai_starts_only_behind_the_door() {
             "decks/routes.rs",
             "mcp_animation.rs",
             "mcp_smart.rs",
-            "server.rs"
+            "server.rs",
+            "unattended.rs"
         ]
     );
     let server = read("server.rs");

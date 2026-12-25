@@ -250,6 +250,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             link: &link,
             budgets: chats.budgets(),
             window: profile.window,
+            unattended: false,
             window_exact: profile.window_exact,
             spent: Duration::ZERO,
         };

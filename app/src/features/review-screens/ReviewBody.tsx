@@ -18,7 +18,7 @@ import { heldNow, hold, useHeld } from "./held";
 import { QUESTIONS, Questions, Summary } from "./Questions";
 import { ReviewList } from "./ReviewList";
 import { reviewMarkdown } from "./review-note";
-import { aheadGroups, happenedGroups, keptOf, openGroups, type ReviewRow } from "./rows";
+import { aheadGroups, happenedGroups, keptOf, openGroups, ownMoves, type ReviewRow } from "./rows";
 import { sendable } from "./sendable";
 import { SummaryButton } from "./SummaryButton";
 import type { HappenedRead } from "./use-happened";
@@ -50,6 +50,7 @@ export function ReviewBody({ held, title, period, read, review, loading, project
   const past = useMemo(() => happenedGroups(happened, review, period), [happened, review, period]);
   const open = useMemo(() => openGroups(happened, review, period.today), [happened, review, period.today]);
   const ahead = useMemo(() => aheadGroups(review, period, highlights), [review, period, highlights]);
+  const moves = ownMoves(happened);
   const [change, setChange] = useState<(ReviewRow & { commit: string }) | null>(null);
   const seeChange = useCallback((row: ReviewRow) => row.commit !== null && setChange({ ...row, commit: row.commit }), []);
 
@@ -57,7 +58,7 @@ export function ReviewBody({ held, title, period, read, review, loading, project
   const write = (summary: string | null, groups = kept()) => {
     const { answers } = heldNow(held);
     const questions = QUESTIONS[period.kind].map((question) => ({ question, text: answers[question] ?? "" }));
-    return reviewMarkdown({ period, groups, answers: questions, summary, project }, useWorkspace.getState().notes);
+    return reviewMarkdown({ period, groups, answers: questions, summary, project: project && { ...project, moves } }, useWorkspace.getState().notes);
   };
   const kept = () => keptOf([...past, ...ahead, ...open], out);
   // For the AI: what is hidden from it is read again first, as a page may have been hidden a moment ago.
@@ -81,7 +82,7 @@ export function ReviewBody({ held, title, period, read, review, loading, project
   );
 
   const waiting = loading || read.loading;
-  const quiet = !waiting && read.error === null && past.length + open.length + ahead.length === 0;
+  const quiet = !waiting && read.error === null && past.length + open.length + ahead.length + moves.length === 0;
   const lists = [
     { name: "What happened", groups: past, asides: undefined },
     { name: "Open ends", groups: open, asides: openAsides },
@@ -114,8 +115,9 @@ export function ReviewBody({ held, title, period, read, review, loading, project
         return (
           <section key={list.name} className={`kasten-review-part${list.name === "Ahead" ? " is-quiet" : ""}`} aria-label={list.name}>
             <h2>{list.name}</h2>
+            {here && moves.length > 0 && <p className="kasten-review-note">{moves.join(" · ")}</p>}
             {list.groups.length > 0 && <ReviewList label={list.name} held={held} groups={list.groups} main={list === first} onSeeChange={seeChange} asides={list.asides} />}
-            {here && <HappenedNotes read={read} none={list.groups.length === 0} />}
+            {here && <HappenedNotes read={read} none={list.groups.length === 0 && moves.length === 0} />}
           </section>
         );
       })}

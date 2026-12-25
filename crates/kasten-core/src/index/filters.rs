@@ -222,7 +222,7 @@ pub(super) fn filter_sql(filters: &Filters, params: &mut Vec<Box<dyn ToSql>>) ->
             params.push(Box::new(kind.clone()));
             sql.push_str(&format!(" AND n.kind = ?{}", params.len()));
         }
-        None => sql.push_str(" AND n.kind NOT IN ('template', 'ai-action')"),
+        None => sql.push_str(" AND n.kind NOT IN ('template', 'ai-action', 'automation')"),
     }
     if let Some(day) = &filters.before {
         params.push(Box::new(day.clone()));

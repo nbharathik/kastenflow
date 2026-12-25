@@ -208,7 +208,7 @@ export function AskBlock({ host, current, page, onTake, onClose }: Props) {
       )}
       {setup && (
         <div className="kasten-ask-row">
-          <span className="kasten-ask-quiet">Add an AI provider in Settings to ask for a block.</span>
+          <span className="kasten-ask-quiet">To ask for a block, set up an AI in Settings.</span>
           <Button size="sm" onClick={() => openProviders()}>
             Set up AI
           </Button>

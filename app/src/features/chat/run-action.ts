@@ -10,6 +10,7 @@ import { loadHidden, useHiddenStore } from "../hidden-from-ai/store";
 import { openChat } from "./frame";
 import { notSent } from "./hidden-chips";
 import { prefillMessage } from "./message-drafts";
+import { fieldsFor } from "./saved-actions/dialogs";
 import { useChat } from "./store";
 import type { Chip } from "./thread";
 
@@ -41,7 +42,9 @@ export async function runInChat(slug: string, chips: Chip[], passage = ""): Prom
       return false;
     }
   }
-  const words = passage.trim() ? `${action.instruction}\n\nThe passage I mean:\n\n${quoted(passage.trim())}` : action.instruction;
+  const asked = await fieldsFor(action);
+  if (asked === null) return false;
+  const words = passage.trim() ? `${asked}\n\nThe passage I mean:\n\n${quoted(passage.trim())}` : asked;
   const id = chat.start({ context: chips, open: true, follow: false });
   openChat();
   if (useChat.getState().providers === null) await useChat.getState().loadProviders();

@@ -6,6 +6,7 @@ import "./styles/mentions.css";
 import "./styles/blocks.css";
 import "./styles/menus.css";
 import "./styles/agent.css";
+import "./styles/live.css";
 
 import type { Crepe } from "@milkdown/crepe";
 import { parserCtx, serializerCtx } from "@milkdown/kit/core";

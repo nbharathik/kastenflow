@@ -18,6 +18,7 @@ import { EDIT_QUESTION, type EditRequest } from "../edit-request";
 import { AnswerPlaceContext } from "../markdown/answer-place";
 import { wholeText } from "../markdown/half-written";
 import { Markdown } from "../markdown/Markdown";
+import { askToSaveAction } from "../saved-actions/dialogs";
 import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
 import { viewingEarlier } from "../thread-versions";
@@ -52,8 +53,16 @@ const editable = (thread: string, id: string) => (s: ReturnType<typeof useChat.g
   return at >= 0 && (!next || (next.role === "assistant" && next.status !== "streaming"));
 };
 
+/** Whether a finished answer follows the question: it worked, so it may be worth keeping. */
+const answered = (thread: string, id: string) => (s: ReturnType<typeof useChat.getState>) => {
+  const messages = s.threads[thread]?.messages ?? [];
+  const next = messages[messages.findIndex((m) => m.id === id) + 1];
+  return next?.role === "assistant" && next.status === "done";
+};
+
 function Question({ message, thread, contextShown, enters }: { message: UserMessage; thread: string; contextShown: boolean; enters: boolean }) {
   const can = useChat(editable(thread, message.id));
+  const worked = useChat(answered(thread, message.id));
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   // The up arrow in an empty message box asks for the newest question to open.
@@ -89,6 +98,11 @@ function Question({ message, thread, contextShown, enters }: { message: UserMess
         {can && (
           <button type="button" className="kasten-chat-edit" aria-label="Edit and resend" title="Edit this question and ask it again" onClick={() => setEditing(true)}>
             <Icon name="edit" className="size-3.5" />
+          </button>
+        )}
+        {worked && message.text.trim() && (
+          <button type="button" className="kasten-chat-edit" aria-label="Save as action" title="Keep this question as an AI action" onClick={() => askToSaveAction(message.text)}>
+            <Icon name="bookmark" className="size-3.5" />
           </button>
         )}
       </div>

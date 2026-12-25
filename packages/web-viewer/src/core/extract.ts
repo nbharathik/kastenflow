@@ -61,7 +61,7 @@ export function extract(body: string, title: string): Extract {
     }
     const heading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/.exec(line);
     if (heading) {
-      const text = inlineText((heading[1] ?? "").trim().replace(/#+$/, "").trim());
+      const text = inlineText((heading[1] ?? "").slice(0, LINE).trim().replace(/#+$/, "").trim());
       if (text) out.headings.push(text);
     }
     if (boxed) {

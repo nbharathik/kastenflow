@@ -55,7 +55,7 @@ impl Index {
     pub fn graph_inputs(&self) -> Result<(Vec<NoteMeta>, Vec<LinkRow>)> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT n.num, n.path, n.title, n.kind, n.project FROM notes n
-             WHERE n.kind NOT IN ('template', 'ai-action') ORDER BY n.path",
+             WHERE n.kind NOT IN ('template', 'ai-action', 'automation') ORDER BY n.path",
         )?;
         let mut at: HashMap<i64, usize> = HashMap::new();
         let mut notes: Vec<NoteMeta> = Vec::new();

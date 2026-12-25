@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Where each way out is used, how often, and why that is right.
-const WAYS_OUT: [(&str, &str, usize); 16] = [
+const WAYS_OUT: [(&str, &str, usize); 19] = [
     // The one place that asks a model.
     ("chat/veil/mod.rs", ".reply(", 1),
     // "Test connection" asks for one word and sends nothing of the vault.
@@ -31,6 +31,11 @@ const WAYS_OUT: [(&str, &str, usize); 16] = [
     ("chat/local/found.rs", ".post(", 1),
     ("chat/threads/cli_run.rs", "Process::start(", 1),
     ("chat/threads/cli_run.rs", "veil::for_agent(", 1),
+    // An automation's chat: a turn counts what goes out, inside `veil::ask`.
+    ("automations/engines/chat.rs", ".reply(", 1),
+    // An automation's agent: started in an empty folder, and sent what `for_agent` gives.
+    ("automations/engines/program.rs", "Process::start(", 1),
+    ("automations/engines/program.rs", "veil::for_agent(", 1),
     // Chips become text in one place, which looks first whether they are hidden.
     ("chat/context.rs", " parts(kasten, session,", 1),
 ];

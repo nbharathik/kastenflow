@@ -18,6 +18,18 @@ const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpe
 
 export const typeOf = (path: string): string => TYPES[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""] ?? "application/octet-stream";
 
+/**
+ * A drawing (SVG) can hold a script. In an `<img>` it never runs, but a person
+ * can open a picture in a tab of its own, and there a `blob:` address belongs
+ * to this page's origin. A `data:` address belongs to none.
+ */
+function addressOf(bytes: ArrayBuffer, type: string): string {
+  if (type !== TYPES.svg) return URL.createObjectURL(new Blob([bytes], { type }));
+  let text = "";
+  for (let from = 0; from < bytes.byteLength; from += 0x8000) text += String.fromCharCode(...new Uint8Array(bytes, from, Math.min(0x8000, bytes.byteLength - from)));
+  return `data:${type};base64,${btoa(text)}`;
+}
+
 export class Pictures {
   private readonly shown = new Map<string, Promise<string>>();
   private sizes: Map<string, { size: number; seen: number }> | null = null;
@@ -31,7 +43,7 @@ export class Pictures {
   address(path: string, sha: string): Promise<string> {
     let address = this.shown.get(sha);
     if (!address) {
-      address = this.load(sha).then((bytes) => URL.createObjectURL(new Blob([bytes], { type: typeOf(path) })));
+      address = this.load(sha).then((bytes) => addressOf(bytes, typeOf(path)));
       this.shown.set(sha, address);
       address.catch(() => this.shown.delete(sha));
     }

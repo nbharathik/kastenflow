@@ -62,7 +62,7 @@ export interface DateFieldProps {
   onUnread?(text: string): void;
 }
 
-const EXIT_MS = 90;
+const EXIT_MS = 140;
 
 const tellUnread = (text: string) => useWorkspace.getState().toast(`“${text}” is no day that can be read, so nothing was saved`, "failed");
 

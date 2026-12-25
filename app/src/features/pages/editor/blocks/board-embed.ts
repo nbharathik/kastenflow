@@ -121,15 +121,27 @@ export class BoardEmbed {
       const move = (e: PointerEvent) => {
         height = set(h0 + e.clientY - y0);
       };
+      const cancel = () => {
+        height = set(h0);
+        end();
+      };
+      const key = (e: KeyboardEvent) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+      };
       const end = () => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
+        window.removeEventListener("pointercancel", cancel);
+        window.removeEventListener("keydown", key, true);
         if (this.path) keepHeight(this.path, height);
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", end);
-      window.addEventListener("pointercancel", end);
+      window.addEventListener("pointercancel", cancel);
+      window.addEventListener("keydown", key, true);
     });
     grip.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;

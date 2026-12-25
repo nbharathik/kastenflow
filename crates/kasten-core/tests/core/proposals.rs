@@ -9,7 +9,7 @@ use common::{NOW, dev_vault};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::frontmatter::split;
 use kasten_core::history::Actor;
-use kasten_core::{Kasten, Outcome};
+use kasten_core::{Kasten, Outcome, ProposalPart};
 
 const PLAN: &str = "library/plan.md";
 
@@ -188,4 +188,242 @@ fn a_proposal_accepted_twice_at_once_is_applied_once() {
     assert_eq!(accepted.iter().filter(|ok| **ok).count(), 1);
     let text = k.read(PLAN).unwrap().text;
     assert_eq!(text.matches("Added once.").count(), 1, "{text}");
+}
+
+const THREE: &str = "First.\n\nSecond.\n\nThird.\n\nLast.\n";
+const PROPOSED: &str = "First, better.\n\nSecond, better.\n\nThird, better.\n\nLast.\n";
+
+/// A page of short paragraphs with three separate changes proposed to it.
+fn three_changes(k: &Kasten, s: &Session) -> String {
+    edit(k, |_| THREE.to_owned());
+    let rewrite = AgentOp::Edit {
+        path: PLAN.into(),
+        body: PROPOSED.into(),
+        base: THREE.into(),
+        reason: Some("Plainer words".into()),
+    };
+    proposed(k, s, &rewrite)
+}
+
+fn body_of(k: &Kasten) -> String {
+    split(&k.read(PLAN).unwrap().text).body.to_owned()
+}
+
+/// What still waits: the text the proposal is against, and the text it asks for.
+fn waiting(k: &Kasten) -> (String, String) {
+    let list = k.proposals().unwrap();
+    assert_eq!(list.len(), 1);
+    let AgentOp::Edit { body, base, .. } = &list[0].op else {
+        panic!("a text change");
+    };
+    // The op is what the command line and a whole acceptance run: it says the same.
+    assert_eq!(Some(body), list[0].after.as_ref());
+    assert_eq!(Some(base), list[0].before.as_ref());
+    (base.clone(), body.clone())
+}
+
+fn part<'a>(base: &'a str, body: Option<&'a str>, rest: Option<&'a str>) -> ProposalPart<'a> {
+    ProposalPart { base, body, rest }
+}
+
+fn archived(t: &common::TempVault, id: &str) -> serde_json::Value {
+    let path = t
+        .vault
+        .root()
+        .join(format!(".kasten/proposals/archive/{id}.json"));
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+#[test]
+fn a_change_is_decided_one_part_after_another() {
+    let (t, k, s) = open();
+    let id = three_changes(&k, &s);
+    // The first is kept.
+    let one = THREE.replace("First.", "First, better.");
+    let done = k
+        .settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    assert_eq!(body_of(&k), one);
+    assert_eq!(waiting(&k), (one.clone(), PROPOSED.to_owned()));
+    assert!(done.commit.is_some() && done.decision.is_some());
+    assert_eq!(done.waits.unwrap().id, id);
+    // The second is left out: the page is not written.
+    let rest = PROPOSED.replace("Second, better.", "Second.");
+    let done = k
+        .settle_proposal_part(&id, "me", &part(&one, None, Some(&rest)), NOW)
+        .unwrap();
+    assert_eq!(body_of(&k), one);
+    assert!(done.commit.is_none() && done.note.is_none());
+    assert_eq!(waiting(&k), (one.clone(), rest.clone()));
+    // The last is kept, and nothing is left.
+    let done = k
+        .settle_proposal_part(&id, "me", &part(&one, Some(&rest), None), NOW)
+        .unwrap();
+    assert_eq!(body_of(&k), rest);
+    assert!(done.waits.is_none());
+    assert!(k.proposals().unwrap().is_empty());
+    assert_eq!(archived(&t, &id)["status"], "accepted");
+    // It is decided: nothing more can be done with it.
+    assert!(
+        k.settle_proposal_part(&id, "me", &part(&rest, Some("Other.\n"), None), NOW)
+            .is_err()
+    );
+    assert_eq!(body_of(&k), rest);
+}
+
+#[test]
+fn a_proposal_counts_as_accepted_only_when_something_of_it_was_kept() {
+    let (t, k, s) = open();
+    let id = three_changes(&k, &s);
+    let one = THREE.replace("First.", "First, better.");
+    k.settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    k.settle_proposal_part(&id, "me", &part(&one, None, None), NOW)
+        .unwrap();
+    assert_eq!(archived(&t, &id)["status"], "accepted");
+    assert_eq!(body_of(&k), one);
+
+    let (t, k, s) = open();
+    let id = three_changes(&k, &s);
+    k.settle_proposal_part(&id, "me", &part(THREE, None, None), NOW)
+        .unwrap();
+    assert_eq!(archived(&t, &id)["status"], "rejected");
+    assert_eq!(body_of(&k), THREE);
+}
+
+#[test]
+fn a_part_that_is_kept_goes_together_with_what_was_written_elsewhere_meanwhile() {
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    edit(&k, |b| b.replace("Last.", "Last, and mine."));
+    let one = THREE.replace("First.", "First, better.");
+    k.settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    let mine = one.replace("Last.", "Last, and mine.");
+    assert_eq!(body_of(&k), mine);
+    // What still waits knows of it too, so keeping the rest never takes it out.
+    let rest = PROPOSED.replace("Last.", "Last, and mine.");
+    assert_eq!(waiting(&k), (mine, rest.clone()));
+    k.accept_proposal(&id, "me", NOW).unwrap();
+    assert_eq!(body_of(&k), rest);
+}
+
+#[test]
+fn a_part_is_refused_where_the_same_words_changed_meanwhile() {
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    let mine = THREE.replace("First.", "First, and mine.");
+    edit(&k, |_| mine.clone());
+    let one = THREE.replace("First.", "First, better.");
+    let err = k
+        .settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap_err();
+    assert!(err.to_string().contains("same lines"), "{err}");
+    assert_eq!(body_of(&k), mine);
+    assert_eq!(waiting(&k), (THREE.to_owned(), PROPOSED.to_owned()));
+}
+
+#[test]
+fn a_part_kept_just_before_a_crash_is_not_put_in_twice() {
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    // The page was written and the proposal was not: it is asked for again.
+    let added = format!("New on top.\n\n{THREE}");
+    let whole = format!("New on top.\n\n{PROPOSED}");
+    edit(&k, |_| added.clone());
+    k.settle_proposal_part(&id, "me", &part(THREE, Some(&added), Some(&whole)), NOW)
+        .unwrap();
+    assert_eq!(body_of(&k), added);
+    assert_eq!(waiting(&k), (added, whole));
+}
+
+#[test]
+fn a_kept_part_and_a_part_left_out_can_be_taken_back() {
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    let before = k.read(PLAN).unwrap().text;
+    let one = THREE.replace("First.", "First, better.");
+    let kept = k
+        .settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    k.undo_commit(&kept.commit.unwrap(), NOW).unwrap();
+    assert_eq!(k.read(PLAN).unwrap().text, before);
+    // Its decision goes back too, and the change waits again as it did.
+    k.undo_commit(&kept.decision.unwrap(), NOW).unwrap();
+    assert_eq!(waiting(&k), (THREE.to_owned(), PROPOSED.to_owned()));
+    // So does the last of it, from the archive.
+    let gone = k
+        .settle_proposal_part(&id, "me", &part(THREE, None, None), NOW)
+        .unwrap();
+    assert!(k.proposals().unwrap().is_empty());
+    k.undo_commit(&gone.decision.unwrap(), NOW).unwrap();
+    assert_eq!(waiting(&k), (THREE.to_owned(), PROPOSED.to_owned()));
+}
+
+#[test]
+fn undoing_the_agents_session_takes_back_the_parts_kept_whatever_was_decided_since() {
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    let one = THREE.replace("First.", "First, better.");
+    let two = one.replace("Third.", "Third, better.");
+    k.settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    k.settle_proposal_part(&id, "me", &part(&one, Some(&two), Some(PROPOSED)), NOW)
+        .unwrap();
+    k.settle_proposal_part(&id, "me", &part(&two, None, None), NOW)
+        .unwrap();
+    let undone = k.undo_session(&s.id, NOW).unwrap();
+    assert!(undone.conflict.is_none(), "{undone:?}");
+    assert_eq!(body_of(&k), THREE);
+
+    // With some of it still waiting, that goes too.
+    let (_t, k, s) = open();
+    let id = three_changes(&k, &s);
+    k.settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap();
+    let undone = k.undo_session(&s.id, NOW).unwrap();
+    assert!(undone.conflict.is_none(), "{undone:?}");
+    assert_eq!(body_of(&k), THREE);
+    assert!(k.proposals().unwrap().is_empty());
+}
+
+#[test]
+fn a_part_never_reaches_a_locked_page_and_only_a_pages_text_has_parts() {
+    let (t, k, s) = open();
+    let id = three_changes(&k, &s);
+    let path = t.vault.path_of(PLAN).unwrap();
+    let text =
+        fs::read_to_string(&path)
+            .unwrap()
+            .replacen("title: Plan", "title: Plan\nlocked: true", 1);
+    fs::write(&path, &text).unwrap();
+    k.reindex().unwrap();
+    let one = THREE.replace("First.", "First, better.");
+    let err = k
+        .settle_proposal_part(&id, "me", &part(THREE, Some(&one), Some(PROPOSED)), NOW)
+        .unwrap_err();
+    assert!(err.to_string().contains("locked"), "{err}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    assert_eq!(waiting(&k), (THREE.to_owned(), PROPOSED.to_owned()));
+
+    let (_t, k, s) = open();
+    let schema = AgentOp::TagSchema {
+        tag: "trip".into(),
+        schema: serde_json::json!({"properties": [{"key": "stage", "type": "select", "options": ["Idea"]}]}),
+    };
+    let deck = AgentOp::Trash {
+        path: PLAN.into(),
+        reason: None,
+    };
+    let mut config = k.config();
+    config.guardrails.max_trash_per_session = 0;
+    k.set_config(config).unwrap();
+    for op in [schema, deck] {
+        let id = proposed(&k, &s, &op);
+        let err = k
+            .settle_proposal_part(&id, "me", &part("", Some("anything"), None), NOW)
+            .unwrap_err();
+        assert!(err.to_string().contains("text of a page"), "{err}");
+    }
+    assert_eq!(k.proposals().unwrap().len(), 2);
 }

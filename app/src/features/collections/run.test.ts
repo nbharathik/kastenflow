@@ -14,8 +14,8 @@ describe("whenRange", () => {
     };
     expect(range("today")).toBe("2026-10-10..2026-10-10");
     expect(range("yesterday")).toBe("2026-10-09..2026-10-09");
-    expect(range("last-7-days")).toBe("2026-10-03..2026-10-10");
-    expect(range("last-30-days")).toBe("2026-09-10..2026-10-10");
+    expect(range("last-7-days")).toBe("2026-10-04..2026-10-10");
+    expect(range("last-30-days")).toBe("2026-09-11..2026-10-10");
     expect(range("next-7-days")).toBe("2026-10-10..2026-10-17");
     expect(range("this-month")).toBe("2026-10-01..2026-10-31");
     expect(range("last-month")).toBe("2026-09-01..2026-09-30");
@@ -36,7 +36,7 @@ describe("whenRange", () => {
     expect(whenRange("last-month", "2028-03-31")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
     expect(whenRange("this-month", "2026-02-10").to).toBe("2026-02-28");
     expect(whenRange("next-7-days", "2026-12-28").to).toBe("2027-01-04");
-    expect(whenRange("last-30-days", "2026-01-10").from).toBe("2025-12-11");
+    expect(whenRange("last-30-days", "2026-01-10").from).toBe("2025-12-12");
   });
 
   it("knows every token", () => {
@@ -50,10 +50,10 @@ describe("whenRange", () => {
 
 describe("the query a collection asks", () => {
   it("adds the days to the words", () => {
-    expect(expandWhen({ updated: "last-30-days" }, TODAY)).toEqual(["updated:2026-09-10..2026-10-10"]);
+    expect(expandWhen({ updated: "last-30-days" }, TODAY)).toEqual(["updated:2026-09-11..2026-10-10"]);
     expect(expandWhen({ created: "this-year", on: "today" }, TODAY)).toEqual(["created:2026-01-01..2026-12-31", "on:2026-10-10..2026-10-10"]);
     expect(expandWhen(null, TODAY)).toEqual([]);
-    expect(fullQuery({ query: "  #capture project:photo-organiser ", when: { updated: "last-30-days" } }, TODAY)).toBe("#capture project:photo-organiser updated:2026-09-10..2026-10-10");
+    expect(fullQuery({ query: "  #capture project:photo-organiser ", when: { updated: "last-30-days" } }, TODAY)).toBe("#capture project:photo-organiser updated:2026-09-11..2026-10-10");
     expect(fullQuery({ query: "", when: { updated: "today" } }, TODAY)).toBe("updated:2026-10-10..2026-10-10");
     expect(fullQuery({ query: "", when: null }, TODAY)).toBe("");
   });
@@ -114,10 +114,10 @@ describe("runCollection", () => {
   it("asks the search engine with the days added and maps its hits to notes", async () => {
     const { client, search } = clientFor(["inbox/c.md", "inbox/a.md", "gone/x.md"]);
     const run = await runCollection(client, collection({ when: { updated: "last-30-days" } }), NOTES, TODAY);
-    expect(search).toHaveBeenCalledWith("#capture updated:2026-09-10..2026-10-10", 5000);
+    expect(search).toHaveBeenCalledWith("#capture updated:2026-09-11..2026-10-10", 5000);
     // A hit the workspace has no note for is left out; the order is the title order without sorts.
     expect(run.notes.map((n) => n.path)).toEqual(["inbox/a.md", "inbox/c.md"]);
-    expect(run).toMatchObject({ total: 2, capped: false, query: "#capture updated:2026-09-10..2026-10-10" });
+    expect(run).toMatchObject({ total: 2, capped: false, query: "#capture updated:2026-09-11..2026-10-10" });
   });
 
   it("filters and sorts as a tag database view does", async () => {

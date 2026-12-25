@@ -1,87 +1,82 @@
-// The Calendar's header: the period shown and how many notes have a date,
-// then Show, Today, previous and next, and Month, Week or Agenda.
+// The Calendar's switches: Today and a period back or on, then Month, Week or
+// Agenda. In the window they stand in the pane's row, outside the calendar
+// itself, so what they need of a drag comes as props; a tag database's
+// calendar has them in a small bar of its own.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { Menu } from "../../shell/Menu";
-import { Icon } from "../../ui/Icon";
 import { titleOf } from "../workspace/names";
-import { useCalendarActions } from "./actions";
+import { Button, IconButton } from "../../ui/Button";
+import { Segmented } from "../../ui/Segmented";
+import type { CalendarActions } from "./actions";
 import type { Mode } from "./layout";
-import { ShowMenu } from "./ShowMenu";
-import { Said } from "../../ui/Said";
 
-interface HeaderProps {
-  title: string;
-  /** Notes placed by a date: the vault's, or a tag database's. */
-  count: number;
-  /** A tag database's pages that stand on no day. */
-  undated?: readonly NoteMeta[];
+const MODES: readonly { value: Mode; label: string }[] = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "agenda", label: "Agenda" },
+];
+
+interface SwitchProps {
   mode: Mode;
-  /** A tag database's calendar: no Show menu and no agenda. */
+  /** A tag database's calendar has no agenda. */
   scoped?: boolean;
-  /** The week shows its hour grid; the button that switches it is in the week view. */
-  hours?: boolean;
-  onHours?(): void;
+  /** Something is being dragged: ‹ and › take it to the period before or after. */
+  dragging: boolean;
+  drag: Pick<CalendarActions, "dragStep" | "dragStepEnd" | "dragEnd">;
   onMode(mode: Mode): void;
   onStep(step: 1 | -1): void;
   onToday(): void;
 }
 
-const MODES: { id: Mode; label: string; key: string }[] = [
-  { id: "month", label: "Month", key: "M" },
-  { id: "week", label: "Week", key: "W" },
-  { id: "agenda", label: "Agenda", key: "A" },
-];
-
-export function Header({ title, count, undated = [], mode, scoped = false, hours = false, onHours, onMode, onStep, onToday }: HeaderProps) {
+export function Switches({ mode, scoped = false, dragging, drag, onMode, onStep, onToday }: SwitchProps) {
   const unit = mode === "week" ? "week" : "month";
+  // A click turns the page, and so does a chip held over it.
+  const step = (way: 1 | -1, label: string) => (
+    <IconButton
+      icon={way < 0 ? "chevron-left" : "chevron"}
+      label={label}
+      title={`${label} (${way < 0 ? "Page Up" : "Page Down"})`}
+      className="kasten-cal-step"
+      data-dragging={dragging ? "" : undefined}
+      onClick={() => onStep(way)}
+      onDragEnter={(event) => drag.dragStep(way, event)}
+      onDragOver={(event) => drag.dragStep(way, event)}
+      onDragLeave={drag.dragStepEnd}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.dragEnd();
+      }}
+    />
+  );
   return (
-    <header className="kasten-cal-head">
-      <div className="flex min-w-0 items-baseline gap-3">
-        <Said as="h1" about="calendar" className="kasten-cal-title">
-          {title}
-        </Said>
-        {undated.length > 0 && <Undated notes={undated} />}
-        {count > 0 && !scoped && (
-          <span className="kasten-cal-count" title="Notes with a date property, such as a task's due day">
-            {count.toLocaleString()} dated {count === 1 ? "note" : "notes"}
-          </span>
-        )}
-      </div>
-      <div className="kasten-cal-controls">
-        {!scoped && <ShowMenu />}
-        {mode === "week" && !scoped && onHours && (
-          <button type="button" className="kasten-cal-today kasten-cal-hours-toggle" aria-pressed={hours} title="Show the week by the hour (H)" onClick={onHours}>
-            <Icon name="clock" className="size-4" />
-            Hours
-          </button>
-        )}
-        <button type="button" className="kasten-cal-today" title="Today (T)" onClick={onToday}>
-          Today
-        </button>
-        <div className="flex items-center">
-          <StepButton step={-1} label={`Previous ${unit}`} onStep={onStep} />
-          <StepButton step={1} label={`Next ${unit}`} onStep={onStep} />
-        </div>
-        <div role="group" aria-label="Show" className="kasten-cal-modes">
-          {MODES.filter((m) => !scoped || m.id !== "agenda").map((m) => (
-            <button key={m.id} type="button" aria-pressed={mode === m.id} title={`${m.label} (${m.key})`} onClick={() => onMode(m.id)}>
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </header>
+    <div className="kasten-cal-switches">
+      {step(-1, `Previous ${unit}`)}
+      <Button tone="quiet" title="Today (T)" onClick={onToday}>
+        Today
+      </Button>
+      {step(1, `Next ${unit}`)}
+      <Segmented label="Layout" value={mode} choices={scoped ? MODES.slice(0, 2) : MODES} onChange={onMode} />
+    </div>
   );
 }
 
+/** A tag database's calendar names its period itself: the row above is the database's. */
+export function SmallBar({ title, undated, open, ...switches }: SwitchProps & { title: string; undated: readonly NoteMeta[]; open: CalendarActions["open"] }) {
+  return (
+    <header className="kasten-cal-bar-small">
+      <h1>{title}</h1>
+      {undated.length > 0 && <Undated notes={undated} open={open} />}
+      <Switches {...switches} scoped />
+    </header>
+  );
+}
 /** At most as many as a menu is good for. */
 const LISTED = 50;
 
 /** How many pages stand on no day: a press lists them, and one of them opens beside. */
-function Undated({ notes }: { notes: readonly NoteMeta[] }) {
-  const actions = useCalendarActions();
-  const items = notes.slice(0, LISTED).map((note) => ({ id: note.path, label: titleOf(note), onSelect: () => actions.open(note.path, "peek-side") }));
+function Undated({ notes, open }: { notes: readonly NoteMeta[]; open: CalendarActions["open"] }) {
+  const items = notes.slice(0, LISTED).map((note) => ({ id: note.path, label: titleOf(note), onSelect: () => open(note.path, "peek-side") }));
   const more = notes.length - items.length;
   return (
     <Menu label="Pages without a date" align="left" buttonClass="kasten-cal-link" items={more > 0 ? [...items, { heading: `and ${more.toLocaleString()} more` }] : items}>
@@ -101,46 +96,3 @@ export function AwayLine({ label, onGo }: { label: string; onGo(): void }) {
   );
 }
 
-/** ‹ or ›: a click turns the page, and so does a chip held over it. */
-function StepButton({ step, label, onStep }: { step: 1 | -1; label: string; onStep(step: 1 | -1): void }) {
-  const actions = useCalendarActions();
-  return (
-    <button
-      type="button"
-      className="kasten-cal-step"
-      aria-label={label}
-      title={`${label} (${step < 0 ? "←" : "→"})`}
-      onClick={() => onStep(step)}
-      onDragEnter={(event) => actions.dragStep(step, event)}
-      onDragOver={(event) => actions.dragStep(step, event)}
-      onDragLeave={actions.dragStepEnd}
-      onDrop={(event) => {
-        event.preventDefault();
-        actions.dragEnd();
-      }}
-    >
-      <Icon name={step < 0 ? "back" : "forward"} className="size-4" />
-    </button>
-  );
-}
-
-/** Shown while no note has a date: what the Calendar is for, and a start. */
-export function EmptyState({ onAdd }: { onAdd(): void }) {
-  return (
-    <section className="kasten-cal-empty" aria-label="Nothing dated yet">
-      <span className="kasten-cal-empty-icon" aria-hidden="true">
-        <Icon name="calendar" className="size-6" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-14 font-semibold">Nothing on the calendar yet</h2>
-        <p className="mt-0.5 text-13 leading-relaxed text-muted">
-          Journal pages, dated notes and to-dos with a day show here. Click a day to open its journal.
-        </p>
-      </div>
-      <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>
-        <Icon name="plus" className="size-4" />
-        New task today
-      </button>
-    </section>
-  );
-}

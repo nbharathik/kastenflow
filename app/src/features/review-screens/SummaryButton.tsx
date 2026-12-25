@@ -84,12 +84,12 @@ function words(state: State): string {
     case "writing":
       return "Writing a summary…";
     case "setup":
-      return "A summary needs an AI provider, and none is set up. Nothing was sent.";
+      return "A summary needs an AI set up in Settings, and there is none yet. Nothing was sent.";
     case "failed":
       return `The summary was not written. ${state.reason}`;
     case "done":
       return `Summary written. ${state.note ?? "Check it against the review."}`;
     default:
-      return "Sends the text of this review to your AI provider, once, when you press it. What is hidden from AI stays out.";
+      return "Sends the text of this review to the AI set up in Settings, once, when you press it. What is hidden from AI stays out.";
   }
 }

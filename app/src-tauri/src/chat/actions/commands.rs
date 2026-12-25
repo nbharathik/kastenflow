@@ -3,8 +3,8 @@
 //! main window, as the editor's own AI does, and the person decides what
 //! becomes of the answer.
 
-use kasten_core::Instant;
 use kasten_core::agent::Session;
+use kasten_core::{Instant, SavedAction};
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
@@ -14,7 +14,7 @@ use crate::chat::CLIENT;
 use crate::chat::commands::ChatState;
 use crate::chat::state::blocking;
 use crate::chat::write::{self, Written};
-use crate::commands::notes::OpenVault;
+use crate::commands::notes::{HUMAN, OpenVault};
 
 /// One run of an action.
 #[derive(Debug, Clone, Deserialize)]
@@ -42,6 +42,29 @@ pub struct ActionRequest {
 pub async fn ai_actions(vault: State<'_, OpenVault>) -> Result<Catalog, String> {
     let kasten = vault.require()?;
     blocking(move || catalog::load(&kasten)).await
+}
+
+/// Keeps words as an AI action of the vault, under a name none of the app's own has.
+#[tauri::command]
+pub async fn save_ai_action(
+    vault: State<'_, OpenVault>,
+    title: String,
+    instruction: String,
+    fields: Vec<String>,
+) -> Result<SavedAction, String> {
+    let kasten = vault.require()?;
+    blocking(move || {
+        let shipped: Vec<String> = catalog::built_in().into_iter().map(|a| a.slug).collect();
+        kasten
+            .save_ai_action(
+                &HUMAN,
+                (&title, &instruction, &fields),
+                &shipped,
+                Instant::now(),
+            )
+            .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 /// Runs an action and streams its answer; the answer is only a preview

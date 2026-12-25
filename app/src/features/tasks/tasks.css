@@ -126,6 +126,19 @@
   line-height: 20px;
 }
 
+/* Pressed to give or change the day: easier to hit than it looks. */
+button.kasten-tasks-due {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 24px;
+    transform: translateY(-50%);
+    content: "";
+  }
+}
+
 /* Where a task lives is always in sight, also beside a long title; the first facts still give way. */
 @container (min-width: 480px) {
   .kasten-tasks-list .ui-row-facts {
