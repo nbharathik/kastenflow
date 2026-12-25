@@ -33,10 +33,10 @@ export function forgetEditor(root: HTMLElement | null): void {
 /** The editor an element is in. */
 export const editorOf = (element: Element | null | undefined): HTMLElement | null => element?.closest<HTMLElement>(EDITOR) ?? null;
 
-/** Whether the page has no real focus: it is on the body, or on nothing. */
+/** Whether the page has no real focus: it is on the body, on nothing, or in a part that is on its way out. */
 export function focusIsLost(): boolean {
   const now = document.activeElement;
-  return now === null || now === document.body || now === document.documentElement || !now.isConnected;
+  return now === null || now === document.body || now === document.documentElement || !now.isConnected || now.closest("[inert]") !== null;
 }
 
 /** Whether the element can be given the focus now: it is on the page, it is not the page itself, and nothing inert is round it. */

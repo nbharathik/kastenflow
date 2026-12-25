@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import type { EditorUi, UiState } from "../ui-state.ts";
-import { editorOf, focusIsLost, focusedNow, giveFocusBack } from "./home.ts";
+import { canTakeFocus, editorOf, focusIsLost, focusedNow, giveFocusBack } from "./home.ts";
 
 /**
  * Gives the focus back when a part of the editor closes with the focus in it: to what had it as the part opened (`opener`), or to the slide
@@ -58,6 +58,6 @@ export function useFocusToHead(ui: EditorUi, shown: (state: UiState) => string |
     const from = swapped.current;
     if (!from) return;
     swapped.current = null;
-    if (focusIsLost() || document.activeElement === from.focused) from.root?.querySelector<HTMLElement>(head)?.focus({ preventScroll: true });
+    if (focusIsLost() || document.activeElement === from.focused) [...(from.root?.querySelectorAll<HTMLElement>(head) ?? [])].find(canTakeFocus)?.focus({ preventScroll: true });
   });
 }
