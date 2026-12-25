@@ -117,7 +117,7 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/history/packing.rs",
-                2,
+                1,
                 "the folder in the local cache a pack of the history was made in: this run's, or one a stopped run left",
             ),
             (
@@ -293,8 +293,8 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/history/packing.rs",
-                2,
-                "git's small file of one version, once a pack in .git holds the same version and was read back whole (the second is the retry for a read-only file on Windows): no version goes",
+                1,
+                "git's small file of one version, once a pack in .git holds the same version and was read back whole, and the files of a pack in the folder in the local cache it was made in (tried again for a read-only file on Windows): no version goes",
             ),
             (
                 "crates/kasten-core/src/engine/away.rs",

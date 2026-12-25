@@ -52,6 +52,14 @@ fn all(root: &Path) -> BTreeSet<(String, usize)> {
         .collect()
 }
 
+/// Lets a file git marked read-only be changed, which Windows takes as "not to be removed" too.
+fn unmark(file: &Path) {
+    let mut open = fs::metadata(file).unwrap().permissions();
+    #[expect(clippy::permissions_set_readonly_false, reason = "a test's own file")]
+    open.set_readonly(false);
+    fs::set_permissions(file, open).unwrap();
+}
+
 fn write_versions(k: &Kasten, count: usize) {
     for n in 0..count {
         fs::write(k.root().join("library/many.md"), format!("Version {n}\n")).unwrap();
@@ -136,6 +144,7 @@ fn power_lost_between_the_steps_loses_nothing() {
         .expect("a pack");
     // Its list never got there: the pack counts for nothing.
     let kept = fs::read(&index).unwrap();
+    unmark(&index);
     fs::remove_file(&index).unwrap();
     let k = Kasten::open(k.root()).unwrap();
     assert_eq!(all(k.root()), before);
@@ -171,10 +180,14 @@ fn a_pack_that_was_cut_short_never_costs_the_small_files() {
         } else {
             held.truncate(held.len().checked_div(left).unwrap_or(0));
         }
+        unmark(&file);
+        // Windows moves no file that is open, and a pack is while a vault is.
+        let root = k.root().to_owned();
+        drop(k);
         fs::remove_file(&file).unwrap();
         fs::write(&file, &held).unwrap();
 
-        let k = Kasten::open(k.root()).unwrap();
+        let k = Kasten::open(&root).unwrap();
         k.pack_history(NEVER).unwrap();
         assert_eq!(all(k.root()), before, "{left}");
         assert_eq!(k.log(None, 100).unwrap().len(), 6);
@@ -204,10 +217,7 @@ fn a_damaged_version_stays_where_it_is() {
         .id()
         .to_string();
     let file = k.root().join(".git/objects").join(&id[..2]).join(&id[2..]);
-    let mut open = fs::metadata(&file).unwrap().permissions();
-    #[expect(clippy::permissions_set_readonly_false, reason = "a test's own file")]
-    open.set_readonly(false);
-    fs::set_permissions(&file, open).unwrap();
+    unmark(&file);
     fs::write(&file, "damaged").unwrap();
     k.pack_history(NEVER).unwrap();
     assert_eq!(fs::read(&file).unwrap(), b"damaged");
