@@ -102,10 +102,12 @@ pub fn terminal_info(app: AppHandle, vault: State<'_, OpenVault>) -> Result<Term
         })
         .collect();
     let history = kasten.has_history();
+    let files = standing(&vault.run(Kasten::guard_files)?);
     Ok(TerminalInfo {
         agents,
-        agreed: agree::agreed(&settings, &folder(&kasten)),
-        files: standing(&vault.run(Kasten::guard_files)?),
+        // Without the files no agent starts, so whoever took them out is shown them, and asked, again.
+        agreed: files != GuardFileState::Missing && agree::agreed(&settings, &folder(&kasten)),
+        files,
         history,
         left_out: if history {
             vault.run(Kasten::files_outside_history)?
