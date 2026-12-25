@@ -107,7 +107,7 @@ pub(super) fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
         && trailer(message, "Kasten-Version-Of:").as_deref() == Some(path)
 }
 
-pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
+fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
     tree.get_path(Path::new(path)).ok().map(|e| e.id())
 }
 
