@@ -1,4 +1,3 @@
-// @vitest-environment node
 // The words and marks of real files, through pdf.js itself: the sample paper,
 // and a small PDF written here with what line ends and columns do.
 
@@ -58,7 +57,7 @@ describe("a real PDF", () => {
       line(72, 700, "The left column has an exam-"),
       line(72, 686, "ple and a well-known"),
       line(72, 672, "fact"),
-      line(93, 677, "2", 7),
+      line(89.8, 677, "2", 7),
       line(320, 700, "The right column"),
       "BT /F 11 Tf 1 0 0 1 320 686 Tm [(is ke) 60 (rn) -40 (ed)] TJ ET",
     ].join("\n");

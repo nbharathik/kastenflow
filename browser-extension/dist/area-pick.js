@@ -35,6 +35,9 @@ export function pickArea() {
         removeEventListener("keydown", key, true);
     };
     const key = (event) => {
+        // Asked for again, a new overlay took this one's place: the key is that one's.
+        if (!cover.isConnected)
+            return removeEventListener("keydown", key, true);
         if (event.key !== "Escape")
             return;
         event.preventDefault();

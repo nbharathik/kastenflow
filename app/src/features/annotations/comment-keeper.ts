@@ -33,9 +33,11 @@ interface Options {
   /** The comment as it is saved. */
   saved: string;
   save: SaveComment;
+  /** The words are for a new highlight each time: while they are being saved they do not stand in the next box. */
+  fresh?: boolean;
 }
 
-export function commentKeeper({ key, saved, save }: Options): CommentKeeper {
+export function commentKeeper({ key, saved, save, fresh = false }: Options): CommentKeeper {
   let kept = saved.trim();
   let now = drafts.get(key) ?? saved;
   let running: { text: string; done: Promise<boolean> } | null = null;
@@ -44,6 +46,7 @@ export function commentKeeper({ key, saved, save }: Options): CommentKeeper {
     // What the failing call says by itself is told once, with the words.
     const heard = new Set(useWorkspace.getState().toasts.map((t) => t.id));
     let why = "";
+    if (fresh && drafts.get(key) === text) drafts.delete(key);
     try {
       const answer = await save(text.trim());
       if (answer !== false && answer !== null) {
@@ -59,12 +62,14 @@ export function commentKeeper({ key, saved, save }: Options): CommentKeeper {
       why ||= own.text;
       dismiss(own.id);
     }
+    // Another box may hold words of its own by now; these then wait in the notice alone.
+    const alone = fresh && drafts.has(key);
     if (!drafts.has(key)) drafts.set(key, text);
     toast(FAILED, {
       failed: true,
       details: `${why ? `${why}\n\n` : ""}What you wrote:\n${text.trim()}`,
       // Words written or saved since are newer: these are not put over them.
-      again: () => (drafts.get(key) === text ? attempt(text) : undefined),
+      again: () => (alone || drafts.get(key) === text ? attempt(text) : undefined),
     });
     return false;
   };

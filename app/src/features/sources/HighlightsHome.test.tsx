@@ -109,7 +109,7 @@ describe("the Highlights view", () => {
   it("is worked with the keys: move, open at the spot, look beside, pick, remove and undo", async () => {
     const { rows, list } = await open();
     list.focus();
-    key(list, "ArrowDown");
+    // The arrows pass by the header of a group that is open.
     key(list, "ArrowDown");
     key(list, "ArrowDown");
     key(list, " ");
@@ -150,12 +150,12 @@ describe("the Highlights view", () => {
   it("copies the words of all that are picked, with where they are from", async () => {
     const { list } = await open();
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     list.focus();
     fireEvent.keyDown(list, { key: "a", ctrlKey: true });
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Picked highlights" })).getByRole("button", { name: /Copy text/ }));
     expect(writeText.mock.calls[0]![0]).toMatch(/^> A note should hold one idea[^]*— A Zettelkasten primer, page 2/);
-    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "clipboard");
   });
 });
 

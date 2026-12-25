@@ -71,7 +71,7 @@ export function SelectionBar({ anchor, bounds, onPick, onClose }: Props) {
     if (comment !== null) return setComment(null);
     // The words belong to this selection, also when they are tried again later.
     const make = latest.current.onPick;
-    keeper.current = commentKeeper({ key: DRAFT, saved: "", save: (text) => make(picking.current, text) });
+    keeper.current = commentKeeper({ key: DRAFT, saved: "", fresh: true, save: (text) => make(picking.current, text) });
     setComment(draftOf(DRAFT) ?? "");
   };
 

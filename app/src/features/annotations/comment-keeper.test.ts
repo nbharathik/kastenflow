@@ -99,4 +99,16 @@ describe("a comment being written", () => {
     expect(order).toEqual(["one", "one two"]);
     expect(draftOf("during")).toBeUndefined();
   });
+
+  it("does not put the words of a new highlight in the next box while they are being saved, unless that fails", async () => {
+    let answer = (_ok: boolean) => {};
+    const save = vi.fn((_text: string) => new Promise<boolean>((done) => (answer = done)));
+    const keeper = commentKeeper({ key: "fresh", saved: "", save, fresh: true });
+    keeper.write("mine");
+    const keeping = keeper.keep();
+    expect(draftOf("fresh")).toBeUndefined();
+    answer(false);
+    expect(await keeping).toBe(false);
+    expect(draftOf("fresh")).toBe("mine");
+  });
 });

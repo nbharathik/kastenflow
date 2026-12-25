@@ -48,7 +48,7 @@ import "./reader.css";
 
 const NONE: Highlight[] = [];
 const FLASH_MS = 1800;
-/** A pane narrower than this starts without the list beside the pages. */
+/** A pane that gets narrower than this puts the list beside the pages away, and brings it back when it is wide again. */
 const NARROW = 720;
 
 interface Opened {
@@ -80,6 +80,7 @@ export default function PdfReader({ path }: { path: string }) {
   /** The highlight the keys are on. */
   const [marked, setMarked] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(true);
+  const roomy = useRef(true);
   const [contents, setContents] = useState(false);
   const [finding, setFinding] = useState(false);
   const [found, setFound] = useState<FindShown | null>(null);
@@ -101,8 +102,21 @@ export default function PdfReader({ path }: { path: string }) {
   const opening = useDelayed(!doc && !problem && !asking);
 
   useLayoutEffect(() => {
-    const width = frame.current?.clientWidth ?? 0;
-    if (width > 0 && width < NARROW) setListOpen(false);
+    const el = frame.current;
+    if (!el) return;
+    const sized = () => {
+      const now = el.clientWidth;
+      // A tab being hidden has no width.
+      if (now === 0) return;
+      const was = roomy.current;
+      roomy.current = now >= NARROW;
+      if (was && !roomy.current) setListOpen(false);
+      else if (!was && roomy.current) setListOpen(true);
+    };
+    sized();
+    const watch = new ResizeObserver(sized);
+    watch.observe(el);
+    return () => watch.disconnect();
   }, []);
 
   // The highlights are read each time the reader is shown: some may have been made elsewhere.

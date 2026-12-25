@@ -33,7 +33,7 @@ describe("finding in a PDF", () => {
     const { onGo, field, type, shown } = open(3);
     type("NOTE");
     await screen.findByText("2 of 4 · page 3");
-    await vi.waitFor(() => expect(onGo).toHaveBeenLastCalledWith(3, [81, 697.8, 102, 707.8]));
+    await vi.waitFor(() => expect(onGo).toHaveBeenLastCalledWith(3, [81.55, 697.8, 103.82, 707.8]));
     expect(shown.now!.at).toEqual({ page: 3, index: 0 });
     fireEvent.keyDown(field, { key: "Enter" });
     await screen.findByText("3 of 4 · page 3");

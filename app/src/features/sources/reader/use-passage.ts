@@ -6,6 +6,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type RefObject } from "react";
 
 import type { Highlight, HighlightColor } from "../../../lib/vault/types";
+import { said } from "../../../lib/said";
 import { say } from "../../../lib/say";
 import { viewBox, type Transform } from "../pdf/geometry";
 import { completeParts, selectedText, selectionParts, type PagePart } from "../pdf/selection";
@@ -61,6 +62,8 @@ export function usePassage({ doc, path, sheet, scroller, transformOf }: Options)
     return () => document.removeEventListener("selectionchange", changed);
   }, [sheet]);
 
+  /** Where the last highlight made by keys ends: the next one is selected from there. */
+  const ended = useRef<{ page: number; rect: PagePart["rects"][number] } | null>(null);
   const latest = useRef(transformOf);
   latest.current = transformOf;
   /** Takes what is selected now; false when that is nothing. */
@@ -93,7 +96,18 @@ export function usePassage({ doc, path, sheet, scroller, transformOf }: Options)
     const made = passage;
     if (comment === null) drop();
     // One on a single page is painted at once.
-    const parts = made.parts.length === 1 ? made.parts : await made.whole.catch(() => made.parts);
+    let parts = made.parts;
+    if (parts.length > 1) {
+      try {
+        parts = await made.whole;
+      } catch (err) {
+        // Better none than one that leaves a page out unsaid.
+        said("Could not highlight this passage, as a page in it could not be read")(err);
+        return null;
+      }
+    }
+    const end = parts.at(-1);
+    ended.current = byKeys && end ? { page: end.page, rect: end.rects.at(-1)! } : null;
     const kept = await useSources.getState().addParts(
       path,
       parts.map((part, i) => ({ ...part, color, comment: i === 0 ? comment : null })),
@@ -105,11 +119,22 @@ export function usePassage({ doc, path, sheet, scroller, transformOf }: Options)
 
   const told = () => say(window.getSelection()?.toString() ?? "", { about: "pdf-selection" });
 
-  /** Starts at `at` (a highlight, in window pixels), or at the top of the view. */
+  /** Selects the word after the last highlight made by keys, while that is in view. */
+  const goOn = (pages: HTMLElement, view: DOMRect): boolean => {
+    const el = ended.current && pages.querySelector(`:scope > .kasten-pdf-page[data-page="${ended.current.page}"]`);
+    if (!el) return false;
+    const page = el.getBoundingClientRect();
+    const box = viewBox(latest.current(ended.current!.page), ended.current!.rect);
+    const top = page.top + box.top;
+    return top >= view.top && top < view.bottom && startSelecting(pages, { top, left: page.left + box.left + box.width - 3 }) && moveSelection(pages, "ArrowRight", false);
+  };
+
+  /** Starts at `at` (a highlight, in window pixels), after the last one made, or at the top of the view. */
   const startByKeys = (at?: { top: number; left: number }) => {
     const [pages, root] = [sheet.current, scroller.current];
     if (!pages || !root) return;
-    if (!rangeIn(pages) && !startSelecting(pages, at ?? { top: root.getBoundingClientRect().top })) return say("There is no text here to select");
+    const view = root.getBoundingClientRect();
+    if (!rangeIn(pages) && !(!at && goOn(pages, view)) && !startSelecting(pages, at ?? { top: view.top })) return say("There is no text here to select");
     setByKeys(true);
     read();
     told();

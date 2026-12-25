@@ -176,12 +176,6 @@
   line-height: 1.5;
 }
 
-@media (max-width: 900px) {
-  .kasten-reader-list {
-    display: none;
-  }
-}
-
 /* Where the reader's find found its text. */
 .kasten-pdf-found {
   position: absolute;

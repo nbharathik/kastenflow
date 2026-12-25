@@ -1,5 +1,5 @@
 // Selecting text in a PDF without a pointer. V starts at the first word in
-// view, or at the highlight the keys are on; the arrows go from word to word
+// view, at the highlight the keys are on or after the last one made; the arrows go from word to word
 // and line to line, with Shift the selection grows, and the colours' keys
 // highlight it. The page's words lie loose on it, which a browser's own steps
 // by word do not get across, so the steps are taken here, in reading order.
@@ -40,11 +40,15 @@ function select(words: readonly Word[], from: number, to: number): void {
   else selection?.setBaseAndExtent(a.node, a.end, b.node, b.start);
 }
 
-/** Selects the first word at or below a point of the window, on its line not left of it; false when there is no text there. */
+/** Selects the word at a point of the window; without `left`, or with none there, the first word at or below it. False when there is no text. */
 export function startSelecting(sheet: HTMLElement, at: { top: number; left?: number }): boolean {
   const words = wordsOf(sheet);
+  const { left } = at;
   let best = -1;
   let box: DOMRect | null = null;
+  // The piece of text on the point's own line and in its own column.
+  let there = -1;
+  let nearest = Infinity;
   let seen: Text | null = null;
   for (const [i, word] of words.entries()) {
     // Of each piece of text the first word stands for it.
@@ -52,11 +56,13 @@ export function startSelecting(sheet: HTMLElement, at: { top: number; left?: num
     seen = word.node;
     const here = word.node.parentElement!.getBoundingClientRect();
     if (here.bottom <= at.top + 2) continue;
+    if (left !== undefined && Math.abs(here.top - at.top) < here.height / 2 && here.right > left + 1 && here.left < nearest) [there, nearest] = [i, here.left];
     if (!box || (level(here, box) ? here.left < box.left : here.top < box.top)) [best, box] = [i, here];
   }
   if (best < 0) return false;
+  if (there >= 0) best = there;
   const line = boxOf(words[best]!);
-  while (at.left !== undefined && best + 1 < words.length && boxOf(words[best]!).right <= at.left + 1 && level(boxOf(words[best + 1]!), line)) best++;
+  while (left !== undefined && best + 1 < words.length && boxOf(words[best]!).right <= left + 1 && level(boxOf(words[best + 1]!), line)) best++;
   select(words, best, best);
   return true;
 }

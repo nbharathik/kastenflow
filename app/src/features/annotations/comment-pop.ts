@@ -29,7 +29,7 @@ interface Options {
 
 export function openCommentPop({ key, anchor, bounds, back, onSave }: Options): void {
   open?.();
-  const keeper = commentKeeper({ key, saved: "", save: onSave });
+  const keeper = commentKeeper({ key, saved: "", save: onSave, fresh: true });
   const card = el("form", "kasten-sel-bar kasten-sel-pop");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Comment on the selected words");

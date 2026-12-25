@@ -5,6 +5,7 @@
 // to-do lists of a dashboard do.
 
 import { textHighlightLink } from "../../../lib/kasten-links";
+import { frontUrl } from "../../../lib/url-key";
 import type { TextHighlight } from "../../../lib/vault/annotation-types";
 import type { Highlight } from "../../../lib/vault/source-types";
 import type { NoteMeta } from "../../../lib/vault/types";
@@ -52,6 +53,15 @@ export function webQuote(page: { id: string | null; title: string; url: string |
   return `> ${escapeMarkdown(h.anchor.quote)}\n>\n> ${back}${web}\n${comment ? `\nComment: ${escapeMarkdown(comment)}\n` : ""}`;
 }
 
+/** The address a page was kept from: its `url` property, or the `url` key of its frontmatter. */
+async function addressOf(path: string, note: NoteMeta | undefined): Promise<string | null> {
+  const prop = note?.props.url;
+  if (typeof prop === "string" && prop.trim()) return prop.trim();
+  // A page that cannot be read is quoted without its address.
+  const file = await useWorkspace.getState().client?.read(path).catch(() => null);
+  return file ? frontUrl(file.text) : null;
+}
+
 export async function quotationOf(quote: Quote): Promise<Quotation> {
   if (quote.kind === "pdf") {
     const paper = await paperOf(quote.source);
@@ -59,8 +69,7 @@ export async function quotationOf(quote: Quote): Promise<Quotation> {
   }
   const note = noteAt(useWorkspace.getState().notes, quote.note);
   const title = note ? titleOf(note) : quote.note.split("/").pop()!.replace(/\.md$/, "");
-  const url = note?.props.url;
-  return { markdown: webQuote({ id: note?.id ?? null, title, url: typeof url === "string" ? url.trim() : null }, quote.highlight), about: title };
+  return { markdown: webQuote({ id: note?.id ?? null, title, url: await addressOf(quote.note, note) }, quote.highlight), about: title };
 }
 
 /** The pages open in the window, the one in front first. These are where a quotation can go; a page is not quoted in itself. */

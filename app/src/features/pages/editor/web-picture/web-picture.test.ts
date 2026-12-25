@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useWorkspace } from "../../../workspace/store";
 import { createKastenCrepe } from "../crepe";
+import { holdPage } from "../held-page";
+import { editorReady, takeEditor } from "../pool";
 import { openNote, type OpenNote } from "../session";
 import { siteOf, webAddress } from "./address";
 
@@ -115,5 +117,41 @@ describe("a picture from the web", () => {
     expect(webAddress("//cdn.example.org/a.png")).toBe("https://cdn.example.org/a.png");
     for (const own of ["", "../assets/a.png", "data:image/png;base64,AA", "https://", "file:///a.png"]) expect(webAddress(own)).toBeNull();
     expect(siteOf("https://www.example.org/a")).toBe("example.org");
+  });
+});
+
+describe("an editor that goes from one page to the next", () => {
+  it("never writes a picture asked for in the page before into the next, which keeps its own", async () => {
+    root = document.createElement("div");
+    document.body.append(root);
+    await editorReady();
+    const editor = takeEditor()!;
+    root.append(editor.host);
+    const hold = (body: string, keepWeb: (address: string) => Promise<string>) => {
+      const onChange = vi.fn();
+      const files = { save: () => Promise.reject(new Error("none")), url: (src: string) => src, keepWeb };
+      return { onChange, page: holdPage(editor, body, { onChange, onSaveFailed: vi.fn(), openFind: vi.fn(), pageKey: undefined, options: { files } }) };
+    };
+    let arrive = (_link: string) => {};
+    const first = hold(ONE, () => new Promise((done) => (arrive = done)));
+    await settle();
+    button("Keep this picture")[0]!.click();
+    first.page.leave(undefined);
+
+    root.append(editor.host);
+    const next = hold(ONE, async () => "../../assets/next.png");
+    await settle();
+    expect(button("Keep this picture")).toHaveLength(1);
+    arrive("../assets/first.png");
+    await settle();
+    next.page.flush();
+    expect(first.onChange).not.toHaveBeenCalled();
+    expect(next.onChange).not.toHaveBeenCalled();
+
+    button("Keep this picture")[0]!.click();
+    await settle();
+    next.page.flush();
+    expect(next.onChange).toHaveBeenLastCalledWith('![A chart of results](../../assets/next.png "Figure 1")\n');
+    next.page.leave(undefined);
   });
 });

@@ -53,8 +53,8 @@ afterEach(() => {
 
 describe("a selection over the pages", () => {
   it("has a space at each line's end and split words joined", () => {
-    const sheet = draw("written for the dev vault.\nAbstract\nNotes are an exam-\nple of |it");
-    expect(selectionParts(pick(sheet, "dev vault", "it"), sheet, plain).map((p) => p.text)).toEqual(["dev vault. Abstract Notes are an example of it"]);
+    const sheet = draw("written for the dev vault.\nAbstract\nNotes are an exam-\nple of |it all");
+    expect(selectionParts(pick(sheet, "dev vault", "it all"), sheet, plain).map((p) => p.text)).toEqual(["dev vault. Abstract Notes are an example of it all"]);
   });
 
   it("gives the boxes of what was picked", () => {
