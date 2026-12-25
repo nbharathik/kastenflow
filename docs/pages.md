@@ -20,20 +20,41 @@ Put blocks side by side.
 2. Write in each column as usual. Lists, tables, toggles, callouts, code, maths and
    embedded pages all work inside a column.
 
+You can also make columns from blocks you already have:
+
+- **Drag** a block by its handle to the right edge of another block, or well past
+  its left edge. An upright line shows where it will go. Let go and the two stand
+  side by side. The same at the edge of a column adds a column there.
+- **From the block menu**, choose **Turn into columns**. One block gets an empty
+  column beside it. Up to four selected blocks get a column each, and more are
+  split into two halves.
+- **From the keyboard**, press **Alt+Shift+Right** to put a block beside the one
+  above it (on a Mac press Escape first, then Option+Shift with the arrow).
+
+There can be up to five columns.
+
 To move things around:
 
 - **Move a block to another column:** drag its block handle into the other column,
-  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**
-  (on a Mac press Escape first, then Option+Shift with the arrow).
+  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**.
+  Past the last or the first column, the block gets a new column of its own.
 - **Change the widths:** drag the thin divider between two columns. It takes one
   undo step, and Escape cancels the drag. From the keyboard, Tab to a divider and
   press Left or Right (5 % each), or Home for equal widths.
-- Below about 640 pixels of width (a narrow pane) the columns stack, one under the
-  other, and the dividers hide.
+- **Add or take away a column:** open the block menu of a block in the column and
+  choose **Columns**. There you can add a column, remove this one (its blocks move
+  into the column beside it), make the widths equal, or turn everything back into
+  plain blocks.
+- Drag the last block out of a column and the column goes. When only one column is
+  left, its blocks become plain blocks again.
+- In a narrow pane the columns stack, one under the other, and the dividers hide:
+  two columns below about 460 pixels, three below 560, four or more below 640.
 
-Limits: columns do not nest (you cannot put columns inside a column), the number of
-columns is chosen when you make them (to change it, edit the block's text, below),
-and **Present this page** treats a set of columns as one block.
+The first time you make columns on a page of normal width, a notice offers the wide
+page. It comes once; the page menu has the width at any time.
+
+Limits: columns do not nest (you cannot put columns inside a column), and **Present
+this page** treats a set of columns as one block.
 
 In the file, the columns are plain comments, so any other editor shows your text in
 order and the page stays readable without KastenFlow:

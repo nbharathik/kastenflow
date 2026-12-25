@@ -212,7 +212,7 @@ have selected in the app right now.
 | `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
 | `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
-| `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
+| `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
 | `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |

@@ -99,7 +99,8 @@ describe("a project's saved tables", () => {
 
   it("reads one table's text", () => {
     expect(readTable(JSON.stringify({ name: "X" }))).toMatchObject({ name: "X", type: "table", scope: "project" });
-    expect(readTable(JSON.stringify({ name: "X", type: "kanban" }))!.type).toBe("table");
+    expect(readTable(JSON.stringify({ name: "X", type: "kanban" }))!.type).toBe("kanban");
+    expect(readTable(JSON.stringify({ name: "X", type: "future" }))!.type).toBe("table");
     expect(readTable("[]")).toBeNull();
     expect(readTable(null)).toBeNull();
   });

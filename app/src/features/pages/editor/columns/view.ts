@@ -70,6 +70,7 @@ class ColumnsView implements NodeView {
   /** Draws the columns at these widths (not yet written to the page). */
   private show(parts: readonly number[]): void {
     const count = parts.length;
+    this.dom.dataset.count = count > 3 ? "many" : String(count);
     this.contentDOM.style.setProperty("--kf-columns", parts.map((p) => `minmax(0, ${p}fr)`).join(" "));
     while (this.handles.length > count - 1) this.handles.pop()!.remove();
     while (this.handles.length < count - 1) this.handles.push(this.addHandle(this.handles.length));
