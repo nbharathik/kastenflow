@@ -73,7 +73,8 @@ export function CommentMarkers({ session, ui, zoom, hidden = false }: { session:
           left = comment.pin.x * zoom - MARKER / 2;
           top = comment.pin.y * zoom - MARKER / 2;
         } else if (box) {
-          left = (box.x + box.w) * zoom - MARKER / 2;
+          // Beside the corner, where the handle of a selected block is; on the slide when the block ends at its edge.
+          left = Math.min((box.x + box.w) * zoom + GAP, width - MARKER);
           top = box.y * zoom - MARKER / 2;
         } else {
           left = width - MARKER - GAP;
