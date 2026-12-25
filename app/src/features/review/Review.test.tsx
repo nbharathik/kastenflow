@@ -218,6 +218,17 @@ describe("Review", () => {
     expect(cards()).toHaveLength(2);
   });
 
+  it("says until when the session behind the proposals is trusted, and stops it", async () => {
+    vault.pending = [proposal("01")];
+    await vault.trustSession("01K5SESSIONONE", 60);
+    await openReview();
+    expect(await screen.findByText(/^Trusted until/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop trusting" })));
+    await waitFor(() => expect(screen.queryByText(/^Trusted until/)).toBeNull());
+    expect(await vault.trustedSessions()).toEqual({});
+    expect(cards()).toHaveLength(1);
+  });
+
   it("says when there is nothing to review", async () => {
     render(<AppShell connect={async () => ({ client: vault })} />);
     const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });

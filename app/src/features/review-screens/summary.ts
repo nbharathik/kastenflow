@@ -25,8 +25,14 @@ export type Summed =
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 let runs = 0;
 
+/** What is sent of a review: its text without what is hidden from AI, and the pages the text names. */
+export interface Sendable {
+  markdown: string;
+  from: string[];
+}
+
 /** Asks once for a summary of `markdown`. Aborting `signal` stops the answer; what had come of it is dropped. */
-export async function summarise(title: string, markdown: string, signal: AbortSignal): Promise<Summed> {
+export async function summarise(title: string, { markdown, from }: Sendable, signal: AbortSignal): Promise<Summed> {
   const stopped = () => signal.aborted;
   try {
     if (!markdown.trim()) return { kind: "failed", reason: "There is nothing in this review to sum up yet." };
@@ -44,7 +50,7 @@ export async function summarise(title: string, markdown: string, signal: AbortSi
     const stop = () => void client.stopWrite(id).catch(() => {});
     signal.addEventListener("abort", stop, { once: true });
     try {
-      const answer = await client.write({ id, provider: model.provider, model: model.model, action: "ask", instruction: INSTRUCTION, title, selection: markdown, before: "", after: "" }, () => {});
+      const answer = await client.write({ id, provider: model.provider, model: model.model, action: "ask", instruction: INSTRUCTION, title, from, selection: markdown, before: "", after: "" }, () => {});
       if (stopped() || answer.stopped) return { kind: "stopped" };
       const text = answer.text.trim();
       if (!text) return { kind: "failed", reason: "The model answered with nothing. Try again." };

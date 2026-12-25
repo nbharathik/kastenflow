@@ -54,17 +54,17 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.close();
 }
 
-/// The theme's slide number, for a slide that has to say its own.
+/// The slide numbers the master and the slide's layout draw, for a slide that has to say its own.
 fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
-    let bare = deck
-        .theme
-        .layout(&slide.layout)
-        .is_some_and(|layout| layout.hide_master);
-    if bare || !deck.present.slide_numbers {
+    if !deck.present.slide_numbers {
         return Vec::new();
     }
-    let numbers = deck.theme.master.iter();
-    numbers
+    let layout = deck.theme.layout(&slide.layout);
+    let bare = layout.is_some_and(|layout| layout.hide_master);
+    let master = deck.theme.master.iter().filter(|_| !bare);
+    let own = layout.into_iter().flat_map(|layout| &layout.elements);
+    master
+        .chain(own)
         .filter(|element| shows_field(element, crate::numbers::FIELD))
         .cloned()
         .collect()

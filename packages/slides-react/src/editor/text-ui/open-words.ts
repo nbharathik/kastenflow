@@ -1,4 +1,5 @@
-// The words typed in an open text box or table cell, on their way into the deck. They are written a moment after the last key, whenever the
+// The words typed in an open text box or table cell, on their way into the deck. They are written a moment after the last key, now and then
+// while somebody types on (typing-rest.ts), whenever the
 // session asks for them (a save, an undo, the editor closing) and when the box is left, so that a crash takes a moment's typing at most and the
 // filmstrip shows them. One visit to a box is one step of undo, however often its words were written.
 
@@ -6,6 +7,7 @@ import type { Text } from "@kasten-slides/wasm";
 import { useEffect, useMemo, useRef } from "react";
 
 import type { EditorSession } from "../session/session.ts";
+import { TypingRest } from "../typing-rest.ts";
 
 /** How long after the last key the words are written, in milliseconds. */
 export const WRITE_DELAY = 600;
@@ -32,6 +34,7 @@ export class OpenWords {
   /** Typed and not in the deck yet. */
   private typed: Text | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly rest = new TypingRest();
   /** What it said before the step that this visit made; null when there is none, or when the words went into the step that made the box. */
   private before: Text | null = null;
   /** The count of changes to the deck as this visit last wrote: the same count now means that its step is still the last one. */
@@ -55,7 +58,12 @@ export class OpenWords {
 
   private wait(): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => (this.box().composing() ? this.wait() : this.write()), WRITE_DELAY);
+    const due = (): void => {
+      if (!this.box().composing()) return this.write();
+      this.rest.over();
+      this.wait();
+    };
+    this.timer = setTimeout(due, this.rest.wait(WRITE_DELAY));
   }
 
   /**
@@ -70,6 +78,7 @@ export class OpenWords {
     const own = last ? this.before === null || wordless(this.before) : fresh?.() === true;
     if (!own && !wordless(now)) return this.write();
     clearTimeout(this.timer);
+    this.rest.over();
     this.typed = null;
     this.before = null;
     this.revision = null;
@@ -79,6 +88,7 @@ export class OpenWords {
   /** Writes the words typed, if there are any that the deck does not have. */
   write = (): void => {
     clearTimeout(this.timer);
+    this.rest.over();
     const text = this.typed;
     this.typed = null;
     const { held, put, fresh, slide } = this.box();

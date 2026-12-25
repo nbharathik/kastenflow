@@ -430,7 +430,7 @@ fn create_note(
     let session = runtime.studio_session(folder, now);
     // The stricter of the Studio's own project and the note's decides.
     kasten.hold_session_to(&session, Some(folder));
-    kasten_mcp::tools::call(
+    kasten_mcp::tools::call_for_page(
         kasten,
         &session,
         "create_note",

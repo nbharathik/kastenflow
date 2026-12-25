@@ -1,14 +1,16 @@
 // Saves a board, a section or what is picked as a PNG, an SVG or a PDF in the
 // person's downloads, or puts it on the clipboard. The vault is not touched.
 
+import type { BoardNode } from "../../../../../lib/vault/types";
 import { pngOfSvg, sizeOfSvg } from "../../../../diagrams/picture";
 import { useWorkspace } from "../../../../workspace/store";
 import { slides } from "../../model/slides";
 import type { BoardController } from "../controller";
-import { drawBoard } from "./draw";
+import { drawBoard, type Shown } from "./draw";
 import { DARK, LIGHT } from "./look";
 import { sceneOf, type Part } from "./part";
 import { LONGEST_PAGE, pdfOf, type PdfPage } from "./pdf";
+import { wordsOf } from "./pdf-words";
 import { shownOn } from "./shown";
 import { measurer } from "./words";
 
@@ -50,7 +52,7 @@ async function pageOf(svg: string): Promise<PdfPage> {
   if (!blob) throw new Error("This window cannot draw a PDF");
   const size = sizeOfSvg(svg) ?? { w: canvas.width / 2, h: canvas.height / 2 };
   const scale = Math.min(0.75, LONGEST_PAGE / Math.max(size.w, size.h));
-  return { jpeg: new Uint8Array(await blob.arrayBuffer()), pixels: { width: canvas.width, height: canvas.height }, points: { width: size.w * scale, height: size.h * scale } };
+  return { words: wordsOf(svg, scale), jpeg: new Uint8Array(await blob.arrayBuffer()), pixels: { width: canvas.width, height: canvas.height }, points: { width: size.w * scale, height: size.h * scale } };
 }
 
 const nameFor = (board: BoardController, part: Part) => {
@@ -118,8 +120,23 @@ export async function copyPictureOf(board: BoardController, part: Part, dark: bo
   }
 }
 
-/** The picture as an address to show in the dialog; empty when there is nothing to draw. */
-export async function previewOf(board: BoardController, part: Part, dark: boolean): Promise<string> {
-  const drawn = await drawPart(board, part, dark);
-  return drawn ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawn.svg)}` : "";
+/** Draws parts of the board to look at in the dialog: an address for each, empty when there is nothing to draw. What things show is
+ * read once for as long as the dialog is open, so another choice is there at once. */
+export function previewer(board: BoardController): (part: Part, dark: boolean) => Promise<string> {
+  const known = new Map<string, Promise<Shown | undefined>>();
+  const look = (node: BoardNode) => {
+    const being = known.get(node.id) ?? shownOn(board, [node], true).then(({ shown }) => shown.get(node.id));
+    known.set(node.id, being);
+    return being;
+  };
+  return async (part, dark) => {
+    const scene = sceneOf(board.doc, part);
+    if (!scene) return "";
+    const shown = new Map<string, Shown>();
+    await Promise.all(scene.nodes.map(async (node) => {
+      const what = await look(node);
+      if (what) shown.set(node.id, what);
+    }));
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawBoard({ ...scene, shown }, dark ? DARK : LIGHT, measurer()))}`;
+  };
 }

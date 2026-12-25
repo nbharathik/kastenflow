@@ -107,6 +107,9 @@ pub struct ToolResultInfo {
     pub paths: Vec<String>,
     /// It was held in the thread's staged changes, not written.
     pub staged: bool,
+    /// The pages and files a tool that reads told the model about (for "What the AI saw").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<String>,
 }
 
 /// What a thread's staged changes come to, for the bar above the composer.
@@ -173,6 +176,9 @@ pub struct ChatEvent {
     /// For `notice`: what it is about (`retry`), when the window acts on it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// For a `notice` with the code `hidden`: what was attached and not sent, by path or file name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub withheld: Option<Vec<String>>,
     /// For `queued`: whether the turn has taken the message up.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delivered: Option<bool>,
@@ -206,6 +212,7 @@ impl ChatEvent {
             n: None,
             calls: None,
             code: None,
+            withheld: None,
             delivered: None,
             used: None,
             approval: None,

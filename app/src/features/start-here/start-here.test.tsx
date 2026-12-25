@@ -80,6 +80,15 @@ describe("the list", () => {
     expect(screen.getByRole("button", { name: "Show me: Start a project" })).toBeTruthy();
   });
 
+  it("ticks a link written on the Welcome page, not the page itself", async () => {
+    const client = await open();
+    await act(async () => void (await useWorkspace.getState().takeTour()));
+    expect(screen.getByText("0 of 6")).toBeTruthy();
+    await act(async () => useWorkspace.getState().noteChanged((await client.append("library/welcome-to-kasten.md", "See [[Roadmap]].")).meta));
+    expect(await screen.findByText("1 of 6")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show me: Link two pages" })).toBeNull();
+  });
+
   it("stays closed, and writes nothing into the vault", async () => {
     const client = await open();
     const before = (await client.list()).map((n) => n.path);
@@ -102,5 +111,16 @@ describe("Show me", () => {
     expect(document.activeElement).toBe(field);
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("puts the caret where a link is typed, not in the title", async () => {
+    await open();
+    const editor = document.createElement("div");
+    editor.className = "ProseMirror";
+    editor.tabIndex = 0;
+    editor.getBoundingClientRect = () => new DOMRect(100, 100, 300, 36);
+    document.body.append(editor);
+    act(() => showMe(STEPS.find((s) => s.id === "link")!));
+    await waitFor(() => expect(document.activeElement).toBe(editor));
   });
 });

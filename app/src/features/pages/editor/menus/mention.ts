@@ -18,6 +18,7 @@ import { named } from "../blocks/block-names";
 import { blockSections, type BlockPick } from "./block-choices";
 import { databaseLabel, databaseSections } from "./database-menu";
 import { markSpot, takeSpot } from "./embed-spot";
+import { withLinkSpace } from "./link-space";
 import { whenLeft, withoutMark } from "./own-mark";
 import { boardSections, headingSections, MAX_OTHER, sections, type Trigger } from "./mention-sections";
 import { composing } from "../ui/ime";
@@ -120,7 +121,7 @@ class MentionMenuView {
               : trigger === "database"
                 ? kind
                   ? "Type a name for a new database"
-                  : "No tag has a database yet: give one properties in the Tag Database"
+                  : "No tag has a database yet: give one properties in Tags"
                 : trigger === "mention"
                   ? "No dates, pages or papers match"
                   : trigger === "cite"
@@ -213,7 +214,7 @@ class MentionMenuView {
     if (whole) {
       const below = tr.mapping.map($from.after());
       tr.insert(below, state.schema.nodes.paragraph!.create()).setSelection(TextSelection.create(tr.doc, below + 1));
-    } else tr.insertText(`${after} `);
+    } else withLinkSpace(tr.insertText(`${after} `));
     this.view.dispatch(tr.scrollIntoView());
     this.view.focus();
   }

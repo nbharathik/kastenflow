@@ -4,7 +4,7 @@
 //! restarted app, resumes the same conversation. A thread whose agent changed
 //! starts a new conversation with the new agent.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
@@ -19,6 +19,10 @@ const FILE: &str = "agent-sessions.json";
 struct Entry {
     agent: Agent,
     session: String,
+    /// What the thread has to do with that was hidden from AI when the agent
+    /// last ran: it was not told of it, so it need not forget it.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    hidden: BTreeSet<String>,
 }
 
 #[derive(Default)]
@@ -65,15 +69,46 @@ impl Sessions {
         self.write(json);
     }
 
+    /// Forgets the number when the agent may remember something of `hidden`:
+    /// what the thread has to do with that is hidden from AI now, and was not
+    /// when the agent last ran. Whether it did.
+    pub fn left_behind(&self, chat: &str, agent: Agent, hidden: &BTreeSet<String>) -> bool {
+        let remembers = self
+            .map()
+            .get(chat)
+            .is_some_and(|e| e.agent == agent && !hidden.is_subset(&e.hidden));
+        if remembers {
+            self.forget(chat);
+        }
+        remembers
+    }
+
+    /// Keeps what was hidden while the agent ran.
+    pub fn remember_hidden(&self, chat: &str, hidden: BTreeSet<String>) {
+        let json = {
+            let mut map = self.map();
+            match map.get_mut(chat) {
+                Some(entry) if entry.hidden != hidden => entry.hidden = hidden,
+                _ => return,
+            }
+            serde_json::to_vec_pretty(&*map)
+        };
+        self.write(json);
+    }
+
     /// Keeps the number for the thread.
     pub fn set(&self, chat: &str, agent: Agent, session: &str) {
         let entry = Entry {
             agent,
             session: session.to_owned(),
+            hidden: BTreeSet::new(),
         };
         let json = {
             let mut map = self.map();
-            if map.get(chat) == Some(&entry) {
+            if map
+                .get(chat)
+                .is_some_and(|e| e.agent == agent && e.session == session)
+            {
                 return;
             }
             map.insert(chat.to_owned(), entry);

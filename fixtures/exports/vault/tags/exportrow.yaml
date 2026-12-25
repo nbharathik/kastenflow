@@ -1,0 +1,10 @@
+name: exportrow
+color: blue
+properties:
+  - {key: status, type: select, options: [To do, Doing, Done]}
+  - {key: due, type: date}
+  - {key: points, type: number}
+views:
+  - {name: All, type: table, sort: [{key: due, dir: asc}]}
+  - {name: Board, type: kanban, group_by: status}
+  - {name: Calendar, type: calendar, date: due}

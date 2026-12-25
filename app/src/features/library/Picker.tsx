@@ -65,15 +65,25 @@ function clipsSideways(el: HTMLElement): HTMLElement | null {
   return pane;
 }
 
-/** Keeps a panel over the bar in sight: one that would stand out at the right moves left. */
+/** Keeps a panel over the bar in sight: one that would stand out at the right moves left.
+ * Again when the bar is another size: opened by a key, it first stands with its words, then without. */
 export function useStaysInside(box: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const pane = clipsSideways(el)?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
-    const { left, right } = el.getBoundingClientRect();
-    const over = right + EDGE - pane.right;
-    if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+    const place = () => {
+      el.style.left = "";
+      const pane = clipsSideways(el)?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+      const { left, right } = el.getBoundingClientRect();
+      const over = right + EDGE - pane.right;
+      if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+    };
+    place();
+    const bar = el.closest(".ui-pickbar");
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(place);
+    sizes.observe(bar);
+    return () => sizes.disconnect();
   }, [box]);
 }
 

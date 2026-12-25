@@ -11,6 +11,7 @@ use std::sync::Mutex;
 
 use common::{Client, vault};
 use kasten_core::agent::{ChangeSet, Session};
+use kasten_core::history::Actor;
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::specs;
 use kasten_mcp::unattended::{call_unattended, open_set, unattended_names, unattended_specs};
@@ -131,6 +132,32 @@ fn no_tool_changes_the_vault_or_its_commits() {
     let staged = set.lock().unwrap().clone();
     assert!(staged.paths().contains(&WELCOME.to_owned()));
     assert_eq!(proposals(&v.0), 1, "only the move waits in Review");
+}
+
+#[test]
+fn a_page_hidden_from_ai_is_neither_told_of_nor_changed() {
+    let v = vault();
+    let k = Kasten::open(&v.0).unwrap();
+    let title = k.read(WELCOME).unwrap().meta.title;
+    k.set_hidden_from_ai(&Actor::Human, WELCOME, Some(true), Instant::now())
+        .unwrap();
+    let (session, set) = run(&k);
+    let set = Mutex::new(set);
+    for name in unattended_names() {
+        let args = arguments(name);
+        let names_it = args.to_string().contains(WELCOME);
+        let done = call_unattended(&k, &session, &set, name, args);
+        assert!(!(names_it && done.is_ok()), "{name} took a hidden page");
+        let told = match done {
+            Ok(called) => called.value.to_string(),
+            Err(why) => why.replace(WELCOME, ""),
+        };
+        assert!(
+            !told.contains(&title) && !told.contains(WELCOME),
+            "{name}: {told}"
+        );
+    }
+    assert!(!set.lock().unwrap().paths().contains(&WELCOME.to_owned()));
 }
 
 #[test]

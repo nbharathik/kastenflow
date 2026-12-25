@@ -50,7 +50,12 @@ export interface UserMessage {
   context: ContextChip[];
   /** What went with it. */
   attachments?: SentAttachment[];
+  /** The pages and files its words quote, when the window put a passage in them. */
+  from?: string[];
 }
+
+/** What went with a message that was sent while an answer was being written. */
+export type SentAlong = Pick<UserMessage, "context" | "attachments" | "from">;
 
 /** `paused`: it stopped short for a reason that is not a failure, and can go on. */
 export type AnswerStatus = "streaming" | "done" | "stopped" | "error" | "paused";
@@ -74,6 +79,10 @@ export interface Answer {
   /** Something the person should know about how it was asked, such as a
    * setting the model did not take. */
   notice?: string;
+  /** What was attached and not sent, being hidden from AI: by path or file name. */
+  withheld?: string[];
+  /** What went with the messages it took up on its way. */
+  along?: SentAlong[];
   /** "Connection dropped, trying again (2 of 4)": there while it tries, gone once the answer goes on. */
   retry?: string;
   /** The card it was pinned as. */
@@ -88,6 +97,8 @@ export type Message = UserMessage | Answer;
 export interface OfflineMessage {
   text: string;
   attachments?: SentAttachment[];
+  /** As a sent message's. */
+  from?: string[];
 }
 
 export interface Thread {

@@ -23,11 +23,10 @@ export interface StandIn {
   ago: number;
 }
 
-/** What the person set for each agent, by its name, and until when a session is trusted. */
+/** What the person set for each agent, by its name. */
 export interface Held {
   access: Map<string, AgentAccess>;
   own: Set<string>;
-  trusted: Map<string, number>;
 }
 
 const MINUTE = 60_000;
@@ -90,6 +89,8 @@ export interface Seen {
   /** The mode that holds for a project, or for the vault. */
   modeFor(project: string | null): AgentMode;
   held: Held;
+  /** The sessions trusted, each until when. */
+  trust: Readonly<Record<string, number>>;
 }
 
 const RANK = { working: 0, connected: 1, idle: 2 } as const;
@@ -97,11 +98,11 @@ const projectOf = (path: string | null | undefined) => /^projects\/([^/]+)\//.ex
 
 /** Everyone at work or lately at work, as the core's `agents_now` tells it. */
 export function agentsIn(seen: Seen): AgentsNow {
-  const { now, held } = seen;
+  const { now, held, trust } = seen;
   const about = (client: string, session: SessionInfo | undefined, doing: AgentNow["doing"]) => {
     const pages = [...(session ? (seen.pages.get(session.id) ?? []) : [])];
     const project = projectOf(doing?.path ?? pages[0]);
-    const until = session ? (held.trusted.get(session.id) ?? 0) : 0;
+    const until = session ? (trust[session.id] ?? 0) : 0;
     const ownMode = held.own.has(client) ? ("review" as const) : null;
     return {
       client, doing, project, pages, ownMode,

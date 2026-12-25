@@ -12,13 +12,14 @@ use crate::config::Config;
 
 /// The top-level keys of `Config`; one that the new text leaves out is
 /// removed, any other key of the old file is somebody else's and stays.
-const KNOWN: [&str; 9] = [
+const KNOWN: [&str; 10] = [
     "name",
     "format",
     "git",
     "guardrails",
     "ai",
     "journal_template",
+    "language",
     "plugins",
     "agents",
     "backup",

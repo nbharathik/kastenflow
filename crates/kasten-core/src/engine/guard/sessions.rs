@@ -173,12 +173,18 @@ impl Kasten {
     }
 
     /// The sessions, oldest first: the list on disk, with the ones this
-    /// program runs. An agent that clears the cache does not end its watch.
+    /// program runs. The list is in the agent's reach: what this program
+    /// knows of its own sessions wins, and beside them no other one runs.
     pub(super) fn all_guards(&self) -> Vec<GuardSession> {
         let mut all = load(self.root());
-        for own in &self.state().guards {
-            if !all.iter().any(|s| s.id == own.id) {
-                all.push(own.clone());
+        let state = self.state();
+        if !state.guards.is_empty() {
+            all.retain(|s| !s.live() || state.guards.iter().any(|own| own.id == s.id));
+        }
+        for own in &state.guards {
+            match all.iter_mut().find(|s| s.id == own.id) {
+                Some(kept) => kept.clone_from(own),
+                None => all.push(own.clone()),
             }
         }
         all

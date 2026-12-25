@@ -24,6 +24,7 @@ import type { DeskOps } from "./desk-types";
 import type { RescueOps } from "./rescue-types";
 import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
+import type { HiddenOps } from "./hidden-types";
 import type { ImportOps } from "./import-types";
 import type { MoveOps } from "./move-types";
 import type {
@@ -82,6 +83,9 @@ export { AGENT_MODES } from "./agent-mode-types";
 
 // Renaming a property, an option or a tag everywhere: see tag-change-types.ts.
 export type { PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagRename } from "./tag-change-types";
+// What is hidden from AI: see hidden-types.ts.
+export type { HiddenFromAi, HiddenOps } from "./hidden-types";
+
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
@@ -169,6 +173,7 @@ export interface VaultClient
     RescueOps,
     DeskOps,
     AgentModeOps,
+    HiddenOps,
     AgentsNowOps,
     BatchOps,
     TaskOps,
@@ -394,6 +399,8 @@ export interface VaultClient
   /** Takes a session back. With `chat` it is a chat's own session, and all that was done in that chat goes, whichever agent answered. */
   undoSession(session: string, chat?: boolean): Promise<Undone>;
   trustSession(session: string, minutes?: number): Promise<void>;
+  /** The sessions trusted now, each with when that ends (milliseconds since the Unix epoch). */
+  trustedSessions(): Promise<Record<string, number>>;
   /** The files a commit changed, before and after. */
   commitChanges(rev: string): Promise<ChangedFile[]>;
   /** The lines of a note an agent wrote that you have not edited or accepted. */
