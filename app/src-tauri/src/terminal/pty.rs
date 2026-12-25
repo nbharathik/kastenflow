@@ -196,6 +196,9 @@ impl Terminals {
     pub fn write(&self, id: &str, data: &[u8]) -> Result<(), String> {
         let over = || "This terminal has ended".to_owned();
         let running = self.get(id).ok_or_else(over)?;
+        if running.ended.load(Ordering::SeqCst) {
+            return Err(over());
+        }
         let keys = held(&running.keys);
         let keys = keys.as_ref().ok_or_else(over)?;
         keys.send(data.to_vec()).map_err(|_| over())
@@ -361,7 +364,9 @@ fn wait(mut child: Box<dyn Child + Send + Sync>, running: &Running) {
     running.ended.store(true, Ordering::SeqCst);
     // Before the terminal is closed: closing it waits for its last output to be read.
     running.flow.wind_up();
-    held(&running.keys).take();
+    if cfg!(windows) {
+        held(&running.keys).take();
+    }
     let master = held(&running.master).take();
     drop(master);
     // An agent's helpers go with it. What a person put in the background of a
@@ -370,5 +375,8 @@ fn wait(mut child: Box<dyn Child + Send + Sync>, running: &Running) {
         end_left_running(pid, LEFT);
     }
     running.flow.ended(code, DRAIN);
+    // Not before its last output is read: letting go of it types a line end,
+    // which the terminal would show as an empty line at the end.
+    held(&running.keys).take();
     running.flow.wait_told(TELL);
 }
