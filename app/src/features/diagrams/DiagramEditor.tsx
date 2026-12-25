@@ -107,15 +107,13 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   }, [client, path]);
 
   // Renamed or moved here: the editor goes on with it where it is now, and the tab follows (DiagramEditor is asked for the new path next).
-  useEffect(
-    () =>
-      onDiagramMoved((from, to) => {
-        if (from !== current.current) return;
-        current.current = to;
-        session.current?.movedTo(to);
-      }),
-    [],
-  );
+  useEffect(() => {
+    return onDiagramMoved((from, to) => {
+      if (from !== current.current) return;
+      current.current = to;
+      session.current?.movedTo(to);
+    });
+  }, []);
 
   // A new diagram made "from a template" asks for the editor's dialog once the editor is ready.
   const wantsTemplates = useDiagrams((s) => s.templateFor === current.current && current.current !== "");
