@@ -9,6 +9,7 @@ import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
+import { tauriAutomations } from "./automations-tauri";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
@@ -289,6 +290,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...tauriAutomations,
     ...tauriRescue,
     ...tauriSearch,
     ...tauriAgentModes,

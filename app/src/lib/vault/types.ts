@@ -4,6 +4,7 @@
 
 import type { AgentModeOps } from "./agent-mode-types";
 import type { AgentsNowOps } from "./agents-now-types";
+import type { AutomationOps } from "./automation-types";
 import type { BatchOps } from "./batch-types";
 import type { TaskOps } from "./task-types";
 import type { TagChangeOps } from "./tag-change-types";
@@ -114,6 +115,7 @@ export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan,
 export { BUNDLE_MANIFEST } from "./bundle-types";
 export type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "./search-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
+export type { AutomationOps } from "./automation-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
 /** What the core tells the window while it runs. */
@@ -153,6 +155,7 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    AutomationOps,
     RescueOps,
     AgentModeOps,
     AgentsNowOps,

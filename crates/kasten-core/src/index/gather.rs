@@ -237,7 +237,7 @@ impl Index {
         let mut out = Vec::new();
         for row in rows {
             let (num, kind) = row?;
-            if kind != "template" && kind != crate::note::AI_ACTION {
+            if !crate::note::is_aside(&kind) {
                 out.push(num);
             }
         }

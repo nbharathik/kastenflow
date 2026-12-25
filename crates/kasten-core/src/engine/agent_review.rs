@@ -27,7 +27,7 @@ impl Kasten {
                 paths.push(path.clone());
                 (paths, 1)
             }
-            AgentOp::Move { path, .. } => {
+            AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
                 let notes = self.list()?;
                 let mut tree = vec![path.clone()];
                 let mut i = 0;

@@ -27,6 +27,8 @@ mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod automation_steps;
+mod automations;
 mod away;
 mod backup_check;
 mod backup_extra;

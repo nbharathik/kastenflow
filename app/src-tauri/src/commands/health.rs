@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager, State};
 
 use super::notes::OpenVault;
 use crate::app_settings::AppSettings;
+use crate::automations::views::Failure;
 use crate::meaning::{MeaningState, MeaningStatus};
 
 /// The core's report with the app's part.
@@ -19,6 +20,8 @@ pub struct AppHealth {
     pub backup_folder: Option<String>,
     /// How far search by meaning covers the vault; none if it cannot be told.
     pub meaning: Option<MeaningStatus>,
+    /// The automations that are on and whose last run failed.
+    pub automations: Vec<Failure>,
     pub app_version: String,
 }
 
@@ -38,6 +41,12 @@ mod tests {
             health: kasten.health(Instant::now().millis),
             backup_folder: Some("D:/backups".to_owned()),
             meaning: None,
+            automations: vec![Failure {
+                path: "automations/week.md".to_owned(),
+                title: "Week".to_owned(),
+                problem: "No answer".to_owned(),
+                when: 7,
+            }],
             app_version: "1.2.0".to_owned(),
         };
         let json = serde_json::to_value(&report).unwrap();
@@ -54,12 +63,14 @@ mod tests {
             "format",
             "backupFolder",
             "meaning",
+            "automations",
             "appVersion",
         ] {
             assert!(json.get(key).is_some(), "missing {key} in {json}");
         }
         assert_eq!(json["backupFolder"], "D:/backups");
         assert_eq!(json["appVersion"], "1.2.0");
+        assert_eq!(json["automations"][0]["when"], 7);
         assert!(json["revision"]["epoch"].as_u64().unwrap() > 0);
         drop(kasten);
         let _ = std::fs::remove_dir_all(&dir);
@@ -122,6 +133,7 @@ pub fn vault_health(
         Ok(AppHealth {
             health,
             backup_folder: folder.map(|f| f.display().to_string()),
+            automations: crate::automations::failures(&app),
             meaning: crate::meaning::status_of(&kasten, &meaning).ok(),
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
         })
