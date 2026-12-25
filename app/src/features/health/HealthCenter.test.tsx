@@ -11,6 +11,7 @@ import { useDiagramEditor } from "../diagrams/editor";
 import { useDiagrams } from "../diagrams/store";
 import { previewHealth } from "../workspace/preview/memory-health";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { useSettingsJump } from "../workspace/views/settings/jump";
 import { HealthCenter } from "./HealthCenter";
@@ -54,6 +55,9 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
+/** A copy whose page is gone: there is nothing to compare it with. */
+const ALONE = { path: COPY, original: null, by: "KastenFlow" };
+
 const section = (name: string) => screen.getByRole("region", { name });
 
 describe("the health page", () => {
@@ -69,7 +73,7 @@ describe("the health page", () => {
   });
 
   it("changes nothing by being looked at: only reads are made, and no note is written", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], proposals: 1, index: { notes: 4, unindexed: 2, schema: 1 } }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE], proposals: 1, index: { notes: 4, unindexed: 2, schema: 1 } }));
     const before = await paths();
     const writes = watchWrites();
     render(<HealthCenter />);
@@ -82,12 +86,12 @@ describe("the health page", () => {
   });
 
   it("previews trashing a conflict copy, does it only on 'Do it', and leaves the page", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Preview the fix: ${COPY}` }));
     const preview = screen.getByRole("group", { name: "What the fix would do" });
     expect(preview.textContent).toContain(`Move “${COPY}” to the trash.`);
-    expect(preview.textContent).toContain("library/Plan.md");
+    expect(preview.textContent).toContain("not at its old place");
     expect(await paths()).toContain(COPY);
     await act(async () => fireEvent.click(within(preview).getByRole("button", { name: "Do it" })));
     await waitFor(async () => expect(await paths()).not.toContain(COPY));
@@ -96,7 +100,7 @@ describe("the health page", () => {
   });
 
   it("cancels a preview without doing anything", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Preview the fix: ${COPY}` }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -105,10 +109,19 @@ describe("the health page", () => {
   });
 
   it("opens an issue's file in a tab", async () => {
-    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY] }));
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [ALONE] }));
     render(<HealthCenter />);
     fireEvent.click(await screen.findByRole("button", { name: `Open: ${COPY}` }));
     expect(useWorkspace.getState().layout.panes.flatMap((p) => p.tabs.map((t) => t.place.path))).toContain(COPY);
+  });
+
+  it("offers to compare a copy with the page it was made from", async () => {
+    const copy = { ...ALONE, original: "library/Plan.md" };
+    vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ conflicts: [COPY], copies: [copy] }));
+    render(<HealthCenter />);
+    fireEvent.click(await screen.findByRole("button", { name: `Compare and keep one: ${COPY}` }));
+    expect(useRescue.getState().asking).toEqual({ kind: "copy", copy });
+    useRescue.setState({ asking: null });
   });
 
   it("runs the check only when asked, then lists the problems and offers to make the page a link leads to", async () => {
@@ -131,8 +144,8 @@ describe("the health page", () => {
   it("goes to Review from the proposals and to the settings that fix a backup", async () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 1, backup: { state: "failing", lastPush: 1, failures: 2, lastError: "no route" } }));
     render(<HealthCenter />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup and history settings" }));
-    expect(useSettingsJump.getState().target).toEqual({ group: "history" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup settings" }));
+    expect(useSettingsJump.getState().target).toEqual({ group: "backup" });
     fireEvent.click(screen.getByRole("button", { name: "Open Review: Review the proposed changes" }));
     expect(useWorkspace.getState().place.view).toBe("review");
   });

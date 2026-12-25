@@ -4,6 +4,8 @@
 
 use std::fs;
 
+use serde_json::{Map, Value};
+
 use super::ImportKind;
 use super::plan::MAX_FILE_BYTES;
 use super::walk::SourceFile;
@@ -54,28 +56,35 @@ pub(crate) fn load(
             warnings.add(Warn::TooBig, &file.rel);
             continue;
         }
-        let text = if holds_notes(kind, &ext) {
-            let Some(text) = fs::read(&file.abs).ok().and_then(as_text) else {
-                // In an older encoding, or not text at all: kept as the file it is.
-                if matches!(ext.as_str(), "html" | "htm" | "txt" | "csv") {
-                    out.push(Loaded { file, text: None });
-                    continue;
-                }
-                let what = if ext == "canvas" {
-                    Warn::BadBoard
-                } else {
-                    Warn::NotText
-                };
-                warnings.add(what, &file.rel);
-                continue;
-            };
-            Some(text)
+        let read = if holds_notes(kind, &ext) {
+            fs::read(&file.abs).map(|bytes| readable(bytes, &file.rel, &ext, warnings))
         } else {
-            None
+            fs::File::open(&file.abs).map(|_| None)
         };
-        out.push(Loaded { file, text });
+        match read {
+            Ok(text) => out.push(Loaded { file, text }),
+            // One file nobody may read does not hold up the rest.
+            Err(_) => warnings.add(Warn::Unreadable, &file.rel),
+        }
     }
     Ok(out)
+}
+
+/// The file's text. One in an older encoding, one that is not text at all
+/// and a canvas that is broken have none, and are kept as the files they are.
+fn readable(bytes: Vec<u8>, rel: &str, ext: &str, warnings: &mut Warnings) -> Option<String> {
+    let text = as_text(bytes);
+    if ext == "canvas" {
+        let board = text.filter(|t| serde_json::from_str::<Map<String, Value>>(t).is_ok());
+        if board.is_none() {
+            warnings.add(Warn::BadBoard, rel);
+        }
+        return board;
+    }
+    if text.is_none() {
+        warnings.add(Warn::NotText, rel);
+    }
+    text
 }
 
 /// UTF-8, or UTF-16 that starts with its byte-order mark.

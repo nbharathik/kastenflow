@@ -5,6 +5,7 @@
 // Every answer comes from one index per notes array, built once and cached
 // (tree-index.ts), so a sidebar of thousands of rows asks in constant time.
 
+import { withoutPageEnding } from "../../lib/vault/note-name";
 import type { NoteMeta } from "../../lib/vault/types";
 import { treeOf } from "./tree-index";
 import { EMPTY } from "./tree-parts";
@@ -21,7 +22,7 @@ export const openable = (notes: readonly NoteMeta[]) => treeOf(notes).openable;
 export const templates = (notes: readonly NoteMeta[]) => treeOf(notes).templates;
 
 /** A template's name for the core: its file name without `.md`. */
-export const templateName = (note: NoteMeta) => note.path.slice("templates/".length, -".md".length);
+export const templateName = (note: NoteMeta) => withoutPageEnding(note.path.slice("templates/".length));
 
 export const projects = (notes: readonly NoteMeta[]) => treeOf(notes).projects;
 

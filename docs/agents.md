@@ -36,7 +36,9 @@ and it is made; reject it and nothing changes.
 - **Per project:** below the cards, a list of your projects. Each is *Same as
   everything* or a mode of its own, so you can be strict with your thesis and
   relaxed with a scratch project. A change that touches two projects (a move) is
-  held to the stricter one.
+  held to the stricter one. A project in the trash keeps its mode for when it
+  comes back; a new project of the same name does not take over one that gave
+  agents more room.
 - **From the keyboard:** Ctrl+K, then *Agents: Review everything*, *Agents:
   Balanced* or *Agents: Autonomous*.
 

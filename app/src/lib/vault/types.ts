@@ -4,6 +4,7 @@
 
 import type { AgentModeOps } from "./agent-mode-types";
 import type { BatchOps } from "./batch-types";
+import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
@@ -15,6 +16,7 @@ import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { HealthOps } from "./health-types";
+import type { RescueOps } from "./rescue-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
 import type {
@@ -67,6 +69,8 @@ export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, 
 export type { AgentMode, AgentModeOps, AgentPolicy, AgentPolicyView, Checkpoint } from "./agent-mode-types";
 export { AGENT_MODES } from "./agent-mode-types";
 
+// Renaming a property, an option or a tag everywhere: see tag-change-types.ts.
+export type { PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagRename } from "./tag-change-types";
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
@@ -138,8 +142,10 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    RescueOps,
     AgentModeOps,
     BatchOps,
+    TagChangeOps,
     JournalOps,
     RevisionOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */
