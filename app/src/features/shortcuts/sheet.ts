@@ -92,7 +92,7 @@ export function spotOf(place: Place): Spot | null {
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published", "skills"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -107,9 +107,11 @@ interface SheetParts {
   letters: boolean;
   /** The Slides editor's keys, written for this system, once they are loaded. */
   deck: SheetSection[];
+  /** What is in front, when it is not what the tab shows: a board inside a page. */
+  here?: Spot | null;
 }
 
-export function sheetGroups(place: Place, { keymap, overrides, letters, deck }: SheetParts): SheetGroup[] {
+export function sheetGroups(place: Place, { keymap, overrides, letters, deck, here }: SheetParts): SheetGroup[] {
   const mac = isMac();
   const commands = KEY_SECTIONS.map(({ title, ids }): SheetSection => ({
     title: title === "Anywhere" ? "The app" : title,
@@ -131,7 +133,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck }: 
   };
   // The Inbox's own keys come first there.
   if (place.view === "inbox") sections.list.reverse();
-  const front = spotOf(place);
+  const front = here ?? spotOf(place);
   const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))

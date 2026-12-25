@@ -1,0 +1,45 @@
+/* The find bar over the PDF's pages: the look of the one over a page of notes. */
+
+.kasten-pdf-find {
+  position: absolute;
+  top: 8px;
+  right: 18px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: min(420px, calc(100% - 36px));
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-pop);
+  animation: kasten-enter var(--motion-fast) var(--ease-standard);
+}
+
+.kasten-pdf-find-field {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  outline: none;
+
+  &:focus {
+    border-color: var(--color-accent);
+  }
+}
+
+.kasten-pdf-find-count {
+  min-width: 72px;
+  padding: 0 4px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}

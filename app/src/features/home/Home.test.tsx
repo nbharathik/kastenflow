@@ -75,9 +75,9 @@ describe("Home", () => {
     fireEvent.click(within(menu).getByRole("checkbox", { name: /This week/ }));
     // The card's code loads when it is first asked for (the whiteboard and deck thumbnails come with it).
     expect(await screen.findByRole("region", { name: "This week" }, { timeout: 20_000 })).toBeTruthy();
-    expect(usePrefs.getState().homeSections).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "week", "journal"]);
+    expect(usePrefs.getState().homeSections).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "week", "journal", "earlier"]);
     fireEvent.click(within(menu).getByRole("checkbox", { name: /Favourites/ }));
-    expect(usePrefs.getState().homeSections).toEqual(["figures", "recent", "dates", "schedule", "todo", "week", "journal"]);
+    expect(usePrefs.getState().homeSections).toEqual(["figures", "recent", "dates", "schedule", "todo", "week", "journal", "earlier"]);
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeSections).toContain("week");
     expect(reset.disabled).toBe(false);
     fireEvent.click(reset);

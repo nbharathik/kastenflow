@@ -12,8 +12,8 @@ describe("Home's sections", () => {
     }
   });
 
-  it("show the simple layout until the person changes it: the figures, recent work, the next dates, today, the to-dos and the journal", () => {
-    expect(homeSections(null)).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "journal"]);
+  it("show the simple layout until the person changes it: the figures, recent work, the next dates, today, the to-dos, the journal and a page from earlier", () => {
+    expect(homeSections(null)).toEqual(["figures", "favourites", "recent", "dates", "schedule", "todo", "journal", "earlier"]);
     expect(homeSections(null)).toEqual([...HOME_DEFAULT]);
     // Everything else is there to turn on, and off by default.
     for (const id of ["projects", "pages", "inbox", "week", "boards", "decks"] as const) {

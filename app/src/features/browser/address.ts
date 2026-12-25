@@ -40,3 +40,13 @@ export function siteOf(url: string | undefined): string {
     return url;
   }
 }
+
+/** Whether an address is plainly a PDF's: its file ends in `.pdf`, or it is one of arXiv's. */
+export function looksLikePdf(url: string): boolean {
+  try {
+    const { hostname, pathname } = new URL(url);
+    return /\.pdf$/i.test(pathname) || (/(?:^|\.)arxiv\.org$/i.test(hostname) && pathname.startsWith("/pdf/"));
+  } catch {
+    return false;
+  }
+}

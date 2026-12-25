@@ -4,7 +4,7 @@
 
 import { chosen, type SectionDef } from "../dashboard/sections";
 
-export type HomeSection = "figures" | "favourites" | "projects" | "recent" | "dates" | "pages" | "schedule" | "todo" | "inbox" | "week" | "journal" | "boards" | "decks" | "agents";
+export type HomeSection = "figures" | "favourites" | "projects" | "recent" | "dates" | "pages" | "schedule" | "todo" | "inbox" | "week" | "journal" | "boards" | "decks" | "agents" | "earlier";
 
 /** `main` sections stack in the wide column, `side` ones in the slim column beside it. */
 export const HOME_SECTIONS: readonly SectionDef<HomeSection>[] = [
@@ -22,10 +22,11 @@ export const HOME_SECTIONS: readonly SectionDef<HomeSection>[] = [
   { id: "boards", label: "Whiteboards", icon: "board", hint: "Your latest whiteboards", zone: "side" },
   { id: "decks", label: "Decks", icon: "present", hint: "Your latest slide decks", zone: "side" },
   { id: "agents", label: "Agents today", icon: "agent", hint: "What agents and routines changed today, with Undo", zone: "side" },
+  { id: "earlier", label: "From earlier", icon: "history", hint: "One page or highlight a day, first those of this day in past years", zone: "side" },
 ];
 
-/** The simple layout: the day in a line, recent work and the next dates, and a slim column of today, to-dos and the journal. */
-export const HOME_DEFAULT: readonly HomeSection[] = ["figures", "favourites", "recent", "dates", "schedule", "todo", "journal"];
+/** The simple layout: the day in a line, recent work and the next dates, and a slim column of today, to-dos, the journal and a page from earlier. */
+export const HOME_DEFAULT: readonly HomeSection[] = ["figures", "favourites", "recent", "dates", "schedule", "todo", "journal", "earlier"];
 
 /** The sections Home shows for the saved preference. */
 export const homeSections = (saved: readonly string[] | null): HomeSection[] => chosen(saved, HOME_SECTIONS, HOME_DEFAULT);

@@ -1,6 +1,6 @@
-/* The daily and weekly review: a calm column of cards. Colours, sizes and
-   radii come from the theme's tokens; the cards themselves are the
-   dashboard's. */
+/* Reviews: one calm column of lists, a few questions and the buttons that
+   save it. The lists are the shared ones (ui/rows.css); colours, sizes and
+   radii come from the theme's tokens. */
 
 .kasten-review {
   padding-bottom: 96px;
@@ -13,6 +13,156 @@
 }
 .kasten-review-last {
   color: var(--color-ink);
+}
+
+.kasten-review-part {
+  margin-top: var(--space-8);
+}
+.kasten-review-part > h2 {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-17);
+  font-weight: 600;
+}
+.kasten-review-part.is-quiet > h2 {
+  color: var(--color-muted);
+  font-size: var(--text-14);
+}
+
+/* The rows' words start where the column does; the wash goes a little further. */
+.kasten-review-list {
+  margin: 0 calc(-1 * var(--space-2));
+}
+.kasten-review-list :is(.ui-row, .ui-group-head) {
+  padding: 0 var(--space-2);
+  border-bottom: 0;
+}
+.kasten-review-list .ui-row {
+  border-radius: var(--radius-md);
+}
+.kasten-review-list .ui-row.is-two {
+  --row-h: 48px;
+}
+.kasten-review-list .ui-group-head {
+  background: var(--color-canvas);
+  color: var(--color-muted);
+}
+.kasten-review-list .ui-group {
+  margin-bottom: var(--space-2);
+}
+.kasten-review-list .ui-row-title {
+  font-weight: 400;
+}
+.kasten-review-list .ui-group-head .ui-row-title {
+  font-weight: 600;
+}
+.kasten-review-list .ui-row.is-left-out :is(.ui-row-title, .ui-row-detail) {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.kasten-review-list .kasten-review-more .ui-row-title {
+  /* Under the titles: past the box and the icon. */
+  padding-left: calc(16px + 18px + 2 * var(--space-2));
+  color: var(--color-muted);
+}
+
+.kasten-review-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The box is there but steps back: everything is kept until told otherwise. */
+.kasten-review-keep {
+  position: relative;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1.5px solid var(--color-faint);
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+/* Easier to hit than it looks. */
+.kasten-review-keep::before {
+  content: "";
+  position: absolute;
+  inset: -8px -6px;
+}
+.kasten-review-keep:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.kasten-review-keep[aria-checked="false"] > svg {
+  visibility: hidden;
+}
+
+.kasten-review-page {
+  color: inherit;
+}
+.kasten-review-page:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.kasten-review-note {
+  padding: var(--space-2) 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+.kasten-review-trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  color: var(--color-danger);
+  font-size: var(--text-13);
+}
+
+.kasten-review-question + .kasten-review-question {
+  margin-top: var(--space-4);
+}
+.kasten-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kasten-review-question label {
+  font-size: var(--text-14);
+  font-weight: 500;
+}
+/* As high as its words, laid out by the browser: the same words, unseen in the
+   same place, are what gives the height. */
+.kasten-review-box {
+  display: grid;
+  margin-top: var(--space-1);
+  font-size: var(--text-14);
+  line-height: 1.5;
+}
+.kasten-review-box > textarea,
+.kasten-review-box::after {
+  min-width: 0;
+  grid-area: 1 / 1;
+  padding: 7px 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+.kasten-review-box > textarea {
+  overflow: hidden;
+  resize: none;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+.kasten-review-box > textarea:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+.kasten-review-box::after {
+  visibility: hidden;
+  content: attr(data-text);
 }
 
 .kasten-review-remind {
@@ -32,16 +182,6 @@
   font-size: var(--text-13);
 }
 
-.kasten-review-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 20px;
-}
-.kasten-review-cards .kasten-dash-card {
-  height: auto;
-}
-
 .kasten-review-quiet {
   display: flex;
   flex-direction: column;
@@ -54,28 +194,7 @@
   text-align: center;
 }
 
-.kasten-review-more {
-  padding: 4px 6px 0;
-  color: var(--color-muted);
-  font-size: var(--text-12);
-}
-
-.kasten-review-project {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.kasten-review-project > .kasten-dash-row {
-  min-width: 0;
-  flex: 1;
-}
-
-.kasten-dash-row-detail.is-late {
-  color: var(--color-danger);
-}
-
 .kasten-review-link {
-  margin-top: 12px;
   color: var(--color-accent);
   font-size: var(--text-13);
   font-weight: 500;
@@ -91,11 +210,24 @@
   gap: 8px;
   margin-top: 24px;
 }
-.kasten-review-foot-note {
-  min-width: 12rem;
-  flex: 1;
+.kasten-review-again {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-muted);
-  font-size: var(--text-12);
+  font-size: var(--text-13);
+}
+.kasten-review-again > select {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-well);
+  color: var(--color-ink);
+}
+
+/* One change of the history: wide enough to read its lines. */
+.kasten-review-change {
+  width: min(100%, 760px);
 }
 
 /* Home's banner for the weekly review. */

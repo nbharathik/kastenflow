@@ -10,13 +10,16 @@ import "./annotations.css";
 import type { ToolbarFeatureConfig } from "@milkdown/crepe/feature/toolbar";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
-import { TextSelection } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { HIGHLIGHT_COLORS, COLOR_NAMES } from "../sources/colors";
-import { keepColor, lastColor } from "../sources/reader/SelectionBar";
+import { keepColor, lastColor } from "../sources/last-color";
+import type { Box } from "../../ui/stay-inside";
 import type { Words } from "./anchor";
 import { openCommentPop } from "./comment-pop";
+import { keyNow } from "./highlight-keys";
 import { highlighterAt, type Highlighter } from "./highlight-registry";
+import { letGo } from "./mark-events";
 
 type Group = ReturnType<Parameters<NonNullable<ToolbarFeatureConfig["buildToolbar"]>>[0]["addGroup"]>;
 
@@ -25,11 +28,17 @@ const COMMENT_ICON =
 
 const swatch = (color: string) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" style="fill:var(--swatch-${color});stroke:none"/></svg>`;
 
-/** Collapses the selection to its end: the words are kept, and the bar goes. */
-function dismiss(ctx: Ctx): void {
-  const view = ctx.get(editorViewCtx);
-  const { doc, selection, tr } = view.state;
-  view.dispatch(tr.setSelection(TextSelection.create(doc, selection.to)));
+/** Where the selected words are: from the top of their first line to the foot of their last. */
+function wordsBox(view: EditorView): Box | null {
+  if (view.isDestroyed || !view.dom.isConnected) return null;
+  const { from, to } = view.state.selection;
+  try {
+    const [a, b] = [view.coordsAtPos(from), view.coordsAtPos(to, -1)];
+    const left = Math.min(a.left, b.left);
+    return { left, top: a.top, width: Math.max(a.left, b.right) - left, height: b.bottom - a.top };
+  } catch {
+    return view.dom.getBoundingClientRect();
+  }
 }
 
 function run(ctx: Ctx, pick: (page: Highlighter, words: Words) => void): void {
@@ -42,18 +51,21 @@ function run(ctx: Ctx, pick: (page: Highlighter, words: Words) => void): void {
 /** Adds the five colours and Comment to a toolbar group. */
 export function addHighlightItems(group: Group): Group {
   HIGHLIGHT_COLORS.forEach((color, i) => {
-    group.addItem(`kasten-hl-${color}`, {
+    const key = `kasten-hl-${color}`;
+    group.addItem(key, {
       icon: swatch(color),
       label: `Highlight ${COLOR_NAMES[color].toLowerCase()}`,
-      shortcut: String(i + 1),
       active: () => false,
       onRun: (ctx: Ctx) =>
         run(ctx, (page, words) => {
           keepColor(color);
           void page.add(words, color);
-          dismiss(ctx);
+          letGo(ctx.get(editorViewCtx));
         }),
     });
+    // Read each time the bar is drawn, so that its tooltip shows the key that works now.
+    const item = group.group?.items.find((one) => one.key === key);
+    if (item) Object.defineProperty(item, "shortcut", { enumerable: true, get: () => keyNow(String(i + 1)) });
   });
   return group.addItem("kasten-hl-comment", {
     icon: COMMENT_ICON,
@@ -62,10 +74,17 @@ export function addHighlightItems(group: Group): Group {
     onRun: (ctx: Ctx) =>
       run(ctx, (page, words) => {
         const view = ctx.get(editorViewCtx);
-        const button = view.dom.parentElement?.querySelector<HTMLElement>('[data-toolbar-item="kasten-hl-comment"]');
-        openCommentPop((button ?? view.dom).getBoundingClientRect(), (comment) => {
-          void page.add(words, lastColor(), comment);
-          dismiss(ctx);
+        openCommentPop({
+          // Words that could not be saved wait for the next comment on the same page.
+          key: `page:${page.path}`,
+          anchor: () => wordsBox(view),
+          bounds: page.dom.querySelector<HTMLElement>(".kasten-page-main"),
+          back: () => !view.isDestroyed && view.focus(),
+          onSave: (comment) => {
+            const added = page.add(words, lastColor(), comment);
+            letGo(view);
+            return added;
+          },
         });
       }),
   });

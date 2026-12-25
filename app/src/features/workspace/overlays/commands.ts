@@ -22,12 +22,14 @@ import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
 import { pickPdfs } from "../../sources/import";
+import { openMathsDialog } from "../../maths/commands";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
+import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
 import { notSavedWords, whereWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
@@ -42,6 +44,7 @@ import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
+import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
@@ -105,12 +108,16 @@ export const COMMANDS: Command[] = [
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
   { id: "add-paper", label: "Add a paper…", words: "reference bibtex doi arxiv citation cite paste bibliography new", run: () => openAddPaper() },
   { id: "insert-citation", label: "Insert citation…", words: "insert cite reference bibliography pandoc [@ paper source", run: () => void insertCitation() },
+  { id: "maths-commands", label: "Your maths commands…", words: "latex macros newcommand formulas katex equation shortcuts define", run: () => openMathsDialog() },
   { id: "compare-papers", label: "Compare papers…", words: "comparison table synthesis literature review sources outline evidence", run: () => openCompare() },
   { id: "graph", label: "Open graph", words: "go to links network map connections backlinks orphans ghosts missing pages", run: () => workspace().go({ view: "graph" }) },
   { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => onOpenPlace((place) => workspace().openRight({ view: "graph", path: place.path })) },
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
+  { id: "skills", label: "Go to Skills", words: "skill style memory assistant ai agent instructions how i write preferences", run: () => workspace().go({ view: "skills" }) },
+  { id: "new-skill", label: "New skill…", words: "style memory assistant ai agent instructions teach create", run: () => newSkill() },
+  { id: "ready-skills", label: "Add a ready skill…", words: "style assistant ai agent instructions gallery meeting proofread slides", run: () => newSkill("ready") },
   { id: "setup-skills", label: "Set up Skills", words: "skill style memory assistant ai agent instructions how i write preferences notion project", run: () => void setUpSkills() },
   { id: "triage", label: "Triage captures", words: "inbox captures clip sort process file keys later defer reading journal", run: () => workspace().go({ view: "inbox", path: "triage" }) },
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
@@ -162,6 +169,7 @@ export const COMMANDS: Command[] = [
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
   { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },
+  { id: "own-window", label: "Open in its own window", words: "second screen separate detach pop out monitor", needs: "place", run: () => onOpenPlace((place) => (hasOwnWindow(place.path) ? void openInOwnWindow(place.path) : workspace().toast("Only a page, a whiteboard or a deck can have a window of its own"))) },
   { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage((path) => usePrefs.getState().togglePinnedPage(path)) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },

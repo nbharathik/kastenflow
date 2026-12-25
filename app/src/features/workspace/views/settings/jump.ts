@@ -22,16 +22,18 @@ interface SettingsJump {
   open: boolean;
   /** Where it should go next. */
   target: JumpTarget | null;
+  /** What was typed in the search before the settings themselves had loaded. */
+  typed: string;
 }
 
-export const useSettingsJump = create<SettingsJump>(() => ({ open: false, target: null }));
+export const useSettingsJump = create<SettingsJump>(() => ({ open: false, target: null, typed: "" }));
 
 /** Opens Settings where `where` says: at the group used last when it says nothing, or a name nobody knows. The pages, tabs
  * and the way back stay as they are. */
 export const openSettingsAt = (where: JumpTarget = {}): void => useSettingsJump.setState({ open: true, target: where });
 
 /** Closes the window, as it is. What asks about a half-filled form first is `leave` (drafts.ts). */
-export const closeSettings = (): void => useSettingsJump.setState({ open: false, target: null });
+export const closeSettings = (): void => useSettingsJump.setState({ open: false, target: null, typed: "" });
 
 /** From a row in Settings to a view: the window closes, and the view opens where the page is. */
 export function goFromSettings(place: Place): void {
