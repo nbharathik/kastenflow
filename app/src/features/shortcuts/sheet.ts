@@ -94,6 +94,9 @@ const CALENDAR_KEYS: KeyLine[] = [
   ["Alt+Shift+← →", "Move the end of its dates"],
 ];
 
+/** A row of keys that are letters, figures or signs on their own: "K", "R, O", "1 to 9, 0", "+ and −". */
+const A_LETTER = /^[A-Z0-9+.\\\]](?![\w+])/;
+
 const NAMES: Record<Spot, string> = {
   anywhere: "Anywhere",
   text: "In a text",
@@ -154,7 +157,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, fo
       ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }, { title: "In the Inbox", rows: lines(INBOX) }] : []),
       ...(letters && place.view === "projects" ? [{ title: "Projects", rows: lines(PROJECT_KEYS) }] : []),
     ],
-    board: BOARD_KEYS.map(table),
+    board: BOARD_KEYS.map((keys) => table(letters ? keys : { ...keys, rows: keys.rows.filter(([key]) => !A_LETTER.test(key)) })),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
     calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],

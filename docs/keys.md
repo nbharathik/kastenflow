@@ -206,7 +206,9 @@ This list is made from the app's own.
 | `Enter` | Write in a card, sticky, shape or section |
 | `Space` | Open a card's page beside the board, and close it |
 | `Alt+← ↑ → ↓` | Move what is chosen; Shift for more. With nothing chosen, Alt+← goes back |
-| `Ctrl+Alt+← ↑ → ↓` | Make it narrower, shorter, wider, taller |
+| `Ctrl+Alt+← ↑ → ↓` | Make it narrower, shorter, wider, taller; with nothing chosen they are the app's keys |
+| `Alt+F10` | Go to the bar over what is chosen; Esc comes back |
+| `. or Shift+F10` | Everything that can be done with what is chosen |
 | `K` | Connect: the arrows choose the other end, Enter connects |
 | `J` | Go along its connections; Enter writes on one, Delete takes it away |
 | `Esc` | Let go, one step at a time; once more, and Tab goes on to the tools |
@@ -234,7 +236,7 @@ This list is made from the app's own.
 | `H` | Hand: drag to pan |
 | `D` | Pen; pick a width and colour beside the bar |
 | `X` | Erase drawings: drag across them |
-| `R, O` | Rectangle, ellipse: click or drag out; more beside the bar |
+| `R, O` | Rectangle, ellipse: click or drag out, or Enter for the middle of the view |
 | `L` | Connector: drag from one thing to another, or click both |
 | `Esc` | Back to selecting |
 

@@ -3,6 +3,7 @@
 // Making new things is in making.ts.
 
 import { say } from "../../../../lib/say";
+import { colorName } from "../colors";
 import type { BoardChange, BoardEnd, BoardNode, BoardSide, LineStyle } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
 import { nameOf } from "../model/describe";
@@ -16,6 +17,9 @@ import { select, selectedEdges, selectedNodes } from "./store";
 
 /** An expanded card is at least this big, to write in. */
 export const EXPANDED = { width: 440, height: 380 } as const;
+
+/** Tells a screen reader what a key or a button did, where only the board shows it. */
+const said = (words: string) => say(words, { about: "board-did" });
 
 export const selectedIds = (board: BoardController) => selectedNodes(board.store.getState()).map((n) => n.id);
 
@@ -90,7 +94,9 @@ async function keepWords(board: BoardController, id: string, typed: string): Pro
 
 /** Colours nodes and edges; null goes back to the default. */
 export function setColor(board: BoardController, ids: string[], color: string | null): void {
-  if (ids.length) void board.commit([{ kind: "color", ids, color }]);
+  if (ids.length === 0) return;
+  said(color === null ? "No colour" : (color.startsWith("#") && colorName(color) === color ? "Own colour" : colorName(color)));
+  void board.commit([{ kind: "color", ids, color }]);
 }
 
 /** How cards show. Expanding makes a small card big enough to write in. */
@@ -117,13 +123,16 @@ export function stackNodes(board: BoardController, ids: string[], to: "front" | 
   if (ids.length === 0) return;
   const moved = new Set(ids);
   board.store.setState({ menu: null, nodes: board.store.getState().nodes.map((n) => (moved.has(n.id) && n.zIndex === Z.lifted ? { ...n, zIndex: Z.node } : n)) });
+  said(to === "front" ? "In front" : "Behind the others");
   void board.commit([{ kind: "stack", ids, to }]);
 }
 
 /** Folds a section to its label, or opens it again. */
 export function toggleFold(board: BoardController, id: string): void {
   const node = board.node(id);
-  if (node?.kind === "group") void board.commit([{ kind: "collapse", id, collapsed: !node.collapsed }]);
+  if (node?.kind !== "group") return;
+  said(node.collapsed ? "Section unfolded" : "Section folded");
+  void board.commit([{ kind: "collapse", id, collapsed: !node.collapsed }]);
 }
 
 /**
@@ -138,14 +147,15 @@ export function toggleLock(board: BoardController, ids: string[]): void {
 }
 
 /** A section around the nodes, whose label is then written. */
-export async function wrapInSection(board: BoardController, ids: string[]): Promise<void> {
+export async function wrapInSection(board: BoardController, ids: string[]): Promise<string | null> {
   board.store.setState({ menu: null });
-  if (ids.length === 0) return;
+  if (ids.length === 0) return null;
   const applied = await board.commit([{ kind: "wrap", ids, label: "Section" }]);
   const id = applied?.made[0];
-  if (!id) return;
+  if (!id) return null;
   select(board.store, [id]);
   board.store.setState({ editing: id });
+  return id;
 }
 
 /** Connects two nodes, from and to the sides dragged between. */
