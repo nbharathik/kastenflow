@@ -50,9 +50,19 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
   const order = pane.tabs.map((t) => t.id).join(" ");
   useFlip(row, order, isSettling());
 
-  // The tab shown is kept in view as it changes, however many there are.
+  // The tab shown is kept in view as it changes, however many there are, and as the row gets narrower.
   useEffect(() => {
-    list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const row = list.current;
+    const show = () => row?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    show();
+    if (!row || typeof ResizeObserver !== "function") return;
+    let width = row.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (row.clientWidth < width) show();
+      width = row.clientWidth;
+    });
+    watch.observe(row);
+    return () => watch.disconnect();
   }, [pane.active, pane.tabs.length, clipped]);
 
   // The keyboard stays in the row when the tab it was on is closed or moved with a key.

@@ -258,6 +258,13 @@
   }
 }
 
+/* What stands at the end of the tabs, in the pane's row while the tabs are left out. */
+.kasten-tabs-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
 /* Focus mode: the page alone. While it keeps its place its panel's room is kept too. */
 .kasten-pane.is-bare .kasten-side-panel {
   display: none;
@@ -265,6 +272,13 @@
 .kasten-pane.is-bare[data-held] .kasten-side-panel {
   display: flex;
   visibility: hidden;
+}
+
+.kasten-pane.is-bare[data-held] :is(.kasten-page:not(.is-full-width) > .kasten-page-main, [data-scroll-root]:has(> .kasten-journal)) {
+  padding-inline: var(--held-left) var(--held-right);
+}
+.kasten-pane.is-bare[data-held] .kasten-page:not(.is-full-width) .kasten-page-cover {
+  margin-inline: calc(-1 * var(--held-left)) calc(-1 * var(--held-right));
 }
 
 /* The way out of focus mode, at the top of the window for a moment. */

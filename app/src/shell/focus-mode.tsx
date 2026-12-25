@@ -41,16 +41,16 @@ export function useHeldPlace(pane: RefObject<HTMLElement | null>, bare: boolean)
     last.current.before = null;
     if (!el) return;
     const free = () => {
-      el.style.paddingLeft = "";
-      el.style.paddingRight = "";
+      el.style.removeProperty("--held-left");
+      el.style.removeProperty("--held-right");
       delete el.dataset.held;
     };
     if (before) {
       if (bare && hasColumn(el)) {
         const now = el.getBoundingClientRect();
-        el.style.paddingLeft = `${Math.max(0, before.left - now.left)}px`;
-        el.style.paddingRight = `${Math.max(0, now.right - before.right)}px`;
-        // The panel's room is kept as well (tabs.css).
+        // What scrolls the text keeps them free, so that a cover still goes from edge to edge (tabs.css, with the panel's room).
+        el.style.setProperty("--held-left", `${Math.max(0, before.left - now.left)}px`);
+        el.style.setProperty("--held-right", `${Math.max(0, now.right - before.right)}px`);
         el.dataset.held = "";
       }
       const scroller = scrollerOf(el);
