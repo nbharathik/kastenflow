@@ -107,7 +107,7 @@ export function withSaves(client: VaultClient): VaultClient {
   let moving: Promise<Map<string, string>> | null = null;
 
   const move = async (value: Call, args: unknown[]): Promise<unknown> => {
-    const work = track(value(...args));
+    const work = value(...args);
     const landed = work.then(
       (answer) => movesOf(args[0] as string, answer),
       () => new Map<string, string>(),
@@ -127,19 +127,21 @@ export function withSaves(client: VaultClient): VaultClient {
   const save = async (value: Call, args: unknown[]): Promise<unknown> => {
     const moves = await moving!;
     const path = args[0] as string;
-    return track(value(moves.get(nowAt(path)) ?? path, ...args.slice(1)));
+    return value(moves.get(nowAt(path)) ?? path, ...args.slice(1));
   };
 
   const out: Record<string, unknown> = { ...client };
   for (const [name, value] of Object.entries(client) as [string, Call][]) {
     if (!WAITED.has(name)) continue;
     const first = FIRST.get(name);
-    out[name] = async (...args: unknown[]) => {
+    const call = async (...args: unknown[]) => {
       if (first) await first(args[0] as string);
-      const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
+      const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
       if (first && isNote(answer)) takeIn(answer);
       return answer;
     };
+    // Under way from the moment it is asked for, not only once the vault has it: what is saved first takes a while too.
+    out[name] = (...args: unknown[]) => track(call(...args));
   }
   return out as unknown as VaultClient;
 }

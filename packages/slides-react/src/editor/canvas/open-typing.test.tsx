@@ -285,7 +285,7 @@ describe("a crash while a box is open", () => {
     const { DeckEngine } = await import("@kasten-slides/wasm");
     const again = new EditorSession(DeckEngine.open(opened), new MemoryHost(), { saveDelay: 60_000 });
     const offer = await detect(again, journal);
-    expect(offer && recover(again, offer)).toBe(true);
+    expect(offer && recover(again, offer, journal)).toBe(true);
     again.goTo(session.state.slideId);
     expect(wordsIn(again, box)).toBe("One two");
     expect(wordsIn(again, grid)).toBe("||||in a cell||||");

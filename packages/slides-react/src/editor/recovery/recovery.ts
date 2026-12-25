@@ -167,7 +167,7 @@ export function followToTheEnd(session: EditorSession, journal: RecoveryJournal)
 }
 
 /** Brings the journal's edits back as the deck, as one step of undo that is saved like any change. Answers whether it worked. */
-export function recover(session: EditorSession, offer: Offer): boolean {
+export function recover(session: EditorSession, offer: Offer, journal: RecoveryJournal): boolean {
   let deck: Deck;
   try {
     deck = readDeck(offer.entry.text);
@@ -176,7 +176,10 @@ export function recover(session: EditorSession, offer: Offer): boolean {
   }
   const done = session.run(() => session.core.apply("replace_deck", { deck }));
   if (!done) return false;
-  void session.flush();
+  // What was left for later is let go once it is in the file.
+  void session.flush().then(() => {
+    if (offer.key !== keyOf(session) && !session.unsaved) void journal.clear(offer.key).catch(() => undefined);
+  });
   return true;
 }
 
