@@ -40,7 +40,8 @@ export function samplePlan(project: string, pages: readonly PlanPage[], all: rea
     changes.push({ ...what, id, why });
     return id;
   };
-  const free = pages.filter(({ meta }) => !meta.locked && (meta.kind === "page" || meta.kind === "card"));
+  // By name, so that of two copies the first one, "Budget" and not "Budget 2", is kept.
+  const free = pages.filter(({ meta }) => !meta.locked && (meta.kind === "page" || meta.kind === "card")).sort((a, b) => a.meta.title.localeCompare(b.meta.title));
   const gone = new Set<string>();
   const placed = new Set<string>();
   const stays = () => free.filter(({ meta }) => !gone.has(meta.path));
