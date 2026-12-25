@@ -60,6 +60,14 @@ export function NoteFinder({ onPick, placeholder = "Find a card…", autoFocus =
     return [...byTitle, ...byText];
   }, [notes, hits, q]);
 
+  // The arrows can go past what is in view. The pointer cannot, so it moves nothing.
+  const list = useRef<HTMLUListElement>(null);
+  const step = (by: number) => {
+    const to = Math.max(0, Math.min(index + by, found.length - 1));
+    setIndex(to);
+    list.current?.children[to]?.scrollIntoView?.({ block: "nearest" });
+  };
+
   const pick = (item: Found | undefined) => {
     if (!item) return;
     onPick(item.path);
@@ -80,10 +88,10 @@ export function NoteFinder({ onPick, placeholder = "Find a card…", autoFocus =
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setIndex((i) => Math.min(i + 1, found.length - 1));
+            step(1);
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            setIndex((i) => Math.max(i - 1, 0));
+            step(-1);
           } else if (e.key === "Enter") {
             e.preventDefault();
             pick(found[index]);
@@ -98,7 +106,7 @@ export function NoteFinder({ onPick, placeholder = "Find a card…", autoFocus =
         className="h-9 w-full rounded-lg border border-line bg-canvas px-3 text-13 shadow-sm outline-none placeholder:text-muted focus:border-accent"
       />
       {found.length > 0 && (
-        <ul id={`${id}-list`} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-line bg-canvas p-1 shadow-lg">
+        <ul ref={list} id={`${id}-list`} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-lg border border-line bg-canvas p-1 shadow-lg">
           {found.map((item, i) => (
             <li key={item.path} id={`${id}-${i}`} role="option" aria-selected={i === index}>
               <button
