@@ -124,6 +124,7 @@ mod edit_page_verify;
 mod empty_trash;
 mod engine;
 mod file_cache;
+mod find_notes;
 mod first_input;
 mod fixture_copy;
 mod formula;

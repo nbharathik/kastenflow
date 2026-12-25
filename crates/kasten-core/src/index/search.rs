@@ -22,7 +22,7 @@ use crate::error::Result;
 use crate::search::Hit;
 
 /// The words as an FTS5 query: each a quoted prefix match, all required.
-fn match_expression(words: &[String]) -> Option<String> {
+pub(super) fn match_expression(words: &[String]) -> Option<String> {
     let parts: Vec<String> = words
         .iter()
         .map(|w| {
@@ -39,7 +39,7 @@ fn match_expression(words: &[String]) -> Option<String> {
 
 /// The upper bound of a prefix range: `abc` → `abd`, so `title_key >= q
 /// AND title_key < upper` finds every title starting with `q` by index.
-fn prefix_upper(prefix: &str) -> Option<String> {
+pub(super) fn prefix_upper(prefix: &str) -> Option<String> {
     let mut chars: Vec<char> = prefix.chars().collect();
     while let Some(last) = chars.pop() {
         if let Some(next) = char::from_u32(last as u32 + 1) {

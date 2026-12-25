@@ -23,7 +23,7 @@ pub struct Related {
 }
 
 /// Words too common to tell notes apart, even where few notes use them.
-const STOP: &[&str] = &[
+pub(super) const STOP: &[&str] = &[
     "the", "and", "for", "are", "but", "not", "you", "all", "any", "can", "had", "her", "was",
     "one", "our", "out", "get", "has", "him", "his", "how", "new", "now", "see", "two", "way",
     "who", "did", "its", "let", "put", "say", "she", "too", "use", "that", "with", "have", "this",
@@ -47,7 +47,7 @@ const USUAL_WORDS: f64 = 300.0;
 const MIN_SHARED: usize = 2;
 
 /// A word as the index keeps it: accents off the common Latin letters.
-fn fold(word: &str) -> String {
+pub(super) fn fold(word: &str) -> String {
     word.chars()
         .map(|c| match c {
             'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => 'a',
