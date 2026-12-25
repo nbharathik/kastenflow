@@ -11,13 +11,15 @@
 //! - `manifest` is the manifest, and the checks a bundle is read with;
 //! - `import` plans an import: a free project folder, ids made new where the
 //!   vault has them, files renamed where the vault has a different one, keys
-//!   of the bibliography renamed where it has another work; `apply` writes it.
+//!   of the bibliography renamed where it has another work; `apply` writes it, with
+//!   a page that says what was settled and what is missing (`report`).
 
 mod apply;
 mod export;
 mod import;
 mod manifest;
 mod places;
+mod report;
 pub(crate) mod rewrite;
 mod works;
 

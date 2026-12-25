@@ -289,7 +289,7 @@ describe("a pasted web address", () => {
 
   it("is clipped to the inbox, and its card is what is captured", async () => {
     const clipped = await vault.create({ kind: "card", title: "Slip-box basics", date: "2026-09-25" });
-    const clip = vi.spyOn(vault, "clipUrl").mockResolvedValue(clipped);
+    const clip = vi.spyOn(vault, "clipPage").mockResolvedValue({ kind: "saved", note: clipped });
     const capture = vi.spyOn(vault, "capture");
     render(<CaptureBox host={host} />);
     type(address);
@@ -297,23 +297,36 @@ describe("a pasted web address", () => {
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(clip).toHaveBeenCalledWith(address);
     expect(capture).not.toHaveBeenCalled();
-    expect(done.mock.calls[0]![0]).toEqual({ path: clipped.meta.path, title: "Slip-box basics", place: "Inbox" });
+    expect(done.mock.calls[0]![0]).toEqual({ path: clipped.meta.path, title: "Slip-box basics", place: "Inbox", made: true });
+  });
+
+  it("is not saved a second time when a card holds it already", async () => {
+    const clip = vi.spyOn(vault, "clipPage").mockResolvedValue({ kind: "existing", existing: [{ path: "library/reading.md", title: "Reading list", captured: "2026-09-01" }] });
+    const before = (await vault.list()).length;
+    render(<CaptureBox host={host} />);
+    type(address);
+    await press("Enter");
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(clip.mock.calls).toEqual([[address]]);
+    expect(done.mock.calls[0]![0]).toEqual({ path: "library/reading.md", title: "Reading list", place: "Inbox", already: { url: address, day: "2026-09-01" } });
+    expect(await vault.list()).toHaveLength(before);
   });
 
   it("is kept as a plain capture in the inbox when the page will not come", async () => {
-    vi.spyOn(vault, "clipUrl").mockRejectedValue(new Error("404 Not Found"));
+    vi.spyOn(vault, "clipPage").mockRejectedValue(new Error("404 Not Found"));
     render(<CaptureBox host={host} />);
     type("www.example.com/gone");
     await press("Enter");
     await waitFor(() => expect(done).toHaveBeenCalled());
-    const { path, place } = done.mock.calls[0]!.at(0) as { path: string; place: string };
+    const { path, place, why } = done.mock.calls[0]!.at(0) as { path: string; place: string; why?: string };
     expect(place).toBe("Inbox");
+    expect(why).toBe("404 Not Found");
     expect((await vault.read(path)).text).toContain("www.example.com/gone");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("is left as written inside a thought, which is no address", async () => {
-    const clip = vi.spyOn(vault, "clipUrl");
+    const clip = vi.spyOn(vault, "clipPage");
     render(<CaptureBox host={host} />);
     type(`Read ${address} later`);
     await press("Enter");
@@ -322,7 +335,7 @@ describe("a pasted web address", () => {
   });
 
   it("goes to a page as a link with the site's name, when the title can't be read", async () => {
-    const clip = vi.spyOn(vault, "clipUrl");
+    const clip = vi.spyOn(vault, "clipPage");
     render(<CaptureBox host={host} />);
     await ready();
     await openPicker();
@@ -345,7 +358,7 @@ describe("a pasted web address", () => {
   });
 
   it("stays a plain capture in a project, which a clip cannot go to", async () => {
-    const clip = vi.spyOn(vault, "clipUrl");
+    const clip = vi.spyOn(vault, "clipPage");
     render(<CaptureBox host={host} />);
     await ready();
     await openPicker();

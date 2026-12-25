@@ -26,7 +26,10 @@ function open(current: number, pages: readonly string[][] = LINES) {
   const type = (words: string) => fireEvent.change(field, { target: { value: words } });
   return { onGo, onClose, shown, field, type };
 }
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe("finding in a PDF", () => {
   it("begins at the page in view and goes from match to match, round to the start", async () => {
@@ -55,6 +58,24 @@ describe("finding in a PDF", () => {
     cleanup();
     open(1, [[], []]).type("note");
     await screen.findByText("This PDF has no text to search");
+  });
+
+  it("matches case and whole words by button and key, and keeps the choice", async () => {
+    const { type, field } = open(1);
+    type("note");
+    await screen.findByText("1 of 4 · page 1");
+    fireEvent.keyDown(field, { key: "c", code: "KeyC", altKey: true });
+    expect(screen.getByRole("button", { name: "Match case" }).getAttribute("aria-pressed")).toBe("true");
+    type("Note");
+    await screen.findByText("No results");
+    fireEvent.click(screen.getByRole("button", { name: "Match case" }));
+    await screen.findByText("1 of 4 · page 1");
+    fireEvent.click(screen.getByRole("button", { name: "Whole word" }));
+    type("not");
+    await screen.findByText("No results");
+    cleanup();
+    open(1);
+    expect(screen.getByRole("button", { name: "Whole word" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("closes with Escape and takes the marks away", async () => {

@@ -21,9 +21,10 @@ import { useSpotRequests, type Spot } from "../highlight-request";
 import { pdfMenuItems } from "../highlights/PdfMenu";
 import { hits, viewBox } from "../pdf/geometry";
 import { placeOf } from "../pdf/links";
+import { readWords } from "../pdf/words";
 import { firstParts, partsOf, rootOf, useSources, useSourceTitle } from "../store";
 import { AskAboutPages } from "./AskAboutPages";
-import { HighlightList, readingOrder } from "./HighlightList";
+import { HighlightList } from "./HighlightList";
 import { HighlightPop } from "./HighlightPop";
 import { MarksOffer } from "./MarksOffer";
 import { PasswordForm } from "./PasswordForm";
@@ -34,6 +35,7 @@ import { SelectionBar } from "./SelectionBar";
 import { ClipTool } from "./clip/ClipTool";
 import { PdfFind, type FindShown } from "./find/PdfFind";
 import { PAPERS, usePaper } from "./paper";
+import { readingOrder, useBegins } from "./reading-order";
 import { keepPlace, lastPlace } from "./reading-place";
 import { rereadHighlights } from "./reread";
 import { useDocument } from "./use-document";
@@ -48,6 +50,8 @@ import "./reader.css";
 
 const NONE: Highlight[] = [];
 const FLASH_MS = 1800;
+/** Pixels from which a press that moved was meant to select. */
+const DRAGGED = 24;
 /** A pane that gets narrower than this puts the list beside the pages away, and brings it back when it is wide again. */
 const NARROW = 720;
 
@@ -58,7 +62,7 @@ interface Opened {
 
 export default function PdfReader({ path }: { path: string }) {
   const client = useWorkspace((s) => s.client);
-  const { doc, first, outline, problem, asking } = useDocument(client, path);
+  const { doc, first, outline, edition, problem, asking, fresh, take } = useDocument(client, path);
   const frame = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -89,11 +93,19 @@ export default function PdfReader({ path }: { path: string }) {
   const findAgain = useRef<(() => void) | null>(null);
   const latest = useRef(highlights);
   latest.current = highlights;
+  // The file changed on disk: the new one is shown once nothing half-made stands on the old one (a comment being typed, a box drawn).
+  const busy = words.passage !== null || clipping;
+  useEffect(() => {
+    if (!fresh || busy) return;
+    take();
+    useWorkspace.getState().toast("This PDF changed on disk. You are reading it as it is now.");
+  }, [fresh, busy, take]);
   const byPage = useMemo(() => {
     const by = new Map<number, Highlight[]>();
     for (const h of highlights) by.set(h.page, [...(by.get(h.page) ?? []), h]);
     return by;
   }, [highlights]);
+  const begins = useBegins(doc, byPage);
   const reading = useRef(1);
   reading.current = shown.current;
   // The page being read is drawn first, and those after it before those above it.
@@ -155,19 +167,35 @@ export default function PdfReader({ path }: { path: string }) {
     },
     [go],
   );
+  const again = useRef<Spot | null>(null);
+  const showing = useRef(() => {});
   const show = useCallback(() => {
     const spot = pending.current;
     if (!spot || !doc || !layout || (spot.highlight && !loaded)) return;
+    // One made elsewhere just now may not be in the list yet: it is read once more before it is given up.
+    if (spot.highlight && again.current !== spot && !latest.current.some((x) => x.id === spot.highlight)) {
+      again.current = spot;
+      return void useSources.getState().load(path).then(() => showing.current());
+    }
     pending.current = null;
     const h = spot.highlight ? latest.current.find((x) => x.id === spot.highlight) : undefined;
-    if (!h) return go({ page: spot.page ?? 1 });
+    if (!h) {
+      go({ page: spot.page ?? 1 });
+      const { toast } = useWorkspace.getState();
+      if (spot.highlight && !unread) toast("That highlight is not in this PDF any more");
+      else if ((spot.page ?? 1) > doc.numPages) toast(`This PDF has only ${doc.numPages} ${doc.numPages === 1 ? "page" : "pages"}`);
+      return;
+    }
     goToMark(h);
     const root = rootOf(h);
     setMarked(root);
     setFlash(root);
     clearTimeout(flashing.current);
     flashing.current = setTimeout(() => setFlash(null), FLASH_MS);
-  }, [doc, layout, loaded, go, goToMark]);
+  }, [doc, layout, loaded, unread, path, go, goToMark]);
+  useEffect(() => {
+    showing.current = show;
+  }, [show]);
 
   const placeRead = useRef<ReturnType<typeof place> | null>(null);
   const saving = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -246,9 +274,22 @@ export default function PdfReader({ path }: { path: string }) {
     setOpened({ id: rootOf(h), anchor: { left: page.left + box.left, top: page.top + box.top, width: box.width, height: box.height } });
   };
 
+  const pressed = useRef<{ x: number; y: number; page: number } | null>(null);
+  /** A drag over a page that is only a picture selects nothing, and says why. */
+  const sayNoText = (page: number) => {
+    if (!doc) return;
+    void readWords(doc, page).then(
+      ({ text }) => !text && useWorkspace.getState().toast("This page has no text to select, as in a scan. “Clip a figure” in the bar keeps a part of it."),
+      // A page that cannot be read shows that itself.
+      () => {},
+    );
+  };
   /** After a pointer goes up: the selection as a draft highlight, or the highlight clicked. */
   const afterPointer = (x: number, y: number, target: Element | null) => {
     if (words.read()) return setOpened(null);
+    const from = pressed.current;
+    pressed.current = null;
+    if (from && Math.hypot(x - from.x, y - from.y) > DRAGGED) sayNoText(from.page);
     if (target?.closest(".kasten-pdf-link")) return;
     const hit = markAt(x, y, target);
     if (hit) openMark(hit.h, hit.rect);
@@ -262,6 +303,8 @@ export default function PdfReader({ path }: { path: string }) {
   /** A selection may end outside the pages. */
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || clipping) return;
+    const page = (event.target as Element).closest<HTMLElement>(".kasten-pdf-page");
+    pressed.current = page ? { x: event.clientX, y: event.clientY, page: Number(page.dataset.page) } : null;
     const up = (end: globalThis.PointerEvent) => {
       if (!(end.target instanceof Node && scroller.current?.contains(end.target))) window.setTimeout(() => after.current(end.clientX, end.clientY, null), 0);
     };
@@ -296,6 +339,7 @@ export default function PdfReader({ path }: { path: string }) {
     setOpened(null);
     setClipping((on) => !on);
   };
+  const toPages = useCallback(() => scroller.current?.focus({ preventScroll: true }), []);
   const openFind = () => {
     if (!doc) return;
     if (finding) findAgain.current?.();
@@ -304,7 +348,8 @@ export default function PdfReader({ path }: { path: string }) {
   const closeFind = () => {
     setFinding(false);
     setFound(null);
-    if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
+    // Once the bar is gone, and with it the field that had the focus.
+    setTimeout(() => document.activeElement === document.body && toPages(), 0);
   };
 
   useReaderKeys(frame, scroller, {
@@ -312,7 +357,7 @@ export default function PdfReader({ path }: { path: string }) {
     zoom: (step) => setZoom(step === 0 ? "width" : zoomStep(scale, step)),
     turn: (by) => go({ page: shown.current + by }),
     mark(by) {
-      const order = readingOrder(firstParts(highlights));
+      const order = readingOrder(firstParts(highlights), begins);
       if (order.length === 0) return say("Nothing is highlighted in this PDF");
       const now = order.findIndex((h) => h.id === marked);
       const near = by > 0 ? order.findIndex((h) => h.page >= shown.current) : order.findLastIndex((h) => h.page <= shown.current);
@@ -363,7 +408,7 @@ export default function PdfReader({ path }: { path: string }) {
 
   const total = doc?.numPages ?? 0;
   const middle = useMemo(
-    () => (total > 0 ? <ReaderBar page={shown.current} pages={total} scale={scale} zoom={zoom} onZoom={setZoom} onGo={jump} /> : undefined),
+    () => (total > 0 ? <ReaderBar page={shown.current} pages={total} scale={scale} zoom={zoom} onZoom={setZoom} onGo={jump} onDone={toPages} /> : undefined),
     [total, shown.current, scale, zoom, setZoom, jump],
   );
   const aside = useMemo(
@@ -387,14 +432,14 @@ export default function PdfReader({ path }: { path: string }) {
   return (
     <ViewFrame title={title} width="full" className="kasten-reader-frame" count={count || undefined} middle={middle} aside={aside} actions={actions} more={more}>
       <div ref={frame} className="kasten-reader" data-paper={paper}>
-        {unread && (
+        {unread && !problem && (
           <p className="kasten-reader-problem" role="status">
             The highlights of this PDF cannot be read, and nothing was changed in their file: {unread}
           </p>
         )}
         {doc && <MarksOffer doc={doc} source={path} ready={loaded && !unread} />}
         <div className="kasten-reader-body">
-          {contents && doc && first && layout && <ReaderContents doc={doc} first={first} layout={layout} current={shown.current} outline={outline} highlights={highlights} onGo={jump} />}
+          {contents && doc && first && layout && <ReaderContents key={edition} doc={doc} first={first} layout={layout} current={shown.current} outline={outline} highlights={highlights} onGo={jump} />}
           <div className="kasten-reader-middle">
             {finding && doc && (
               <PdfFind doc={doc} current={shown.current} onMatches={setFound} onGo={(page, rect) => go({ page, y: rect[3] }, (scroller.current?.clientHeight ?? 0) * 0.3)} onClose={closeFind} focusRef={findAgain} />
@@ -427,17 +472,17 @@ export default function PdfReader({ path }: { path: string }) {
                 <div ref={sheet} className="kasten-reader-sheet" style={{ width: layout.width, height: layout.height }} onCopy={words.onCopy}>
                   {drawn.map((n) => (
                     <PdfPage
-                      key={n}
+                      key={`${edition}-${n}`}
                       doc={doc}
                       number={n}
-                      scale={scale}
+                      scale={layout.scales[n - 1]!}
                       size={layout.sizes[n - 1]!}
                       top={layout.tops[n - 1]!}
                       highlights={byPage.get(n) ?? NONE}
                       flashing={flash}
                       current={current}
-                      found={found?.boxes(n) ?? null}
-                      at={found?.at?.page === n ? found.at.index : null}
+                      found={(found?.doc === doc && found.boxes(n)) || null}
+                      at={found?.doc === doc && found.at?.page === n ? found.at.index : null}
                       far={far}
                       onPage={onPage}
                       onDest={onDest}
@@ -449,7 +494,7 @@ export default function PdfReader({ path }: { path: string }) {
             </div>
             {words.byKeys && (
               <p className="kasten-reader-hint">
-                Arrows move, with Shift they select more, 1 to 5 highlight, Esc stops
+                Arrows move, with Shift they select more, 1 to 5 highlight, C comments, Esc stops
               </p>
             )}
             {jumps.offer !== null && !words.byKeys && (
@@ -467,6 +512,7 @@ export default function PdfReader({ path }: { path: string }) {
             <HighlightList
               source={path}
               highlights={highlights}
+              begins={begins}
               current={current}
               onPick={(h) => {
                 leave();
