@@ -45,6 +45,8 @@ import { listOrder } from "./blocks/list-order";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { openLinkKeys } from "./blocks/open-link";
+import { pictureFields } from "./blocks/picture-fields";
+import { typedAddress } from "./blocks/typed-address";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
@@ -231,6 +233,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .addFeature(crepeImageBlock, {
       onUpload: (file) => filesOf(crepe.editor.ctx)?.save(file) ?? noUploads(),
       proxyDomURL: (src) => filesOf(crepe.editor.ctx)?.url(src) ?? src,
+      blockCaptionPlaceholderText: "Write a caption…",
       blockUploadPlaceholderText: "or paste an image link…",
       inlineUploadPlaceholderText: "or paste an image link…",
     });
@@ -270,6 +273,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(citePlugin)
     .use([aiPlugin, trackedPlugin])
     .use([imageBlock, webPictures, animationBlock].flat())
+    .use(pictureFields)
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)
@@ -281,7 +285,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
-    .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
+    .use([linkEndsAtItsEnd, linkInputRule, addresses, typedAddress].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, listOrder, repeatTodo].flat())
     .use(codeView)
     .use([dividerView, sectionsPlugin, smartDecorations].flat())

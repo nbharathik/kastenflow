@@ -7,7 +7,7 @@
 
 use kasten_core::history::Actor;
 use kasten_core::latex::{LatexDoc, MAX_PDF_BYTES, SourceFile, SourceSaved};
-use kasten_core::{Instant, Kasten};
+use kasten_core::{Instant, Kasten, KeptReferences};
 use tauri::{AppHandle, State};
 
 use super::build::{built_places, stem_of};
@@ -104,6 +104,20 @@ pub fn latex_set_engine(
         k.set_latex_config(&PERSON, &folder, &config, Instant::now())?;
         Ok(())
     })
+}
+
+/// Keeps the entries of the References cited in the document `folder` in its
+/// own bibliography, each once.
+#[tauri::command(async)]
+pub fn latex_keep_references(
+    app: AppHandle,
+    vault: State<'_, OpenVault>,
+    folder: String,
+    keys: Vec<String>,
+) -> Result<KeptReferences, String> {
+    plugins::require(&app, "latex")?;
+    let folder = folder.trim_end_matches('/').to_owned();
+    vault.run(|k| k.keep_references(&PERSON, &folder, &keys, Instant::now()))
 }
 
 /// Keeps the last built PDF of the document in the vault, beside its root

@@ -4,8 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use slides_core::Element;
 use slides_core::ids::{ELEMENT, IdGen};
+use slides_core::{DATE_FIELD, Element, shows_field};
 
 /// Boxes within this many units in every coordinate are in the same place.
 const NEAR: f64 = 8.0;
@@ -52,6 +52,25 @@ fn near(a: &Element, b: &Element) -> bool {
 
 fn strict(a: &Element, b: &Element) -> bool {
     a.kind() == b.kind() && words(a) == words(b) && near(a, b)
+}
+
+/// Whether a box of the file is `own`, which the deck draws on the slide by itself. Today's date is another day in the file, so
+/// only the words beside it are compared.
+pub fn is_drawn(own: &Element, box_of_file: &Element) -> bool {
+    if !shows_field(own, DATE_FIELD) {
+        return strict(own, box_of_file);
+    }
+    let beside: String = own
+        .text()
+        .into_iter()
+        .flat_map(|t| &t.paragraphs)
+        .flat_map(|p| &p.runs)
+        .filter(|r| r.field.is_none())
+        .map(|r| r.t.as_str())
+        .collect();
+    own.kind() == box_of_file.kind()
+        && near(own, box_of_file)
+        && words(box_of_file).starts_with(&beside)
 }
 
 fn loose(a: &Element, b: &Element) -> bool {

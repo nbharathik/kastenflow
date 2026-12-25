@@ -21,6 +21,7 @@ use super::collect::{pdf_path, pdf_stamp};
 use super::ended::EndedLog;
 use super::engines::{
     Engine, Found, Next, NoEngine, Origin, Resolved, choose, find_program, payload_program,
+    search_path,
 };
 use super::paths::{clean_rel, plain_folders_below, really_inside};
 use super::service::{BuildError, EVENT, Event, Host, Outcome, Service};
@@ -120,7 +121,7 @@ fn detect(app: &AppHandle) -> Found {
         .ok()
         .zip(pins::current("latex"))
         .and_then(|(local, (version, _))| payload_program(&payload_root(&local, "latex"), version));
-    let latexmk = std::env::var_os("PATH").and_then(|path| find_program("latexmk", &path));
+    let latexmk = search_path().and_then(|path| find_program("latexmk", &path));
     Found { payload, latexmk }
 }
 

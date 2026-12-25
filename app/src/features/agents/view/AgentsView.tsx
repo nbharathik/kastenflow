@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { Wait } from "../../../ui/Wait";
 import { useListKeys } from "../../../ui/useListKeys";
+import { WaitingLater } from "../../automations/WaitingLater";
 import { noteName } from "../../home/agents-today";
 import { showSession } from "../../review/session-request";
 import { usePendingCount } from "../../review/store";
@@ -102,6 +103,7 @@ export default function AgentsView() {
             </p>
             <VaultMode />
           </div>
+          <WaitingLater />
           {now.together.map((each) => (
             <p key={each.path} className="kasten-agents-together">
               {togetherWords(each)}{" "}

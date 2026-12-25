@@ -204,6 +204,20 @@ impl Engine {
         Ok(applied)
     }
 
+    /// The deck becomes `deck`, which its file says now: somebody else changed the file. All of it is taken as it
+    /// stands, with an assistant's marks and what this version does not know, and it is one step of undo, so
+    /// the steps before it are still there.
+    pub fn take_in(&mut self, deck: Deck) -> Result<Changes> {
+        check_structure(&deck)?;
+        let before = Snapshot::of(&self.deck, &Scope::everything());
+        self.deck = deck;
+        let changes = before.changes(&self.deck);
+        if !changes.is_empty() {
+            self.record("take_in", before);
+        }
+        Ok(changes)
+    }
+
     fn record(&mut self, label: &str, state: Snapshot) {
         self.redo.clear();
         self.undo.push(Entry {
