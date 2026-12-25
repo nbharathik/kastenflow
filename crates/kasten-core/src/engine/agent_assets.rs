@@ -13,6 +13,7 @@ use super::deck_agent::{one_line, op_name};
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, DeckImport, ImportedDeck, Session};
 use crate::assets::{AssetSource, NewAsset};
+use crate::config_keys::AgentMode;
 use crate::deck;
 use crate::error::{Error, Result};
 use crate::history::Actor;
@@ -27,6 +28,17 @@ fn size(bytes: u64) -> String {
         1024..1_048_576 => format!("{:.1} KB", bytes as f64 / 1024.0),
         _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
     }
+}
+
+/// Why nothing was imported, and what helps: a limit on the last minutes
+/// passes, the person's choice to look at everything does not.
+fn not_imported(reason: &str, mode: AgentMode) -> String {
+    let next = if mode == AgentMode::Review {
+        "An import cannot wait in Review, so do not try it again: ask the person to import the file in the app, or to choose another mode for agents in Settings"
+    } else {
+        "Try again in a few minutes"
+    };
+    format!("{reason}. Nothing was imported. {next}")
 }
 
 /// How many pictures, and how many bytes of them, one of the counts holds
@@ -173,9 +185,8 @@ impl Kasten {
         let how = match self.decide(session, &op, now)? {
             Decision::Refuse(err) => return Err(err),
             Decision::Propose(reason) => {
-                return Err(Error::Invalid(format!(
-                    "{reason}, so nothing was imported. Try again in a few minutes"
-                )));
+                let mode = self.mode_among(&self.touched_projects(&op)?, now);
+                return Err(Error::Invalid(not_imported(&reason, mode)));
             }
             Decision::Commit(how) => how,
         };
