@@ -32,8 +32,8 @@ history. Type, and let the shortcuts do the formatting.
   **+** (sub-page) and **•••** (rename, move to a project, favourite, trash).
 - The right panel (**Ctrl+.**) shows a page's properties, outline, links,
   similar notes and history.
-- **Card Library** lists every note, with filters and bulk tag, move and
-  board. **Tag Database** turns a tag into a table, kanban or calendar.
+- **All notes** lists every note, with filters and bulk tag, move and
+  board. **Tags** turns a tag into a table, kanban or calendar.
 - On an empty page, type `/` and pick **Template…**: trips, meetings,
   papers, recipes, budgets and more. Your own go in `templates/`.
 

@@ -30,8 +30,8 @@
 | **Pages**: blocks, links, tags and properties | **Projects**: a home for pages, tasks and boards |
 | :---: | :---: |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/page-dark.webp"><img alt="A page with tags and properties" src="site/img/page.webp" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/project-dark.webp"><img alt="A project home" src="docs/screenshots/project.webp" width="100%"></picture> |
-| **Whiteboards**: cards, stickies, arrows and a pen | **Library**: every card, filtered and sorted |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/whiteboard-dark.webp"><img alt="A whiteboard" src="docs/screenshots/whiteboard.webp" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/library-dark.webp"><img alt="The card library" src="site/img/library.webp" width="100%"></picture> |
+| **Whiteboards**: cards, stickies, arrows and a pen | **All notes**: every card, filtered and sorted |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/whiteboard-dark.webp"><img alt="A whiteboard" src="docs/screenshots/whiteboard.webp" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/library-dark.webp"><img alt="All notes" src="site/img/library.webp" width="100%"></picture> |
 
 ## Features
 

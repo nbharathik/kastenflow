@@ -31,7 +31,7 @@ folder's history.
 | **Projects** | One piece of work: its pages, cards, whiteboards and decks |
 | **Pages** | Everything else you write; a page can hold sub-pages |
 
-Whiteboards, the Card Library, the Tag Database and the rest are in **All views**,
+Whiteboards, All notes, Tags and the rest are in **All views**,
 the grid button at the foot of the sidebar.
 
 ## Write as you think

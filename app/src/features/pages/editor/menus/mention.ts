@@ -104,7 +104,7 @@ class MentionMenuView {
               : trigger === "database"
                 ? kind
                   ? "Type a name for a new database"
-                  : "No tag has a database yet: give one properties in the Tag Database"
+                  : "No tag has a database yet: give one properties in Tags"
                 : trigger === "mention"
                   ? "No dates or pages match"
                   : "No pages match",

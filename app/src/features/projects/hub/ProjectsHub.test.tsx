@@ -192,13 +192,13 @@ describe("the counts above the list", () => {
     await mountHub();
     const strip = within(screen.getByRole("group", { name: "Project figures" }));
     expect(screen.getByRole("button", { name: "Active 2" })).toBeTruthy();
-    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 stale"]);
+    expect(strip.getAllByRole("button").map((b) => b.textContent)).toEqual(["2 overdue", "1 review due", "1 untouched for 30 days"]);
   });
 
   it("narrow the list when pressed, and let go when pressed again", async () => {
     setup([photos, trip, garden]);
     await mountHub();
-    const stale = () => screen.getByRole("button", { name: /^\d+ stale/ });
+    const stale = () => screen.getByRole("button", { name: /^\d+ untouched/ });
     const overdue = () => screen.getByRole("button", { name: /^\d+ overdue/ });
     fireEvent.click(stale());
     expect(titles()).toEqual(["Garden"]);

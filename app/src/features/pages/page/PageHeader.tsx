@@ -32,7 +32,7 @@ export interface PageHeaderProps {
   /** Puts the caret in the title, for a page just created. */
   autoFocusTitle?: boolean;
   /** Offers to put the page somewhere else (a project, under a page), with
-   * where it is now, e.g. "Library": only on an empty page. */
+   * where it is now, e.g. "Pages": only on an empty page. */
   place?: { label: string; onMove: () => void };
   /** Offers to add a property, when the page shows none under its title. */
   onAddProperty?: () => void;

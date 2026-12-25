@@ -11,6 +11,7 @@ import { initialLayout } from "../features/workspace/tabs";
 import type { NoteMeta } from "../lib/vault/types";
 import { OpenMenuHost } from "./open-menu";
 import { usePaneBars } from "./pane-bar";
+import { pagePath } from "./path";
 import { TopBar } from "./TopBar";
 
 function note(path: string, title: string, extra: Partial<NoteMeta> = {}): NoteMeta {
@@ -69,6 +70,13 @@ afterEach(() => {
 });
 
 describe("the breadcrumb", () => {
+  it("says where the sidebar shows a page of no project: in Pages, or in its folder", () => {
+    const first = (n: NoteMeta) => pagePath([n], n, false)[0]!.label;
+    const loose = note("library/plan.md", "Plan");
+    expect(first({ ...loose, kind: "page", project: null, parent: null })).toBe("Pages");
+    expect(first({ ...loose, path: "Areas/Health/run.md", kind: "page", project: null, parent: null })).toBe("Areas/Health");
+  });
+
   it("leaves the middle of a long chain out, and lists it behind the dots", () => {
     // Each part is 120 wide, in a row of 460: the middle gives way.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);

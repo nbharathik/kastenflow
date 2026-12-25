@@ -139,6 +139,9 @@ describe("what the sidebar shows", () => {
     expect(groupedNav(items, "TA").map((g) => [g.label, ids(g.items)])).toEqual([["Organise", ["tags", "tasks"]]]);
     expect(groupedNav(items, "  ")).toEqual(groupedNav(items));
     expect(groupedNav(items, "zzz")).toEqual([]);
+    // A view that was called otherwise is found by that name still.
+    expect(bestNav(items, "card library")?.id).toBe("library");
+    expect(groupedNav(items, "tag database").map((g) => ids(g.items))).toEqual([["tags"]]);
   });
 
   it("opens the view that begins with what was typed, before one that only has it", () => {

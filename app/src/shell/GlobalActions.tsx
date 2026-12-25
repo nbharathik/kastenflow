@@ -31,8 +31,8 @@ export function GlobalActions() {
     <div ref={box} className="relative flex shrink-0 items-center gap-0.5 self-center pl-1 pr-2">
       <IconButton
         icon="glance"
-        label="Quick glance"
-        title={keyTitle("Quick glance: find pages and keep them beside this one", "stack")}
+        label="Side stack"
+        title={keyTitle("Side stack: find pages and keep them beside this one", "stack")}
         size="sm"
         data-quiet=""
         active={stackOpen}

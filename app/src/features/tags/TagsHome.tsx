@@ -1,4 +1,4 @@
-// The Tag Database page: every tag with its note count, colour and
+// The Tags page: every tag with its note count, colour and
 // properties. Opening one shows its database; "New tag" starts one.
 
 import "./tags.css";
@@ -41,7 +41,7 @@ export function TagsHome() {
       <header>
         <h1>
           <Icon name="tag" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Tag Database
+          Tags
         </h1>
         <p>Every tag with its notes. Open one to see it as a table, a board, a list, a gallery or a calendar, or show it inside a page with /database.</p>
       </header>
