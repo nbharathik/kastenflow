@@ -213,6 +213,26 @@ fn quotes_a_selection_into_a_page_and_keeps_the_rest_byte_for_byte() {
 }
 
 #[test]
+fn a_quote_is_taken_out_of_its_page_again_and_nothing_else_is() {
+    let (t, k) = open();
+    let before = text_of(&t, ROADMAP);
+    let page = Target::Page {
+        path: ROADMAP.to_owned(),
+        heading: None,
+    };
+    let (_, commit) = k
+        .capture_web_committing(&Actor::Human, &selection(SELECTION), &page, NOW)
+        .unwrap();
+    let commit = commit.unwrap();
+    assert_eq!(k.log(None, 1).unwrap()[0].id, commit);
+    assert_ne!(text_of(&t, ROADMAP), before);
+    assert_eq!(k.undo_commit(&commit, NOW).unwrap().conflict, None);
+    // The page has its body back; only the time it was changed may differ.
+    let body = |text: &str| text.split_once("---\n# Photo").unwrap().1.to_owned();
+    assert_eq!(body(&text_of(&t, ROADMAP)), body(&before));
+}
+
+#[test]
 fn quotes_under_a_heading_and_touches_no_other_line() {
     let t = dev_vault();
     let notes = "---\ntitle: Reading list\ntype: page\n---\n# Reading list\n\n## Reading\n\n- one\n\n## Later\n\n- two\n";
