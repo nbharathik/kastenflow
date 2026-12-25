@@ -413,6 +413,47 @@ fn list_projects_summarises_the_projects() {
 }
 
 #[test]
+fn an_agent_answers_a_comment_under_the_same_rules() {
+    let (_v, k, s) = open();
+    let p = page(&k, &s, "Draft", "## Claims\n\nThe rate doubles.");
+    let asked = call(
+        &k,
+        &s,
+        "add_comment",
+        json!({ "note": "Draft", "text": "Source?", "section": "Claims" }),
+    )
+    .unwrap();
+    let id = asked["result"]["id"].as_str().unwrap().to_owned();
+    let answer = json!({ "note": "Draft", "text": "Table 2", "reply_to": id });
+    let said = call(&k, &s, "add_comment", answer.clone()).unwrap();
+    assert_eq!(said["result"]["replyTo"], id.as_str(), "{said}");
+    assert_eq!(said["result"]["anchor"]["section"], "Claims");
+    let err = call(
+        &k,
+        &s,
+        "add_comment",
+        json!({ "note": "Draft", "text": "Hm", "reply_to": "c-nope" }),
+    )
+    .unwrap_err();
+    assert!(err.contains("list_comments"), "{err}");
+    // Settling the comment settles its answers.
+    let settle = json!({ "note": "Draft", "id": id });
+    call(&k, &s, "resolve_comment", settle).unwrap();
+    let open_only = json!({ "note": "Draft", "open_only": true });
+    assert_eq!(
+        call(&k, &s, "list_comments", open_only).unwrap()["total"],
+        0
+    );
+    set_mode(&k, AgentMode::Review);
+    let held = call(&k, &s, "add_comment", answer.clone()).unwrap();
+    assert_eq!(held["status"], "pending_review", "{held}");
+    set_mode(&k, AgentMode::Autonomous);
+    lock(&k, p["path"].as_str().unwrap());
+    let err = call(&k, &s, "add_comment", answer).unwrap_err();
+    assert!(err.contains("locked"), "{err}");
+}
+
+#[test]
 fn comments_are_added_listed_resolved_and_refused_on_a_locked_page() {
     let (_v, k, s) = open();
     let p = page(&k, &s, "Draft", "## Claims\n\nThe rate doubles.");

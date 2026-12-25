@@ -5,15 +5,16 @@ import { withDay } from "../../../lib/repeat";
 import { say as speak } from "../../../lib/say";
 import type { Status } from "../../../ui/StatusMark";
 import { addTodo } from "../../dashboard/todo-actions";
-import { setTaskDays, tickTasks } from "../../dashboard/todo-many";
+import { flipAll, putDays, setTaskDays, tickTasks, type Did } from "../../dashboard/todo-many";
 import { announce, trashAll } from "../../library/bulk";
 import { bulkDeps } from "../../pick/page-by-page";
-import { runAll, tellAll } from "../../pick/run-all";
+import { runAll, tellAll, undoAll } from "../../pick/run-all";
 import { setCell } from "../../tags/save-value";
 import { moveChanges, setPropertyChanges, tagChanges, type Planned } from "../../tags/views/table/bulk-changes";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { remember } from "../../workspace/undo";
+import { insist, undoMany } from "../../workspace/undo-many";
 import { TASK_TAG, type NewIn, type TaskItem, type TaskKeys } from "./model";
 
 const toast: ReturnType<typeof useWorkspace.getState>["toast"] = (...said) => useWorkspace.getState().toast(...said);
@@ -35,23 +36,55 @@ async function setAll(items: readonly TaskItem[], key: string, value: string | n
   if (notes.length > 1) await together(setPropertyChanges(notes, key, value), did(counted(notes.length)), did, `Took back the change to ${key}`);
 }
 
+/** The same for pages that are changed together with to-do lines, not told yet. Null when nothing was changed. */
+async function pagesToo(items: readonly TaskItem[], key: string, value: string | null, said: string): Promise<Did | null> {
+  const { changes } = setPropertyChanges(notesOf(items), key, value);
+  if (changes.length === 0) return null;
+  const did = (n: number) => `Set ${key} to ${said} on ${counted(n)}`;
+  const ran = await runAll(changes, { reason: did(changes.length) });
+  const count = ran.made.length;
+  // What was not made is said by itself; the rest still goes with the lines.
+  if (ran.why) toast(count > 0 ? `${count.toLocaleString()} of ${counted(changes.length)} changed: ${ran.why}` : ran.why, "failed");
+  const back = undoAll(ran, `Took back the change to ${key}`);
+  if (count > 0 && !back) toast(did(count));
+  return back ? { count, text: did(count), back } : null;
+}
+
+/** Task pages and to-do lines changed together: one notice, and one Undo for both. One after the other, as both may stand in one page. */
+async function inOneStep(parts: readonly (() => Promise<Did | null>)[], text: (count: number) => string): Promise<void> {
+  const did: Did[] = [];
+  for (const part of parts) {
+    const one = await part();
+    if (one) did.push(one);
+  }
+  if (did.length === 0) return;
+  const both = did.length > 1 ? text(did.reduce((sum, d) => sum + d.count, 0)) : did[0]!.text;
+  // The last change goes back first.
+  toast(both, { label: "Undo", run: undoMany([...did].reverse(), { name: (d) => d.text, back: (d) => insist(async (say) => d.back(say)), did: "were taken back", gone: "was changed since" }) });
+}
+
 /** Gives the rows a status. A to-do line is open or done and nothing between. */
 export async function setStatus(items: readonly TaskItem[], status: Status, keys: TaskKeys): Promise<void> {
   const word = keys.words[status];
   const pages = items.filter((i) => i.note && i.status !== status);
   const lines = linesOf(items);
-  const work: Promise<unknown>[] = [];
-  if (pages.length > 0 && word) work.push(setAll(pages, keys.status, word, word));
-  if (status === "done" || status === "todo") work.push(tickTasks(lines.filter((line) => line.done !== (status === "done"))));
-  else if (lines.length > 0) toast(`${lines.length === 1 ? "A to-do on a page is" : "To-dos on a page are"} open or done. Make a task page for more.`);
-  await Promise.all(work);
+  const ticks = status === "done" || status === "todo";
+  if (!ticks && lines.length > 0) toast(`${lines.length === 1 ? "A to-do on a page is" : "To-dos on a page are"} open or done. Make a task page for more.`);
+  const turned = ticks ? lines.filter((line) => line.done !== (status === "done")) : [];
+  if (pages.length > 0 && word && turned.length > 0) return inOneStep([() => pagesToo(pages, keys.status, word, word), () => flipAll(turned)], (n) => `Set ${counted(n)} to ${word}`);
+  if (pages.length > 0 && word) await setAll(pages, keys.status, word, word);
+  await tickTasks(turned);
 }
 
 /** Ticks the rows, or unticks them when all of them are done. */
 export const tick = (items: readonly TaskItem[], keys: TaskKeys): Promise<void> => setStatus(items, items.every((i) => i.status === "done") ? "todo" : "done", keys);
 
 export async function setDay(items: readonly TaskItem[], day: string | null, said: string, keys: TaskKeys): Promise<void> {
-  await Promise.all([setAll(items.filter((i) => i.note), keys.due, day, said), setTaskDays(linesOf(items), day, said)]);
+  const pages = items.filter((i) => i.note);
+  const lines = linesOf(items);
+  if (pages.length > 0 && lines.length > 0) return inOneStep([() => pagesToo(pages, keys.due, day, said), () => putDays(lines, day, said)], (n) => `Set ${counted(n)} to ${said}`);
+  await setAll(pages, keys.due, day, said);
+  await setTaskDays(lines, day, said);
 }
 
 /** Moves the task pages to another project. A to-do line stays on its page. */

@@ -287,16 +287,30 @@ describe("the graph canvas's keys", () => {
     expect(r.log.select).toHaveBeenLastCalledWith(2);
   });
 
-  it("pans with an arrow when nothing lies that way, or nothing is selected", () => {
+  it("pans with an arrow when nothing lies that way, or with Shift", () => {
     const r = rig({ selected: 0 });
     const before = r.at(0);
     key(r, "ArrowUp");
     expect(r.log.select).not.toHaveBeenCalled();
     expect(r.at(0).y).toBeGreaterThan(before.y);
-    const none = rig();
-    const start = none.at(0);
-    key(none, "ArrowLeft");
-    expect(none.at(0).x).toBeGreaterThan(start.x);
+    const moved = rig({ selected: 0 });
+    const start = moved.at(0);
+    key(moved, "ArrowRight", { shiftKey: true });
+    expect(moved.log.select).not.toHaveBeenCalled();
+    expect(moved.at(0).x).toBeLessThan(start.x);
+  });
+
+  it("begins at the node nearest the middle when nothing is selected", () => {
+    const r = rig();
+    key(r, "ArrowLeft");
+    expect(r.log.select).toHaveBeenCalledTimes(1);
+    expect(r.log.select.mock.calls[0]![0]).toBeGreaterThanOrEqual(0);
+  });
+
+  it("leaves the arrows with Alt, and with Ctrl, to the window", () => {
+    const r = rig({ selected: 0 });
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) expect(key(r, "ArrowRight", held).defaultPrevented).toBe(false);
+    expect(r.log.select).not.toHaveBeenCalled();
   });
 
   it("opens the selected node with Enter, the keys saying where, and clears with Escape", () => {

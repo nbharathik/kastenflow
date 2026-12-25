@@ -254,6 +254,9 @@ describe("filterRows", () => {
     expect(filtered({}, { query: parseQuery("tag:paper tag:idea") })).toEqual(["diff-metric.md"]);
     expect(filtered({}, { query: parseQuery("type:card") })).toEqual(["call-the-printer.md", "diff-metric.md"]);
     expect(filtered({}, { query: parseQuery("project:photo-organiser type:page") })).toEqual(["roadmap.md"]);
+    // A folder with capitals is found however it is typed.
+    const capital = buildRows([meta("projects/Photo-Archive/pages/a.md", { title: "A" })]);
+    expect(filterRows(capital, NO_FILTERS, { query: parseQuery("project:photo-archive"), hits: null, stats: STATS, now: NOW })).toHaveLength(1);
     expect(filtered({}, { query: parseQuery("project:inbox") })).toEqual(["call-the-printer.md"]);
     expect(filtered({}, { query: parseQuery("after:2026-09-22 before:2026-09-24") })).toEqual(["diff-metric.md", "2026-09-23.md"]);
   });

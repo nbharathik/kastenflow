@@ -17,6 +17,15 @@
   min-width: 192px;
 }
 
+/* A menu whose content is a list to choose from (features/library/Dropdown.tsx): placed and closed as the others are. */
+.kasten-popup.kasten-menu-list {
+  overflow: hidden auto;
+  width: 256px;
+  max-width: calc(100vw - 16px);
+  outline: none;
+  overscroll-behavior: contain;
+}
+
 /* What stands beside a part of a pane's path (SiblingsMenu.tsx): the field stays in sight while the list scrolls. */
 .kasten-popup.kasten-siblings {
   display: flex;

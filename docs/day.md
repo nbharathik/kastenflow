@@ -29,8 +29,10 @@ Home has one line to write, find or ask in, and below it the way back into your 
 - **Ask** the assistant with `Ctrl+Enter`: what you typed goes to it as a question.
 - **Go on with** shows what you last worked on, and a press opens it at the place you left it.
   **Not now** puts one away until you work on it again, and the pin keeps one in front.
+  **Open again** brings back the tabs of your last sitting.
 - **Today** has the day's events and to-dos. **Move to today** takes along what is left from
-  before. An empty day offers up to three to-dos to take up, and the evening shows tomorrow.
+  before. An empty day offers up to three to-dos to take up, and the evening shows tomorrow. **Add for
+  today** writes one there, and **Notes** beside the next meeting opens its page.
 - **Needs you** has a line for each thing that waits for your answer, such as changes by agents
   or the Inbox.
 - **Projects** shows up to five, each with its next step. You can tick it there.

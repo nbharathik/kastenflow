@@ -17,6 +17,7 @@ import { movePageToTrash } from "../features/projects/trash/request";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
 import { publishItem } from "../features/publish/request";
+import { editorKeys } from "../features/shortcuts/editor-keys";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
@@ -71,6 +72,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Published on the web…": "publish",
   Duplicate: "duplicate",
   "Move to…": "move",
+  "Merge into…": "merge-page",
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
@@ -142,6 +144,9 @@ export function foldSections(folded: boolean, note: NoteMeta): void {
   if (foldAllSections(folded, note.id || note.path) === 0) useWorkspace.getState().toast("This page has no sections yet: a line of --- starts one.");
 }
 
+/** Asks which page `note` goes into, and merges it (loaded when used). */
+export const mergePage = (note: NoteMeta): Promise<unknown> => import("../features/workspace/page/merge-pages").then((m) => m.mergePages([note.path]));
+
 /** Opens the page's mind map, making it only when it has none. */
 export async function mapPage(note: NoteMeta): Promise<void> {
   const { client, openPath, toast } = useWorkspace.getState();
@@ -161,6 +166,7 @@ export async function mapPage(note: NoteMeta): Promise<void> {
 /** The rows with the key of the command each one shares, so the person's own keys show at the right. */
 function withKeys(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
+    if (entry !== "divider" && "foot" in entry) return { foot: withKeys(entry.foot) as MenuItem[] };
     if (entry === "divider" || !("label" in entry)) return entry;
     // A list with a command of its own opens as a whole: its rows are that command's choices.
     if ("submenu" in entry && PALETTE_IDS[entry.label]) return entry;
@@ -227,6 +233,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
       ? [
           { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
           { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
+          // A smart page is its code: another page's text has no place in it, nor it in another page.
+          ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),
@@ -234,7 +242,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   const opens: MenuEntry[] = [
-    { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
+    { label: "New tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
     ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),

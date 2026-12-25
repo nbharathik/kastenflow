@@ -191,6 +191,27 @@
     margin-top: var(--space-2);
   }
 
+  /* The same for a part of a view: in line, with its button. */
+  .ui-error-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    line-height: 1.5;
+  }
+  .ui-error-line-icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--color-danger);
+  }
+  .ui-error-line-text {
+    min-width: 0;
+    flex: 1 1 160px;
+    overflow-wrap: anywhere;
+  }
+
   /* A view's frame (ViewFrame.tsx). Lists start at one left edge and stay there however wide the window is; what is read stands in the middle. */
   .ui-frame {
     width: 100%;

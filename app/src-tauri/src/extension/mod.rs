@@ -5,11 +5,12 @@
 //! or a picture) as cards or as quotes in a page, and PDFs to the sources. It can add and nothing
 //! else: it cannot read a note, change one or delete one, and each capture is
 //! one op that Undo takes back. The server is not the MCP server: it speaks
-//! five routes, and the vault is reached through `capture_web`,
+//! six routes, and the vault is reached through `capture_web`,
 //! `capture_picture` and the clipper's way of keeping a PDF alone.
 
 mod api;
 mod folder;
+mod hello;
 mod limit;
 mod pairing;
 mod pdfs;

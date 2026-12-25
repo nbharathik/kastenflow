@@ -7,6 +7,7 @@ import "./comments.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ErrorLine } from "../../../ui/States";
 import { anchorFor, sectionAtOffset, sectionNames, type Words } from "../../annotations/anchor";
 import type { CommentAnchor } from "../../../lib/vault/annotation-types";
 import { Wait } from "../../../ui/Wait";
@@ -46,7 +47,7 @@ export function CommentsStacks({ model, editor, words, path, pane = null }: Prop
     before.current = { page, parts };
   }, [page, parts]);
 
-  if (error) return <p className="kasten-comments-empty">The comments could not be read: {error}</p>;
+  if (error) return <ErrorLine message={`The comments could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />;
   if (!stacks || !text) return <Wait className="kasten-comments-empty" label="Reading the comments" />;
 
   const sections = text.sections.length;

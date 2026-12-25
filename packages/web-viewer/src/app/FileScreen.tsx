@@ -1,12 +1,14 @@
-// A file that is no note: a deck by the titles of its slides, a picture as
+// A file that is no note: a deck by what its slides say, a picture as
 // it is, everything else by its name, to be opened on the computer.
 
-import { useEffect, useState } from "react";
+import { languageOf } from "@kasten-slides/react/language-of";
+import { useEffect, useMemo, useState } from "react";
 
-import { slideTitles } from "../core/deck";
+import { slideWords } from "../core/deck";
 import { fileKind, fileTitle } from "../core/paths";
 import { sayTrouble } from "../github/errors";
 import { useApp, useSession } from "./context";
+import { DeckFrame } from "./DeckFrame";
 import { OWN_KINDS } from "./FileRow";
 import { FILE_WORDS } from "./page/Embed";
 import { FILE_ICONS } from "./page/PageView";
@@ -31,6 +33,8 @@ export function FileScreen({ id }: { id: string }) {
         <div className="picture-page">
           <VaultPicture path={id} alt={title} />
         </div>
+      ) : kind === "deck" && entry.size < LARGEST_DECK ? (
+        <Slides path={id} sha={entry.sha} title={title} />
       ) : (
         <>
           <div className="file-card">
@@ -40,7 +44,6 @@ export function FileScreen({ id }: { id: string }) {
             {!own && <SaveCopy path={id} />}
           </div>
           {holds && <Sources folder={holds} main={id} />}
-          {kind === "deck" && entry.size < LARGEST_DECK && <Outline path={id} sha={entry.sha} />}
         </>
       )}
     </Screen>
@@ -63,33 +66,54 @@ function Sources({ folder, main }: { folder: string; main: string }) {
 
 const sizeOf = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`);
 
-function Outline({ path, sha }: { path: string; sha: string }) {
+/** The slides to swipe through, and under them what they say with the notes, to read before a talk. */
+function Slides({ path, sha, title }: { path: string; sha: string; title: string }) {
   const { session } = useApp();
-  const [titles, setTitles] = useState<string[] | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [trouble, setTrouble] = useState("");
   useEffect(() => {
     let gone = false;
     session.file(path).then(
-      (bytes) => !gone && setTitles(slideTitles(new TextDecoder().decode(bytes))),
-      () => undefined,
+      (bytes) => !gone && setText(new TextDecoder().decode(bytes)),
+      (error: unknown) => !gone && setTrouble(sayTrouble(error)),
     );
     return () => {
       gone = true;
     };
   }, [session, path, sha]);
-  if (!titles || titles.length === 0) return null;
+  const slides = useMemo(() => (text === null ? null : slideWords(text)), [text]);
+  const language = useMemo(() => (slides && languageOf(slides.flatMap((s) => [s.title, ...s.words, s.notes]).join(" "))) ?? undefined, [slides]);
+  if (trouble) return <p className="deck-trouble">{trouble}</p>;
+  if (text === null) return null;
+  if (!slides) return <Empty icon="present" title="This deck cannot be read" />;
+  if (slides.length === 0) return <Empty icon="present" title="No slides yet" />;
   return (
-    <section className="group">
-      <h2 className="group-name">
-        Slides <span className="count">{titles.length}</span>
-      </h2>
-      <ol className="outline">
-        {titles.map((title, i) => (
-          <li key={i} className={title ? undefined : "soft"}>
-            {title || "No title"}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <>
+      <DeckFrame key={sha} path={path} text={text} title={title} />
+      <section className="group">
+        <h2 className="group-name">
+          Slides <span className="count">{slides.length}</span>
+        </h2>
+        <ol className="outline" lang={language}>
+          {slides.map((slide, i) => (
+            <li key={i}>
+              <h3 className={slide.title ? undefined : "soft"}>
+                {slide.title || "No title"}
+                {slide.hidden && <small> (hidden)</small>}
+              </h3>
+              {slide.words.map((line, at) => (
+                <p key={at}>{line}</p>
+              ))}
+              {slide.notes && (
+                <aside aria-label="Notes" className="slide-notes">
+                  {slide.notes}
+                </aside>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
   );
 }
 
