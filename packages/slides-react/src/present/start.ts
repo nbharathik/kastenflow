@@ -148,6 +148,11 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
     held?.close();
   };
   let closed = false;
+  // In the presenter's window (one that opens later has it too), or, where there is none, through the host, which keeps it until the show is over.
+  const tell = (note: string): void => {
+    presentation?.update({ note });
+    if (!link) host.notify?.(note);
+  };
   let drawn: Parameters<NonNullable<PresentOptions["onInk"]>>[0] | null = null;
 
   try {
@@ -180,6 +185,8 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       onPresenter: () => void openLink(),
       // The host's own pages: the ones a deck embeds are read through it, and a link to one opens its panel.
       pages: host,
+      animations: host.animations,
+      onTrouble: tell,
       ...(screen ? { fullscreen: screen.toggle } : {}),
       onClosed: (slide) => {
         closed = true;
@@ -201,9 +208,5 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
     closeLink();
     throw error;
   }
-  return (note) => {
-    // The show has it for a presenter's window that opens later, too.
-    presentation?.update({ note });
-    if (!link) host.notify?.(note);
-  };
+  return tell;
 }

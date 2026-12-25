@@ -1,12 +1,12 @@
 // "Save as a setup": one dialog, a name and a checklist. A setup is a way of
-// starting a new project: this project's starting pages, the schemas and views
-// of its tags and its default properties. Only the pages ticked are kept, and the
-// list says what else comes along before anything is written. Save is one change
+// starting a new project: this project's starting pages, its whiteboards, decks
+// and diagrams, the schemas and views of its tags and its default properties.
+// Only what is ticked is kept, and the list says what else comes along before anything is written. Save is one change
 // that Undo takes back.
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
-import type { SetupSource } from "../../../lib/vault/project-types";
+import type { SetupSource, SetupThing } from "../../../lib/vault/project-types";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
 import { titleOf } from "../../workspace/names";
@@ -17,8 +17,37 @@ import { saveAsSetup } from "./setup-actions";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const KIND_WORDS: Record<SetupThing["kind"], { one: string; many: string }> = {
+  board: { one: "whiteboard", many: "whiteboards" },
+  deck: { one: "deck", many: "decks" },
+  diagram: { one: "diagram", many: "diagrams" },
+};
+
+/** One line of the checklist. */
+interface Row {
+  path: string;
+  title: string;
+  included: boolean;
+  /** What it is; none for a page. */
+  kind?: SetupThing["kind"];
+}
+
+/** Everything the dialog offers, in the order it lists it: pages, whiteboards, decks, diagrams. */
+const rowsOf = (source: SetupSource): Row[] => [...source.pages, ...source.things];
+
+/** "3 pages, 1 whiteboard and 1 deck kept": what is ticked, counted; pages always, the others when the project has some. */
+export function keptWords(source: Pick<SetupSource, "pages" | "things">, ticked: ReadonlySet<string>): string {
+  const count = (list: readonly { path: string }[]) => list.filter((p) => ticked.has(p.path)).length;
+  const parts = [plural(count(source.pages), "page", "pages")];
+  for (const kind of ["board", "deck", "diagram"] as const) {
+    const n = count(source.things.filter((t) => t.kind === kind));
+    if (n > 0) parts.push(plural(n, KIND_WORDS[kind].one, KIND_WORDS[kind].many));
+  }
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} kept`;
+}
+
 /** What comes along besides the pages, in a sentence; none when nothing does. */
-export function alsoKept(source: SetupSource): string {
+export function alsoKept(source: Pick<SetupSource, "tags" | "props">): string {
   const parts: string[] = [];
   if (source.tags.length > 0) parts.push(`the properties and views of ${source.tags.map((t) => `#${t}`).join(", ")}`);
   if (source.props.length > 0) parts.push(`the default ${source.props.length === 1 ? "property" : "properties"} ${source.props.join(", ")}`);
@@ -47,7 +76,7 @@ export function SaveSetup() {
     [notes],
   );
 
-  // What the project has, for the project chosen; the pages directly under pages/ start ticked.
+  // What the project has, for the project chosen; what is directly in the project starts ticked.
   useEffect(() => {
     setSource(null);
     setProblem(null);
@@ -59,7 +88,7 @@ export function SaveSetup() {
       (found) => {
         if (!live) return;
         setSource(found);
-        setTicked(new Set(found.pages.filter((p) => p.included).map((p) => p.path)));
+        setTicked(new Set(rowsOf(found).filter((p) => p.included).map((p) => p.path)));
         if (!typed.current) setName(`${found.title} setup`);
         setLoading(false);
       },
@@ -75,6 +104,7 @@ export function SaveSetup() {
   }, [project]);
 
   if (!request) return null;
+  const rows = source ? rowsOf(source) : [];
   const ready = source !== null && name.trim() !== "" && !busy;
 
   const toggle = (path: string) =>
@@ -90,8 +120,8 @@ export function SaveSetup() {
     setBusy(true);
     setProblem(null);
     try {
-      // The pages in the order the list shows them.
-      await saveAsSetup(source.folder, name, source.pages.filter((p) => ticked.has(p.path)).map((p) => p.path));
+      // In the order the list shows them.
+      await saveAsSetup(source.folder, name, rows.filter((p) => ticked.has(p.path)).map((p) => p.path));
       close();
     } catch (err) {
       setProblem(message(err));
@@ -108,7 +138,7 @@ export function SaveSetup() {
           Save as a setup
         </h2>
         <div className="ui-dialog-body space-y-3 text-13">
-          <p className="text-muted">A setup is a way to start a new project: the pages you tick, the properties and views of this project's tags, and its default properties. Your other notes are never copied.</p>
+          <p className="text-muted">A setup is a way to start a new project: what you tick, the properties and views of this project's tags, and its default properties. Cards, comments and the text of the project's own page are left out; pictures and PDFs stay where they are, and the new project shows them from there.</p>
           {!request.project && (
             <label className="block">
               <span className="mb-1 block text-12 font-medium text-muted">Project</span>
@@ -144,25 +174,26 @@ export function SaveSetup() {
           {loading && <p className="text-muted">Looking at the project…</p>}
           {source && (
             <fieldset className="rounded-md border border-line bg-panel p-3">
-              <legend className="px-1 text-12 font-medium text-muted">Pages to keep</legend>
-              {source.pages.length === 0 ? (
+              <legend className="px-1 text-12 font-medium text-muted">What to keep</legend>
+              {rows.length === 0 ? (
                 <p className="text-muted">This project has no pages to keep. The setup will still bring what is listed below.</p>
               ) : (
                 <>
                   <ul className="max-h-60 space-y-1 overflow-y-auto">
-                    {source.pages.map((page) => (
+                    {rows.map((page) => (
                       <li key={page.path}>
                         <label className="flex items-center gap-2">
                           <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={ticked.has(page.path)} disabled={busy} onChange={() => toggle(page.path)} />
                           <span className="min-w-0 truncate">{page.title}</span>
+                          {page.kind && <span className="shrink-0 text-12 text-muted">{KIND_WORDS[page.kind].one}</span>}
                           {!page.included && <span className="shrink-0 text-12 text-muted">in a folder</span>}
                         </label>
                       </li>
                     ))}
                   </ul>
                   <div className="mt-2 flex items-center gap-2 text-12 text-muted">
-                    <span aria-live="polite">{plural(ticked.size, "page", "pages")} kept</span>
-                    <Button size="sm" disabled={busy} onClick={() => setTicked(new Set(source.pages.map((p) => p.path)))}>
+                    <span aria-live="polite">{keptWords(source, ticked)}</span>
+                    <Button size="sm" disabled={busy} onClick={() => setTicked(new Set(rows.map((p) => p.path)))}>
                       Tick all
                     </Button>
                     <Button size="sm" disabled={busy || ticked.size === 0} onClick={() => setTicked(new Set())}>

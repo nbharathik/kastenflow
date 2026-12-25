@@ -105,7 +105,7 @@ describe("Choosing the vault", () => {
     fireEvent.click(within(create).getByRole("radio", { name: /Getting Things Done/ }));
     expect(within(create).getByText(/Next actions\./)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd"));
+    await waitFor(() => expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", "gtd"));
     expect(localStorage.getItem("kasten.first-page")).toBe("library/getting-things-done.md");
   });
 
@@ -117,7 +117,7 @@ describe("Choosing the vault", () => {
     fireEvent.click(await within(create).findByRole("radio", { name: /Blank/ }));
     expect(within(create).getByText(/Just the templates/)).toBeTruthy();
     await act(async () => fireEvent.click(within(create).getByRole("button", { name: "Create vault" })));
-    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined));
+    await waitFor(() => expect(api.openVault).toHaveBeenLastCalledWith("/home/a/Documents/Kasten", true, "Kasten", undefined));
     expect(localStorage.getItem("kasten.first-page")).toBeNull();
   });
 

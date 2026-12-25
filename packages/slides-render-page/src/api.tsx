@@ -2,7 +2,8 @@
 // exports are asked for as often as needed; each call leaves the page showing what was asked for, settled.
 
 import { DeckEngine, loadSlides, setReferences } from "@kasten-slides/wasm";
-import { SlideView, entryName, exportHtmlPage, nothingToShow, pngPages, slidePictures } from "@kasten-slides/react/render-host";
+import { SlideView, entryName, exportHtmlPage, nothingToShow, paperOf, pngPages, slidePictures, stillsFor } from "@kasten-slides/react/render-host";
+import type { Deck, Slide } from "@kasten-slides/wasm";
 import type { PngScale } from "@kasten-slides/react/render-host";
 
 import { Grid, finalStep, gridLayout, numberOf } from "./grid.tsx";
@@ -27,6 +28,9 @@ export function stepProblem(index: number, total: number, step: number | null | 
   if (total === 0) return step === 0 ? null : `Slide ${index + 1} has no steps, so there is no step ${step}. Leave the step out to see the slide.`;
   return step > total ? `Slide ${index + 1} has steps 0 to ${total}; there is no step ${step}.` : null;
 }
+
+/** A photograph is taken once: the stills of the animations are made in the deck's look before they are shown. */
+const stillsOf = (deck: Deck, slides: readonly Slide[]): Promise<void> => stillsFor(slides, deck.theme, mediaUrl, (slide) => paperOf(deck.theme, slide));
 
 export function createApi(element: HTMLElement): RenderApi {
   const stage = new Stage(element);
@@ -79,6 +83,7 @@ export function createApi(element: HTMLElement): RenderApi {
       if (problem) throw new Error(problem);
       const at = step === null || step === undefined ? finalStep(slide) : total > 0 ? step : undefined;
       const shown = deck.slides.filter((s) => !s.hidden).length;
+      await stillsOf(deck, [slide]);
       stage.show(<SlideView deck={deck} slide={slide} number={numberOf(deck, slide)} count={shown} step={at} mode="export" imageUrl={mediaUrl} />, deck.size.w, deck.size.h);
       await settle(element);
       // A photograph is a whole number of pixels: the viewport it is taken in is rounded up.
@@ -89,6 +94,7 @@ export function createApi(element: HTMLElement): RenderApi {
       const { deck } = opened();
       putAwayPrintout();
       const layout = gridLayout(deck.slides.length, deck.size, columns, width);
+      await stillsOf(deck, deck.slides);
       stage.show(<Grid deck={deck} layout={layout} imageUrl={mediaUrl} />, layout.width, layout.height);
       await settle(element);
       return { width: layout.width, height: layout.height, columns: layout.columns, slides: deck.slides.length };

@@ -37,6 +37,35 @@ Everything tests read lives here. Tests never touch a real vault.
 - `oidc/`: two throwaway RSA key pairs (private halves as DER, public halves as
   JWKS) that the tests of Sign in with ChatGPT sign and check ID tokens with, in
   place of OpenAI's keys. For tests only; see its README.
+- `widgets/`: widgets (docs/widgets.md) as both languages must read, change and work
+  them out: `read.json`, `change.json`, `sums.json` and `names.json` (a title and the
+  name sums call it). Rust and TypeScript test against the same lines. The rules they hold:
+  - Reading. A tab counts as two spaces. A `- ` line always makes a part; it belongs to
+    the nearest part above whose dash is further left, and so does a setting. The kind or
+    the name is what stands before the first colon, in small letters. A line without one
+    (or with nothing before it) is kept and noted. `problems` are in the order of the
+    lines, one each for: an unknown kind (`-` alone has the kind ""), an unknown setting
+    of a known kind, a line that is nothing, a second line of a setting that stands once
+    (the first counts), and a part inside a kind that holds none (one note, on the first).
+    `part` is null, with one `refuse`, when no part has a kind the app knows, the first
+    part says `version: 2` or higher, or the text is over 64 kB.
+  - Changing. A value keeps the spaces round it. Several values go to the lines of that
+    name one by one; lines left over go, more are added under the last. A new setting
+    stands under the last setting that comes before the part's children (else under its
+    first line), set in like that one. A text without a last line end stays without.
+    Runs of line breaks become one space. The same value changes no byte.
+  - Sums. An empty value (null) anywhere but in the first place of `if_empty` or in
+    `count` is a problem; columns leave their empty cells out. `if_empty` gives its second
+    value for an empty one, for "" and for a first value that lacks something, but not for
+    a mistake such as an unknown name or a division by zero. Only the branch of `if` that
+    is taken is worked out. `^` goes from the right and before a minus sign. Two numbers
+    are equal when they differ by less than a 1e-12th part; text is compared without
+    regard to capitals; `<` compares two numbers or two days. `round` goes away from zero,
+    after 15 digits (`round(1.005, 2)` is 1.01), with 0 to 10 places. At most 1000
+    characters and 32 levels. Compare numbers of the tests to a billionth part.
+  - `asks/`: ten everyday requests with the answers a language model gives: `good` is in the
+    form, `sloppy` is wrong in one of the usual ways and is put right, `broken` is cut off
+    or holds no widget. Only TypeScript reads them (`model/repair.ts`).
 
 Git never converts line endings under this folder (`.gitattributes`:
 `fixtures/** -text`), so the bytes on disk are the bytes under test. Add a new

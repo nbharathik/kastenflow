@@ -1,0 +1,289 @@
+/* The editor of an animation's code. Its colours are the page's, with plain ones where a page names none. It is as high as the box it is
+   put in, and puts the picture under the code where it is narrow. */
+.kae {
+  --kae-ink: var(--color-ink, #31302e);
+  --kae-muted: var(--color-muted, #64615c);
+  --kae-faint: var(--color-faint, #6f6c67);
+  --kae-accent: var(--color-accent, #0075de);
+  --kae-danger: var(--color-danger, #c4403b);
+  --kae-warning: var(--color-warning, #a15c07);
+  --kae-success: var(--color-success, #1a7f52);
+  --kae-paper: var(--color-canvas, #ffffff);
+  --kae-panel: var(--color-panel, #f7f6f4);
+  --kae-line: var(--color-line, rgb(0 0 0 / 0.085));
+  --kae-hover: var(--color-hover, rgb(0 0 0 / 0.06));
+  container-type: inline-size;
+  overflow: auto;
+  height: 100%;
+  min-height: 0;
+  color: var(--kae-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.kae-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+}
+.kae-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.kae-right {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The painted words lie under the field's own, letter on letter: both have the same type, line height and room around. */
+.kae-code {
+  flex: 1;
+  display: flex;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong, rgb(0 0 0 / 0.16));
+  border-radius: 6px;
+  background: var(--kae-paper);
+  font: 13px/20px ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.kae-code:focus-within {
+  border-color: var(--kae-accent);
+}
+.kae-margin {
+  position: relative;
+  flex: none;
+  min-width: 40px;
+  padding: 8px 8px 28px 6px;
+  overflow: hidden;
+  border-right: 1px solid var(--kae-line);
+  background: var(--kae-panel);
+  color: var(--kae-faint);
+  font-size: 12px;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+.kae-margin i {
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 20px;
+  background: var(--kae-warning);
+}
+.kae-margin i[data-kind="error"] {
+  background: var(--kae-danger);
+}
+.kae-words {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.kae-paint,
+.kae-words textarea {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  font: inherit;
+  letter-spacing: normal;
+  tab-size: 2;
+  white-space: pre;
+}
+.kae-paint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+  pointer-events: none;
+}
+.kae-words textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--kae-ink);
+}
+.kae-words textarea::selection {
+  background: color-mix(in srgb, var(--kae-accent) 28%, transparent);
+  color: transparent;
+}
+.kae-paint [data-ink="word"] {
+  color: var(--kae-accent);
+}
+.kae-paint [data-ink="text"] {
+  color: var(--kae-success);
+}
+.kae-paint [data-ink="number"] {
+  color: var(--kae-warning);
+}
+.kae-paint [data-ink="note"] {
+  color: var(--kae-faint);
+}
+.kae-note {
+  position: absolute;
+  color: var(--kae-danger);
+}
+
+/* Its room is always there, so that nothing moves when there is something to say. */
+.kae-said {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  padding-top: 6px;
+}
+.kae-fault {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-height: 84px;
+  margin: 0;
+  overflow: auto;
+  color: var(--kae-danger);
+}
+.kae-fault button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.kae-saved {
+  flex: none;
+  margin-left: auto;
+  color: var(--kae-muted);
+  font-size: 12px;
+}
+
+.kae-living {
+  position: relative;
+}
+.kae-layer:not([data-front]) {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.kae-living .ka-picture {
+  background: var(--kae-behind, transparent);
+  box-shadow: inset 0 0 0 1px var(--kae-line);
+}
+/* What is wrong is said at the code. */
+.kae-living .ka-fault {
+  visibility: hidden;
+}
+.kae-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+}
+.kae-steps button {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--kae-muted);
+  font: 500 12px/1 inherit;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.kae-steps button:hover {
+  background: var(--kae-hover);
+  color: var(--kae-ink);
+}
+.kae-steps button[aria-current] {
+  background: color-mix(in srgb, var(--kae-ink) 10%, transparent);
+  color: var(--kae-ink);
+}
+.kae-step {
+  margin-left: 6px;
+  color: var(--kae-muted);
+  font-size: 12px;
+}
+.kae-remarks {
+  margin: 12px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--kae-line);
+  list-style: none;
+  color: var(--kae-muted);
+}
+.kae-remarks p,
+.kae-remarks button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.kae-remarks button {
+  cursor: pointer;
+}
+.kae-remarks button:hover {
+  background: var(--kae-hover);
+  color: var(--kae-ink);
+}
+.kae-at {
+  flex: none;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.kae button:focus-visible {
+  outline: 2px solid var(--kae-accent);
+  outline-offset: 1px;
+}
+.kae-broken {
+  color: var(--color-muted, #64615c);
+  font-size: 13px;
+}
+
+@container (max-width: 720px) {
+  .kae-in {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+  .kae-code {
+    flex: none;
+    height: 320px;
+  }
+}
+@media (forced-colors: active) {
+  .kae-paint {
+    display: none;
+  }
+  .kae-words textarea,
+  .kae-words textarea::selection {
+    color: CanvasText;
+  }
+  .kae-margin i {
+    background: Highlight;
+  }
+  .kae-steps button[aria-current] {
+    outline: 1px solid Highlight;
+  }
+}

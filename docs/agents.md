@@ -24,6 +24,7 @@ give each project its own.
 | A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or board nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
 | Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
+| A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
 Waiting means the change appears in **Review** with a before-and-after. Accept it
@@ -165,6 +166,9 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 - **Pages:** read a page as blocks and change it by block (insert, move, replace,
   put blocks in columns, tick a task, edit table cells) without touching the rest.
   Blocks you did not name keep every byte.
+- **Widgets:** add a small live block to a page, such as a counter, a countdown, a chart
+  or a calculator, change one value in it, or take it out ([Widgets](widgets.md)). It is a
+  page edit like any other: locked pages stay as they are and one undo takes it back.
 - **Tidying up:** find notes that say the same, merge notes (the links to them move
   along), split a long page into sub-pages, and see a whole project at a glance.
 - **Housekeeping:** duplicate and restore notes, add and resolve comments, tick

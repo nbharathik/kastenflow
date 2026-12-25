@@ -6,11 +6,13 @@
 /** Commands that never change the deck: looking, moving about, the clipboard, files made from it. */
 export const UI_ONLY: readonly { pattern: RegExp; why: string }[] = [
   { pattern: /^view\./, why: "zoom, panels, density, the way the deck is shown, and starting the show" },
+  { pattern: /^animation\.animate-this$/, why: "asks the host's assistant, which places the animation with place_animation" },
   { pattern: /^help\./, why: "the list of keys" },
   { pattern: /^lint\./, why: "opens the checks and the badges that show them" },
   { pattern: /^edit\.(copy|select-all|find)$/, why: "reads the selection or the deck (replacing is replace_all)" },
   { pattern: /^edit\.(undo|redo)$/, why: "steps of the editor's own history; an agent takes back a whole session" },
   { pattern: /^embed\.preview-live$/, why: "shows the page in the box for the person" },
+  { pattern: /^animation\.play$/, why: "plays an animation where it stands, for the person" },
   { pattern: /^insert\.select$/, why: "arms the pointer" },
   { pattern: /^slide\.(previous|next)$/, why: "moves to another slide" },
   { pattern: /^steps\.(next|previous)$/, why: "steps the preview" },
@@ -23,7 +25,7 @@ export const UI_ONLY: readonly { pattern: RegExp; why: string }[] = [
 ];
 
 /** The first part of the id of every command that changes the deck, through an operation. */
-export const DECK_PREFIXES: readonly string[] = ["arrange", "text", "slide", "table", "steps", "insert", "format", "layout", "deck", "page", "agent", "edit", "file", "embed"];
+export const DECK_PREFIXES: readonly string[] = ["arrange", "text", "slide", "table", "steps", "insert", "format", "layout", "deck", "page", "agent", "edit", "file", "embed", "animation"];
 
 /**
  * The operations the editor never applies by name, and why. The operation is still one an agent can use

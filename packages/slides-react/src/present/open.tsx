@@ -44,6 +44,10 @@ export interface PresentRequest {
   fullscreen?: () => void;
   /** What the host gives the slides to do with its own pages (a presentation's links to them, and the pages a deck embeds). */
   pages?: PresentModeProps["pages"];
+  /** What the living animations of the deck are opened with. */
+  animations?: PresentModeProps["animations"];
+  /** Something went wrong that only the person presenting should hear of. */
+  onTrouble?: PresentModeProps["onTrouble"];
   /** Given what was drawn in the show, by slide, before `onClosed`. */
   onInk?: PresentModeProps["onInk"];
   /** Called once the presentation has closed, with the id of the last slide it showed (null when it showed none). */
