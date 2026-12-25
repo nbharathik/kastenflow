@@ -16,7 +16,7 @@ import type { Excerpt } from "../../chat/types";
 import { useAnswer } from "../../pages/editor/ai/useAnswer";
 import { pdfChip } from "../reader/ai-context";
 import { AnswerView } from "./AnswerView";
-import { checkAnswer, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
+import { checkAnswer, draftOf, instructionFor, MOST_CHARS, pagesFor, selectionOf, type Passage } from "./ai-compare";
 import type { ComparePaper } from "./papers";
 
 interface Props {
@@ -52,7 +52,7 @@ async function passagesFor(papers: readonly ComparePaper[], off: ReadonlySet<str
 
 export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsFor, onDraft }: Props) {
   const providers = useChat((s) => s.providers);
-  const [passages, setPassages] = useState<Passage[] | null>(null);
+  const [read, setRead] = useState<{ of: string; passages: Passage[] } | null>(null);
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -61,6 +61,9 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
   const answer = useAnswer("asking");
   const pick = modelFor({ provider: null, model: null }, providers);
 
+  // What was read for other papers or highlights than the ones ticked now is not shown, and so not sent.
+  const of = JSON.stringify(papers.map((p) => [p.id, p.highlights.filter((h) => !off.has(h.id)).map((h) => h.id)]));
+  const passages = read?.of === of ? read.passages : null;
   const sending = useMemo(() => (passages ?? []).filter((_, i) => !skipped.has(i)), [passages, skipped]);
   const selection = selectionOf(sending);
   const lines = useMemo(() => checkAnswer(answer.text, sentText, keys, sentKeys), [answer.text, sentText, keys, sentKeys]);
@@ -74,7 +77,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
     try {
       if (useChat.getState().providers === null) await useChat.getState().loadProviders();
       const found = await passagesFor(papers, off, readExcerpts);
-      setPassages(found);
+      setRead({ of, passages: found });
       if (found.length === 0) setProblem("There are no pages to send: the papers have no PDF and no abstract. Import the PDFs, or add abstracts to the references.");
     } catch (err) {
       setProblem(`The pages could not be read: ${message(err)}`);
@@ -177,7 +180,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
                 {problems === 0 ? "Every quotation was found in the passages and every key is one of the papers sent. That does not make the claims right: read the sources." : `${problems} ${problems === 1 ? "line has" : "lines have"} something to check, marked above.`}
               </p>
               <div className="flex gap-2">
-                <Button size="sm" tone="primary" onClick={() => onDraft(answer.text)}>
+                <Button size="sm" tone="primary" onClick={() => onDraft(draftOf(answer.text, lines))}>
                   Put the draft under the table
                 </Button>
                 <Button size="sm" onClick={() => onDraft(null)}>

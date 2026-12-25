@@ -223,6 +223,18 @@ describe("the optional AI help", () => {
     expect(d.getByText(/check that the cited passage supports each claim/i)).toBeTruthy();
   });
 
+  it("sends nothing of a paper unticked after its passages were shown", async () => {
+    const d = await open();
+    fireEvent.click(d.getByRole("button", { name: "Show what would be sent" }));
+    await d.findByRole("list", { name: "Passages that would be sent" });
+    fireEvent.click(within(d.getByRole("list", { name: "Papers" })).getByRole("checkbox", { name: /Brown/ }));
+    expect(d.queryByRole("button", { name: "Ask AI for a draft" })).toBeNull();
+    fireEvent.click(d.getByRole("button", { name: "Show what would be sent" }));
+    const list = within(await d.findByRole("list", { name: "Passages that would be sent" }));
+    expect(list.queryByText("abstract")).toBeNull();
+    expect(chat.writes).toEqual([]);
+  });
+
   it("puts the draft under the table, marked to check, only when asked", async () => {
     const d = await open();
     fireEvent.click(d.getByRole("button", { name: "Show what would be sent" }));
