@@ -12,13 +12,14 @@ import { useWorkspace } from "../workspace/store";
 import { projectName, runNow } from "./actions";
 import { isOn, press } from "./AutomationList";
 import type { Ask } from "./AutomationsView";
+import { asks } from "./draft";
 import { OnSwitch } from "./OnSwitch";
 import { openAutomation } from "./requests";
 import { Result } from "./Result";
-import { Runs } from "./Runs";
+import { Runs, toneOf } from "./Runs";
 import type { Automation, Run } from "./types";
 import { momentWords } from "./when";
-import { sentence } from "./words";
+import { opening, sentence, STATE_WORDS } from "./words";
 
 /** The history shows this many, the newest first. */
 const SHOWN = 50;
@@ -48,6 +49,42 @@ function useRuns(path: string, turn: number) {
     };
   }, [client, path, turn]);
   return state.path === path ? state : { runs: null, error: null };
+}
+
+const nextWords = ({ on, next, draft }: Automation): string => (!on ? "None, it is off" : next !== null ? opening(momentWords(next)) : draft?.when.kind === "button" ? "When you press Run now" : "With the next note");
+
+/** When it runs next, how the last run went (one that waits stands below, in full), and what its agent is asked. */
+function Glance({ automation, last }: { automation: Automation; last: Run | null }) {
+  const asked = automation.draft && asks(automation.draft) ? automation.draft.prompt.trim() : "";
+  return (
+    <dl className="kasten-auto-facts kasten-auto-glance">
+      <div>
+        <dt>Next run</dt>
+        <dd>{nextWords(automation)}</dd>
+      </div>
+      {last?.state !== "waiting" && (
+        <div>
+          <dt>Last result</dt>
+          <dd>
+            {last ? (
+              <>
+                <span className={toneOf(last.state)}>{STATE_WORDS[last.state]}</span>, {momentWords(last.started)}
+                {last.problem && <span className="kasten-auto-glance-why">{last.problem}</span>}
+              </>
+            ) : (
+              "It has not run yet"
+            )}
+          </dd>
+        </div>
+      )}
+      {asked && (
+        <div>
+          <dt>It is asked</dt>
+          <dd className="kasten-auto-asked">{asked}</dd>
+        </div>
+      )}
+    </dl>
+  );
 }
 
 export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
@@ -94,7 +131,7 @@ export function AutomationPage({ path, automation, loaded, turn, ask }: Props) {
               </Button>
             </p>
           ) : (
-            draft && <p className="kasten-auto-state">{!automation.on ? "Off" : automation.next !== null ? `On. Next run ${momentWords(automation.next)}` : "On"}</p>
+            draft && <Glance automation={automation} last={runs?.[0] ?? automation.last} />
           )}
           {!draft && (
             <p className="kasten-auto-state">
