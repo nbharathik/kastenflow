@@ -42,6 +42,8 @@ much for one slide it becomes two, marked **1 of 2**.
   your own templates.
 - **Click a slide** to go to its words. With the keyboard, the arrow keys move
   between the slides and **Enter** goes to the words.
+- Under the last slide stands how many there are and about how long the talk takes,
+  counted from your notes.
 - **Present** starts at the slide you are writing; hold **Shift** to start at the
   first. **S** opens the presenter view with your notes.
 - The menu beside it makes a deck of the talk, which you can then edit slide by

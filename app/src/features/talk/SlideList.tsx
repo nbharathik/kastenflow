@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { scrollMotion } from "../../lib/motion";
 import { useNews } from "../../lib/use-kept";
 import { NearWatch } from "./near";
-import type { Shown } from "./plan";
+import { lengthOf, type Shown } from "./plan";
 import { SlideCard } from "./SlideCard";
 
 interface ListProps {
@@ -117,7 +117,7 @@ export function SlideList({ deck, slides, current, trial, onGo }: ListProps) {
           onGo={onCardGo}
         />
       ))}
-      {slides.length < 2 && <p className="kasten-talk-hint">Type ## and a space in the page to start a slide.</p>}
+      <p className="kasten-talk-hint">{slides.length < 2 ? "Type ## and a space in the page to start a slide." : lengthOf(slides.map((one) => one.plan))}</p>
     </div>
   );
 }

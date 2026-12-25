@@ -1,7 +1,7 @@
 import type { Slide, TalkSlide } from "@kasten-slides/wasm";
 import { describe, expect, it, vi } from "vitest";
 
-import { nameOf, noteOf, reconcile, restAfter, SlideCache, slideAt, type Shown } from "./plan";
+import { lengthOf, nameOf, noteOf, reconcile, restAfter, SlideCache, slideAt, type Shown } from "./plan";
 
 const one = (hash: string, over: Partial<TalkSlide> = {}): TalkSlide => ({ id: hash, section: 1, part: 0, parts: 1, kind: "slide", heading: hash, title: hash, nth: 1, look: null, shows: [], notes: "", firstBlock: 0, hash, ...over });
 const slides = new Map<string, Slide>();
@@ -101,4 +101,9 @@ it("reads a long page less often, and says quietly what a slide is", () => {
   expect(noteOf(one("a"))).toBeNull();
   expect(noteOf(one("a", { kind: "section" }))).toBe("Section");
   expect(nameOf(one("a", { part: 1, parts: 2, heading: "Why" }), 4)).toBe("Slide 5, Why, 2 of 2");
+});
+
+it("says roughly how long the talk is", () => {
+  expect(lengthOf([one("a"), one("b", { notes: "word ".repeat(390) })])).toBe("2 slides, about 3 min");
+  expect(lengthOf([one("a"), one("b")])).toBe("2 slides, about 1 min");
 });

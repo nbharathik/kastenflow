@@ -93,6 +93,17 @@ export class SlideCache {
 /** How long to leave the page alone before it is read again, from how long the last reading took: a long page is read less often, so typing in it stays as quick. */
 export const restAfter = (took: number): number => (took <= 6 ? 0 : Math.min(300, Math.round(took * 5)));
 
+/** Words said in a minute, and how long a slide is looked at before it is spoken to. */
+const WORDS_A_MINUTE = 130;
+const LOOK_SECONDS = 10;
+
+/** How long the talk is, roughly: what is said at an ordinary pace, and a moment for each slide. */
+export function lengthOf(plans: readonly TalkSlide[]): string {
+  const words = plans.reduce((sum, one) => sum + (one.notes.match(/\S+/g)?.length ?? 0), 0);
+  const minutes = Math.max(1, Math.round(words / WORDS_A_MINUTE + (plans.length * LOOK_SECONDS) / 60));
+  return `${plans.length} slides, about ${minutes} min`;
+}
+
 /** The quiet words under a slide; none for an ordinary one. */
 export function noteOf(plan: TalkSlide): string | null {
   if (plan.parts > 1) return `${plan.part + 1} of ${plan.parts}`;
