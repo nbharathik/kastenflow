@@ -118,6 +118,18 @@ describe("Timeline view", () => {
     }
   });
 
+  it("opens at the notes nearest to today when its month has none", async () => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 1000 });
+    try {
+      await open({ "tags/task.yaml": TASK, "library/early.md": note("Early", "  status: Todo\n  begin: 2026-03-02\n  finish: 2026-03-06\n") });
+      const span = viewSpan(["2026-03-02", today], today, "month");
+      const want = Math.max(0, xOf("2026-03-06", span.from, "month") + DAY_WIDTH.month / 2 - (1000 - LABEL_W) / 2);
+      await waitFor(() => expect(scroller().scrollLeft).toBe(want));
+    } finally {
+      delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    }
+  });
+
   it("changes the scale and keeps it with the view", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Scale: Month" }));

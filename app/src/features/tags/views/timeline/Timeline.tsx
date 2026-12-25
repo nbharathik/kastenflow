@@ -1,12 +1,13 @@
 // The timeline of a tag database: notes as bars (a start and an end date) or
 // markers (a start only) along a scale of days, in lanes by a select
-// property, with today's line, today centred when it opens, and the notes
+// property, with today's line, opened where its notes are, and the notes
 // without dates listed beside it. Dragging a bar or its edge, or Alt+←/→ on
 // it, changes its dates in one change with an Undo (the calendar's moves,
 // calendar/use-moves.ts). Plain CSS, no library.
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
+import { openingDay } from "../../../calendar/opening";
 import { dayFrom, daysBetween } from "../../../../lib/dates";
 import { scrollMotion } from "../../../../lib/motion";
 import type { TagView } from "../../../../lib/vault/types";
@@ -103,17 +104,19 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
   });
 
   const centre = useCallback(
-    (calm: boolean) => {
+    (calm: boolean, day = today) => {
       const el = scroller.current;
       if (!el) return;
-      const left = Math.max(0, xOf(today, span.from, scale) + DAY_WIDTH[scale] / 2 - (el.clientWidth - (def ? LABEL_W : 0)) / 2);
+      const left = Math.max(0, xOf(day, span.from, scale) + DAY_WIDTH[scale] / 2 - (el.clientWidth - (def ? LABEL_W : 0)) / 2);
       // Opening and changing the scale jump there; the Today button glides unless motion is off.
       if (!calm && scrollMotion() === "smooth" && typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "smooth" });
       else el.scrollLeft = left;
     },
     [def, scale, span.from, today],
   );
-  // Opening, and changing the scale, centre today; a grid that grows to the left keeps what is in view.
+  // Today, or the notes nearest to it while its month has none.
+  const opens = openingDay(shown.map((i) => ({ start: i.dates!.start, end: i.dates!.end ?? i.dates!.start })), today);
+  // Opening, and changing the scale, centre that day; a grid that grows to the left keeps what is in view.
   const origin = useRef<{ from: string; scale: Scale } | null>(null);
   useLayoutEffect(() => {
     const was = origin.current;
@@ -121,11 +124,11 @@ export function Timeline({ tag, view, schema, notes, keys, onChange, label }: Ti
     const el = scroller.current;
     if (!was || was.scale !== scale || !touched.current) {
       if (was?.scale !== scale) touched.current = false;
-      centre(true);
+      centre(true, opens);
     } else if (el && was.from !== span.from) {
       el.scrollLeft += daysBetween(span.from, was.from) * DAY_WIDTH[scale];
     }
-  }, [span.from, scale, centre]);
+  }, [span.from, scale, centre, opens]);
 
   // A bar moved by key may leave the screen: it is brought back into view.
   useLayoutEffect(() => {

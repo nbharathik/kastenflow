@@ -241,7 +241,8 @@ to an end date.
 
 - It starts from the first two date properties the tag has; change them under **More**
   (*Starts at*, *Ends at*) and group rows into lanes with *Lanes by*. Choose a scale
-  (week, month or quarter); **Today** scrolls back to now.
+  (week, month or quarter); It opens where its pages are, and **Today** goes
+  to now.
 - A note with only a start date is a marker. Notes without dates wait in a **No dates**
   list with a **Set dates** button.
 - **Drag a bar** to shift both dates, or an edge to change one. From the keyboard,
