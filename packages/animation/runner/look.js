@@ -47,6 +47,7 @@
     const nodes = [...document.querySelectorAll("body *")];
     const by = nodes.flatMap((node) => node.getAttributeNames().filter((name) => /^on/i.test(name)))[0];
     if (by) A.warn(`${by}="..." in HTML does not run here. Give the element an id and write document.getElementById("...").${by.toLowerCase()} = () => { ... }.`, null);
+    if (nodes.some((node) => /^\s*(?:https?:)?\/\//i.test(node.getAttribute("src") ?? ""))) A.warn('A picture from the web is not loaded here. Make it an input of the file and write picture("name").', null);
     if (nodes.some((node) => node.nodeName === "SCRIPT")) A.warn("A <script> in HTML does not run here. Write its code in the program itself.", null);
   };
 

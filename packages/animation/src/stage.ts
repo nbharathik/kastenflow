@@ -171,6 +171,8 @@ export function createStage(options: StageOptions): Stage {
   };
 
   const begin = async (): Promise<void> => {
+    // The parser is on its way while the still is looked at, so a click on Play finds it there.
+    void import("./guard").catch(() => {});
     if (state.waits !== null) return;
     if (await wasRunning(file.code)) return change({ waits: "stopped" });
     if (closed || !seen) return;
