@@ -162,9 +162,21 @@ describe("Back up now always answers", () => {
     useVaultStatus.setState({ refresh });
   });
 
-  it("finds the web page of a GitHub backup", () => {
-    expect(githubPage("https://github.com/ada/notes.git")).toBe("https://github.com/ada/notes");
-    expect(githubPage("https://gitlab.com/ada/notes.git")).toBeNull();
+  it("finds the web page of a GitHub backup, however its address is spelled", () => {
+    for (const address of ["https://github.com/Ada/notes.git", "https://github.com/Ada/notes/", "git@github.com:Ada/notes.git", "ssh://git@github.com/Ada/notes.git", "ssh://git@ssh.github.com:443/Ada/notes.git", "HTTPS://GitHub.com/Ada/notes", "https://www.github.com/Ada/notes.git"]) {
+      expect(githubPage(address), address).toBe("https://github.com/Ada/notes");
+    }
+    for (const address of ["https://gitlab.com/ada/notes.git", "https://github.com.evil.example/ada/notes.git", "https://github.com@evil.example/ada/notes.git", "git@evil.example:github.com/ada/notes.git", "https://notgithub.com/ada/notes.git", "https://github.com/ada", "/local/path.git"]) {
+      expect(githubPage(address), address).toBeNull();
+    }
+  });
+
+  it("offers the choice about a public repository at an SSH address too", () => {
+    useVaultStatus.setState({ status: { ...vault({ state: "unconfirmed" }), remote: "git@github.com:ada/notes.git" } });
+    useBackupStatus.setState({ status: backup({ visibility: "public", paused: true }) });
+    render(<StatusPopover anchor={{ current: null }} onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Make it private" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open on GitHub" })).toBeTruthy();
   });
 });
 

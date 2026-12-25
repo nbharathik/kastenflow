@@ -55,7 +55,8 @@ function SetUp({ remote, sync }: { remote: string; sync: SyncState }) {
   const visibility = useBackupStatus((s) => s.status?.visibility);
   const { account, code, start, cancel } = useGitHubAccount(() => void run("sync", runSync));
   const page = githubPage(remote);
-  // A web address has a page to open; an SSH one has not.
+  // A web address has a page to open; an SSH one only on GitHub, where it signs in with a key and not with this account.
+  const byAccount = page !== null && httpsOrigin(remote) !== null;
   const link = page ?? (httpsOrigin(remote) ? remote.replace(/\.git$/, "") : null);
 
   const run = async (what: "sync" | "test" | "action", job: () => Promise<unknown>) => {
@@ -75,9 +76,9 @@ function SetUp({ remote, sync }: { remote: string; sync: SyncState }) {
   const choosing = action?.id === "publicRepo" || action?.id === "lostHistory";
   // An address nobody said yes to on this computer is not asked anything.
   const confirmed = action?.id !== "confirm";
-  const signedOut = page !== null && account !== null && !account.signedIn;
+  const signedOut = byAccount && account !== null && !account.signedIn;
   const facts = [
-    page && account ? (account.signedIn ? `Signed in as ${account.login ?? "you"}` : "Nobody is signed in to GitHub here") : null,
+    byAccount && account ? (account.signedIn ? `Signed in as ${account.login ?? "you"}` : "Nobody is signed in to GitHub here") : null,
     visibility === "private" ? "Private" : visibility === "public" ? "Public" : null,
   ].filter(Boolean);
 

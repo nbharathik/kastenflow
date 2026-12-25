@@ -99,9 +99,9 @@ export async function runBackUpNow(): Promise<BackUpNow | null> {
   }
 }
 
-/** The web page of a repository from its clone address, or null for any other host. */
+/** The web page of a repository from its clone address in any spelling a backup can have (web or SSH), or null for any other host. */
 export function githubPage(remote: string | null): string | null {
-  const found = remote?.trim().match(/^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
+  const found = remote?.trim().match(/^(?:(?:https|ssh):\/\/)?(?:[^@/\s]+@)?(?:www\.|ssh\.)?github\.com\.?(?::\d+\/|[:/]\/?)([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i);
   return found ? `https://github.com/${found[1]}` : null;
 }
 
