@@ -107,6 +107,7 @@ pub fn app(root: &Path, asked: &Arc<Mutex<Vec<String>>>, selected: Snippet) -> S
             | Call::SlideGrid {}
             | Call::SlideDiff { .. }
             | Call::SlideMeasure {}
+            | Call::CheckAnimation { .. }
             | Call::RunGenerator { .. } => Err("not asked in this test".to_owned()),
         }
     });
