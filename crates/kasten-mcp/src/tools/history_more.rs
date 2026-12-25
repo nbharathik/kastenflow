@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::as_json;
 use super::lookup::Lookup;
+use super::structure::project_folder;
 use crate::params_parity::*;
 
 pub(crate) fn rename_board(k: &dyn Lookup, a: RenameBoardArgs) -> Result<AgentOp> {
@@ -19,7 +20,7 @@ pub(crate) fn rename_board(k: &dyn Lookup, a: RenameBoardArgs) -> Result<AgentOp
 pub(crate) fn move_board(k: &dyn Lookup, a: MoveBoardArgs) -> Result<AgentOp> {
     Ok(AgentOp::MoveBoard {
         path: k.resolve_board(&a.board)?,
-        project: a.project.filter(|p| !p.trim().is_empty()),
+        project: project_folder(k, a.project)?,
     })
 }
 
@@ -39,7 +40,7 @@ pub(crate) fn rename_diagram(k: &dyn Lookup, a: RenameDiagramArgs) -> Result<Age
 pub(crate) fn move_diagram(k: &dyn Lookup, a: MoveDiagramArgs) -> Result<AgentOp> {
     Ok(AgentOp::MoveDiagram {
         path: k.resolve_diagram(&a.diagram)?,
-        project: a.project.filter(|p| !p.trim().is_empty()),
+        project: project_folder(k, a.project)?,
     })
 }
 

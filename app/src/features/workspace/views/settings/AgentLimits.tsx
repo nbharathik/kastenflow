@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { BUDGET_LIMITS, DEFAULT_BUDGETS, type ChatBudgets } from "../../../chat/agent-types";
 import { useChat } from "../../../chat/store";
 import { useWorkspace } from "../../store";
+import { NumberBox } from "./NumberBox";
 import { Group, resetOf, Row } from "./parts";
 
 type Key = keyof ChatBudgets;
@@ -38,11 +39,10 @@ export function AgentLimits() {
     };
   }, []);
 
-  const save = async (key: Key, typed: number) => {
-    if (!budgets || !Number.isFinite(typed)) return;
+  /** `value` is within its range already: the box sees to that. */
+  const save = async (key: Key, value: number) => {
+    if (!budgets) return;
     const chat = useChat.getState().ensure();
-    const { min, max } = BUDGET_LIMITS[key];
-    const value = Math.min(max, Math.max(min, Math.round(typed)));
     if (value === budgets[key]) return;
     try {
       // As they are now: another one may have changed since this was drawn.
@@ -62,23 +62,7 @@ export function AgentLimits() {
         return (
           <Row key={key} id={id} {...(budgets ? resetOf(shown, DEFAULT_BUDGETS[key], (usual) => save(key, usual)) : {})}>
             <label className="flex items-center gap-1.5 text-13 text-muted">
-              <input
-                // Drawn again once the saved value is read, or after a reset.
-                key={`${budgets ? "read" : "reading"}:${shown}`}
-                type="number"
-                min={BUDGET_LIMITS[key].min}
-                max={BUDGET_LIMITS[key].max}
-                disabled={!budgets}
-                aria-label={ROW_LABELS[key]}
-                defaultValue={shown}
-                className="ui-field kasten-set-number"
-                onBlur={(event) => {
-                  // An empty box keeps what was there.
-                  if (event.currentTarget.value.trim() === "") event.currentTarget.value = String(shown);
-                  else void save(key, Number(event.currentTarget.value));
-                }}
-                onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-              />
+              <NumberBox label={ROW_LABELS[key]} value={shown} {...BUDGET_LIMITS[key]} disabled={!budgets} className="ui-field kasten-set-number" onSave={(next) => void save(key, next)} />
               {unit}
             </label>
           </Row>

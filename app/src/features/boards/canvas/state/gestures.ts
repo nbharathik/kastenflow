@@ -169,10 +169,21 @@ export function restyleEdge(board: BoardController, id: string, style: EdgeStyle
   putEdge(board, id, style);
 }
 
+/** A label written on a connection that somebody took away meanwhile: it goes on a sticky between the things it joined. */
+async function keepLabel(board: BoardController, id: string, label: string): Promise<void> {
+  const { lostEdge } = board.store.getState();
+  if (lostEdge?.id !== id || !label.trim()) return;
+  board.store.setState({ lostEdge: null });
+  const ends = [board.node(lostEdge.from), board.node(lostEdge.to)].filter((n): n is BoardNode => Boolean(n));
+  const middle = (of: (n: BoardNode) => number) => (ends.length === 0 ? 0 : Math.round(ends.reduce((sum, n) => sum + of(n), 0) / ends.length));
+  const applied = await board.commit([{ kind: "sticky", text: label, x: middle((n) => n.x), y: middle((n) => n.y) }]);
+  if (applied) board.deps.toast("The connection you were writing on was deleted. Your words are on a sticky");
+}
+
 /** The same with the field of its label still open. */
 export function putEdge(board: BoardController, id: string, style: EdgeStyle): void {
   const edge = board.doc.edges.find((e) => e.id === id);
-  if (!edge) return;
+  if (!edge) return void (style.label && keepLabel(board, id, style.label));
   const same = (Object.keys(style) as (keyof EdgeStyle)[]).every((key) => (style[key] ?? "") === (edge[key] ?? ""));
   if (!same) void board.commit([{ kind: "edge", id, ...style }]);
 }

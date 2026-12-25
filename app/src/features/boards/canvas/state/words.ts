@@ -25,8 +25,13 @@ const NEW = "unsaved:";
 /** What a person typed in a change; nothing in most of them. */
 export function wordsOf(change: BoardChange): string {
   if (change.kind === "text" || change.kind === "sticky" || change.kind === "shape") return change.text;
+  if (change.kind === "link") return change.url;
+  if (change.kind === "restore") return change.nodes.flatMap((node) => [node.text, node.label, node.url].filter((words) => typeof words === "string" && words !== "")).join("\n\n");
   return change.kind === "edge" || change.kind === "connect" ? (change.label ?? "") : "";
 }
+
+/** Whether a refused change is kept to be tried again: what has words, and what a person drew, linked or pasted. */
+const worth = (change: BoardChange): boolean => wordsOf(change).trim() !== "" || change.kind === "draw" || change.kind === "link" || change.kind === "restore";
 
 /** Whether a change writes the words of the thing it names. */
 const writes = (change: BoardChange): boolean => change.kind === "text" || (change.kind === "edge" && change.label !== undefined);
@@ -34,10 +39,10 @@ const writes = (change: BoardChange): boolean => change.kind === "text" || (chan
 /** A thing that is still to be made, made as `change` has it: with its new words, or in its new place. */
 function withChange(made: BoardChange, change: BoardChange): BoardChange {
   if (made.kind === "connect") return change.kind === "edge" && change.label !== undefined ? { ...made, label: change.label } : made;
-  if (made.kind !== "sticky" && made.kind !== "shape") return made;
-  if (change.kind === "text") return { ...made, text: change.text };
+  if (made.kind !== "sticky" && made.kind !== "shape" && made.kind !== "draw" && made.kind !== "link") return made;
+  if (change.kind === "text") return made.kind === "link" ? { ...made, url: change.text } : made.kind === "draw" ? made : { ...made, text: change.text };
   if (change.kind !== "place") return made;
-  const size = made.kind === "shape" && change.width !== undefined && change.height !== undefined ? { width: change.width, height: change.height } : {};
+  const size = (made.kind === "shape" || made.kind === "draw") && change.width !== undefined && change.height !== undefined ? { width: change.width, height: change.height } : {};
   return { ...made, x: change.x, y: change.y, ...size } as BoardChange;
 }
 
@@ -76,9 +81,9 @@ export class BoardWords {
     for (const field of [...this.fields]) field.write();
   }
 
-  /** A batch was refused: its words are kept. Answers whether it had any. */
+  /** A batch was refused: its words, and what was drawn or pasted, are kept. Answers whether there was any. */
   keep(changes: readonly BoardChange[]): boolean {
-    const worded = changes.filter((change) => wordsOf(change).trim() !== "");
+    const worded = changes.filter(worth);
     for (const change of worded) this.left.set(this.key(change), change);
     if (worded.length > 0) {
       this.store();
@@ -151,7 +156,7 @@ export class BoardWords {
 
   /** Those words, to keep somewhere else. */
   text(): string {
-    return [...[...this.left.values()].map(wordsOf), ...[...this.fields].filter((field) => field.waiting()).map((field) => field.text())].join("\n\n");
+    return [...[...this.left.values()].map(wordsOf).filter(Boolean), ...[...this.fields].filter((field) => field.waiting()).map((field) => field.text())].join("\n\n");
   }
 
   /** Has on this computer what is not in the file, and nothing once all of it is. */

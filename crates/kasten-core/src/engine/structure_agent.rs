@@ -434,6 +434,7 @@ impl Kasten {
             count(plan.collections.len(), "collection", "collections"),
             count(plan.projects.len(), "project", "projects"),
             count(plan.smart_pages.len(), "smart page", "smart pages"),
+            count(plan.automations.len(), "automation", "automations"),
         ]
         .into_iter()
         .flatten()

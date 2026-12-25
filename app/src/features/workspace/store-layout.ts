@@ -3,7 +3,7 @@
 // was left.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { moveKey } from "../boards/canvas/state/registry";
+import { followOnBoards, moveKey } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
 import { closeAfterAsking } from "./before-close";
 import { keepPane, keepYesterday } from "./earlier";
@@ -284,6 +284,7 @@ export function layoutSlice(set: Set, get: Get) {
           layout = tabs.renamePath(layout, from, to);
           moveKey(from, to);
         }
+        followOnBoards(moves);
         if (layout !== get().layout) apply(layout);
         followLeft(moves);
         followWorked(moves);

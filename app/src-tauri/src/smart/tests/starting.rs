@@ -2,10 +2,10 @@
 //! held back until the person says to try it again, or its code changes.
 
 use kasten_core::Instant;
-use kasten_core::history::Actor;
 
 use super::trust::data;
 use super::{Smart, smart};
+use crate::smart::author::save_file;
 use crate::smart::code::Reading;
 use crate::smart::settings;
 use crate::smart::trust::{Trust, open_frame, trust};
@@ -64,16 +64,15 @@ fn a_page_left_starting_runs_once_its_code_changes() {
     let dir = data("start-mended");
     left_by_an_earlier_run(&s, &dir);
     assert!(open(&s, &dir).is_err());
-    s.k()
-        .smart_write_file(
-            &Actor::Human,
-            &s.path,
-            "app.js",
-            b"window.app = 2;",
-            None,
-            Instant::now(),
-        )
-        .unwrap();
+    save_file(
+        s.k(),
+        Some(&dir),
+        &s.path,
+        "app.js",
+        "window.app = 2;",
+        None,
+    )
+    .unwrap();
     assert!(!look(&s, &dir).unfinished);
     assert!(open(&s, &dir).is_ok());
 }

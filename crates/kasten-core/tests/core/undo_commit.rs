@@ -160,6 +160,26 @@ fn body(text: &str) -> String {
 }
 
 #[test]
+fn a_change_put_back_by_undoing_its_undo_can_be_undone_again() {
+    let (t, k, h) = open();
+    let before = h.tree_id("HEAD").unwrap();
+    let note = k.create(&Actor::Human, &page("Scratch"), NOW).unwrap();
+    let after = h.tree_id("HEAD").unwrap();
+    let commit = head(&k);
+    k.undo_commit(&commit, NOW).unwrap();
+    let undo = head(&k);
+    k.undo_commit(&undo, NOW).unwrap();
+    assert_eq!(h.tree_id("HEAD").unwrap(), after, "byte for byte");
+
+    // It stands again, so it is not "already undone", and its undo is.
+    assert!(k.undo_commit(&undo, NOW).is_err());
+    let undone = k.undo_commit(&commit, NOW).unwrap();
+    assert_eq!(undone.reverted, vec![commit]);
+    assert!(!t.vault.root().join(&note.meta.path).exists());
+    assert_eq!(h.tree_id("HEAD").unwrap(), before);
+}
+
+#[test]
 fn the_first_change_of_a_history_is_not_undone() {
     let (t, k, h) = open();
     let first = head(&k);

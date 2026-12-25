@@ -66,6 +66,17 @@ describe("rows in order by hand", () => {
     expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-flights", "n-intro", "n-budget"] }]);
   });
 
+  it("takes the picked rows along", async () => {
+    const { grid, runBatch } = await open();
+    for (const title of ["Book flights", "Plan budget"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
+    const drag = dragData();
+    fireEvent.dragStart(within(rowOf(grid, "Plan budget")).getByRole("button", { name: "Move Plan budget" }), { dataTransfer: drag });
+    fireEvent.drop(rowOf(grid, "Write intro"), { dataTransfer: drag, clientY: 0 });
+    await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
+    expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-intro", "n-flights", "n-budget"] }]);
+    await waitFor(() => expect(toasts().at(-1)).toBe("Moved 2 pages"));
+  });
+
   it("reorders by dragging a grip onto another row, above or below it", async () => {
     const { grid, runBatch } = await open();
     const drag = dragData();

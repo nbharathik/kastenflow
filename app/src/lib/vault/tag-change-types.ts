@@ -67,6 +67,8 @@ export interface TagRename {
   collections: string[];
   projects: string[];
   smartPages: string[];
+  /** The automations that name the tag. */
+  automations: string[];
   /** The tag's own file and where it is afterwards. */
   database: string | null;
   /** What the staying tag gets from the other one. */

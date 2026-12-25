@@ -85,6 +85,17 @@ fn a_document_is_found_by_its_folder_its_title_or_a_file_in_it() {
 }
 
 #[test]
+fn a_document_is_found_by_the_title_it_was_made_with() {
+    let (t, k) = open();
+    let path = k.new_latex_path("My first paper", None).unwrap();
+    let file = t.vault.root().join(&path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "\\documentclass{article}\n").unwrap();
+    let doc = k.latex_find_doc("My first paper").unwrap();
+    assert_eq!(doc.main_path, path);
+}
+
+#[test]
 fn a_name_that_is_no_document_or_is_two_says_what_to_do() {
     let (t, k) = open();
     let none = invalid(k.latex_find_doc("no such paper"));
