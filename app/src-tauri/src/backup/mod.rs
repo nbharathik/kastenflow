@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use self::contract::BackupError;
 use crate::app_settings::AppSettings;
-use crate::closing::MAIN;
+use crate::closing::{MAIN, ask};
 use crate::commands::notes::OpenVault;
 
 pub use schedule::{file_if_due, file_wait, final_backup};
@@ -134,6 +134,19 @@ pub async fn backup_file_now(
     written
 }
 
+/// Has the pages in windows of their own write, as the main window has itself:
+/// nothing comes in while something typed cannot be saved.
+fn windows_written(app: &AppHandle) -> Result<(), String> {
+    let left = ask::page_windows_write(app);
+    if left.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Could not save {}, so nothing else was done. Try again once it is saved",
+        ask::names(&left)
+    ))
+}
+
 /// Gets the latest from the backup remote: the other computer's changes
 /// come in beside this one's, and nothing is overwritten or lost.
 #[tauri::command]
@@ -144,6 +157,7 @@ pub async fn get_latest(
     let kasten = state.require()?;
     let asked = app.clone();
     let latest = blocking(move || {
+        windows_written(&asked)?;
         crate::git_host::visibility::require_cleared(&asked, &kasten)?;
         Ok::<_, BackupError>(kasten.get_latest(Instant::now())?)
     })
@@ -161,7 +175,9 @@ pub async fn get_latest_from_file(
 ) -> Result<Latest, String> {
     let kasten = state.require()?;
     let file = crate::commands::vaults::expand(&path, app.path().home_dir().ok());
+    let asked = app.clone();
     let latest = blocking(move || {
+        windows_written(&asked)?;
         kasten
             .get_latest_from_file(&file, Instant::now())
             .map_err(|e| e.to_string())

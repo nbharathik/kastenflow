@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::blocking;
 use super::contract::BackupError;
-use crate::closing::MAIN;
+use crate::closing::{MAIN, ask};
 use crate::commands::notes::OpenVault;
 use crate::git_host::visibility;
 
@@ -24,6 +24,8 @@ pub async fn backup_now(
     let kasten = state.require().map_err(BackupError::other)?;
     let asked = app.clone();
     let answer = blocking(move || {
+        // What a page's own window cannot write is said there, and goes with the next backup.
+        ask::page_windows_write(&asked);
         visibility::require_cleared(&asked, &kasten)?;
         Ok::<_, BackupError>(kasten.back_up_now(Instant::now().millis))
     })
@@ -77,8 +79,11 @@ pub async fn backup_look(
     unsaved_edits: bool,
 ) -> Result<SyncAnswer, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
+    let asked = app.clone();
     let answer = blocking(move || {
-        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, false)?)
+        // The main window speaks only for itself: a page in a window of its own is asked here.
+        let unsaved = unsaved_edits || ask::page_windows_unsaved(&asked);
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved, false)?)
     })
     .await?;
     tell(&app, &answer);
@@ -97,7 +102,8 @@ pub async fn sync_now(
     let asked = app.clone();
     let answer = blocking(move || {
         visibility::require_cleared(&asked, &kasten)?;
-        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved_edits, true)?)
+        let unsaved = unsaved_edits || !ask::page_windows_write(&asked).is_empty();
+        Ok::<_, BackupError>(kasten.sync(Instant::now(), unsaved, true)?)
     })
     .await?;
     tell(&app, &answer);

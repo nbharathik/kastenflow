@@ -4,7 +4,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
-import { writeWaiting } from "../features/workspace/page/before-exit";
+import { answerForWindow, writeWaiting } from "../features/workspace/page/before-exit";
 import { notSavedWords } from "../features/workspace/page/not-saved";
 import { PaneContext } from "../features/workspace/pane-context";
 import { startLive } from "../features/workspace/status";
@@ -45,7 +45,11 @@ function useWriteThenClose(): void {
       return () => window.removeEventListener("pagehide", hide);
     }
     const listening = hear("kasten://page-closing", () => void writeThenClose());
-    return () => void listening.then((stop) => stop(), () => {});
+    const stopAnswering = answerForWindow();
+    return () => {
+      stopAnswering();
+      void listening.then((stop) => stop(), () => {});
+    };
   }, []);
 }
 
