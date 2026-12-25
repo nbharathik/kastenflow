@@ -60,7 +60,7 @@ export function SimilarNotes({ client, path, stamp }: { client: VaultClient; pat
 function SimilarRow({ note }: { note: RelatedNote }) {
   const { title, icon } = useAsListed(note);
   return (
-    <li className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [note.path])}>
+    <li data-flip={`similar ${note.path}`} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [note.path])}>
       <button type="button" className="kasten-link-open" title={`Open ${title} (Ctrl+click: new tab, Shift+click: side stack)`} onClick={(e) => useWorkspace.getState().openPath(note.path, howFrom(e))}>
         <span className="kasten-link-title">
           <IconOrEmoji icon={icon} /> {title}

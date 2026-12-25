@@ -265,12 +265,17 @@
   gap: 2px;
   padding: 0 2px;
   border-radius: var(--radius-md);
+  user-select: none;
+  -webkit-user-select: none;
 }
 .kasten-dash-customize li:hover {
   background: var(--color-hover);
 }
-.kasten-dash-customize li.is-over {
-  background: var(--color-soft);
+.kasten-dash-customize li.is-held {
+  position: relative;
+  z-index: 1;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
 }
 .kasten-dash-customize li.is-on {
   cursor: grab;

@@ -37,6 +37,8 @@ export interface Document {
   /** The pages it goes out with, the first at the root; null for a page by itself. */
   tree: Branch | null;
   wide?: boolean;
+  /** The code of the language it is written in, when it says one. */
+  language?: string | null;
 }
 
 const attr = (value: string) => escapeHtml(value);
@@ -141,13 +143,13 @@ function parentOf(tree: Branch, address: string): Branch | null {
   return null;
 }
 
-function html(doc: Pick<Document, "title" | "description" | "card" | "siteUrl" | "listed">, style: string, body: string[]): string {
+function html(doc: Pick<Document, "title" | "description" | "card" | "siteUrl" | "listed" | "language">, style: string, body: string[]): string {
   const title = attr(doc.title);
   const picture = doc.siteUrl && doc.card ? attr(doc.siteUrl + doc.card.file.path) : null;
   const size = doc.card?.size;
   return `${[
     "<!DOCTYPE html>",
-    "<html>",
+    doc.language ? `<html lang="${attr(doc.language)}">` : "<html>",
     "<head>",
     `<meta charset="utf-8">`,
     `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,

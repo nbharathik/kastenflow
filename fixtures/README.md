@@ -14,6 +14,11 @@ Everything tests read lives here. Tests never touch a real vault.
   vault: one small project with its pages, whiteboard, table and deck, a few notes
   and a week of the journal. It is written as if today were 2026-10-07, and its days
   are moved when it opens (`app/src/features/workspace/preview/example-days.ts`).
+- `vault-1.2.5/`: a vault made and used with version 1.2.5's own programs, and partly
+  written by hand: its history, settings, trash, waiting proposals and comments are
+  part of it. The tests open it with today's version, which must write nothing by
+  opening it and lose nothing by using it. Its hidden folders are called `dot-git`,
+  `dot-kasten` and `dot-trash` here. Never make it again with a newer version.
 - `roundtrip/`: tricky Markdown that must survive open-and-save byte for byte,
   both in the Rust core and through the page editor. Each file targets
   one kind of trouble: alternative list markers and emphasis styles, setext

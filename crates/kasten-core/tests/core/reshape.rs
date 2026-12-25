@@ -199,3 +199,129 @@ fn notes_that_say_the_same_are_found_in_a_project_and_around_one_note() {
             .is_empty()
     );
 }
+
+#[test]
+fn a_link_to_a_heading_both_pages_have_goes_to_the_merged_pages_own_section() {
+    let (t, k, s) = open();
+    const THIRD: &str = "library/part-two.md";
+    write(&t, &k, INTO, "A", "## Notes\n\nA notes. [[B#Notes]]\n");
+    write(
+        &t,
+        &k,
+        PART,
+        "B",
+        "## Notes\n\nB notes.\n\n## Own\n\nSee [[#Notes]] and [[#Own]].\n",
+    );
+    write(&t, &k, THIRD, "C", "## Own\n\n## b\n\nC.\n");
+    write(
+        &t,
+        &k,
+        OTHER,
+        "Reader",
+        "[[A#Notes]] [[B#Notes]] [[B#own]] [[C#Own|c]] [[C#B]] [[B#Nowhere]] [[C]]\n",
+    );
+    let told = done(k.agent_run(&s, &merge(INTO, &[PART, THIRD]), NOW).unwrap());
+    assert_eq!(
+        body(&t, OTHER),
+        "[[A#Notes]] [[A#B]] [[A#own]] [[A#C|c]] [[A#C]] [[A#B]] [[A#C|C]]\n"
+    );
+    let merged = body(&t, INTO);
+    assert!(merged.contains("A notes. [[A#B]]"), "{merged}");
+    assert!(merged.contains("See [[A#B]] and [[#Own]]."), "{merged}");
+    let warnings = told["warnings"].to_string();
+    for says in ["“B#Notes”", "“C#Own”", "“C#B”"] {
+        assert!(warnings.contains(says), "{says} in {warnings}");
+    }
+    assert!(!warnings.contains("own”"), "{warnings}");
+}
+
+#[test]
+fn a_merged_page_whose_title_is_a_heading_already_gets_one_of_its_own() {
+    let (t, k, s) = open();
+    write(&t, &k, INTO, "A", "## B\n\nMine.\n");
+    write(&t, &k, PART, "B", "Theirs.\n");
+    write(&t, &k, OTHER, "Reader", "[[B]]\n");
+    done(k.agent_run(&s, &merge(INTO, &[PART]), NOW).unwrap());
+    assert_eq!(body(&t, INTO), "## B\n\nMine.\n\n## B (2)\n\nTheirs.\n");
+    assert_eq!(body(&t, OTHER), "[[A#B (2)|B]]\n");
+}
+
+#[test]
+fn footnotes_and_link_definitions_stay_with_their_claims() {
+    let (t, k, s) = open();
+    write(&t, &k, INTO, "A", "Claim A.[^1]\n\n[^1]: Source A\n");
+    write(&t, &k, PART, "B", "Claim B.[^1]\n\n[^1]: Source B\n");
+    let told = done(k.agent_run(&s, &merge(INTO, &[PART]), NOW).unwrap());
+    assert_eq!(
+        body(&t, INTO),
+        "Claim A.[^1]\n\n[^1]: Source A\n\n## B\n\nClaim B.[^2]\n\n[^2]: Source B\n"
+    );
+    assert!(
+        told["warnings"].to_string().contains("[^1] is [^2]"),
+        "{told}"
+    );
+
+    let text = "Lead[^a].\r\n\r\n## One\r\n\r\nSee [x].\r\n\r\n## Two\r\n\r\nClaim[^1] and lead[^a]\r\n\r\n## Three\r\n\r\nLast.\r\n\r\n[^1]: note, see [[#One]]\r\n[^a]: both\r\n\r\n[x]: https://x.example\r\n";
+    write(&t, &k, OTHER, "Cut", text);
+    let told = done(k.agent_run(&s, &split_op(OTHER), NOW).unwrap());
+    let part = |n: usize| body(&t, told["pages"][n]["path"].as_str().unwrap());
+    assert_eq!(
+        body(&t, OTHER),
+        "Lead[^a].\r\n\r\n[[One]]\r\n\r\n[[Two]]\r\n\r\n[[Three]]\r\n\r\n[^a]: both\r\n"
+    );
+    assert_eq!(part(0), "See [x].\r\n\r\n[x]: https://x.example\r\n");
+    assert_eq!(
+        part(1),
+        "Claim[^1] and lead[^a]\r\n\r\n[^1]: note, see [[One]]\r\n[^a]: both\r\n"
+    );
+    assert_eq!(part(2).trim_end(), "Last.");
+}
+
+#[test]
+fn comments_go_along_with_a_merged_page_to_the_section_they_are_about() {
+    use kasten_core::comments::{Anchor, NewComment};
+    let (t, k, s) = open();
+    write(&t, &k, INTO, "A", "Top.\n\n---\n\n## Costs\n\nMine.\n");
+    write(
+        &t,
+        &k,
+        PART,
+        "B",
+        "Theirs.\n\n---\n\n## Costs\n\nMore money.\n",
+    );
+    let comment = |page: &str, section: &str, quote: Option<&str>, text: &str| {
+        let new = NewComment {
+            anchor: Anchor {
+                section: section.into(),
+                nth: 1,
+                quote: quote.map(str::to_owned),
+                prefix: None,
+                suffix: None,
+            },
+            text: text.into(),
+        };
+        k.add_comment(&Actor::Human, page, &new, NOW).unwrap()
+    };
+    comment(INTO, "Costs", None, "of A");
+    comment(PART, "Costs", Some("More money."), "how much?");
+    comment(PART, "Theirs.", Some("Theirs."), "whose?");
+    k.commit_external().unwrap();
+    let before = snapshot(t.vault.root());
+    let told = done(k.agent_run(&s, &merge(INTO, &[PART]), NOW).unwrap());
+    assert_eq!(told["comments_moved"], 2, "{told}");
+    let all = k.comments(INTO).unwrap();
+    let seen: Vec<(&str, &str, u32)> = all
+        .iter()
+        .map(|c| (c.text.as_str(), c.anchor.section.as_str(), c.anchor.nth))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("of A", "Costs", 1),
+            ("how much?", "Costs", 2),
+            ("whose?", "", 1)
+        ]
+    );
+    assert!(k.undo_session(&s.id, NOW).unwrap().conflict.is_none());
+    assert_eq!(snapshot(t.vault.root()), before);
+}

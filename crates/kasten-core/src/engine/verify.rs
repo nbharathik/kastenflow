@@ -51,7 +51,7 @@ fn problem(kind: &str, path: Option<&str>, detail: impl Into<String>) -> Problem
     }
 }
 
-fn is_day(s: &str) -> bool {
+pub(crate) fn is_day(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 10
         && b[4] == b'-'

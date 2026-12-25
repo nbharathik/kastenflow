@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GAP_X, GAP_Y, OUTER_W, PAD, PITCH_X, columnsFor, geometryOf, lineAt, spotAt, tileAt } from "./layout.ts";
+import { GAP_X, GAP_Y, OUTER_W, PAD, PITCH_X, columnsFor, geometryOf, gridShifts, spotAt, tileAt } from "./layout.ts";
 
 const size = { w: 960, h: 540 };
 const four = geometryOf(size, 1400);
@@ -42,43 +42,60 @@ describe("spotAt", () => {
   const at = (x: number, y: number, count = 10) => spotAt(x, y, count, four);
 
   it("is the gap before a tile over its left half and after it over its right half", () => {
-    expect(at(10, 10)).toEqual({ gap: 0, side: "start" });
-    expect(at(OUTER_W / 2 - 1, 10)).toEqual({ gap: 0, side: "start" });
-    expect(at(OUTER_W / 2 + 1, 10)).toEqual({ gap: 1, side: "end" });
-    expect(at(PITCH_X + 10, 10)).toEqual({ gap: 1, side: "start" });
-    expect(at(PITCH_X + 200, four.pitchY + 10)).toEqual({ gap: 6, side: "end" });
+    expect(at(10, 10)).toEqual({ gap: 0 });
+    expect(at(OUTER_W / 2 - 1, 10)).toEqual({ gap: 0 });
+    expect(at(OUTER_W / 2 + 1, 10)).toEqual({ gap: 1 });
+    expect(at(PITCH_X + 10, 10)).toEqual({ gap: 1 });
+    expect(at(PITCH_X + 200, four.pitchY + 10)).toEqual({ gap: 6 });
   });
 
   it("takes the nearer tile for a point between two", () => {
     // In the gap between the first tile and the second: the same gap from either side.
-    expect(at(OUTER_W + 4, 10)).toEqual({ gap: 1, side: "end" });
-    expect(at(OUTER_W + GAP_X - 4, 10)).toEqual({ gap: 1, side: "start" });
+    expect(at(OUTER_W + 4, 10)).toEqual({ gap: 1 });
+    expect(at(OUTER_W + GAP_X - 4, 10)).toEqual({ gap: 1 });
     // In the gap between two rows.
-    expect(at(10, four.tileHeight + 4)).toEqual({ gap: 0, side: "start" });
-    expect(at(10, four.tileHeight + GAP_Y - 2)).toEqual({ gap: 4, side: "start" });
+    expect(at(10, four.tileHeight + 4)).toEqual({ gap: 0 });
+    expect(at(10, four.tileHeight + GAP_Y - 2)).toEqual({ gap: 4 });
   });
 
   it("is the end for a point past the last tile, and clamps a point outside the grid", () => {
     // The last row holds tiles 8 and 9; the third column of it is empty.
-    expect(at(2 * PITCH_X + 10, 2 * four.pitchY + 10)).toEqual({ gap: 10, side: "end" });
-    expect(at(9999, 9999)).toEqual({ gap: 10, side: "end" });
-    expect(at(-50, -50)).toEqual({ gap: 0, side: "start" });
-    expect(at(9999, 10)).toEqual({ gap: 4, side: "end" });
-    expect(spotAt(10, 10, 1, four)).toEqual({ gap: 0, side: "start" });
+    expect(at(2 * PITCH_X + 10, 2 * four.pitchY + 10)).toEqual({ gap: 10 });
+    expect(at(9999, 9999)).toEqual({ gap: 10 });
+    expect(at(-50, -50)).toEqual({ gap: 0 });
+    expect(at(9999, 10)).toEqual({ gap: 4 });
+    expect(spotAt(10, 10, 1, four)).toEqual({ gap: 0 });
   });
 });
 
-describe("lineAt", () => {
-  it("draws the line in the gap before a tile, or after the one before it", () => {
-    expect(lineAt({ gap: 1, side: "start" }, 10, four)).toEqual({ left: PITCH_X - GAP_X / 2 - 1.5, top: 0 });
-    expect(lineAt({ gap: 1, side: "end" }, 10, four)).toEqual({ left: OUTER_W + GAP_X / 2 - 1.5, top: 0 });
-    expect(lineAt({ gap: 0, side: "start" }, 10, four)).toEqual({ left: -GAP_X / 2 - 1.5, top: 0 });
+describe("gridShifts", () => {
+  const order = ["a", "b", "c", "d", "e", "f"];
+  const right = { x: PITCH_X, y: 0 };
+  const left = { x: -PITCH_X, y: 0 };
+
+  it("sends every other tile to the place it would have after the drop, over the end of a row too", () => {
+    // Four across: b goes before f, so c and d go one to the left, and e from the second row to the end of the first.
+    const shifts = gridShifts(order, ["b"], 5, four);
+    expect([...shifts.keys()]).toEqual(["c", "d", "e"]);
+    expect(shifts.get("c")).toEqual(left);
+    expect(shifts.get("e")).toEqual({ x: 3 * PITCH_X, y: -four.pitchY });
   });
 
-  it("puts the end of a row at the end of that row, and the end of the grid after the last tile", () => {
-    // After tile 3, at the right of the first row, and not at the start of the second.
-    expect(lineAt({ gap: 4, side: "end" }, 10, four)).toEqual({ left: 3 * PITCH_X + OUTER_W + GAP_X / 2 - 1.5, top: 0 });
-    expect(lineAt({ gap: 4, side: "start" }, 10, four)).toEqual({ left: -GAP_X / 2 - 1.5, top: four.pitchY });
-    expect(lineAt({ gap: 10, side: "end" }, 10, four)).toEqual({ left: PITCH_X + OUTER_W + GAP_X / 2 - 1.5, top: 2 * four.pitchY });
+  it("makes room for several slides, whichever way they go", () => {
+    const shifts = gridShifts(order, ["c", "e"], 0, four);
+    expect(shifts.get("a")).toEqual({ x: 2 * PITCH_X, y: 0 });
+    expect(shifts.has("c")).toBe(false);
+    expect(shifts.has("f")).toBe(false);
+    expect(gridShifts(order, ["b"], 0, four).get("a")).toEqual(right);
+  });
+
+  it("leaves slides that are copied where they are, and moves what comes after the gap", () => {
+    const shifts = gridShifts(order, ["a"], 4, four, true);
+    expect([...shifts]).toEqual([["e", right], ["f", right]]);
+  });
+
+  it("moves nothing when the slides would land where they are", () => {
+    expect(gridShifts(order, ["b"], 1, four).size).toBe(0);
+    expect(gridShifts(order, ["b"], 2, four).size).toBe(0);
   });
 });

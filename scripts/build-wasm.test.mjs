@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { exportedNames, importedNames, isStale, lockedVersion, missingExports, sourceHash, staleReason } from "./build-wasm.mjs";
+import { exportedNames, askedNames, isStale, lockedVersion, missingExports, sourceHash, staleReason } from "./build-wasm.mjs";
 
 test("reads the wasm-bindgen version from Cargo.lock", () => {
   const lock = ['[[package]]', 'name = "wasm-bindgen-futures"', 'version = "0.4.78"', "", '[[package]]', 'name = "wasm-bindgen"', 'version = "0.2.128"', ""].join("\n");
@@ -25,7 +25,7 @@ const GLUE = [
 ].join("\n");
 
 /** A folder laid out like the repository: the Rust behind the build, the code that imports the glue, and a finished build. */
-function tree({ glue = GLUE, callers = 'import init, { SlidesEngine, closestReference as closest } from "../pkg/slides_wasm.js";\n' } = {}) {
+function tree({ glue = GLUE, callers = 'const loaded = await import("../pkg/slides_wasm.js");\nglue.SlidesEngine.create(title);\nglue.closestReference(key);\n' } = {}) {
   const base = mkdtempSync(join(tmpdir(), "build-wasm-"));
   for (const dir of ["crates/slides-core/src", "crates/slides-pptx/src", "packages/slides-wasm/src", "packages/slides-wasm/ts", "packages/slides-wasm/pkg"]) mkdirSync(join(base, dir), { recursive: true });
   for (const file of ["Cargo.toml", "Cargo.lock", "packages/slides-wasm/Cargo.toml"]) writeFileSync(join(base, file), `# ${file}\n`);
@@ -50,7 +50,7 @@ test("a build that was never made is stale", () => {
   assert.match(staleReason(base), /not been built/);
 });
 
-test("a build made from these sources that has what the editor imports is fresh", () => {
+test("a build made from these sources that has what the editor asks for is fresh", () => {
   assert.equal(staleReason(stamped(tree())), null);
 });
 
@@ -96,29 +96,27 @@ test("reads the names the glue exports", () => {
   assert.deepEqual([...exportedNames(GLUE)].sort(), ["SlidesEngine", "closestReference", "default", "initSync", "specs"]);
 });
 
-test("reads the names the editor's code takes from the glue, not the types and not the aliases", () => {
+test("reads the names the editor's code asks the glue for, not the types and not what only looks like one", () => {
   const source = [
-    'import init, { type InitInput, SlidesEngine, expandElement, readingOrder as orderOf } from "../pkg/slides_wasm.js";',
-    'import type { Everything } from "../pkg/slides_wasm.js";',
-    'import { elsewhere } from "./elsewhere.ts"',
-    "import {",
-    "  closestReference as closest,",
-    "  type Only,",
-    "  specs,",
-    '} from "../pkg/slides_wasm.js"',
+    'import type { InitInput, Everything } from "../pkg/slides_wasm.js";',
+    'import { glue } from "./glue.ts";',
+    'const loaded = await import("../pkg/slides_wasm.js");',
+    "const raw = guard(() => glue.SlidesEngine.create(title, theme, seed));",
+    "const order = JSON.parse(glue.readingOrder(boxes)) as number[];",
+    "return glue.specs() ?? this.glue.notThis ?? myglue.norThis;",
   ].join("\n");
-  assert.deepEqual(importedNames(source).sort(), ["SlidesEngine", "closestReference", "default", "expandElement", "readingOrder", "specs"]);
+  assert.deepEqual(askedNames(source).sort(), ["SlidesEngine", "default", "readingOrder", "specs"]);
 });
 
-test("a build that lacks a name the editor imports is stale, whatever its sources say", () => {
+test("a build that lacks a name the editor asks for is stale, whatever its sources say", () => {
   // The error a person saw: the module does not provide an export named 'closestReference'.
   const base = stamped(tree({ glue: GLUE.replace("export function closestReference(key) {\n}\n", "") }));
   assert.deepEqual(missingExports(base), ["closestReference"]);
   assert.match(staleReason(base), /does not export closestReference/);
 });
 
-test("tests of the editor's code may import what the build does not have", () => {
+test("tests of the editor's code may ask for what the build does not have", () => {
   const base = stamped(tree());
-  writeFileSync(join(base, "packages/slides-wasm/ts/engine.test.ts"), 'import { notThere } from "../pkg/slides_wasm.js";\n');
+  writeFileSync(join(base, "packages/slides-wasm/ts/engine.test.ts"), "glue.notThere();\n");
   assert.deepEqual(missingExports(base), []);
 });

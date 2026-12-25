@@ -52,8 +52,11 @@ import { DeckFontStyle } from "../editor/fonts/DeckFonts.tsx";
 import "./present.css";
 
 // All the slides, the notes and the line for a question: after the first slide is up.
-const loadOver = () => import("./ShowOver.tsx");
-const ShowOver = lazy(async () => ({ default: (await loadOver()).ShowOver }));
+type Over = { default: typeof import("./ShowOver.tsx").ShowOver };
+let overHere: Over | null = null;
+const loadOver = async (): Promise<Over> => (overHere ??= { default: (await import("./ShowOver.tsx")).ShowOver });
+// Fetched by then, it answers at once: React holds back for 300 ms what comes after a wait, however short the wait was.
+const ShowOver = lazy(() => (overHere ? ({ then: (told: (over: Over) => void) => told(overHere as Over) } as unknown as Promise<Over>) : loadOver()));
 
 export interface PresentModeProps {
   deck: Deck;

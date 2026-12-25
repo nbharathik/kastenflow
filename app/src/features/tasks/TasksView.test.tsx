@@ -105,7 +105,7 @@ describe("Tasks", () => {
     expect(notices()).toEqual([]);
     await put("Call the plumber");
     expect(notices().map((t) => t.text)).toEqual(["Added “Call the plumber”, which the filters hide"]);
-    await act(async () => void notices()[0]!.action!.run(() => {}));
+    await act(async () => void notices()[0]!.action!.run());
     expect(await screen.findByRole("checkbox", { name: "Call the plumber" })).toBeTruthy();
   });
 

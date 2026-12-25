@@ -20,7 +20,7 @@ import { inFront } from "../../in-front";
 import { applyView, columnsOf, notesWith, type Column } from "../../model";
 import { strays } from "../../save-value";
 import { withRevealed } from "../../use-membership";
-import { openBeside, useBeside } from "../beside";
+import { useListPeek } from "../../../peek/order";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
 import { useTyping, withFreshLast, type Typing } from "../list/use-typing";
 import { shownDefs } from "../shown";
@@ -105,13 +105,13 @@ export function Board(props: ViewProps & { def: PropDef }) {
   const hint = useId();
   const [menuAt, setMenuAt] = useState<RowMenuAt | null>(null);
   const asked = usePageActions({ properties });
-  const peek = useBeside();
   const [main, setMain] = useState(false);
   // The one list its view is about hears its keys before it was clicked. One that stands in a page with others waits for a click.
   useLayoutEffect(() => {
     setMain(!bare && root.current !== null && !root.current.closest(".kasten-page-editor"));
   }, [bare]);
   const rows = useMemo(() => drawn.map((c) => ({ id: `column ${columnKey(c.value)}`, items: c.notes.map((n) => n.path) })), [drawn]);
+  const beside = useListPeek(useMemo(() => rows.flatMap((c) => c.items), [rows]));
   const byPath = useMemo(() => new Map(notes.map((n) => [n.path, n])), [notes]);
   const openField = typing.open;
   const keys = useListKeys({
@@ -120,8 +120,7 @@ export function Board(props: ViewProps & { def: PropDef }) {
     main,
     pickable: true,
     onOpen: (path, event) => useWorkspace.getState().openPath(path, howFromView(event)),
-    onPeek: openBeside,
-    peek,
+    ...beside,
     onNew: (near) => {
       const column = (near && columnOf(drawn, near)) || drawn.find((c) => takesCards(c.value, def));
       if (column) openField(columnKey(column.value));

@@ -3,6 +3,8 @@
 use git2::{Oid, Repository, Sort};
 
 use super::log::{CommitInfo, entry_id, info, names_version_of};
+use super::moved::Follow;
+use super::walk::entries;
 use crate::error::Result;
 
 /// Whether `path` is not the same in `tree` and `before`. A folder the two
@@ -55,6 +57,16 @@ pub(super) fn is_about(
     )
 }
 
+/// Whether a commit is listed for the file followed, which is then where it
+/// was before the commit: a moved deck goes on at its earlier place.
+fn is_next(repo: &Repository, commit: &git2::Commit, file: &mut Option<Follow>) -> Result<bool> {
+    let listed = is_about(repo, commit, file.as_ref().map(|file| file.path.as_str()))?;
+    if let Some(file) = file.as_mut().filter(|_| listed) {
+        file.step(commit)?;
+    }
+    Ok(listed)
+}
+
 /// `log`, walked from `head`. A line of commits with one parent each is
 /// followed as it is; from the first one with two on, git sorts what is left,
 /// for which it has to read every commit there is.
@@ -65,9 +77,10 @@ pub(super) fn walk_log(
     limit: usize,
 ) -> Result<Vec<CommitInfo>> {
     let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
     let mut commit = repo.find_commit(head)?;
     while out.len() < limit && commit.parent_count() < 2 {
-        if is_about(repo, &commit, path)? {
+        if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
         if commit.parent_count() == 0 {
@@ -87,9 +100,37 @@ pub(super) fn walk_log(
             break;
         }
         let commit = repo.find_commit(id?)?;
-        if is_about(repo, &commit, path)? {
+        if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
+    }
+    Ok(out)
+}
+
+/// `log` of a history with a part lost: every entry that can still be
+/// reached. For a page, one whose lists of files cannot be read is left out.
+pub(super) fn walk_around(
+    repo: &Repository,
+    path: Option<&str>,
+    limit: usize,
+) -> Result<Vec<CommitInfo>> {
+    let most = if path.is_some() { usize::MAX } else { limit };
+    let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
+    for id in entries(repo, Sort::TOPOLOGICAL | Sort::TIME, most)? {
+        if out.len() >= limit {
+            break;
+        }
+        let commit = repo.find_commit(id)?;
+        let here = file.as_ref().map(|file| file.path.as_str());
+        if !is_about(repo, &commit, here).unwrap_or(false) {
+            continue;
+        }
+        if let Some(file) = &mut file {
+            // Where a list is lost, the file is looked for where it was last known.
+            let _ = file.step(&commit);
+        }
+        out.push(info(&commit));
     }
     Ok(out)
 }

@@ -11,6 +11,7 @@ import { lineIcon } from "../../../../ui/glyph";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { titleOf } from "../../../workspace/names";
 import { Glyph } from "./icons";
+import { Said } from "../../../../ui/Said";
 
 const FRESH_MS = 1600;
 
@@ -117,9 +118,9 @@ export function NewRow({ into, tagged, open, onOpen, onClose, make, onAdded, cou
             New
           </button>
         )}
-        <span className="kasten-table-count sr-only" aria-live="polite">
+        <Said about="results" className="kasten-table-count sr-only">
           {count.toLocaleString()} {count === 1 ? "note" : "notes"}
-        </span>
+        </Said>
       </div>
     </div>
   );

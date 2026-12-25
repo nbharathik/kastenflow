@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
 import { Modal } from "../../../ui/Modal";
+import { Words } from "../../../ui/Words";
 import { useWorkspace } from "../../workspace/store";
 import { untouched } from "../../workspace/undo";
 import type { CompareRequest } from "./compare-state";
@@ -138,7 +139,7 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
           Create outline
         </Button>
         <Button tone="primary" disabled={chosen.length === 0 || busy} onClick={() => void make("comparison")}>
-          {busy ? "Making…" : "Create comparison page"}
+          <Words room="Create comparison page">{busy ? "Making…" : "Create comparison page"}</Words>
         </Button>
       </footer>
     </Modal>

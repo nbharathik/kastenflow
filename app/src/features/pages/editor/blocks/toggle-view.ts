@@ -51,7 +51,7 @@ class ToggleView implements NodeView {
     this.contentDOM = el("div", "kasten-toggle-main");
     this.dom.append(this.arrow, this.contentDOM);
     // A toggle opens as the file says; one with nothing inside yet opens for typing.
-    this.fold = Fold.of(node, view, getPos, Boolean(node.attrs.open) || isBlankBody(node), () => this.render());
+    this.fold = Fold.of(node, view, getPos, Boolean(node.attrs.open) || isBlankBody(node), () => this.render(), { block: this.dom, body: this.contentDOM });
     this.render();
   }
 

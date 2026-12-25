@@ -3,6 +3,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
+import { useFlip } from "../../lib/flip";
 import type { KeyUses } from "../../lib/vault/reference-types";
 import { Icon } from "../../ui/Icon";
 import type { RefRow, RowOrder } from "./rows";
@@ -46,6 +47,7 @@ export function citedIn(uses: KeyUses | undefined): string {
 
 export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onTick, onTickAll, uses }: Props) {
   const body = useRef<HTMLTableSectionElement>(null);
+  useFlip(body, rows.map((r) => r.id).join("\n"));
   const all = rows.length > 0 && rows.every((r) => ticked.has(r.id));
 
   /** Up and Down move to the next row and select it, as in a list. */
@@ -91,7 +93,7 @@ export function RefTable({ rows, order, onOrder, selected, onSelect, ticked, onT
       </thead>
       <tbody ref={body} onKeyDown={onKeyDown}>
         {rows.map((row) => (
-          <tr key={row.id} className={`border-b border-line align-top hover:bg-hover ${selected === row.id ? "bg-selected" : ""}`}>
+          <tr key={row.id} data-flip={row.id} className={`border-b border-line align-top hover:bg-hover ${selected === row.id ? "bg-selected" : ""}`}>
             <td className="px-2 py-2">
               <input type="checkbox" aria-label={`Tick ${row.key}`} checked={ticked.has(row.id)} onChange={() => onTick(row.id)} />
             </td>

@@ -17,6 +17,7 @@ import { usePrefs } from "../workspace/prefs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useWorkspace } from "../workspace/store";
 import { noteAt, projects } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import { FilterMenu, LookControls, ScopeBar, SearchBox } from "./GraphBar";
 import { GraphCanvas, type GraphCanvasHandle } from "./GraphCanvas";
 import { Legend, NodeCard } from "./GraphParts";
@@ -28,6 +29,7 @@ import { useFullScreen } from "./use-full-screen";
 import { useLayout } from "./use-layout";
 import { useVaultGraph } from "./use-graph";
 import { isPagePath } from "../../lib/vault/note-name";
+import { Said } from "../../ui/Said";
 
 export interface GraphViewProps {
   /** A page to show the graph around, or a project page to show its project. */
@@ -48,10 +50,10 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
   const pageLinksOpen = usePrefs((s) => s.pageLinksOpen);
   const [prefs, patch] = useGraphPrefs();
 
-  const [choice, setChoice] = useState<ScopeChoice>(() => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
-  const [anchor, setAnchor] = useState<string | null>(() => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
-  const [pickedProject, setPickedProject] = useState<string | null>(() => (path && isProjectPage(path) ? projectFolder(path) : null));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [choice, setChoice] = usePlaceState<ScopeChoice>("graph scope", () => (path ? (isProjectPage(path) ? "project" : "page") : prefs.scope));
+  const [anchor, setAnchor] = usePlaceState<string | null>("graph around", () => (path && !isProjectPage(path) ? path : (recent.find((p) => isPagePath(p) && noteAt(notes, p)) ?? null)));
+  const [pickedProject, setPickedProject] = usePlaceState<string | null>("graph project", () => (path && isProjectPage(path) ? projectFolder(path) : null));
+  const [selectedId, setSelectedId] = usePlaceState<string | null>("graph picked", null);
   const [round, setRound] = useState(0);
 
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
@@ -186,6 +188,7 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
         <GraphCanvas
           ref={canvas}
           key={key}
+          scope={key}
           model={model}
           places={layout.places}
           handlers={handlers}
@@ -209,16 +212,16 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
           />
         )}
         <div className="kasten-graph-foot">
-          <p className="text-12 text-muted" aria-live="polite">
+          <Said as="p" about="graph" className="text-12 text-muted">
             {counts.things.toLocaleString()} {counts.things === 1 ? "thing" : "things"}, {counts.links.toLocaleString()} {counts.links === 1 ? "link" : "links"}
             {counts.ghosts > 0 ? `, ${counts.ghosts.toLocaleString()} missing` : ""}
             {graph && !layout.settled ? ", laying out…" : ""}
-          </p>
+          </Said>
           <Legend model={model} by={prefs.colourBy} titles={titles} />
         </div>
-        <p className="sr-only" aria-live="polite">
+        <Said as="p" about="graph-more" className="sr-only">
           {node ? `Selected ${nodeName(node)}, ${oneOf(node.kind).toLowerCase()}, ${node.links} ${node.links === 1 ? "link" : "links"}` : ""}
-        </p>
+        </Said>
       </div>
     </div>
   );

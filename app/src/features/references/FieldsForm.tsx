@@ -7,6 +7,7 @@
 import { useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { missingOf } from "./draft";
@@ -98,7 +99,7 @@ export function FieldsForm({ row, bib, onSaved }: Props) {
           Reset
         </Button>
         <Button type="submit" tone="primary" disabled={!dirty || busy}>
-          {busy ? "Saving…" : "Save changes"}
+          <Words room="Save changes">{busy ? "Saving…" : "Save changes"}</Words>
         </Button>
       </div>
     </form>

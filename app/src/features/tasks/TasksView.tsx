@@ -5,7 +5,7 @@
 import "../dashboard/dashboard.css";
 import "./tasks.css";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { formatCount } from "../../lib/format-count";
 import { DAY_WORD_LABELS } from "../../lib/day-words";
@@ -19,6 +19,7 @@ import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { dueAt } from "../../lib/due";
 import { noteAt, projects } from "../workspace/tree";
+import { usePlaceState } from "../workspace/place-state";
 import { ALL_TASKS, DUE_WORDS, filterTasks, groupTasks, placesOf, readDue, type DueFilter, type Grouping, type TaskFilter } from "./filters";
 import { TaskBoard } from "./TaskBoard";
 import { TaskGroups } from "./TaskGroups";
@@ -51,7 +52,7 @@ const DUE: { value: DueFilter; label: string }[] = [
 ];
 
 export function Tasks() {
-  const [saved, setSaved] = useState(load);
+  const [saved, setSaved] = usePlaceState("tasks", load);
   const { mode, by } = saved;
   const change = (patch: Partial<Saved>) =>
     setSaved((s) => {

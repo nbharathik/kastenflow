@@ -5,14 +5,14 @@ import type { Deck } from "@kasten-slides/wasm";
 import { createElement } from "react";
 
 import { slideTitle } from "../editor/dialogs/slide-title.ts";
-import { withoutClicks } from "../present/notes.tsx";
 import { nothingToShow } from "../present/plan.ts";
 import { SlideView } from "../render/index.ts";
 import { safeLink } from "../text/links.ts";
 import { PAPER, SheetView, sheetsOf } from "./handout.tsx";
 import { type ExportJob, roomFor } from "./job.ts";
-import { languageOf } from "./language.ts";
+import { deckLanguage } from "./deck-language.ts";
 import { type PdfLink, type PdfPage, pdfOf } from "./pdf.ts";
+import { inReadingOrder } from "./pdf-order.ts";
 import { type PageLink, readPage } from "./pdf-words.ts";
 import { type PngTools, pageDrawer } from "./png.ts";
 import { type PrintOptions, isHandout, pagesOf } from "./print.tsx";
@@ -35,9 +35,6 @@ export interface MadePdf {
   bytes: Uint8Array;
   warnings: string[];
 }
-
-/** Everything the deck says, to tell its language by. */
-const textOf = (deck: Deck): string => `${deck.title} ${deck.slides.map((slide) => `${slideTitle(slide)} ${withoutClicks(slide.notes ?? "")}`).join(" ")}`;
 
 /** The links of a page that go somewhere from a file: to the web, and to slides that are in it. A page of the notes is not in the file. */
 function linksOf(links: readonly PageLink[], pageOfSlide: ReadonlyMap<string, number>): PdfLink[] {
@@ -86,7 +83,8 @@ export async function deckPdf(deck: Deck, options: PrintOptions, tools: PdfTools
     weigh(bytes.length);
     const found = await words(html, size.w, size.h);
     const scaled = <T extends { x: number; y: number; w: number; h: number }>(box: T): T => ({ ...box, x: box.x * points, y: box.y * points, w: box.w * points, h: box.h * points });
-    made.push({ jpeg: bytes, ...pixels, words: found.words.map(scaled), links: linksOf(found.links, pageOfSlide).map(scaled) });
+    const said = inReadingOrder(found, deck, handout ? undefined : page?.slide);
+    made.push({ jpeg: bytes, ...pixels, words: said.words.map(scaled), parts: said.parts, links: linksOf(found.links, pageOfSlide).map(scaled) });
     job.progress?.({ doing: DRAWING, done: i + 1, total: sheets.length });
   }
   job.signal?.throwIfAborted();
@@ -98,5 +96,5 @@ export async function deckPdf(deck: Deck, options: PrintOptions, tools: PdfTools
     seen.add(slide.id);
     return [{ title: `${number}. ${slideTitle(slide)}`, page }];
   });
-  return { bytes: pdfOf(made, size.w * points, size.h * points, { title: deck.title, language: languageOf(textOf(deck)), bookmarks }), warnings: drawer.warnings };
+  return { bytes: pdfOf(made, size.w * points, size.h * points, { title: deck.title, language: deckLanguage(deck), bookmarks }), warnings: drawer.warnings };
 }

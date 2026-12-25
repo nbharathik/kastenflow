@@ -5,11 +5,11 @@ import { type PageParts, jsonForScript, pagePieces } from "./html-page.ts";
 const pageOf = (parts: PageParts): string => pagePieces(parts).join("");
 
 describe("the page as text", () => {
-  const page = pageOf({ title: 'A "talk" <on> tools & more', css: ".a{b:c}", slides: '<div class="reveal"></div>', data: { text: "</script><b>" }, script: "var a = 1;" });
+  const page = pageOf({ title: 'A "talk" <on> tools & more', language: "da", css: ".a{b:c}", slides: '<div class="reveal"></div>', data: { text: "</script><b>" }, script: "var a = 1;" });
 
   it("is a page with its title, styles, stage, data and script all inline", () => {
     expect(page.startsWith("<!doctype html>")).toBe(true);
-    expect(page).toContain('<html lang="en">');
+    expect(page).toContain('<html lang="da">');
     expect(page).toContain("<title>A &quot;talk&quot; &lt;on&gt; tools &amp; more</title>");
     expect(page).toContain(".a{b:c}");
     expect(page).toContain('<div class="ks-show" role="application"');
@@ -35,7 +35,7 @@ describe("the page as text", () => {
 
   it("has its pictures at the end of its facts, each a piece of its own", () => {
     const pictures = ["data:image/png;base64,AA==", "data:image/png;base64,BB=="];
-    const parts = { title: "t", css: "", slides: "", data: { count: 2 }, pictures: pictures.map((picture) => JSON.stringify(picture)), script: "" };
+    const parts = { title: "t", language: null, css: "", slides: "", data: { count: 2 }, pictures: pictures.map((picture) => JSON.stringify(picture)), script: "" };
     const pieces = pagePieces(parts);
     expect(pieces).toEqual(expect.arrayContaining(parts.pictures));
     const dom = new DOMParser().parseFromString(pieces.join(""), "text/html");
@@ -49,6 +49,6 @@ describe("the page as text", () => {
   });
 
   it("keeps styles from ending their element", () => {
-    expect(pageOf({ title: "t", css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
+    expect(pageOf({ title: "t", language: null, css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
   });
 });

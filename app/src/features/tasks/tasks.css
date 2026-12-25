@@ -109,6 +109,7 @@ button.kasten-tasks-group-title:hover {
 
 .kasten-tasks-row:hover {
   background: var(--color-hover);
+  transition-duration: 0s;
 }
 
 .kasten-tasks-row input[type="checkbox"] {
