@@ -38,6 +38,8 @@ export interface Stored {
   views?: Record<string, string>;
   /** Trusted agent sessions, with when that ends. */
   trust?: Record<string, number>;
+  /** The person's own maths commands (`templates/macros.tex`). */
+  maths?: string;
   config?: VaultConfig;
   /** Folders, decks, boards and diagrams hidden from AI, or shown in a hidden folder, by path. */
   hidden?: Record<string, boolean>;

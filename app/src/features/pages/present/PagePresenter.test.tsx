@@ -18,7 +18,7 @@ vi.mock("../../../lib/fullscreen", () => ({
   },
 }));
 
-const steps: SlideStep[] = [];
+const steps: (SlideStep | number)[] = [];
 let stopped = 0;
 let forget: () => void;
 let pane: HTMLDivElement;

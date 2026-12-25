@@ -15,6 +15,7 @@ import { $prose, $view } from "@milkdown/kit/utils";
 
 import { openWeb } from "../../../../shell/web-links";
 import { imageBlock } from "../blocks/image-block";
+import { keepRoom } from "../blocks/image-room";
 import { filesOf } from "../files";
 import { el, withGlyph } from "../ui/dom";
 import { describe, siteOf, webAddress } from "./address";
@@ -167,6 +168,7 @@ function pictureView(ctx: Ctx): NodeViewConstructor {
     if (!crepes) throw new Error(`No view for ${node.type.name}`);
     const base = crepes(node, view, getPos, ...rest);
     if (!node.attrs.src) keepWhatIsGiven(base.dom as HTMLElement, view, getPos, ctx);
+    else if (!node.isInline) keepRoom(base.dom as HTMLElement, String(node.attrs.src), Number(node.attrs.ratio));
     const update = base.update?.bind(base);
     base.update = (next, ...more) => addressIn(next) === null && (update?.(next, ...more) ?? false);
     return base;

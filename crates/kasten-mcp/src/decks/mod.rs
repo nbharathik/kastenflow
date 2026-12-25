@@ -10,6 +10,7 @@
 //! server (`routes`), which the in-app chat reaches through `tools::call`.
 
 mod adapt;
+mod animation_window;
 pub mod cite_rename;
 mod code_window;
 pub mod context;
@@ -24,6 +25,7 @@ mod routes;
 mod run;
 pub mod scripts;
 mod store;
+mod store_animation;
 mod store_diagram;
 mod store_files;
 mod store_library;

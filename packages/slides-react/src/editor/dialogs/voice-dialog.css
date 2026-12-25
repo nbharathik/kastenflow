@@ -1,0 +1,46 @@
+/* The slides of a deck with their sounds. */
+
+.ks-vc-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ks-vc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--ks-line);
+}
+
+.ks-vc-number {
+  width: 24px;
+  color: var(--ks-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-vc-title {
+  flex: 1 1 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ks-vc-length {
+  color: var(--ks-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* In a narrow window the slide's name has a line of its own, with its buttons below. */
+@media (max-width: 560px) {
+  .ks-vc-row {
+    padding: 6px 0;
+  }
+
+  .ks-vc-title {
+    flex-basis: calc(100% - 96px);
+  }
+}

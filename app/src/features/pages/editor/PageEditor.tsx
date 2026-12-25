@@ -20,6 +20,7 @@ import { closeAi, onAiOpen, type AiOpen } from "./ai/ai";
 import type { AgentActions } from "./blocks/agent-marks";
 import { AiPanel, FindBar } from "./editor-parts";
 import type { FileProvider } from "./files";
+import { FindDock } from "./find/FindDock";
 import { useFindKeys, type FindOpen } from "./find/find-keys";
 import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
@@ -119,6 +120,11 @@ export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, 
     if (view) setSmart(view, smart);
   }, [view, smart]);
 
+  // The text is named by its page, for screen readers.
+  useEffect(() => {
+    view?.dom.setAttribute("aria-label", title ? `Text of ${title}` : "Text");
+  }, [view, title]);
+
   // A page's key changes while it is open (a draft becomes a page, a page is given an id): the editor goes by the new one.
   useEffect(() => {
     const crepe = crepeRef.current;
@@ -199,9 +205,9 @@ export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, 
   return (
     <>
       {find && view && (
-        <div className="kasten-find-dock">
+        <FindDock text={view.dom}>
           <FindBar view={view} find={find} onFind={setFind} onClose={() => setFind(null)} subPages={subPageFind} />
-        </div>
+        </FindDock>
       )}
       <div ref={rootRef} className="kasten-page-editor" data-testid="page-editor" />
       {ai &&

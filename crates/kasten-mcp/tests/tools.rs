@@ -102,7 +102,7 @@ fn lists_every_tool_with_an_object_schema() {
     // The 113 tools for notes, tags, boards, diagrams, LaTeX, Studios (the one `studio` tool), skills (the one `skills` tool), widgets (the one `widget` tool) and smart pages (the seven smart page tools, and
     // request_smart_pages that stands in for them while they are off, are named in
     // tests/smart_tools.rs; server_status, batch, the page-block tools, the nine
-    // structure tools (save_project_setup, list_setups, set_view_order and rename_tag among them), the twenty parity tools, the three diagram file tools, the seven typed diagram tools and
+    // structure tools (save_project_setup, list_setups, set_view_order and rename_tag among them), the twenty-one parity tools, the three diagram file tools, the seven typed diagram tools and
     // the twelve LaTeX tools among them; tests/parity_tools.rs and tests/latex_tools.rs name each one), slides-core's
     // tools for decks, and the one that makes a deck from a note.
     // The tools that draw slides are listed in every program: with no browser they draw in the app's window.

@@ -12,10 +12,11 @@ import type { TagViewKind } from "../../../../lib/vault/types";
 import { linksOf, retarget } from "../links";
 import { databaseLabel, databaseSections } from "./database-menu";
 import { markSpot, takeSpot } from "./embed-spot";
+import { whenLeft, withoutMark } from "./own-mark";
 import { boardSections, headingSections, sections, type Trigger } from "./mention-sections";
-import type { Rect } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { Popover } from "../ui/popover";
+import { writtenRect } from "../ui/written";
 
 // A trigger is `[[` (link a page), `@` (a date, person, page, whiteboard,
 // deck or tag: `mention`), or one of the slash menu's: `page` names a new
@@ -28,7 +29,8 @@ interface MentionState {
   from: number | null;
   trigger: Trigger;
   /** Opened from the slash menu or a handle, as a block of its own: a link
-   * that fills its line stays alone there, a page block (wikilink-view.ts). */
+   * that fills its line stays alone there, a page block (wikilink-view.ts).
+   * Its `[[` was put in for the person, and goes again when nothing is picked. */
   block?: boolean;
   /** A database picked here opens on a view of this kind. */
   view?: TagViewKind;
@@ -74,7 +76,8 @@ class MentionMenuView {
     private readonly view: EditorView,
   ) {}
 
-  update(): void {
+  /** With `late`, more has come in for the words already typed. */
+  update(late = false): void {
     const query = mentionQuery(this.view.state);
     if (query === null) return this.hide();
     const { trigger, view: kind } = mentionKey.getState(this.view.state)!;
@@ -90,7 +93,7 @@ class MentionMenuView {
               sections(trigger, query, links, (value, create, after) => this.insert(value, create, after));
     if (!this.popover) {
       this.popover = new Popover(build(), {
-        anchor: () => this.caretRect(),
+        anchor: () => writtenRect(this.view, mentionKey.getState(this.view.state)?.from),
         label: trigger === "mention" ? "Mention" : trigger === "page" ? "New page" : trigger === "embed" ? "Embed a page" : trigger === "board" ? "Embed a whiteboard" : trigger === "database" ? databaseLabel(kind) : "Link to page",
         emptyText:
           trigger === "page"
@@ -106,15 +109,14 @@ class MentionMenuView {
                   : "No pages match",
         onClose: () => this.onPopoverClosed(),
       });
-    } else if (query !== this.query) this.popover.setSections(build());
+    } else if (query !== this.query || late) this.popover.setSections(build(), late);
     else this.popover.position();
     this.query = query;
   }
 
   /** Builds the menu again for what is typed now, as when headings come in. */
   private redraw(): void {
-    this.query = null;
-    this.update();
+    if (this.popover) this.update(true);
   }
 
   handleKey(event: KeyboardEvent): boolean {
@@ -129,6 +131,11 @@ class MentionMenuView {
       return false;
     }
     return this.popover.handleKey(event);
+  }
+
+  /** The keyboard is somewhere else now. */
+  leave(): void {
+    if (this.popover) this.close();
   }
 
   destroy(): void {
@@ -210,16 +217,6 @@ class MentionMenuView {
     this.query = null;
     popover?.close();
   }
-
-  private caretRect(): Rect {
-    const from = mentionKey.getState(this.view.state)?.from;
-    try {
-      if (from != null) return this.view.coordsAtPos(from);
-    } catch {
-      // No layout in tests.
-    }
-    return this.view.dom.getBoundingClientRect();
-  }
 }
 
 /** Puts `![[board]]` (or a page's `![[Title]]`) at `pos`: in its paragraph when that is empty, else as
@@ -274,6 +271,13 @@ export const mentionMenu = $prose((ctx) => {
   return new Plugin<MentionState>({
     key: mentionKey,
     state: { init: () => CLOSED, apply: (tr, prev, _old, state) => nextState(tr, prev, state) },
+    appendTransaction(trs, old, state) {
+      const was = mentionKey.getState(old);
+      if (!was?.block || was.from === null || mentionKey.getState(state)?.from !== null) return null;
+      // Typing `]` is writing the link out by hand: it needs its brackets.
+      const typed = trs.some((tr) => tr.docChanged) && /\]$/.test(state.selection.$head.parent.textBetween(0, state.selection.$head.parentOffset, "\n", "\ufffc"));
+      return typed ? null : withoutMark(trs, state, was.from, "[[");
+    },
     props: {
       handleTextInput(view, from, to, text) {
         const trigger = triggerAt(view.state, from, text);
@@ -287,6 +291,11 @@ export const mentionMenu = $prose((ctx) => {
           const used = menus.get(view)?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;
+        },
+        // Going elsewhere with the keyboard closes the menu, as a click elsewhere does.
+        blur: (view) => {
+          whenLeft(view, () => menus.get(view)?.leave());
+          return false;
         },
       },
     },

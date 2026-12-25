@@ -291,7 +291,7 @@ function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nex
       )}
       {!last && (
         <span className="ui-panebar-slot">
-          <span aria-hidden="true" data-away={nextAway || undefined}>
+          <span aria-hidden="true" className="ui-panebar-stroke" data-away={nextAway || undefined}>
             /
           </span>
           {siblings && (

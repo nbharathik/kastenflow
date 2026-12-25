@@ -19,9 +19,13 @@ import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
+import { inOwnWindow } from "../workspace/own-window";
 import "./slides.css";
 
 type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
+
+/** In a window of its own a deck is edited and exported; the show and its displays belong to the main window. */
+const ALONE_ACTIONS = { ...DECK_ACTIONS, present: undefined };
 
 /** A deck open in a tab: the editor on the file, saving through the vault. */
 export function DeckView({ path }: { path: string }) {
@@ -87,7 +91,7 @@ export function DeckView({ path }: { path: string }) {
   // One object for as long as the deck is open: the mark draws itself, and the menu asks for its rows as it opens.
   const actions = useMemo(
     () => ({
-      ...DECK_ACTIONS,
+      ...(inOwnWindow ? ALONE_ACTIONS : DECK_ACTIONS),
       titleMark: <HiddenMark path={path} className="mx-1" />,
       fileItems: () => {
         const { label, hint, onSelect } = hiddenItem(path, deckTitle(useDecks.getState().list, path));
