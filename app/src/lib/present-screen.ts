@@ -16,7 +16,28 @@ export const PRESENT_ON_KEY = "kasten-present-on";
 /** The words of a choice: `auto`, `here`, or `name:<display>`. */
 const CHOICE = /^(auto|here|name:.+)$/;
 
+/** The choice for each set of displays, by their names: the projector of the seminar room and the screen at home are each known again. */
+const BY_DISPLAYS_KEY = "kasten-present-on-displays";
+/** How many sets are kept: the ones used last. */
+const MOST_SETS = 20;
+/** The displays attached when they were last looked at. */
+let attached: string[] = [];
+
+const setOf = (names: readonly string[]): string => [...names].sort().join("\n");
+
+function readSets(): Record<string, string> {
+  try {
+    const kept = JSON.parse(localStorage.getItem(BY_DISPLAYS_KEY) ?? "{}") as unknown;
+    return typeof kept === "object" && kept !== null ? Object.fromEntries(Object.entries(kept).filter(([, choice]) => typeof choice === "string" && CHOICE.test(choice))) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The choice for the displays attached now, else the one made last. */
 export function readPresentOn(): string {
+  const known = attached.length > 1 ? readSets()[setOf(attached)] : undefined;
+  if (known !== undefined) return known;
   try {
     const stored = localStorage.getItem(PRESENT_ON_KEY);
     return stored !== null && CHOICE.test(stored) ? stored : "auto";
@@ -29,20 +50,37 @@ export function writePresentOn(choice: string): void {
   if (!CHOICE.test(choice)) return;
   try {
     localStorage.setItem(PRESENT_ON_KEY, choice);
+    if (attached.length > 1) {
+      const { [setOf(attached)]: _before, ...others } = readSets();
+      localStorage.setItem(BY_DISPLAYS_KEY, JSON.stringify(Object.fromEntries([...Object.entries(others).slice(1 - MOST_SETS), [setOf(attached), choice]])));
+    }
   } catch {
     // Nothing is remembered; the choice still holds until the app closes.
   }
 }
 
+const displays = async (): Promise<string[]> => (attached = (await invoke<string[] | undefined>("present_displays").catch(() => [])) ?? []);
+const list = async (): Promise<ScreenInfo[]> => {
+  const found = await invoke<ScreenInfo[] | undefined>("present_screens").catch(() => []);
+  attached = (found ?? []).map((one) => one.label);
+  return found ?? [];
+};
+
+/** The show was moved while it ran: the next one on these displays starts where this one was put. */
+async function rememberPlace(): Promise<void> {
+  const here = (await list()).find((one) => one.current);
+  if (here) writePresentOn(`name:${here.label}`);
+}
+
 /** What the slideshow options offer: the displays attached now, and the choice. */
 export const presentScreens: PresentScreens = {
-  displays: () => invoke<string[]>("present_displays").catch(() => []),
+  displays,
   chosen: readPresentOn,
   choose: writePresentOn,
-  list: () => invoke<ScreenInfo[]>("present_screens").catch(() => []),
+  list,
   // A running show moves to another display; the page is not reloaded, so the slide, the step and the timer stay.
-  swap: () => invoke<void>("present_move", { target: "swap" }).catch(() => {}),
-  moveTo: (label: string) => invoke<void>("present_move", { target: `name:${label}` }).catch(() => {}),
+  swap: () => invoke<void>("present_move", { target: "swap" }).then(rememberPlace, () => {}),
+  moveTo: (label: string) => invoke<void>("present_move", { target: `name:${label}` }).then(rememberPlace, () => {}),
   // Screen moves and the numbers shown on each screen are conveniences; the talk goes on where it is.
   identify: () => invoke<void>("present_identify").catch(() => {}),
 };
@@ -94,6 +132,7 @@ export async function fillShowScreen(onLeft: () => void): Promise<() => void> {
   if (!inTauri()) return fillScreen(onLeft);
   // The window goes to the display first (the app leaves full screen, moves it and waits for it to land): a window that is full
   // screen on one display stays there.
+  await displays();
   await invoke("present_enter", { choice: readPresentOn() }).catch(none);
   const back = await fillScreen(onLeft);
   // A display that is plugged in or out, or one with another scale, changes the window's: a show left on a display that is gone comes

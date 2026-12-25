@@ -82,6 +82,7 @@ impl Kasten {
                 &[original.to_owned()],
                 &[],
                 now,
+                &|_, _| Ok(()),
                 &mut done,
             )
             .and_then(|stamp| {

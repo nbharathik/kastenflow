@@ -12,6 +12,7 @@ import { titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { leftUnsaved, shownLeft, type Left } from "./unsaved";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 /** How long after a vault opens the line comes: the pages that open with it have taken their own words back by then. */
 const AFTER_MS = 4_000;
@@ -25,7 +26,7 @@ export type KeptKind = "page" | "board" | "text" | "drawing";
 
 export function kindOf({ path }: Left): KeptKind {
   if (path.includes(FILE_OF)) return "text";
-  if (isDraft(path) || path.endsWith(".md")) return "page";
+  if (isDraft(path) || isPagePath(path)) return "page";
   if (path.endsWith(".canvas")) return "board";
   return /\.(?:deck|drawio)$/.test(path) ? "drawing" : "text";
 }

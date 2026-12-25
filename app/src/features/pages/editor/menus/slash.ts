@@ -250,7 +250,8 @@ class SlashMenuView {
 }
 
 export const slashMenu = $prose((ctx) => {
-  let menu: SlashMenuView | null = null;
+  /** The menu of each page the editor shows, one after another. */
+  const menus = new WeakMap<EditorView, SlashMenuView>();
   return new Plugin<SlashState>({
     key: slashKey,
     state: {
@@ -267,17 +268,18 @@ export const slashMenu = $prose((ctx) => {
       // splitting the block. The browser's own Enter must be stopped too, or
       // it splits the block anyway and ProseMirror replays it as a key press.
       handleDOMEvents: {
-        keydown: (_view, event) => {
+        keydown: (view, event) => {
           if (composing(event)) return false;
-          const used = menu?.handleKey(event) ?? false;
+          const used = menus.get(view)?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;
         },
       },
     },
     view: (view) => {
-      menu = new SlashMenuView(ctx, view);
-      return { update: () => menu?.update(), destroy: () => menu?.destroy() };
+      const menu = new SlashMenuView(ctx, view);
+      menus.set(view, menu);
+      return { update: () => menu.update(), destroy: () => menu.destroy() };
     },
   });
 });

@@ -7,13 +7,13 @@ import { useElementSize } from "../useElementSize.ts";
 import { ArrangeTools } from "./ArrangeTools.tsx";
 import { DiagramTools } from "./DiagramTools.tsx";
 import { type Shown, ShownContext } from "./Group.tsx";
-import { HistoryTools, ZoomTool } from "./HistoryTools.tsx";
+import { HistoryTools } from "./HistoryTools.tsx";
 import { InsertTools } from "./InsertTools.tsx";
 import { MoreMenu } from "./MoreMenu.tsx";
 import { usePaintBrush } from "./paint.ts";
 import { PanelTools } from "./PanelTools.tsx";
 import { ShapeTools } from "./ShapeTools.tsx";
-import { slotsFor } from "./slots.ts";
+import { type BarSlot, rowRoom, slotsFor } from "./slots.ts";
 import { SlideTools } from "./SlideTools.tsx";
 import { TextGroups } from "./TextTools.tsx";
 import { TipView, useTips } from "./Tips.tsx";
@@ -26,12 +26,15 @@ function stops(bar: HTMLElement): HTMLElement[] {
   return [...bar.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")].filter((el) => !el.closest(".ks-popover"));
 }
 
+/** The row of words has no groups to send away: it gives up its words first, and then all but its first tools (`rowRoom`). */
+const NO_SLOTS: readonly BarSlot[] = [];
+
 /**
- * The row of tools under the menus: one row, whose groups follow what is selected. With nothing selected it has history, zoom, what to
- * put on the slide and the slide's own settings; with something selected it swaps to the controls for that thing (the font and the words'
- * look for text, the fill and border for a shape, the order and animation for anything), and leaves out what does not apply instead of
- * greying it. A row too narrow for its groups sends the last of them into a "more" menu, and the button for the format options stays at the
- * right edge. Nothing in it takes the focus from a text box that is being edited.
+ * The row of tools under the menus. It stays as it is whatever is picked: undo and redo, what can be put on the slide, each with its
+ * word, and at the right the slide's layout, the theme and the design ideas. What is picked has its own small bar on the slide and the
+ * format options beside it. Who wants the formatting up here turns on "Formatting in the toolbar" in the View menu: the row then swaps
+ * to the controls for what is picked, sends what does not fit into a "more" menu, and has the format options at its right edge. Nothing
+ * in the row takes the focus from a text box that is being edited.
  *
  * The bar follows only the facts that decide its groups; each group follows only what it shows, so a change of selection, a save or a step
  * of undo draws only the groups it concerns, and a marquee dragged over the slide does not draw the bar again for each pixel.
@@ -39,7 +42,9 @@ function stops(bar: HTMLElement): HTMLElement[] {
 export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const mode = useBarMode(session, ui);
   const { selected, text, shape, diagram } = mode;
-  const slots = useMemo(() => slotsFor({ selected, text, shape, diagram }), [selected, text, shape, diagram]);
+  const formatBar = useChromeValue(ui, (state) => state.formatBar);
+  const formatting = formatBar && selected;
+  const slots = useMemo(() => (formatting ? slotsFor({ text, shape, diagram }) : NO_SLOTS), [formatting, text, shape, diagram]);
   const bar = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef<HTMLDivElement>(null);
@@ -65,23 +70,19 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
     to.focus();
   };
 
-  const groups = (
+  const room = formatting ? "words" : rowRoom(w);
+  const groups = formatting ? (
     <>
-      <HistoryTools session={session} ui={ui} />
-      <ZoomTool session={session} ui={ui} />
-      {mode.selected ? (
-        <>
-          {mode.text ? <TextGroups session={session} ui={ui} /> : null}
-          <ShapeTools session={session} ui={ui} />
-          <DiagramTools session={session} ui={ui} />
-          <ArrangeTools session={session} ui={ui} />
-        </>
-      ) : (
-        <>
-          <InsertTools session={session} ui={ui} />
-          <SlideTools session={session} ui={ui} />
-        </>
-      )}
+      <HistoryTools session={session} ui={ui} brush />
+      {text ? <TextGroups session={session} ui={ui} /> : null}
+      <ShapeTools session={session} ui={ui} />
+      <DiagramTools session={session} ui={ui} />
+      <ArrangeTools session={session} ui={ui} />
+    </>
+  ) : (
+    <>
+      <HistoryTools session={session} ui={ui} brush={false} />
+      <InsertTools session={session} ui={ui} room={room} />
     </>
   );
 
@@ -89,6 +90,7 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
     <div
       ref={bar}
       className="ks-toolbar"
+      data-room={room}
       role="toolbar"
       aria-label="Toolbar"
       onKeyDown={onKeyDown}
@@ -103,7 +105,7 @@ export function Toolbar({ session, ui }: { session: EditorSession; ui: EditorUi 
         {hidden.size > 0 ? <MoreMenu hidden={hidden}>{groups}</MoreMenu> : null}
       </div>
       <div ref={pinned} className="ks-tb-pinned">
-        <PanelTools session={session} ui={ui} />
+        {formatting ? <PanelTools session={session} ui={ui} /> : <SlideTools session={session} ui={ui} />}
       </div>
       {tip ? <TipView tip={tip} /> : null}
     </div>

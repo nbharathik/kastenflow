@@ -46,6 +46,7 @@ mod table_lines;
 mod table_ops;
 mod table_style;
 mod tables;
+mod talk;
 mod templates;
 mod transition;
 mod undo;

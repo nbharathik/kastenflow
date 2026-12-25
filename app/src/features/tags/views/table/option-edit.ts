@@ -1,5 +1,5 @@
 // Changes to a property's list of options, as the property definitions to
-// save. Only the schema changes: values already in notes are left as they are.
+// save. What follows in the notes is the core's part (`property-changes.ts`).
 // Pure, unit tested.
 
 import type { PropDef } from "../../../../lib/vault/types";

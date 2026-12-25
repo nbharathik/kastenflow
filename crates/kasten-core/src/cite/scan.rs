@@ -54,7 +54,7 @@ fn key_end(group: &str, at: usize) -> Option<usize> {
 }
 
 /// Byte ranges of the inline code spans of `line`, backticks included.
-fn code_spans(line: &str) -> Vec<Range<usize>> {
+pub(crate) fn code_spans(line: &str) -> Vec<Range<usize>> {
     let bytes = line.as_bytes();
     let mut spans = Vec::new();
     let mut i = 0;

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::open_vault::OpenVault;
 use crate::programs::system_command;
@@ -51,14 +51,36 @@ pub(crate) fn reveal(target: &Path, select: bool) -> Command {
     command
 }
 
+/// The folder the app is set to open, also when it could not be opened: what
+/// is wrong with it is easiest to see there. The folder above it when it is
+/// gone.
+fn vault_folder(app: &AppHandle, state: &OpenVault) -> Result<PathBuf, String> {
+    if let Some(kasten) = state.kasten() {
+        return Ok(kasten.root().to_path_buf());
+    }
+    let settings = app.path().app_config_dir().ok();
+    let chosen = crate::vault_path::chosen(settings.as_deref())
+        .map(|vault| PathBuf::from(vault.resolved))
+        .ok_or("No vault is chosen yet")?;
+    chosen
+        .ancestors()
+        .find(|folder| folder.is_dir())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| format!("No folder at {}", chosen.display()))
+}
+
 /// Shows the vault file at `path` in its folder, or with no path the
 /// vault's own folder.
 #[tauri::command(async)]
-pub fn reveal_in_folder(state: State<'_, OpenVault>, path: Option<String>) -> Result<(), String> {
-    let kasten = state.require()?;
+pub fn reveal_in_folder(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+    path: Option<String>,
+) -> Result<(), String> {
     let (target, select): (PathBuf, bool) = match path.as_deref() {
-        None => (kasten.root().to_path_buf(), false),
+        None => (vault_folder(&app, &state)?, false),
         Some(rel) => {
+            let kasten = state.require()?;
             let file = kasten
                 .vault()
                 .file_of(rel, &KINDS)

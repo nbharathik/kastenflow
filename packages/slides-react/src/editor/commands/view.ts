@@ -58,7 +58,7 @@ export const viewCommands: Command[] = [
     id: "view.notes",
     label: "Speaker notes",
     icon: "notebook-pen",
-    checked: (_, ui) => ui.notesOpen,
+    checked: (_, ui) => ui.notesOpen && !ui.room.foldNotes,
     run: ({ ui }) => ui.toggleNotes(),
   },
   {

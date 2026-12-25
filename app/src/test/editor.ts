@@ -9,6 +9,7 @@ import { afterAll, beforeAll } from "vitest";
 
 import { createKastenCrepe, type KastenCrepeOptions } from "../features/pages/editor/crepe";
 import { openNote, type OpenNote } from "../features/pages/editor/session";
+import { fetchPutOff } from "../lib/later";
 
 /** Position of the first occurrence of `text` in the document's text, or -1. */
 export function findText(doc: Node, text: string): number {
@@ -32,6 +33,8 @@ export function useTestEditor(options: KastenCrepeOptions = {}) {
     root = document.createElement("div");
     document.body.append(root);
     crepe = await createKastenCrepe(root, options);
+    // As in a window that has been at rest: formulas and blocks of code are drawn at once.
+    await fetchPutOff();
   });
 
   afterAll(async () => {
@@ -51,6 +54,12 @@ export function useTestEditor(options: KastenCrepeOptions = {}) {
     },
     open(body: string) {
       note = openNote(crepe, body);
+      return editor;
+    },
+    /** Shows what the note's file says now, in the page that is open. */
+    show(body: string) {
+      if (!note) throw new Error("no note open");
+      note.show(body);
       return editor;
     },
     /** What would be written for the open note. */

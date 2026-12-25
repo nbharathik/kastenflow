@@ -3,7 +3,7 @@ import { Icon, type IconName } from "../../ui/Icon";
 const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: "plus", title: "Pick a start", text: "A blank deck, a template, a page of your notes or a PowerPoint file: the cards above make one in a press." },
   { icon: "text", title: "Write the slides", text: "Type on a slide, or write an outline and let the slides follow. The assistant can draft a first version." },
-  { icon: "present", title: "Present or share", text: "Slideshow in the corner, or Ctrl+Enter, plays it. File, Download saves PowerPoint, PDF and more." },
+  { icon: "present", title: "Present or share", text: "Slideshow in the corner, or Ctrl+Enter, plays it. File, Export saves PowerPoint, PDF and more." },
 ];
 
 /** What the Slides home says when there is no deck yet: the three steps from nothing to a talk. */
