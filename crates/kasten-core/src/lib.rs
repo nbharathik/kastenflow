@@ -150,6 +150,7 @@ pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,
     Unlisted, WhileAway, vault_id_at,
 };
+pub use engine::{KeptAsset, TrashedAssets};
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,

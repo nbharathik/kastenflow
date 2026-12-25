@@ -17,6 +17,7 @@ use crate::model::Run;
 mod beside;
 mod build;
 mod choose;
+mod cited;
 mod cut;
 mod fit;
 mod form;
@@ -37,6 +38,7 @@ mod tests_fit;
 
 pub use build::{Sizes, contents, has_media, media_elements, split, text_paragraphs};
 pub use choose::{Before, Room, choose, remake, shown};
+pub use cited::lift_citations;
 pub use fit::{FitRequest, Made, PageFit, PagePart, fit_on_slide, page_parts};
 pub use form::{Form, make};
 pub use inline::page_link;

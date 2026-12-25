@@ -48,7 +48,10 @@ export function FieldsForm({ row, bib, onSaved }: Props) {
   const changes = changesOf(entry.fields, values);
   const dirty = Object.keys(changes).length > 0;
   // Another tab or reference may be looked at before this is saved.
-  useEffect(() => keepEdit(`fields:${row.id}`, dirty ? changes : null));
+  useEffect(() => {
+    const typed = changesOf(entry.fields, values);
+    keepEdit(`fields:${row.id}`, Object.keys(typed).length > 0 ? typed : null);
+  }, [row.id, entry.fields, values]);
   const lack = new Set(missingOf(entry.type, values));
   const extras = extraFields(entry.type, entry.fields);
 

@@ -231,6 +231,40 @@ pub fn restore_animation(
     })
 }
 
+/// Puts a trashed file of `assets/` back with the sidecar that went with it,
+/// beside its old place under a free name when that is taken; returns every
+/// (trashed, restored) move, the file's first. The caller puts the steps in
+/// `done` back when this fails or a later step does.
+pub(crate) fn bring_back_asset(
+    vault: &Vault,
+    trashed: &str,
+    done: &mut Rollback,
+) -> Result<Vec<(String, String)>> {
+    let (_, original) = parts(vault, trashed, "")?;
+    if !super::is_asset(original) {
+        return Err(Error::InvalidPath(trashed.to_owned()));
+    }
+    let name = original.rsplit('/').next().unwrap_or(original);
+    let ext = if crate::animation::is_path(original) {
+        crate::animation::EXT
+    } else {
+        name.rfind('.').map_or("", |at| &name[at..])
+    };
+    let to = place_back(vault, trashed, ext, done)?;
+    let mut moves = vec![(trashed.to_owned(), to.clone())];
+    let cards = slides_assets::sidecar_path(trashed).zip(slides_assets::sidecar_path(&to));
+    if let Some((from, card)) = cards {
+        let source = vault.tracked_file(&from)?;
+        let target = vault.file_of(&card, &[".json"])?;
+        // A sidecar left at the new place says nothing of this file and is not written over.
+        if source.is_file() && !target.exists() {
+            done.rename(&source, &target)?;
+            moves.push((from, card));
+        }
+    }
+    Ok(moves)
+}
+
 /// Asked with every (trashed, restored) move before the first is made.
 type BeforeMoves<'a> = dyn Fn(&[(String, String)], &mut Rollback) -> Result<()> + 'a;
 
@@ -330,7 +364,7 @@ fn place_back(vault: &Vault, trashed: &str, ext: &str, done: &mut Rollback) -> R
         let stem = if ext == crate::note_name::NOTE_EXT {
             crate::note_name::note_stem(stem).unwrap_or(stem)
         } else {
-            stem.trim_end_matches(ext)
+            stem.strip_suffix(ext).unwrap_or(stem)
         };
         free_file(vault, folder_of(original), stem, ext)
     } else {

@@ -71,8 +71,6 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
   const resolve = useCallback(async (id: string, resolved: boolean) => void (await actions.resolve(id, resolved)), [actions]);
   const attach = useCallback(async (id: string, anchor: CommentAnchor) => void (await actions.attach(id, anchor)), [actions]);
 
-  const again = useCallback(() => setRound((n) => n + 1), []);
-
   const show = useCallback(
     (item: PlacedComment) => {
       const range = "range" in item.place ? item.place.range : null;

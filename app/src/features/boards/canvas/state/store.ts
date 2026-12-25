@@ -41,8 +41,8 @@ export interface BoardState {
   fresh: { id: string; note: NoteFile; group: string } | null;
   /** What was just added and may be out of view: the board moves to show it. */
   reveal: string | null;
-  /** More than one node is selected: no resize handles. */
-  multi: boolean;
+  /** The one node that is selected, when it is only one: it has the resize handles. */
+  alone: string | null;
   menu: Menu | null;
   canUndo: boolean;
   canRedo: boolean;
@@ -95,7 +95,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     focusCard: null,
     fresh: null,
     reveal: null,
-    multi: false,
+    alone: null,
     menu: null,
     canUndo: false,
     canRedo: false,
@@ -188,13 +188,17 @@ export function nodesChanged(store: BoardStore, changes: NodeChange<FlowNode>[],
   }
   if (touched.size) nodes = nodes.map((n) => touched.get(n.id) ?? n);
   const selecting = changes.some((c) => c.type === "select");
-  store.setState(selecting ? { nodes, multi: countSelected(nodes) > 1 } : { nodes });
+  store.setState(selecting ? { nodes, alone: onlySelected(nodes) } : { nodes });
 }
 
-function countSelected(nodes: readonly FlowNode[]): number {
-  let count = 0;
-  for (const node of nodes) if (node.selected && ++count > 1) break;
-  return count;
+function onlySelected(nodes: readonly FlowNode[]): string | null {
+  let only: string | null = null;
+  for (const node of nodes) {
+    if (!node.selected) continue;
+    if (only) return null;
+    only = node.id;
+  }
+  return only;
 }
 
 export function edgesChanged(store: BoardStore, changes: EdgeChange<FlowEdge>[]): void {
@@ -209,7 +213,7 @@ export function select(store: BoardStore, nodeIds: Iterable<string>, edgeIds: It
   store.setState({
     nodes: nodes.map((n) => (Boolean(n.selected) === wanted.has(n.id) ? n : { ...n, selected: wanted.has(n.id), zIndex: n.type === "section" ? Z.section : wanted.has(n.id) ? Z.lifted : Z.node })),
     edges: edges.map((e) => (Boolean(e.selected) === wantedEdges.has(e.id) ? e : { ...e, selected: wantedEdges.has(e.id) })),
-    multi: wanted.size > 1,
+    alone: wanted.size === 1 ? [...wanted][0]! : null,
   });
 }
 

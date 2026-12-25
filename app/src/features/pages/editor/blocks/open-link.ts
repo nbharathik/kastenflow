@@ -1,5 +1,6 @@
 // Alt+Enter opens the link the cursor is at, a page link and a web link
 // alike, on the same path as a click on it; with Shift it opens to the right.
+// Enter alone opens a page link the arrows have picked.
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, Plugin, PluginKey, type Command, type EditorState } from "@milkdown/kit/prose/state";
@@ -53,6 +54,13 @@ export const openLink =
     }
     return true;
   };
+
+/** Enter on a picked page link opens it. */
+export const openPickedLink: Command = (state, dispatch, view) => {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection) || !isPageLink(selection.node) || selection.node.attrs.embed) return false;
+  return openLink()(state, dispatch, view);
+};
 
 export const openLinkKeys = $prose(
   () =>

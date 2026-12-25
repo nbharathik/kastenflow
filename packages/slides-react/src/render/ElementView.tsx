@@ -164,7 +164,7 @@ function ElementViewImpl({ element: given, cx, hideTextOf, hideCell = null, grou
       data-type={element.type}
       data-placeholder={element.placeholder ?? undefined}
       data-master={cx.master || undefined}
-      // What an element links to is followed in a presentation, from here, and in a PDF: the address is only read there.
+      // What an element links to is followed in a presentation, and written into a file, from here: the address is only read there.
       data-link={cx.mode === "present" || cx.mode === "export" ? (safeLink(element.link) ?? undefined) : undefined}
       style={frameStyle(box, element, opacityOf(element, state, theme))}
       {...description(element, cx)}

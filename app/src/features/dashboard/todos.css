@@ -33,6 +33,25 @@
   margin-top: 2.5px;
   accent-color: var(--color-accent);
 }
+/* The words, the day and the page: one line on Home. In a project's narrower
+   cards, words too long for that line get all of it, and the rest goes below. */
+.kasten-todo-body {
+  display: contents;
+}
+.kasten-project-home .kasten-todo-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 2px 8px;
+}
+.kasten-project-home .kasten-todo-body:not(:has(> .is-none:last-child)) {
+  flex-wrap: wrap;
+
+  & > .kasten-todo-text {
+    flex-basis: auto;
+  }
+}
 .kasten-todo-text {
   min-width: 0;
   flex: 1;

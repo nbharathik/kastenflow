@@ -32,7 +32,8 @@ function layoutOf(kind: ExportKind, choices: ExportChoices): PrintOptions {
 
 export function ExportPreview({ deck, kind, choices, current, imageUrl, outline }: PreviewProps): JSX.Element {
   const layout = layoutOf(kind, choices);
-  const pages: PrintPage[] = kind === "png" ? pngPages(deck, choices.png, current) : pagesOf(deck, layout);
+  const one = kind === "png" ? choices.png : kind === "pptx" && choices.pptx.scope === "current" ? { ...choices.png, scope: "current" as const, steps: layout.steps } : null;
+  const pages: PrintPage[] = one ? pngPages(deck, one, current) : pagesOf(deck, layout);
   const sheets = isHandout(layout) ? sheetsOf(deck, pages, layout.perPage) : null;
   const total = sheets?.length ?? pages.length;
   const start = useMemo(() => Math.max(0, pages.findIndex(({ slide }) => slide.id === current)), []); // where it opens, not where it stands

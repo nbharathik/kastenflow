@@ -1,0 +1,1664 @@
+{
+  "format": "kasten-deck",
+  "formatVersion": 2,
+  "id": "d-everything",
+  "present": {
+    "headerFooter": {
+      "date": {
+        "text": "1 May"
+      },
+      "footer": "KastenFlow"
+    },
+    "slideNumbers": true,
+    "stepLabel": "Step {n} / {total}"
+  },
+  "sections": [
+    {
+      "startsAt": "s-opening",
+      "title": "Beginning"
+    },
+    {
+      "startsAt": "s-code",
+      "title": "Special things"
+    }
+  ],
+  "size": {
+    "h": 540,
+    "w": 960
+  },
+  "slides": [
+    {
+      "elements": [
+        {
+          "id": "t1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Everything a slide holds"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "t2",
+          "placeholder": "subtitle",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Read more at "
+                  },
+                  {
+                    "link": "https://example.com/kasten",
+                    "t": "the project page"
+                  },
+                  {
+                    "t": " or jump to "
+                  },
+                  {
+                    "link": "slide:s-charts",
+                    "t": "the charts"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-opening",
+      "layout": "title",
+      "notes": "Welcome everybody.\n\n- say **hello** first"
+    },
+    {
+      "elements": [
+        {
+          "id": "w1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Words and a table"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "h": 150,
+          "id": "w2",
+          "placeholder": "body",
+          "text": {
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Plain, "
+                  },
+                  {
+                    "b": true,
+                    "t": "bold"
+                  },
+                  {
+                    "t": ", "
+                  },
+                  {
+                    "i": true,
+                    "t": "slanted"
+                  },
+                  {
+                    "t": " and "
+                  },
+                  {
+                    "highlight": "accent3",
+                    "t": "marked"
+                  },
+                  {
+                    "t": " words"
+                  }
+                ]
+              },
+              {
+                "level": 1,
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "A second level with "
+                  },
+                  {
+                    "code": true,
+                    "t": "inline_code()"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Energy is "
+                  },
+                  {
+                    "math": true,
+                    "t": "E = mc^2"
+                  }
+                ],
+                "step": 1
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Grüße, Привет, 你好, naïve"
+                  }
+                ],
+                "step": 2
+              }
+            ]
+          },
+          "type": "text",
+          "w": 832,
+          "x": 64,
+          "y": 130
+        },
+        {
+          "columns": [
+            2,
+            1,
+            1
+          ],
+          "h": 150,
+          "headerRow": true,
+          "id": "w3",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Kind"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Count"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Share"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Notes"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "120"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "60%"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "Sources with a "
+                          },
+                          {
+                            "link": "https://example.com/table",
+                            "t": "link"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "80"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "t": "40%"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "type": "table",
+          "w": 832,
+          "x": 64,
+          "y": 310
+        }
+      ],
+      "id": "s-words",
+      "layout": "title-body",
+      "notes": "The steps matter here.",
+      "steps": 2
+    },
+    {
+      "elements": [
+        {
+          "id": "h1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Shapes, lines and pictures"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "h": 64,
+          "id": "h2",
+          "shape": "roundRect",
+          "style": {
+            "fill": {
+              "alpha": 0.2,
+              "color": "accent1"
+            },
+            "stroke": {
+              "color": "accent1",
+              "width": 1.5
+            }
+          },
+          "text": {
+            "paragraphs": [
+              {
+                "align": "center",
+                "runs": [
+                  {
+                    "size": 14,
+                    "t": "Start"
+                  }
+                ]
+              }
+            ],
+            "valign": "middle"
+          },
+          "type": "shape",
+          "w": 150,
+          "x": 64,
+          "y": 150
+        },
+        {
+          "h": 64,
+          "id": "h3",
+          "shape": "diamond",
+          "style": {
+            "fill": {
+              "alpha": 0.2,
+              "color": "accent2"
+            },
+            "stroke": {
+              "color": "accent2",
+              "width": 1.5
+            }
+          },
+          "text": {
+            "paragraphs": [
+              {
+                "align": "center",
+                "runs": [
+                  {
+                    "size": 14,
+                    "t": "Check"
+                  }
+                ]
+              }
+            ],
+            "valign": "middle"
+          },
+          "type": "shape",
+          "w": 150,
+          "x": 300,
+          "y": 150
+        },
+        {
+          "from": {
+            "el": "h2",
+            "side": "right"
+          },
+          "h": 1,
+          "id": "h4",
+          "label": {
+            "paragraphs": [
+              {
+                "align": "center",
+                "runs": [
+                  {
+                    "t": "asks"
+                  }
+                ]
+              }
+            ]
+          },
+          "route": "straight",
+          "style": {
+            "endArrow": "triangle",
+            "stroke": {
+              "color": "text2",
+              "width": 1.5
+            }
+          },
+          "to": {
+            "el": "h3",
+            "side": "left"
+          },
+          "type": "connector",
+          "w": 86,
+          "x": 214,
+          "y": 182
+        },
+        {
+          "h": 0,
+          "id": "h5",
+          "style": {
+            "stroke": {
+              "color": "accent4",
+              "dash": "dash",
+              "width": 3
+            }
+          },
+          "type": "line",
+          "w": 386,
+          "x": 64,
+          "y": 250
+        },
+        {
+          "children": [
+            {
+              "h": 60,
+              "id": "h7",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "alpha": 0.2,
+                  "color": "accent5"
+                },
+                "stroke": {
+                  "color": "accent5",
+                  "width": 1.5
+                }
+              },
+              "text": {
+                "paragraphs": [
+                  {
+                    "align": "center",
+                    "runs": [
+                      {
+                        "size": 14,
+                        "t": "In a"
+                      }
+                    ]
+                  }
+                ],
+                "valign": "middle"
+              },
+              "type": "shape",
+              "w": 120,
+              "x": 64,
+              "y": 290
+            },
+            {
+              "h": 60,
+              "id": "h8",
+              "shape": "hexagon",
+              "style": {
+                "fill": {
+                  "alpha": 0.2,
+                  "color": "accent6"
+                },
+                "stroke": {
+                  "color": "accent6",
+                  "width": 1.5
+                }
+              },
+              "text": {
+                "paragraphs": [
+                  {
+                    "align": "center",
+                    "runs": [
+                      {
+                        "size": 14,
+                        "t": "together"
+                      }
+                    ]
+                  }
+                ],
+                "valign": "middle"
+              },
+              "type": "shape",
+              "w": 120,
+              "x": 200,
+              "y": 290
+            }
+          ],
+          "id": "h6",
+          "type": "group"
+        },
+        {
+          "h": 50,
+          "id": "h9",
+          "link": "slide:s-opening",
+          "shape": "rect",
+          "style": {
+            "fill": {
+              "alpha": 0.2,
+              "color": "accent1"
+            },
+            "stroke": {
+              "color": "accent1",
+              "width": 1.5
+            }
+          },
+          "text": {
+            "paragraphs": [
+              {
+                "align": "center",
+                "runs": [
+                  {
+                    "size": 14,
+                    "t": "Back to the opening"
+                  }
+                ]
+              }
+            ],
+            "valign": "middle"
+          },
+          "type": "shape",
+          "w": 200,
+          "x": 64,
+          "y": 390
+        },
+        {
+          "alt": "A hill under the sun",
+          "h": 150,
+          "id": "h10",
+          "src": "assets/garden.png",
+          "type": "image",
+          "w": 240,
+          "x": 500,
+          "y": 140
+        },
+        {
+          "alt": "The mark of the project",
+          "h": 80,
+          "id": "h11",
+          "src": "assets/mark.svg",
+          "type": "image",
+          "w": 160,
+          "x": 500,
+          "y": 320
+        },
+        {
+          "alt": "A ball goes from left to right",
+          "h": 108,
+          "id": "h12",
+          "src": "assets/ball.animation.svg",
+          "type": "image",
+          "w": 192,
+          "x": 700,
+          "y": 320
+        }
+      ],
+      "id": "s-shapes",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "c1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Code and formulas"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "code": "def greet(name):\n    # say hello\n    return f\"Hello, {name}!\"\n\nprint(greet(\"world\"))\n",
+          "focus": [
+            "1-3",
+            "5"
+          ],
+          "h": 200,
+          "id": "c2",
+          "language": "python",
+          "lineNumbers": true,
+          "type": "code",
+          "w": 480,
+          "x": 64,
+          "y": 150
+        },
+        {
+          "h": 90,
+          "id": "c3",
+          "latex": "\\int_0^1 x^2\\,dx = \\frac{1}{3}",
+          "type": "math",
+          "w": 316,
+          "x": 580,
+          "y": 170
+        },
+        {
+          "color": "accent1",
+          "h": 60,
+          "id": "c4",
+          "inline": true,
+          "latex": "a^2 + b^2 = c^2",
+          "type": "math",
+          "w": 316,
+          "x": 580,
+          "y": 290
+        }
+      ],
+      "id": "s-code",
+      "layout": "title-only",
+      "steps": 2
+    },
+    {
+      "elements": [
+        {
+          "id": "m1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A chat and the next token"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "h": 340,
+          "id": "m2",
+          "messages": [
+            {
+              "role": "system",
+              "text": "Answer in one line."
+            },
+            {
+              "role": "user",
+              "text": "What is a deck?"
+            },
+            {
+              "role": "assistant",
+              "text": "A set of slides that tell one story."
+            }
+          ],
+          "type": "chat",
+          "w": 430,
+          "x": 64,
+          "y": 140
+        },
+        {
+          "chosen": 0,
+          "h": 300,
+          "id": "m3",
+          "next": [
+            {
+              "p": 0.62,
+              "token": "on"
+            },
+            {
+              "p": 0.23,
+              "token": "down"
+            },
+            {
+              "p": 0.08,
+              "token": "quietly"
+            }
+          ],
+          "tokens": [
+            "The",
+            "cat",
+            "sat"
+          ],
+          "type": "token-probs",
+          "w": 366,
+          "x": 530,
+          "y": 140
+        }
+      ],
+      "id": "s-talk",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "k1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Cards, a source and a step"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "cards": [
+            {
+              "body": "Keep what matters",
+              "title": "Collect"
+            },
+            {
+              "body": "Link the thoughts",
+              "title": "Connect"
+            },
+            {
+              "body": "Write it down",
+              "title": "Create"
+            }
+          ],
+          "columns": 3,
+          "h": 200,
+          "id": "k2",
+          "type": "card-grid",
+          "w": 832,
+          "x": 64,
+          "y": 140
+        },
+        {
+          "format": "full",
+          "h": 60,
+          "id": "k3",
+          "keys": [
+            "luhmann1981"
+          ],
+          "type": "citation",
+          "w": 832,
+          "x": 64,
+          "y": 370
+        },
+        {
+          "h": 28,
+          "id": "k4",
+          "type": "step-label",
+          "w": 200,
+          "x": 64,
+          "y": 450
+        },
+        {
+          "h": 44,
+          "id": "k5",
+          "shape": "rect",
+          "stepFx": {
+            "1": {
+              "direction": "left",
+              "kind": "fly"
+            }
+          },
+          "stepStates": {
+            "0": "hidden",
+            "1": "normal"
+          },
+          "style": {
+            "fill": {
+              "alpha": 0.2,
+              "color": "accent2"
+            },
+            "stroke": {
+              "color": "accent2",
+              "width": 1.5
+            }
+          },
+          "text": {
+            "paragraphs": [
+              {
+                "align": "center",
+                "runs": [
+                  {
+                    "size": 14,
+                    "t": "Comes with a click"
+                  }
+                ]
+              }
+            ],
+            "valign": "middle"
+          },
+          "type": "shape",
+          "w": 200,
+          "x": 600,
+          "y": 440
+        }
+      ],
+      "id": "s-cards",
+      "layout": "title-only",
+      "steps": 1
+    },
+    {
+      "elements": [
+        {
+          "id": "v1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Pages and films"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "h": 170,
+          "id": "v2",
+          "title": "The live dashboard",
+          "type": "embed",
+          "url": "https://example.com/dashboard",
+          "w": 400,
+          "x": 64,
+          "y": 130
+        },
+        {
+          "h": 170,
+          "id": "v3",
+          "poster": "assets/page-still.png",
+          "title": "The handbook",
+          "type": "embed",
+          "url": "https://example.com/docs",
+          "w": 400,
+          "x": 496,
+          "y": 130
+        },
+        {
+          "alt": "A tour of the app",
+          "h": 160,
+          "id": "v4",
+          "src": "https://example.com/films/tour.mp4",
+          "type": "video",
+          "w": 400,
+          "x": 64,
+          "y": 320
+        },
+        {
+          "alt": "The demo film",
+          "h": 160,
+          "id": "v5",
+          "poster": "assets/film-still.png",
+          "src": "assets/demo.mp4",
+          "type": "video",
+          "w": 400,
+          "x": 496,
+          "y": 320
+        }
+      ],
+      "id": "s-live",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "g1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Charts"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "categories": [
+            "Spring",
+            "Summer",
+            "Autumn"
+          ],
+          "h": 170,
+          "id": "g2",
+          "kind": "bar",
+          "labels": true,
+          "series": [
+            {
+              "name": "Notes",
+              "values": [
+                12,
+                19,
+                7
+              ]
+            },
+            {
+              "name": "Sources",
+              "values": [
+                5,
+                9,
+                14
+              ]
+            }
+          ],
+          "title": "By season",
+          "type": "chart",
+          "w": 400,
+          "x": 64,
+          "y": 140
+        },
+        {
+          "categories": [
+            "Spring",
+            "Summer",
+            "Autumn"
+          ],
+          "h": 170,
+          "id": "g3",
+          "kind": "line",
+          "legend": true,
+          "series": [
+            {
+              "name": "Notes",
+              "values": [
+                12,
+                19,
+                7
+              ]
+            },
+            {
+              "name": "Sources",
+              "values": [
+                5,
+                9,
+                14
+              ]
+            }
+          ],
+          "title": "Over time",
+          "type": "chart",
+          "w": 400,
+          "x": 496,
+          "y": 140
+        },
+        {
+          "categories": [
+            "Spring",
+            "Summer",
+            "Autumn"
+          ],
+          "h": 165,
+          "id": "g4",
+          "kind": "pie",
+          "labels": true,
+          "series": [
+            {
+              "name": "Notes",
+              "values": [
+                12,
+                19,
+                7
+              ]
+            }
+          ],
+          "title": "Shares",
+          "type": "chart",
+          "w": 400,
+          "x": 64,
+          "y": 325
+        },
+        {
+          "alt": "A chart kept from PowerPoint",
+          "h": 160,
+          "id": "g5",
+          "original": "pptx:chart",
+          "preview": "assets/kept-chart.png",
+          "type": "raw",
+          "w": 280,
+          "x": 496,
+          "y": 325
+        },
+        {
+          "h": 80,
+          "id": "g6",
+          "name": "Our process",
+          "original": "pptx:smartart",
+          "type": "raw",
+          "w": 106,
+          "x": 790,
+          "y": 325
+        }
+      ],
+      "id": "s-charts",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "q1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A timer, a code and a sound"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "h": 120,
+          "id": "q2",
+          "label": "Discuss in pairs",
+          "seconds": 300,
+          "type": "timer",
+          "w": 240,
+          "x": 64,
+          "y": 150
+        },
+        {
+          "caption": "Join here",
+          "data": "https://example.com/join",
+          "h": 260,
+          "id": "q3",
+          "type": "qr",
+          "w": 220,
+          "x": 360,
+          "y": 140
+        },
+        {
+          "h": 80,
+          "id": "q4",
+          "label": "The interview",
+          "src": "assets/interview.mp3",
+          "type": "audio",
+          "w": 276,
+          "x": 620,
+          "y": 150
+        }
+      ],
+      "id": "s-small",
+      "layout": "title-only"
+    },
+    {
+      "backup": true,
+      "elements": [
+        {
+          "id": "b1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A backup slide"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "b2",
+          "placeholder": "body",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Only if somebody asks"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-back",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "d1",
+          "placeholder": "title",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "A hidden slide"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "d2",
+          "placeholder": "body",
+          "text": {
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Nobody sees this"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "hidden": true,
+      "id": "s-hidden",
+      "layout": "title-body"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "accent1": "#1a73e8",
+      "accent2": "#ea4335",
+      "accent3": "#fbbc04",
+      "accent4": "#34a853",
+      "accent5": "#ff6d01",
+      "accent6": "#46bdc6",
+      "bg1": "#ffffff",
+      "bg2": "#f1f3f4",
+      "text1": "#202124",
+      "text2": "#5f6368"
+    },
+    "dimmedOpacity": 0.25,
+    "fonts": {
+      "body": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Inter"
+      },
+      "code": {
+        "fallback": [
+          "Consolas",
+          "monospace"
+        ],
+        "family": "Roboto Mono"
+      },
+      "heading": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Inter"
+      }
+    },
+    "highlight": {
+      "color": "accent1",
+      "width": 2
+    },
+    "layouts": [
+      {
+        "label": "Title",
+        "name": "title",
+        "placeholders": [
+          {
+            "h": 148,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 832,
+            "x": 64,
+            "y": 140
+          },
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add subtitle",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 304
+          }
+        ]
+      },
+      {
+        "label": "Section",
+        "name": "section",
+        "placeholders": [
+          {
+            "h": 108,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 832,
+            "x": 64,
+            "y": 172
+          },
+          {
+            "h": 72,
+            "kind": "text",
+            "prompt": "Click to add subtitle",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 296
+          }
+        ]
+      },
+      {
+        "label": "Title + body",
+        "name": "title-body",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 344,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 148
+          }
+        ]
+      },
+      {
+        "label": "Title only",
+        "name": "title-only",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          }
+        ]
+      },
+      {
+        "label": "Two columns",
+        "name": "two-columns",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 344,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 400,
+            "x": 64,
+            "y": 148
+          },
+          {
+            "h": 344,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 400,
+            "x": 496,
+            "y": 148
+          }
+        ]
+      },
+      {
+        "label": "Title + image",
+        "name": "title-image",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 344,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 400,
+            "x": 64,
+            "y": 148
+          },
+          {
+            "h": 344,
+            "kind": "image",
+            "prompt": "Click to add image",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 400,
+            "x": 496,
+            "y": 148
+          }
+        ]
+      },
+      {
+        "label": "Image + caption",
+        "name": "image-caption",
+        "placeholders": [
+          {
+            "h": 400,
+            "kind": "image",
+            "prompt": "Click to add image",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 44,
+            "kind": "text",
+            "prompt": "Click to add caption",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 448
+          }
+        ]
+      },
+      {
+        "label": "Code",
+        "name": "code",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 344,
+            "kind": "text",
+            "prompt": "Click to add code",
+            "role": "code",
+            "style": "code",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 148
+          }
+        ]
+      },
+      {
+        "label": "Comparison",
+        "name": "comparison",
+        "placeholders": [
+          {
+            "h": 96,
+            "kind": "text",
+            "prompt": "Click to add title",
+            "role": "title",
+            "style": "title",
+            "valign": "middle",
+            "w": 832,
+            "x": 64,
+            "y": 36
+          },
+          {
+            "h": 44,
+            "kind": "text",
+            "prompt": "Click to add label",
+            "role": "label",
+            "style": "subtitle",
+            "valign": "bottom",
+            "w": 400,
+            "x": 64,
+            "y": 148
+          },
+          {
+            "h": 44,
+            "kind": "text",
+            "prompt": "Click to add label",
+            "role": "label2",
+            "style": "subtitle",
+            "valign": "bottom",
+            "w": 400,
+            "x": 496,
+            "y": 148
+          },
+          {
+            "h": 292,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 400,
+            "x": 64,
+            "y": 200
+          },
+          {
+            "h": 292,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add text",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 400,
+            "x": 496,
+            "y": 200
+          }
+        ]
+      },
+      {
+        "label": "Big number",
+        "name": "big-number",
+        "placeholders": [
+          {
+            "h": 176,
+            "kind": "text",
+            "prompt": "Click to add number",
+            "role": "number",
+            "style": "big-number",
+            "valign": "bottom",
+            "w": 832,
+            "x": 64,
+            "y": 144
+          },
+          {
+            "h": 72,
+            "kind": "text",
+            "prompt": "Click to add label",
+            "role": "label",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 832,
+            "x": 64,
+            "y": 328
+          }
+        ]
+      },
+      {
+        "label": "Quote",
+        "name": "quote",
+        "placeholders": [
+          {
+            "h": 232,
+            "kind": "text",
+            "prompt": "Click to add quote",
+            "role": "quote",
+            "style": "quote",
+            "valign": "bottom",
+            "w": 768,
+            "x": 96,
+            "y": 124
+          },
+          {
+            "h": 48,
+            "kind": "text",
+            "prompt": "Click to add attribution",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 768,
+            "x": 96,
+            "y": 372
+          }
+        ]
+      },
+      {
+        "label": "Blank",
+        "name": "blank",
+        "placeholders": []
+      }
+    ],
+    "master": [
+      {
+        "h": 24,
+        "id": "master-number",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "right",
+              "runs": [
+                {
+                  "field": "slideNumber",
+                  "t": "‹#›"
+                }
+              ],
+              "style": "caption"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 80,
+        "x": 860,
+        "y": 500
+      }
+    ],
+    "name": "Light",
+    "textStyles": {
+      "big-number": {
+        "bold": true,
+        "color": "accent1",
+        "font": "heading",
+        "size": 96
+      },
+      "body": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.15,
+        "size": 22,
+        "spaceAfter": 6
+      },
+      "caption": {
+        "color": "text2",
+        "font": "body",
+        "size": 14
+      },
+      "citation": {
+        "color": "text2",
+        "font": "body",
+        "size": 10
+      },
+      "code": {
+        "color": "text1",
+        "font": "code",
+        "size": 16
+      },
+      "display": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "size": 44
+      },
+      "quote": {
+        "color": "text1",
+        "font": "heading",
+        "italic": true,
+        "size": 32
+      },
+      "subtitle": {
+        "color": "text2",
+        "font": "body",
+        "size": 20
+      },
+      "title": {
+        "bold": true,
+        "color": "text1",
+        "font": "heading",
+        "size": 36
+      }
+    }
+  },
+  "title": "Everything a slide holds"
+}

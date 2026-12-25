@@ -57,11 +57,16 @@ export function readingOrder(nodes: readonly BoardNode[]): BoardNode[] {
   return out;
 }
 
+const around = new WeakMap<readonly BoardNode[], ReadonlyMap<string, string>>();
+
 /** The smallest section around each thing that is in one, by id. */
-export function homes(nodes: readonly BoardNode[]): Map<string, string> {
+export function homes(nodes: readonly BoardNode[]): ReadonlyMap<string, string> {
+  const known = around.get(nodes);
+  if (known) return known;
   const home = new Map<string, string>();
   const large = nodes.filter((n) => n.kind === "group").sort((a, b) => b.width * b.height - a.width * a.height);
   for (const section of large) for (const node of held(nodes, section)) home.set(node.id, section.id);
+  around.set(nodes, home);
   return home;
 }
 

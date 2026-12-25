@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use super::files::{file_link, keep_file_links};
+use super::relations::Change;
 use super::{Directory, Place, Resolution, in_table_row, parts, scan, title_key};
 use crate::error::Result;
 use crate::frontmatter::{join, set_key, split};
@@ -161,6 +162,11 @@ pub(crate) fn keep_in_vault_report(
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
     let mut seen = HashSet::new();
     let mut kept = Kept::default();
+    let change = Change {
+        before: &was_dir,
+        after: &now_dir,
+        moved,
+    };
     for path in paths {
         if !seen.insert(path.as_str()) {
             continue;
@@ -214,13 +220,21 @@ pub(crate) fn keep_in_vault_report(
             .cover
             .as_deref()
             .and_then(|cover| file_link(cover, &was.path, &now.path, &place));
-        if linked.is_none() && filed.is_none() && cover.is_none() {
+        let related = match change.prefix(parts.prefix, Place::of(was), Place::of(now)) {
+            Ok(related) => related,
+            Err(()) => {
+                kept.skipped.push(path.clone());
+                None
+            }
+        };
+        if linked.is_none() && filed.is_none() && cover.is_none() && related.is_none() {
             continue;
         }
         let eol = eol_of(&text);
+        let front = related.as_deref().unwrap_or(parts.prefix);
         let prefix = match &cover {
-            Some(cover) => Cow::Owned(set_key(parts.prefix, "cover", Some(cover), eol)),
-            None => Cow::Borrowed(parts.prefix),
+            Some(cover) => Cow::Owned(set_key(front, "cover", Some(cover), eol)),
+            None => Cow::Borrowed(front),
         };
         let body = filed.or(linked);
         let text_now = join(&prefix, body.as_deref().unwrap_or(parts.body), eol);
