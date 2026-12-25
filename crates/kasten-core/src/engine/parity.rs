@@ -14,6 +14,7 @@ use crate::comments::NewComment;
 use crate::error::{Error, Result};
 use crate::frontmatter::split;
 use crate::history::Actor;
+use crate::index::TaskRow;
 use crate::journal_path::journal_path_in;
 use crate::note::NoteFile;
 use crate::policy::OpClass;
@@ -70,7 +71,36 @@ pub struct TaskSet {
     pub taken_back: bool,
 }
 
+/// A note as its file is now, with its to-dos in the words the lists show.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteTasks {
+    pub note: NoteFile,
+    pub tasks: Vec<TaskRow>,
+}
+
 impl Kasten {
+    /// A note and its to-dos read from its file, not from the index: a list
+    /// finds the to-do somebody means there, also when its line has moved.
+    pub fn note_tasks(&self, path: &str) -> Result<NoteTasks> {
+        let note = self.read(path)?;
+        let tasks = crate::extract::extract(split(&note.text).body)
+            .tasks
+            .into_iter()
+            .map(|t| TaskRow {
+                path: note.meta.path.clone(),
+                title: note.meta.title.clone(),
+                icon: note.meta.icon.clone(),
+                line: t.line as u32,
+                done: t.done,
+                text: t.text,
+                due: t.due,
+                at: t.at,
+            })
+            .collect();
+        Ok(NoteTasks { note, tasks })
+    }
+
     /// Ticks or unticks a to-do of a note, if the note is still as `base`
     /// says. A to-do that repeats gets its next one in the same change, or
     /// loses it again.

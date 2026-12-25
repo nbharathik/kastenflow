@@ -14,6 +14,7 @@ beforeEach(async () => {
   localStorage.clear();
   vault = new MemoryVault({
     "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n## Today\n',
+    "templates/my-own-week.md": '---\ntitle: "{{title}}"\n---\n## Week\n',
     "templates/daily-planner.md": '---\ntitle: Daily planner\n---\n## Top three\n',
   });
   await useWorkspace.getState().connect({ client: vault });
@@ -25,7 +26,9 @@ describe("the journal's template", () => {
     render(<TemplateSettings />);
     const pick = (await screen.findByRole("combobox", { name: "Journal days start from" })) as HTMLSelectElement;
     expect(pick.value).toBe("journal");
-    expect([...pick.options].map((o) => o.value).sort()).toEqual(["daily-planner", "journal"]);
+    expect([...pick.options].map((o) => o.value).sort()).toEqual(["daily-planner", "journal", "my-own-week"]);
+    // A template's title is a blank to fill in: it goes by its name in the gallery, or its file's.
+    expect([...pick.options].map((o) => o.textContent).sort()).toEqual(["Daily planner", "Journal (the usual)", "My own week"]);
     expect([...pick.options].find((o) => o.value === "journal")!.textContent).toContain("(the usual)");
     await act(async () => fireEvent.change(pick, { target: { value: "daily-planner" } }));
     expect((await vault.getConfig()).journal_template).toBe("daily-planner");

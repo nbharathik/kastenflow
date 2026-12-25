@@ -5,7 +5,7 @@ import { inTauri } from "../../../lib/api";
 import type { SourceInfo } from "../../../lib/vault/types";
 import { lineIcon } from "../../../ui/glyph";
 import { useWorkspace, type OpenHow } from "../store";
-import { ENTRIES, GROUPS, groupById, isOffered } from "../views/settings/index";
+import { ENTRIES, groupById, type GroupId, groupOf, GROUPS, isOffered, type PartId, PARTS } from "../views/settings/index";
 import { openSettingsAt } from "../views/settings/jump";
 import { score } from "./match";
 
@@ -41,6 +41,12 @@ export function pdfRows(sources: readonly SourceInfo[] | null, q: string): Row[]
     }));
 }
 
+/** The groups of Settings, and the parts of one that go by a name of their own, such as Templates in Pages. */
+const PLACES: { id: GroupId | PartId; title: string }[] = [
+  ...GROUPS,
+  ...(Object.keys(PARTS) as PartId[]).filter((id) => !groupById(PARTS[id].group).title.startsWith(PARTS[id].title)).map((id) => ({ id, title: PARTS[id].title })),
+];
+
 /** Settings named by `q`, which may start with "settings": the groups by their
  * titles, and, when the query does start so, single settings of other groups,
  * each opening Settings right there. Without the word, single settings stay out:
@@ -49,13 +55,13 @@ export function settingsRows(q: string): Row[] {
   const explicit = /^settings?\b/i.test(q);
   const wanted = q.replace(/^settings?\b[\s:]*/i, "");
   if (wanted.length < 2) return [];
-  const groups = GROUPS.map((group) => ({ group, s: score(group.title, wanted) }))
+  const groups = PLACES.map((place) => ({ place, s: score(place.title, wanted) }))
     .filter((x) => x.s >= 40)
     .sort((a, b) => b.s - a.s)
     .slice(0, 4);
-  const rows: Row[] = groups.map(({ group }) => ({ key: `settings:${group.title}`, icon: lineIcon("settings"), label: `Settings: ${group.title}`, run: (how) => openSettingsAt({ group: group.id }, how) }));
+  const rows: Row[] = groups.map(({ place }) => ({ key: `settings:${place.title}`, icon: lineIcon("settings"), label: `Settings: ${place.title}`, run: () => openSettingsAt({ group: place.id }) }));
   if (!explicit) return rows;
-  const named = new Set(groups.map((x) => x.group.id));
+  const named = new Set(groups.map((x) => groupOf(x.place.id)));
   const desktop = inTauri();
   const single = ENTRIES.filter((e) => isOffered(e, desktop) && !named.has(e.group))
     .map((entry) => ({ entry, s: score(entry.label, wanted) }))
@@ -63,7 +69,7 @@ export function settingsRows(q: string): Row[] {
     .sort((a, b) => b.s - a.s)
     .slice(0, 3);
   for (const { entry } of single) {
-    rows.push({ key: `setting:${entry.id}`, icon: lineIcon("settings"), label: entry.label, detail: `Settings · ${groupById(entry.group).title}`, run: (how) => openSettingsAt({ group: entry.group, row: entry.id }, how) });
+    rows.push({ key: `setting:${entry.id}`, icon: lineIcon("settings"), label: entry.label, detail: `Settings · ${groupById(entry.group).title}`, run: () => openSettingsAt({ group: entry.group, row: entry.id }) });
   }
   return rows;
 }

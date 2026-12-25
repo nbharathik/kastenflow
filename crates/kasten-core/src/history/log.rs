@@ -210,10 +210,10 @@ impl History {
             // A commit from before the file, or from while it was gone.
             let Some(blob) = version else { continue };
             let blob = repo.find_blob(blob)?;
-            if let Ok(text) = std::str::from_utf8(blob.content())
-                && content_hash(text) == hash
+            if let Some((text, _)) = crate::note_text::decode(blob.content().to_vec())
+                && content_hash(&text) == hash
             {
-                return Ok(Some(text.to_owned()));
+                return Ok(Some(text));
             }
         }
         Ok(None)
@@ -228,7 +228,7 @@ impl History {
             return Ok(None);
         };
         let blob = repo.find_blob(entry.id())?;
-        Ok(Some(String::from_utf8_lossy(blob.content()).into_owned()))
+        Ok(Some(crate::note_text::shown(blob.content())))
     }
 
     /// How many bytes a file held at a commit, read from the object's header

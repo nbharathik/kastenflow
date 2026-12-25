@@ -32,7 +32,7 @@ fn bad(message: impl Into<String>) -> Error {
 
 /// Refuses a path that is not a note.
 fn a_note(path: &str, what: &str) -> Result<()> {
-    if path.ends_with(".md") {
+    if crate::note_name::is_note(path) {
         Ok(())
     } else {
         Err(bad(format!("{path} is not a note: {what}")))
@@ -208,7 +208,7 @@ impl Kasten {
                 "{trashed} is not something the trash lists. list_trash names what can come back"
             )));
         };
-        if !item.original.ends_with(".md") {
+        if !crate::note_name::is_note(&item.original) {
             return Err(bad(format!(
                 "{} is not a note: restore_note puts notes back",
                 item.original

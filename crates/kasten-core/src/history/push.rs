@@ -49,6 +49,9 @@ pub struct BackupStatus {
     pub recovered_branch: Option<String>,
     /// Files left out of history for their size (over 100 MiB).
     pub skipped: Vec<SkippedFile>,
+    /// Files history could not take in for another reason, and why: they are
+    /// in no backup until they can be read.
+    pub left_out: Vec<super::LeftOut>,
     /// Files in history at 50 MiB or more.
     pub warn: Vec<LargeFile>,
     /// Bytes the history takes on this computer, when known.
@@ -102,6 +105,7 @@ impl BackupStatus {
             lost_history: false,
             recovered_branch: None,
             skipped: Vec::new(),
+            left_out: Vec::new(),
             warn: Vec::new(),
             repo_size: None,
             verified_at: None,

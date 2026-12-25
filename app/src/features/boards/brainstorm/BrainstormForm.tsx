@@ -62,10 +62,10 @@ export function BrainstormForm({ onClose }: { onClose: () => void }) {
           className="kasten-brainstorm-go"
           onClick={() => {
             onClose();
-            openProviders("tab");
+            openProviders();
           }}
         >
-          Set up in Settings → AI providers
+          Set up in Settings
         </button>
       </div>
     );

@@ -57,6 +57,18 @@ pub(super) struct State {
     pub(super) import_taken_back: Option<String>,
     /// Paths an op wrote that the index could not take yet.
     pub(super) unindexed: BTreeSet<String>,
+    /// The edits waiting for a commit, as last noted in the cache, and the
+    /// entry of what changed while the app was closed (engine/away.rs).
+    pub(super) pending_kept: Option<Vec<String>>,
+    pub(super) away: Option<super::WhileAway>,
+    /// Nothing reports changes made outside, and what the files looked like
+    /// at the last look for them.
+    pub(super) unwatched: bool,
+    pub(super) looked_outside: Option<u64>,
+    /// When files no entry could take in were last tried again.
+    pub(super) left_out_tried: Option<u64>,
+    /// When it was last looked whether history needs packing.
+    pub(super) packing_looked: Option<u64>,
     /// Stop the next Get latest before its branch moves (tests).
     pub(super) stop_before_branch: bool,
     /// Fail the next Get latest after this many files (tests).

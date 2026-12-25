@@ -1,4 +1,4 @@
-// Settings → Whiteboards: how the board's bars behave, and what a double-click
+// Settings → Slides and whiteboards: how the board's bars behave, and what a double-click
 // on empty space makes. Kept on this computer (board-prefs.ts) and read by
 // every board as it draws.
 

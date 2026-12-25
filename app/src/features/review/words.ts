@@ -112,6 +112,8 @@ export function opWords(op: AgentOp): string {
     }
     case "set_tag_views":
       return `Change the views of #${String(op.tag ?? "").replace(/^#/, "")}`;
+    case "rename_tag":
+      return `Rename #${String(op.tag ?? "").replace(/^#/, "")} to #${String(op.to ?? "").replace(/^#/, "")} everywhere`;
     case "set_view_order":
       return strings(op.ids).length ? `Put the rows of #${String(op.tag ?? "").replace(/^#/, "")} in order` : `Take the hand-made row order off #${String(op.tag ?? "").replace(/^#/, "")}`;
     case "edit_page": {

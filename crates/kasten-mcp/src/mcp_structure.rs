@@ -92,6 +92,17 @@ impl KastenServer {
     }
 
     #[tool(
+        description = "Gives a tag another name everywhere, or merges it into a tag there is: every note that has it, its database, its views, collections, project tables, smart pages and the links that show it, as one change with one undo. Prefer this to adding and removing tags note by note. It always waits for review. The app's own tags (task, skill, capture) keep their names, and it is refused when a locked note has the tag."
+    )]
+    async fn rename_tag(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<RenameTagArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::rename_tag(k, a)).await
+    }
+
+    #[tool(
         description = "Puts the rows of one view of a tag's database in the order you give, first to last, as a person would drag them. No note is touched. Rows you leave out follow at the end, an empty list takes the order away, and it applies only while the view has no sort. The tag needs a schema with that view. An ordinary write."
     )]
     async fn set_view_order(

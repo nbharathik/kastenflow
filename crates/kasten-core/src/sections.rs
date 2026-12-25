@@ -36,6 +36,12 @@ pub fn section_text(body: &str, heading: &str) -> Result<String> {
     Ok(lines[found.line + 1..end].concat())
 }
 
+/// The lines (from 0) of the section under `heading`, its heading line the first.
+pub fn section_span(body: &str, heading: &str) -> Result<std::ops::Range<usize>> {
+    let (found, end) = find(body, heading)?;
+    Ok(found.line..end.unwrap_or_else(|| body.split_inclusive('\n').count()))
+}
+
 /// The section under `heading` with its heading line, as it is in the body.
 pub fn section_with_heading(body: &str, heading: &str) -> Result<String> {
     let (found, end) = find(body, heading)?;

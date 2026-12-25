@@ -161,10 +161,12 @@ export function useUsualSidebar(): boolean {
   return usePrefs((s) => s.navPinned === null && s.sidebarSections === null && s.sidebarOff === null);
 }
 
+export const resetSidebar = (): void => usePrefs.getState().set({ navPinned: null, sidebarSections: null, sidebarOff: null });
+
 export function ResetSidebar() {
   const usual = useUsualSidebar();
   return (
-    <Button size="sm" icon="undo" disabled={usual} onClick={() => usePrefs.getState().set({ navPinned: null, sidebarSections: null, sidebarOff: null })}>
+    <Button size="sm" icon="undo" disabled={usual} onClick={resetSidebar}>
       Reset to the usual
     </Button>
   );

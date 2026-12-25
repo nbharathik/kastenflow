@@ -71,6 +71,7 @@ impl Kasten {
             AgentOp::SetParent { .. } | AgentOp::CreateProject { .. } => {
                 self.structure_touches(op)?
             }
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_touches(op)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
             | AgentOp::JournalDay { .. }
@@ -205,8 +206,17 @@ impl Kasten {
                 )));
             }
         }
-        if let AgentOp::Trash { path, .. } = op {
-            let going = self.trash_touches(path)?.len();
+        let going = match op {
+            AgentOp::Trash { path, .. } => self.trash_touches(path)?.len(),
+            // What is merged goes to the trash.
+            AgentOp::MergeNotes { from, .. } => from.len(),
+            _ => 0,
+        };
+        if going > 0 {
+            let doing = match op {
+                AgentOp::Trash { .. } => "With its sub-pages this moves",
+                _ => "This moves",
+            };
             // A session counts all it ever sent there; an agent that comes and
             // goes, what its sessions sent in the last hour.
             let over = self.over(
@@ -229,7 +239,7 @@ impl Kasten {
                 };
                 return Ok(Some(if going > 1 {
                     format!(
-                        "With its sub-pages this moves {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
+                        "{doing} {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
                         over.whose.by()
                     )
                 } else {

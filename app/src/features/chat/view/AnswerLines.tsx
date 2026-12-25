@@ -113,7 +113,7 @@ export function FailureActions({ answer, thread }: { answer: Answer; thread: str
         </button>
       )}
       {settings && (
-        <button type="button" onClick={() => (agent ? openAgents("here") : openProviders("here"))}>
+        <button type="button" onClick={() => (agent ? openAgents() : openProviders())}>
           {agent ? "Open Agents settings" : "Open Settings"}
         </button>
       )}

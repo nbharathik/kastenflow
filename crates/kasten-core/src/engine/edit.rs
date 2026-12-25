@@ -12,7 +12,7 @@ use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, ensure_id};
 use crate::rollback::Rollback;
-use crate::tags::{TagSchema, check_props, load_schemas, schema_yaml};
+use crate::tags::{TagSchema, check_props, schema_yaml};
 use crate::time::Instant;
 
 fn eol_of(text: &str) -> &'static str {
@@ -130,11 +130,6 @@ impl Kasten {
             })
         })?;
         Ok(self.remembered(note))
-    }
-
-    /// Every tag schema in `tags/`.
-    pub fn tag_schemas(&self) -> Result<Vec<TagSchema>> {
-        load_schemas(&self.vault)
     }
 
     /// Sets properties (null removes one), checked against the schemas of

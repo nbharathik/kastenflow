@@ -90,7 +90,7 @@ impl Kasten {
     }
 
     /// `no_locked_links` for a new note, when its title is already in use.
-    fn no_locked_links_to_namesake(&self, title: &str) -> Result<()> {
+    pub(super) fn no_locked_links_to_namesake(&self, title: &str) -> Result<()> {
         let title = title.trim();
         if self.index().by_title(title)?.is_empty() {
             return Ok(());
@@ -237,6 +237,7 @@ impl Kasten {
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
             | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. }
             | AgentOp::UpdateProps { .. } => self.structure_refusals(op, staged_new)?,
             AgentOp::SetViewOrder { .. } => self.view_order_refusals(op)?,
             AgentOp::DuplicateNote { .. }
@@ -254,6 +255,7 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,
             AgentOp::CreateDiagram { .. }
             | AgentOp::UpdateDiagram { .. }

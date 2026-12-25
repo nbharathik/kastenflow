@@ -159,7 +159,7 @@ impl Kasten {
         let titles = self.titles()?;
         Ok(move |file: &str| match titles.get(file) {
             Some(title) => Some(title.clone()),
-            None if file.ends_with(".md") => None,
+            None if crate::note_name::is_note(file) => None,
             None => board::file_title(&self.vault, file),
         })
     }

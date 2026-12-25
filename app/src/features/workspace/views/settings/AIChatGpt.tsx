@@ -8,67 +8,40 @@ import { useEffect, useState } from "react";
 
 import { openUrl } from "../../../../lib/api";
 import {
-  CHATGPT_NAME,
   CHATGPT_USAGE_URL,
   canSignInWithChatGpt,
   chatgptAccount,
-  chatgptProblem,
-  chatgptSignInCancel,
-  chatgptSignInStart,
   chatgptSignOut,
-  onChatGptSignIn,
   type ChatGptAccount,
 } from "../../../chat/chatgpt";
 import { Button } from "../../../../ui/Button";
 import { useChat } from "../../../chat/store";
 import type { ChatProvider } from "../../../chat/types";
 import { useWorkspace } from "../../store";
+import { addChatGptProvider, cancelChatGptSignIn, followChatGptSignIn, startChatGptSignIn, useChatGptPhase } from "./chatgpt-signin";
+import { leavesOnEscape, useDraft } from "./drafts";
 import { Row } from "./parts";
 import { ModelField } from "./providers/ModelField";
-import { freeName } from "./providers/presets";
 
 const BUTTON = "ui-btn";
 const PRIMARY = "ui-btn is-primary";
-/** The model a ChatGPT provider starts with when the account lists none. */
-const DEFAULT_MODEL = "gpt-6.1-sol";
-
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-type Phase = { is: "idle" } | { is: "waiting"; url: string } | { is: "problem"; text: string; retry: boolean };
-
-/** Makes the ChatGPT provider in this vault's settings, if it has none: the
- * account's first model, else a documented name. */
-async function addProvider(): Promise<void> {
-  const chat = useChat.getState();
-  if (chat.providers === null) await chat.loadProviders();
-  const known = useChat.getState().providers ?? [];
-  if (known.some((p) => p.kind === "chatgpt")) return;
-  const draft = { name: freeName(CHATGPT_NAME, known.map((p) => p.name)), kind: "chatgpt" as const, baseUrl: "", model: "" };
-  const models = await chat.ensure().listProviderModels(draft, null).catch(() => [] as string[]);
-  await useChat.getState().saveProvider({ ...draft, model: models[0] ?? DEFAULT_MODEL }, null);
-}
 
 export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null }) {
   const desktop = canSignInWithChatGpt();
   const [account, setAccount] = useState<ChatGptAccount | null>(null);
-  const [phase, setPhase] = useState<Phase>({ is: "idle" });
+  const phase = useChatGptPhase((s) => s.phase);
   const [busy, setBusy] = useState(false);
   const { toast } = useWorkspace.getState();
 
   const load = () => chatgptAccount().then(setAccount, () => {});
   useEffect(() => {
-    if (!desktop) return;
-    void load();
-    return onChatGptSignIn((end) => {
-      const problem = chatgptProblem(end);
-      setPhase(problem ? { is: "problem", text: problem, retry: end.state !== "denied" } : { is: "idle" });
-      void load();
-      if (end.state !== "signed") return;
-      toast(`Signed in with ChatGPT${end.email ? ` as ${end.email}` : ""}. You're using your ChatGPT plan; manage usage in ChatGPT → Settings → Usage.`);
-      void addProvider().catch((err) => toast(message(err), "failed"));
-    });
-    // Once, on showing.
-  }, []);
+    if (desktop) return followChatGptSignIn();
+  }, [desktop]);
+  // Read when the row shows, and again whenever a sign-in moves on.
+  useEffect(() => {
+    if (desktop) void load();
+  }, [desktop, phase]);
 
   if (!desktop) {
     return (
@@ -83,17 +56,8 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
 
   const start = async (fixedPort = false) => {
     setBusy(true);
-    try {
-      setPhase({ is: "waiting", url: (await chatgptSignInStart(fixedPort)).url });
-    } catch (err) {
-      setPhase({ is: "problem", text: message(err), retry: false });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const cancel = () => {
-    setPhase({ is: "idle" });
-    void chatgptSignInCancel();
+    await startChatGptSignIn(fixedPort);
+    setBusy(false);
   };
   const signOut = async () => {
     setBusy(true);
@@ -109,7 +73,7 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
   };
   const add = () => {
     setBusy(true);
-    addProvider()
+    addChatGptProvider()
       .catch((err) => toast(message(err), "failed"))
       .finally(() => setBusy(false));
   };
@@ -121,7 +85,7 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
           <Button icon="external" onClick={() => void openUrl(phase.url)}>
             Open the page again
           </Button>
-          <button type="button" className={BUTTON} onClick={cancel}>
+          <button type="button" className={BUTTON} onClick={cancelChatGptSignIn}>
             Cancel
           </button>
         </div>
@@ -230,6 +194,7 @@ export function ChatGptModelForm({ provider, onDone }: { provider: ChatProvider;
   const [model, setModel] = useState(provider.model);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useDraft(model !== provider.model);
   const draft = () => ({ name: provider.name, kind: "chatgpt" as const, baseUrl: "", model: model.trim() });
   const save = async () => {
     setBusy(true);
@@ -250,7 +215,7 @@ export function ChatGptModelForm({ provider, onDone }: { provider: ChatProvider;
         event.preventDefault();
         void save();
       }}
-      onKeyDown={(event) => event.key === "Escape" && onDone()}
+      onKeyDown={leavesOnEscape(onDone)}
     >
       <ModelField
         value={model}

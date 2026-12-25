@@ -59,6 +59,12 @@ impl Rollback {
         before: Option<Vec<u8>>,
     ) -> io::Result<()> {
         self.folders_for(file);
+        // A page in another encoding was read as text: what goes back is what
+        // the file held, byte for byte.
+        let before = before.map(|text| match fs::read(file) {
+            Ok(held) if std::str::from_utf8(&held).is_err() => held,
+            _ => text,
+        });
         write_atomic(file, bytes)?;
         self.steps.push(match before {
             Some(before) => Step::Replaced(file.to_owned(), before),

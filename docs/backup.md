@@ -15,7 +15,7 @@ or when it is safe.
 - [Files over 100 MB](#files-over-100-mb)
 - [If the repository becomes public](#if-the-repository-becomes-public)
 - [If the copy on GitHub was changed](#if-the-copy-on-github-was-changed)
-- [Settings → Backup](#settings--backup)
+- [Settings → Backup and sync](#settings--backup-and-sync)
 
 ## Set it up
 
@@ -26,7 +26,7 @@ You can start from any of these:
 - the **Keep your notes safe** notice that appears after you create a vault, the
   card on Home while backup is off (**Not now** hides it for a week), or the
   line "History is on this computer only" in History (**Back it up**);
-- **Set up backup** in the command palette (Ctrl+K) or in Settings → Backup.
+- **Set up backup** in the command palette (Ctrl+K) or in Settings → Backup and sync.
 
 The setup is one panel, in three steps:
 
@@ -67,7 +67,7 @@ Choose the way that suits you. All three end the same way.
 
 Your token is kept in your system's keychain and is sent only to GitHub. If the
 keychain is not available, KastenFlow keeps the sign-in until you close it and
-says so. **Sign out** (Settings → Backup) removes it from this computer and
+says so. **Sign out** (Settings → Backup and sync) removes it from this computer and
 gives you the link to revoke it on GitHub.
 
 ## See how the backup is doing
@@ -96,8 +96,8 @@ this computer meanwhile.
 | What happened | What to do |
 | --- | --- |
 | GitHub could not be reached | Nothing: KastenFlow tries again by itself. **Try again** does it at once. |
-| GitHub no longer takes the sign-in (the token is wrong, was revoked or ran out) | Sign in again, or paste a new token, in Settings → Backup. |
-| GitHub shows no such repository (it was renamed or deleted, or the token does not cover it) | Choose it again, or sign in again, in Settings → Backup. |
+| GitHub no longer takes the sign-in (the token is wrong, was revoked or ran out) | Sign in again, or paste a new token, in Settings → Backup and sync. |
+| GitHub shows no such repository (it was renamed or deleted, or the token does not cover it) | Choose it again, or sign in again, in Settings → Backup and sync. |
 | The backup has changes from another computer | **Get latest**, then back up. Both computers' changes are kept. |
 | A file in the vault's history is over 100 MB | See [Files over 100 MB](#files-over-100-mb). |
 | The repository is public | See [If the repository becomes public](#if-the-repository-becomes-public). |
@@ -116,7 +116,7 @@ Your notes come back with every page and the whole history, and the backup is
 set up on the new computer too.
 
 Afterwards, **Get latest** brings in changes made on the other computer. It never
-overwrites. By default (Settings → Backup → *Changes from other computers*) it
+overwrites. By default (Settings → Backup and sync → *Changes from other computers*) it
 does this by itself every 15 minutes, but only when it is safe: nothing here is
 waiting to be backed up, no open page has unsaved changes, and no merge is
 needed. You see a notice, "Brought in 3 changes from another computer", with **See
@@ -156,7 +156,7 @@ repository when you link it, shortly after you open the vault, once a day, and
 before each **Back up now** and **Get latest**, from the tray too. If it finds it
 public, **backup pauses**: nothing is sent anywhere until you decide, also after a
 restart without a connection. The line says **Backup paused**, and the panel
-behind it and Settings → Backup offer:
+behind it and Settings → Backup and sync offer:
 
 - **Make it private** (one click), or
 - **I want a public backup** (it is remembered on this computer).
@@ -176,9 +176,9 @@ can then:
 
 Where your GitHub plan allows it, KastenFlow also asks GitHub to protect the
 repository against force pushes and deletion, and tells you plainly in
-Settings → Backup → Safety when your plan does not.
+Settings → Backup and sync → How safe it is when your plan does not.
 
-## Settings → Backup
+## Settings → Backup and sync
 
 Everything in one place; each row has a plain sentence.
 
@@ -189,7 +189,7 @@ Everything in one place; each row has a plain sentence.
   or *Only by hand*, and how many minutes between looks (0 turns looking off).
 - **Backup files:** if you also write backup files to a folder, how many to keep
   (7 by default, from 3 to 60).
-- **Safety:** whether the repository is private, whether it is protected, when
+- **State of the backup:** whether the repository is private, whether it is protected, when
   that was last checked, which files are not backed up and how large the history
   is. A fact that is not known yet reads "Not checked yet".
 - **What is not in the backup**, in words.

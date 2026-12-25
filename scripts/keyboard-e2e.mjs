@@ -177,12 +177,22 @@ async function noticesAndUndo(page, run) {
   await choose(page, "d");
   await page.waitForFunction(() => /\(copy/.test(document.title) || /\(copy/.test(document.querySelector(".kasten-topbar, header")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1500);
-  await intoText(page);
-  await page.keyboard.type("Written after it was made. ");
-  await page.waitForTimeout(2500);
-  // Out of the text, which has an undo of its own, and not onto a notice, which would hold them all.
-  await toStart(page);
+  const writeAndLeave = async () => {
+    await intoText(page);
+    await page.keyboard.type("Written after it was made. ");
+    await page.waitForTimeout(2500);
+    // Out of the text, which has an undo of its own, and not onto a notice, which would hold them all.
+    await toStart(page);
+  };
+  const written = async () => (await page.locator(".ProseMirror").first().innerText()).length;
+  await writeAndLeave();
+  const wrote = await written();
   await press(page, "Control+z");
+  await page.waitForTimeout(500);
+  check("Ctrl+Z out of the text takes back what was written last", (await written()) < wrote && !/changed since/.test((await notices(page)).join()), (await notices(page)).join(" | "));
+  // The step itself, by its name.
+  await writeAndLeave();
+  await command(page, "Undo: Made");
   await page.waitForSelector(".kasten-toast.is-failed", { timeout: 8000 }).catch(() => {});
   await page.screenshot({ path: join(shots, `${run}-not-undone.png`) });
   await page.waitForTimeout(13_000);

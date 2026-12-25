@@ -43,7 +43,9 @@ impl Found {
             self.assets.insert(path.to_owned());
         } else if path.starts_with("sources/") && lower.ends_with(".pdf") {
             self.sources.insert(path.to_owned());
-        } else if !path.starts_with(own) && (lower.ends_with(".md") || lower.ends_with(".canvas")) {
+        } else if !path.starts_with(own)
+            && (crate::note_name::is_note(&lower) || lower.ends_with(".canvas"))
+        {
             self.outside += 1;
         }
     }

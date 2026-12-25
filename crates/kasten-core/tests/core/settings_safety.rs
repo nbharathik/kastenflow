@@ -102,6 +102,33 @@ fn every_way_to_change_a_setting_keeps_what_a_damaged_file_held() {
 }
 
 #[test]
+fn settings_that_turned_empty_come_back_from_the_cache() {
+    // No history to look in: the vault never had one.
+    for left in [Some(""), Some(" \n\n"), Some(DAMAGED), None] {
+        let t = dev_vault();
+        fs::write(file(&t), "name: Mine\nagents:\n  mode: review\n").unwrap();
+        drop(Kasten::open(t.vault.root()).unwrap());
+        match left {
+            Some(text) => fs::write(file(&t), text).unwrap(),
+            None => fs::remove_file(file(&t)).unwrap(),
+        }
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&k).0, "Mine", "{left:?}");
+        assert_eq!(chosen(&k).1, AgentMode::Review);
+        assert!(k.notices()[0].contains("before"), "{:?}", k.notices());
+        // A small change does not put the defaults in the file.
+        k.update_config(|config| {
+            config.journal_template = Some("daily".to_owned());
+            Ok(())
+        })
+        .unwrap();
+        let k = Kasten::open(t.vault.root()).unwrap();
+        assert_eq!(chosen(&k).1, AgentMode::Review, "{left:?}");
+        assert!(k.notices().is_empty());
+    }
+}
+
+#[test]
 fn without_settings_from_before_agents_ask_first() {
     let t = dev_vault();
     fs::write(file(&t), DAMAGED).unwrap();

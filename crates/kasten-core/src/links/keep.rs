@@ -89,7 +89,7 @@ fn kept(
 }
 
 /// The raw `#heading` and `|alias` after a link's target.
-fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
+pub(super) fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
     match rest.strip_prefix('#') {
         Some(after) => match after.split_once('|') {
             Some((heading, alias)) => (Some(heading), Some(alias)),

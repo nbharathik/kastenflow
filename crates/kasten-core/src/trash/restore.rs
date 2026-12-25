@@ -274,11 +274,12 @@ fn place_back(vault: &Vault, trashed: &str, ext: &str, done: &mut Rollback) -> R
         || (ext == ".md" && crate::companions::name_taken(vault, original))
         || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, original));
     let target = if taken {
-        let stem = original
-            .rsplit('/')
-            .next()
-            .unwrap_or(original)
-            .trim_end_matches(ext);
+        let stem = original.rsplit('/').next().unwrap_or(original);
+        let stem = if ext == crate::note_name::NOTE_EXT {
+            crate::note_name::note_stem(stem).unwrap_or(stem)
+        } else {
+            stem.trim_end_matches(ext)
+        };
         free_file(vault, folder_of(original), stem, ext)
     } else {
         original.to_owned()

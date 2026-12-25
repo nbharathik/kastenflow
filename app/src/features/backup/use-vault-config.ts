@@ -1,4 +1,4 @@
-// The vault's settings as Settings → Backup reads and writes them: each change
+// The vault's settings as Settings → Backup and sync reads and writes them: each change
 // is made on the settings as they are now, so another setting changed since is kept.
 
 import { useCallback, useEffect, useState } from "react";

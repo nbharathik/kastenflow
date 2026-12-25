@@ -96,7 +96,12 @@ pub(crate) fn finished_text(
 /// `ops::create_note`, noting in `done` how to take the note back: a new
 /// note is removed, and a journal day that was already there (it is written
 /// into, not made) gets its own bytes back.
-fn make_noted(vault: &Vault, new: &NewNote, now: Instant, done: &mut Rollback) -> Result<NoteFile> {
+pub(super) fn make_noted(
+    vault: &Vault,
+    new: &NewNote,
+    now: Instant,
+    done: &mut Rollback,
+) -> Result<NoteFile> {
     let there = match ops::plan_note(vault, new, now, &std::collections::HashSet::new(), None) {
         Ok(ops::NotePlan::Existing(path)) => vault.path_of(&path).ok().zip(vault.read(&path).ok()),
         _ => None,

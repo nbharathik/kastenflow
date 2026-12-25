@@ -167,26 +167,36 @@ impl<'a> Page<'a> {
         &self.body[block.at.start..block.at.end]
     }
 
-    /// The block a step names, if the page still has it as it was read.
+    /// The block a step names, if the page still has it as it was read. A block
+    /// that only stands elsewhere now (one was added above it) is known by its
+    /// hash, as long as no other block has the same words. A block that is not
+    /// as it was refuses the step, saying what is there now.
     pub(crate) fn find(&self, reference: &BlockRef) -> Result<&Block> {
         let id = reference.block.trim();
-        let block = id
+        let hash = reference.hash.trim();
+        let named = id
             .strip_prefix('b')
             .and_then(|n| n.parse::<usize>().ok())
             .and_then(|n| n.checked_sub(1))
-            .and_then(|at| self.blocks.get(at))
-            .ok_or_else(|| {
-                Error::Invalid(format!(
-                    "There is no block “{id}” on this page, which has {} blocks. Nothing was written. Read the page again with read_page_blocks",
-                    self.blocks.len()
-                ))
-            })?;
-        if !block.hash.eq_ignore_ascii_case(reference.hash.trim()) {
-            return Err(Error::Invalid(format!(
-                "Block {id} changed since you read it, so nothing was written. Read the page again with read_page_blocks and use the new ids and hashes"
-            )));
+            .and_then(|at| self.blocks.get(at));
+        let same = |block: &&Block| block.hash.eq_ignore_ascii_case(hash);
+        if let Some(block) = named.filter(same) {
+            return Ok(block);
         }
-        Ok(block)
+        let mut elsewhere = self.blocks.iter().filter(same);
+        if let (Some(block), None) = (elsewhere.next(), elsewhere.next()) {
+            return Ok(block);
+        }
+        let Some(now) = named else {
+            return Err(Error::Invalid(format!(
+                "There is no block “{id}” on this page, which has {} blocks. Nothing was written. Read the page again with read_page_blocks",
+                self.blocks.len()
+            )));
+        };
+        Err(Error::Invalid(format!(
+            "Block {id} changed since you read it, so nothing was written. It now has the hash {} and reads: “{}”. If your change still fits, send it again with that hash; else read the page again with read_page_blocks",
+            now.hash, now.text
+        )))
     }
 
     fn push_items(

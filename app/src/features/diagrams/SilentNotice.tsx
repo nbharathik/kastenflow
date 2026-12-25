@@ -14,7 +14,7 @@ export function SilentNotice({ started, onAgain }: { started: boolean; onAgain()
       <Button size="sm" onClick={onAgain}>
         Try again
       </Button>
-      <Button tone="quiet" size="sm" icon="settings" title="Open Settings, Diagrams" onClick={() => openSettingsAt({ group: "diagrams", row: "diagrams.editor" }, "tab")}>
+      <Button tone="quiet" size="sm" icon="settings" title="Open Settings, Plugins" onClick={() => openSettingsAt({ group: "diagrams", row: "diagrams.editor" })}>
         Diagram settings
       </Button>
     </section>

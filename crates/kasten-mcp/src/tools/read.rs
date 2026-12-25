@@ -3,7 +3,7 @@
 
 use kasten_core::days::moment;
 use kasten_core::frontmatter::split;
-use kasten_core::tag_query::{apply_view, board_columns};
+use kasten_core::tag_query::board_columns;
 use kasten_core::tags::formula::Day;
 use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result};
 use serde_json::{Value, json};
@@ -165,32 +165,31 @@ pub(crate) fn query_tag(k: &Kasten, args: QueryTagArgs) -> Result<Value> {
         ),
         None => None,
     };
-    // The saved view's filters and the ones given, all of them; the sort
-    // given, else the view's.
-    let mut filters: Vec<Value> = saved
-        .as_ref()
-        .and_then(|v| v.get("filter")?.as_array().cloned())
-        .unwrap_or_default();
-    filters.extend(
-        args.filter
-            .iter()
-            .map(|(key, value)| json!({"key": key, "op": "is", "value": value})),
-    );
-    let sort = match &args.sort {
-        Some(sort) => match sort.strip_prefix('-') {
-            Some(key) => json!([{"key": key, "dir": "desc"}]),
-            None => json!([{"key": sort, "dir": "asc"}]),
-        },
-        None => saved
-            .as_ref()
-            .and_then(|v| v.get("sort").cloned())
-            .unwrap_or(json!([])),
+    // The rows the saved view shows the person, then the filters given; in the
+    // order given, else the view's.
+    let part = |key: &str| {
+        let view = saved.as_ref()?;
+        view.get(key).cloned()
     };
-    let rows = apply_view(
-        tagged,
-        &json!({"filter": filters, "sort": sort}),
+    let shown = json!({"filter": part("filter"), "filter_mode": part("filter_mode")});
+    let filters: Vec<Value> = args
+        .filter
+        .iter()
+        .map(|(key, value)| json!({"key": key, "op": "is", "value": value}))
+        .collect();
+    let (sort, order) = match &args.sort {
+        Some(sort) => match sort.strip_prefix('-') {
+            Some(key) => (json!([{"key": key, "dir": "desc"}]), None),
+            None => (json!([{"key": sort, "dir": "asc"}]), None),
+        },
+        None => (part("sort").unwrap_or(json!([])), part("order")),
+    };
+    let rows = k.view_rows(tagged, &shown, schema.as_ref())?;
+    let rows = k.view_rows(
+        rows,
+        &json!({"filter": filters, "sort": sort, "order": order}),
         schema.as_ref(),
-    );
+    )?;
     let columns = saved
         .as_ref()
         .filter(|v| v.get("type").and_then(Value::as_str) == Some("kanban"))

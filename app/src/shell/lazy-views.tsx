@@ -12,7 +12,7 @@ const chat = () => import("../features/chat/ChatView");
 const library = () => import("../features/library/LibraryView");
 const review = () => import("../features/review/Review");
 const history = () => import("../features/review/History");
-const settings = () => import("../features/workspace/views/settings/Settings");
+const settings = () => import("../features/workspace/views/settings/SettingsWindow");
 const tagsHome = () => import("../features/tags/TagsHome");
 const tagDatabase = () => import("../features/tags/TagDatabase");
 const boardsHome = () => import("../features/boards/BoardsHome");
@@ -39,7 +39,8 @@ export const ChatView = lazy(() => chat().then((m) => ({ default: m.ChatView }))
 export const LibraryView = lazy(() => library().then((m) => ({ default: m.LibraryView })));
 export const Review = lazy(() => review().then((m) => ({ default: m.Review })));
 export const History = lazy(() => history().then((m) => ({ default: m.History })));
-export const Settings = lazy(() => settings().then((m) => ({ default: m.Settings })));
+/** Settings: a window over the app, not a view, but fetched ahead with them. */
+export const SettingsWindow = lazy(() => settings().then((m) => ({ default: m.SettingsWindow })));
 export const TagsHome = lazy(() => tagsHome().then((m) => ({ default: m.TagsHome })));
 export const TagDatabase = lazy(() => tagDatabase().then((m) => ({ default: m.TagDatabase })));
 export const BoardsHome = lazy(() => boardsHome().then((m) => ({ default: m.BoardsHome })));

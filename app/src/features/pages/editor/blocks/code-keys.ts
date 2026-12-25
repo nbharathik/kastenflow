@@ -1,10 +1,13 @@
 // Keys inside a block of code that are the page's, not the code's. The code is
 // an editor of its own, so the page's keys do not reach it.
 
-import { keymap } from "@codemirror/view";
-import type { EditorView as CodeEditor } from "@codemirror/view";
+import { completionStatus, currentCompletions } from "@codemirror/autocomplete";
+import { Prec } from "@codemirror/state";
+import { EditorView as CodeEditor, keymap } from "@codemirror/view";
 import { NodeSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
+
+import { composing } from "../ui/ime";
 
 /** Esc picks the block, as in text: from there the arrows go on, and Enter goes back into the code. */
 const pickBlock = (page: () => EditorView | null) => (code: CodeEditor) => {
@@ -22,4 +25,12 @@ const pickBlock = (page: () => EditorView | null) => (code: CodeEditor) => {
   return true;
 };
 
-export const codeKeys = (page: () => EditorView | null) => keymap.of([{ key: "Escape", run: pickBlock(page) }]);
+/** Right after a letter the code looks for words to offer, and Esc would only call that off, with nothing to be seen:
+ * the next keys would then go to a block that seemed picked. A list that does show is still closed first. */
+const looksForWords = ({ state }: CodeEditor) => completionStatus(state) !== null && currentCompletions(state).length === 0;
+
+export const codeKeys = (page: () => EditorView | null) => [
+  // Before the keys of the list of words, which no key binding comes ahead of.
+  Prec.highest(CodeEditor.domEventHandlers({ keydown: (event, code) => event.key === "Escape" && !composing(event) && looksForWords(code) && pickBlock(page)(code) })),
+  keymap.of([{ key: "Escape", run: pickBlock(page) }]),
+];

@@ -12,9 +12,10 @@ import { Button } from "../../../../ui/Button";
 import { boxOf, MODE_NAMES, MODE_SENTENCES, TIME_BOXES, untilWords } from "../../../agents/policy";
 import { useAgentMode } from "../../../agents/store";
 import { useWorkspace } from "../../store";
+import { goFromSettings } from "./jump";
 import { Block, Extra, Group, Note, Row, Segmented } from "./parts";
 
-const CARD = "How much agents may do";
+const NAME = "How much agents may do";
 const INHERIT = "inherit";
 
 export function AgentModeSettings() {
@@ -38,11 +39,12 @@ export function AgentModeSettings() {
   const mode = view?.mode ?? "balanced";
   const pick = (next: AgentMode) => void useAgentMode.getState().setMode(next);
   const name = useId();
+  const own = Object.keys(view?.projects ?? {});
 
   return (
-    <Group title={CARD} sub help="Review everything holds every change for you. Balanced lets small changes through. Autonomous lets agents work freely for a while; everything they do can be undone, and a restore point is saved first.">
-      <Block id="agents.mode" titled>
-        <div role="radiogroup" aria-label={CARD} className="kasten-mode-cards">
+    <Group title="Changes agents make" sub help="Review everything holds every change for you. Balanced lets small changes through. Autonomous lets agents work freely for a while; everything they do can be undone, and a restore point is saved first.">
+      <Block id="agents.mode" titled modified={view !== null && mode !== "balanced"} onReset={() => useAgentMode.getState().setMode("balanced")}>
+        <div role="radiogroup" aria-label={NAME} className="kasten-mode-cards">
           {AGENT_MODES.map((option) => (
             <label key={option} className="kasten-mode-card" data-checked={mode === option}>
               <input
@@ -80,14 +82,21 @@ export function AgentModeSettings() {
         </Row>
       )}
       {view && mode === "autonomous" && view.active !== "autonomous" && <Note tone="warning">The time you picked has run out, so agents are on Balanced again. Pick a time above to start another.</Note>}
-      <Block id="agents.modeProjects" titled>
+      <Block
+        id="agents.modeProjects"
+        titled
+        modified={own.length > 0}
+        onReset={async () => {
+          for (const folder of own) await useAgentMode.getState().setProjectMode(folder, null);
+        }}
+      >
         {projects.length === 0 ? (
           <Extra>
             <p className="kasten-mode-empty">No projects yet. Once you have one, it can be given a mode of its own here.</p>
           </Extra>
         ) : (
           projects.map((project) => {
-            const own = view?.projects[project.folder] ?? INHERIT;
+            const picked = view?.projects[project.folder] ?? INHERIT;
             return (
               <div key={project.folder} className="kasten-mode-project">
                 <span className="kasten-mode-project-name">{project.title}</span>
@@ -95,7 +104,7 @@ export function AgentModeSettings() {
                   className="ui-field kasten-set-select"
                   aria-label={`Agents in ${project.title}`}
                   disabled={!view}
-                  value={own}
+                  value={picked}
                   onChange={(e) => void useAgentMode.getState().setProjectMode(project.folder, e.target.value === INHERIT ? null : (e.target.value as AgentMode))}
                 >
                   <option value={INHERIT}>Same as everything ({MODE_NAMES[mode]})</option>
@@ -110,6 +119,14 @@ export function AgentModeSettings() {
           })
         )}
       </Block>
+      <Row id="agents.review">
+        <Button size="sm" icon="review" onClick={() => goFromSettings({ view: "review" })}>
+          Review
+        </Button>
+        <Button size="sm" icon="history" onClick={() => goFromSettings({ view: "history" })}>
+          History
+        </Button>
+      </Row>
       <Extra>
         <p className="kasten-mode-foot">The time you pick covers everything set to Autonomous, projects included. While it is on, a small icon in the top bar says so and turns it off in one click.</p>
       </Extra>

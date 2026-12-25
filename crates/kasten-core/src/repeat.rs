@@ -113,6 +113,10 @@ fn rule(words: &[&str]) -> Option<Repeat> {
         ["month" | "months"] => Some(Repeat::Months(every, None)),
         ["year" | "years"] => Some(Repeat::Months(every * 12, None)),
         ["week" | "weeks", "on", on @ ..] => Some(Repeat::Weekdays(every, weekdays(on)?)),
+        // "every year on the 29th": in the month it is in.
+        ["year" | "years", "on", "the", day] => {
+            Some(Repeat::Months(every * 12, Some(month_day(day)?)))
+        }
         ["month" | "months", "on", "the", "last", "day"] => Some(Repeat::Months(every, Some(31))),
         ["month" | "months", "on", "the", day] => {
             Some(Repeat::Months(every, Some(month_day(day)?)))
@@ -247,6 +251,59 @@ pub fn with_day(text: &str, day: &str) -> Option<String> {
     Some(format!("{}{new}{}", &text[..from], &text[to..]))
 }
 
+/// The to-do `text`, "every month" or "every year" on its own day, with the
+/// day of the month it is on written out: "every month on the 31st".
+fn on_the(text: &str, day: i64) -> Option<String> {
+    let Repeat::Months(_, None) = repeat_of(text)? else {
+        return None;
+    };
+    // The rule begins at the last "every"; the word after its number names the months.
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let every = words
+        .iter()
+        .rposition(|w| w.eq_ignore_ascii_case("every"))?;
+    let unit = words[every + 1..].iter().find_map(|w| {
+        let bare = w.trim_end_matches(',');
+        matches!(
+            bare.to_ascii_lowercase().as_str(),
+            "month" | "months" | "year" | "years"
+        )
+        .then_some(bare)
+    })?;
+    let end = unit.as_ptr() as usize - text.as_ptr() as usize + unit.len();
+    let th = match day {
+        1 | 21 | 31 => "st",
+        2 | 22 => "nd",
+        3 | 23 => "rd",
+        _ => "th",
+    };
+    Some(format!("{} on the {day}{th}{}", &text[..end], &text[end..]))
+}
+
+/// The to-do `text` as it comes back on `day`. One that is every month on
+/// its own day, and finds a month too short for it, says from then on which
+/// day that is (`own`): the 31st is not the 28th for ever after a February.
+fn moved(text: &str, day: &str, own: Option<i64>) -> Option<String> {
+    let kept = own
+        .filter(|own| Day::parse(day).is_some_and(|d| d.civil().2 < *own))
+        .and_then(|own| on_the(text, own));
+    with_day(kept.as_deref().unwrap_or(text), day)
+}
+
+/// Whether two to-dos are the same but for their day, and the day of the
+/// month one of them says.
+fn alike(a: &str, b: &str) -> bool {
+    let own = |text: &str| match repeat_of(text) {
+        // No month is too short for an earlier one.
+        Some(Repeat::Months(_, Some(day))) if day > 28 => Some(day),
+        _ => None,
+    };
+    // Any day will do that is too early in its month to be on time.
+    let same = |a: &str, own| moved(a, "2000-01-01", own);
+    let (from_a, from_b) = (own(a), own(b));
+    same(a, from_b) == same(b, from_a)
+}
+
 /// The to-do that comes after one that was ticked.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct NextTask {
@@ -318,6 +375,11 @@ fn text_at(line: &str) -> Option<usize> {
     matches!(line.get(open..open + 3)?, "[ ]" | "[x]" | "[X]").then_some(open + 3)
 }
 
+/// The words of a to-do's line as they are written.
+fn text_of(line: &str) -> &str {
+    text_at(line).map_or("", |at| bare(line)[at..].trim())
+}
+
 fn with_box(line: &str, done: bool) -> Option<String> {
     let after = text_at(line)?;
     Some(format!(
@@ -337,13 +399,14 @@ fn copy_for(
     at: usize,
     end: usize,
     day: &str,
+    own: Option<i64>,
 ) -> Option<Vec<String>> {
     let first = with_box(lines[at], false)?;
     let (head, text) = first.split_at(text_at(&first)?);
     let text_end = bare(text).len();
     let mut out = vec![format!(
         "{head}{}{}",
-        with_day(&text[..text_end], day)?,
+        moved(&text[..text_end], day, own)?,
         &text[text_end..]
     )];
     let mut i = at + 1;
@@ -360,6 +423,27 @@ fn copy_for(
         i += 1;
     }
     Some(out)
+}
+
+/// Whether the to-do `text` goes on already in the same ones right under it:
+/// one of them is open, or stands on `day` or later. Ticking an old one again
+/// starts no second row.
+fn goes_on(lines: &[&str], tasks: &[Task], line: usize, text: &str, day: &str) -> bool {
+    let due = due_date(text);
+    let mut at = end_of(lines, line);
+    while let Some(task) = tasks.iter().find(|t| {
+        t.line == at
+            && t.due.is_some()
+            && indent(lines[at]) == indent(lines[line])
+            && alike(text.trim(), text_of(lines[at]))
+    }) {
+        let later = task.due > due;
+        if (later && !task.done) || task.due.as_deref() >= Some(day) {
+            return true;
+        }
+        at = end_of(lines, at);
+    }
+    false
 }
 
 /// `body` with the to-do on `line` (from 0) ticked or unticked, and the next
@@ -396,7 +480,11 @@ pub fn tick(body: &str, line: usize, done: bool, today: &str) -> Option<Ticked> 
     if done {
         let from = due.as_ref().and_then(|(day, _)| Day::parse(day));
         let day = repeat.next(from, now).to_string();
-        let mut own = copy_for(&lines, &tasks, line, end, &day)?;
+        if goes_on(&lines, &tasks, line, text, &day) {
+            return same(None, false, join(&[], end));
+        }
+        let on = from.unwrap_or(now).civil().2;
+        let mut own = copy_for(&lines, &tasks, line, end, &day, Some(on))?;
         // A list that ends the file without a line end keeps ending so.
         if !lines[end - 1].ends_with('\n') {
             let eol = if body.contains("\r\n") { "\r\n" } else { "\n" };
@@ -416,7 +504,15 @@ pub fn tick(body: &str, line: usize, done: bool, today: &str) -> Option<Ticked> 
         .and_then(|t| {
             let day = t.due.as_deref()?;
             let later = due.as_ref().is_none_or(|(own, _)| day > own.as_str());
-            let own = copy_for(&lines, &tasks, line, end, day)?;
+            // The day of the month it says, where a short one made it do so.
+            let on = match repeat_of(text_of(lines[end])) {
+                Some(Repeat::Months(_, Some(on))) => match &due {
+                    Some((own, _)) => Day::parse(own).map(|own| own.civil().2),
+                    None => Some(on),
+                },
+                _ => None,
+            };
+            let own = copy_for(&lines, &tasks, line, end, day, on)?;
             let to = end_of(&lines, end);
             let written = own.len() == to - end
                 && own

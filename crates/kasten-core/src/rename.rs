@@ -121,7 +121,7 @@ pub(crate) fn rename_note_with(
     )?;
 
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    let stem = name.trim_end_matches(".md");
+    let stem = crate::note_name::note_stem(name).unwrap_or(name);
     let mut path = rel.to_owned();
     if name != "_project.md" && follows_title(stem, &current.meta.title) && slugify(title) != stem {
         let target = free_path(vault, folder_of(rel), &slugify(title));

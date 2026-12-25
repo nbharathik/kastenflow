@@ -6,6 +6,7 @@
 @import "./fonts.css";
 @import "./ui/ui.css";
 @import "./motion.css";
+@import "./easy-read.css";
 
 /* `dark:` follows the app's own theme (data-theme on <html>), which can
    differ from the system's. */
@@ -264,6 +265,31 @@
   --color-on-accent: #18181b;
 }
 
+/* Stronger contrast (Settings, Appearance; easy-read.ts): quiet words and thin lines come forward. */
+:root[data-contrast="more"] {
+  --color-line: rgb(0 0 0 / 0.22);
+  --color-line-strong: rgb(0 0 0 / 0.5);
+  --color-line-hover: rgb(0 0 0 / 0.42);
+  --color-ink: #161513;
+  --color-muted: #45423e;
+  --color-faint: #524f4a;
+  --color-ghost: color-mix(in srgb, var(--color-ink) 58%, transparent);
+  --color-danger: #a52a26;
+  --color-success: #0f6540;
+  --color-warning: #804603;
+}
+:root[data-theme="dark"][data-contrast="more"] {
+  --color-line: rgb(255 255 255 / 0.24);
+  --color-line-strong: rgb(255 255 255 / 0.5);
+  --color-line-hover: rgb(255 255 255 / 0.42);
+  --color-ink: #fbfaf8;
+  --color-muted: #cccac6;
+  --color-faint: #bcbab6;
+  --color-danger: #ff9790;
+  --color-success: #72dba8;
+  --color-warning: #ffcb66;
+}
+
 /* Each accent as a swatch in Settings, whichever accent is on now. */
 :root {
   --swatch-blue: #0075de;
@@ -313,7 +339,14 @@ body,
   }
 }
 
-/* The window itself never scrolls: what is too long scrolls in its own part. */
+/* The window itself never scrolls: what is too long scrolls in its own part.
+   On html, whose overflow is the window's own, only "hidden" is taken; clipped
+   by body too, there is nothing left for a jump to a row to move. */
+html {
+  overflow: hidden;
+}
+
+body,
 #root {
   overflow: clip;
 }

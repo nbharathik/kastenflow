@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { reflectBrowser } from "../../plugins/browser/link";
 import { Button } from "../../ui/Button";
+import { useDraft } from "../workspace/views/settings/drafts";
 import { Block, Group, Note, resetOf, Row, Segmented, Switch } from "../workspace/views/settings/parts";
 import { browserBackend } from "./backend";
 import { enginesOf, useBrowserPrefs, validEngineUrl, type WebLinks } from "./prefs";
@@ -36,7 +37,7 @@ export function BrowserSettings() {
         </Row>
       )}
       {problem && <Note tone="danger">{problem}</Note>}
-      <Row id="browser.engine">
+      <Row id="browser.engine" {...resetOf(prefs.engine, "Google", (engine) => prefs.set({ engine }))}>
         <select
           aria-label="Search engine"
           value={engines.some((e) => e.name === prefs.engine) ? prefs.engine : engines[0]!.name}
@@ -90,6 +91,7 @@ function AddEngine() {
   const { custom, set } = useBrowserPrefs();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  useDraft(name.trim() !== "" || url.trim() !== "");
   const ok = name.trim() !== "" && validEngineUrl(url);
   return (
     <Block id="browser.addEngine" titled>
@@ -133,6 +135,7 @@ function Favourites() {
   const { favourites, set } = useBrowserPrefs();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
+  useDraft(title.trim() !== "" || url.trim() !== "");
   const ok = /^https?:\/\/[^\s/]+\S*$/i.test(url.trim());
   return (
     <Block id="browser.favourites" titled>

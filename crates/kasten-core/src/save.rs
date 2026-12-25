@@ -101,7 +101,7 @@ pub(crate) fn fitting(stem: &str, label: usize) -> &str {
 fn conflict_copy(vault: &Vault, current: &NoteFile, body: &str, now: Instant) -> Result<String> {
     let rel = &current.meta.path;
     let label = format!("conflict {}", now.file_stamp());
-    let stem = fitting(rel.strip_suffix(".md").unwrap_or(rel), label.len());
+    let stem = fitting(crate::note_name::note_stem(rel).unwrap_or(rel), label.len());
     let mut path = format!("{stem} ({label}).md");
     let mut n = 2;
     while vault.exists(&path) {

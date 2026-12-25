@@ -52,7 +52,7 @@ impl ProjectContents {
 
     /// The count that the file at `path` belongs to.
     fn count_of(&mut self, path: &str) -> &mut usize {
-        if path.ends_with(".md") {
+        if crate::note_name::is_note(path) {
             &mut self.pages
         } else if path.ends_with(".canvas") {
             &mut self.boards

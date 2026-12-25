@@ -1,19 +1,26 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+import { normalizePath } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { wasmGuard } from "../scripts/vite-wasm-guard.mjs";
 import { benchResults } from "./dev-bench.ts";
 import { devCsp } from "./dev-csp.ts";
 import { drawioDev } from "./dev-drawio.ts";
+import { startFiles } from "./start-files.ts";
 
 // Settings follow the Tauri 2 + Vite guide: a fixed dev port the Rust side
 // knows about (tauri.conf.json devUrl), and no watching of the Rust sources.
 const host = process.env.TAURI_DEV_HOST;
 
+// The main window, the quick capture window's small page, and the presenter's window's page (the view alone, not the app).
+const page = (name: string) => normalizePath(fileURLToPath(new URL(name, import.meta.url)));
+const pages = { main: page("index.html"), capture: page("capture.html"), presenter: page("presenter.html") };
+
 export default defineConfig({
   // drawioDev serves the real diagram editor to the preview, when it was unpacked into public/drawio, and keeps it out of builds.
-  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults()],
+  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults(), startFiles(pages)],
   clearScreen: false,
   server: {
     port: 1420,
@@ -50,8 +57,7 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     // dist/.vite/manifest.json lists each entry's chunks, for the first-page size gate.
     manifest: true,
-    // The main window, the quick capture window's small page, and the presenter's window's page (the view alone, not the app).
-    rollupOptions: { input: { main: "index.html", capture: "capture.html", presenter: "presenter.html" } },
+    rollupOptions: { input: pages },
     minify: process.env.TAURI_ENV_DEBUG ? false : undefined,
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
   },

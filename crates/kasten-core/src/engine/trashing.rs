@@ -78,7 +78,7 @@ fn after(moves: &[Move], path: &str) -> Option<String> {
 /// with the comments and highlights files that belong to them (which the
 /// trash does not list apart), and the folders that go with them whole: a
 /// smart page's code, a deck's saved scripts.
-fn with_companions(vault: &Vault, going: &[String]) -> (Vec<String>, Vec<String>) {
+pub(super) fn with_companions(vault: &Vault, going: &[String]) -> (Vec<String>, Vec<String>) {
     let mut files = going.to_vec();
     let mut folders = Vec::new();
     for page in going {
@@ -191,7 +191,7 @@ impl Kasten {
         if path.ends_with(crate::diagrams::EXT) {
             return Ok(alone(crate::diagrams::files_of(&self.vault, path)));
         }
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Ok(alone(vec![path.to_owned()]));
         }
         let mut notes = self.index().notes()?;
@@ -247,7 +247,10 @@ impl Kasten {
         self.apply(actor, "restore_note", false, now, |vault| {
             let (note, moves) = trash::restore_note_with_sub_pages(vault, trashed)?;
             // The pages that came back, not their comments and highlights files.
-            let pages = moves.iter().filter(|(_, to)| to.ends_with(".md")).count();
+            let pages = moves
+                .iter()
+                .filter(|(_, to)| crate::note_name::is_note(to))
+                .count();
             Ok(Change {
                 message: format!("restore: {}{}", note.meta.title, along(pages - 1)),
                 paths: both_ends(&moves),

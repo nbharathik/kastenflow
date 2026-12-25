@@ -42,7 +42,7 @@ text in the middle and the PDF on the right. The dividers can be dragged, and
 **Files** in the toolbar hides the file list.
 
 - **It builds as you type.** A moment after you stop typing (half a second by
-  default; in Settings → LaTeX, *Wait after typing* sets 300 to 2000 milliseconds
+  default; in Settings → Plugins, under LaTeX, *Wait after typing* sets 300 to 2000 milliseconds
   and *Build while I type* turns it off) the PDF is made again. The new PDF is swapped in only when it is ready,
   at the same place and zoom, so the page does not jump.
 - **Build now:** Ctrl+Enter (Cmd+Enter on a Mac), or the **Build** button.

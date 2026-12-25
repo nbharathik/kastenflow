@@ -71,7 +71,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
             <Item icon="copy" label="Export as an outline" hint="as Markdown" onClick={run(() => copyOutline(board))} />
             <hr className="kasten-board-menu-divider" />
             <Item icon="keyboard" label="Board keys" hint="?" onClick={run(onHelp)} />
-            <Item icon="settings" label="Whiteboard settings" onClick={run(() => openSettingsAt("Whiteboards", "tab"))} />
+            <Item icon="settings" label="Whiteboard settings" onClick={run(() => openSettingsAt({ group: "boards" }))} />
           </div>
         )}
         {panel === "layout" && (

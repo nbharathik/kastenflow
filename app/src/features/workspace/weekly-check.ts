@@ -42,7 +42,7 @@ export async function weeklyCheck(now = Date.now()): Promise<boolean> {
     const report = await client.verify();
     remember(client.label, now);
     const n = report.problems.length;
-    if (n > 0) toast(`The weekly vault check found ${n} ${n === 1 ? "thing" : "things"} to look at`, { label: "Show", run: () => openSettingsAt("History and backup") });
+    if (n > 0) toast(`The weekly vault check found ${n} ${n === 1 ? "thing" : "things"} to look at`, { label: "Show", run: () => openSettingsAt({ group: "history", row: "history.health" }) });
   } catch {
     // A check that could not run tries again next time the app opens.
   }

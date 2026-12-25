@@ -1,13 +1,15 @@
 // Settings → Appearance: what you reach for most (the theme, the accent
-// colour, the interface size and the text size) in one card, then motion.
+// colour, the interface size and the text size) in one card, then what makes
+// reading easier, motion, and what stands around the page.
 
 import type { MotionPref } from "../../../../lib/motion";
 import { said } from "../../../../lib/said";
 import { CHOICES, chooseZoom, stepZoom, useZoom, zoomBy, type ZoomChoice } from "../../../../lib/zoom";
-import { Button, IconButton } from "../../../../ui/Button";
+import { IconButton } from "../../../../ui/Button";
 import { usePrefs, type Density } from "../../prefs";
 import { ACCENTS } from "../../theme";
 import { useKeyLabel } from "../../../shortcuts/store";
+import { EasyToRead } from "./EasyToRead";
 import { Group, Row, resetOf, Segmented, Switch } from "./parts";
 import { TextSizeRow } from "./PageSettings";
 import { ThemeCards } from "./ThemeCards";
@@ -52,33 +54,12 @@ function InterfaceSize() {
   );
 }
 
-/** The header's way back: theme, accent, sizes and motion to how they start. */
-export function ResetAppearance() {
-  const prefs = usePrefs();
-  const { choice } = useZoom();
-  const changed = prefs.theme !== "system" || prefs.accent !== "blue" || prefs.motion !== "system" || prefs.textSize !== "normal" || choice !== "auto";
-  return (
-    <Button
-      size="sm"
-      icon="undo"
-      disabled={!changed}
-      onClick={() => {
-        prefs.setTheme("system");
-        prefs.set({ accent: "blue", motion: "system", textSize: "normal" });
-        void chooseZoom("auto").catch(said("Could not reset the interface size"));
-      }}
-    >
-      Reset all appearance
-    </Button>
-  );
-}
-
 export function AppearanceSettings() {
   const prefs = usePrefs();
   const themeKey = useKeyLabel("theme");
   return (
     <>
-      <Group title="Frequently used" sub>
+      <Group title="Theme and sizes" sub>
         <Row id="appearance.theme" icon="palette" help={themeKey ? `Light, dark, or follow your computer. ${themeKey} switches between light and dark.` : undefined} {...resetOf(prefs.theme, "system", (theme) => prefs.setTheme(theme))}>
           <ThemeCards value={prefs.theme} onChange={(theme) => prefs.setTheme(theme)} />
         </Row>
@@ -102,6 +83,7 @@ export function AppearanceSettings() {
         <InterfaceSize />
         <TextSizeRow icon />
       </Group>
+      <EasyToRead />
       <Group title="Animation" sub>
         <Row id="appearance.motion" icon="zap" {...resetOf(prefs.motion, "system", (motion) => prefs.set({ motion }))}>
           <Segmented label="Motion" value={prefs.motion} options={MOTIONS} onChange={(motion) => prefs.set({ motion })} />

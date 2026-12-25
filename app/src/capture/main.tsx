@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { usePrefs } from "../features/workspace/prefs";
+import { watchContrast } from "../features/workspace/easy-read";
 import { applyMotion, watchSystemMotion } from "../lib/motion";
 import { applyAccent, applyTheme, loadTheme, watchSystemTheme } from "../features/workspace/theme";
 import { tauriVault } from "../lib/vault/tauri";
@@ -19,6 +20,7 @@ applyAccent(usePrefs.getState().accent);
 watchSystemTheme(loadTheme);
 applyMotion(usePrefs.getState().motion);
 watchSystemMotion(() => usePrefs.getState().motion);
+watchContrast(() => usePrefs.getState());
 
 const host: CaptureHost = {
   client: tauriVault("Quick capture"),

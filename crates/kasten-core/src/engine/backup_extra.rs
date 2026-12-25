@@ -61,6 +61,7 @@ impl Kasten {
             return;
         };
         status.skipped = skip::read_list(self.vault.root());
+        status.left_out = history.left_out();
         status.recovered_branch.clone_from(&record.recovered_branch);
         let Some(remote) = remote else {
             return;
