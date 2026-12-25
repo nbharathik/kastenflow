@@ -121,11 +121,11 @@ describe("the captures of this week", () => {
   it("are the ones caught in the last seven days, in the person's own days", () => {
     const cards = [
       note("a.md", { created: "2026-10-11T00:30:00" }),
-      note("b.md", { created: "2026-10-04T23:30:00" }),
-      note("c.md", { created: "2026-10-03T23:30:00" }),
+      note("b.md", { created: "2026-10-05T00:30:00" }),
+      note("c.md", { created: "2026-10-04T23:30:00" }),
       note("d.md", { created: "2026-09-01T10:00:00" }),
     ];
-    // The collections' "last 7 days" is the seven days before today and today.
+    // The collections' "last 7 days" is seven days, today the last of them.
     expect(caughtThisWeek(cards, TODAY).map((n) => n.path)).toEqual(["a.md", "b.md"]);
   });
 });

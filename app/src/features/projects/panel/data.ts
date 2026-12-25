@@ -6,7 +6,7 @@ import { dayOf } from "../../../lib/dates";
 import { daySpan, inSpan } from "../../../lib/day-words";
 import { isDoneIn } from "../../../lib/done";
 import type { Hit, NoteMeta, TagSchema, TaskRow } from "../../../lib/vault/types";
-import { withoutDay } from "../../../lib/repeat";
+import { rowName } from "../../../lib/repeat";
 import { lineIcon } from "../../../ui/glyph";
 import { dateItems, dateRanges } from "../../calendar/dates";
 import { iconOf, titleOf } from "../../workspace/names";
@@ -62,7 +62,7 @@ export function comingOf(notes: readonly NoteMeta[], rows: readonly TaskRow[], s
     of(range.note, range.start, "start", "starts");
     of(range.note, range.end, "end", "ends");
   }
-  for (const row of rows) if (!row.done && row.due !== null && row.due >= today) out.push({ id: `${row.path}|${row.line}`, path: row.path, title: withoutDay(row.text), icon: lineIcon("todo"), day: row.due, what: null });
+  for (const row of rows) if (!row.done && row.due !== null && row.due >= today) out.push({ id: `${row.path}|${row.line}`, path: row.path, title: rowName(row), icon: lineIcon("todo"), day: row.due, what: null });
   return out.sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title));
 }
 

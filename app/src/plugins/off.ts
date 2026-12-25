@@ -3,6 +3,7 @@
 // and in the browser preview, a plugin is not off, so nothing flashes a
 // "turn on" row while the real choice is on its way.
 
+import type { IconName } from "../ui/icons";
 import { CATALOG } from "./catalog";
 import { usePlugins } from "./registry";
 
@@ -16,6 +17,18 @@ export const usePluginOff = (id: string): boolean => usePlugins((s) => s.on[id] 
 export function pluginLabel(id: string): string {
   const manifest = CATALOG.find((e) => e.manifest.id === id)?.manifest;
   return manifest?.offName ?? manifest?.name ?? id;
+}
+
+/** A file's name as people read it: no folder, no extension, dashes as spaces. */
+export const titleOfFile = (path: string): string => {
+  const name = path.slice(path.lastIndexOf("/") + 1).replace(/(\.[a-z0-9]+)+$/i, "");
+  return name.replace(/[-_]/g, " ").trim() || path;
+};
+
+/** The tab of a plugin's view while the plugin is not there: the file it shows, or the plugin's name. */
+export function faceWithout(view: string, path?: string): { icon: IconName; title: string } | null {
+  const manifest = CATALOG.find((e) => `plugin:${e.manifest.id}` === view)?.manifest;
+  return manifest ? { icon: manifest.icon, title: path ? titleOfFile(path) : manifest.name } : null;
 }
 
 /** "Turn on the draw.io plugin to open this". */

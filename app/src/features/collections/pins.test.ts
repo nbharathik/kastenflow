@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { forget, MAX_PINNED, moved, pin, pinnedIn, reloadPins, unpin, usePins } from "./pins";
+import { forget, MAX_PINNED, moved, pin, pinnedIn, putBack, reloadPins, unpin, usePins } from "./pins";
 
 const EMPTY: { home: string[]; projects: Record<string, string[]> } = { home: [], projects: {} };
 
@@ -34,6 +34,18 @@ describe("pinning collections", () => {
     expect(pinnedIn(pins, { kind: "home" })).toEqual(["views/b.yaml"]);
     expect(pinnedIn(pins, { kind: "project", folder: "trip" })).toEqual(["views/b.yaml"]);
     expect(forget(pins, "views/b.yaml")).toEqual({ home: [], projects: {} });
+  });
+});
+
+describe("a collection back from the trash", () => {
+  it("is pinned where it was, under the path it came back as", () => {
+    const was = { home: ["a", "b", "c"], projects: { trip: ["b"], study: ["a"] } };
+    const now = forget(was, "b");
+    expect(putBack(now, was, "b", "b-2")).toEqual({ home: ["a", "b-2", "c"], projects: { trip: ["b-2"], study: ["a"] } });
+    // Pinned again meanwhile, or the place has filled up: left as it is.
+    expect(putBack(was, was, "b", "b")).toEqual(was);
+    const full = { home: ["1", "2", "3", "4", "5", "6"], projects: {} };
+    expect(putBack(full, { home: ["b"], projects: {} }, "b", "b")).toEqual(full);
   });
 });
 

@@ -10,16 +10,30 @@
 let keyboard = false;
 let tab = false;
 
+/** Also told to the styles, as `data-by-keys` on the root: what is picked by key shows more than what was clicked. */
+function used(keys: boolean): void {
+  if (keys === keyboard) return;
+  keyboard = keys;
+  document.documentElement.toggleAttribute("data-by-keys", keys);
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener(
     "keydown",
     (event) => {
-      keyboard = true;
+      used(true);
       tab = event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey;
     },
     true,
   );
-  window.addEventListener("pointerdown", () => void (keyboard = tab = false), true);
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      used(false);
+      tab = false;
+    },
+    true,
+  );
   window.addEventListener("focusin", () => void document.documentElement.toggleAttribute("data-tabbed", tab), true);
 }
 

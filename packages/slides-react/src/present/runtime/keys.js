@@ -51,8 +51,11 @@ const ACTIONS = new Map([
 /** The actions that take the talk to another step or slide. */
 const MOVES = new Set(["next", "back", "down", "up", "first", "last"]);
 
-/** The actions that bring the slide back from under a black or a white screen, and do nothing else that time. */
-const SHOWS_AGAIN = new Set([...MOVES, "overview", "go", "leave"]);
+/** What still does its own work under a black or a white screen: the two screens themselves, the window, and a question that is kept. */
+const STAYS = new Set(["black", "white", "fullscreen", "presenter", "question", "reload"]);
+
+/** What more the presenter's window keeps for itself there: its tools, its notes and its clock, which the audience does not see. */
+const OWN = new Set(["laser", "pen", "highlighter", "erase", "keys", "timer", "restart", "again", "scroll", "larger", "smaller"]);
 
 /** The keys of the pen, where the window can draw on the slide. */
 const INK = new Set(["pen", "highlighter", "erase"]);
@@ -101,8 +104,19 @@ export function actionOf(event, pen = true) {
   return action;
 }
 
-/** Whether a press, while a black or a white screen is up, first brings the slide back. `action` is what `actionOf` gave. */
-export const showsAgain = (action) => SHOWS_AGAIN.has(action);
+/**
+ * Whether a press, while a black or a white screen is up, brings the slide back and does nothing else that time. Any key does, so that
+ * nobody has to know which; but not one that is held with another, one that has no character (Shift, the sound's keys, Tab, which goes
+ * to the tools) or a figure, which is the start of a slide's number.
+ *
+ * @param {KeyboardEvent} event the press
+ * @param {string | null} action what `actionOf` gave for it
+ * @param {boolean} [presenter] it is the presenter's window, which has keys of its own
+ */
+export function showsAgain(event, action, presenter = false) {
+  if (action === null) return !(event.ctrlKey || event.metaKey || event.altKey) && (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete");
+  return !(STAYS.has(action) || /^[0-9]$/.test(action) || (presenter && OWN.has(action)));
+}
 
 /** Whether an action takes the talk to another step or slide. */
 export const isMove = (action) => MOVES.has(action);

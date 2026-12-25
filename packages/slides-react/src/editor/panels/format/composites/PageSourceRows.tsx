@@ -32,6 +32,11 @@ export function PageSourceRows({ session, element }: { session: EditorSession; e
           {name}
         </span>
       </Row>
+      {source.kind === "link" ? null : (
+        <Row label="On the slide" wide>
+          <span className="ks-sp-value">{source.kind === "embed" ? "Live, as the page reads" : source.sync ? "Kept in step with the page" : "A copy"}</span>
+        </Row>
+      )}
       {updatable(element) && standing !== null ? (
         <p className={`ks-sp-hint${standing === "missing" ? " is-error" : ""}`} role="status">
           {SAYS[standing]}

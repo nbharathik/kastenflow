@@ -73,7 +73,7 @@ function Cards(props: ViewProps) {
           </span>
         </div>
       )),
-    <div key="new" role="row" data-new="" className="kasten-card is-new">
+    <div key="new" role="row" data-new="" data-flip={`new ${head}`} className="kasten-card is-new">
       <span role="gridcell" className="kasten-card-new">
         {typing.at === head ? (
           <NewField head={head} group={group} typing={typing} keys={keys} />

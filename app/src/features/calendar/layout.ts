@@ -1,7 +1,7 @@
 // The Calendar view's arithmetic: which
 // days a view draws and what it is called, what each day holds and how it
-// fits a cell, where a moved item lands, which keys do what, and what a
-// task made on the calendar carries. Pure functions, unit tested.
+// fits a cell, where a moved item lands, and what a task made on the calendar
+// carries. Its keys are in grid-keys.ts. Pure functions, unit tested.
 
 import { daysBetween, isoDay } from "../../lib/dates";
 import { isDoneIn } from "../../lib/done";
@@ -12,6 +12,7 @@ import { titleOf } from "../workspace/names";
 import type { Dragged } from "./actions";
 import { addDays, monthGrid, monthTitle, weekOf, type DateItem } from "./dates";
 import type { EventPart } from "./external/types";
+import type { DayCounts } from "./grid-keys";
 import { byStart, MAX_DAYS, rangeId, type DateRange } from "./ranges";
 
 /** A month grid, a week of columns, or the month as a list of its days. */
@@ -19,15 +20,17 @@ export type Mode = "month" | "week" | "agenda";
 
 /** One thing on a day: a note by one of its date properties, a range over
  * the day (in a day's popover), a dated to-do, a note that mentions the day
- * (`[[2026-10-01]]`), a note made on the day, or an event of a subscribed
- * calendar (read-only). */
+ * (`[[2026-10-01]]`), a note made on the day, an event of a subscribed
+ * calendar (read-only), or a day on which a repeating to-do comes back
+ * (repeats.ts; only shown). */
 export type Entry =
   | { kind: "note"; item: DateItem }
   | { kind: "range"; range: DateRange }
   | { kind: "task"; task: TaskRow }
   | { kind: "mention"; mention: DayMention }
   | { kind: "made"; note: NoteMeta }
-  | { kind: "event"; part: EventPart };
+  | { kind: "event"; part: EventPart }
+  | { kind: "ghost"; task: TaskRow };
 
 const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
 const dateOf = (day: string) => {
@@ -38,14 +41,15 @@ const dateOf = (day: string) => {
 /** An item's handle: one note's one date property. */
 export const itemId = (item: Pick<DateItem, "path" | "key">) => `${item.path}#${item.key}`;
 
-/** The days a view draws, a row per week: six for a month, one for a
- * week; the agenda's one row is the month's own days. */
+/** The days a view draws, a row per week: for a month the four to six that
+ * hold a day of it, one for a week; the agenda's one row is the month's own
+ * days. */
 export function periodDays(anchor: string, mode: Mode, weekStart = 1): string[][] {
   if (mode === "week") return [weekOf(anchor, weekStart)];
   const [y, m] = parts(anchor);
   const grid = monthGrid(y, m - 1, weekStart);
-  if (mode === "month") return grid;
   const month = anchor.slice(0, 7);
+  if (mode === "month") return grid.filter((week) => week.some((day) => day.startsWith(month)));
   return [grid.flat().filter((day) => day.startsWith(month))];
 }
 
@@ -116,6 +120,9 @@ export function briefRange(start: string, end: string, today: string): string {
 /** Whether a note's status says it is finished. */
 export const isDone = (note: NoteMeta): boolean => isDoneIn(note.props);
 
+/** Whether the page is a task itself, with a status to tick. */
+export const isTaskPage = (note: NoteMeta): boolean => note.tags.some((tag) => tag.toLowerCase() === "task");
+
 const byTitle = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 /** The time of day (`HH:MM`) a to-do, a mention of the day or an event of a
@@ -127,8 +134,8 @@ export const entryTime = (entry: Entry): string | null =>
  * ones first and then by title, followed by its timed events, to-dos and
  * mentions in time order, then the to-dos, the notes that mention it and the
  * notes made on it with no time; a note already listed for the day is not
- * listed again. */
-export function dayEntries(items: readonly DateItem[] = [], tasks: readonly TaskRow[] = [], mentions: readonly DayMention[] = [], made: readonly NoteMeta[] = [], events: readonly EventPart[] = []): Entry[] {
+ * listed again. What only comes back that day is last. */
+export function dayEntries(items: readonly DateItem[] = [], tasks: readonly TaskRow[] = [], mentions: readonly DayMention[] = [], made: readonly NoteMeta[] = [], events: readonly EventPart[] = [], ghosts: readonly TaskRow[] = []): Entry[] {
   const notes = items
     .map((item) => ({ item, done: isDone(item.note), title: titleOf(item.note) }))
     .sort((a, b) => Number(a.done) - Number(b.done) || byTitle.compare(a.title, b.title));
@@ -146,7 +153,20 @@ export function dayEntries(items: readonly DateItem[] = [], tasks: readonly Task
     ...todos.filter((e) => entryTime(e) === null),
     ...links.filter((e) => entryTime(e) === null),
     ...made.filter((n) => fresh(n.path)).map((note): Entry => ({ kind: "made", note })),
+    ...ghosts.map((task): Entry => ({ kind: "ghost", task })),
   ];
+}
+
+/** What is on a day, by kind, as its cell is called; `spans` ranges run over it. */
+export function countDay(entries: readonly Entry[], spans: number, journal: boolean): DayCounts {
+  const counts = { todos: 0, notes: spans, events: 0, repeats: 0, journal };
+  for (const entry of entries) {
+    if (entry.kind === "task" || (entry.kind === "note" && isTaskPage(entry.item.note))) counts.todos++;
+    else if (entry.kind === "event") counts.events++;
+    else if (entry.kind === "ghost") counts.repeats++;
+    else if (entry.kind !== "range") counts.notes++;
+  }
+  return counts;
 }
 
 /** A to-do's text without the day it names (`@2026-10-02`, `📅 2026-10-02`,
@@ -162,7 +182,7 @@ export function taskText(task: Pick<TaskRow, "text" | "due" | "at">): string {
 }
 
 /** The entries a cell with `max` lines free shows: all when they fit, else
- * one line fewer and a "+N more" line, which also counts `hidden` bars that
+ * one line fewer and an "N more" line, which also counts `hidden` bars that
  * did not fit. `keep` names one to show whatever its place, so a chip moved
  * by keyboard stays in sight. */
 export function fit<T>(entries: readonly T[], max: number, keep?: (entry: T) => boolean, hidden = 0): { shown: readonly T[]; more: number } {
@@ -214,7 +234,7 @@ export const clampEnd = (start: string, day: string) => (day < start ? start : d
 /** Where a dragged thing lands when dropped on `day`: a chip on that day; a
  * range moved by as many days as the drop is from the day it was held by;
  * a range's end on that day. */
-export function landing(dragged: Dragged, day: string): { start: string; end: string } {
+export function landing(dragged: Exclude<Dragged, { kind: "task" } | { kind: "page" }>, day: string): { start: string; end: string } {
   if (dragged.kind === "item") return { start: day, end: day };
   const { range } = dragged;
   if (dragged.kind === "end") return { start: range.start, end: clampEnd(range.start, day) };
@@ -235,32 +255,6 @@ export function chipTone(item: Pick<DateItem, "tag" | "note">, colors: ReadonlyM
 }
 
 type Keys = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
-
-export type CalendarKey = "prev" | "next" | "today" | "hours" | Mode;
-
-/** The calendar's own keys, pressed outside a text field: ←/→ a period, T
- * today, M month, W week, A agenda, H the week's hour grid. */
-export function calendarKey(event: Keys): CalendarKey | null {
-  if (event.altKey || event.ctrlKey || event.metaKey) return null;
-  switch (event.key.length === 1 ? event.key.toLowerCase() : event.key) {
-    case "ArrowLeft":
-      return "prev";
-    case "ArrowRight":
-      return "next";
-    case "t":
-      return "today";
-    case "m":
-      return "month";
-    case "w":
-      return "week";
-    case "a":
-      return "agenda";
-    case "h":
-      return "hours";
-    default:
-      return null;
-  }
-}
 
 const NUDGES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 

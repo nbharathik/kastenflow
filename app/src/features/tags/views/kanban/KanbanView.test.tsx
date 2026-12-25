@@ -132,6 +132,23 @@ describe("Kanban board", () => {
     expect(await screen.findByText("Moved “Write intro” back to Doing")).toBeTruthy();
   });
 
+  it("takes a card with a value that is no option back by its commit, and names the value where there is no history", async () => {
+    await open();
+    await drag(card("Stuck thing"), column("Todo"));
+    expect(await screen.findByText("Moved “Stuck thing” to Todo. It was “Blocked”")).toBeTruthy();
+    expect(await text("library/stuck.md")).toContain("  status: Todo\n");
+    cleanup();
+
+    await open();
+    const { runBatch, undoCommit } = fakeBatch(vault);
+    await drag(card("Stuck thing"), column("Todo"));
+    expect(await screen.findByText("Moved “Stuck thing” to Todo")).toBeTruthy();
+    expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "update_props", path: "library/stuck.md", props: { status: "Todo" } }]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo" })));
+    await expect.poll(() => undoCommit.mock.calls.length).toBe(1);
+    expect(await screen.findByText("Moved “Stuck thing” back to Blocked")).toBeTruthy();
+  });
+
   it("clears the value when a card goes to “No status”", async () => {
     await open();
     await drag(card("Book flights"), column("No status"));

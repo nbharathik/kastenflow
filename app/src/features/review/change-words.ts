@@ -50,6 +50,7 @@ const PLAIN: Record<string, [string, IconName]> = {
   task: ["Ticked or unticked a to-do", "check"],
   order: ["Put sub-pages in order", "list-plus"],
   project: ["Changed a project", "sliders"],
+  version: ["Named a version", "bookmark"],
 };
 
 /** The words for a change; a journal day is named as the journal names it. */

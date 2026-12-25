@@ -55,7 +55,8 @@ function Details({ summary, before }: { summary: ImportSummary; before: boolean 
       {/* A clash with what the vault has, and a loss, are seen without asking, before anything is written. */}
       <Lines title="What this vault has already" lines={(summary.conflicts ?? []).map((c) => `${c.what}: ${c.resolution}`)} open={before} />
       <Lines title={before ? "What does not come over as it was" : "What did not come over as it was"} lines={summary.warnings} open={before} />
-      <Lines title={before ? "What will be changed" : "What was changed"} lines={summary.changes ?? []} />
+      {/* How a database's columns were read is worth a look before it comes in. */}
+      <Lines title={before ? "What will be changed" : "What was changed"} lines={summary.changes ?? []} open={before && summary.kind === "notion" && summary.tags > 0} />
     </div>
   );
 }

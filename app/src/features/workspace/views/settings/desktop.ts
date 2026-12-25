@@ -1,5 +1,5 @@
 // The desktop app's own choices: keep running in the tray, notifications,
-// and the quick capture shortcut (app/src-tauri/src/desktop_prefs.rs and
+// reminders of to-dos, and the quick capture shortcut (app/src-tauri/src/desktop_prefs.rs and
 // shortcut.rs).
 
 import { invoke } from "@tauri-apps/api/core";
@@ -7,6 +7,12 @@ import { invoke } from "@tauri-apps/api/core";
 export interface DesktopPrefs {
   keepRunning: boolean;
   notifications: boolean;
+  /** Reminders of to-dos with an hour. */
+  reminders: boolean;
+  /** Minutes before the hour: one of `REMIND_BEFORE`. */
+  remindBefore: number;
+  /** A reminder may show the to-do's own words. */
+  remindNames: boolean;
   mac: boolean;
 }
 
@@ -20,8 +26,18 @@ export interface CaptureShortcut {
 }
 
 export const desktopPrefs = () => invoke<DesktopPrefs>("desktop_prefs");
-export const setDesktopPrefs = (change: { keepRunning?: boolean; notifications?: boolean }) =>
-  invoke<DesktopPrefs>("set_desktop_prefs", { keepRunning: change.keepRunning ?? null, notifications: change.notifications ?? null });
+export type DesktopChange = Partial<Omit<DesktopPrefs, "mac">>;
+export const setDesktopPrefs = (change: DesktopChange) =>
+  invoke<DesktopPrefs>("set_desktop_prefs", {
+    keepRunning: change.keepRunning ?? null,
+    notifications: change.notifications ?? null,
+    reminders: change.reminders ?? null,
+    remindBefore: change.remindBefore ?? null,
+    remindNames: change.remindNames ?? null,
+  });
+/** The minutes on offer, as the core of the app has them (app_settings.rs), and the usual. */
+export const REMIND_BEFORE = [0, 5, 10, 30] as const;
+export const USUAL_REMIND_BEFORE = 0;
 export const captureShortcut = () => invoke<CaptureShortcut>("capture_shortcut");
 export const setCaptureShortcut = (shortcut: string | null) => invoke<CaptureShortcut>("set_capture_shortcut", { shortcut });
 

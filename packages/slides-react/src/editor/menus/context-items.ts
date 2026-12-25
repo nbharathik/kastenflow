@@ -2,7 +2,7 @@
 // filmstrip and on a side panel.
 
 import { kindOf } from "../animation/animate-kinds.ts";
-import { copyHere } from "../clipboard/commands.ts";
+import { copyHere, replaceable } from "../clipboard/commands.ts";
 import { ungroupable } from "../commands/composites.ts";
 import { croppable } from "../commands/crop.ts";
 import { type CommandContext, commandOf } from "../commands/index.ts";
@@ -10,13 +10,13 @@ import { selectedCodePicture } from "../code-picture/model.ts";
 import { selectedDiagram } from "../diagrams.ts";
 import { canSelectBehind, selectBehind } from "../canvas/stack.ts";
 import { updatable } from "../../pages/insert.ts";
-import { pageOfElement } from "../../pages/open.ts";
+import { pageOfElement, pageOfSlide } from "../../pages/open.ts";
 import type { ContextMenuState } from "../ui-state.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { SEPARATOR, commandItem, groups, plainItem, submenu } from "./build.ts";
-import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems } from "./items-arrange.ts";
+import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems, togetherItems } from "./items-arrange.ts";
 import { cellsItems, filmstripItems, panelItems } from "./items-cells.ts";
-import { moveSlideItems } from "./items-slide.ts";
+import { keepSlideItems, moveSlideItems } from "./items-slide.ts";
 
 /** What the menu offers for an assistant's work: accept the selected elements that are marked, and all of it when any of the deck is. */
 function acceptItems(ctx: CommandContext): MenuItem[] {
@@ -43,6 +43,7 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       commandItem("edit.copy", ctx, { run: () => void copyHere(ctx, false, "elements") }),
       commandItem("edit.paste", ctx),
       commandItem("edit.paste-in-place", ctx),
+      ...(replaceable(session.state) ? [commandItem("edit.paste-replace", ctx)] : []),
       commandItem("edit.duplicate", ctx, { run: () => session.elements.duplicate() }),
       commandItem("edit.delete", ctx, { run: () => session.elements.remove() }),
     ],
@@ -54,7 +55,7 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       submenu(
         "align",
         picked.length > 1 ? "Align" : "Align to slide",
-        [...alignHorizontalItems(ctx), SEPARATOR, ...alignVerticalItems(ctx), ...(picked.length > 1 ? [SEPARATOR, ...distributeItems(ctx, false)] : [])],
+        [...alignHorizontalItems(ctx), SEPARATOR, ...alignVerticalItems(ctx), ...(picked.length > 1 ? [SEPARATOR, ...distributeItems(ctx, false), SEPARATOR, ...togetherItems(ctx)] : [])],
         "align-center-vertical",
       ),
       submenu("rotate", "Rotate & flip", rotateItems(ctx), "rotate-cw"),
@@ -102,6 +103,8 @@ const canvasItems = (ctx: CommandContext): MenuItem[] =>
   groups(
     acceptItems(ctx),
     [commandItem("edit.paste", ctx), commandItem("edit.paste-in-place", ctx), commandItem("edit.select-all", ctx), ...unlockAllItems(ctx)],
+    // A slide made from a page is one press from it.
+    ctx.session.host.openPage && ctx.session.state.selection.length === 0 && pageOfSlide(ctx.session.slide) ? [commandItem("page.open", ctx)] : [],
     ctx.session.state.inside.length > 0 ? [plainItem("exit-group", "Exit group", () => ctx.session.leaveGroup(), { icon: "ungroup" })] : [],
     [commandItem("slide.layout", ctx), commandItem("slide.background", ctx)],
     [commandItem("slide.save-as-layout", ctx), commandItem("slide.reset-layout", ctx)],
@@ -118,6 +121,7 @@ const slideItems = (ctx: CommandContext): MenuItem[] =>
       commandItem("edit.paste", ctx),
     ],
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
+    keepSlideItems(ctx),
     [commandItem("edit.select-all", ctx, { label: "Select all slides" })],
     [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), commandItem("slide.tag", ctx)],
     [submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up"), commandItem("slide.layout", ctx), commandItem("slide.background", ctx)],

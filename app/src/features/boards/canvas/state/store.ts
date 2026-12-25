@@ -6,7 +6,7 @@
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange, type XYPosition } from "@xyflow/react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
-import type { BoardNode, NoteFile } from "../../../../lib/vault/types";
+import type { BoardEdge, BoardNode, NoteFile } from "../../../../lib/vault/types";
 import type { BoardDoc } from "../model/apply";
 import { Z, resized, toFlowEdges, toFlowNodes, type FlowEdge, type FlowNode } from "../model/flow";
 import { carried, hiddenIds } from "../model/sections";
@@ -32,6 +32,8 @@ export interface BoardState {
   editing: string | null;
   /** What was being written on when somebody else took it off the board. */
   lost: BoardNode | null;
+  /** The connection whose label was being written when it was taken off the board from elsewhere. */
+  lostEdge: BoardEdge | null;
   /** An expanded card whose editor takes the focus once it shows: in its
    * title (a new card) or at the end of its text. */
   focusCard: { id: string; at: "title" | "end" } | null;
@@ -87,6 +89,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     hidden,
     editing: null,
     lost: null,
+    lostEdge: null,
     focusCard: null,
     fresh: null,
     reveal: null,
@@ -126,7 +129,8 @@ export function showDoc(store: BoardStore, doc: BoardDoc): void {
   });
   const editing = state.editing && (doc.nodes.some((n) => n.id === state.editing) || doc.edges.some((e) => e.id === state.editing)) ? state.editing : null;
   const lost = state.editing && !editing ? (state.doc.nodes.find((n) => n.id === state.editing) ?? null) : state.lost;
-  store.setState({ doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing, lost });
+  const lostEdge = state.editing && !editing ? (state.doc.edges.find((e) => e.id === state.editing) ?? null) : state.lostEdge;
+  store.setState({ lostEdge, doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing, lost });
 }
 
 /** A drag in progress: where each moving node started, and the nodes the

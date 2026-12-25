@@ -60,17 +60,7 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
     let path = names.free(ctx.vault, &dir, &title, ".md");
     let links = links(plan, &path);
     let body = body(ctx, &day, &plan.counts(), &plan.warnings, &links);
-    let keys = Keys {
-        id: &id,
-        title: &title,
-        kind: "page",
-        created: &now,
-        updated: &now,
-        tags: &[],
-        parent: None,
-        props: None,
-    };
-    let text = with_keys("", &body, &keys, "", &mut Warnings::default());
+    let text = report_text(&title, &id, &now, &body);
     plan.report = Some(Written {
         path,
         text,
@@ -78,6 +68,21 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
         title,
         ..Written::default()
     });
+}
+
+/// A report's page as Kasten keeps it: `body` under the keys every page has.
+pub(crate) fn report_text(title: &str, id: &str, now: &str, body: &str) -> String {
+    let keys = Keys {
+        id,
+        title,
+        kind: "page",
+        created: now,
+        updated: now,
+        tags: &[],
+        parent: None,
+        props: None,
+    };
+    with_keys("", body, &keys, "", &mut Warnings::default())
 }
 
 /// The report links the files no page does, so that they are found again and

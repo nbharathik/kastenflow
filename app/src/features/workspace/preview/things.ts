@@ -1,7 +1,7 @@
 // Search over the words on boards and in diagrams, for the browser preview.
 // Inside the app the core does this (kasten-core's engine/things_search.rs).
 
-import type { ThingHit } from "../../../lib/vault/types";
+import type { ThingHit, ThingPlace } from "../../../lib/vault/types";
 import { titleOfPath } from "../../diagrams/names";
 import { boardTitle, readCanvas } from "./memory-extras";
 
@@ -9,7 +9,7 @@ interface Things {
   path: string;
   title: string;
   kind: ThingHit["kind"];
-  things: { node: string; words: string }[];
+  things: { node: string; words: string; place?: ThingPlace }[];
 }
 
 /** So one full board does not push every other out of the list. */
@@ -26,7 +26,14 @@ export function onBoard(path: string, text: string): Things {
 export function inDiagram(path: string, xml: string): Things {
   const cells = [...new DOMParser().parseFromString(xml, "text/xml").querySelectorAll("[id][value], [id][label]")];
   const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
-  const things = cells.map((c) => ({ node: c.getAttribute("id")!, words: plain(c.getAttribute("value") ?? c.getAttribute("label") ?? "") }));
+  const pages = [...new Set(cells.map((c) => c.closest("diagram")))];
+  /** Its own box on its page; a box inside another is told from that one's corner, which is near enough here. */
+  const placeOf = (cell: Element): ThingPlace | undefined => {
+    const box = cell.querySelector("mxGeometry");
+    const [x, y, width, height] = ["x", "y", "width", "height"].map((key) => Number(box?.getAttribute(key) ?? 0)) as [number, number, number, number];
+    return width > 0 && height > 0 ? { page: Math.max(0, pages.indexOf(cell.closest("diagram"))), x, y, width, height } : undefined;
+  };
+  const things = cells.map((c) => ({ node: c.getAttribute("id")!, words: plain(c.getAttribute("value") ?? c.getAttribute("label") ?? ""), place: placeOf(c) }));
   return { path, title: titleOfPath(path), kind: "diagram", things };
 }
 
@@ -36,7 +43,7 @@ export function findThings(files: readonly Things[], query: string, limit: numbe
   const says = (words: string) => asked.every((word) => words.toLowerCase().includes(word));
   return files
     .flatMap(({ path, title, kind, things }) => {
-      const on = things.filter((t) => says(t.words)).map((t): ThingHit => ({ path, title, kind, node: t.node, snippet: t.words.trim().replace(/\s+/g, " ").slice(0, 140) }));
+      const on = things.filter((t) => says(t.words)).map((t): ThingHit => ({ path, title, kind, node: t.node, ...(t.place ? { place: t.place } : {}), snippet: t.words.trim().replace(/\s+/g, " ").slice(0, 140) }));
       const named = says(title) ? [{ path, title, kind, snippet: title }] : [];
       return [...named, ...on].slice(0, MOST_OF_ONE);
     })

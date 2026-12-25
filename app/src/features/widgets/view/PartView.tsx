@@ -3,6 +3,7 @@
 
 import { Component, memo, useContext, useMemo, type ComponentType, type ReactNode } from "react";
 
+import { FormPart } from "../../forms/FormPart";
 import type { Part } from "../model/types";
 import { WidgetContext, type PartProps } from "./host";
 import { linesOf } from "./lines-of";
@@ -51,6 +52,7 @@ const kinds = (): Readonly<Record<string, ComponentType<PartProps>>> =>
     field: FieldPart,
     steps: StepsPart,
     sum: SumPart,
+    form: FormPart,
   });
 
 const Raw = ({ part }: { part: Part }) => <pre className="kasten-w-raw">{linesOf(part).join("\n")}</pre>;

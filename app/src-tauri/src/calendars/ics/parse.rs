@@ -15,6 +15,16 @@ use super::zones::{CustomZone, Observance};
 
 /// More events than this in one feed are not read.
 const MAX_EVENTS: usize = 20_000;
+/// How deep components may stand in each other. A calendar needs three; a
+/// tree of thousands would overflow the stack when it is let go.
+const MAX_DEPTH: usize = 16;
+/// The most lines of one component that are kept.
+const MAX_PROPS: usize = 10_000;
+/// The longest text of an event that is kept (its title, its place, its
+/// link), in characters: each of its occurrences has a copy.
+const MAX_TEXT: usize = 2_000;
+/// The same for its description, where a meeting's link is looked for.
+const MAX_DESCRIPTION: usize = 20_000;
 
 /// One line of a component: `NAME;PARAM=value:value`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,7 +61,14 @@ impl Comp {
     }
 
     fn text(&self, name: &str) -> Option<String> {
-        let value = unescape(self.prop(name)?.value.trim());
+        self.text_within(name, MAX_TEXT)
+    }
+
+    fn text_within(&self, name: &str, most: usize) -> Option<String> {
+        let mut value = unescape(self.prop(name)?.value.trim());
+        if let Some((end, _)) = value.char_indices().nth(most) {
+            value.truncate(end);
+        }
         (!value.is_empty()).then_some(value)
     }
 }
@@ -164,17 +181,26 @@ pub fn components(text: &str) -> Vec<Comp> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut done = Vec::new();
     let mut stack: Vec<Comp> = Vec::new();
+    // How many components too deep to keep are open.
+    let mut too_deep = 0usize;
     for line in unfolded(text) {
         let Some(prop) = property(&line) else {
             continue;
         };
         match prop.name.as_str() {
+            "BEGIN" if stack.len() >= MAX_DEPTH => too_deep += 1,
             "BEGIN" => stack.push(Comp {
                 name: prop.value.trim().to_ascii_uppercase(),
                 ..Comp::default()
             }),
             "END" => {
                 let name = prop.value.trim().to_ascii_uppercase();
+                // The calendar's own end closes whatever was left open.
+                if too_deep > 0 && name != "VCALENDAR" {
+                    too_deep -= 1;
+                    continue;
+                }
+                too_deep = 0;
                 if let Some(at) = stack.iter().rposition(|c| c.name == name) {
                     while stack.len() > at {
                         if let Some(comp) = stack.pop() {
@@ -184,7 +210,10 @@ pub fn components(text: &str) -> Vec<Comp> {
                 }
             }
             _ => {
-                if let Some(top) = stack.last_mut() {
+                if too_deep == 0
+                    && let Some(top) = stack.last_mut()
+                    && top.props.len() < MAX_PROPS
+                {
                     top.props.push(prop);
                 }
             }
@@ -235,12 +264,12 @@ fn event_of(comp: &Comp, number: usize) -> Option<Event> {
             .text("UID")
             .unwrap_or_else(|| format!("no-uid-{number}")),
         title,
-        description: comp.text("DESCRIPTION"),
+        description: comp.text_within("DESCRIPTION", MAX_DESCRIPTION),
         location: comp.text("LOCATION"),
         url: comp
             .prop("URL")
             .map(|p| p.value.trim().to_owned())
-            .filter(|u| !u.is_empty()),
+            .filter(|u| !u.is_empty() && u.len() <= MAX_TEXT),
         conference: comp.text("X-GOOGLE-CONFERENCE"),
         end: when(comp, "DTEND"),
         duration: comp.prop("DURATION").and_then(|p| parse_duration(&p.value)),

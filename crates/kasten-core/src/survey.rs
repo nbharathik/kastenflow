@@ -10,6 +10,8 @@ use serde::Serialize;
 
 use crate::config::{CONFIG_PATH, Config, FORMAT};
 use crate::error::{Error, Result};
+use crate::note_name::is_note;
+use crate::vault::private;
 
 /// Notes counted before the count stops (`more` says there were more).
 const MAX_NOTES: usize = 20_000;
@@ -44,7 +46,14 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
         return Err(Error::Invalid(format!("No folder at {}", root.display())));
     }
     let kasten = root.join(CONFIG_PATH).is_file().then(|| {
-        let config = Config::load(root).unwrap_or_default();
+        // One that does not read still names its format, as opening it finds.
+        let config = Config::load(root).unwrap_or_else(|_| Config {
+            name: root
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            format: Config::named_format(root).unwrap_or(FORMAT),
+            ..Config::default()
+        });
         SurveyedVault {
             name: config.name,
             readable: config.format <= FORMAT,
@@ -63,18 +72,23 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
+        if private(&name) {
             continue;
         }
-        let path = entry.path();
-        if path.is_dir() {
-            let before = found.notes;
-            count(&path, &mut found);
-            if found.notes > before {
-                found.folders.push(name);
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => {
+                let before = found.notes;
+                count(&entry.path(), &mut found);
+                if found.notes > before {
+                    found.folders.push(name);
+                }
             }
-        } else if is_note(&path) && !crate::guard::files::is_guide(&name) {
-            add(&mut found);
+            Ok(kind)
+                if kind.is_file() && is_note(&name) && !crate::guard::files::is_guide(&name) =>
+            {
+                add(&mut found);
+            }
+            _ => {}
         }
     }
     Ok(found)
@@ -85,11 +99,6 @@ pub fn is_logseq(dir: &Path) -> bool {
     dir.join("logseq/config.edn").is_file()
 }
 
-fn is_note(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-}
-
 fn add(found: &mut Survey) {
     if found.notes < MAX_NOTES {
         found.notes += 1;
@@ -98,7 +107,8 @@ fn add(found: &mut Survey) {
     }
 }
 
-/// Counts the notes under `dir`, hidden folders aside.
+/// Counts the notes under `dir`, as the vault would list them: links and the
+/// folders it never looks into aside.
 fn count(dir: &Path, found: &mut Survey) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -107,13 +117,13 @@ fn count(dir: &Path, found: &mut Survey) {
         if found.more {
             return;
         }
-        if entry.file_name().to_string_lossy().starts_with('.') {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if private(&name) {
             continue;
         }
-        let path = entry.path();
         match entry.file_type() {
-            Ok(kind) if kind.is_dir() => count(&path, found),
-            Ok(kind) if kind.is_file() && is_note(&path) => add(found),
+            Ok(kind) if kind.is_dir() => count(&entry.path(), found),
+            Ok(kind) if kind.is_file() && is_note(&name) => add(found),
             _ => {}
         }
     }

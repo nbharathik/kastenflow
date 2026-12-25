@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { useFlip } from "../../lib/flip";
 import { isDay, shortDay } from "../../lib/dates";
-import { todoName, withoutDay } from "../../lib/repeat";
+import { rowName, withoutDay } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
@@ -19,7 +19,7 @@ import { usePlaceState } from "../workspace/place-state";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
-import { putTodos, tickTask } from "./todo-actions";
+import { openTodo, putTodos, tickTask } from "./todo-actions";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
@@ -124,12 +124,12 @@ function projectName(path: string): string | null {
 }
 
 export function TodoRow({ row, today, showPage, where = "page", flip, timed = false }: TodoRowProps) {
-  const name = todoName(row.text);
+  const name = rowName(row);
   const page = isDay(row.title) ? shortDay(row.title) : row.title;
   const project = where === "project" ? projectName(row.path) : null;
-  const open = (event: Parameters<typeof howFromView>[0]) => useWorkspace.getState().openPath(row.path, howFromView(event));
+  const open = (event: Parameters<typeof howFromView>[0]) => openTodo(row, howFromView(event));
   return (
-    <li data-flip={flip} className={`kasten-todo${row.done ? " is-done" : ""}${showPage && where === "page" ? " is-placed" : ""}`}>
+    <li data-flip={flip} data-rove-row="" className={`kasten-todo${row.done ? " is-done" : ""}${showPage && where === "page" ? " is-placed" : ""}`}>
       <input
         type="checkbox"
         data-rove=""

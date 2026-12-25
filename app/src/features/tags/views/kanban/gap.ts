@@ -52,11 +52,19 @@ export function spotAt({ list, slots }: Laid, y: number): Spot | null {
   return { before: null, after: others.length > 0 ? after : null };
 }
 
-const shift = (el: HTMLElement | null, by: number) => {
-  if (!el) return;
+const shift = (el: HTMLElement, by: number) => {
   const to = by === 0 ? "" : `0 ${by}px`;
   if (el.style.translate !== to) el.style.translate = to;
 };
+
+/** How far the line under the cards goes when they grow by `by`: under a long column it sticks to the bottom, and stays there. */
+function footShift(list: HTMLElement, foot: HTMLElement, by: number): number {
+  const last = foot.previousElementSibling;
+  if (by === 0 || !(last instanceof HTMLElement)) return by;
+  const under = last.offsetTop + last.offsetHeight;
+  const stuck = list.scrollTop + list.clientHeight - foot.offsetHeight;
+  return Math.min(under + by, stuck) - Math.min(under, stuck);
+}
 
 /** Opens a gap for a card as high as `height` at `spot` of the column (null: none), and closes up where the carried ones stood, but for the one at `keep`. */
 export function openGap({ list, slots, foot }: Laid, spot: Spot | null, height: number, keep: string | null): void {
@@ -83,7 +91,7 @@ export function openGap({ list, slots, foot }: Laid, spot: Spot | null, height: 
     opened = room;
     gap = bottom;
   }
-  shift(foot, opened - closed);
+  if (foot) shift(foot, footShift(list, foot, opened - closed));
   if (spot) {
     list.style.setProperty("--gap-top", `${gap}px`);
     list.style.setProperty("--gap-height", `${height}px`);
