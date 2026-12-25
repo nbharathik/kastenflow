@@ -7,6 +7,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { addColumn, canBeColumns, columnAt, MAX_COLUMNS, removeColumn, turnIntoColumns, withoutColumnsAt } from "../columns/edit";
 import { setColumnsRatio } from "../columns/ops";
+import { hasCaption, writeCaption } from "../blocks/picture-fields";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
 import { takesAnimations } from "../blocks/animation-block";
 import type { Rect } from "../ui/dom";
@@ -153,6 +154,9 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
     first.push({ key: "copy-location", label: "Copy link to this location", icon: "icon:link", onPick: () => copy({ text: node.textContent.trim(), nth: headingNumber(view.state.doc, pos) }) });
   }
   if (node.type.name === "pages_view") first.push({ key: "plain-links", label: "Turn into a list of links", icon: "icon:list", onPick: () => turnIntoLinks(view, pos) });
+  if (hasCaption(node) && view.editable) {
+    first.unshift({ key: "caption", label: node.attrs.caption ? "Edit the caption" : "Add a caption", icon: "icon:text", onPick: () => writeCaption(view, pos) });
+  }
   if (node.type.name === "table") first.push(...tableMenuItems(view, pos, node));
   if (hasText(node)) {
     first.push({

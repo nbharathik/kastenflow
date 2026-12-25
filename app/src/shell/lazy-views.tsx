@@ -39,6 +39,7 @@ const references = () => import("../features/references/ReferencesView");
 const reviewScreens = () => import("../features/review-screens/ReviewScreens");
 const skills = () => import("../features/skills/SkillsView");
 const published = () => import("../features/publish/PublishedView");
+const automations = () => import("../features/automations/AutomationsView");
 const agents = () => import("../features/agents/view/AgentsView");
 /** A project page's home; the page loads it itself, this only fetches it early. */
 const projectHome = () => import("../features/projects/ProjectHome");
@@ -77,6 +78,8 @@ export const ReferencesView = lazyNow(() => references().then((m) => m.Reference
 export const ReviewScreens = lazyNow(() => reviewScreens().then((m) => m.ReviewScreens));
 /** What is on the web, with its links, what changed since and the way to take it back. */
 export const PublishedView = lazyNow(() => published().then((m) => m.PublishedView));
+/** What happens by itself: the automations, their results and their history. */
+export const AutomationsView = lazyNow(() => automations().then((m) => m.AutomationsView));
 /** Who is at work in the vault, what each does and did, and the way to hold one back. */
 export const AgentsView = lazyNow(() => agents().then((m) => m.default));
 
@@ -109,6 +112,7 @@ const CODE: Partial<Record<string, { home: Code; file?: Code }>> = {
   references: { home: ReferencesView },
   reviews: { home: ReviewScreens },
   published: { home: PublishedView },
+  automations: { home: AutomationsView },
   agents: { home: AgentsView },
   skills: { home: SkillsView },
   search: { home: SearchView },
