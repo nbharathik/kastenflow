@@ -60,6 +60,14 @@ pub trait Transport {
     fn send_line(&mut self, line: &str) -> Result<(), String>;
     /// Closes its input: it has been told everything.
     fn close_input(&mut self);
+    /// Writes all it will be told and closes its input. A program that does not
+    /// read must not hold up the one who watches it, so a real one is written to
+    /// from a thread of its own.
+    fn send_all(&mut self, text: &str) {
+        // What went wrong is told by how the program ends.
+        let _ = self.send_line(text);
+        self.close_input();
+    }
     /// Waits up to `wait` for the next thing.
     fn recv(&mut self, wait: Duration) -> Recv;
     /// Ends it, and everything it started.
@@ -249,6 +257,18 @@ impl Transport for Process {
 
     fn close_input(&mut self) {
         self.stdin = None;
+    }
+
+    fn send_all(&mut self, text: &str) {
+        if let Some(mut stdin) = self.stdin.take() {
+            let text = text.to_owned();
+            std::thread::spawn(move || {
+                // Fails when the program ends without reading it, which its end tells.
+                let _ = stdin
+                    .write_all(text.as_bytes())
+                    .and_then(|()| stdin.write_all(b"\n"));
+            });
+        }
     }
 
     fn recv(&mut self, wait: Duration) -> Recv {

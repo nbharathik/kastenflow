@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { Menu } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { writeTalk } from "../talk/state";
 import { useImport } from "./ImportButton";
 import { startDeck } from "./make-deck";
@@ -46,7 +47,7 @@ export function NewDeckButton({ onDesigns, onPages }: { onDesigns(): void; onPag
         ]}
       >
         <Icon name="plus" className="size-4" />
-        {busy ? "Importing…" : "New deck"}
+        <Words room="Importing…">{busy ? "Importing…" : "New deck"}</Words>
         <Icon name="chevron-down" className="size-3.5" />
       </Menu>
       {field}

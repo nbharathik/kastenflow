@@ -14,10 +14,10 @@ import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
 
 export type Level = "ok" | "info" | "warn" | "fail";
-export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "references" | "linked" | "meaning" | "capability";
+export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "automations" | "references" | "linked" | "meaning" | "capability";
 
-/** Where an issue opens: a note, board, deck or diagram; the Review view; or a place in Settings. */
-export type Goto = { path: string } | { view: "review" } | { settings: GroupId | PartId; row?: string };
+/** Where an issue opens: a note, board, deck or diagram; the Review or Automations view; or a place in Settings. */
+export type Goto = { path: string } | { view: "review" | "automations" } | { settings: GroupId | PartId; row?: string };
 
 /** A repair on offer. Each is an operation the app already has; the page shows what it would do before it does it. */
 export type Repair =
@@ -210,6 +210,19 @@ function proposals({ health }: HealthInput): Section {
   return { id: "proposals", title: "Proposed changes", level: n > 0 ? "info" : "ok", summary: n > 0 ? `${plural(n, "change is", "changes are")} waiting for your review.` : "Nothing is waiting for review.", issues };
 }
 
+/** Automations whose last run failed: shown only when there is one. */
+function automations({ health, now }: HealthInput): Section[] {
+  const failed = health.automations ?? [];
+  if (failed.length === 0) return [];
+  const issues: Issue[] = failed.map(({ path, title, problem, when }) => ({
+    id: `automation:${path}`,
+    text: title,
+    detail: `${problem ? `${capital(problem.replace(/\.$/, ""))}. ` : ""}Last run ${relativeTime(when, now)}.`,
+    go: { view: "automations" },
+  }));
+  return [{ id: "automations", title: "Automations", level: "warn", summary: `${plural(issues.length, "automation", "automations")} could not finish the last run. Nothing of it was written.`, issues }];
+}
+
 /** The file named by a link that points to no file, or the note it points to no note. */
 const MISSING_NOTE = /^\[\[(.+?)\]\] points to no note$/;
 
@@ -287,5 +300,5 @@ function capability({ editorInstalled, browser }: HealthInput): Section {
 
 /** The sections of the health page, in the order the page shows them. */
 export function sectionsOf(input: HealthInput): Section[] {
-  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
+  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), ...automations(input), references(input), linked(input), meaning(input), capability(input)];
 }

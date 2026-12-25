@@ -3,7 +3,7 @@
 // day's 24 hours with each timed event, and each to-do or mention with a
 // time (`@14:00`), placed on its hour. Things that overlap share the column.
 
-import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 
 import { useInterval } from "../../../lib/use-interval";
 import { ActionsContext } from "../actions";
@@ -11,8 +11,9 @@ import { EntryChip, entryKey } from "../Chip";
 import { dayEntries, fullDay } from "../layout";
 import type { GridProps } from "../MonthGrid";
 import { WeekGrid } from "../WeekGrid";
+import { carriesTask } from "../use-drag";
 import { carriesEvent } from "./event-drag";
-import { HOUR_PX, placeBlocks, splitDay, startHour, type Placed } from "./hours";
+import { clockOf, dropTime, HOUR_PX, minutesOf, placeBlocks, POINT_MINUTES, splitDay, startHour, stepTime, type Placed } from "./hours";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const label = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
@@ -87,34 +88,69 @@ interface ColumnProps {
   now: number | null;
   colors: ReadonlyMap<string, string>;
   dragging: string | null;
-  /** An event is being carried over the day. */
+  /** Something is being carried over the day. */
   over: boolean;
 }
 
 const HourColumn = memo(function HourColumn({ day, weekend, today, placed, now, colors, dragging, over }: ColumnProps) {
   const actions = useContext(ActionsContext);
-  // Only an event of a subscribed calendar is taken here: a note's date is moved on the day's cell above.
-  const onlyEvents = (take: (drag: DragEvent<HTMLElement>) => void) => (drag: DragEvent<HTMLElement>) => carriesEvent(drag) && take(drag);
+  // Where a to-do that is carried over the hours would start.
+  const [slot, setSlot] = useState<number | null>(null);
+  const timeAt = (drag: DragEvent<HTMLElement>) => dropTime(drag.clientY - drag.currentTarget.getBoundingClientRect().top);
+  // To-dos and events of subscribed calendars are taken here: the date of a note is moved on the day's cell above.
+  const onOver = (drag: DragEvent<HTMLElement>) => {
+    const task = carriesTask(drag);
+    if (!task && !carriesEvent(drag)) return;
+    if (!task) return actions?.dragOver(day, drag);
+    // Only its hour lights up, not the day above.
+    drag.preventDefault();
+    drag.dataTransfer.dropEffect = "move";
+    setSlot(timeAt(drag));
+  };
+  const onDrop = (drag: DragEvent<HTMLElement>) => {
+    setSlot(null);
+    if (carriesTask(drag)) actions?.drop(day, drag, clockOf(timeAt(drag)));
+    else if (carriesEvent(drag)) actions?.drop(day, drag);
+  };
+  // Alt+↑ and Alt+↓ on a to-do in the hours move it by a quarter, not by a week.
+  const onKeys = (event: KeyboardEvent, { entry }: Placed) => {
+    const way = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : null;
+    if (entry.kind !== "task" || !entry.task.at || way === null || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    actions?.placeTask(entry.task, day, clockOf(stepTime(minutesOf(entry.task.at), way)));
+  };
+  const taken = slot === null ? undefined : placed.flatMap(({ entry, start, end }) => (entry.kind === "event" && start < slot + POINT_MINUTES && end > slot ? [entry] : []))[0];
   return (
     <div
       role="group"
       aria-label={`${fullDay(day)}, by the hour`}
       data-day={day}
       className={`kasten-cal-hours-col${weekend ? " is-weekend" : ""}${today ? " is-today" : ""}${over ? " is-over" : ""}`}
-      onDragEnter={onlyEvents((drag) => actions?.dragOver(day, drag))}
-      onDragOver={onlyEvents((drag) => actions?.dragOver(day, drag))}
-      onDragLeave={(drag) => actions?.dragLeave(day, drag)}
-      onDrop={onlyEvents((drag) => actions?.drop(day, drag))}
+      onDragEnter={onOver}
+      onDragOver={onOver}
+      onDragLeave={(drag) => {
+        if (!drag.currentTarget.contains(drag.relatedTarget as Node | null)) setSlot(null);
+        actions?.dragLeave(day, drag);
+      }}
+      onDrop={onDrop}
     >
       {placed.map((block) => (
         <div
           key={entryKey(block.entry)}
+          onKeyDownCapture={(event) => onKeys(event, block)}
           className={`kasten-cal-block${block.height >= HOUR_PX * 1.5 ? " is-tall" : ""}`}
           style={{ top: block.top, height: block.height, left: `${(block.lane / block.lanes) * 100}%`, width: `${100 / block.lanes}%` }}
         >
           <EntryChip entry={block.entry} colors={colors} dragging={dragging} day={day} />
         </div>
       ))}
+      {slot !== null && (
+        <div className="kasten-cal-slot" style={{ top: (slot / 60) * HOUR_PX, height: (POINT_MINUTES / 60) * HOUR_PX }} aria-hidden="true">
+          {clockOf(slot)}
+          {taken && ` · during ${taken.part.event.title}`}
+        </div>
+      )}
       {now !== null && <div className="kasten-cal-now" style={{ top: (now / 60) * HOUR_PX }} aria-hidden="true" />}
     </div>
   );

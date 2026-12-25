@@ -231,7 +231,7 @@
 }
 
 .kasten-set-pop[data-state="closing"] {
-  animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+  animation: kasten-leave var(--motion-base) var(--ease-standard) forwards;
   pointer-events: none;
 }
 

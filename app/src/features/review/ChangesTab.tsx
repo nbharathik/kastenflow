@@ -1,17 +1,20 @@
-// Every commit, newest first and grouped by day, a hundred at a time; a
-// search, who made it, and one agent, project or day narrow it down.
+// Every change, newest first and grouped by day, a hundred commits at a time;
+// a search, who made it, and one agent, project or day narrow it down. Small
+// saves of one page close together are one row, as in the page's own history
+// (features/history).
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import type { CommitInfo } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
-import { Segmented } from "../../ui/Segmented";
+import { Segmented, type Choice } from "../../ui/Segmented";
 import { Wait } from "../../ui/Wait";
+import { entriesOf } from "../history/entries";
 import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { ChangeFilter, FilterChips } from "./ChangeFilter";
 import { filterCommits, NO_NARROW, type Narrow, type Who } from "./change-filter";
-import { CommitRow } from "./CommitRow";
+import { CommitRow, SavesRow } from "./CommitRow";
 import { groupByDay, undoneIds } from "./group";
 import { message } from "./store";
 import { BUTTON, Empty, QUIET } from "./ui";
@@ -24,12 +27,13 @@ const NO_COMMITS: CommitInfo[] = [];
 
 export { filterCommits };
 
-const WHO = [
+const WHO: readonly Choice<Who>[] = [
   { value: "all", label: "All" },
   { value: "you", label: "You" },
   { value: "agents", label: "Agents", icon: "agent" },
   { value: "today", label: "Today by agents", icon: "agent" },
-] as const;
+];
+const NAMED: Choice<Who> = { value: "named", label: "Named", icon: "bookmark" };
 
 interface ChangesProps {
   commits: CommitInfo[];
@@ -87,8 +91,12 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
   const full = project === null ? listFull : commits.length >= ofProject.limit;
   const looking = project === null ? listLooking : ofProject.limit !== projectLimit;
   const older = project === null ? onOlder : () => setProjectLimit((n) => n * 2);
-  const kept = useMemo(() => filterCommits(commits, typed, who, new Date(), narrow), [commits, typed, who, narrow]);
-  const groups = useMemo(() => groupByDay(kept.slice(0, shown), (c) => c.time), [kept, shown]);
+  // A name stands with the version it is for, so it is found and filtered with it.
+  const versions = useMemo(() => entriesOf(commits, { pages: true }).flatMap((entry) => (entry.label === null ? entry.versions : [{ ...entry.version, label: entry.label }])), [commits]);
+  const hasNames = useMemo(() => versions.some((c) => c.label), [versions]);
+  const by = who === "named" && !hasNames ? "all" : who;
+  const kept = useMemo(() => filterCommits(versions, typed, by, new Date(), narrow), [versions, typed, by, narrow]);
+  const groups = useMemo(() => groupByDay(entriesOf(kept.slice(0, shown), { pages: true }), (entry) => entry.version.time), [kept, shown]);
   const undone = useMemo(() => undoneIds(everything), [everything]);
   // Looking further back goes on by itself until something matches or there is no more.
   const [seeking, setSeeking] = useState(false);
@@ -110,7 +118,7 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
     );
   }
   const narrowed = Object.values(narrow).some((value) => value !== null);
-  const filtered = typed.trim() !== "" || who !== "all" || narrowed;
+  const filtered = typed.trim() !== "" || by !== "all" || narrowed;
   const more = kept.length > shown || full;
   return (
     <div>
@@ -126,7 +134,7 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
             className="min-w-0 flex-1 bg-transparent text-13 outline-none placeholder:text-muted"
           />
         </label>
-        <Segmented label="Made by" value={who} choices={WHO} onChange={setWho} />
+        <Segmented label="Made by" value={by} choices={hasNames ? [...WHO, NAMED] : WHO} onChange={setWho} />
         <ChangeFilter commits={everything} value={narrow} onChange={setNarrow} />
       </div>
       <FilterChips value={narrow} onChange={setNarrow} />
@@ -165,9 +173,9 @@ export function ChangesTab({ commits: everything, full: listFull, looking: listL
           <section key={group.day} aria-label={group.label} className="mt-5 first:mt-3">
             <h2 className="sticky top-0 z-10 -mx-2 bg-canvas px-2 py-1.5 text-12 font-medium text-muted">{group.label}</h2>
             <ul className="space-y-px">
-              {group.items.map((commit) => (
-                <CommitRow key={commit.id} commit={commit} undone={undone.has(commit.id)} />
-              ))}
+              {group.items.map((entry) =>
+                entry.versions.length > 1 ? <SavesRow key={entry.id} entry={entry} undone={undone} /> : <CommitRow key={entry.id} commit={entry.version} undone={undone.has(entry.version.id)} />,
+              )}
             </ul>
           </section>
         ))

@@ -183,6 +183,17 @@ describe("the health page's sections", () => {
     expect(proposals.issues[0]!.go).toEqual({ view: "review" });
   });
 
+  it("names the automations whose last run failed, and has no such part when none did", () => {
+    expect(section(sectionsOf(input()), "automations")).toBeUndefined();
+    expect(section(sectionsOf(input({ health: report({ automations: [] }) })), "automations")).toBeUndefined();
+    const failed = { path: "automations/week.md", title: "Weekly review", problem: "it reached the limit of 20 requests", when: NOW - 3_600_000 };
+    const automations = section(sectionsOf(input({ health: report({ automations: [failed] }) })), "automations");
+    expect(automations.level).toBe("warn");
+    expect(automations.summary).toContain("1 automation could not finish");
+    expect(automations.issues[0]).toMatchObject({ text: "Weekly review", go: { view: "automations" } });
+    expect(automations.issues[0]!.detail).toBe("It reached the limit of 20 requests. Last run 1 hour ago.");
+  });
+
   it("says nothing was checked yet, or what the last check found, or lists the problems of a check just run", () => {
     expect(section(sectionsOf(input()), "references").summary).toContain("not checked yet");
     const last = { time: NOW - 3_600_000, notes: 3, boards: 0, decks: 1, problems: 4 };

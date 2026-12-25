@@ -113,6 +113,7 @@ struct ExportOptions {
     notes: Option<bool>,
     include_hidden: Option<bool>,
     steps: Option<StepsOption>,
+    today: Option<String>,
 }
 
 /// An exported file and what could not be written exactly.
@@ -339,6 +340,15 @@ impl SlidesEngine {
             .and_then(|applied| json(&applied))
     }
 
+    /// The deck becomes what `text`, its file as somebody else changed it, says: one step of undo. Returns the changes.
+    #[wasm_bindgen(js_name = takeIn)]
+    pub fn take_in(&mut self, text: &str) -> Result<String, JsValue> {
+        canonical::parse(text)
+            .and_then(|deck| self.inner.take_in(deck))
+            .map_err(fail)
+            .and_then(|changes| json(&changes))
+    }
+
     /// Applies `[["op", {...}], ...]` as one step. Returns a JSON array of results.
     #[wasm_bindgen(js_name = applyBatch)]
     pub fn apply_batch(&mut self, operations: &str) -> Result<String, JsValue> {
@@ -395,6 +405,7 @@ impl SlidesEngine {
                     Some(StepsOption::Animate) => slides_pptx::StepsMode::Animate,
                     None => defaults.steps,
                 },
+                today: options.today.as_deref().and_then(slides_pptx::Day::read),
                 ..defaults
             },
             shared.as_deref(),

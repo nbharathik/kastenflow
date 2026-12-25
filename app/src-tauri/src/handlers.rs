@@ -7,10 +7,11 @@ use tauri::Wry;
 use tauri::ipc::Invoke;
 
 use crate::{
-    backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
-    diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish, rehearsals,
-    reveal, shortcut, startup, terminal, update_install, updates, web, web_picture,
+    automations, backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands,
+    desktop_prefs, diagrams, downloads, drops, extension, framing, git_host, guard, main_window,
+    mcp_setup, meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish,
+    rehearsals, reminders, reveal, shortcut, startup, terminal, update_install, updates, web,
+    web_picture,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -153,6 +154,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         shortcut::set_capture_shortcut,
         desktop_prefs::desktop_prefs,
         desktop_prefs::set_desktop_prefs,
+        reminders::reminders_waiting,
         commands::meta::tag_schemas,
         commands::meta::set_tag_views,
         commands::meta::set_tag_properties,
@@ -235,6 +237,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::list_proposals,
         commands::agents::accept_proposal,
         commands::agents::accept_proposal_hunks,
+        commands::agents::settle_proposal_part,
         commands::agents::reject_proposal,
         commands::agents::list_sessions,
         commands::agents::activity_digest,
@@ -464,6 +467,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         chat::write::ai_write,
         chat::write::ai_write_stop,
         chat::actions::commands::ai_actions,
+        chat::actions::commands::save_ai_action,
         chat::actions::commands::ai_action_run,
         chat::commands::chat_send,
         chat::cli::commands::agents_list,
@@ -577,6 +581,21 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::desk::vault_id,
         commands::desk::join_desk,
         commands::rescue::answer_vault_moved,
+        // --- automations (1.2.6)
+        automations::commands::automations,
+        automations::commands::automation_save,
+        automations::commands::automation_trash,
+        automations::commands::automation_switch,
+        automations::commands::automation_try,
+        automations::commands::automation_run,
+        automations::commands::automation_stop,
+        automations::commands::automation_runs,
+        automations::commands::automation_changes,
+        automations::commands::automation_apply,
+        automations::commands::automation_recalc,
+        automations::commands::automation_discard,
+        automations::commands::automation_engines,
+        automations::commands::automation_estimate,
         // --- rehearsals (1.2)
         rehearsals::rehearsals,
         rehearsals::add_rehearsal,

@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 import { useTestEditor } from "../../../../test/editor";
 import type { MenuItem } from "../ui/popover";
 import { moveLine } from "./move-keys";
-import { append, duplicate, moved, moveTo, remove } from "./edit";
+import { append, duplicate, moved, moveTo, pick, remove } from "./edit";
 import { lineSections } from "./handle-menu";
+import { tableKey } from "./keys";
 import { tableAround } from "./ops";
 
 const HEAD = "| Name  | Qty | Note |\n|:------|----:|------|";
@@ -179,5 +180,22 @@ describe("Alt+Shift and an arrow", () => {
     editor.caret("plum").run(moveLine("row", 1));
     editor.run(moveLine("column", -1));
     expect(editor.save()).toBe(PAGE);
+  });
+});
+
+describe("keys with cells picked", () => {
+  const press = (span: { from: number; to: number }, key: string, shift = false) => {
+    editor.open(PAGE);
+    editor.view.dispatch(pick(state().tr, tablePos(), "row", span));
+    const used = tableKey(state(), (tr) => editor.view.dispatch(tr), key, shift);
+    const at = tableAround(state());
+    return { used, at: at && [at.row, at.col], caret: state().selection.empty, rows: rows().length };
+  };
+
+  it("Enter goes into the first of them, Tab on from the last, and neither changes a word", () => {
+    expect(press({ from: 1, to: 3 }, "Enter")).toEqual({ used: true, at: [1, 0], caret: true, rows: 4 });
+    expect(press({ from: 1, to: 3 }, "Tab")).toEqual({ used: true, at: [3, 0], caret: true, rows: 4 });
+    expect(press({ from: 1, to: 3 }, "Tab", true)).toEqual({ used: true, at: [0, 2], caret: true, rows: 4 });
+    expect(press({ from: 3, to: 4 }, "Tab")).toEqual({ used: true, at: [4, 0], caret: true, rows: 5 });
   });
 });

@@ -5,17 +5,21 @@
 // nothing typed in one page can ever be written to another.
 
 import type { Node } from "@milkdown/kit/prose/model";
+import type { Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { mark } from "../../../lib/trace";
 import type { AgentMark } from "../../../lib/vault/types";
 import { setAgentMarks } from "./blocks/agent-marks";
+import { settleCaptions } from "./blocks/picture-fields";
 import { openIn, type KastenCrepeOptions } from "./crepe";
+import { leaveView } from "./leaving";
 import { handleFor, type PageEditorHandle } from "./page-handle";
 import { bigPasteBusy } from "./paste-big";
 import { giveBack, type PooledEditor } from "./pool";
 import { presentingAt, stopPresenting } from "./sections/api";
 import { openNote, type OpenNote } from "./session";
+import { showTaken } from "./take-in-motion";
 
 export interface HeldPage {
   /** Whether it shows `body`: the text it was opened with, or what was typed since. */
@@ -79,11 +83,13 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
 
   const flush = () => {
     // What is still to come of a large paste is written with it.
-    if (!left) send(view.state.doc);
+    if (left) return;
+    settleCaptions(view);
+    send(view.state.doc);
   };
-  const show = (now: string) => {
+  const show = (now: string, give?: (tr: Transaction) => void) => {
     if (left || bigPasteBusy(view)) return false;
-    opened.show(now);
+    opened.show(now, give);
     // It is what the page's file says, not a change made here.
     sent = view.state.doc;
     text = now;
@@ -93,7 +99,16 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
   return {
     shows: (wanted) => wanted === body || wanted === text,
     view,
-    handle: handleFor(view, { flush, show, words: opened.words, openFind: calls.openFind }),
+    handle: handleFor(view, {
+      ctx: editor.crepe.editor.ctx,
+      flush,
+      show: (now) => show(now),
+      takeIn: (now, by) => show(now, (tr) => showTaken(view, tr, by)),
+      words: opened.words,
+      caretBlock: opened.caretBlock,
+      blocksAt: opened.blocksAt,
+      openFind: calls.openFind,
+    }),
     flush,
     setMarks(marks = []) {
       // Most pages have none, and then which line each block came from is never asked for.
@@ -113,6 +128,7 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
       if (sent === view.state.doc && !bigPasteBusy(view)) opened.leave(key, text);
       arriving(false);
       left = true;
+      leaveView(view);
       giveBack(editor);
     },
   };

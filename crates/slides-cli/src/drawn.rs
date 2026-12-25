@@ -309,6 +309,12 @@ pub fn export(
     let one = number(args, "slide", 1, "the slide's number, counted from 1")?
         .map(|n| Scope::Slide(n as usize - 1));
     let scale = scale(args, 2.0)?;
+    if args.has("notes") && format != Format::Pdf {
+        return Err(Failure::Usage(
+            "--notes is for a PDF: pictures and the web page have no speaker notes in them"
+                .to_owned(),
+        ));
+    }
     let deck: Deck = deckfile::read(deck_path)?;
     let out = out.unwrap_or_else(|| deck_path.with_extension(format.extension()));
     let renderer = renderer(args, deck_path)?;

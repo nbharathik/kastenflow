@@ -1,4 +1,5 @@
-// One commit in the history feed: its time, what happened to what, its author
+// One commit in the history feed (or a run of small saves, which opens into
+// its commits): its time, what happened to what, its author
 // and badges. Opening it fetches the files it changed (only then) and shows
 // each note's text changes, with the details that changed named; a note's title
 // opens it while it still exists. In the desktop app an opened change can be
@@ -10,6 +11,9 @@ import { FoldBox } from "../../lib/FoldBox";
 import type { ChangedFile, CommitInfo, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
+import { whoOf, type Entry } from "../history/entries";
+import { VersionName, WhoDot } from "../history/EntryRow";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -22,17 +26,62 @@ import { clock } from "./group";
 import { showSession } from "./session-request";
 import { undoTheUndo } from "./session-undo";
 import { message } from "./store";
-import { ClientBadge, Pill, QUIET } from "./ui";
-import { clientOf, count, splitSummary } from "./words";
+import { Pill, QUIET } from "./ui";
+import { count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
 
+const ROW = "group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel";
+
+/** Who made a change: the dot in an agent's own colour, and the name. */
+function MadeBy({ commit }: { commit: CommitInfo }) {
+  const who = whoOf(commit);
+  const name = who.kind === "agent" ? who.name : commit.author || who.name;
+  return (
+    <span title={who.kind === "agent" ? `Agent: ${name}` : undefined} className="flex max-w-[10rem] items-center gap-1.5 text-12 text-muted">
+      <WhoDot who={who} />
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+/** Small saves of one page close together, as one row that opens into each of them. */
+export function SavesRow({ entry, undone }: { entry: Entry; undone: ReadonlySet<string> }) {
+  const [open, setOpen] = useState(false);
+  const { version, versions, words } = entry;
+  return (
+    <li className="rounded-md">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={`${new Date(versions.at(-1)!.time).toLocaleString()} to ${new Date(version.time).toLocaleString()}`} className={ROW}>
+        <span className="w-16 shrink-0 whitespace-nowrap text-12 tabular-nums text-muted">{clock(version.time)}</span>
+        <Icon name={words.icon} className="size-[15px] shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 truncate text-13">
+          <span className="font-medium">{words.subject}</span>
+          <span className="ml-2 text-muted">
+            {words.action} · {versions.length} saves
+          </span>
+        </span>
+        <MadeBy commit={version} />
+        <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && (
+        <ul className="space-y-px pl-5">
+          {versions.map((commit) => (
+            <CommitRow key={commit.id} commit={commit} undone={undone.has(commit.id)} author={false} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
   const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
+  // The entry that only gives a name says it by itself.
+  const named = Boolean(commit.label) && !commit.summary.startsWith("version: ");
   return (
     <FoldBox as="li" open={open} className="rounded-md">
       <button
@@ -40,11 +89,16 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         title={new Date(commit.time).toLocaleString()}
-        className="group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel"
+        className={ROW}
       >
         <span className="w-16 shrink-0 whitespace-nowrap text-12 tabular-nums text-muted">{clock(commit.time)}</span>
         <Icon name={change.icon} className="size-[15px] shrink-0 text-muted" />
         <span data-change className="min-w-0 flex-1 truncate text-13">
+          {named && (
+            <span className="mr-2 font-medium">
+              <VersionName label={commit.label!} />
+            </span>
+          )}
           <span className="font-medium">{change.subject}</span>
           {change.action && " "}
           {change.action && (
@@ -59,7 +113,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
           {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were set to Autonomous">autonomous</Pill>}
           {commit.undoes && <Pill title="Takes an earlier change back">undo</Pill>}
           {undone && <Pill title="A later change undid this one">undone</Pill>}
-          {author && (commit.agent ? <ClientBadge client={clientOf(commit.author)} /> : <span className="max-w-[10rem] truncate text-12 text-muted">{commit.author}</span>)}
+          {author && <MadeBy commit={commit} />}
         </span>
         <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
@@ -123,7 +177,7 @@ function GoBack({ commit, undone }: { commit: CommitInfo; undone: boolean }) {
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
       {!undone && !commit.undoes && commit.op !== "init" && (
         <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-          {busy ? "Undoing…" : "Undo this change"}
+          <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
         </button>
       )}
       <RestoreVault commit={commit} />

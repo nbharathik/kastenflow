@@ -83,6 +83,9 @@ impl Kasten {
             return Ok(Some(format!("The LaTeX document in “{folder}”")));
         }
         Ok(page_of(path).filter(|page| {
+            if crate::vault::in_automations(page) {
+                return true;
+            }
             self.vault
                 .read(page)
                 .is_ok_and(|note| locked_for_agents(&note))
