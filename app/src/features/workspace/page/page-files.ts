@@ -7,6 +7,7 @@ import { fileUrl } from "../../../lib/vault/file-url";
 import type { VaultClient } from "../../../lib/vault/types";
 import type { FileProvider } from "../../pages/editor/files";
 import { useWorkspace } from "../store";
+import { pageWebPictures } from "./web-pictures";
 
 /** Files for the page at `notePath()`, read each time: a rename moves it. */
 export function pageFiles(client: VaultClient, notePath: () => string, now: () => Date = () => new Date()): FileProvider {
@@ -26,10 +27,7 @@ export function pageFiles(client: VaultClient, notePath: () => string, now: () =
     },
     path: (src) => resolveLink(notePath(), src),
     link: (path) => relativeLink(notePath(), path),
-    async keepWeb(address) {
-      const { path } = await client.fetchPicture(address);
-      return relativeLink(notePath(), path);
-    },
+    web: pageWebPictures(client, notePath, now),
     late(links) {
       const path = notePath();
       const [what, are] = links.length === 1 ? ["The file you added", "is"] : [`The ${links.length} files you added`, "are"];

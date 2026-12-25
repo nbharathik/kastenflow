@@ -29,6 +29,7 @@ export interface TabFace {
 export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardInfo[] = [], sources: readonly SourceInfo[] = [], decks: readonly DeckInfo[] = []): TabFace {
   // A browser tab is named by its page, as the page said, else its site.
   if (place.view === "web") return { icon: lineIcon("globe"), title: webTitle(place.url), ...(place.url ? { where: place.url } : {}) };
+  if (place.view === "search") return { icon: lineIcon("search"), title: place.query?.trim() || "Search" };
   if (place.view === "slides" && place.path) return { icon: lineIcon("present"), title: deckTitle(decks, place.path) };
   // A plugin's view may name a tab by the file it shows.
   const face = place.view.startsWith("plugin:") ? viewById(place.view)?.face?.(place) : null;

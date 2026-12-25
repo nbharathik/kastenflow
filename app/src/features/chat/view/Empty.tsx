@@ -1,13 +1,19 @@
-// What an empty chat shows: how to set up an AI when there is none, else a few
+// What an empty chat shows: how to get an AI when there is none, else a few
 // useful starts for what it is about.
 
+import "./found.css";
+
+import { useEffect, useRef } from "react";
+
 import { useShell } from "../../../lib/store";
+import { Button } from "../../../ui/Button";
 import { Chip } from "../../../ui/Chip";
 import { Icon } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { openProviders } from "../actions";
 import { usePanelPrefs } from "../panel-prefs";
 import type { Thread } from "../thread";
+import { FoundHere, useFoundHere } from "./FoundHere";
 import { useChatLinks } from "./links";
 
 /** Takes the AI button out of the window, for who wants no AI, with a way back. */
@@ -25,16 +31,29 @@ function hideButton(): void {
   });
 }
 
-/** No AI to answer; `problem` when the providers could not even be read. `framed` in the window's own chat, which its button opens. */
-export function NoProvider({ problem, framed = false }: { problem: string | null; framed?: boolean }) {
+/** No AI to answer; `problem` when what is set up could not even be read. What is on this computer already is offered
+ * first: one press, and the message box is ready. `framed` in the window's own chat, which its button opens. */
+export function NoProvider({ problem, thread, framed = false }: { problem: string | null; thread: string; framed?: boolean }) {
   const button = usePanelPrefs((s) => s.button);
+  const box = useRef<HTMLDivElement>(null);
+  const chat = useRef<Element | null>(null);
+  const { found, again } = useFoundHere(problem === null);
+  useEffect(() => {
+    chat.current = box.current?.closest(".kasten-chat") ?? null;
+  }, []);
+  const write = () => {
+    // This view goes as soon as there is an AI, and the box can be written in only then: the chat around it was noted before.
+    const around = chat.current;
+    requestAnimationFrame(() => around?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus());
+  };
   return (
-    <div className="kasten-chat-empty">
-      <h2>{problem ? "The AI providers could not be read" : "Choose an AI to chat with"}</h2>
-      <p>{problem ?? "Use an API key, a server of your own, or your ChatGPT plan."}</p>
-      <button type="button" className="kasten-chat-primary" onClick={openProviders}>
+    <div ref={box} className="kasten-chat-empty">
+      <h2>{problem ? "Your AI settings could not be read" : "Choose an AI to chat with"}</h2>
+      <p>{problem ?? "Use Claude, ChatGPT, or a model that runs on this computer with Ollama or LM Studio."}</p>
+      {problem === null && <FoundHere found={found} thread={thread} onUsed={write} again={again} />}
+      <Button tone={problem !== null || found?.length === 0 ? "primary" : "secondary"} className="kasten-chat-add-ai" onClick={openProviders}>
         Set up AI
-      </button>
+      </Button>
       <p className="kasten-chat-empty-note">Your notes stay in your folder. Only what a question needs goes to the AI you choose, and keys stay in the system keychain.</p>
       {framed && button && (
         <button type="button" className="kasten-chat-empty-quiet" onClick={hideButton}>

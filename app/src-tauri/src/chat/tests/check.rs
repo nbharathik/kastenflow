@@ -52,17 +52,19 @@ fn a_refused_key_says_what_to_do() {
     let result = block_on(check(&model, "model-large"));
     server.join().unwrap();
     assert!(!result.ok);
-    assert!(result.message.contains("401"), "{}", result.message);
     assert!(
-        result.message.contains("invalid x-api-key"),
+        result.message.contains("Check it in Settings"),
         "{}",
         result.message
     );
+    assert!(!result.message.contains("401"), "{}", result.message);
+    let wire = serde_json::to_value(&result).unwrap();
+    let detail = wire["detail"].as_str().unwrap();
     assert!(
-        result.message.contains("Check the API key in Settings"),
-        "{}",
-        result.message
+        detail.contains("401") && detail.contains("invalid x-api-key"),
+        "{detail}"
     );
+    assert!(!detail.contains("sk-wrong"), "{detail}");
 }
 
 #[test]
@@ -81,7 +83,9 @@ fn a_server_that_is_not_there_is_named() {
     let result = block_on(check(&model, "llama"));
     assert!(!result.ok);
     assert!(
-        result.message.starts_with("Could not reach Test provider"),
+        result
+            .message
+            .starts_with("Test provider is not running on this computer"),
         "{}",
         result.message
     );

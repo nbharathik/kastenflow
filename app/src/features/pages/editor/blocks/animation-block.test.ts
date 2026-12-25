@@ -160,7 +160,7 @@ describe("an animation in an embedded page", () => {
     const page: EmbeddedPage = { title: "P", markdown: `${SWING}\n![](p.png)\n`, url: (src) => `there:${src}`, fileOf: () => "assets/pendulum.animation.svg" };
     const alive: { unmount(): void }[] = [];
     const host = document.createElement("div");
-    host.append(embedContent(editor.ctx, page, "", alive as never));
+    host.append(embedContent(editor.ctx, page, "", undefined, alive as never));
     expect(mount).toHaveBeenCalledTimes(1);
     expect(how().onRemove).toBeUndefined();
     expect(host.querySelector(".kasten-animation-caption")!.textContent).toBe("Swing it");

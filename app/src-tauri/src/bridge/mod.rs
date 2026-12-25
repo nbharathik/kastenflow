@@ -26,7 +26,7 @@ pub(crate) mod window;
 use std::sync::{Arc, Mutex};
 
 use kasten_core::Kasten;
-use kasten_core::bridge::{Handler, Server, serve};
+use kasten_core::bridge::{Bell, Handler, Server, serve_with};
 use tauri::{AppHandle, Manager};
 
 pub use side::{AppSide, Side};
@@ -62,11 +62,13 @@ impl Running {
     }
 }
 
-/// Starts answering the mailbox of `kasten`'s vault with `side`.
-pub fn start(kasten: &Arc<Kasten>, side: Arc<dyn Side>) -> Result<Running, String> {
+/// Starts answering the mailbox of `kasten`'s vault with `side`; `bell` is
+/// rung by the vault's watcher when a request comes in.
+pub fn start(kasten: &Arc<Kasten>, side: Arc<dyn Side>, bell: Bell) -> Result<Running, String> {
     let mailbox = kasten_mcp::bridge::mailbox(kasten.root()).map_err(|err| err.to_string())?;
     let handler: Handler = Arc::new(move |request, call| handle::handle(&*side, request, call));
-    let server = serve(mailbox, kasten_core::VERSION, handler).map_err(|err| err.to_string())?;
+    let server =
+        serve_with(mailbox, kasten_core::VERSION, handler, bell).map_err(|err| err.to_string())?;
     Ok(Running {
         server: Mutex::new(Some(server)),
         ticker: Mutex::new(None),
@@ -74,7 +76,7 @@ pub fn start(kasten: &Arc<Kasten>, side: Arc<dyn Side>) -> Result<Running, Strin
 }
 
 /// Starts the loop for the vault the app has open and keeps it in the app's state.
-pub fn start_for_app(app: &AppHandle, kasten: &Arc<Kasten>) {
+pub fn start_for_app(app: &AppHandle, kasten: &Arc<Kasten>, bell: Bell) {
     let share = match kasten_mcp::bridge::mailbox(kasten.root()) {
         Ok(mailbox) => Arc::new(selection::Share::new(mailbox)),
         Err(why) => {
@@ -87,6 +89,7 @@ pub fn start_for_app(app: &AppHandle, kasten: &Arc<Kasten>) {
     match start(
         kasten,
         Arc::new(AppSide::new(app.clone(), Arc::clone(&share))),
+        bell,
     ) {
         Ok(running) => {
             *running.ticker.lock().unwrap_or_else(|e| e.into_inner()) =

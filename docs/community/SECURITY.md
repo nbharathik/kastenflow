@@ -78,6 +78,11 @@ address checks. Networks requiring a proxy may therefore be unable to clip
 public pages. Explicitly requested intranet pages and model connections may
 use system proxies.
 
+Pages do not load pictures from the web. The person asks for each one ("Show
+once", "Keep in my notes") or for all on a page, and the app fetches it without
+cookies or a referrer, checks its type by its bytes, and refuses addresses on this
+computer or the local network, also through redirects.
+
 ## Slides and external content
 
 PowerPoint import limits archive entries, unpacked bytes and XML complexity.

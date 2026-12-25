@@ -8,7 +8,6 @@ use serde::Serialize;
 use super::Kasten;
 use crate::error::Result;
 use crate::links::{path_key, title_key};
-use crate::note::NoteMeta;
 
 /// How connected a note is, for the Card Library.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -35,19 +34,15 @@ impl Kasten {
                 *boards.entry(path.clone()).or_default() += 1;
             }
         }
-        let notes: Vec<NoteMeta> = self
-            .list()?
-            .into_iter()
-            .filter(|n| n.kind != "template")
-            .collect();
+        let notes = self.with_index(|index| index.titles())?;
         let mut titles: HashMap<String, u32> = HashMap::new();
-        for note in &notes {
-            *titles.entry(title_key(&note.title)).or_default() += 1;
+        for (_, title) in &notes {
+            *titles.entry(title_key(title)).or_default() += 1;
         }
         let mut out = Vec::with_capacity(notes.len());
-        for n in notes {
-            let title = title_key(&n.title);
-            let key = path_key(&n.path);
+        for (path, title) in notes {
+            let title = title_key(&title);
+            let key = path_key(&path);
             let by_path = links
                 .get(&key)
                 .or(links.get(&format!("{key}.md")))
@@ -55,15 +50,15 @@ impl Kasten {
                 .unwrap_or(0);
             // A shared title, or links by path: count the links that go to this note.
             let backlinks = if by_path > 0 || titles.get(&title).is_some_and(|&c| c > 1) {
-                self.index().backlinks(&n.path)?.len() as u32
+                self.index().backlinks(&path)?.len() as u32
             } else {
                 links.get(&title).copied().unwrap_or(0)
             };
             out.push(NoteStats {
                 backlinks,
-                links: outgoing.get(&n.path).copied().unwrap_or(0),
-                boards: boards.get(&n.path).copied().unwrap_or(0),
-                path: n.path,
+                links: outgoing.get(&path).copied().unwrap_or(0),
+                boards: boards.get(&path).copied().unwrap_or(0),
+                path,
             });
         }
         Ok(out)

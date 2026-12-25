@@ -11,6 +11,7 @@ import { tagCounts } from "../workspace/tree";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { vaultTags, viewsOf } from "./model";
 import { tagPlace } from "./place";
+import { askNewTag, useNewTag } from "./requests";
 import { useTags } from "./store";
 import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
@@ -20,6 +21,12 @@ export function TagsHome() {
   const schemas = useTags((s) => s.schemas);
   const [query, setQuery] = usePlaceState("query", "");
   const [making, setMaking] = useState(false);
+  const asked = useNewTag((s) => s.asked);
+  useEffect(() => {
+    if (!asked) return;
+    askNewTag(false);
+    setMaking(true);
+  }, [asked]);
   useEffect(() => {
     void useTags.getState().load();
   }, []);

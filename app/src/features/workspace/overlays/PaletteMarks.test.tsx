@@ -1,7 +1,7 @@
 // `+` in the palette keeps a thought and `>` lists commands alone. What was
 // typed is let go only once it is kept.
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Captured } from "../../../capture/save";
@@ -11,7 +11,7 @@ import { MemoryVault } from "../preview/memory-vault";
 import { derive } from "../store-layout";
 import { useWorkspace } from "../store";
 import { initialLayout } from "../tabs";
-import { Palette } from "./Palette";
+import { field as input, openPalette } from "./palette/test-kit";
 
 vi.mock("../keep-thought", () => ({
   keepThought: vi.fn(),
@@ -29,15 +29,14 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
-const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Search" });
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
 const enter = (keys = {}) => act(async () => void fireEvent.keyDown(input(), { key: "Enter", ...keys }));
 const options = () => screen.getAllByRole("option").map((o) => o.textContent);
 const isOpen = () => useShell.getState().paletteOpen;
 
 describe("+ in the palette", () => {
-  it("shows two rows with what was understood", () => {
-    render(<Palette />);
+  it("shows two rows with what was understood", async () => {
+    await openPalette();
     type("+ Call Ana tomorrow 14:00 #work >kiln");
     const [note, todo, ...more] = options();
     expect(more).toEqual([]);
@@ -49,7 +48,7 @@ describe("+ in the palette", () => {
   });
 
   it("keeps the words on Enter, closes, and remembers no search", async () => {
-    render(<Palette />);
+    await openPalette();
     type("+ Glaze looks blue");
     await enter();
     expect(keep).toHaveBeenCalledExactlyOnceWith("Glaze looks blue", { open: false });
@@ -58,7 +57,7 @@ describe("+ in the palette", () => {
   });
 
   it("adds a to-do from the second row, and opens it with Ctrl", async () => {
-    render(<Palette />);
+    await openPalette();
     type("+Buy clay");
     fireEvent.keyDown(input(), { key: "ArrowDown" });
     await enter({ ctrlKey: true });
@@ -66,7 +65,7 @@ describe("+ in the palette", () => {
   });
 
   it("does nothing on Enter while no words follow it", async () => {
-    render(<Palette />);
+    await openPalette();
     type("+ ");
     expect(options()).toHaveLength(2);
     await enter();
@@ -76,7 +75,7 @@ describe("+ in the palette", () => {
 
   it("keeps the words in the field when saving fails, to try again", async () => {
     keep.mockResolvedValueOnce(null);
-    render(<Palette />);
+    await openPalette();
     type("+ Glaze looks blue");
     await enter();
     expect(isOpen()).toBe(true);
@@ -89,7 +88,7 @@ describe("+ in the palette", () => {
   it("saves once when Enter is held, and not while a word is being composed", async () => {
     let done!: (kept: Captured) => void;
     keep.mockReturnValue(new Promise((resolve) => (done = resolve)));
-    render(<Palette />);
+    await openPalette();
     type("+ Glaze");
     await enter({ isComposing: true });
     expect(keep).not.toHaveBeenCalled();
@@ -110,12 +109,11 @@ describe("a thought kept for real", () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
-    const { rerender } = render(<Palette />);
+    await openPalette();
     const { place } = useWorkspace.getState();
     type("+ Glaze looks blue");
     await enter();
     await waitFor(() => expect(isOpen()).toBe(false));
-    rerender(<></>);
     const kept = (await useWorkspace.getState().client!.list()).filter((n) => n.path.startsWith("inbox/"));
     expect(kept).toHaveLength(1);
     expect(useWorkspace.getState().place).toEqual(place);
@@ -126,8 +124,8 @@ describe("a thought kept for real", () => {
 });
 
 describe("> in the palette", () => {
-  it("lists only commands, which the words after it filter", () => {
-    render(<Palette />);
+  it("lists only commands, which the words after it filter", async () => {
+    await openPalette();
     type(">");
     const all = options().length;
     expect(all).toBeGreaterThan(6);

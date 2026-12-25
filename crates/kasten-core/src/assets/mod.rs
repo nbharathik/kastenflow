@@ -12,6 +12,8 @@ pub(crate) mod refs;
 use serde::{Deserialize, Serialize};
 
 pub use slides_assets::Clip as PdfClip;
+/// What kind of picture some bytes are, told from the bytes alone.
+pub use slides_assets::probe::{Kind as PictureKind, sniff as picture_kind};
 
 /// A CSV file in `assets/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
