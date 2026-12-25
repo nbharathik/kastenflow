@@ -47,6 +47,18 @@ const shapes = () => within(screen.getByRole("radiogroup", { name: "Slide shape"
 /** The deck the form handed to the vault. */
 const made = (client: VaultClient) => JSON.parse((client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]![2] as string) as { size: { w: number; h: number }; theme: { name: string }; slides: { layout: string }[] };
 
+describe("the name", () => {
+  it("can be left for later: Enter makes the deck at once", async () => {
+    const client = fakeVault();
+    useWorkspace.setState({ client, notes: [] });
+    render(<NewDeck />);
+    await waitFor(() => expect(templates().length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByRole("button", { name: /^Create/ }));
+    await waitFor(() => expect(client.createDeck).toHaveBeenCalled());
+    expect((client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toBe("Untitled presentation");
+  });
+});
+
 describe("the template gallery", () => {
   it("has a card for every built-in theme, each drawn with a title slide and two example slides", async () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
@@ -242,5 +254,47 @@ describe("making a deck", () => {
     const again = DeckEngine.open(text);
     expect(again.save()).toBe(text);
     expect(again.deck.size).toMatchObject({ w: 720, h: 720 });
+  });
+});
+
+describe("a project that chose a look for its decks", () => {
+  const kit = () => {
+    const engine = DeckEngine.create("Ours", "Classic");
+    const { theme, size } = engine.deck;
+    engine.dispose();
+    return JSON.stringify({ format: "kasten-brand", formatVersion: 1, name: "Talks", colors: {}, look: { theme, size } });
+  };
+  const vaultWithLook = () => {
+    const text = kit();
+    return Object.assign(fakeVault(), { brandKit: vi.fn(async (project: string | null) => ({ path: "x", project, text, hash: "h", modified: 1 })) });
+  };
+
+  it("is what a new deck of the project starts with", async () => {
+    const client = vaultWithLook();
+    useWorkspace.setState({ client, notes: [] });
+    useDecks.setState({ draftProject: "Talks" });
+    render(<NewDeck />);
+    const box = (await screen.findByRole("checkbox", { name: "Start with the look of “Talks”" })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Quarterly review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(client.createDeck).toHaveBeenCalled());
+    expect(made(client).theme.name).toBe("Classic");
+    expect(made(client).theme).toHaveProperty("x-look");
+  });
+
+  it("gives way to a template that is picked", async () => {
+    const client = vaultWithLook();
+    useWorkspace.setState({ client, notes: [] });
+    useDecks.setState({ draftProject: "Talks" });
+    render(<NewDeck />);
+    const box = (await screen.findByRole("checkbox", { name: "Start with the look of “Talks”" })) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("radio", { name: "Dark template" }));
+    expect(box.checked).toBe(false);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Quarterly review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(client.createDeck).toHaveBeenCalled());
+    expect(made(client).theme.name).toBe("Dark");
+    expect(made(client).theme).not.toHaveProperty("x-look");
   });
 });

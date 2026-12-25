@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
+import { hasLook, startFromBrand } from "./brand-host";
 import { ImportButton } from "./ImportButton";
 import { useDecks } from "./store";
 import { MINE, TemplateGallery, slideShapes } from "./TemplateGallery";
@@ -15,6 +16,9 @@ export function NewDeck() {
   const [project, setProject] = useState(() => useDecks.getState().draftProject ?? "");
   const [template, setTemplate] = useState("Light");
   const [shape, setShape] = useState("16:9");
+  /** The project whose look the deck starts with; none once a template is picked instead. */
+  const [look, setLook] = useState<string | null>(null);
+  const [offered, setOffered] = useState<string | null>(null);
   const [examples, setExamples] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,19 +28,41 @@ export function NewDeck() {
   // A template of the person's own has a shape of its own, which is the deck's: the shapes on offer are for the built-in ones.
   const own = template.startsWith(MINE);
   useEffect(() => void useDecks.getState().load(), []);
+  // A project that chose a look for its decks: a new one starts with it, unless a template is picked.
+  useEffect(() => {
+    let live = true;
+    setLook(null);
+    setOffered(null);
+    const client = useWorkspace.getState().client;
+    if (!client || !project) return;
+    void hasLook(client, project).then((has) => {
+      if (!live || !has) return;
+      setLook(project);
+      setOffered(project);
+    });
+    return () => {
+      live = false;
+    };
+  }, [project]);
+  const pick = (name: string) => {
+    setLook(null);
+    setTemplate(name);
+  };
 
   const create = async () => {
     const client = useWorkspace.getState().client;
-    const name = title.trim();
-    if (!client || !name || busy) return;
+    // Enter at once is an answer too: the deck is named later, as in any other program.
+    const name = title.trim() || "Untitled presentation";
+    if (!client || busy) return;
     setBusy(true);
     try {
       await loadSlides();
       let text: string;
-      if (own) {
+      if (own && !look) {
         text = await deckFromTemplate(client, template.slice(MINE.length), name, examples);
       } else {
-        const engine = DeckEngine.create(name, template, undefined, { size: { w: size.w, h: size.h }, examples });
+        const engine = DeckEngine.create(name, look ? "Light" : template, undefined, { size: { w: size.w, h: size.h }, examples });
+        if (look) await startFromBrand(client, look, engine);
         text = engine.save();
         engine.dispose();
       }
@@ -82,12 +108,18 @@ export function NewDeck() {
 
       <section aria-label="Template" className="flex flex-col gap-2">
         <h2 className="text-12 font-medium text-muted">Template</h2>
-        <TemplateGallery value={template} onPick={setTemplate} size={size} />
+        {offered ? (
+          <label className="flex items-center gap-2 text-13">
+            <input type="checkbox" checked={look !== null} onChange={(e) => setLook(e.target.checked ? offered : null)} className="size-4 accent-[var(--color-accent)]" />
+            Start with the look of “{offered}”
+          </label>
+        ) : null}
+        <TemplateGallery value={look ? "" : template} onPick={pick} size={size} />
       </section>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {own ? (
-          <p className="text-13 text-muted">The slides take the shape of the template.</p>
+        {own || look ? (
+          <p className="text-13 text-muted">{look ? "The slides take the shape of the project's look." : "The slides take the shape of the template."}</p>
         ) : (
           <div role="radiogroup" aria-label="Slide shape" className="flex items-center gap-1">
             <span className="mr-1 text-12 font-medium text-muted">Shape</span>
@@ -116,7 +148,7 @@ export function NewDeck() {
         <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
           Cancel
         </button>
-        <button type="submit" disabled={!title.trim() || busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
           Create
         </button>
       </div>
