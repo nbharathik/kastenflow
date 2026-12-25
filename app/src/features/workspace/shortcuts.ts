@@ -12,6 +12,7 @@ import { toggleFoldOfOpenPage } from "./page/properties-fold";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
 import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
+import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { redoLast, undoLast } from "./undo";
 
@@ -106,10 +107,18 @@ function idFor(binding: string | null): string | undefined {
 
 const isStep = (id: string | undefined) => id === "back" || id === "forward";
 
+/** "?" on its own, outside a text and a dialog, opens the list of all keys, as long as single letters may do things. */
+function asksForKeys(event: KeyboardEvent): boolean {
+  if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey || !usePrefs.getState().singleKeys) return false;
+  const el = event.target instanceof HTMLElement ? event.target : null;
+  return !(el && (el.isContentEditable || el.matches(TEXT))) && !document.querySelector('[aria-modal="true"]');
+}
+
 /** The action for a key press, or null. Exported for tests. */
 export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
   if (event.key === "Escape" && shell.focusMode && !document.querySelector('[aria-modal="true"]')) return shell.toggleFocus;
+  if (asksForKeys(event)) return KEY_ACTIONS.shortcuts!;
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);

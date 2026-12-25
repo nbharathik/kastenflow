@@ -32,6 +32,7 @@ describe("Keyboard shortcuts in Settings", () => {
     expect(actionFor(press("ArrowLeft", { altKey: true }))).toBe(runFor("back"));
     expect(actionFor(press("ArrowRight", { ctrlKey: true, altKey: true }))).toBe(runFor("split"));
     expect(actionFor(press("|", { ctrlKey: true, shiftKey: true }))).toBe(runFor("focus"));
+    expect(actionFor(press(",", { ctrlKey: true }))).toBe(runFor("settings"));
     expect(actionFor(press("x", { ctrlKey: true }))).toBeNull();
     expect(actionFor(press("j"))).toBeNull();
   });
@@ -52,16 +53,43 @@ describe("Keyboard shortcuts in Settings", () => {
     expect(JSON.parse(localStorage.getItem("kasten.keys")!)).toEqual({ journal: ["Mod+Shift+U"] });
   });
 
-  it("moves a key another command had, and says which", () => {
+  it("warns of a key another command has, and takes it only when told to", () => {
     render(<ShortcutSettings />);
     const change = changeKey("Go to Calendar");
     expect(change.textContent).toBe("Add key");
     fireEvent.click(change);
     fireEvent.keyDown(change, { key: "j", ctrlKey: true });
+    // Nothing has moved yet.
+    expect(change.textContent).toBe("Add key");
+    expect(screen.getByRole("status").textContent).toBe("Ctrl+J is the key for “Journal”.");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Use it here instead" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(changeKey("Journal").textContent).toBe("Ctrl+J");
+
+    fireEvent.click(change);
+    fireEvent.keyDown(change, { key: "j", ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Use it here instead" }));
     expect(change.textContent).toBe("Ctrl+J");
-    expect(screen.getByRole("status").textContent).toBe("Taken from Journal");
+    expect(screen.getByRole("status").textContent).toBe("Taken from Journal.");
     expect(changeKey("Journal").textContent).toBe("Add key");
     expect(actionFor(press("j", { ctrlKey: true }))).toBe(runFor("calendar"));
+  });
+
+  it("says what a key does in a text, where the text sees it first", () => {
+    render(<ShortcutSettings />);
+    const change = changeKey("Go to Calendar");
+    fireEvent.click(change);
+    fireEvent.keyDown(change, { key: "e", ctrlKey: true });
+    expect(change.textContent).toBe("Ctrl+E");
+    expect(screen.getByRole("status").textContent).toBe("In a text this key does something else: inline code.");
+  });
+
+  it("shows only what was changed, when asked", () => {
+    useKeys.getState().set("journal", "Mod+Alt+J");
+    render(<ShortcutSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "Changed (1)" }));
+    expect(screen.getAllByRole("button", { name: /^Change the key for/ })).toHaveLength(1);
   });
 
   it("refuses a key typing would press, and removes and resets keys", () => {
@@ -76,9 +104,9 @@ describe("Keyboard shortcuts in Settings", () => {
     expect(change.textContent).toBe("Ctrl+J");
     fireEvent.click(screen.getByRole("button", { name: "Remove the key for Journal" }));
     expect(change.textContent).toBe("Add key");
-    fireEvent.click(screen.getByRole("button", { name: "Reset all (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Change a command's keys" }));
     expect(change.textContent).toBe("Ctrl+J");
-    expect(screen.queryByRole("button", { name: /Reset all/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset Change a command's keys" })).toBeNull();
   });
 
   it("cancels with Escape, and finds commands by name or key", () => {

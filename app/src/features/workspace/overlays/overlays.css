@@ -141,9 +141,10 @@
 
 .kasten-shortcuts-bar {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 16px 20px 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 16px 10px 20px;
   border-bottom: 1px solid var(--notion-line-soft);
 
   & h2 {
@@ -153,13 +154,12 @@
   }
 
   & .kasten-shortcuts-edit {
-    margin-left: auto;
     color: var(--notion-accent);
     font-size: var(--text-13);
   }
 
-  & button {
-    padding: 2px 6px;
+  & > button {
+    padding: 4px 6px;
     border: none;
     border-radius: var(--radius);
     background: none;
@@ -172,15 +172,39 @@
   }
 }
 
-.kasten-shortcuts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px 28px;
-  padding: 12px 20px 20px;
+.kasten-shortcuts-find {
+  flex: 1;
+  max-width: 280px;
+  margin-left: auto;
+}
+
+.kasten-shortcuts-list {
+  padding: 4px 20px 20px;
   overflow-y: auto;
 
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+
+  & section + section {
+    margin-top: 12px;
+    border-top: 1px solid var(--notion-line-soft);
+  }
+
   & h3 {
-    margin: 10px 0 6px;
+    margin: 16px 0 0;
+    color: var(--notion-text);
+    font-size: var(--text-14);
+    font-weight: 600;
+  }
+
+  & h3.is-here {
+    color: var(--notion-accent);
+  }
+
+  & h4 {
+    margin: 10px 0 4px;
     color: var(--notion-text-2);
     font-size: var(--text-12);
     font-weight: 500;
@@ -198,6 +222,7 @@
   }
 
   & td:last-child {
+    padding-left: 12px;
     text-align: right;
   }
 
@@ -207,8 +232,25 @@
     background: var(--notion-hover);
     font-family: inherit;
     font-size: var(--text-12);
-    white-space: nowrap;
   }
+}
+
+.kasten-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 4px 32px;
+}
+
+.kasten-shortcuts-changed {
+  margin-left: 8px;
+  color: var(--notion-accent);
+  font-size: var(--text-12);
+}
+
+.kasten-shortcuts-none {
+  padding: 24px 0;
+  color: var(--notion-text-2);
+  font-size: var(--text-13);
 }
 
 .kasten-toasts {
