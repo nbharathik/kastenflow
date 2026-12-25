@@ -274,7 +274,8 @@ fn a_client_may_send_a_meta_beside_the_arguments() {
 #[test]
 fn the_tool_list_does_not_grow_past_its_budget() {
     let all = specs();
-    let decks = slides_core::agent::tools();
+    let mut decks = slides_core::agent::tools();
+    decks.retain(|tool| tool.name != "place_animation");
     let note_tools: Vec<_> = all
         .iter()
         .filter(|t| !decks.iter().any(|d| d.name == t.name))
