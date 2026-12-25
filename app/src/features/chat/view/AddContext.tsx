@@ -260,28 +260,34 @@ export function NotePick({ label = "Add a page or card", notes, within, onClose,
   );
 }
 
-/** A search whose top results go along, such as `diff metric` or `tag:paper`. */
+/** A search whose top results go along, such as `diff metric` or `tag:paper`. No form of its own: it stands in the message box's. */
 function SearchPick({ within, onClose, onPick }: { within: RefObject<HTMLElement | null>; onClose: () => void; onPick: (query: string) => void }) {
   const [query, setQuery] = useState("");
-  const box = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useDismiss(within, onClose);
   useOccludesElement(box);
+  const pick = () => {
+    if (query.trim()) onPick(query);
+  };
   return (
-    <form
-      ref={box}
-      role="dialog"
-      aria-label="Add search results"
-      className="kasten-chat-menu is-search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (query.trim()) onPick(query);
-      }}
-    >
-      <input autoFocus value={query} aria-label="Search for" placeholder="Search for…" onChange={(e) => setQuery(e.target.value)} />
+    <div ref={box} role="dialog" aria-label="Add search results" className="kasten-chat-menu is-search">
+      <input
+        autoFocus
+        value={query}
+        aria-label="Search for"
+        placeholder="Search for…"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          // Enter would send the message it stands in.
+          e.preventDefault();
+          pick();
+        }}
+      />
       <p className="kasten-chat-menu-hint">The top eight results go with each message.</p>
-      <button type="submit" className="kasten-chat-menu-add" disabled={!query.trim()}>
+      <button type="button" className="kasten-chat-menu-add" disabled={!query.trim()} onClick={pick}>
         Add results
       </button>
-    </form>
+    </div>
   );
 }

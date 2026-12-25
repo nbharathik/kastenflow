@@ -24,6 +24,8 @@ export function parsePages(spec: string): number[] {
   const out = new Set<number>();
   if (!spec.trim()) return [];
   const number = (text: string) => {
+    // A list half typed, such as "3," or "3-".
+    if (!text.trim()) throw new Error("Name a page, or a range such as 3-5");
     if (!/^\d{1,5}$/.test(text.trim())) throw new Error(`“${text.trim()}” is not a page number`);
     const page = Number(text);
     if (page < 1 || page > LAST_PAGE) throw new Error(`Page ${page} is out of range`);
