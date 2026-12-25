@@ -24,11 +24,19 @@ fn name_of(path: &str) -> &str {
 pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> Option<String> {
     let (old_name, new_name) = (name_of(old), name_of(new));
     retarget_with(body, |target| {
-        if target == old {
-            Some(new.to_owned())
+        // A link to the picture beside a diagram shows the diagram too, and the picture went along.
+        let (target, picture) = match target.strip_suffix(".svg") {
+            Some(source) => (source, ".svg"),
+            None => (target, ""),
+        };
+        let now = if target == old {
+            new
+        } else if bare_follows && target.eq_ignore_ascii_case(old_name) {
+            new_name
         } else {
-            (bare_follows && target.eq_ignore_ascii_case(old_name)).then(|| new_name.to_owned())
-        }
+            return None;
+        };
+        Some(format!("{now}{picture}"))
     })
 }
 
