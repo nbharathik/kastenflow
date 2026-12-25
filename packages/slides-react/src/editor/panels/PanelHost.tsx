@@ -1,9 +1,9 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { PANEL_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
+import { usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import { useFocusBack, useFocusToHead } from "../focus/give-back.ts";
-import { EASE, moveMs, play } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi, UiState } from "../ui-state.ts";
 import { SidePanel } from "./SidePanel.tsx";
@@ -19,8 +19,9 @@ const KEY_STEP_BIG = 64;
 
 /**
  * Where the side panel lives: beside the slide, as wide as the person made it (the edge is a handle: drag it, use the arrow keys, double
- * click for the usual width) and kept in this browser. It comes in from the right edge, and is gone at once when it is closed. The assistant
- * and the deck notes stand in the same place, one at a time; closing whichever is open gives the focus back to what had it before.
+ * click for the usual width) and kept in this browser. It comes in from the right edge and goes back to it; the slide beside it is laid out
+ * once, for the room it will have, and glides there. Where motion is off it just appears.
+ * The assistant and the deck notes stand in the same place, one at a time; closing whichever is open gives the focus back to what had it before.
  */
 export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
   const open = useUiValue(ui, (state) => state.panel !== null);
@@ -31,18 +32,13 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
   const width = useChromeValue(ui, (state) => state.panelWidth);
   const chrome = chromeOf(ui);
   const host = useRef<HTMLDivElement>(null);
+  const { going, drawn } = usePassage(host, open ? true : null, "16px 0");
   const [dragging, setDragging] = useState(false);
   const latest = useRef(width);
   latest.current = width;
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
-  // It comes in as it is opened, not when its tab is shown again.
-  const was = useRef(open);
-  useLayoutEffect(() => {
-    if (open && !was.current && host.current) play(host.current, [{ opacity: 0, transform: "translateX(8px)" }, {}], { duration: moveMs(host.current), easing: EASE });
-    was.current = open;
-  }, [open]);
 
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -78,9 +74,9 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
     chrome.setPanelWidth(next);
   };
 
-  if (!open) return null;
+  if (!drawn) return null;
   return (
-    <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}`} style={{ width }}>
+    <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`} inert={going} style={{ width }}>
       <div
         className={`ks-panel-edge${dragging ? " is-active" : ""}`}
         role="separator"

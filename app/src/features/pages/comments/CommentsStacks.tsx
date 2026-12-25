@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { anchorFor, sectionAtOffset, type Words } from "../../annotations/anchor";
 import type { CommentAnchor } from "../../../lib/vault/annotation-types";
 import { brief } from "../../annotations/brief";
+import { FlipList } from "../../../lib/FlipList";
 import { CommentStack } from "./CommentStack";
 import { stacksOf, type PlacedComment } from "./comment-groups";
 import type { CommentsEditor, CommentsModel } from "./use-comments";
@@ -38,10 +39,13 @@ export function CommentsStacks({ model, editor, words }: Props) {
   const onShow = (item: PlacedComment) => model.show(item);
   const aboutPage = words && !several && leftOut !== words.quote ? words : null;
 
-  const addOn = (label: string, anchor: () => CommentAnchor) => ({ label, onAdd: (body: string) => model.add(body, anchor()) });
+  const addOn = (label: string, anchor: () => CommentAnchor) => ({ label, unsent: `comment ${model.path} ${label}`, onAdd: (body: string) => model.add(body, anchor()) });
+
+  // One added or resolved: the rest of its stack, and the stacks under it, close up.
+  const order = (placed ?? []).flatMap(({ comment }) => (showResolved || !comment.resolved ? [comment.id] : [])).join("\n");
 
   return (
-    <>
+    <FlipList order={order} className="contents">
       <div className="kasten-comments-top">
         <span>{total === 0 ? "No comments yet" : `${total - resolved} open${resolved > 0 ? `, ${resolved} resolved` : ""}`}</span>
         {resolved > 0 && (
@@ -92,6 +96,6 @@ export function CommentsStacks({ model, editor, words }: Props) {
           attachTitle={words ? `Attach to “${brief(words.quote, 40)}”` : several ? "Attach to the section the cursor is in (select words to attach to them)" : "Attach to the whole page (select words to attach to them)"}
         />
       )}
-    </>
+    </FlipList>
   );
 }

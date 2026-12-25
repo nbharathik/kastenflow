@@ -141,7 +141,7 @@ function actionsFor(client: VaultClient, path: string): CommentActions {
     resolve: async (id, resolved) => {
       const done = await kept(() => client.resolveComment(path, id, resolved));
       if (done && resolved) {
-        useWorkspace.getState().toast("Comment settled", {
+        useWorkspace.getState().toast("Comment resolved", {
           label: "Undo",
           run: () => turn(id, false),
           fits: () => isSettled(id),

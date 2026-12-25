@@ -55,11 +55,6 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             project,
             parent: Some(parent),
             ..
-        }
-        | AgentOp::SmartCreate {
-            project,
-            parent: Some(parent),
-            ..
         } => {
             let mut both = vec![project_of(parent)];
             both.extend(
@@ -69,14 +64,27 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             );
             both
         }
+        // The same of a new smart page, and of the page it is shown in.
+        AgentOp::SmartCreate {
+            project,
+            parent,
+            into,
+            ..
+        } => {
+            let named = project
+                .as_deref()
+                .map(|name| Some(crate::slug::slugify(name.trim())));
+            let mut all: Vec<Option<String>> = named.into_iter().collect();
+            all.extend([parent, into].into_iter().flatten().map(|page| project_of(page)));
+            if all.is_empty() {
+                all.push(None);
+            }
+            all
+        }
         // A new note, board, deck or diagram is filed under the project's
         // folder name, however the agent spells it ("Photo Organiser" is
         // `photo-organiser`), and that is the project whose mode holds.
         AgentOp::CreateNote {
-            project: Some(project),
-            ..
-        }
-        | AgentOp::SmartCreate {
             project: Some(project),
             ..
         }

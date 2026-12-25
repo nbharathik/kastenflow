@@ -49,6 +49,6 @@ describe("the page as text", () => {
   });
 
   it("keeps styles from ending their element", () => {
-    expect(pageOf({ title: "t", css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
+    expect(pageOf({ title: "t", language: null, css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
   });
 });

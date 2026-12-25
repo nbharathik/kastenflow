@@ -1,5 +1,5 @@
 // The card beside commented words: who said what, the answers, a field to
-// answer in, and Settle. The person's own words can be corrected in place. It
+// answer in, and Resolve. The person's own words can be corrected in place. It
 // stands beside the text where the margin has the room, else under the words.
 
 import "./comment-card.css";
@@ -131,7 +131,7 @@ function ThreadView({ thread, pageKey, actions, focus, onSettled }: { thread: Th
       <WordsField draft={draftKey(pageKey, `answer:${comment.id}`)} label="Answer" placeholder="Answer…" send="Answer" focus={focus} onSend={async (words) => (await actions.reply(comment.id, words)) !== null} />
       <div className="kasten-thread-foot">
         <Button size="sm" tone="quiet" icon="check" disabled={busy} title="Take it off the page; the Comments tab keeps it" onClick={() => void settle()}>
-          Settle
+          Resolve
         </Button>
       </div>
     </section>

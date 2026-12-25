@@ -21,6 +21,8 @@ export type CommentsEditor = Pick<PageEditorHandle, "annotationText" | "selected
 export const MOST_QUOTE = 400;
 
 export interface CommentsModel {
+  /** The page they are on. */
+  path: string;
   /** Null until the comments are read. An answer is with the comment it is to, not one of its own. */
   placed: PlacedComment[] | null;
   /** The page's text the comments were placed in; null until the editor is there. */
@@ -76,5 +78,5 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [editor],
   );
 
-  return { placed, text, error, add, reply, edit, resolve, attach, show };
+  return { path, placed, text, error, add, reply, edit, resolve, attach, show };
 }

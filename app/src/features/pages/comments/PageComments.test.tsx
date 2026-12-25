@@ -55,10 +55,10 @@ describe("the comments in the page", () => {
     fireEvent.click(box.getByRole("button", { name: "Save" }));
     await box.findByText("Which one?", { selector: ".kasten-said-text" });
 
-    fireEvent.click(box.getByRole("button", { name: "Settle" }));
+    fireEvent.click(box.getByRole("button", { name: "Resolve" }));
     await waitFor(() => expect(lines()).toEqual([]));
     expect(screen.queryByRole("dialog")).toBeNull();
-    const notice = useWorkspace.getState().toasts.find((t) => t.text === "Comment settled")!;
+    const notice = useWorkspace.getState().toasts.find((t) => t.text === "Comment resolved")!;
     await act(async () => void (await notice.action!.run()));
     await waitFor(() => expect(lines()).toEqual(["guesthouse"]));
     expect((await vault.read(PAGE)).text).toBe(SEED[PAGE]);
@@ -119,7 +119,7 @@ describe("the comments in the page", () => {
     await waitFor(() => expect(lines()).toHaveLength(2), { timeout: 30_000 });
     // Settled in one, it is settled in the other.
     await run("next-comment");
-    fireEvent.click(within(await card()).getByRole("button", { name: "Settle" }));
+    fireEvent.click(within(await card()).getByRole("button", { name: "Resolve" }));
     await waitFor(() => expect(lines()).toEqual([]));
   }, 60_000);
 });

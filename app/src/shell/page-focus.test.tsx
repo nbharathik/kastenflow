@@ -7,7 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useFocusOnOpen } from "./page-focus";
 
 let frames: FrameRequestCallback[] = [];
-const frame = () => act(async () => frames.splice(0).forEach((run) => run(0)));
+/** A frame, with the moment after it was drawn. */
+const frame = () =>
+  act(async () => {
+    frames.splice(0).forEach((run) => run(0));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
 
 /** A pane: the place it is at, and the page that is drawn in it by now. */
 function Pane({ place, shown }: { place: string; shown: string | null }) {
