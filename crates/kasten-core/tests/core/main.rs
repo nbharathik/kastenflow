@@ -240,6 +240,7 @@ mod smart_fixture;
 mod smart_folders;
 mod smart_history;
 mod smart_history_more;
+mod smart_into;
 mod smart_ops;
 mod smart_safety;
 mod smart_safety_links;

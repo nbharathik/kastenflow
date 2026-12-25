@@ -46,6 +46,13 @@ pub struct SmartCreateArgs {
     pub queries: Option<Map<String, Value>>,
     /// Named views of the page, shown alone by `![[Page#name]]`: `{"map": {"title": "Map", "entry": "map.html"}}`.
     pub views: Option<Map<String, Value>>,
+    /// What the user can change without the code, at most 12, in order: `[{"key": "goal", "label": "Books this year",
+    /// "type": "number", "default": 20, "min": 1}]`. Types: text, number, color, tag, choice (with `options`), toggle, date.
+    pub settings: Option<Vec<Value>>,
+    /// A page to show it in at once, by id, title or vault path: a block with the new page is put there in the same change.
+    pub into: Option<String>,
+    /// Where in that page: a heading (the block goes under it) or the text of a block (it goes after it). The end when left out.
+    pub after: Option<String>,
     /// Why, for the person reviewing it.
     pub reason: Option<String>,
 }
@@ -140,4 +147,20 @@ pub struct SmartRenderArgs {
     pub page: String,
     /// A named view of the page (from its manifest); the whole page when left out.
     pub view: Option<String>,
+    /// How wide to draw it, in pixels (320 to 1600; 900 when left out, 380 shows a narrow window).
+    pub width: Option<u32>,
+    /// How tall, in pixels (200 to 1600); as tall as the page when left out.
+    pub height: Option<u32>,
+    /// `light` (when left out) or `dark`.
+    pub theme: Option<RenderTheme>,
+}
+
+/// The look `smart_render` draws a page in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "lowercase")]
+pub enum RenderTheme {
+    #[default]
+    Light,
+    Dark,
 }
