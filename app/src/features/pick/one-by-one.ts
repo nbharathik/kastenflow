@@ -71,6 +71,12 @@ async function place(path: string, put: () => Promise<string | null | undefined>
   };
 }
 
+/** Puts pages on a whiteboard; back takes off the cards it added. */
+async function putOnBoard(client: VaultClient, board: string, notes: string[]): Promise<Made> {
+  const added = await client.addToBoard(board, notes, "grid");
+  return { path: board, added, back: added.created.length ? () => client.boardApply(board, [{ kind: "remove", ids: added.created }]) : undefined };
+}
+
 /** Makes one change of a batch by itself. */
 export async function makeOne(client: VaultClient, change: BatchChange): Promise<Made> {
   const path = change.path as string;
@@ -84,7 +90,7 @@ export async function makeOne(client: VaultClient, change: BatchChange): Promise
     case "set_parent":
       return place(path, async () => (await nestNote(path, change.parent as string | null, false))?.meta.path);
     case "add_to_board":
-      return { path: change.board as string, added: await client.addToBoard(change.board as string, change.notes as string[], "grid") };
+      return putOnBoard(client, change.board as string, change.notes as string[]);
     default:
       throw new Error("This needs the vault's history. Turn it on in Settings first");
   }

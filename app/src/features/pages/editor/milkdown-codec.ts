@@ -25,7 +25,8 @@ export function topLevel(doc: Node): Node[] {
   return nodes;
 }
 
-const blank = (n: Node) => n.type.name === "paragraph" && (n.childCount === 0 || holdsOnlyName(n));
+/** An empty line: the page shows it and the file does not have it. */
+export const isBlankNode = (n: Node): boolean => n.type.name === "paragraph" && (n.childCount === 0 || holdsOnlyName(n));
 /** Blocks that an empty line ends. Quotes with a list in them, code and HTML can go on after it, and a list with another list. */
 const ENDED = new Set(["paragraph", "heading", "table", "block_name_line"]);
 /** In the measure of the document, about a character each. */
@@ -110,7 +111,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
         const root = { type: "root", children: context.length === 0 ? blocks : blocks.map((block) => structuredClone(block)) };
         return topLevel(built(schema, remark.runSync(root as never, markdown) as unknown as MdNode)).map(withoutTaskSpace);
       };
-      const count = (nodes: Node[]) => nodes.filter((n) => !blank(n)).length;
+      const count = (nodes: Node[]) => nodes.filter((n) => !isBlankNode(n)).length;
       let contextCount: number | null = null;
       return ranges.map((range) => {
         const blocks = children.slice(range.from, range.to);
@@ -119,7 +120,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
           // A reference reads its definition, which may stand anywhere on the page.
           if (range.context || context.length === 0 || !markdown.slice(range.start, range.end).includes("[")) return { ...range, nodes: shown(blocks) };
           contextCount ??= count(shown(context));
-          const all = shown([...blocks, ...context]).filter((n) => !blank(n));
+          const all = shown([...blocks, ...context]).filter((n) => !isBlankNode(n));
           return { ...range, nodes: all.slice(0, all.length - contextCount) };
         } catch {
           return { ...range, nodes: [] };
@@ -130,10 +131,10 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     // shown is what a save and a reopen give back.
     parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
     // A block that moved into a column, or out of one, is written as it was read.
-    serialize: (nodes) => withKnownTexts(nodes, write, (markdown) => topLevel(parser(markdown)), blank) ?? write(nodes),
+    serialize: (nodes) => withKnownTexts(nodes, write, (markdown) => topLevel(parser(markdown)), isBlankNode) ?? write(nodes),
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
-    isBlank: blank,
+    isBlank: isBlankNode,
     ends: (n, next) => ENDED.has(n.type.name) || (isList(n) && next !== undefined && ENDED.has(next.type.name)),
     long: (n) => n.nodeSize > LONG_NODE && ENDED.has(n.type.name),
     sure: (n) => n.type.name === "table" || (isList(n) && hasLinesOnly(n)),
@@ -141,7 +142,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     // What stands in an item is written close together: should two blocks of it run together, all get an empty line between them.
     holding(nodes, written, parse) {
       if (!nodes.some(hasItems)) return null;
-      const holds = (text: string) => sameBlocks(parse(text).filter((n) => !blank(n)), nodes);
+      const holds = (text: string) => sameBlocks(parse(text).filter((n) => !isBlankNode(n)), nodes);
       if (holds(written)) return written;
       const spaced = write(nodes.map(spacedOut)).trim();
       return holds(spaced) ? spaced : null;

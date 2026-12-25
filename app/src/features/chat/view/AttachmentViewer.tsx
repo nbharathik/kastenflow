@@ -11,6 +11,7 @@ import { Icon } from "../../../ui/Icon";
 import { Popup } from "../../pages/page/Popup";
 import type { AttachKind } from "../agent-types";
 import { useChat } from "../store";
+import { mimeOf } from "../thumbs";
 
 /** What the viewer needs of an attachment, pending or sent. */
 export interface Viewed {
@@ -62,7 +63,7 @@ export function AttachmentViewer({ item, anchor, onClose, children }: { item: Vi
           if (!live) return;
           if (item.kind === "text") return setContent({ text: new TextDecoder().decode(bytes) });
           try {
-            url = URL.createObjectURL(new Blob([bytes.slice()]));
+            url = URL.createObjectURL(new Blob([bytes.slice()], { type: mimeOf(item.name) }));
             setContent({ url });
           } catch {
             setContent({ failed: true });
@@ -74,7 +75,7 @@ export function AttachmentViewer({ item, anchor, onClose, children }: { item: Vi
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [content, item.id, item.kind]);
+  }, [content, item.id, item.kind, item.name]);
 
   const text = content?.text;
   return (

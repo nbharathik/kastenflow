@@ -15,6 +15,7 @@ import { openKind } from "../open-kind";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { unsavedNow } from "./open-page";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 /** How many notes are kept, and how many characters all of them may have together. */
 export const MOST_KEPT = 20;
@@ -65,7 +66,7 @@ function keep(path: string, note: NoteFile): void {
 
 /** Reads the note at `path` and keeps it for its opening. Drafts and what is no page are left alone. */
 export function readAhead(client: VaultClient, path: string): Promise<void> {
-  if (isDraft(path) || !path.endsWith(".md") || openKind(path) !== "page") return Promise.resolve();
+  if (isDraft(path) || !isPagePath(path) || openKind(path) !== "page") return Promise.resolve();
   if (takeAhead(client, path)) return Promise.resolve();
   const under = reading.get(path);
   if (under) return under.done;

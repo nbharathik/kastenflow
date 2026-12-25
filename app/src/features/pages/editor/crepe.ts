@@ -16,8 +16,10 @@ import { keepTableAlignPlugin } from "@milkdown/kit/preset/gfm";
 import type { Node } from "@milkdown/kit/prose/model";
 import { EditorView } from "@milkdown/kit/prose/view";
 
+import { aloudPlugin } from "../../aloud/mark";
 import { annotationPaint } from "../../annotations/paint";
 import { commentMarks } from "../comments/comment-marks";
+import { changeDrawing } from "../../changes/draw-plugin";
 import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
 import { trackedPlugin } from "./ai/tracked";
@@ -55,6 +57,7 @@ import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item"
 import { listItemView } from "./blocks/list-item-view";
 import { atDateInputRule, atDatesPlugin } from "./blocks/at-dates";
 import { wikiLinkView } from "./blocks/wikilink-view";
+import { freshWords } from "./fresh-words";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
@@ -126,6 +129,8 @@ export interface KastenCrepeOptions {
   smart?: boolean;
   /** Called when "/smart page" turns the sections layout on, so the page can keep it. */
   onSmartPage?: () => void;
+  /** A page only to read: nothing in it can be written, from its first frame on, and no menu offers to. */
+  readOnly?: boolean;
 }
 
 const noUploads = () => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
@@ -222,6 +227,7 @@ export function openIn(crepe: CrepeBuilder, options: KastenCrepeOptions = {}): E
 /** Creates and mounts the editor under `root`. With `shared`, its pages are of the schema all such editors share, so what one has read
  * another can show. */
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}, shared = false): Promise<CrepeBuilder> {
+  const { readOnly = false } = options;
   const page = () => {
     try {
       return viewOf(crepe);
@@ -235,7 +241,6 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     // The native caret, as in Notion. The virtual one measures the page on
     // every keystroke, which shows on long notes.
     .addFeature(cursor, { virtual: false })
-    .addFeature(linkTooltip)
     // Crepe's default keeps uploads as blob: URLs, which would be saved
     // into the note. Kasten keeps them in assets/ and links them relatively.
     .addFeature(crepeImageBlock, {
@@ -245,6 +250,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       blockUploadPlaceholderText: "or paste an image link…",
       inlineUploadPlaceholderText: "or paste an image link…",
     });
+  // Both this and the bar over picked words only offer to change the words they stand at.
+  if (!readOnly) crepe.addFeature(linkTooltip);
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
@@ -266,7 +273,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
-    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
+    .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(!readOnly && page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
     .config((ctx) => setPage(ctx, options))
     .use(linkProviderCtx)
     .use(fileProviderCtx)
@@ -274,12 +281,14 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(foldKeyCtx)
     .use(smartCtx)
     .use(smartPageCtx)
-    .use([agentActionsCtx, agentMarks])
+    .use([agentActionsCtx, agentMarks, freshWords].flat())
     .use(annotationPaint)
+    .use(changeDrawing)
     .use(pageChanges)
     .use(commentMarks)
     .use(findPlugin)
     .use(citePlugin)
+    .use(aloudPlugin)
     .use([aiPlugin, trackedPlugin])
     .use([imageBlock, webPictures, animationBlock].flat())
     .use(pictureFields)
@@ -311,9 +320,10 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWidget, widgetSchema, widgetView, widgetKeys, askBlockPlace].flat())
     // The slash menu and the bar over picked words see keys before the Notion keymap, so Esc closes them first; so do the picked links.
     .use(pickLinks)
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, readOnly ? [] : selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+  if (readOnly) crepe.setReadonly(true);
   await crepe.create();
   const view = viewOf(crepe);
   madeAs.set(crepe, { root, props: view.props });

@@ -4,10 +4,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../../ui/Button";
-import { draftOf, keepDraft } from "./comment-drafts";
+import { draftOf, keepDraft } from "./card-drafts";
 
 interface Props {
-  /** The name words begun here are kept under (comment-drafts.ts). */
+  /** The name words begun here are kept under (card-drafts.ts). */
   draft: string;
   label: string;
   placeholder?: string;

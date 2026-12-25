@@ -17,7 +17,17 @@ const find = async (page, words) => {
 };
 const boardReady = async (page) => {
   await page.locator(".react-flow").waitFor();
+  // Without the ring that shows where the keyboard is.
+  await page.evaluate(() => document.activeElement?.blur());
   await page.waitForTimeout(1000);
+};
+
+/** The chat over the page with a question written: the example has only answers of its own, so none is shown, and no name of its model. */
+const askTheChat = async (page) => {
+  await page.keyboard.press("Control+Shift+a");
+  await page.getByRole("textbox", { name: "Message" }).fill("What is still open before we go?");
+  await page.getByRole("button", { name: /^Model:/ }).evaluate((button) => (button.style.visibility = "hidden"));
+  await page.waitForTimeout(500);
 };
 
 export const SHOTS = [
@@ -46,4 +56,5 @@ export const SHOTS = [
   docs("home", { view: "home" }),
   docs("project", { view: "page", path: "projects/photo-organiser/_project.md" }),
   docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
+  docs("chat-over-page", { view: "page", path: "library/seaside-trip.md" }, { then: askTheChat }),
 ];

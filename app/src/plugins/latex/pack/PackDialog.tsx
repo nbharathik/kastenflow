@@ -8,6 +8,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
 import { Modal } from "../../../ui/Modal";
+import { Words } from "../../../ui/Words";
 import { type LatexBackend, sentence } from "../backend";
 import type { LatexDoc, PackFinding, PackReport } from "../types";
 import { count, inside, said, size } from "./words";
@@ -128,7 +129,7 @@ export function PackDialog({ doc, backend, saved, onGo, onDone, onClose }: Props
       <footer className="ui-dialog-foot">
         <Button onClick={onClose}>Cancel</Button>
         <Button autoFocus tone="primary" disabled={!report || busy} onClick={() => void pack()}>
-          {busy ? "Packing…" : "Save the zip"}
+          <Words room="Save the zip">{busy ? "Packing…" : "Save the zip"}</Words>
         </Button>
       </footer>
     </Modal>

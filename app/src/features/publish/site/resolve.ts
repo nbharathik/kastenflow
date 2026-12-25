@@ -5,6 +5,7 @@
 import { vaultPath, type FileKind, type Picture, type Resolver, type Target } from "@kastenflow/web-viewer/render";
 
 import type { PublishedNow, PublishSource } from "../types";
+import { isPagePath, withoutPageEnding } from "../../../lib/vault/note-name";
 
 export interface Place {
   path: string;
@@ -30,12 +31,12 @@ export function lastPart(text: string): string {
   const plain = decoded(text.replace(/^[a-z][a-z0-9+.-]*:/i, "").replace(/[?#].*$/, "")).replace(/\\/g, "/").replace(/\/+$/, "");
   const parts = plain.split("/");
   const last = parts.pop() ?? "";
-  const named = /^_project(?:\.md)?$/i.test(last) ? (parts.pop() ?? last) : last;
-  return named.replace(/\.(?:md|deck|canvas|drawio|ya?ml)$/i, "").trim();
+  const named = /^_project$/i.test(withoutPageEnding(last)) ? (parts.pop() ?? last) : last;
+  return withoutPageEnding(named).replace(/\.(?:deck|canvas|drawio|ya?ml)$/i, "").trim();
 }
 
 /** Whether `[[text]]` was written by path. "Input / output" is a title, `projects/trip/plan` is not. */
-const isPath = (text: string): boolean => /\S\/\S/.test(text) || /\.md$/i.test(text);
+const isPath = (text: string): boolean => /\S\/\S/.test(text) || isPagePath(text);
 
 const KINDS: [RegExp, FileKind][] = [
   [/\.deck$/i, "deck"],
@@ -48,7 +49,7 @@ const KINDS: [RegExp, FileKind][] = [
 ];
 const kindOf = (path: string): FileKind | null => KINDS.find(([ending]) => ending.test(path))?.[1] ?? null;
 
-const pathKey = (path: string) => path.trim().toLowerCase().replace(/\.md$/, "");
+const pathKey = (path: string) => withoutPageEnding(path.trim().toLowerCase());
 const titleKey = (title: string) => title.trim().toLowerCase();
 
 export class Places {

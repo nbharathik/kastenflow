@@ -8,7 +8,7 @@ import { focusMovedOn, openedFrom, placeOf, returnTo, type Place } from "../../.
 import { useOccludesElement } from "../../browser/occlusion";
 
 /** A popup fades out in this long (the fast step). */
-const EXIT_MS = 90;
+const EXIT_MS = 140;
 
 /** Room kept to the window's edge. */
 const EDGE = 8;

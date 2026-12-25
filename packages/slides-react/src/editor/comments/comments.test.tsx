@@ -150,7 +150,7 @@ describe("the markers on the slide", () => {
     render(<CommentMarkers session={session} ui={ui} zoom={1} />);
     const markers = [...document.querySelectorAll<HTMLElement>("[data-comment-marker]")];
     expect(markers.map((m) => m.textContent)).toEqual(["1", "2"]);
-    expect(markers[0]?.style.left).toBe("289px");
+    expect(markers[0]?.style.left).toBe("304px");
     expect(markers[1]?.style.left).toBe("0px");
   });
 

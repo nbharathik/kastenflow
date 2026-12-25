@@ -4,19 +4,21 @@
 // is made in the preview vault, in the thread's session, so its row links to
 // it and "Undo this chat's changes" takes it back. A brainstorm places
 // canned ideas the same way, in a session of its own. A message that has a slide
-// as context gets a scripted change to that slide (deck-reply.ts).
+// as context gets a scripted change to that slide (deck-reply.ts), and one that
+// asks to tidy the open page changes that page (page-reply.ts).
 
 import { isoDay } from "../../../lib/dates";
 import type { NewNote, NoteFile, VaultClient } from "../../../lib/vault/types";
 import type { ChatClient } from "../client";
 import { MAX_IDEAS, type Brainstormed, type ChatEvent, type ChatProvider, type ChatRequest, type FoundHere, type Idea, type ToolResult, type Used } from "../types";
 import { animationAsk, animationReply } from "./animation-reply";
-import { BUILT_IN_ACTIONS, BUILT_IN_CATALOG } from "./actions";
+import { BUILT_IN_ACTIONS, previewCatalog } from "./actions";
 import { afterCard, cardBody, pieces, replyFor } from "./canned";
 import { type DeckVault, playDeck, slideAsk } from "./deck-reply";
 import { diagramAsk, playDiagram } from "./diagram-reply";
 import { previewAgent } from "./fake-agent";
 import { cannedIdeas, sectionLabel } from "./ideas";
+import { pageAsk, playPage } from "./page-reply";
 import { cannedAction, cannedWriting } from "./writing";
 
 type Agent = { session: string; client: string };
@@ -148,6 +150,11 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
         const played = await playDiagram({ vault: vault(), request, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") }, drawing);
         return say(played ? { kind: "done" } : { kind: "done", stopped: true });
       }
+      const page = pageAsk(request);
+      if (page) {
+        const played = await playPage({ vault: vault(), path: page, agent: { session, client: CHAT_CLIENT }, say, stream, pause: () => wait(pace * 60), id: () => nextId("tool") });
+        return say(played ? { kind: "done" } : { kind: "done", stopped: true });
+      }
       if (animationAsk(request)) return say((await stream(animationReply(request.text))) ? { kind: "done" } : { kind: "done", stopped: true });
       for (const step of replyFor(request)) {
         if (typeof step === "string") {
@@ -228,7 +235,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
       if (!providers.some((p) => p.name === request.provider)) throw new Error(`No AI provider called “${request.provider}”`);
       return typed(request.id, cannedWriting(request), onText);
     },
-    aiActions: async () => BUILT_IN_CATALOG,
+    aiActions: () => previewCatalog(vault()),
     async runAction(run, onText) {
       if (!providers.some((p) => p.name === run.provider)) throw new Error(`No AI provider called “${run.provider}”`);
       const action = BUILT_IN_ACTIONS.find((a) => a.slug === run.action);

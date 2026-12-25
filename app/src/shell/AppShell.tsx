@@ -61,11 +61,12 @@ import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
+import { useActionDialogs } from "../features/chat/saved-actions/dialogs";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { useClashView } from "../features/clashes/open";
 import { watchClashes } from "../features/clashes/store";
-import { useMathsDialog } from "../features/maths/commands";
+import { useMathsDialog } from "../features/maths/dialog";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenButton } from "./open-button";
@@ -76,6 +77,7 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
+import { AloudHost } from "../features/aloud/AloudHost";
 import { preloadViews } from "./lazy-views";
 import { loadReader } from "../capture/reader";
 import { fetchPutOff, laterPart } from "../lib/later";
@@ -117,6 +119,7 @@ const TrashProject = laterPart(() => import("../features/projects/trash/TrashPro
 const RenameBoard = laterPart(() => import("../features/boards/RenameBoard").then((m) => m.default), WHEN_ASKED);
 const RenameTag = laterPart(() => import("../features/tags/rename/RenameTag").then((m) => m.default), WHEN_ASKED);
 const SaveSetup = laterPart(() => import("../features/projects/setups/SaveSetup").then((m) => m.default), WHEN_ASKED);
+const ActionDialogs = laterPart(() => import("../features/chat/saved-actions/ActionDialogs").then((m) => m.default), WHEN_ASKED);
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 /** A project's overview over the view at hand. */
 const ProjectSide = laterPart(() => import("../features/projects/panel/ProjectSide").then((m) => m.default));
@@ -200,6 +203,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
+  const actionDialog = useActionDialogs((s) => s.saving !== null || s.asking !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const settlingClash = useClashView((s) => s.open);
@@ -387,6 +391,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {renamingTag && (
         <RenameTag />
       )}
+      {actionDialog && (
+        <ActionDialogs />
+      )}
       {savingSetup && (
         <SaveSetup />
       )}
@@ -418,6 +425,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       <Announcer />
       <Tooltips />
       <KeyHints />
+      <AloudHost />
     </div>
   );
 }

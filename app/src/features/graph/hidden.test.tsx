@@ -41,7 +41,7 @@ describe("a graph whose tab was hidden", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 400, height: 300 } as DOMRect);
     const canvas = createRef<GraphCanvasHandle>();
     const places = { current: Float32Array.from([0, 0, 120, 0]) };
-    const handlers = { select() {}, open() {}, openHere() {}, context() {}, createAt() {}, linkTo() {} };
+    const handlers = { select() {}, open() {}, openHere() {}, context() {}, createAt() {}, linkTo() {}, linkOnto() {} };
     const tab = (shown: boolean) => (
       <Activity mode={shown ? "visible" : "hidden"}>
         <GraphCanvas ref={canvas} model={model} places={places} handlers={handlers} label="Graph" colourBy="kind" selected={-1} nameAll editable />

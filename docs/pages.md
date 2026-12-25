@@ -14,6 +14,7 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 - [Pictures from the web](#pictures-from-the-web)
 - [Move blocks to another page](#move-blocks-to-another-page)
 - [Merge pages](#merge-pages)
+- [Read aloud](#read-aloud)
 - [The page menu](#the-page-menu)
 
 ## How pages open
@@ -314,6 +315,30 @@ The desktop app fetches the picture directly, without cookies and without saying
 it is for. The site still sees your internet address, as with any visit. Pictures up to 20 MB
 are fetched (PNG, JPEG, GIF, WebP, AVIF and SVG, whose scripts and outside links are taken
 out), and never from this computer or the local network.
+
+## Read aloud
+
+A voice of your computer reads a page to you while you follow, or while you do something else.
+
+- **The whole page:** **Read this page aloud** in the ••• menu.
+- **From where you are:** put the cursor in a sentence and choose **Read aloud from here** in
+  the command palette.
+- **Some words:** select them and press the speaker in the bar over them.
+
+A small bar at the foot of the window has a sentence back (**Shift+F7**), pause (**F9**), a
+sentence on (**F7**), the speed, and stop (**Esc**). The sentence being read is marked in the page and
+stays in view. Scroll away and the page stays where you put it; it follows again once you are
+back at the sentence, or when you step a sentence. Your cursor does not move, so you can go on writing.
+
+To-dos are read with "To do" or "Done", and tables row by row, each cell after the heading of its
+column. A formula is read as "formula", code is skipped with a word, and a picture is read by its
+description.
+
+Only voices that work on this computer are used, so nothing you write is sent anywhere. Where
+there is none, Read aloud does not show: add a voice in your computer's own settings for speech
+or accessibility. The voice follows the language of the page when there is one for it.
+**Settings → Pages → Reading aloud, speed** has the usual speed. Closing the page stops the
+reading.
 
 ## The page menu
 

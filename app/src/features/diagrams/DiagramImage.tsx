@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
+import { svgAddress } from "../../lib/picture-address";
 import { useWorkspace } from "../workspace/store";
 import { onDiagramChanged } from "./store";
 
@@ -19,18 +20,15 @@ export function useDiagramPicture(path: string): { url: string | null; loaded: b
   useEffect(() => {
     if (!client) return;
     let gone = false;
-    let url: string | null = null;
     void client
       .diagramPreview(path)
       .catch(() => null)
       .then((svg) => {
         if (gone) return;
-        url = svg ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : null;
-        setPicture({ url, loaded: true });
+        setPicture({ url: svg ? svgAddress(svg) : null, loaded: true });
       });
     return () => {
       gone = true;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [client, path, version]);
 

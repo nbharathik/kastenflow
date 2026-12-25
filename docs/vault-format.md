@@ -119,7 +119,7 @@ A template in `templates/` fills these placeholders when a page starts from it: 
 
 `templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
 
-A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
+A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. `fields` may name what changes each time, such as `fields: [Topic]`: the body marks each with `{{Topic}}`, and the app asks for it before the action runs. Braces that `fields` does not name are plain words. **Save as action** in the chat writes such a file, numbered when its name is taken (`quiz-me-2.md`). KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
 
@@ -271,7 +271,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
 
 ### New names and types
 
@@ -315,7 +315,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 
 | Key | Views | Meaning |
 | --- | --- | --- |
-| `group_by` | kanban, table, timeline | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline. |
+| `group_by` | kanban, table, timeline, chart | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline, any property (or `created`, `updated`) for a chart. |
 | `sort` | table and others | A list of `{key, dir}` with `dir` `asc` or `desc`; later entries break ties. |
 | `filter`, `filter_mode` | all | A list of `{key, op, value}`; `filter_mode: any` matches a row that meets any filter, otherwise it must meet all. |
 | `sub_items` | table | `true` shows sub-pages as rows inside their parent. `hide_sub_items: true` on other views hides them. |
@@ -325,10 +325,15 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
+| `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
+| `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
+| `color_by` | chart, kanban | A second property told apart by colour. |
+| `largest_first`, `hide_empty`, `numbers` | chart | `true` puts the largest group first, leaves out empty ones, shows the numbers under the chart. |
 
 ```yaml
 views:
   - {name: Plan, type: timeline, start: begin, end: finish, group_by: status, scale: month}
+  - {name: Spent, type: chart, chart: column, group_by: day, interval: month, measure: sum, value: price, color_by: status}
   - {name: Work, type: table, group_by: status, sub_items: true, calcs: {points: sum}, wrap: true, density: compact, filter_mode: any}
 ```
 
@@ -362,7 +367,8 @@ The words for days mean the same in filters, collections, the search box (`updat
 |---|---|
 | `today`, `yesterday`, `tomorrow` | That day |
 | `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
-| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `last-7-days`, `last-30-days` | 7 or 30 days, today the last of them |
+| `next-7-days` | Today and the 7 days after it |
 | `this-month`, `last-month`, `this-year` | The whole month or year |
 | `overdue` | Every day before today, for what is not done |
 
@@ -596,7 +602,7 @@ props:
     - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
 ```
 
-- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
 - `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.

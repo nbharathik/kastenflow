@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CommentAnchor, PageComment } from "../../../lib/vault/annotation-types";
 import { Button } from "../../../ui/Button";
 import { Popup } from "../page/Popup";
-import { draftKey, draftOf } from "./comment-drafts";
+import { draftKey, draftOf } from "./card-drafts";
 import { authorName, saidAt } from "./comment-groups";
 import type { CommentMarks, WordsBox } from "./comment-marks";
 import type { CommentActions } from "./comment-store";

@@ -2,10 +2,12 @@
 // section to show, how to find a word. The editor gives it to the page once
 // it is ready.
 
+import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { scrollMotion } from "../../../lib/motion";
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
@@ -20,6 +22,7 @@ import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
 import { insertPagesView, type NewPagesView } from "./pages-view/ops";
 import { historyOf, type PageHistory } from "./page-history";
+import type { Writer } from "./take-in-motion";
 import { moveSection } from "./sections/reorder";
 import { talkEditorOf, type TalkEditor } from "./talk/api";
 
@@ -46,8 +49,9 @@ export interface PageEditorHandle {
   placeCaret(pos: number, focus: boolean): void;
   /** Scrolls to the heading with this text (the `nth` such heading, from 1;
    * the first by default) and puts the caret in it, unfolding the section it
-   * is in; false when the page has none. */
-  showHeading(text: string, nth?: number): boolean;
+   * is in; false when the page has none. With `smooth` it moves there, unless
+   * motion is off. */
+  showHeading(text: string, nth?: number, smooth?: boolean): boolean;
   /** The same for the block called `name` (`^name` in the file). */
   showBlock(name: string): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
@@ -75,6 +79,15 @@ export interface PageEditorHandle {
   /** Shows `body`, the page's text as it is now elsewhere, by changing only what differs: the caret, the page's undo and the keys
    * being pressed stay with the text. It is not handed to `onChange`. False when it cannot now (a large paste is going in). */
   show(body: string): boolean;
+  /** The same while somebody looks at it: what is new fades in, what moved glides, and nothing in view jumps. `by` says who wrote
+   * it, once that is known. */
+  takeIn(body: string, by: Promise<Writer | null>): boolean;
+  /** The block the caret is in, as a stretch of the page's text; null in an empty line. */
+  caretBlock(): { from: number; to: number } | null;
+  /** The elements that show the blocks at these places of the page's text. */
+  blocksAt(offsets: readonly number[]): HTMLElement[];
+  /** The editor itself, for what is drawn over the page and loads only then (changes/draw.ts). */
+  inside(): { view: EditorView; ctx: Ctx };
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
@@ -128,7 +141,8 @@ export function headingNumber(doc: ProseNode, pos: number): number {
 }
 
 /** What the page's own side of the handle does. */
-export interface PageWays {
+export interface PageWays extends Pick<PageEditorHandle, "takeIn" | "caretBlock" | "blocksAt"> {
+  ctx: Ctx;
   flush(): void;
   words(): string;
   show(body: string): boolean;
@@ -136,7 +150,7 @@ export interface PageWays {
 }
 
 /** The handle of the page shown in `view`: of that view and no other, for its editor goes on to other pages. */
-export function handleFor(view: EditorView, { flush, words, show, openFind }: PageWays): PageEditorHandle {
+export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays): PageEditorHandle {
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
   view.dom.addEventListener("focus", () => (put = true));
@@ -176,12 +190,12 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
       // The editor's own focus does not scroll: the reader's place is put back by the page, not moved to the caret.
       if (focus) view.focus();
     },
-    showHeading: (text, nth) => {
+    showHeading: (text, nth, smooth = false) => {
       const at = headingAt(view.state.doc, text, nth);
       if (at === null) return false;
       reveal(view, at + 1);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
-      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
+      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ behavior: smooth ? scrollMotion() : "auto", block: "start" });
       view.focus();
       return true;
     },
@@ -211,9 +225,8 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     moveSection: (from, to) => moveSection(view, from, to),
     insertView: (request) => insertPagesView(view, request),
     history: historyOf(view),
-    flush,
-    words,
-    show,
+    ...ways,
+    inside: () => ({ view, ctx }),
     annotationText: () => editorText(view.state.doc),
     selectedWords: (most) => {
       const { from, to, empty } = view.state.selection;
