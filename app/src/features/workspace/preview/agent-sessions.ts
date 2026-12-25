@@ -43,6 +43,11 @@ export function sessionsIn(versions: Versions, limit = 50): SessionInfo[] {
   return [...by.values()].sort((a, b) => b.last - a.last).slice(0, limit);
 }
 
+/** The sessions still trusted at `now`. */
+export function trustedAt(trust: Record<string, number> | undefined, now: number): Record<string, number> {
+  return Object.fromEntries(Object.entries(trust ?? {}).filter(([, until]) => until > now));
+}
+
 /** What agents did since `since`, session by session, from their versions (a person's versions carry no session). A proposal is not a version here. */
 export function digestIn(versions: Versions, since: number): Digest {
   const undone = undoneIds(versions);

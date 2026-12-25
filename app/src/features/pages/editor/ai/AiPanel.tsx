@@ -24,7 +24,7 @@ import { useChat } from "../../../chat/store";
 import type { ActionRun, AiAction, ExplainScope, WriteAction } from "../../../chat/types";
 import { aiRange, closingAi, LEAVE, type AiOpen, type AiRange } from "./ai";
 import { ActionRow, iconOf } from "./ActionRow";
-import { continueInChat, copyAnswer, pageChip, pageFacts } from "./explain";
+import { continueInChat, copyAnswer, pageChip, pageFacts, pageFrom } from "./explain";
 import { cleanAnswer, pageText, placeAnswer, wholePage, type Placing } from "./place";
 import { useAnswer } from "./useAnswer";
 import { useInView } from "./useInView";
@@ -34,6 +34,8 @@ interface Props {
   open: AiOpen;
   /** The page's title, sent with it. */
   title: string;
+  /** Where the page is kept; left out, it is the one in front. */
+  path?: string;
   /** Markdown to the editor's content, and back. */
   parse(markdown: string): Node | null;
   serialize(doc: Node): string;
@@ -53,7 +55,7 @@ const SCOPES: { scope: ExplainScope; label: string }[] = [
 
 const noLinks = () => {};
 
-export function AiPanel({ view, open, title, parse, serialize, onClose }: Props) {
+export function AiPanel({ view, open, title, path, parse, serialize, onClose }: Props) {
   const providers = useChat((s) => s.providers);
   const [kind, setKind] = useState<Kind>(open.slug && open.slug !== "explain" ? "action" : open.slug === "explain" ? "explain" : open.action);
   const [action, setAction] = useState<AiAction | null>(null);
@@ -76,13 +78,14 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const runFor = (picked: AiAction, id: string, pick: { provider: string; model: string }, range: AiRange, extra: string): ActionRun => {
     const wants = new Set([...picked.needs, ...picked.optional]);
     const around = pageText(view.state.doc, "ask", range, serialize);
-    const facts = pageFacts();
+    const facts = pageFacts(path);
     return {
       id,
       action: picked.slug,
       provider: pick.provider,
       model: pick.model,
       title,
+      from: pageFrom(path),
       ...(extra ? { instruction: extra } : {}),
       ...(wants.has("selection") ? { selection: around.selection } : {}),
       ...(wants.has("nearby") ? { before: around.before, after: around.after } : {}),
@@ -98,7 +101,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const proposeInChat = (picked: AiAction) => {
     const range = aiRange(view.state);
     const passage = range ? pageText(view.state.doc, "ask", range, serialize).selection : "";
-    const chip = pageChip();
+    const chip = pageChip(path);
     onClose();
     void runInChat(picked.slug, chip ? [chip] : [], passage);
   };
@@ -117,7 +120,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
       }
       const page = pageText(view.state.doc, how.kind, range, serialize, how.scope);
       const explaining = how.kind === "explain";
-      return client().write({ id, provider: pick.provider, model: pick.model, action: how.kind, instruction: how.asking ?? "", title, ...page, ...(explaining ? { scope: how.scope ?? "nearby" } : {}) }, onText);
+      return client().write({ id, provider: pick.provider, model: pick.model, action: how.kind, instruction: how.asking ?? "", title, from: pageFrom(path), ...page, ...(explaining ? { scope: how.scope ?? "nearby" } : {}) }, onText);
     });
   };
 
@@ -261,7 +264,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
               </button>
             ))}
           </div>
-          <ActionRow have={{ selection: chosen, project: Boolean(pageFacts().project) }} onPick={pick} />
+          <ActionRow have={{ selection: chosen, project: Boolean(pageFacts(path).project) }} onPick={pick} />
         </>
       )}
       {kind === "explain" && phase !== "setup" && (

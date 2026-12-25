@@ -152,7 +152,10 @@ impl ServerHandler for Server {
         let run = Arc::clone(&self.0);
         let args = request.arguments.map_or(Value::Null, Value::Object);
         let called = tokio::task::spawn_blocking(move || {
-            call_unattended(&run.kasten, &run.session, &run.set, &request.name, args)
+            // With the eyes of an AI, as every other tool (`server.rs`, `run`).
+            run.kasten.for_ai(|_| {
+                call_unattended(&run.kasten, &run.session, &run.set, &request.name, args)
+            })
         })
         .await
         .unwrap_or_else(|err| Err(format!("The operation stopped: {err}")));

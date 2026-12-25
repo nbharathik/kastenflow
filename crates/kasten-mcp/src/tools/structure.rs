@@ -60,10 +60,15 @@ pub(crate) fn project_folder(k: &dyn Lookup, name: Option<String>) -> Result<Opt
     let named = name.strip_prefix("projects/").unwrap_or(name);
     let named = named.trim_end_matches('/');
     let projects = k.kasten().vault().root().join("projects");
+    // One that is hidden from AI is not there: this must not say that it is.
+    let veil = k.kasten().veil();
     // As written, else as the folder a title makes. A folder without a page of
     // its own counts, as it does in the app.
     for folder in [named.to_owned(), slugify(named)] {
-        if slugify(&folder) == folder && projects.join(&folder).is_dir() {
+        if slugify(&folder) == folder
+            && projects.join(&folder).is_dir()
+            && !veil.hides(&format!("projects/{folder}/_project.md"))
+        {
             return Ok(Some(folder));
         }
     }

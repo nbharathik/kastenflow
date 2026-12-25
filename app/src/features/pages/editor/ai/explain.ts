@@ -49,16 +49,17 @@ export async function copyAnswer(text: string): Promise<void> {
   }
 }
 
-/** The page in front as a chip, for a chat about it; none when no page is open. */
-export function pageChip(): Chip | null {
-  const path = activePath();
+/** The page at `path`, else the one in front, as a chip for a chat about it; none when no page is open. */
+export function pageChip(path: string | null = activePath()): Chip | null {
   const note = path ? noteAt(useWorkspace.getState().notes, path) : undefined;
   return note ? noteChip(note) : null;
 }
 
-/** The project folder and the day an action works from, for the page in front. */
-export function pageFacts(): { project: string | null; date: string } {
-  const path = activePath();
+/** Which page the text of an action is from; an empty path when nobody knows. */
+export const pageFrom = (path: string | null = activePath()): string[] => [path ?? ""];
+
+/** The project folder and the day an action works from, for the page at `path`, else the one in front. */
+export function pageFacts(path: string | null = activePath()): { project: string | null; date: string } {
   const note = path ? noteAt(useWorkspace.getState().notes, path) : undefined;
   return { project: note?.project ?? null, date: isoDay(new Date()) };
 }

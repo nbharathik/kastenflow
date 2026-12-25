@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::prompt::prompt_of;
+use super::prompt::{prompt_of, told_of};
 use super::steps::{notes_of, ops};
 use super::{Draft, When};
 use crate::Kasten;
@@ -50,7 +50,8 @@ pub fn try_out(kasten: &Kasten, draft: &Draft, now: Instant) -> Result<TrialPlan
         words.push("A move is not shown here: it waits in Review by itself".to_owned());
     }
     let prompt = match draft.asks() {
-        Some(_) => Some(prompt_of(draft, &notes_of(kasten, &notes)?, &now.day())),
+        Some(_) => told_of(kasten, &notes_of(kasten, &notes)?)
+            .map(|shown| prompt_of(draft, &shown, &now.day())),
         None => None,
     };
     Ok(TrialPlan {

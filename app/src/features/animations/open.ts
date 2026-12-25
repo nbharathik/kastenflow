@@ -15,6 +15,8 @@ export interface AskRequest {
   words?: string;
   /** What it is about: the picked text, or the part of the page around it. */
   context?: string;
+  /** The page `context` is from, so that nothing of a page hidden from AI is sent. */
+  page?: string;
   /** An animation to change instead of a new one. */
   from?: string;
   insert?: InsertAnimation;

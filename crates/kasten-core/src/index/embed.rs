@@ -36,7 +36,9 @@ impl Index {
                 stamp: format!("{}:{}", r.get::<_, i64>(2)?, r.get::<_, i64>(3)?),
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<Stamped> = rows.collect::<std::result::Result<_, _>>()?;
+        crate::veil::scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// A note's title and body.
@@ -50,6 +52,9 @@ impl Index {
 
     /// How to show the note at `path`; None when it is gone or a template.
     pub(crate) fn shown(&self, path: &str) -> Result<Option<Shown>> {
+        if crate::veil::scope::hidden(path) {
+            return Ok(None);
+        }
         Ok(self
             .conn
             .prepare_cached(

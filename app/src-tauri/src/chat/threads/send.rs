@@ -10,7 +10,7 @@ use std::sync::Arc;
 use kasten_core::Kasten;
 use kasten_core::agent::Session;
 
-use super::launch::{Launch, Mode, Sending, launch, queued_event};
+use super::launch::{Launch, Mode, Sending, hidden_event, launch, queued_event};
 use super::{AdoptReason, Chats, Queued, day};
 use crate::chat::animation;
 use crate::chat::attach::{MAX_PICTURE_BYTES, MAX_PICTURES, Resolved};
@@ -19,7 +19,7 @@ use crate::chat::context::{self, TextAttachment};
 use crate::chat::event::Events;
 use crate::chat::model::{Image, Message, Model};
 use crate::chat::toolbox::MOST_TOOLS;
-use crate::chat::{ChatRequest, ChatTurn};
+use crate::chat::{ChatRequest, ChatTurn, veil};
 
 /// The most attachments one message carries.
 pub const MAX_ATTACHMENTS: usize = 10;
@@ -93,15 +93,45 @@ pub(super) fn compose(
         &attached.texts,
         &request.text,
     );
-    let text = animation::with_help(text, &request.text);
-    if attached.images.is_empty() {
+    let mut text = animation::with_help(text, &request.text);
+    let veil = kasten.veil();
+    let (hidden, images): (Vec<Image>, Vec<Image>) = attached
+        .images
+        .iter()
+        .cloned()
+        .partition(|image| veil.names_hidden(&image.name));
+    if !hidden.is_empty() {
+        text.push_str(&format!("\n\n(A picture was attached. {})", veil::NOT_SENT));
+    }
+    if images.is_empty() {
         Message::User(text)
     } else {
-        Message::UserImages {
-            text,
-            images: attached.images.clone(),
-        }
+        Message::UserImages { text, images }
     }
+}
+
+/// Whether anything of `request` may go: not when its words quote a page that
+/// is hidden from AI, nor when all it brings is hidden. Reads the vault.
+pub(super) fn may_go(kasten: &Kasten, request: &ChatRequest) -> Result<(), String> {
+    let now = kasten.veil();
+    veil::refused(&now, &request.from)?;
+    let only_chips = request.text.trim().is_empty()
+        && request.attachments.is_empty()
+        && !request.context.is_empty();
+    if only_chips && request.context.iter().all(|c| veil::hides_chip(&now, c)) {
+        return Err("What you attached is hidden from AI, so there is nothing to send".to_owned());
+    }
+    Ok(())
+}
+
+/// What of `request` is hidden from AI and so does not go, by name.
+pub(super) fn left_out(kasten: &Kasten, request: &ChatRequest) -> Vec<veil::Withheld> {
+    let files: Vec<&str> = request
+        .attachments
+        .iter()
+        .map(|a| a.name.as_str())
+        .collect();
+    veil::withheld(kasten, &request.context, &files)
 }
 
 /// Whether the model may be sent these pictures, or the sentence that says why not.
@@ -187,6 +217,7 @@ pub fn send_with<M: Model + 'static>(
     if !kasten.has_history() {
         return Err("This vault keeps no history, so the chat's changes could not be undone. Turn on history in Settings first.".to_owned());
     }
+    may_go(&kasten, &request)?;
     let attached = match chats.files() {
         Some(files) => files.resolve(&request.attachments),
         None => Resolved {
@@ -226,6 +257,12 @@ pub fn send_with<M: Model + 'static>(
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
+                hidden_event(
+                    events.as_ref(),
+                    &chat,
+                    &waiting.turn,
+                    &left_out(&kasten, &request),
+                );
                 let answer = ChatTurn {
                     chat,
                     session: waiting.session,

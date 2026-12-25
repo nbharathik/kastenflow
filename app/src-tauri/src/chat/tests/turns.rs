@@ -24,6 +24,7 @@ pub(super) fn request(chat: &str, text: &str) -> ChatRequest {
         writes: WriteMode::Direct,
         attachments: vec![],
         blocks: Default::default(),
+        from: vec![],
     }
 }
 

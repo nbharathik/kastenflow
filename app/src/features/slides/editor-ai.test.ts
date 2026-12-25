@@ -26,7 +26,7 @@ describe("the editor's assistant", () => {
     const outcome = await editorAi("projects/Talks/decks/a.deck").ai?.ask(request);
     expect(outcome).toEqual({ status: "sent" });
     expect(restoreDeckThread).toHaveBeenCalledWith("projects/Talks/decks/a.deck");
-    expect(send).toHaveBeenCalledWith("t-1", request.prompt);
+    expect(send).toHaveBeenCalledWith("t-1", request.prompt, [], ["projects/Talks/decks/a.deck"]);
     expect(followSlide).toHaveBeenCalledWith("t-1", ["projects/Talks/decks/a.deck", "s-1"], null);
   });
 

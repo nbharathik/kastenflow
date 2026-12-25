@@ -300,6 +300,7 @@ fn running_an_action_asks_the_model_once_without_tools() {
     let fake = Fake::new(vec![Step::Reply("They order events.", vec![], Stop::End)]);
     let written = block_on(write_with(
         &fake,
+        &v.kasten,
         context::system(&action),
         message.clone(),
         &|_| {},

@@ -45,6 +45,29 @@ fn a_copy_is_whole_and_leads_nowhere() {
 }
 
 #[test]
+fn no_copy_is_made_while_something_is_hidden_from_ai() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.start_history().unwrap();
+    let hide = |hidden| {
+        k.set_hidden_from_ai(
+            &kasten_core::history::Actor::Human,
+            WELCOME,
+            hidden,
+            Instant::now(),
+        )
+    };
+    hide(Some(true)).unwrap();
+    let away = away();
+    let copy = away.0.join("copy");
+    let refused = k.guard_start("codex", Some(&copy), NOW).unwrap_err();
+    assert!(refused.to_string().contains("hidden from AI"), "{refused}");
+    assert!(!copy.exists());
+    hide(None).unwrap();
+    k.guard_start("codex", Some(&copy), NOW).unwrap();
+}
+
+#[test]
 fn a_copy_goes_only_into_an_empty_folder_outside_the_vault() {
     let t = dev_vault();
     let k = Kasten::open(t.vault.root()).unwrap();

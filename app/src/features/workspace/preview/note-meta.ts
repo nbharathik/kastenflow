@@ -7,6 +7,15 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { propsOf } from "./memory-extras";
 import { bodyFacts } from "./vault-text";
 
+/** The key of a page's own choice to be hidden from AI. */
+export const HIDDEN_KEY = "hidden_from_ai";
+
+/** That choice, or undefined. Whatever is not plainly a no hides: a slip must never show a page. */
+function ownChoice(raw: string | undefined): boolean | undefined {
+  const text = raw?.trim().toLowerCase() ?? "";
+  return text === "" || text === "null" || text === "~" ? undefined : !["false", "no", "off"].includes(text);
+}
+
 function kindFromPath(path: string): string {
   const parts = path.split("/");
   if (parts[0] === "journal") return "journal";
@@ -26,6 +35,7 @@ export function metaFor(path: string, text: string, modified: number): NoteMeta 
   const project = parts[0] === "projects" && parts.length >= 3 ? parts[1]! : null;
   const stem = parts[parts.length - 1]!.replace(/\.md$/, "");
   const fromPath = kindFromPath(path);
+  const hidden = ownChoice(values[HIDDEN_KEY]);
   const order = idsOf(/^children_order[ \t]*:(.*?)\r?$/m.exec(split.prefix)?.[1]?.trim() ?? "");
   return {
     path,
@@ -44,6 +54,7 @@ export function metaFor(path: string, text: string, modified: number): NoteMeta 
     words: facts.words,
     props: propsOf(split.prefix),
     locked: text_("locked") === "true",
+    ...(hidden === undefined ? {} : { hiddenFromAi: hidden }),
     ...(text_("opens") ? { opens: text_("opens")! } : {}),
     ...(order.length > 0 ? { childrenOrder: order } : {}),
   };
