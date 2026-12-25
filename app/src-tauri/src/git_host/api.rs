@@ -86,6 +86,21 @@ pub async fn send(
     body: Option<&Value>,
     what: &str,
 ) -> Result<Reply, BackupError> {
+    send_within(WAIT, http, ep, method, path, token, body, what).await
+}
+
+/// `send` with a time of its own, for a body that takes long to go up.
+#[allow(clippy::too_many_arguments)]
+pub async fn send_within(
+    wait: Duration,
+    http: &reqwest::Client,
+    ep: &Endpoints,
+    method: Method,
+    path: &str,
+    token: Option<&str>,
+    body: Option<&Value>,
+    what: &str,
+) -> Result<Reply, BackupError> {
     let mut url = format!("{}{path}", ep.api);
     let mut hops = 0;
     let response = loop {
@@ -93,7 +108,7 @@ pub async fn send(
             .request(method.clone(), &url)
             .header(ACCEPT, "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .timeout(WAIT);
+            .timeout(wait);
         if let Some(token) = token {
             request = request.header(AUTHORIZATION, format!("Bearer {token}"));
         }
