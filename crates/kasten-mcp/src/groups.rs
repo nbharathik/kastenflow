@@ -127,6 +127,9 @@ pub(crate) const GROUPS: [Group; 11] = [
             "connect",
             "group_on_board",
             "board_edit",
+            "rename_board",
+            "move_board",
+            "duplicate_board",
         ],
     },
     Group {
