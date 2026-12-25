@@ -110,15 +110,15 @@ impl Kasten {
         Ok(out)
     }
 
-    /// Agent sessions, newest first. Agents may read this list, so it does not
-    /// say which are trusted (`sessions_with_trust`).
+    /// Agent sessions, newest first.
     pub fn sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
         // Who worked and when: nothing here says what was changed.
         let log = self.as_person(|| self.log(None, LOOK_BACK))?;
-        let trust = crate::agent::load_trust(self.vault.root());
-        // Agents are not told which are trusted.
-        let told = crate::veil::scope::veil().is_none();
-        let now = Instant::now().millis;
+        // Agents may read this list, and are not told which are trusted.
+        let trust = match crate::veil::scope::veil() {
+            Some(_) => BTreeMap::new(),
+            None => self.trusted_sessions(Instant::now()),
+        };
         let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
@@ -136,7 +136,7 @@ impl Kasten {
                 last: commit.time,
                 commits: 0,
                 undone: true,
-                trusted_until: trust.get(id).copied().filter(|until| told && *until > now),
+                trusted_until: trust.get(id).copied(),
             });
             entry.commits += 1;
             entry.started = entry.started.min(commit.time);

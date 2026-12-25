@@ -98,7 +98,7 @@ fn what_agents_are_told_of_sessions_does_not_say_which_are_trusted() {
     assert!(makes(&k, &s, "One"));
     k.trust_session(&s.id, Instant::now().millis + HOUR)
         .unwrap();
-    let told = serde_json::to_string(&k.sessions(10).unwrap()).unwrap();
+    let told = serde_json::to_string(&k.for_ai(|_| k.sessions(10)).unwrap()).unwrap();
     assert!(told.contains(&s.id) && !told.contains("trust"), "{told}");
     let shown = serde_json::to_string(&k.sessions_with_trust(10, Instant::now()).unwrap()).unwrap();
     assert!(shown.contains("\"trustedUntil\":"), "{shown}");

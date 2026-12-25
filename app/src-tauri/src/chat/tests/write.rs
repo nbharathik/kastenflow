@@ -401,11 +401,12 @@ fn a_block_is_asked_for_with_how_widgets_are_written_and_the_page_as_data() {
         Step::Reply("```widget\ncounter\n```", vec![], Stop::End),
         Step::Reply("Words", vec![], Stop::End),
     ]);
+    let v = vault();
     let quiet = AtomicBool::new(false);
-    block_on(write(&fake, &block, "", &|_| {}, &quiet)).unwrap();
+    block_on(write(&fake, &v.kasten, &block, "", &|_| {}, &quiet)).unwrap();
     let mut ask = request(WriteAction::Ask);
     ask.instruction = "Shorter".into();
-    block_on(write(&fake, &ask, "", &|_| {}, &quiet)).unwrap();
+    block_on(write(&fake, &v.kasten, &ask, "", &|_| {}, &quiet)).unwrap();
     let systems = fake.systems();
     assert!(systems[0].contains(kasten_core::widget::HELP));
     for said in [

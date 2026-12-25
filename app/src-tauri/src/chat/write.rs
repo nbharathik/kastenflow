@@ -172,9 +172,12 @@ pub async fn ai_write(
     let model = state
         .model(&kasten, &request.provider, &request.model)
         .await?;
-    let skills = tauri::async_runtime::spawn_blocking(move || skills_for_pages(&kasten))
-        .await
-        .unwrap_or_default();
+    let skills = tauri::async_runtime::spawn_blocking({
+        let kasten = kasten.clone();
+        move || skills_for_pages(&kasten)
+    })
+    .await
+    .unwrap_or_default();
     let running = state.writes.start(&request.id)?;
     let send = to_window(&app, &request.id);
     write(&model, &kasten, &request, &skills, &send, running.flag()).await
