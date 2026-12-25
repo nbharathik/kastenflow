@@ -3,14 +3,16 @@
 // clamped to its range, when you leave the box or press Enter; an empty or
 // unreadable box puts the saved number back, and one left as it was saves nothing.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export function NumberBox({ value, min, max, label, disabled = false, onSave }: { value: number; min: number; max: number; label: string; disabled?: boolean; onSave(next: number): void }) {
   const [draft, setDraft] = useState(String(value));
-  // A saved value that changed from elsewhere shows.
-  useEffect(() => {
+  // A saved value that changed from elsewhere shows in the same draw, so the old one never flashes by.
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
     setDraft(String(value));
-  }, [value]);
+  }
 
   const commit = () => {
     const typed = draft.trim() === "" ? Number.NaN : Number(draft);
