@@ -11,6 +11,7 @@ import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useElementSize } from "../useElementSize.ts";
+import { useNews } from "../../use-kept.ts";
 import "./grid.css";
 import { GAP_X, GAP_Y, OUTER_W, PAD, geometryOf, lineAt, spotAt, tileAt } from "./layout.ts";
 import { Tile, type TileHandlers } from "./Tile.tsx";
@@ -59,8 +60,9 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
   // ---- following the shown slide
 
   const reveal = useRef(true);
+  const revealed = useNews();
   useLayoutEffect(() => {
-    reveal.current = true;
+    if (revealed(shown)) reveal.current = true;
   }, [shown]);
   useLayoutEffect(() => {
     const element = scroller.current;

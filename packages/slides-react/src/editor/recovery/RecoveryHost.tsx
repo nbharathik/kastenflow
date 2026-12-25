@@ -77,12 +77,16 @@ export function RecoveryHost({ session }: { session: EditorSession }): JSX.Eleme
   useEffect(() => {
     if (!journal || looked) return;
     let live = true;
-    void detect(session, journal).then((found) => {
-      if (!live) return;
-      setLooked(true);
-      if (found) setOffer(found);
-      else setSettled(true);
-    });
+    void detect(session, journal).then(
+      (found) => {
+        if (!live) return;
+        setLooked(true);
+        if (found) setOffer(found);
+        else setSettled(true);
+      },
+      // What the journal holds could not be looked at: it is left alone, and looked for again the next time.
+      () => {},
+    );
     return () => {
       live = false;
     };

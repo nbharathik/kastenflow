@@ -5,6 +5,7 @@ import { TextButton } from "../../ui/Button.tsx";
 import { Toggle } from "../../ui/Fields.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { useEditorValue } from "../../useEditor.ts";
+import { useNews } from "../../../use-kept.ts";
 import { backgroundStyle, chooseImage, colorBackground } from "./background.ts";
 import { ColorButton, Row } from "./controls.tsx";
 import { applyLayout } from "./layout.ts";
@@ -50,7 +51,9 @@ export function SlideOptions({ session, ui }: PanelProps) {
   const layout = slide?.layout;
 
   // The list shows only a few layouts at once: bring the slide's own into view, in the list and not by moving the panel.
+  const revealed = useNews();
   useEffect(() => {
+    if (!revealed(layout, slide?.id)) return;
     const box = list.current;
     const row = box?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!box || !row) return;

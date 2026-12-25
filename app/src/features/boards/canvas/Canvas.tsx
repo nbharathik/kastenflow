@@ -70,13 +70,16 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const [fit] = useState(() => !start && board.doc.nodes.length > 0);
   // React Flow makes its view anew each time the tab is shown again, so that starts where this one was left.
   const drawing = useStoreApi();
+  // While the board is presented the view is the talk's, and the person's own is kept here.
+  const ownView = useRef<Viewport | null>(null);
   useEffect(() => {
     return () => {
       // Never seen yet: it is still to be fitted.
       if (!viewOf(board.path)) return;
       const [x, y, zoom] = drawing.getState().transform;
-      rememberView(board.path, { x, y, zoom });
-      setStart({ x, y, zoom });
+      const left = ownView.current ?? { x, y, zoom };
+      rememberView(board.path, left);
+      setStart(left);
     };
   }, [board.path, drawing]);
   const handlers = useFlowHandlers(board);
@@ -85,7 +88,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const drop = useNoteDrop(board);
   const tool = useBoardState((s) => s.tool);
   const tools = usePointerTools(board, wrapper);
-  const presentation = usePresentation(board, wrapper);
+  const presentation = usePresentation(board, wrapper, ownView);
   const presenting = presentation.on;
   const selecting = tool === "select" && !presenting;
   const connecting = tool === "connect" && !presenting;

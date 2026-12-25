@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
+import { usePaneId } from "../workspace/pane-context";
 import { registerWriter } from "../workspace/page/open-page";
 import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
 import { showDeckSaving } from "./deck-saving";
-import { deckUi, keepDeckUi, setLiveDeck } from "./deck-ui";
+import { addLiveDeck, deckUi, keepDeckUi } from "./deck-ui";
 import { onDeckFiles } from "./events";
 import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
@@ -31,14 +32,11 @@ export function DeckView({ path }: { path: string }) {
   const loaded = read?.of === wanted ? read.loaded : null;
   const editing = useRef<{ session: EditorSession; of: object } | null>(null);
   // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them, also while its tab is hidden.
-  const forgetWriter = useRef<(() => void) | null>(null);
-  const forgetSaving = useRef<(() => void) | null>(null);
-  useGone(() => {
-    forgetWriter.current?.();
-    forgetWriter.current = null;
-    forgetSaving.current?.();
-    forgetSaving.current = null;
-  });
+  // For as long, it can be asked for its assistant, and its tab says how the saving goes.
+  const forget = useRef<(() => void)[]>([]);
+  const forgetEditor = () => forget.current.splice(0).forEach((each) => each());
+  useGone(forgetEditor);
+  const pane = usePaneId();
   // The deck has the keys when it is shown and whenever its pane comes back into use, so Delete, Undo, Copy and Paste work without a click.
   const { autoFocus, focusKey, routeOrphanKeys } = useDeckFocus(path);
 
@@ -105,15 +103,16 @@ export function DeckView({ path }: { path: string }) {
         onError={(message) => toast(message)}
         onSession={(session, ui) => {
           editing.current = session ? { session, of: wanted } : null;
-          forgetWriter.current?.();
-          forgetWriter.current = session
-            ? // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
-              registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" })
-            : null;
-          if (session) keepUnsaved(path, null);
-          forgetSaving.current?.();
-          forgetSaving.current = session ? showDeckSaving(path, session) : null;
-          setLiveDeck(path, ui);
+          forgetEditor();
+          if (session) {
+            forget.current.push(
+              // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
+              registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" }),
+              showDeckSaving(path, session),
+            );
+            keepUnsaved(path, null);
+          }
+          if (ui) forget.current.push(addLiveDeck(path, pane, ui));
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });
         }}

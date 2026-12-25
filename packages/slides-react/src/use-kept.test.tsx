@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { Activity, type ReactNode, StrictMode, useEffect, useInsertionEffect, useLayoutEffect } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useGone, useKept } from "./use-kept.ts";
+import { useGone, useKept, useNews } from "./use-kept.ts";
 
 afterEach(cleanup);
 
@@ -126,5 +126,23 @@ describe("useKept", () => {
     view.rerender(tab("visible", <View name="a" />));
     expect(things).toEqual([{ name: "a", freed: 1, broken: true }, { name: "a", freed: 0, broken: false }]);
     expect(seen.at(-1)).toBe("a");
+  });
+});
+
+describe("useNews", () => {
+  it("tells what an effect runs for from the tab only being shown again", () => {
+    const log: string[] = [];
+    const View = ({ place }: { place: string }) => {
+      const isNew = useNews();
+      useEffect(() => void log.push(`${place} ${isNew(place)}`), [place]);
+      return null;
+    };
+    const view = render(tab("visible", <View place="a" />));
+    view.rerender(tab("hidden", <View place="a" />));
+    view.rerender(tab("visible", <View place="a" />));
+    view.rerender(tab("visible", <View place="b" />));
+    view.rerender(tab("hidden", <View place="c" />));
+    view.rerender(tab("visible", <View place="c" />));
+    expect(log).toEqual(["a true", "a false", "b true", "c true"]);
   });
 });

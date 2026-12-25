@@ -165,8 +165,12 @@ describe("a page being presented", () => {
   it("gives the page back where it was scrolled to, and starts each slide at its top", () => {
     frame();
     pane.scrollTop = 140;
+    fireEvent.scroll(pane);
+    // The page becomes one slide, which is shorter, before anybody hears of the talk.
+    pane.scrollTop = 0;
     present(0);
     pane.scrollTop = 60;
+    fireEvent.scroll(pane);
     present(1);
     expect(pane.scrollTop).toBe(0);
     act(() => setPresenting(screen.getByTestId("editor"), null));

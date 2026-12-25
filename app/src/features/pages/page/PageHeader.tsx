@@ -3,6 +3,7 @@ import "./title-date.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { longDay, shortDay } from "../../../lib/dates";
+import { useNews } from "../../../lib/use-kept";
 import { lineIconName } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
 import { composing } from "../editor/ui/ime";
@@ -178,8 +179,9 @@ const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "func
 
 function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const opening = useNews();
   useEffect(() => {
-    if (autoFocus) ref.current?.focus();
+    if (opening(autoFocus) && autoFocus) ref.current?.focus();
   }, [autoFocus]);
 
   // The date menu for an `@` typed in the title, which reads the latest props.
