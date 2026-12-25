@@ -48,7 +48,7 @@ describe("the health page's sections", () => {
     for (const s of sections) expect(s.title.length, s.id).toBeGreaterThan(0);
     for (const id of ["saving", "backup", "external", "proposals", "linked"] as const) expect(section(sections, id).level, id).toBe("ok");
     expect(section(sections, "saving").summary).toBe("All changes are saved.");
-    expect(section(sections, "backup").summary).toContain("Backed up 2 hours ago");
+    expect(section(sections, "backup").summary).toContain("Synced 2 hours ago");
     expect(section(sections, "backup").summary).toContain("History is on");
   });
 
@@ -80,8 +80,8 @@ describe("the health page's sections", () => {
   it("describes the backup: off is a choice, stale warns, failing fails", () => {
     const off = section(sectionsOf(input({ health: report({ backup: { state: "off", lastPush: null, failures: 0, lastError: null } }) })), "backup");
     expect(off.level).toBe("info");
-    expect(off.summary).toContain("Backup is off");
-    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 3 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
+    expect(off.summary).toContain("Sync is off");
+    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 2 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
     expect(stale.level).toBe("warn");
     const failing = section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "no route" } }) })), "backup");
     expect(failing.level).toBe("fail");
@@ -90,7 +90,7 @@ describe("the health page's sections", () => {
     expect(noHistory.level).toBe("info");
     expect(noHistory.summary).toContain("History is off");
     // Each of them leads to the settings that fix it.
-    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "history" });
+    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "backup" });
   });
 
   it("lists each copy kept after a change outside, with the page it came from and a repair that trashes only the copy", () => {
@@ -102,6 +102,19 @@ describe("the health page's sections", () => {
     expect(external.issues[0]).toMatchObject({ go: { path: copy }, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
     // The original is gone or was renamed: the repair says so (original null).
     expect(external.issues[1]!.repair).toMatchObject({ kind: "trash-copy", original: null });
+  });
+
+  it("lists the pages two computers changed under Sync, with the choice between them", () => {
+    const copy = "library/Plan (from other computer 2026-10-11 09-30).md";
+    const sections = sectionsOf(input({ health: report({ conflicts: [copy] }), notes: [note("library/Plan.md"), note(copy)] }));
+    const sync = section(sections, "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues).toHaveLength(1);
+    expect(sync.issues[0]).toMatchObject({ choose: copy, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
+    expect(section(sections, "external").level).toBe("ok");
+    // Its page is gone: there is nothing to choose between, and it is still listed.
+    const alone = section(sectionsOf(input({ health: report({ conflicts: [copy] }) })), "backup");
+    expect(alone.issues[0]!.choose).toBeUndefined();
   });
 
   it("counts proposals and leads to Review", () => {
@@ -150,7 +163,7 @@ describe("the health page's sections", () => {
     expect(byId("deck-image")[0]).toMatchObject({ go: { path: "decks/talk.deck" }, text: expect.stringContaining("Image is missing") });
     expect(byId("diagram-picture")[0]!.repair).toMatchObject({ kind: "redraw-picture", diagram: "library/flow.drawio" });
     expect(byId("frontmatter")).toHaveLength(1);
-    expect(byId("remote")[0]!.go).toEqual({ settings: "history" });
+    expect(byId("remote")[0]!.go).toEqual({ settings: "history", row: "history.check" });
   });
 
   it("lists the diagram pictures that are out of date or missing, and those that cannot be read", () => {

@@ -61,11 +61,11 @@ describe("the health page", () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 2 }));
     render(<HealthCenter />);
     await screen.findByRole("region", { name: "Saving and indexing" });
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Saving and indexing", "History and backup", "External changes", "Proposed changes", "References and files", "Linked pictures", "Search by meaning", "Drawing and the browser"]);
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Saving and indexing", "Sync", "External changes", "Proposed changes", "References and files", "Linked pictures", "Search by meaning", "Drawing and the browser"]);
     expect(within(section("Saving and indexing")).getByText("All changes are saved.")).toBeTruthy();
     expect(section("Proposed changes").textContent).toContain("2 changes");
     expect(section("Proposed changes").getAttribute("data-level")).toBe("info");
-    expect(section("History and backup").textContent).toContain("Backed up 1 hour ago");
+    expect(section("Sync").textContent).toContain("Synced 1 hour ago");
   });
 
   it("changes nothing by being looked at: only reads are made, and no note is written", async () => {
@@ -131,8 +131,8 @@ describe("the health page", () => {
   it("goes to Review from the proposals and to the settings that fix a backup", async () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 1, backup: { state: "failing", lastPush: 1, failures: 2, lastError: "no route" } }));
     render(<HealthCenter />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup and history settings" }));
-    expect(useSettingsJump.getState().target).toEqual({ group: "history" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Sync settings" }));
+    expect(useSettingsJump.getState().target).toEqual({ group: "backup" });
     fireEvent.click(screen.getByRole("button", { name: "Open Review: Review the proposed changes" }));
     expect(useWorkspace.getState().place.view).toBe("review");
   });

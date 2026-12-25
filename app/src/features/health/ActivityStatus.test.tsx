@@ -128,7 +128,7 @@ describe("the activity indicator in the status area", () => {
     expect(indicator().textContent).toContain("External changes");
     fireEvent.click(indicator());
     expect(useSettingsJump.getState().target).toEqual({ group: "history", row: "history.health" });
-    expect(useWorkspace.getState().place.view).toBe("settings");
+    expect(useSettingsJump.getState().open).toBe(true);
   });
 
   it("looks and changes nothing: no note is written by reading the report or clicking", async () => {

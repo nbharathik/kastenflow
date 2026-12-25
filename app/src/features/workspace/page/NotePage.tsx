@@ -10,6 +10,7 @@ import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
+import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
 import { CommentsColumn } from "../../pages/comments/CommentsColumn";
@@ -243,6 +244,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           </div>
         )}
         {conflict && <ConflictBanner copy={conflict} onDismiss={onDismissConflict} />}
+        {!headless && !compact && <ClashLine path={session.path} />}
         {!headless && live.kind === "project" && isArchived(live) && <ArchivedBanner note={live} />}
         {!headless && (
           <PageHeader

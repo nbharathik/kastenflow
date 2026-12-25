@@ -14,7 +14,6 @@ import { useActivityWatch } from "../features/health/activity-now";
 import { useBackupWatch } from "../features/backup/use-backup-status";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
-import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
 import { inTauri } from "../lib/api";
@@ -47,6 +46,8 @@ import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useClashView } from "../features/clashes/open";
+import { watchClashes } from "../features/clashes/store";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenMenuHost } from "./open-menu";
@@ -86,6 +87,8 @@ const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestio
 const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
+// The choice between two computers' versions of a page.
+const ClashDialog = lazy(() => import("../features/clashes/ClashDialog"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
@@ -146,6 +149,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const trashing = useTrashRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const settlingClash = useClashView((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
@@ -174,7 +178,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts()];
+    const stops = [keepPlaceInLists(), watchParts(), watchClashes()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -188,7 +192,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         await useWorkspace.getState().connect(connection);
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
-          stopLook = startBackupLook();
+          // It waits a few seconds anyway, so it is no part of the window's start.
+          void import("../features/backup/look").then((m) => {
+            if (!cancelled) stopLook = m.startBackupLook();
+          }, () => {
+            // Its file could not be read: the scheduled backup goes on without the window.
+          });
         }
         if (!cancelled) {
           preloadEditor();
@@ -336,6 +345,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {settingUpBackup && (
         <Suspense fallback={null}>
           <BackupWizard />
+        </Suspense>
+      )}
+      {settlingClash && ready && (
+        <Suspense fallback={null}>
+          <ClashDialog />
         </Suspense>
       )}
       {whatsNew && (
