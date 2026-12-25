@@ -1,8 +1,9 @@
 import "./stack.css";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Icon } from "../../ui/Icon";
+import { placeOf, returnTo } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { useWorkspace } from "../workspace/store";
 import { keyTitle } from "../shortcuts/store";
@@ -35,9 +36,16 @@ export function SideStack() {
   const stack = useWorkspace((s) => s.stack);
   const [width, setWidth] = useState(savedWidth);
   const ws = useWorkspace.getState();
+  const box = useRef<HTMLElement>(null);
+  // Closed with the keyboard in it, the keys go back to where they were before.
+  const [before] = useState(() => placeOf(document.activeElement));
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => void (el?.contains(document.activeElement) && returnTo(before));
+  }, [before]);
 
   return (
-    <aside className="kasten-stack" style={{ width }} aria-label="Side stack">
+    <aside ref={box} className="kasten-stack" style={{ width }} aria-label="Side stack">
       <header className="flex items-center gap-2 px-3 pb-2 pt-2.5">
         <Icon name="glance" className="size-4 text-muted" />
         <span className="text-13 font-semibold">Quick glance</span>

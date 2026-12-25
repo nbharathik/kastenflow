@@ -8,7 +8,6 @@ import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 
-
 const button = "ui-icon-btn is-sm";
 
 /** One note in the side stack: its title bar and the page, editable in place. */
@@ -19,7 +18,7 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
   const ws = useWorkspace.getState();
   if (!client) return null;
   return (
-    <article className="kasten-stack-card" aria-label={note ? titleOf(note) : path}>
+    <article data-item="" className="kasten-stack-card" aria-label={note ? titleOf(note) : path}>
       <header className="kasten-stack-card-bar" draggable onDragStart={(e) => dragNotes(e, [path])}>
         <button type="button" className={button} aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <Icon name="chevron" className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
@@ -37,7 +36,7 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
         <button type="button" className={button} aria-label="Open in split view" title="Open in split view" onClick={() => ws.openPath(path, "split")}>
           <Icon name="split" className="size-3.5" />
         </button>
-        <button type="button" className={button} aria-label="Close card" title="Close card" onClick={() => ws.closeInStack(path)}>
+        <button type="button" data-next="" className={button} aria-label="Close card" title="Close card" onClick={() => ws.closeInStack(path)}>
           <Icon name="close" className="size-3.5" />
         </button>
       </header>
