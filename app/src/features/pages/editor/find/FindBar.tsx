@@ -20,6 +20,7 @@ import type { FindOpen } from "./find-keys";
 import { readFindOptions, writeFindOptions } from "./options";
 import type { SubPageFind } from "./sub-pages";
 import { replaceable, summary, useSubPageReplace, useSubPageResults } from "./use-sub-page-find";
+import { Said } from "../../../../ui/Said";
 
 type Scope = "page" | "sub";
 
@@ -129,9 +130,9 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
           }}
           onKeyDown={(e) => keys(e, () => step(view, e.shiftKey ? -1 : 1))}
         />
-        <span className="kasten-find-count" aria-live="polite">
+        <Said about="find" className="kasten-find-count">
           {here}
-        </span>
+        </Said>
         <button type="button" className="ui-icon-btn is-sm kasten-find-option" aria-pressed={options.matchCase} aria-label="Match case" title="Match case (Alt+C)" onClick={() => choose({ ...options, matchCase: !options.matchCase })}>
           <span aria-hidden="true">Aa</span>
         </button>
@@ -155,9 +156,9 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
             ]}
             onChange={setScope}
           />
-          <span className="kasten-find-overall" aria-live="polite">
+          <Said about="find-more" className="kasten-find-overall">
             {overall}
-          </span>
+          </Said>
         </div>
       )}
       {replacing && (

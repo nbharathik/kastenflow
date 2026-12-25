@@ -11,6 +11,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./languages": "./src/languages.ts",
     "./render-host": "./src/render-host.ts",
     "./presenter-entry": "./src/presenter-entry.ts",
     "./frame-address": "./src/present/live-url.ts",

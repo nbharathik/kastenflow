@@ -70,6 +70,49 @@ fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
         .collect()
 }
 
+/// The title a slide keeps without drawing it, as PowerPoint hides one: a title that is there for
+/// the outline and a screen reader, and is not shown.
+fn write_unseen_title(x: &mut Xml, cx: &mut Cx, slide: &Slide) {
+    let title = slide.access.as_ref().and_then(|a| a.title.as_deref());
+    let Some(title) = title.map(str::trim).filter(|t| !t.is_empty()) else {
+        return;
+    };
+    if slide
+        .elements
+        .iter()
+        .any(|e| e.base().placeholder.as_deref() == Some("title"))
+    {
+        return;
+    }
+    let id = cx.ids.fresh();
+    x.open("p:sp");
+    x.open("p:nvSpPr");
+    x.open("p:cNvPr")
+        .int("id", i64::from(id))
+        .attr("name", "Hidden title")
+        .attr("hidden", "1")
+        .close();
+    x.open("p:cNvSpPr");
+    x.open("a:spLocks").attr("noGrp", "1").close();
+    x.close();
+    x.open("p:nvPr");
+    x.open("p:ph").attr("type", "title").close();
+    x.close();
+    x.close();
+    x.open("p:spPr").close();
+    x.open("p:txBody");
+    x.open("a:bodyPr").close();
+    x.open("a:p");
+    x.open("a:r");
+    x.open("a:t");
+    x.text(title);
+    x.close();
+    x.close();
+    x.close();
+    x.close();
+    x.close();
+}
+
 /// The slide part. `hidden` skips it when the show is played.
 pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     cx.ids.assign(&slide.elements);
@@ -104,6 +147,7 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
         cx.ids.assign(&footer);
         write_all(&mut x, cx, &footer, &Env::default());
     }
+    write_unseen_title(&mut x, cx, slide);
     x.close();
     if let Some(tags) = &cx.tags {
         x.open("p:custDataLst");
@@ -344,5 +388,20 @@ mod tests {
             on_a_picture.contains(r#"<a:schemeClr val="tx1"><a:alpha val="25000"/>"#),
             "{on_a_picture}"
         );
+    }
+
+    #[test]
+    fn a_title_the_slide_does_not_draw_is_kept_hidden() {
+        let (mut deck, id) = deck_with(json!({}));
+        let slide = deck.slides.iter_mut().find(|s| s.id == id).expect("slide");
+        slide.elements.clear();
+        slide.access = Some(slides_core::model::SlideAccess {
+            title: Some("Only <said>".to_owned()),
+            reading_order: Vec::new(),
+            extra: slides_core::Extra::new(),
+        });
+        let (xml, _) = written(&deck, &id, &MapMedia::default(), false);
+        assert!(xml.contains(r#"name="Hidden title" hidden="1"/>"#), "{xml}");
+        assert!(xml.contains("<a:t>Only &lt;said&gt;</a:t>"), "{xml}");
     }
 }

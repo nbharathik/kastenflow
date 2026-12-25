@@ -33,7 +33,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
     try {
       await get().ensure().rewind(id, rememberedQuestions(thread.messages, place));
     } catch {
-      useWorkspace.getState().toast("Could not take the answer back, so nothing was changed");
+      useWorkspace.getState().toast("Could not take the answer back, so nothing was changed", "failed");
       return false;
     }
     const before = get().threads[id]!;
@@ -65,7 +65,7 @@ export function redoActions(get: Get, update: Update): Pick<ChatState, "retry" |
         try {
           await get().ensure().rewind(id, rememberedQuestions(thread.messages, count - 2));
         } catch {
-          useWorkspace.getState().toast("Could not take the answer back, so nothing was changed");
+          useWorkspace.getState().toast("Could not take the answer back, so nothing was changed", "failed");
           return false;
         }
       }
