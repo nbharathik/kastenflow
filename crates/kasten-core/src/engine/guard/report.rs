@@ -64,7 +64,7 @@ impl Kasten {
 
     fn guard_changes(&self, history: &History, session: &GuardSession) -> Result<Vec<GuardChange>> {
         let log = history.since(&session.before, MOST_COMMITS)?;
-        let undone = crate::history::undone(&log);
+        let undone = CommitInfo::taken_back(&log);
         let by_git = history.made_with_git();
         let others: Vec<GuardSession> = self
             .all_guards()

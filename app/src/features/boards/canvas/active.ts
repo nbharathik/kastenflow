@@ -11,7 +11,8 @@ const open = new Map<string, BoardController>();
 export function registerBoard(board: BoardController): () => void {
   open.set(board.path, board);
   return () => {
-    if (open.get(board.path) === board) open.delete(board.path);
+    // It may have been renamed since.
+    for (const [path, held] of open) if (held === board) open.delete(path);
   };
 }
 

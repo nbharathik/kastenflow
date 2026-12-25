@@ -92,7 +92,7 @@ struct Acc {
 }
 
 fn group(history: &History, log: &[CommitInfo], since: u64) -> Vec<DigestSession> {
-    let undone = crate::history::undone(log);
+    let undone = CommitInfo::taken_back(log);
     let mut by: BTreeMap<&str, Acc> = BTreeMap::new();
     for commit in log.iter().filter(|c| c.agent && !c.merge) {
         let Some(id) = commit.session.as_deref() else {

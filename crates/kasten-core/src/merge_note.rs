@@ -11,6 +11,7 @@
 mod day;
 mod keys;
 mod list;
+pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 
@@ -111,9 +112,17 @@ pub(crate) fn merge_text(
     if path == crate::publish::RECORD_PATH {
         return crate::publish::record::merged(base.unwrap_or_default(), ours, theirs);
     }
+    if path == crate::desk::DESK_PATH {
+        return crate::desk::merged(base.unwrap_or_default(), ours, theirs);
+    }
     let base = base.map(std::str::from_utf8).transpose().ok()?;
     let ours = std::str::from_utf8(ours).ok()?;
     let theirs = std::str::from_utf8(theirs).ok()?;
+    if marks::is_marks(path)
+        && let Some(joined) = marks::merged(path, base.unwrap_or_default(), ours, theirs)
+    {
+        return Some(joined.into_bytes());
+    }
     let merged = match base {
         _ if !crate::note_name::is_note(path) => {
             merge3(base.unwrap_or_default(), ours, theirs).filter(|m| reads(path, m))

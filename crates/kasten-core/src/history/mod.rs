@@ -62,7 +62,6 @@ use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
-pub(crate) use log::undone;
 pub(crate) use mend::{Found, find};
 pub(crate) use moved::MOVED_FROM;
 pub use named::{LABEL_MAX, clean_label};
@@ -264,6 +263,7 @@ impl History {
             }
             drop(was);
             self.folders_were_read()?;
+            paths.retain(|path| !Self::kept_out(&repo, &index, path));
             self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
@@ -284,7 +284,7 @@ impl History {
         }
         let went: Vec<String> = asked
             .iter()
-            .filter(|path| !self.is_left_out(path))
+            .filter(|path| paths.contains(path) && !self.is_left_out(path))
             .cloned()
             .collect();
         self.commit_index(&message(&went), actor, op, trailers)

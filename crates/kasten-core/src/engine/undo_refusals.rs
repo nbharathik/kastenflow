@@ -9,6 +9,7 @@ use super::agent_refusals::locked_for_agents;
 use super::undo::ChangedFile;
 use crate::board::Canvas;
 use crate::error::{Error, Result};
+use crate::history::CommitInfo;
 
 /// How far back history is looked at for a session's changes.
 const LOOK_BACK: usize = 20_000;
@@ -38,7 +39,7 @@ impl Kasten {
     /// commit never is, whatever its words say.
     pub(super) fn session_commits_left(&self, session: &str) -> Result<Vec<String>> {
         let log = self.log(None, LOOK_BACK)?;
-        let undone = crate::history::undone(&log);
+        let undone = CommitInfo::taken_back(&log);
         Ok(log
             .iter()
             .filter(|c| c.session.as_deref() == Some(session) && !undone.contains(c.id.as_str()))

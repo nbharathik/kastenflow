@@ -61,6 +61,13 @@ export function watchSystemTheme(current: () => ThemePref): () => void {
   return () => query.removeEventListener?.("change", onChange);
 }
 
+/** Paper is white: what is printed has the light colours, and the window its own again after it. */
+export function printInLight(current: () => ThemePref): void {
+  const { dataset } = document.documentElement;
+  window.addEventListener("beforeprint", () => void (dataset.theme = "light"));
+  window.addEventListener("afterprint", () => void (dataset.theme = resolveTheme(current())));
+}
+
 /** Ctrl+Shift+L flips between light and dark, as in Notion. */
 export const flipTheme = (pref: ThemePref): ThemePref => (resolveTheme(pref) === "dark" ? "light" : "dark");
 

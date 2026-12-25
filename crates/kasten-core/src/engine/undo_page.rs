@@ -11,7 +11,7 @@ use super::Kasten;
 use super::undo::{LOOK_BACK, UndoConflict};
 use crate::companions::{note_of, page_of_member};
 use crate::error::Result;
-use crate::history::History;
+use crate::history::{CommitInfo, History};
 use crate::time::Instant;
 use crate::trash::original_of;
 
@@ -60,7 +60,7 @@ impl Kasten {
     pub fn undo_session_page(&self, session: &str, path: &str, now: Instant) -> Result<UndonePage> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
-        let undone = crate::history::undone(&log);
+        let undone = CommitInfo::taken_back(&log);
         let mut names = BTreeSet::from([page_of(path)]);
         let mut out = UndonePage {
             reverted: Vec::new(),

@@ -91,7 +91,7 @@ export function sessionSpan(started: number, last: number, now = new Date()): st
   return `${shortDay(from, now)} ${a} – ${shortDay(to, now)} ${b}`;
 }
 
-/** Ids of the commits that stand undone (the list is newest first). An undo that was itself undone counts for nothing: the change it took back stands again. */
+/** Ids of the commits that a later one took back, in a list with the newest first. One whose undo was itself undone stands again. */
 export function undoneIds(commits: readonly Pick<CommitInfo, "id" | "undoes">[]): Set<string> {
   const undone = new Set<string>();
   for (const c of commits) if (c.undoes && !undone.has(c.id)) undone.add(c.undoes);

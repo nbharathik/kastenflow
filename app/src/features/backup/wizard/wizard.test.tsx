@@ -272,6 +272,25 @@ describe("keeping progress", () => {
     expect(await heading("A private repository")).toBeTruthy();
   });
 
+  it("keeps the typed address of another git host, and never the token", async () => {
+    show();
+    click(/^Another git host/);
+    const address = "https://git.example.com/ada/notes.git";
+    fireEvent.change(await screen.findByLabelText("Repository address"), { target: { value: address } });
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value: "secret" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => openBackupWizard());
+    expect(await screen.findByLabelText("Repository address")).toHaveProperty("value", address);
+    expect(screen.getByLabelText("Token")).toHaveProperty("value", "");
+    expect(JSON.stringify(useBackupWizard.getState())).not.toContain("secret");
+  });
+
+  it("says when no keychain can keep the sign-in", async () => {
+    bk.handlers.github_account = () => ({ login: null, signedIn: false, sessionOnly: true, canSignIn: true, suggested: "my-notes" });
+    await signedIn();
+    expect(await screen.findByText(/lasts until KastenFlow quits/)).toBeTruthy();
+  });
+
   it("closes from the first step with Later", async () => {
     show();
     await heading("Where should your backup go?");

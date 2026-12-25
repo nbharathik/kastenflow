@@ -96,6 +96,8 @@ describe("sessions", () => {
   it("finds a session's commits and the ones undone", () => {
     expect(sessionCommits(commits, "S").map((c) => c.id)).toEqual(["c4", "c3", "c2"]);
     expect([...undoneIds(commits)]).toEqual(["c4"]);
+    // An undo that was itself undone counts no more.
+    expect(undoneIds([commit("u5", at(24, 13), { undoes: "u4" }), commit("u4", at(24, 12), { undoes: "c4" })]).has("c4")).toBe(false);
   });
 
   it("counts a change whose undo was undone as standing again", () => {
