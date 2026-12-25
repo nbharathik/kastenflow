@@ -46,10 +46,14 @@ describe("the Undo of a notice", () => {
     expect(toasts()).toEqual(["Took the kit back out"]);
   });
 
-  it("says what went wrong", async () => {
-    undoCommit.mockRejectedValue(new Error("The disk is full"));
+  it("says what was not undone and why, and can be tried again", async () => {
+    undoCommit.mockRejectedValueOnce(new Error("The disk is full")).mockResolvedValue({ reverted: ["c0ffee"], conflict: null });
     await pressUndo(() => undefined);
-    expect(toasts()).toEqual(["The disk is full"]);
+    expect(toasts()).toEqual(["Not undone: Added the kit. The disk is full"]);
+    expect(latest().failed).toBe(true);
+    expect(latest().action!.label).toBe("Try again");
+    await latest().action!.run();
+    expect(toasts().at(-1)).toBe("Took the kit back out");
   });
 
   it("is not offered for a change that left no commit", () => {
