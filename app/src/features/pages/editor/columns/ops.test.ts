@@ -168,6 +168,20 @@ describe("the ratio", () => {
 });
 
 describe("the gutter and the block handle", () => {
+  it("a gutter follows the pointer to the end, and one step writes the widths", async () => {
+    const note = openNote(h.crepe, fixture("01-two-columns.md"));
+    const gutter = h.view().dom.querySelector<HTMLElement>(".kasten-columns-gutter")!;
+    const send = (type: string, clientX: number) => gutter.dispatchEvent(new PointerEvent(type, { clientX, button: 0, pointerId: 1, bubbles: true, cancelable: true }));
+    send("pointerdown", 400);
+    send("pointermove", 390);
+    // The editor hears of what changed in the page before the next move.
+    await new Promise((done) => setTimeout(done, 30));
+    expect(gutter.isConnected).toBe(true);
+    send("pointermove", 100);
+    send("pointerup", 100);
+    expect(note.save()).toContain("<!-- columns 10/90 -->");
+  });
+
   it("arrow keys on a focused gutter move it by 5%, Home gives equal widths again", () => {
     const text = fixture("01-two-columns.md");
     const note = openNote(h.crepe, text);
