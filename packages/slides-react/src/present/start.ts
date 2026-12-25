@@ -17,6 +17,7 @@ import { readControls, readToolbar } from "./options.ts";
 import { nothingToShow } from "./plan.ts";
 import { showScreen } from "./screen.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
+import { TalkVoice } from "../voice/talk-voice.ts";
 import type { PresentSync } from "./sync.ts";
 import { troubleWords } from "./troubles.ts";
 
@@ -153,6 +154,8 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
     presentation?.update({ note });
     if (!link) host.notify?.(note);
   };
+  // The microphone is opened only when the person switches it on in the presenter's window.
+  const voice = options.rehearse && host.voice ? new TalkVoice(host.voice, deck.id) : null;
   let drawn: Parameters<NonNullable<PresentOptions["onInk"]>>[0] | null = null;
 
   try {
@@ -182,6 +185,7 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       },
       ...(options.view ? { view: options.view } : {}),
       ...(options.rehearse ? { rehearse: true } : {}),
+      ...(voice ? { voice } : {}),
       onPresenter: () => void openLink(),
       // The host's own pages: the ones a deck embeds are read through it, and a link to one opens its panel.
       pages: host,
@@ -190,6 +194,7 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       ...(screen ? { fullscreen: screen.toggle } : {}),
       onClosed: (slide) => {
         closed = true;
+        void voice?.end();
         finished?.();
         screen?.release();
         link?.post({ type: "bye" });

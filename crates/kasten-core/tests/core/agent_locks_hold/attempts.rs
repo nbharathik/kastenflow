@@ -398,6 +398,20 @@ pub(super) fn attempts(v: &Things) -> Vec<Attempt> {
         },
     );
     last(
+        "the title of a board it names",
+        AgentOp::RenameBoard {
+            path: v.board.clone(),
+            title: "Other".into(),
+        },
+    );
+    last(
+        "the project of a board it names",
+        AgentOp::MoveBoard {
+            path: v.board.clone(),
+            project: Some("photo-organiser".into()),
+        },
+    );
+    last(
         "the title of a diagram it shows",
         AgentOp::RenameDiagram {
             path: v.flow.clone(),

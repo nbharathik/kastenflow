@@ -180,7 +180,7 @@ pub(crate) fn not_an_action(name: &str) -> Result<()> {
 /// The text of the template called `name`: the vault's own file, or, when the
 /// vault has none (made before it shipped, or deleted), the one that ships
 /// with the app.
-fn template_text(vault: &Vault, name: &str) -> Result<String> {
+pub(crate) fn template_text(vault: &Vault, name: &str) -> Result<String> {
     not_an_action(name)?;
     let slug = slugify(name);
     match vault.read(&format!("templates/{slug}.md")) {

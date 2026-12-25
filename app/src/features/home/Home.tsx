@@ -8,6 +8,8 @@ import "../dashboard/dashboard.css";
 import "./home.css";
 import "./cards.css";
 
+import { lazy, Suspense } from "react";
+
 import { Button } from "../../ui/Button";
 import { BackupCard } from "../backup/told-up-front";
 import { useBoards } from "../boards/store";
@@ -21,6 +23,8 @@ import { AgentStrip } from "./AgentStrip";
 import { HomeBar } from "./HomeBar";
 import { HomeSectionView } from "./HomeSections";
 import { homeSections, inZone, type HomeSection } from "./sections";
+
+const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);
@@ -51,6 +55,14 @@ export function Home() {
         <div className="kasten-home-body">
           <div className="kasten-home-main">
             {welcome ? <Welcome /> : main.map(cell)}
+            {/* PDFs and kept pages being read; nothing shows without one. */}
+            {!welcome && (
+              <div className="kasten-home-cell" data-section="reading">
+                <Suspense fallback={null}>
+                  <ContinueReading />
+                </Suspense>
+              </div>
+            )}
             {/* Collections pinned here; nothing shows until one is. */}
             {!welcome && (
               <div className="kasten-home-cell" data-section="collections">

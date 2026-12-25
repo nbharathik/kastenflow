@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { IconButton } from "../../../../ui/Button";
 import { Icon, type IconName } from "../../../../ui/Icon";
 import { Segmented as Kit } from "../../../../ui/Segmented";
+import { useHandsFocusOn } from "./focus";
 import { HelpTip } from "./HelpTip";
 import { groupById, rowDomId, sectionId, type SettingEntry } from "./index";
 import { useReset } from "./reset";
@@ -47,7 +48,7 @@ export function Group({ title, sub = false, help, action, found = false, childre
   if (!found && !cardDrawn(view, title)) return null;
   const headed = sub || (view.group !== null && groupById(view.group).title !== title);
   return (
-    <section id={sectionId(title)} aria-label={title} className="kasten-set-group">
+    <section id={sectionId(title)} aria-label={title} className={`kasten-set-group${view.flash === title ? " is-flash" : ""}`}>
       {headed && (
         <div className="kasten-set-sub">
           <h3>{title}</h3>
@@ -79,7 +80,14 @@ function Name({ id, text }: { id?: string; text: string }) {
 
 const ChangedDot = () => <span role="img" aria-label="Changed from the usual" title="Changed from the usual" className="kasten-set-dot" />;
 
-const ResetButton = ({ name, onReset }: { name: string; onReset(): unknown }) => <IconButton icon="undo" label={`Reset ${name}`} title="Back to the usual" size="sm" onClick={() => void onReset()} />;
+function ResetButton({ name, onReset }: { name: string; onReset(): unknown }) {
+  const button = useHandsFocusOn();
+  return <IconButton ref={button} icon="undo" label={`Reset ${name}`} title="Back to the usual" size="sm" className="kasten-set-reset" onClick={() => void onReset()} />;
+}
+
+/** The way back beside a name while the setting differs, or the room for it: a change moves nothing. */
+const WayBack = ({ name, modified, onReset }: { name: string; modified: boolean; onReset: (() => unknown) | undefined }) =>
+  onReset ? modified ? <ResetButton name={name} onReset={onReset} /> : <span className="kasten-set-reset" aria-hidden="true" /> : null;
 
 interface RowProps {
   /** The setting's entry in the index: its label and explanation come from there. */
@@ -124,7 +132,7 @@ export function Row({ id, label, detail, help, icon, modified = false, onReset, 
           {icon && <Icon name={icon} className="kasten-set-icon" />}
           <Name id={id} text={name} />
           {explanation && note !== explanation && <HelpTip label={name}>{explanation}</HelpTip>}
-          {modified && onReset && <ResetButton name={name} onReset={onReset} />}
+          <WayBack name={name} modified={modified} onReset={onReset} />
         </div>
         {why && (
           <div className="kasten-set-why">
@@ -169,7 +177,7 @@ export function Block({ id, titled = false, modified = false, onReset, children 
               <Marked text={entry.label} />
             </span>
             {long && <HelpTip label={entry.label}>{entry.help}</HelpTip>}
-            {modified && onReset && <ResetButton name={entry.label} onReset={onReset} />}
+            <WayBack name={entry.label} modified={modified} onReset={onReset} />
           </div>
           {entry.help && !long && <div className="kasten-set-detail">{entry.help}</div>}
         </div>

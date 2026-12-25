@@ -17,7 +17,7 @@ use crate::text_highlights::{
 use crate::time::Instant;
 use crate::vault::Vault;
 
-fn read_highlights(vault: &Vault, note: &str) -> Result<TextHighlights> {
+pub(in crate::engine) fn read_highlights(vault: &Vault, note: &str) -> Result<TextHighlights> {
     let rel = text_highlights::sidecar_of(note)?;
     read_sidecar(vault, &rel, HIGHLIGHTS)?
         .map_or_else(|| Ok(TextHighlights::new()), |t| TextHighlights::parse(&t))
@@ -31,13 +31,32 @@ impl Kasten {
         if companions::pdf_owns_highlights(&self.vault, note) {
             return Ok(Vec::new());
         }
-        Ok(read_highlights(&self.vault, note)?.highlights())
+        self.with_text_cards(read_highlights(&self.vault, note)?.highlights())
+    }
+
+    /// Each highlight's card path, where its card exists.
+    pub(super) fn with_text_cards(
+        &self,
+        mut highlights: Vec<TextHighlight>,
+    ) -> Result<Vec<TextHighlight>> {
+        for h in &mut highlights {
+            h.card = match &h.card_id {
+                Some(id) => self.path_of_id(id)?,
+                None => None,
+            };
+        }
+        Ok(highlights)
+    }
+
+    /// `highlight` with its card's path, as an op that changed it answers.
+    fn with_text_card(&self, highlight: TextHighlight) -> Result<TextHighlight> {
+        Ok(self.with_text_cards(vec![highlight])?.remove(0))
     }
 
     /// Changes the highlights file of `note` in one commit: `change` edits it
     /// and gives its result with the commit message, or None for the message
     /// when nothing changed (then nothing is written).
-    fn edit_highlights<T>(
+    pub(super) fn edit_highlights<T>(
         &self,
         actor: &Actor,
         op: &str,
@@ -98,13 +117,15 @@ impl Kasten {
         edit: &TextHighlightEdit,
         now: Instant,
     ) -> Result<TextHighlight> {
-        self.edit_highlights(actor, "edit_text_highlight", note, now, |file, title| {
-            let (edited, changed) = file.edit(id, edit)?;
-            Ok((
-                edited,
-                changed.then(|| format!("highlight: edit on {title}")),
-            ))
-        })
+        let edited =
+            self.edit_highlights(actor, "edit_text_highlight", note, now, |file, title| {
+                let (edited, changed) = file.edit(id, edit)?;
+                Ok((
+                    edited,
+                    changed.then(|| format!("highlight: edit on {title}")),
+                ))
+            })?;
+        self.with_text_card(edited)
     }
 
     /// Gives highlight `id` a new place (its quote and what stands around it),
@@ -117,13 +138,15 @@ impl Kasten {
         anchor: &TextAnchor,
         now: Instant,
     ) -> Result<TextHighlight> {
-        self.edit_highlights(actor, "move_text_highlight", note, now, |file, title| {
-            let (moved, changed) = file.relocate(id, anchor)?;
-            Ok((
-                moved,
-                changed.then(|| format!("highlight: move on {title}")),
-            ))
-        })
+        let moved =
+            self.edit_highlights(actor, "move_text_highlight", note, now, |file, title| {
+                let (moved, changed) = file.relocate(id, anchor)?;
+                Ok((
+                    moved,
+                    changed.then(|| format!("highlight: move on {title}")),
+                ))
+            })?;
+        self.with_text_card(moved)
     }
 
     /// Takes highlight `id` off the page. Only a person does; history keeps it.

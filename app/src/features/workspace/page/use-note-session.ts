@@ -15,6 +15,7 @@ import { editorSoon } from "../../pages/editor/ready";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
+import { whereChanged } from "../own-window";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { takeAhead } from "./ahead";
@@ -204,7 +205,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           void ws.refresh();
           if (!isOpen(session, next)) {
             // The page was left while its last edits were being written: what is open now is not this page, so only say where the edits went.
-            ws.toast(`“${current.meta.title}” changed outside KastenFlow as you left it, so your last edits were kept in a copy`, { label: "Open the copy", run: () => useWorkspace.getState().openPath(copy) });
+            ws.toast(`“${current.meta.title}” changed ${whereChanged(current.meta.path)} as you left it, so your last edits were kept in a copy`, { label: "Open the copy", run: () => useWorkspace.getState().openPath(copy) });
             return;
           }
           setConflict(copy);
@@ -214,13 +215,13 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
         onMerged: (merged, waiting) => {
           const ws = useWorkspace.getState();
           if (!isOpen(session, next)) {
-            ws.toast(`“${merged.meta.title}” also changed outside KastenFlow as you left it; both edits were kept`);
+            ws.toast(`“${merged.meta.title}” also changed ${whereChanged(merged.meta.path)} as you left it; both edits were kept`);
             // Typing that still waited goes on top of the merged page, as the page would have written it.
             if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "failed"));
             return;
           }
           if (!takeIn(next, merged, waiting ?? undefined)) start(merged, pageView(next), waiting);
-          ws.toast("This page also changed outside KastenFlow; both edits were kept");
+          ws.toast(`This page also changed ${whereChanged(merged.meta.path)}; both edits were kept`);
         },
         onLate: (before, typed) => {
           // A key pressed as the page started again: it goes on top of the page that took this one's place.

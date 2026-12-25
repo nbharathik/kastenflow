@@ -1,0 +1,260 @@
+/* The Skills view and its dialogs. Tokens only. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-skills-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .kasten-skills-bar .ui-search {
+    width: 220px;
+  }
+  .kasten-skills-foot {
+    padding: var(--space-3) var(--space-4) var(--space-8);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+
+  /* The switch: small enough for a row, with more room to hit than it shows. */
+  .kasten-skill-switch {
+    position: relative;
+    width: 28px;
+    height: 16px;
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-faint);
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-skill-switch::before {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
+  .kasten-skill-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-full);
+    background: var(--color-canvas);
+    transition: transform var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-skill-switch[aria-checked="true"] {
+    background: var(--color-accent);
+  }
+  .kasten-skill-switch[aria-checked="true"]::after {
+    background: var(--color-on-accent);
+    transform: translateX(12px);
+  }
+  .kasten-skill.is-off .ui-row-title {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+
+  /* No skills yet: one line, one button, and a few to begin with. */
+  .kasten-skills-first {
+    max-width: 640px;
+    margin: var(--space-8) auto 0;
+  }
+  .kasten-skills-first > h2 {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-17);
+    font-weight: 600;
+  }
+  .kasten-skills-first > p {
+    margin-bottom: var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-skills-first > h3 {
+    margin: var(--space-8) 0 var(--space-1);
+    padding: 0 var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 500;
+  }
+  .kasten-skills-first > .ui-btn.is-quiet {
+    margin: var(--space-2) 0 0 var(--space-2);
+  }
+
+  /* What these rows are for shows without the pointer. */
+  .kasten-skills-first .ui-row-actions {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* New skill: the ways at the top, then two columns, the right one read. */
+  .kasten-skill-new {
+    display: flex;
+    width: min(860px, 100%);
+    height: min(640px, 88vh);
+    flex-direction: column;
+  }
+  .kasten-skill-new > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-4) var(--space-5) var(--space-3);
+  }
+  .kasten-skill-new > header h2 {
+    font-size: var(--text-16);
+    font-weight: 600;
+  }
+  .kasten-skill-way {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    border-top: 1px solid var(--color-line);
+  }
+  .kasten-skill-two {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .kasten-skill-two > * {
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .kasten-skill-two > :last-child {
+    border-left: 1px solid var(--color-line);
+  }
+  .kasten-skill-list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .kasten-skill-list > .ui-search {
+    margin: var(--space-3) var(--space-4) var(--space-2);
+  }
+  .kasten-skill-list > .kasten-skill-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+  }
+  .kasten-skill-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+  }
+  .kasten-skill-form > label,
+  .kasten-skill-form > fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: var(--text-13);
+    font-weight: 500;
+  }
+  .kasten-skill-form textarea {
+    min-height: 160px;
+    height: auto;
+    flex: 1;
+    padding: var(--space-2) 10px;
+    font-weight: 400;
+    line-height: 1.5;
+    resize: none;
+  }
+  .kasten-skill-form > label.is-text {
+    min-height: 190px;
+    flex: 1;
+  }
+  .kasten-skill-form .ui-field {
+    font-weight: 400;
+  }
+  .kasten-skill-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kasten-skill-read {
+    padding: var(--space-4) var(--space-5) var(--space-6);
+    font-size: var(--text-13);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .kasten-skill-read > h3 {
+    font-size: var(--text-17);
+    font-weight: 600;
+  }
+  .kasten-skill-read > .is-when {
+    margin: 2px 0 var(--space-3);
+    color: var(--color-muted);
+  }
+  .kasten-skill-read > .is-empty {
+    color: var(--color-muted);
+  }
+  .kasten-skill-new footer {
+    display: flex;
+    min-height: 56px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-5);
+    border-top: 1px solid var(--color-line);
+  }
+  .kasten-skill-new footer > [role="alert"],
+  .kasten-skill-new footer > .is-note {
+    min-width: 0;
+    flex: 1;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+  .kasten-skill-new footer > [role="alert"] {
+    color: var(--color-danger);
+  }
+  @media (max-width: 720px) {
+    .kasten-skill-two {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .kasten-skill-two > :last-child {
+      border-top: 1px solid var(--color-line);
+      border-left: 0;
+    }
+  }
+
+  /* On a page that is a skill: one quiet line under its title. */
+  .kasten-skill-mark {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-1) var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+  .kasten-skill-mark > button:not(.kasten-skill-switch) {
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 2px;
+  }
+  .kasten-skill-mark > button:not(.kasten-skill-switch):hover {
+    color: var(--color-ink);
+  }
+
+  @media (forced-colors: active) {
+    .kasten-skill-switch {
+      border: 1px solid ButtonText;
+      forced-color-adjust: none;
+      background: ButtonFace;
+    }
+    .kasten-skill-switch::after {
+      top: 1px;
+      background: ButtonText;
+    }
+    .kasten-skill-switch[aria-checked="true"] {
+      background: Highlight;
+    }
+    .kasten-skill-switch[aria-checked="true"]::after {
+      background: HighlightText;
+    }
+  }
+}

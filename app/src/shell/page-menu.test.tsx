@@ -40,6 +40,7 @@ describe("the page menu's structure", () => {
       "  New tab",
       "  Split view",
       "  Side peek",
+      "  Own window",
       "> Opens in",
       "Publish to the web…",
       "-",
@@ -65,6 +66,7 @@ describe("the page menu's structure", () => {
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",
+      "Use as an AI skill",
       "= Move to Trash",
     ]);
   });

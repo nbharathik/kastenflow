@@ -16,6 +16,7 @@ import { missing } from "./overlays/needs";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { redoNewest, undoNewest } from "./undo";
+import { openSettingsAt } from "./views/settings/jump";
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -33,6 +34,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "toggle-properties": toggleFoldOfOpenPage,
   undo: () => void undoNewest(),
   redo: () => void redoNewest(),
+  // Not from the palette's commands, which may not have loaded yet: the next letters are for its search.
+  settings: () => openSettingsAt({ focusSearch: true }),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
   // With no peek open there is no list to go along.

@@ -9,11 +9,13 @@ import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
 import { mark } from "../../lib/trace";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
+import { isReviewPath } from "../review-screens/place";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
 import { isProjectPage, opensChoice } from "./opens-in";
+import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
@@ -148,7 +150,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         void Promise.all([attempt((c) => c.boards()), attempt((c) => c.decks()), attempt((c) => c.diagrams())]).then(([boards, decks, diagrams]) => {
           if (get().client !== client) return;
           // A tag's database (`#tag`) stays open too.
-          // So does a journal day, written in or not.
+          // So does a journal day, written in or not, and a review, which is a place and not a file.
           // Only what was open when the window began is judged: a page made meanwhile is not in these lists yet.
           const current = new Set(get().notes.map((n) => n.path));
           const kept = (path: string) =>
@@ -156,6 +158,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
             known.has(path) ||
             current.has(path) ||
             path.startsWith("#") ||
+            isReviewPath(path, get().notes) ||
             JOURNAL_DAY.test(path) ||
             (path.endsWith(".canvas") && (!boards || boards.some((b) => b.path === path))) ||
             (path.endsWith(".deck") && (!decks || decks.some((d) => d.path === path))) ||
@@ -210,6 +213,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     go(place, how = "full") {
       if (!get().navigated) set({ navigated: true });
+      // A page's own window shows one place: a link is followed in it.
+      if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
       const { newTabs, peekMode } = usePrefs.getState();
       const { peek } = usePeek.getState();
       const { path } = place;
