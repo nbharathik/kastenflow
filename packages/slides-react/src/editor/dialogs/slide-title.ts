@@ -10,7 +10,7 @@ const textIn = (element: Element): string => (element.type === "text" ? wordsOf(
 
 /** What to call a slide in a list: its title, else the first words on it, else that it has none. */
 export function slideTitle(slide: Slide): string {
-  const title = slide.elements.find((e) => (e.placeholder === "title" || e.placeholder === "quote" || e.placeholder === "number") && textIn(e) !== "");
-  const first = title ?? slide.elements.find((e) => textIn(e) !== "");
+  const title = slide.elements?.find((e) => (e.placeholder === "title" || e.placeholder === "quote" || e.placeholder === "number") && textIn(e) !== "");
+  const first = title ?? slide.elements?.find((e) => textIn(e) !== "");
   return first ? textIn(first) : "Untitled slide";
 }
