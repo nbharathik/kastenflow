@@ -50,10 +50,15 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
         _ => format!("Looked at {what}"),
     };
     let done = &value["result"];
-    let paths = [text(done, "in"), text(done, "path")]
-        .into_iter()
-        .filter(|path| !path.is_empty())
-        .map(str::to_owned)
-        .collect();
+    // On a slide the answer is the deck's, with the file under `animation`.
+    let paths = [
+        text(done, "in"),
+        text(done, "path"),
+        text(&done["animation"], "file"),
+    ]
+    .into_iter()
+    .filter(|path| !path.is_empty())
+    .map(str::to_owned)
+    .collect();
     Some(Told { summary, paths })
 }

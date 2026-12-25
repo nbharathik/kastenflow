@@ -2,14 +2,15 @@
 //! a folder as a whole: a file History never had must not get into it because
 //! it moved, or a private file would go to the backup with the next push.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::Path;
 
-use git2::{StatusOptions, StatusShow};
+use git2::{Index, Repository, StatusOptions, StatusShow};
 
 use super::History;
-use super::folder::{add_lines, local_only};
+use super::folder::{LOCAL_FILES, add_lines, local_only};
+use super::merging::trashed_from;
 use crate::error::Result;
 use crate::rollback::Rollback;
 
@@ -37,6 +38,47 @@ impl History {
         Ok(paths
             .into_iter()
             .partition(|path| index.get_path(Path::new(path), 0).is_some()))
+    }
+
+    /// Whether the person's own ignore list keeps the file at `path` out: it
+    /// names the file, or where one in the trash came from, and history never
+    /// had it. One that history has goes on being kept, as git does it.
+    pub(super) fn kept_out(repo: &Repository, index: &Index, path: &str) -> bool {
+        let from = trashed_from(path).unwrap_or(path);
+        !from.starts_with(".kasten/")
+            && [path, from]
+                .iter()
+                .all(|at| index.get_path(Path::new(at), 0).is_none())
+            && repo.is_path_ignored(from).unwrap_or(false)
+    }
+
+    /// Those of the notes at `paths` that the ignore lists keep out of history,
+    /// for the person to know that no version and no backup has them.
+    pub(crate) fn notes_kept_out(&self, paths: HashSet<String>) -> Result<Vec<String>> {
+        if !self.has_own_rules() {
+            return Ok(Vec::new());
+        }
+        let repo = self.repo();
+        let index = Self::fresh_index(&repo)?;
+        let mut out: Vec<String> = paths
+            .into_iter()
+            .filter(|path| Self::kept_out(&repo, &index, path))
+            .collect();
+        out.sort();
+        Ok(out)
+    }
+
+    /// Whether an ignore list has a line that KastenFlow did not put there.
+    fn has_own_rules(&self) -> bool {
+        [".gitignore", ".git/info/exclude"].iter().any(|list| {
+            fs::read_to_string(self.root.join(list)).is_ok_and(|text| {
+                text.lines().map(str::trim).any(|line| {
+                    !line.is_empty()
+                        && !line.starts_with('#')
+                        && !LOCAL_FILES.lines().any(|own| own.trim() == line)
+                })
+            })
+        })
     }
 
     /// Which of the files at `paths` the ignore lists leave out.

@@ -18,19 +18,24 @@ Inbox, the journal, tasks, the calendar and reviews.
 
 ## Start at Home
 
-Home has one line to write in, and below it what matters today: what is due and overdue,
-what waits in the Inbox, what you worked on last, the next dates, your to-dos and the
-journal.
+Home has one line to write in, and below it the way back into your work.
 
-![Home with the line to write in, recent pages, the next dates, to-dos and the journal](screenshots/home.webp)
+![Home with the line to write in, the things to go on with, today, what needs an answer and the projects](screenshots/home.webp)
 
-- Write in the line at the top and press `Enter`: it is kept in the Inbox. `Ctrl+Enter`
+- **Write in the line** at the top and press `Enter`: it is kept in the Inbox. `Ctrl+Enter`
   keeps it and opens it. Type `/` first for a list of actions.
-- **From earlier** shows one old page or highlight a day, first those of this day in past
-  years. **Another** shows the next.
-- **Customize home**, beside **New**, turns sections on and off and puts them in order.
-  Projects, the Inbox, the week, whiteboards and decks are there to add. **Reset to the
-  simple layout** brings the first set back.
+- **Go on with** shows what you last worked on, and a press opens it at the place you left it.
+  **Not now** puts one away until you work on it again, and the pin keeps one in front.
+- **Today** has the day's events and to-dos. **Move to today** takes along what is left from
+  before.
+- **Needs you** has a line for each thing that waits for your answer, such as changes by agents
+  or the Inbox.
+- **Projects** shows up to five, each with its next step. You can tick it there.
+- **From earlier** shows one old page or highlight a day.
+
+**Customize home**, beside **New**, turns parts on and off and puts them in order. The week, recent
+pages, the journal, whiteboards and decks are there to add. **Reset to the usual layout** brings
+the first set back.
 
 ## Catch a thought
 

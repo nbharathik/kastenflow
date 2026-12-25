@@ -21,6 +21,7 @@ import { captureCard } from "../workspace/capture-card";
 import { dragNotes } from "../workspace/drag";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
+import { useThings } from "../workspace/things";
 import { projects } from "../workspace/tree";
 import { BulkBar } from "./BulkBar";
 import { searchedWords, usePageJump } from "../workspace/page/jump";
@@ -42,7 +43,13 @@ import { useCardList } from "./use-card-list";
 import { useOnlyMore } from "./use-glide";
 import { Said } from "../../ui/Said";
 
+export type { OpenEvent };
+
+const ThingHits = lazy(() => import("../search/things/ThingHits").then((m) => ({ default: m.ThingHits })));
 const AnimationShelf = lazy(() => import("../animations/place/AnimationShelf").then((m) => ({ default: m.AnimationShelf })));
+
+/** The most hits on whiteboards and in diagrams under the cards. */
+const THINGS = 12;
 
 /** Cards drawn at once; "Show more" adds as many again. */
 const PAGE = 200;
@@ -79,6 +86,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // "updated:this-week" as days, as the person's weeks start.
   const asked = useDayQuery(typed);
   const hits = useFullText(client, asked, notes);
+  // A board or a diagram is no card, so what is found on one has a list of its own, unless a filter asks for cards of some sort.
+  const things = useThings(client, hasFilters(filters) ? "" : asked.trim(), THINGS);
   const tagColors = useTagColors(client);
 
   const rows = useMemo(() => buildRows(notes), [notes]);
@@ -267,9 +276,9 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
           </Suspense>
         ) : rows.length === 0 ? (
           <EmptyVault />
-        ) : matched.length === 0 && searching ? (
+        ) : matched.length === 0 && (searching || things.waiting) ? (
           <p className="mt-16 text-center text-14 text-muted">Searching the full text…</p>
-        ) : matched.length === 0 ? (
+        ) : matched.length === 0 && things.hits.length > 0 ? null : matched.length === 0 ? (
           <NoMatch searched={typed.trim()} filters={defs.filter((f) => f.value !== null).length} onClear={clearAll} />
         ) : (
           <RowList key={mode} label="Cards" keys={keys} still={onlyMore} onClick={onClick} onDragStart={onDragStart} onMouseDown={noTextMarks}>
@@ -290,6 +299,11 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
               />
             )}
           </RowList>
+        )}
+        {!animations && things.hits.length > 0 && (
+          <Suspense fallback={null}>
+            <ThingHits hits={things.hits} />
+          </Suspense>
         )}
         {shown.length > visible.length && (
           <div className="mt-8 flex flex-col items-center gap-2">

@@ -124,7 +124,7 @@ pub(super) fn spec() -> ToolSpec {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "note": { "type": "string", "description": "The note's id, title or vault path." },
+                "note": { "type": "string", "description": "Its id, title or vault path." },
                 "notes": { "type": "array", "items": { "type": "string" }, "maxItems": MOST_NOTES, "description": "Several notes in the order of the talk, instead of `note`." },
                 "include_linked": { "type": "boolean", "description": "Also make sections of the notes it links to (the first six)." },
                 "title": { "type": "string", "description": "The deck's title, if not the note's (for several, their project's)." },

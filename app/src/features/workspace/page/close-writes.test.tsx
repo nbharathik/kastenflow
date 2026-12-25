@@ -5,7 +5,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const app = vi.hoisted(() => ({ steps: [] as string[], heard: new Map<string, (event: { payload: unknown }) => void>() }));
+const app = vi.hoisted(() => ({ steps: [] as string[], /** What the pages in windows of their own could not save. */ windows: [] as string[], heard: new Map<string, (event: { payload: unknown }) => void>() }));
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<object>()), inTauri: () => true, inWindow: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, run: (event: { payload: unknown }) => void) => {
@@ -16,6 +16,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (command: string, args: { says?: string; unsaved?: string[] } = {}) => {
     if (command === "closing_answer") app.steps.push(args.says!);
+    if (command === "close_page_windows") return app.windows;
     if (command === "pages_saved") app.steps.push(`saved but ${JSON.stringify(args)}`);
   },
 }));
@@ -39,6 +40,7 @@ let forget: (() => void)[] = [];
 beforeEach(() => {
   localStorage.clear();
   app.steps = [];
+  app.windows = [];
   app.heard.clear();
 });
 afterEach(() => {
@@ -159,4 +161,24 @@ it("tells a backup or an update what could not be written, by its own number", a
   render(<Window />);
   await sends("kasten://write-first", 7);
   await answers("page", 'saved but {"id":7,"unsaved":["Plan"]}');
+});
+
+it("says before a sync what is not saved, and writes nothing for it", async () => {
+  forget = [editor(slow("page"), "Plan")];
+  render(<Window />);
+  await sends("kasten://unsaved", 8);
+  await answers('saved but {"id":8,"unsaved":["Plan"]}');
+});
+
+it("does not quit after trying again while a page in its own window still cannot be saved", async () => {
+  app.windows = ["projects/trip/Plan.md"];
+  render(<Window />);
+  await asks("quit");
+  app.steps = [];
+  await press("Try again");
+  expect(await screen.findByText(/still could not be saved/)).toBeTruthy();
+  expect(app.steps).toEqual([]);
+  app.windows = [];
+  await press("Try again");
+  await answers("written");
 });

@@ -5,6 +5,7 @@
 
 import type { NodeChange } from "@xyflow/react";
 
+import { say } from "../../../../lib/say";
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
 import type { NoticeHow } from "../../../workspace/notices";
 import type { SaveState } from "../../../workspace/page/page-session";
@@ -29,6 +30,8 @@ export interface BoardDeps {
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
+  /** The board is at `path` now. */
+  moved?(path: string): void;
   /** Reads the lists of notes again, after notes were made or put away. */
   refresh?(): Promise<void>;
   /** Moves a note to the trash (with the app's own undo toast). */
@@ -72,7 +75,7 @@ export class BoardController {
   private sized: { id: string; width: number; height: number } | null = null;
 
   constructor(
-    readonly path: string,
+    public path: string,
     doc: BoardDoc,
     readonly deps: BoardDeps,
   ) {
@@ -80,6 +83,14 @@ export class BoardController {
     this.words = new BoardWords(path, () => this.title, () => this.onSaving());
     this.queue = new BoardQueue(deps.client, path, doc, (next) => showDoc(this.store, next), (server) => this.words.over(server));
     this.history = new BoardHistory(this.queue, () => this.store.setState({ canUndo: this.history.canUndo, canRedo: this.history.canRedo }));
+  }
+
+  /** The board was renamed or moved: from here on everything is about it there. */
+  moveTo(path: string): void {
+    this.path = path;
+    this.deps.moved?.(path);
+    this.queue.path = path;
+    this.words.moveTo(path);
   }
 
   get doc(): BoardDoc {
@@ -199,6 +210,7 @@ export class BoardController {
       if (notes) void this.deps.refresh?.();
       const words = leftAlone(done, kept, did);
       if (words) this.deps.toast(words);
+      else if (did) say(done);
     } catch (err) {
       this.failed(err);
     }

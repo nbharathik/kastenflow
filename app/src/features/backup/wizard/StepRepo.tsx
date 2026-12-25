@@ -1,11 +1,13 @@
 // Step 3: the repository. A new private one is the default (one click, the
 // name filled in); an existing private one can be chosen instead.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { RepoRow } from "../../../lib/vault/backup-types";
 import { Button } from "../../../ui/Button";
 import { Segmented } from "../../../ui/Segmented";
+import { githubAccount } from "../api";
+import { NO_KEYCHAIN } from "../parts";
 import { chooseRepo } from "./choose";
 import { ExistingRepo } from "./ExistingRepo";
 import { NewRepo } from "./NewRepo";
@@ -24,6 +26,19 @@ export function StepRepo() {
   const [picked, setMode] = useState<Mode | null>(null);
   const mode = picked ?? (cannotCreate ? "existing" : first);
   const [busy, setBusy] = useState(false);
+  const [sessionOnly, setSessionOnly] = useState(false);
+  useEffect(() => {
+    let live = true;
+    githubAccount().then(
+      (account) => live && setSessionOnly(account.sessionOnly === true),
+      () => {
+        // Not known: Settings says it once it is.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const [problem, setProblem] = useState<string | null>(null);
 
   const choose = async (repo: RepoRow) => {
@@ -40,7 +55,7 @@ export function StepRepo() {
 
   return (
     <>
-      {login && <p className="kasten-wiz-note">Signed in to GitHub as {login}.</p>}
+      {login && <p className="kasten-wiz-note">Signed in to GitHub as {login}.{sessionOnly && ` ${NO_KEYCHAIN}.`}</p>}
       {verdict ? (
         <RepoVerdict
           verdict={verdict}

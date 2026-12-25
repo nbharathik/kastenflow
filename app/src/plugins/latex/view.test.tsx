@@ -286,6 +286,16 @@ describe("an open LaTeX document", () => {
     await waitFor(() => expect(fake.backend.build).toHaveBeenCalledTimes(1));
   });
 
+  it("asks the same for Tectonic, and offers pdfLaTeX only where it is", async () => {
+    fake.state.engines = { engines: [], chosen: null, error: { kind: "no-engine", message: "This document builds with Tectonic.", next: "allow-tectonic-only" } };
+    open();
+    const card = await screen.findByRole("group", { name: "Tectonic needs your permission" });
+    expect(within(card).queryByRole("button", { name: "Use pdfLaTeX instead" })).toBeNull();
+    expect(fake.backend.build).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByRole("button", { name: "Allow Tectonic" }));
+    await waitFor(() => expect(fake.backend.setEngine).toHaveBeenCalledWith(FOLDER, "tectonic"));
+  });
+
   it("a document that cannot be opened says why", async () => {
     fake.backend.files.mockRejectedValueOnce("That folder is not a LaTeX document");
     open();
