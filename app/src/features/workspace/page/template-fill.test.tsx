@@ -59,6 +59,19 @@ describe("an empty page", () => {
     expect(editor.onTemplate).toBeTypeOf("function");
   });
 
+  it("offers Undo for the filling, by its own entry in the history", async () => {
+    const entry = { id: "abc", message: "template: Fresh from paper" };
+    vi.spyOn(vault, "history").mockResolvedValue([entry] as never);
+    const undone = vi.spyOn(vault, "undoCommit").mockResolvedValue(undefined as never);
+    const editor = await open(PAGE);
+    act(() => editor.onTemplate!());
+    await act(async () => useShell.getState().gallery!.onPick!("paper"));
+    const words = () => useWorkspace.getState().toasts.find((t) => t.text === "Filled from the template");
+    await expect.poll(words, { timeout: 5_000 }).toBeTruthy();
+    await act(async () => words()!.action!.run());
+    await expect.poll(() => undone.mock.calls[0]?.[0]).toBe("abc");
+  });
+
   it("fills from the template picked after Template…, keeping its title", async () => {
     const editor = await open(PAGE);
     act(() => editor.onTemplate!());

@@ -6,9 +6,19 @@
 import { REPLACE_LIMITS } from "../../../lib/vault/replace-types";
 import type { FindSpec, NoteFile, NoteMatches, NoteMeta, ReplaceRequest } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { checkSpec, checkWith, findInBody, replaceInBody, samplesOf, titleMatches } from "./replace-text";
+import { findInBody, samplesOf, titleMatches } from "./replace-text";
+import { checkSpec, checkWith, replaceInBody } from "./replace-write";
 
 const SAMPLES = 3;
+/** What `write` makes, or its refusal with the page it is about, as the core says it. */
+function written<T>(title: string, write: () => T): T {
+  try {
+    return write();
+  } catch (err) {
+    throw new Error(`${err instanceof Error ? err.message : String(err)}. The page is “${title}”`, { cause: err });
+  }
+}
+
 const STALE = "Some pages changed since the preview, so nothing was replaced. Look again.";
 
 /** A page to write: its new text and how many matches it held. */
@@ -92,7 +102,7 @@ export function planAmong(within: () => readonly string[], read: (path: string) 
     if (note.hash !== expected.hash) throw new Error(STALE);
     if (note.meta.locked) throw new Error(`“${note.meta.title}” is locked, so nothing was replaced. Unlock it, or leave it out`);
     const parts = splitFrontmatter(note.text);
-    const { text, count } = replaceInBody(parts.body, request.spec, request.with);
+    const { text, count } = written(note.meta.title, () => replaceInBody(parts.body, request.spec, request.with));
     if (count !== expected.count) throw new Error(STALE);
     const next = parts.prefix + text;
     if (splitFrontmatter(next).prefix !== parts.prefix) throw new Error(`That would change the frontmatter of ${expected.path}, so nothing was replaced`);
