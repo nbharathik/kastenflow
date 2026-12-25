@@ -113,6 +113,20 @@ describe("words left by an earlier run", () => {
     expect(leftUnsaved()).toEqual([]);
   });
 
+  it("open their page where its new title puts it, and stay while that title cannot be saved", async () => {
+    const { hash, meta } = await vault.read(PLAN);
+    left([PLAN, { title: "Plan", retitled: "Route", body: "Buy bread\n\nWalk\n", base: hash, id: meta.id }]);
+    const rename = vi.spyOn(workspace(), "rename").mockResolvedValue(false);
+    look();
+    await press("Open “Route”");
+    expect(leftUnsaved()).toHaveLength(1);
+    rename.mockRestore();
+    await press("Open “Route”");
+    expect(workspace().place.path).toBe("library/route.md");
+    expect(await bodyOf("library/route.md")).toBe("Buy bread\n\nWalk\n");
+    expect(leftUnsaved()).toEqual([]);
+  });
+
   it("become a page of their own when theirs is gone, or is another page now", async () => {
     left([PLAN, { title: "Plan", id: "01K5Y2WE1C0MEOTHER00000001" }], ["library/gone.md", { title: "Gone", body: "Kept\n" }]);
     look();
