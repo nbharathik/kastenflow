@@ -15,6 +15,10 @@ import { AppShell } from "./AppShell";
 import { choose, click, noRow, row, titles, unfold } from "./sidebar/test-tree";
 import { forgetTree } from "./sidebar/tree-state";
 import { availableNav, defaultPinned, findNav } from "./nav";
+import { fetchPutOff } from "../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/welcome.md": "---\nid: 01K5Y2WE1C0MEPAGE000000001\ntitle: Welcome\nicon: 👋\n---\nHello [[Roadmap]].\n",

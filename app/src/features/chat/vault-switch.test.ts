@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { forgetChats } from "./forget";
+import { forgetChats } from "./other-vault";
 import { forgetPageThreads, freshThreadOfPage, threadOfPage } from "./panels/page-thread";
 import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
