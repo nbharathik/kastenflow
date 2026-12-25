@@ -51,15 +51,25 @@ function useSaidWhenNotSaved(): void {
 /** Keeps the state fresh for as long as the window is open, whether or not it is shown. */
 export function useActivityWatch(): void {
   const client = useWorkspace((s) => s.client);
-  const commitError = useVaultStatus((s) => s.error);
-  const status = useVaultStatus((s) => s.status);
   const stamp = useStamp("notes", "boards", "decks");
   // Read after a change to the vault has settled, after a commit, and on a slow beat for what happens outside (proposals, copies). Only the light look: the whole report is read where it is shown.
   useEffect(() => {
     if (!client) return;
-    const timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [client, stamp, status, commitError]);
+    let timer: ReturnType<typeof setTimeout>;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
+    };
+    soon();
+    // Listened to here and not drawn from: the status is read every minute, and the whole window would be drawn again with it.
+    const stop = useVaultStatus.subscribe((now, was) => {
+      if (now.status !== was.status || now.error !== was.error) soon();
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [client, stamp]);
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
   useSaidWhenNotSaved();
 }
