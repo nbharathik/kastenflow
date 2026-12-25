@@ -25,6 +25,7 @@ mod mcp_latex_files;
 mod mcp_latex_more;
 mod mcp_pages;
 mod mcp_parity;
+mod mcp_prompts;
 mod mcp_read;
 mod mcp_resources;
 mod mcp_skills;

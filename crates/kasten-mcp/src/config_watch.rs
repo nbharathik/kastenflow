@@ -96,9 +96,17 @@ impl ToolsWatch {
     }
 }
 
+/// Watches both what the tools depend on and the skills, which are the prompts, until the client goes away.
+pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>) {
+    tokio::select! {
+        () = watch_tools(Arc::clone(&kasten), peer.clone()) => {}
+        () = crate::mcp_prompts::watch(kasten, peer) => {}
+    }
+}
+
 /// Looks at the config for as long as the client is connected, and sends it
 /// `notifications/tools/list_changed` when the tools changed.
-pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>) {
+async fn watch_tools(kasten: Arc<Kasten>, peer: Peer<RoleServer>) {
     let mut tools = ToolsWatch::new(kasten);
     loop {
         tokio::time::sleep(EVERY).await;
