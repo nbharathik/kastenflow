@@ -88,6 +88,19 @@ fn works_here(dir: &Path) -> io::Result<bool> {
     hard_links_work(dir)
 }
 
+/// `err` in plain words when this account may not write in the vault at `root`.
+fn not_writable(root: &Path, err: io::Error) -> Error {
+    match err.kind() {
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+            Error::Invalid(format!(
+                "KastenFlow may not write in {}. Give your account the right to change this folder, or move it to a place of your own, and open it again.",
+                root.display()
+            ))
+        }
+        _ => err.into(),
+    }
+}
+
 /// Refuses the vault at `root` when its drive has no hard links. Writes
 /// nothing but the probe's own two temporary files in `.kasten/`; a `.kasten/`
 /// folder made only for the probe is taken away again (`remove_dir` takes only
@@ -96,9 +109,9 @@ pub(crate) fn require_hard_links(root: &Path) -> Result<()> {
     let dir = root.join(".kasten");
     let made = !dir.exists();
     if made {
-        fs::create_dir_all(&dir)?;
+        fs::create_dir_all(&dir).map_err(|err| not_writable(root, err))?;
     }
-    if works_here(&dir)? {
+    if works_here(&dir).map_err(|err| not_writable(root, err))? {
         return Ok(());
     }
     if made {
@@ -221,6 +234,22 @@ mod tests {
             assert_eq!(err.kind(), kind);
         }
         assert!(names(&temp.0).is_empty(), "the probe's files are removed");
+    }
+
+    #[test]
+    fn a_folder_that_may_not_be_written_is_said_in_plain_words() {
+        for kind in [
+            io::ErrorKind::PermissionDenied,
+            io::ErrorKind::ReadOnlyFilesystem,
+        ] {
+            let said = not_writable(Path::new("/notes"), kind.into()).to_string();
+            assert!(
+                said.starts_with("KastenFlow may not write in /notes."),
+                "{said}"
+            );
+        }
+        let other = not_writable(Path::new("/notes"), io::ErrorKind::StorageFull.into());
+        assert!(matches!(other, Error::Io(_)));
     }
 
     #[test]

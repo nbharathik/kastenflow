@@ -6,25 +6,27 @@
 // call is left out when the client grows.
 
 import { localStamp } from "../templates/template-vars";
-import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
-import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
+import type { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
+import type { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
-import { AUTOMATION_RULES } from "../../lib/vault/automation-types";
-import { BATCH_RULES } from "../../lib/vault/batch-types";
-import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
-import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
-import { COLLECTION_RULES } from "../../lib/vault/collection-types";
+import type { AUTOMATION_RULES } from "../../lib/vault/automation-types";
+import type { BATCH_RULES } from "../../lib/vault/batch-types";
+import type { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
+import type { BUNDLE_RULES } from "../../lib/vault/bundle-types";
+import type { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
-import { HEALTH_RULES } from "../../lib/vault/health-types";
-import { JOURNAL_RULES } from "../../lib/vault/journal-types";
-import { PLAN_RULES } from "../../lib/vault/plan-types";
+import type { HEALTH_RULES } from "../../lib/vault/health-types";
+import type { JOURNAL_RULES } from "../../lib/vault/journal-types";
+import type { PLAN_RULES } from "../../lib/vault/plan-types";
+import { MOVE_RULES } from "../../lib/vault/move-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
-import { REFERENCE_RULES } from "../../lib/vault/reference-types";
-import { RESCUE_RULES } from "../../lib/vault/rescue-types";
-import { REVISION_RULES } from "../../lib/vault/revision-types";
-import { SEARCH_RULES } from "../../lib/vault/search-types";
-import { TASK_RULES } from "../../lib/vault/task-types";
-import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
+import type { DESK_RULES } from "../../lib/vault/desk-types";
+import type { REFERENCE_RULES } from "../../lib/vault/reference-types";
+import type { RESCUE_RULES } from "../../lib/vault/rescue-types";
+import type { REVISION_RULES } from "../../lib/vault/revision-types";
+import type { SEARCH_RULES } from "../../lib/vault/search-types";
+import type { TASK_RULES } from "../../lib/vault/task-types";
+import type { NewNote, NoteFile, Placed, Saved, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
 
@@ -34,15 +36,52 @@ export type MethodName = { [K in keyof VaultClient]-?: NonNullable<VaultClient[K
 // What each rule means: lib/vault/draft-rule.ts.
 const none = { empty: () => [] };
 
+/** The names of a feature's calls, all of which are never given a draft. */
+type AllPass<T extends Record<string, "pass">> = keyof T;
+
+/**
+ * The calls that are never given a draft. They pass through as they are, so
+ * they are named for the compiler alone and the window does not load the
+ * list: a new call has to stand here or in the table below.
+ */
+type Passed =
+  | "list" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "projectContents" | "journal" | "search" | "searchThings"
+  | "listTrash" | "readTrashed" | "emptyTrash" | "restore" | "restoreBoard" | "restoreDeck" | "capture" | "dayMentions" | "tasks" | "nameVersion"
+  | "namedVersions" | "restoreVault" | "commitEdits" | "status" | "startHistory" | "pushNow" | "getConfig" | "setConfig" | "verify" | "noteStats"
+  | "tagSchemas" | "setTagViews" | "setTagProperties" | "tagFormulas" | "checkFormula" | "saveAsset" | "boards" | "board" | "createBoard"
+  | "createBoardFrom" | "boardTemplates" | "saveBoardTemplate" | "renameBoard" | "moveBoard" | "duplicateBoard" | "addSticky" | "connect" | "group"
+  | "boardApply" | "decks" | "deck" | "searchSlides" | "references" | "createDeck" | "moveDeck" | "saveDeck" | "saveDecks" | "deckTemplates"
+  | "createDeckTemplate" | "layoutLibrary" | "libraryLayout" | "saveLibraryLayout" | "removeLibraryLayout" | "brandKit" | "saveBrandKit"
+  | "mathMacros" | "voice" | "voiceSound" | "saveVoice" | "removeVoice" | "saveAiAction" | "saveMathMacros" | "diagrams" | "diagram"
+  | "diagramPreview" | "diagramDraftSvg" | "createDiagram" | "importDiagram" | "saveDiagram" | "saveDiagramPreview" | "renameDiagram" | "moveDiagram"
+  | "duplicateDiagram" | "restoreDiagram" | "animations" | "animation" | "createAnimation" | "editAnimation" | "trashAnimation" | "restoreAnimation"
+  | "animationKnown" | "allowAnimation" | "animationsToDraw" | "proposals" | "acceptProposal" | "acceptProposalHunks" | "settleProposalPart"
+  | "rejectProposal" | "sessions" | "activityDigest" | "happened" | "undoSession" | "trustSession" | "commitChanges" | "watch" | "importSource"
+  | "readAsset" | "assetTables" | "assetTable" | "addAsset" | "assets" | "asset" | "setAssetMeta" | "assetThumb" | "assetUsage" | "assetsUsage"
+  | "saveDownload" | "readSource" | "sources" | "highlights" | "allHighlights" | "addHighlight" | "editHighlight" | "removeHighlight"
+  | "highlightCard" | "addHighlights" | "putBackHighlights" | "rereadHighlights" | "renameSource" | "trashSource" | "restoreSource" | "sourceNotes"
+  | "fetchSource" | "planImport" | "importNotes" | "cancelImport" | "onImportProgress" | "undoCommit" | "findUnder" | "replaceUnder" | "findWithin"
+  | "replaceWithin" | "graph" | "projectBack" | "restoreProjectTo"
+  | AllPass<typeof AGENT_MODE_RULES>
+  | AllPass<typeof AGENTS_NOW_RULES>
+  | AllPass<typeof AUTOMATION_RULES>
+  | AllPass<typeof BATCH_RULES>
+  | AllPass<typeof TAG_CHANGE_RULES>
+  | AllPass<typeof BUNDLE_RULES>
+  | AllPass<typeof COLLECTION_RULES>
+  | AllPass<typeof HEALTH_RULES>
+  | AllPass<typeof DESK_RULES>
+  | AllPass<typeof JOURNAL_RULES>
+  | AllPass<typeof PLAN_RULES>
+  | AllPass<typeof REFERENCE_RULES>
+  | AllPass<typeof RESCUE_RULES>
+  | AllPass<typeof REVISION_RULES>
+  | AllPass<typeof SEARCH_RULES>
+  | AllPass<typeof TASK_RULES>;
+
 const RULES = {
-  list: "pass",
   notesAt: "own",
-  missingTemplates: "pass",
-  addStarterTemplates: "pass",
-  kits: "pass",
-  addKit: "pass",
   saveAsTemplate: "make",
-  addTour: "pass",
   read: "own",
   create: "own",
   saveBody: "own",
@@ -56,179 +95,31 @@ const RULES = {
   convert: "own",
   duplicate: "make",
   trash: "own",
-  projectContents: "pass",
-  journal: "pass",
   applyTemplate: "own",
-  search: "pass",
-  searchThings: "pass",
   backlinks: none,
-  listTrash: "pass",
-  readTrashed: "pass",
-  emptyTrash: "pass",
-  restore: "pass",
-  restoreBoard: "pass",
-  restoreDeck: "pass",
-  capture: "pass",
   mentions: "own",
-  dayMentions: "pass",
   related: none,
-  tasks: "pass",
   noteTasks: "own",
   history: none,
   version: "own",
   restoreVersion: "make",
-  nameVersion: "pass",
-  restoreVault: "pass",
-  commitEdits: "pass",
-  status: "pass",
-  startHistory: "pass",
-  pushNow: "pass",
-  getConfig: "pass",
-  setConfig: "pass",
-  verify: "pass",
-  noteStats: "pass",
-  tagSchemas: "pass",
-  setTagViews: "pass",
-  setTagProperties: "pass",
-  tagFormulas: "pass",
-  checkFormula: "pass",
   updateProps: "make",
   setTags: "make",
   replaceSection: "make",
   append: "make",
-  saveAsset: "pass",
-  boards: "pass",
-  board: "pass",
-  createBoard: "pass",
-  createBoardFrom: "pass",
-  boardTemplates: "pass",
-  saveBoardTemplate: "pass",
-  renameBoard: "pass",
-  moveBoard: "pass",
-  duplicateBoard: "pass",
+  nameBlock: "make",
   addToBoard: "own",
-  addSticky: "pass",
-  connect: "pass",
-  group: "pass",
-  boardApply: "pass",
   boardsWith: none,
-  decks: "pass",
-  deck: "pass",
-  references: "pass",
-  createDeck: "pass",
-  moveDeck: "pass",
-  saveDeck: "pass",
-  saveDecks: "pass",
-  deckTemplates: "pass",
-  createDeckTemplate: "pass",
-  layoutLibrary: "pass",
-  libraryLayout: "pass",
-  saveLibraryLayout: "pass",
-  removeLibraryLayout: "pass",
-  brandKit: "pass",
-  saveBrandKit: "pass",
-  mathMacros: "pass",
-  voice: "pass",
-  voiceSound: "pass",
-  saveVoice: "pass",
-  removeVoice: "pass",
-  saveAiAction: "pass",
-  saveMathMacros: "pass",
-  diagrams: "pass",
-  diagram: "pass",
-  diagramPreview: "pass",
-  diagramDraftSvg: "pass",
-  createDiagram: "pass",
-  importDiagram: "pass",
-  saveDiagram: "pass",
-  saveDiagramPreview: "pass",
-  renameDiagram: "pass",
-  moveDiagram: "pass",
-  duplicateDiagram: "pass",
-  restoreDiagram: "pass",
-  animations: "pass",
-  animation: "pass",
-  createAnimation: "pass",
-  editAnimation: "pass",
-  trashAnimation: "pass",
-  restoreAnimation: "pass",
-  animationKnown: "pass",
-  allowAnimation: "pass",
-  animationsToDraw: "pass",
-  proposals: "pass",
-  acceptProposal: "pass",
-  acceptProposalHunks: "pass",
-  settleProposalPart: "pass",
-  rejectProposal: "pass",
-  sessions: "pass",
-  activityDigest: "pass",
-  happened: "pass",
-  undoSession: "pass",
-  trustSession: "pass",
-  commitChanges: "pass",
   agentMarks: none,
   acceptAgentMarks: { empty: () => undefined },
   agentMarked: "own",
-  watch: "pass",
-  importSource: "pass",
-  readAsset: "pass",
-  assetTables: "pass",
-  assetTable: "pass",
-  addAsset: "pass",
-  assets: "pass",
-  asset: "pass",
-  setAssetMeta: "pass",
-  assetThumb: "pass",
-  assetUsage: "pass",
-  assetsUsage: "pass",
-  saveDownload: "pass",
-  readSource: "pass",
-  sources: "pass",
-  highlights: "pass",
-  allHighlights: "pass",
-  addHighlight: "pass",
-  editHighlight: "pass",
-  removeHighlight: "pass",
-  highlightCard: "pass",
-  addHighlights: "pass",
-  putBackHighlights: "pass",
-  rereadHighlights: "pass",
-  renameSource: "pass",
-  trashSource: "pass",
-  restoreSource: "pass",
-  sourceNotes: "pass",
-  fetchSource: "pass",
-  planImport: "pass",
-  importNotes: "pass",
-  cancelImport: "pass",
-  onImportProgress: "pass",
-  undoCommit: "pass",
-  findUnder: "pass",
-  replaceUnder: "pass",
-  findWithin: "pass",
-  replaceWithin: "pass",
-  graph: "pass",
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
-  ...COLLECTION_RULES,
   ...ANNOTATION_RULES,
-  ...REFERENCE_RULES,
-  ...BUNDLE_RULES,
-  ...HEALTH_RULES,
-  ...AUTOMATION_RULES,
-  ...RESCUE_RULES,
-  ...AGENT_MODE_RULES,
-  ...AGENTS_NOW_RULES,
-  ...BATCH_RULES,
-  ...TASK_RULES,
-  ...PLAN_RULES,
-  ...TAG_CHANGE_RULES,
-  ...JOURNAL_RULES,
-  ...REVISION_RULES,
-  ...SEARCH_RULES,
-} satisfies Record<MethodName, Rule>;
+  ...MOVE_RULES,
+} satisfies Partial<Record<Passed, "pass">> & Record<Exclude<MethodName, Passed>, Rule>;
 
-type Own = { [K in MethodName]: (typeof RULES)[K] extends "own" ? K : never }[MethodName];
+type Own = { [K in keyof typeof RULES]: (typeof RULES)[K] extends "own" ? K : never }[keyof typeof RULES];
 
 export interface DraftHooks {
   /** The draft at `draft` became `note`: tabs and lists follow it. */
@@ -237,11 +128,24 @@ export interface DraftHooks {
   today?: () => string;
 }
 
+/** What a draft of a journal day needs; loaded with the first one. */
+const days = () => import("../journal/day-draft");
+
 const placed = (note: NoteFile): Placed => ({ ...note, moves: [], relinked: [] });
 
 export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient {
   const making = new Map<string, Promise<NoteFile>>();
   const today = hooks.today ?? (() => localStamp());
+  /** The body each journal day's draft was shown with (its template's): what is typed is typed on that. */
+  const shown = new Map<string, string>();
+
+  /** The empty page a draft is, or what the day's page will start with. */
+  async function blank(path: string): Promise<NoteFile> {
+    const day = draftSpec(path)?.day;
+    const starts = day ? await days().then((d) => d.dayText(client, day)) : "";
+    if (day) shown.set(path, splitFrontmatter(starts).body);
+    return draftFile(path, starts);
+  }
 
   /** Makes the draft's page, once, with what its first input brings. */
   function make(path: string, first: Partial<NewNote> = {}): Promise<NoteFile> {
@@ -250,7 +154,9 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     let pending = making.get(path);
     if (!pending) {
       const spec = draftSpec(path) ?? { kind: "page", title: "" };
-      pending = client.create({ ...spec, date: today(), ...first }).then((note) => {
+      const { day, ...plain } = spec;
+      const page = day ? days().then((d) => d.makeDay(client, day, shown.get(path) ?? "", first)) : client.create({ ...plain, date: today(), ...first });
+      pending = page.then((note) => {
         markMade(path, note);
         hooks.onMade(path, note);
         return note;
@@ -274,12 +180,16 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
   const own: Pick<VaultClient, Own> = {
     notesAt: (paths) => client.notesAt(known(paths)),
     agentMarked: (paths) => client.agentMarked(known(paths)),
-    read: async (path) => (untouched(path) ? draftFile(path) : client.read(await real(path))),
-    noteTasks: async (path) => (untouched(path) ? { note: draftFile(path), tasks: [] } : client.noteTasks(await real(path))),
+    read: async (path) => (untouched(path) ? blank(path) : client.read(await real(path))),
+    noteTasks: async (path) => (untouched(path) ? { note: await blank(path), tasks: [] } : client.noteTasks(await real(path))),
     create: async (note) => client.create(note.parent && isDraft(note.parent) ? { ...note, parent: await real(note.parent) } : note),
     async saveBody(path, body, base) {
-      if (untouched(path)) return { status: "written", note: await make(path, { body }) };
+      // A day another way made meanwhile has more in its page than what was typed here.
+      const done = (note: NoteFile): Saved => ({ status: shown.has(path) && splitFrontmatter(note.text).body !== body ? "merged" : "written", note });
+      if (untouched(path)) return done(await make(path, { body }));
       const at = await real(path);
+      const was = shown.get(path);
+      if (base === DRAFT_HASH && was !== undefined) return done(await days().then((d) => d.saveDay(client, at, was, body)));
       // Typed on the empty draft while another input made the page: it
       // builds on the page as it is, when that has no text yet.
       if (base === DRAFT_HASH) {
@@ -289,7 +199,7 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       return client.saveBody(at, body, base);
     },
     async setMeta(path, key, value, baseHash) {
-      if (untouched(path) && (key === "icon" || key === "title")) return value === null ? draftFile(path) : make(path, key === "icon" ? { icon: value } : { title: value });
+      if (untouched(path) && (key === "icon" || key === "title")) return value === null ? blank(path) : make(path, key === "icon" ? { icon: value } : { title: value });
       return client.setMeta(await real(path), key, value, baseOf(path, baseHash));
     },
     rename: async (path, title, baseHash) => (untouched(path) ? { note: await make(path, { title }), relinked: [] } : client.rename(await real(path), title, baseOf(path, baseHash))),
@@ -309,6 +219,8 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       }
       return client.trash(await real(path));
     },
+    moveBlocks: async (path, base, lines, to) => client.moveBlocks(await real(path), base, lines, "path" in to ? { path: await real(to.path) } : to),
+    mergeNotes: async (into, from) => client.mergeNotes(await real(into), await Promise.all(from.map(real))),
     mentions: async (title, path) => (untouched(path) ? [] : client.mentions(title, nowAt(path))),
     version: async (rev, path) => (untouched(path) ? null : client.version(rev, await real(path))),
     addToBoard: async (board, notes, ...rest) => client.addToBoard(board, await Promise.all(notes.map(real)), ...rest),
@@ -325,9 +237,9 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     else if (rule === "make") out[name] = async (path: string, ...rest: unknown[]) => method(await real(path), ...rest);
     else out[name] = async (path: string, ...rest: unknown[]) => (untouched(path) ? rule.empty() : method(isDraft(path) ? await real(path) : path, ...rest));
   }
-  // What a client adds beyond VaultClient (the browser preview's stand-ins
-  // for agent sessions: agentCreate, brainstorm, saveChat) never names a
-  // draft, so it passes through as it is.
+  // The rest never names a draft, so it passes through as it is: the calls of
+  // `Passed`, and what a client adds beyond VaultClient (the browser preview's
+  // stand-ins for agent sessions: agentCreate, brainstorm, saveChat).
   for (let proto: object | null = client; proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
     for (const name of Object.getOwnPropertyNames(proto)) {
       if (name === "constructor" || name in out || name in RULES) continue;

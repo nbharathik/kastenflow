@@ -79,10 +79,12 @@ pub fn main_argument(main: &str) -> String {
 }
 
 /// How `engine` (the program at `program`) builds `main` (a path inside
-/// `tree`, the folder the build runs in) into `out`. TeX can read the tree
-/// and write the tree and `out` and nothing else: shell escape is off in
-/// every engine, Tectonic runs untrusted, and TeX Live's paranoid file
-/// access (`openin_any`, `openout_any`) keeps it inside the current folder.
+/// `tree`, the folder the build runs in) into `out`. Shell escape is off in
+/// every engine, so a document starts no program. pdfLaTeX and XeLaTeX are
+/// kept inside the current folder by TeX Live's paranoid file access
+/// (`openin_any`, `openout_any`). Two are not: Lua code opens files without
+/// asking it (see `engine_choice`), and Tectonic, also when it runs untrusted,
+/// opens whatever path a document names.
 /// `cache` is where Tectonic keeps the TeX packages it downloads.
 pub fn command(
     engine: Engine,

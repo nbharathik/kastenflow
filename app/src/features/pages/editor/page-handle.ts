@@ -11,6 +11,8 @@ import { scrollMotion } from "../../../lib/motion";
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import { findNamed } from "./blocks/block-names";
+import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
 import { findMatches, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
@@ -40,6 +42,8 @@ export interface PageEditorHandle {
   caret(): number | null;
   /** The heading the caret is under; null when there is none, or nobody has put the caret in the page yet. */
   heading(): string | null;
+  /** The words of the line the caret is in, or of the last line with words before it; null when nobody has put the caret in the page yet. */
+  line(): string | null;
   /** Whether the text has the focus now. */
   focused(): boolean;
   /** Puts the caret back near `pos` when the page comes back, without
@@ -50,6 +54,8 @@ export interface PageEditorHandle {
    * is in; false when the page has none. With `smooth` it moves there, unless
    * motion is off. */
   showHeading(text: string, nth?: number, smooth?: boolean): boolean;
+  /** The same for the block called `name` (`^name` in the file). */
+  showBlock(name: string): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
@@ -106,7 +112,12 @@ export interface PageEditorHandle {
   paint(list: readonly Painted[]): void;
   /** The page as a talk: where the caret is in its sections, and what is chosen for their slides. */
   talk(): TalkEditor;
+  /** The lines under the words that open comments are about. */
+  comments: CommentMarks;
 }
+
+/** The most of a line that is kept to know it by. */
+const MOST_LINE = 200;
 
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
 export function headingAt(doc: ProseNode, text: string, nth = 1): number | null {
@@ -174,6 +185,16 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
       if (put) doc.forEach((node, at) => void (node.type.name === "heading" && at < selection.head && (over = node.textContent.trim() || null)));
       return over;
     },
+    line: () => {
+      if (!put) return null;
+      const { doc, selection } = view.state;
+      let last: string | null = null;
+      doc.nodesBetween(0, Math.min(selection.head, doc.content.size), (node) => {
+        if (node.isTextblock) last = node.textContent.trim().slice(0, MOST_LINE) || last;
+        return !node.isTextblock;
+      });
+      return last;
+    },
     focused: () => view.hasFocus(),
     placeCaret: (pos, focus) => {
       const { state } = view;
@@ -190,6 +211,15 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
       reveal(view, at + 1);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
       (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ behavior: smooth ? scrollMotion() : "auto", block: "start" });
+      view.focus();
+      return true;
+    },
+    showBlock: (name) => {
+      const at = findNamed(view.state.doc, name);
+      if (at === null) return false;
+      revealPos(view, at);
+      select((now) => TextSelection.near(now.doc.resolve(Math.min(at + 1, now.doc.content.size))));
+      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
       view.focus();
       return true;
     },
@@ -239,5 +269,6 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
     },
     paint: (list) => setPainted(view, list),
     talk: () => talkEditorOf(view.dom)!,
+    comments: commentMarksOf(() => view),
   };
 }

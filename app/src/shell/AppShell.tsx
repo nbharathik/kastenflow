@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useRef, useState } from "react";
 
 import { useRoomGlide } from "../lib/room-glide";
 import { lazyNow } from "../lib/lazy-now";
@@ -11,6 +11,7 @@ import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
 import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
+import { usePageChoice } from "../features/workspace/overlays/page-choice";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
@@ -52,10 +53,12 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
+import { useBackRequest } from "../features/projects/back/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
@@ -108,6 +111,7 @@ const ResearchOverlays = laterPart(() => import("../features/references/Research
 // "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
 const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then((m) => m.default), WHEN_ASKED);
 // "Export a project" (a bundle in a folder) loads when it is asked for.
+const ProjectBackDialog = laterPart(() => import("../features/projects/back/ProjectBackDialog").then((m) => m.default), WHEN_ASKED);
 const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
@@ -141,6 +145,7 @@ const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").the
 const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
 const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
 const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
+const PageChooser = laterPart(() => import("../features/workspace/overlays/PageChooser").then((m) => m.default), WHEN_ASKED);
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 /** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
  * editor, so the first page opens at once instead of waiting for the editor's code. */
@@ -175,6 +180,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
+  const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
@@ -194,6 +200,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const writingMaths = useMathsDialog((s) => s.open);
   const comparing = useCompareDialog((s) => s.request !== null);
+  const takingBack = useBackRequest((s) => s.project !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
   const organising = useOrganise((s) => s.request !== null);
@@ -312,14 +319,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                 <Panes />
                 {peeked && <PagePeek />}
               </div>
-              {stackOpen && !focusMode && (
-                <SideStack />
-              )}
-              {panelsOpen && !focusMode && (
-                <ViewBoundary place="ai-panels">
-                  <AiPanels />
-                </ViewBoundary>
-              )}
+              {/* Out of sight in focus mode, and as they were after it. */}
+              <Activity mode={focusMode ? "hidden" : "visible"}>
+                {stackOpen && <SideStack />}
+                {panelsOpen && (
+                  <ViewBoundary place="ai-panels">
+                    <AiPanels />
+                  </ViewBoundary>
+                )}
+              </Activity>
               <ChatHost />
             </div>
           )}
@@ -340,6 +348,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         <ShortcutsHelp />
       )}
       {moving && <MovePicker path={moving} />}
+      {choosingPage && (
+        <PageChooser />
+      )}
       {gallery && (
         <TemplateGallery />
       )}
@@ -361,6 +372,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {slidesDialog && (
         <SlidesOverlays />
       )}
+      <SlideAsksHost />
       {(addingPaper || comparing) && (
         <ResearchOverlays />
       )}
@@ -369,6 +381,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {exporting && (
         <ExportProject />
+      )}
+      {takingBack && (
+        <ProjectBackDialog />
       )}
       {publishing && (
         <PublishDialog />

@@ -2,13 +2,6 @@
    sub-pages and backlinks below, and the Markdown file's bar. The right
    panel has its own styles (features/panel). */
 
-.kasten-note-message {
-  padding: 96px 24px;
-  color: var(--notion-text-3);
-  font-size: var(--text-14);
-  text-align: center;
-}
-
 .kasten-note-banner {
   position: sticky;
   top: 0;
@@ -138,6 +131,32 @@
 
   & .kasten-new-subpage:is(:hover, :focus-visible) .kasten-footer-link-title {
     color: var(--notion-text-2);
+  }
+}
+
+/* A row that is dragged lands at the line beside another. */
+.kasten-footer-order > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+
+  &[data-land]::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--notion-blue);
+    content: "";
+    pointer-events: none;
+  }
+
+  &[data-land="before"]::after {
+    top: -1px;
+  }
+
+  &[data-land="after"]::after {
+    bottom: -1px;
   }
 }
 

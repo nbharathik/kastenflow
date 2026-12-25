@@ -1,10 +1,11 @@
 // What is ahead, for Home's line of figures and its next dates: counts of the
 // to-dos, and the events and dated to-dos to come, in order. Pure.
 
-import type { TaskRow } from "../../lib/vault/types";
+import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { withoutDay } from "../../lib/repeat";
 import type { EventPart } from "../calendar/external/types";
 import { listedDone, type ListedTask } from "../dashboard/task-rows";
+import { entriesOf } from "../tasks/entries";
 
 export interface NextDate {
   key: string;
@@ -18,12 +19,12 @@ export interface NextDate {
 
 const open = (row: ListedTask) => !listedDone(row) && !row.path.startsWith("templates/");
 
-/** Open to-dos due on `today`, and the ones that are over. */
-export function dueCounts(rows: readonly ListedTask[], today: string): { due: number; overdue: number } {
+/** What is open and due on `today`, and what is over: the to-dos in pages and the task pages, as the Tasks view lists them. */
+export function dueCounts(rows: readonly ListedTask[], notes: readonly NoteMeta[], today: string): { due: number; overdue: number } {
   let [due, overdue] = [0, 0];
-  for (const row of rows) {
-    if (row.due === null || row.due > today || !open(row)) continue;
-    if (row.due === today) due++;
+  for (const entry of entriesOf(rows, notes)) {
+    if (entry.done || entry.due === null || entry.due > today) continue;
+    if (entry.due === today) due++;
     else overdue++;
   }
   return { due, overdue };

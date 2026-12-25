@@ -112,7 +112,10 @@ describe("a plugin turned on", () => {
     expect(newActions().map((a) => a.id)).not.toContain("dummy-new");
     expect(availableNav().map((n) => n.id)).not.toContain("plugin:dummy");
     expect(findNav("plugin:dummy")).toBeUndefined();
-    expect(runFor("dummy-hello")).toBeNull();
+    // Its key says so instead of doing nothing.
+    runFor("dummy-hello")?.();
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toMatch(/plugin may be off/);
   });
 
   it("opens the files it handles, longest extension first", async () => {

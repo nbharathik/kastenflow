@@ -3,9 +3,10 @@ import { Suspense, lazy, useEffect } from "react";
 
 import { AloudHost } from "../features/aloud/AloudHost";
 import { useDiagramHost } from "../features/diagrams/host-store";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
-import { writeWaiting } from "../features/workspace/page/before-exit";
+import { answerForWindow, writeWaiting } from "../features/workspace/page/before-exit";
 import { notSavedWords } from "../features/workspace/page/not-saved";
 import { PaneContext } from "../features/workspace/pane-context";
 import { startLive } from "../features/workspace/status";
@@ -46,7 +47,11 @@ function useWriteThenClose(): void {
       return () => window.removeEventListener("pagehide", hide);
     }
     const listening = listenHere("kasten://page-closing", () => void writeThenClose());
-    return () => void listening.then((stop) => stop(), () => {});
+    const stopAnswering = answerForWindow();
+    return () => {
+      stopAnswering();
+      void listening.then((stop) => stop(), () => {});
+    };
   }, []);
 }
 
@@ -126,6 +131,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
           <DiagramHost />
         </Suspense>
       )}
+      <SlideAsksHost />
       <Toasts />
       <AloudHost />
       <Announcer />

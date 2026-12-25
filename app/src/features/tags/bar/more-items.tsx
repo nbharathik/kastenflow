@@ -176,10 +176,11 @@ interface Source {
   sub?: { menu: SubItems["menu"]; present: boolean };
   onChange: Change;
   onAddExisting?(): void;
+  onForms?(): void;
   onRenameTag?(): void;
 }
 
-export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onRenameTag }: Source): MenuEntry[] {
+export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onForms, onRenameTag }: Source): MenuEntry[] {
   const kind: MenuEntry[] =
     view.type === "kanban"
       ? boardItems(view, schema, onChange)
@@ -199,8 +200,9 @@ export function moreItems({ view, schema, fields, total, sub, onChange, onAddExi
     ...(freeGroups(view, schema).length > 0 ? [{ label: "Group by", icon: icon("group"), submenu: groupItems(view, schema, onChange) }] : []),
     ...kind,
     ...subItems(view, sub, onChange),
-    ...(onAddExisting || onRenameTag ? ["divider" as const] : []),
+    ...(onAddExisting || onForms || onRenameTag ? ["divider" as const] : []),
     ...(onAddExisting ? [{ label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
+    ...(onForms ? [{ label: "Forms…", icon: icon("todo"), onSelect: onForms }] : []),
     ...(onRenameTag ? [{ label: "Rename or merge this tag…", icon: icon("edit"), onSelect: onRenameTag }] : []),
     { heading: `${total.toLocaleString()} ${total === 1 ? "page" : "pages"}` },
   ];

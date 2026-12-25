@@ -83,8 +83,8 @@ fn open() -> Kit {
 
 impl Kit {
     fn args(&self, code: &str) -> Value {
-        json!({ "deck": self.deck, "slide": self.slide, "code": code, "title": "Falling ball",
-            "box": { "x": 100, "y": 200, "w": 400, "h": 300 },
+        json!({ "action": "make", "deck": self.deck, "slide": self.slide, "code": code, "title": "Falling ball",
+            "on_slide": { "box": { "x": 100, "y": 200, "w": 400, "h": 300 } },
             "inputs": [{ "name": "sales", "kind": "table", "asset": "assets/sales.csv" }] })
     }
     fn text(&self) -> String {
@@ -108,17 +108,9 @@ fn one_that_runs_is_kept_with_its_still_and_steps_and_one_undo_takes_all_back() 
     // The deck itself was another session's work.
     let mine = Session::start("claude-code", Instant::now());
     let mut sized = kit.args("play(create(circle()));");
-    sized["width"] = json!(640);
-    sized["height"] = json!(480);
-    let out = call_full(
-        &kit.k,
-        &mine,
-        Writes::Direct,
-        None,
-        "place_animation",
-        sized,
-    )
-    .unwrap();
+    sized["on_slide"]["width"] = json!(640);
+    sized["on_slide"]["height"] = json!(480);
+    let out = call_full(&kit.k, &mine, Writes::Direct, None, "animation", sized).unwrap();
     assert_eq!(out.value["status"], "done", "{}", out.value);
     assert_eq!(out.images[0].bytes, PNG_HEAD);
     let told = &out.value["result"]["animation"];
@@ -178,7 +170,7 @@ fn one_that_runs_is_kept_with_its_still_and_steps_and_one_undo_takes_all_back() 
 fn what_does_not_run_or_may_not_be_read_leaves_the_vault_as_it_was() {
     let kit = open();
     let (text, assets) = (kit.text(), kit.assets());
-    let ask = |args: Value| call(&kit.k, &kit.s, "place_animation", args).unwrap_err();
+    let ask = |args: Value| call(&kit.k, &kit.s, "animation", args).unwrap_err();
     // The app is closed.
     let why = ask(kit.args("x();"));
     assert!(why.contains("open KastenFlow"), "{why}");
@@ -200,7 +192,7 @@ fn what_does_not_run_or_may_not_be_read_leaves_the_vault_as_it_was() {
         ask(args);
     }
     let mut args = kit.args("x();");
-    args["steps"] = json!([5]);
+    args["on_slide"]["steps"] = json!([5]);
     ask(args);
     assert_eq!(
         seen.lock().unwrap().len(),
@@ -222,9 +214,56 @@ fn what_does_not_run_or_may_not_be_read_leaves_the_vault_as_it_was() {
         json!({ "name": "a.animation.svg", "base64": data }),
     )
     .unwrap_err();
-    assert!(why.contains("place_animation"), "{why}");
+    assert!(why.contains("`animation`"), "{why}");
     assert_eq!(kit.text(), text);
     assert_eq!(kit.assets(), assets);
+}
+
+#[test]
+fn one_on_a_slide_is_changed_by_its_id_and_what_does_not_belong_there_is_refused() {
+    let kit = open();
+    let (_app, seen) = app(&kit.k);
+    let run = |args: Value| call(&kit.k, &kit.s, "animation", args);
+    let mut free = kit.args("x();");
+    free.as_object_mut().unwrap().remove("on_slide");
+    let made = run(free).unwrap();
+    let id = made["result"]["result"]["element"].as_str().unwrap();
+    let on = |more: Value| {
+        let mut args = json!({ "action": "change", "deck": kit.deck, "slide": kit.slide });
+        args.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        args
+    };
+    let ran = seen.lock().unwrap().len();
+    let changed = run(on(json!({ "on_slide": { "id": id, "start": "click" } }))).unwrap();
+    assert_eq!(
+        changed["result"]["animation"]["onTheSlide"]["start"], "click",
+        "{changed}"
+    );
+    assert_eq!(seen.lock().unwrap().len(), ran, "nothing to run again");
+    run(on(json!({ "on_slide": { "id": id }, "code": "y();" }))).unwrap();
+    assert_eq!(seen.lock().unwrap().len(), ran + 1);
+    let text = kit.text();
+    for (args, says) in [
+        (json!({ "code": "z();" }), "`id`"),
+        (
+            json!({ "on_slide": { "id": id, "colour": "red" } }),
+            "unknown field `colour`",
+        ),
+        (
+            json!({ "on_slide": { "id": id }, "edits": [{ "old": "y", "new": "z" }] }),
+            "`edits`",
+        ),
+        (
+            json!({ "on_slide": { "id": id }, "page": "library/welcome-to-kasten.md" }),
+            "not both",
+        ),
+    ] {
+        let why = run(on(args)).unwrap_err();
+        assert!(why.contains(says), "{why}");
+    }
+    assert_eq!(kit.text(), text);
 }
 
 #[test]
@@ -238,7 +277,7 @@ fn in_review_mode_the_change_waits_for_the_person() {
     });
     kit.k.set_config(config).unwrap();
     let (_app, _) = app(&kit.k);
-    let out = call(&kit.k, &kit.s, "place_animation", kit.args("x();")).unwrap();
+    let out = call(&kit.k, &kit.s, "animation", kit.args("x();")).unwrap();
     assert_eq!(out["status"], "pending_review", "{out}");
     assert_eq!(kit.text(), text);
 }
@@ -254,7 +293,7 @@ fn in_a_chat_that_previews_its_changes_nothing_is_written() {
             .unwrap()
             .value
     };
-    run("place_animation", kit.args("x();"));
+    run("animation", kit.args("x();"));
     let slide = run("get_slide", json!({ "deck": kit.deck, "slide": kit.slide }));
     assert_eq!(slide["animations"][0]["title"], "Falling ball", "{slide}");
     assert_eq!(kit.text(), text);

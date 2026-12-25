@@ -106,9 +106,14 @@ const RULES: &[Rule] = &[
                 "the scratch repository a check made, and a half-built restore Kasten made, both in folders of its own",
             ),
             (
-                "crates/kasten-core/src/history/fetch.rs",
+                "crates/kasten-core/src/engine/backup_trial.rs",
                 1,
-                "a half-built restore in the hidden folder Kasten made for it",
+                "the folder the backup was restored to for a moment to be compared, made by Kasten in the app's cache",
+            ),
+            (
+                "crates/kasten-core/src/history/fetch.rs",
+                2,
+                "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",
             ),
             (
                 "crates/kasten-core/src/history/renew.rs",
@@ -177,6 +182,11 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-core/src/automation/ledger.rs",
+                1,
+                "the record of an automation's old run in the app's own data on this computer, past the hundred kept of each and never one that waits or runs; nothing of the vault",
+            ),
+            (
                 "crates/kasten-core/src/engine/guard/copy_apply.rs",
                 1,
                 "a file the person said the agent's moved one takes the place of, whose bytes history holds, under the op's rollback",
@@ -228,8 +238,13 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/engine/backup_file.rs",
-                3,
-                "a half-written backup file, or an old one whose history the new, checked file holds",
+                4,
+                "a half-written backup file, an old one whose history the new, checked file holds, or an old ZIP of plain files Kasten made beside them",
+            ),
+            (
+                "crates/kasten-core/src/engine/plain_copy.rs",
+                1,
+                "a half-written ZIP of plain files beside the backup files",
             ),
             (
                 "crates/kasten-core/src/engine/empty_trash.rs",

@@ -521,14 +521,23 @@ impl Kasten {
             // the second the proposal goes back: it would be gone from Review
             // and undecided.
             let mut done = Rollback::default();
-            done.rename(&root.join(&from), &root.join(&to))?;
+            // An accepted undo of the session that asked for it has taken the
+            // waiting file out already: only the decision is left to write.
+            let waits = root.join(&from).exists();
+            if waits {
+                done.rename(&root.join(&from), &root.join(&to))?;
+            }
             if let Err(err) = proposal.write(root, &to) {
                 done.put_back();
                 return Err(err);
             }
             Ok(Change {
                 message: format!("{verb}: {}", proposal.summary()),
-                paths: vec![from.clone(), to.clone()],
+                paths: waits
+                    .then(|| from.clone())
+                    .into_iter()
+                    .chain([to.clone()])
+                    .collect(),
                 value: (),
             })
         })

@@ -15,12 +15,13 @@ and once your notes are on the phone they open without a connection too.
 - [Sign out](#sign-out)
 - [When something does not work](#when-something-does-not-work)
 
-To see it first, open the page and choose **Look around with sample notes**. That needs no
-account.
+The page is at [nbharathik.github.io/kastenflow/app](https://nbharathik.github.io/kastenflow/app/).
+To see it first, choose **Look around with sample notes** there. That needs no account.
 
 ## What you need
 
-On your computer, turn on GitHub sync in KastenFlow's Settings. It keeps a copy of your notes
+On your computer, turn on GitHub sync in KastenFlow under Settings → Backup and sync
+([how](backup.md#set-it-up)). It keeps a copy of your notes
 in a private repository of your own and brings in what you write on your phone.
 
 A repository is a folder on GitHub. A private one is seen only by you and by people you invite.
@@ -119,7 +120,10 @@ is then there without a connection.
 
 ## What opens only on your computer
 
-- Slides are shown by the titles of their slides. Whiteboards, diagrams, LaTeX documents and
+- Slides are drawn as on your computer: swipe through them, or make one as large as the screen.
+  Under them stand their words and your notes. The part that draws them (about 4 MB) is loaded the
+  first time you open slides. You change them on your computer.
+- Whiteboards, diagrams, LaTeX documents and
   smart pages are shown by name, in the library, the project or the folder they lie in. A LaTeX
   document lists its files, so a PDF kept with it can be saved to your phone.
 - A table, board or calendar of a tag is shown as a list of its notes.

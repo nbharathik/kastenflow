@@ -14,16 +14,18 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardTemplate, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideQuery, SlidesFound } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
+import type { DeskOps } from "./desk-types";
 import type { RescueOps } from "./rescue-types";
 import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
+import type { MoveOps } from "./move-types";
 import type {
   Backlink,
   DayMention,
@@ -47,14 +49,14 @@ import type { ReferenceOps } from "./reference-types";
 import type { ReplaceOps } from "./replace-types";
 import type { Revision, RevisionOps } from "./revision-types";
 import type { SourceOps } from "./source-types";
-import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
+import type { BackupStatus, CommitInfo, Emptied, ProjectBack, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, ThingPlace, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
-export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
+export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, ProjectBack, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 
 // Tags, their schemas and views, starter kits: see tag-types.ts.
 export type { AddedKit, ChartInterval, ChartKind, ChartMeasure, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
@@ -83,12 +85,13 @@ export type { PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagR
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
+export type { BlockLines, MergedNotes, MovedBlocks, MoveOps, MoveTo } from "./move-types";
 // Many to-dos changed as one: see task-types.ts.
 export type { PageChange, TaskOps, TasksChanged, TodoChange } from "./task-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckHits, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideCopy, SlideHas, SlideHit, SlideQuery, SlidesFound, TextRange } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -164,6 +167,7 @@ export interface VaultClient
     HealthOps,
     AutomationOps,
     RescueOps,
+    DeskOps,
     AgentModeOps,
     AgentsNowOps,
     BatchOps,
@@ -171,6 +175,7 @@ export interface VaultClient
     PlanOps,
     TagChangeOps,
     JournalOps,
+    MoveOps,
     RevisionOps,
     SearchOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */
@@ -261,9 +266,15 @@ export interface VaultClient
   restoreVersion(path: string, rev: string): Promise<NoteFile>;
   /** Names the file as it stands (a deck's "Before the committee"), or as it was at `rev`: a new entry in its history that changes nothing in it. Returns the entry's id. */
   nameVersion(path: string, label: string, rev?: string): Promise<string>;
+  /** The versions of the file that were given a name, newest first, however long ago. Left out in the browser preview, which keeps no history. */
+  namedVersions?(path: string): Promise<CommitInfo[]>;
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
+  /** What taking one project back to how it was at `until` (ms) would change. */
+  projectBack(project: string, until: number): Promise<ProjectBack>;
+  /** Takes one project back to how it was then, as one commit; the rest of the vault stays. Undo takes it back with `undoCommit`. */
+  restoreProjectTo(project: string, until: number): Promise<VaultRestore>;
   /** Commits the typing done so far (on leaving a page). */
   commitEdits(): Promise<string | null>;
   status(): Promise<VaultStatus>;
@@ -286,6 +297,9 @@ export interface VaultClient
   updateProps(path: string, props: Record<string, unknown>): Promise<NoteFile>;
   setTags(path: string, add: string[], remove: string[]): Promise<NoteFile>;
   replaceSection(path: string, heading: string, markdown: string): Promise<NoteFile>;
+  /** Names the block on `line` (from 0) of the page's body, unless it has a name, so that `[[Page#^name]]` goes to it. `base` is the
+   * hash of the version the lines were counted in: a page that changed since is refused and nothing is written. */
+  nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }>;
   /** Adds Markdown at the end of the note, or of the section under `heading`. */
   append(path: string, markdown: string, heading?: string | null): Promise<NoteFile>;
   /** Keeps a pasted or dropped file in `assets/`; resolves to its vault
@@ -324,6 +338,8 @@ export interface VaultClient
   decks(): Promise<DeckInfo[]>;
   /** A deck's text with the hash a save brings back. */
   deck(path: string): Promise<DeckFile>;
+  /** The slides that hold the words of `ask` and have what it asks for, by deck, the best first. While `waiting` is not 0 some decks are not read yet: ask again. */
+  searchSlides(ask: SlideQuery): Promise<SlidesFound>;
   /** The bibliography the citations of decks are looked up in: the text of every `.bib` file in the vault, one after another. Empty when there are none. */
   references(): Promise<string>;
   /** Creates a deck holding `text` (the Slides engine makes it) in the project or the library; resolves to its path. */

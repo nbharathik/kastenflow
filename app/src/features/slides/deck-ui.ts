@@ -60,6 +60,12 @@ export function leftAt(deck: string): LeftAt | undefined {
   return left.get(deck);
 }
 
+/** The decks that were left at some slide, the last one first. */
+export function decksLeft(): string[] {
+  sameVault();
+  return [...left.keys()].reverse();
+}
+
 const onlySlide = (slideId: string): UiSnapshot => ({ panel: null, dock: null, view: "edit", slideId, slideSelection: [], selection: [], filmstripOpen: true, filmstripWidth: null, filmstripScroll: 0 });
 
 /** How the editor of `deck` was left, if it was; after a restart, only the slide. */

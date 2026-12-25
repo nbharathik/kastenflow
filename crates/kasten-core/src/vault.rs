@@ -47,7 +47,7 @@ fn within(prefix: &str, name: &str) -> String {
 }
 
 /// Folders Kasten never lists or writes notes into.
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
 }
 
@@ -141,6 +141,15 @@ impl Vault {
             return Err(Error::InvalidPath(rel.to_owned()));
         }
         self.committed_file(rel)
+    }
+
+    /// The file a path in the vault's own files names (a board's card, a note
+    /// of work under way), if it is there. Anybody can have written such a
+    /// path, so it is held to the vault before the disk is asked: another
+    /// computer's share would be given this person's sign-in, and a pipe
+    /// never answers.
+    pub fn named_file(&self, rel: &str) -> Option<PathBuf> {
+        self.committed_file(rel).ok().filter(|file| file.is_file())
     }
 
     /// `tracked_file` for a file that history says this vault had, under

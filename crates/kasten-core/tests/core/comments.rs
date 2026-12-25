@@ -1,6 +1,7 @@
 //! Tests for page comments kept in a sidecar file: the ops, what they refuse,
 //! what verify reports. A page's comments travel with it in `comments/travel.rs`.
 
+mod answers;
 mod travel;
 
 use std::fs;

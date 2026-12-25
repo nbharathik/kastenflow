@@ -53,7 +53,7 @@ describe("the Open menu", () => {
     expect(fireEvent.contextMenu(row, { clientX: 40, clientY: 50 })).toBe(false);
     const menu = screen.getByRole("menu", { name: "Open" });
     expect(menu).toBeTruthy();
-    const labels = ["Full page", "Side peek", "Center peek", "To the right", "New tab", "Side stack", "Copy link"];
+    const labels = ["Full page", "Side peek", "Center peek", "To the right", "New tab", "Side stack", "Show on Home", "Copy link"];
     expect(names()).toHaveLength(labels.length);
     labels.forEach((label, i) => expect(names()[i]!.startsWith(label)).toBe(true));
   });

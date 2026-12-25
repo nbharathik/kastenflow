@@ -35,6 +35,10 @@ export interface PageComment {
   created: string | null;
   /** Set once resolved; a resolved comment can be opened again. */
   resolved: CommentResolved | null;
+  /** The comment this one answers, by its id. Whether an answer is resolved goes by that comment. */
+  replyTo?: string;
+  /** When its author last corrected it. */
+  edited?: string;
 }
 
 export interface NewComment {
@@ -100,6 +104,10 @@ export interface AnnotationOps {
   comments(page: string): Promise<PageComment[]>;
   /** Adds a comment (signed `you`). One change that Undo takes back; the page itself is not touched. */
   addComment(page: string, comment: NewComment): Promise<PageComment>;
+  /** Answers a comment, at the same place on the page. An answer to an answer goes to the comment both are about. */
+  replyComment(page: string, to: string, text: string): Promise<PageComment>;
+  /** Corrects the words of a comment the person wrote; another's is refused. History keeps the old words. */
+  editComment(page: string, id: string, text: string): Promise<PageComment>;
   /** Resolves a comment, or with `resolved` false opens it again. */
   resolveComment(page: string, id: string, resolved: boolean): Promise<PageComment>;
   /** Attaches a comment to another place on the page, as when the words it was about changed. There is no delete. */
@@ -126,6 +134,8 @@ export interface AnnotationOps {
 export const ANNOTATION_RULES = {
   comments: { empty: () => [] },
   addComment: "make",
+  replyComment: "make",
+  editComment: "make",
   resolveComment: "make",
   reanchorComment: "make",
   textHighlights: { empty: () => [] },

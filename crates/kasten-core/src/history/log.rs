@@ -1,7 +1,7 @@
 //! Reading history: the commits that touched a note, and a file's text at
 //! any commit.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use git2::{Oid, Sort};
@@ -105,6 +105,20 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
 pub(crate) const COPY_OF: &str = "Kasten-Copy-Of";
 
 impl CommitInfo {
+    /// The commits of `log`, newest first, whose change was taken back and
+    /// still is: one whose undo was itself undone stands again.
+    pub(crate) fn taken_back(log: &[CommitInfo]) -> HashSet<&str> {
+        let mut undone = HashSet::new();
+        for commit in log {
+            if let Some(target) = commit.undoes.as_deref()
+                && !undone.contains(commit.id.as_str())
+            {
+                undone.insert(target);
+            }
+        }
+        undone
+    }
+
     /// The note this commit copied (a duplicate), from its `Kasten-Copy-Of` trailer.
     pub fn copy_of(&self) -> Option<String> {
         trailer(&self.message, "Kasten-Copy-Of:").filter(|path| !path.is_empty())
@@ -195,6 +209,25 @@ impl History {
             }
         }
         Ok(found)
+    }
+
+    /// The entries that name a version of `path`, newest first, however long ago: only what each entry says is read,
+    /// not the files it holds.
+    pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(Vec::new());
+        }
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let mut out = Vec::new();
+        for id in walk {
+            let commit = repo.find_commit(id?)?;
+            if names_version_of(&commit, path) {
+                out.push(info(&commit));
+            }
+        }
+        Ok(out)
     }
 
     /// The commit that made the file or folder at `path` as it is now: its
@@ -347,6 +380,13 @@ impl History {
         Ok((ids.len(), broken))
     }
 
+    /// Whether history begins with the commit `rev`: no other is before it.
+    pub(crate) fn is_first(&self, rev: &str) -> Result<bool> {
+        let repo = self.repo();
+        let commit = repo.revparse_single(rev)?.peel_to_commit()?;
+        Ok(commit.parent_count() == 0)
+    }
+
     /// The newest commit's id.
     pub fn head(&self) -> Option<String> {
         let repo = self.repo();
@@ -354,6 +394,39 @@ impl History {
             .ok()
             .and_then(|h| h.target())
             .map(|id| id.to_string())
+    }
+
+    /// Every file of the vault at `rev`, with the id of what it holds.
+    pub(crate) fn ids_at(&self, rev: &str) -> Result<BTreeMap<String, Oid>> {
+        let repo = self.repo();
+        let tree = repo.revparse_single(rev)?.peel_to_commit()?.tree()?;
+        let mut out = BTreeMap::new();
+        tree.walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+            if entry.kind() == Some(git2::ObjectType::Blob) {
+                out.insert(format!("{dir}{}", entry.name().unwrap_or("")), entry.id());
+            }
+            git2::TreeWalkResult::Ok
+        })?;
+        Ok(out)
+    }
+
+    /// The entry that held the vault as this computer had it at `until`, and
+    /// when it was made. None when the history begins later.
+    pub(crate) fn as_of(&self, until: u64) -> Result<Option<(String, u64)>> {
+        let repo = self.repo();
+        let mut commit = repo.head()?.peel_to_commit()?;
+        loop {
+            let time = u64::try_from(commit.time().seconds()).unwrap_or(0) * 1000;
+            if time <= until {
+                return Ok(Some((commit.id().to_string(), time)));
+            }
+            // The first parent is what was here before the entry; the others
+            // came from another computer.
+            let Ok(before) = commit.parent(0) else {
+                return Ok(None);
+            };
+            commit = before;
+        }
     }
 
     /// Every file in a commit, with forward-slash paths.

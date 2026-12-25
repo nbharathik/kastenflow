@@ -290,7 +290,15 @@ impl AgentOp {
             AgentOp::RenameDiagram { title, .. } => title.len(),
             AgentOp::RenameBoard { title, .. } => title.len(),
             AgentOp::MergeNotes { from, .. } => sum(from),
-            AgentOp::SplitPage { headings, .. } => sum(headings),
+            AgentOp::SplitPage {
+                headings,
+                blocks,
+                title,
+                ..
+            } => {
+                let named: usize = blocks.iter().map(|b| b.block.len() + b.hash.len()).sum();
+                sum(headings) + named + title.as_ref().map_or(0, String::len)
+            }
             AgentOp::Organise { plan } => plan.bytes(),
             AgentOp::SaveProjectSetup {
                 project,

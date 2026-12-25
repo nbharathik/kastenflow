@@ -147,6 +147,20 @@ describe("the health page's sections", () => {
     expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
   });
 
+  it("says when the backup was tried, and what did not come back", () => {
+    const trial = { at: 0, from: "backup", files: 12, changed: 0, problems: [] as string[] } as const;
+    const tried = (problems: string[]) => section(sectionsOf(input({ health: report({ trial: { ...trial, problems } }) })), "backup");
+    expect(tried([]).summary).toContain("12 files, all there.");
+    expect(tried(["a.md did not come back"])).toMatchObject({ level: "fail", issues: expect.arrayContaining([expect.objectContaining({ text: "a.md did not come back" })]) });
+  });
+
+  it("says which pages the person's own .gitignore keeps out, without a warning", () => {
+    const sync = section(sectionsOf(input({ health: report({ keptOut: ["private/diary.md"] }) })), "backup");
+    expect(sync.level).toBe("info");
+    expect(sync.summary).toContain("Your .gitignore keeps 1 page out");
+    expect(sync.issues.at(-1)).toMatchObject({ go: { path: "private/diary.md" } });
+  });
+
   it("names what is too big for GitHub, and what to do about it", () => {
     const backup = { skipped: [{ path: "library/talk.mp4", size: 200 * 1024 * 1024, since: "" }] } as unknown as HealthInput["backup"];
     const sync = section(sectionsOf(input({ backup })), "backup");

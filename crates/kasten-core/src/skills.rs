@@ -57,6 +57,12 @@ pub(crate) fn is_skill_text(path: &str, text: &str) -> bool {
     meta.kind != "template" && meta.tags.iter().any(|t| is_skill_tag(t))
 }
 
+/// Whether a tag is the skills' own or one under it (`skill/tone`): what is joined to a page from outside never
+/// brings one along.
+pub(crate) fn is_under_skill(tag: &str) -> bool {
+    is_skill_tag(tag.split('/').next().unwrap_or(tag))
+}
+
 /// Text that came from somewhere else (an import, a page clipped from the web), with its skill switched off when it is
 /// one: what others wrote instructs an assistant only once the person has switched it on. Other text stays as it is.
 pub(crate) fn switched_off(text: String) -> String {
@@ -146,9 +152,14 @@ impl Skill {
             title: note.title.clone(),
             kind: text("Kind"),
             for_,
-            active: status
-                .as_deref()
-                .is_none_or(|s| s.eq_ignore_ascii_case("active")),
+            // A status that is no text (`Status: false`) is not `active`, as in the app.
+            active: match note.props.get("Status") {
+                None | Some(Value::Null) => true,
+                Some(Value::String(s)) => {
+                    s.trim().is_empty() || s.trim().eq_ignore_ascii_case("active")
+                }
+                Some(_) => false,
+            },
             status,
             about: when
                 .as_deref()

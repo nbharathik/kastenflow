@@ -28,6 +28,7 @@ This list is made from the app's own.
 | `Ctrl+Shift+C` | Copy the last chat answer |
 | `Alt+←` | Back |
 | `Alt+→` | Forward |
+| `Ctrl+Alt+E` | Go to where you last typed |
 | `Ctrl+\` | Show or hide the sidebar |
 | `Ctrl+.` | Show or hide the right panel |
 | `Ctrl+Shift+Y` | Page history |
@@ -77,8 +78,12 @@ This list is made from the app's own.
 | `G then S` | Go to Slides |
 | `G then L` | Go to All notes |
 | `G then D` | Go to Tag Database |
+| `G then G` | Open graph |
 | `G then R` | Go to References |
+| `G then K` | Go to Collections |
+| `G then M` | Go to Highlights |
 | `G then A` | Go to Chat |
+| `G then Y` | Go to History |
 
 ### Make and change
 
@@ -86,6 +91,9 @@ This list is made from the app's own.
 | --- | --- |
 | `Ctrl+O` | Import a PDF… |
 | `Ctrl+Alt+P` | Fold or unfold this page's properties |
+| `Ctrl+Alt+M` | Comment on this |
+| `F8` | Next comment |
+| `Shift+F8` | Previous comment |
 
 ### Agents
 
@@ -131,6 +139,7 @@ This list is made from the app's own.
 | `Esc, then Shift+↑ / ↓` | Select several blocks |
 | `Ctrl+Alt+T` | Group blocks into a toggle |
 | `Ctrl+Shift+M` | In a talk: say the block, or show it |
+| `Ctrl+Alt+K` | Copy link to the block |
 | `Alt+Shift+← / →` | Put the block into the column on the left / right, or beside the block above |
 | `Ctrl+/` | Turn into, colour, delete |
 
@@ -201,7 +210,9 @@ This list is made from the app's own.
 | `Enter` | Write in a card, sticky, shape or section |
 | `Space` | Open a card's page beside the board, and close it |
 | `Alt+← ↑ → ↓` | Move what is chosen; Shift for more. With nothing chosen, Alt+← goes back |
-| `Ctrl+Alt+← ↑ → ↓` | Make it narrower, shorter, wider, taller |
+| `Ctrl+Alt+← ↑ → ↓` | Make it narrower, shorter, wider, taller; with nothing chosen they are the app's keys |
+| `Alt+F10` | Go to the bar over what is chosen; Esc comes back |
+| `. or Shift+F10` | Everything that can be done with what is chosen |
 | `K` | Connect: the arrows choose the other end, Enter connects |
 | `J` | Go along its connections; Enter writes on one, Delete takes it away |
 | `Esc` | Let go, one step at a time; once more, and Tab goes on to the tools |
@@ -229,7 +240,7 @@ This list is made from the app's own.
 | `H` | Hand: drag to pan |
 | `D` | Pen; pick a width and colour beside the bar |
 | `X` | Erase drawings: drag across them |
-| `R, O` | Rectangle, ellipse: click or drag out; more beside the bar |
+| `R, O` | Rectangle, ellipse: click or drag out, or Enter for the middle of the view |
 | `L` | Connector: drag from one thing to another, or click both |
 | `Esc` | Back to selecting |
 
@@ -320,6 +331,7 @@ This list is made from the app's own.
 | `Ctrl+Alt+Shift+Down` | Move slide to end |
 | `PageUp` | Previous slide |
 | `PageDown` | Next slide |
+| `Ctrl+Shift+K` | Keep for use again |
 
 ### Steps
 
@@ -375,6 +387,7 @@ This list is made from the app's own.
 | `Ctrl+Alt+Enter or Alt+F5` | Presenter view |
 | `F6` | Go to the next part of the editor |
 | `Shift+F6` | Go to the previous part of the editor |
+| `Alt+F10` | Go to the bar at what is picked |
 
 ### Embedded page
 
@@ -442,3 +455,16 @@ This list is made from the app's own.
 | --- | --- |
 | `Esc` | Stop the running answer (message box empty or not in use) |
 | `↑ (empty message box)` | Change your last question |
+
+## In the calendar
+
+### Calendar
+
+| Keys | What they do |
+| --- | --- |
+| `← →` | Earlier, later |
+| `T` | Today |
+| `M W A` | Month, week, agenda |
+| `H` | The hours of the week |
+| `Alt+← ↑ → ↓` | Move the chip in use by a day or a week |
+| `Alt+Shift+← →` | Move the end of its dates |

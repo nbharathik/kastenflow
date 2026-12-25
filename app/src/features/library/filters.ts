@@ -64,7 +64,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   type: "Type",
   place: "Project",
   tags: "Tags",
-  boards: "Boards",
+  boards: "Whiteboards",
   backlinks: "Most linked",
 };
 
@@ -245,7 +245,7 @@ export function filterRows(rows: readonly Row[], filters: Filters, { stats, quer
     }
     if (query.tags.some((t) => !row.tags.includes(t))) return false;
     if (query.types.some((t) => row.note.kind !== t)) return false;
-    if (query.projects.some((p) => p !== row.place && p !== row.placeLabel.toLowerCase())) return false;
+    if (query.projects.some((p) => p !== row.place.toLowerCase() && p !== row.placeLabel.toLowerCase())) return false;
     return matchesWords(row, query.words) || Boolean(hits?.has(row.path));
   });
 }

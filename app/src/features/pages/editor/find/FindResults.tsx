@@ -12,7 +12,7 @@ import type { SubPageResults } from "./use-sub-page-find";
 import type { SubPageFind } from "./sub-pages";
 
 export function FindResults({ results, query, scope }: { results: SubPageResults; query: string; scope: SubPageFind }) {
-  const { pages, more, searching, error } = results;
+  const { pages, more, searching, error, refresh } = results;
   if (error) {
     return (
       <p className="kasten-find-note" role="alert">
@@ -26,7 +26,7 @@ export function FindResults({ results, query, scope }: { results: SubPageResults
     <>
       <ul className="kasten-find-results" aria-label="Pages that hold the text" aria-busy={searching}>
         {pages.map((page) => (
-          <Page key={page.path} page={page} query={query} scope={scope} />
+          <Page key={page.path} page={page} query={query} scope={scope} onRenamed={refresh} />
         ))}
       </ul>
       {more && <p className="kasten-find-note">More pages hold this than are listed. Narrow the search to replace.</p>}
@@ -34,7 +34,7 @@ export function FindResults({ results, query, scope }: { results: SubPageResults
   );
 }
 
-function Page({ page, query, scope }: { page: NoteMatches; query: string; scope: SubPageFind }) {
+function Page({ page, query, scope, onRenamed }: { page: NoteMatches; query: string; scope: SubPageFind; onRenamed(): void }) {
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(page.title);
   const open = (event: ReactMouseEvent) => scope.open(page.path, query, linkHowOf(event));
@@ -79,7 +79,8 @@ function Page({ page, query, scope }: { page: NoteMatches; query: string; scope:
               setRenaming(false);
             } else if (event.key === "Enter" && title.trim() && title.trim() !== page.title) {
               event.preventDefault();
-              scope.rename(page.path, title.trim());
+              // The page may have another path now, and another title in any case.
+              void scope.rename(page.path, title.trim()).then(onRenamed, onRenamed);
               setRenaming(false);
             }
           }}

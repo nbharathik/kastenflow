@@ -141,6 +141,11 @@ impl Store {
         found
     }
 
+    /// The extension paired from `origin`, if any: there is one at most.
+    pub fn paired_from(&self, origin: &str) -> Option<&Paired> {
+        self.list.iter().find(|p| p.origin == origin)
+    }
+
     /// Pairs an extension, in place of one already paired from the same
     /// origin (a reinstall gets a fresh token and the old one stops working).
     pub fn add(&mut self, paired: Paired) -> Result<(), String> {

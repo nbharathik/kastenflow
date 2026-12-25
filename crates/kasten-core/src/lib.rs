@@ -36,6 +36,7 @@ mod copies;
 pub mod dates;
 pub mod days;
 pub mod deck;
+pub mod desk;
 pub mod diagrams;
 pub mod diff;
 mod engine;
@@ -116,6 +117,7 @@ pub use engine::DiagramPicture;
 pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
+pub use engine::NamedBlock;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
@@ -126,10 +128,10 @@ pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
-    BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
-    Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef, NoteStats, Outcome,
-    Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
-    computer_name, kits,
+    BackupTrial, BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea,
+    Kasten, KitInfo, Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef,
+    NoteStats, Outcome, Placed, Problem, ProjectBack, QUIET_MS, Report, SessionInfo, Tick,
+    TriedFrom, UndoConflict, Undone, VaultRestore, computer_name, kits,
 };
 pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
@@ -155,6 +157,7 @@ pub use engine::{
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+pub use engine::{Merged, MoveTo, MoveWhat, MovedBlocks};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};
@@ -176,8 +179,8 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
-    Span, ThingHit,
+    Backlink, DayMention, DeckHits, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState,
+    Passage, SlideCopy, SlideHit, SlideQuery, SlidesFound, Span, ThingHit, ThingPlace,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

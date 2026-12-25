@@ -3,7 +3,7 @@ import { type JSX, useEffect, useState } from "react";
 import type { DialogProps } from "../dialogs/types.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
-import { type ChartChanges, type ReadAgain, changesOf, differing, followsTable, placeName, readAgain, sameNumbers, takeFrom, unlink, wordsOf } from "./source.ts";
+import { type ChartChanges, type ReadAgain, changesOf, columnsOf, differing, followsTable, placeName, readAgain, sameNumbers, takeFrom, unlink, wordsOf } from "./source.ts";
 import { type ChartElement, chosenChart } from "./state.ts";
 import "./chart-sheet.css";
 
@@ -74,7 +74,7 @@ export function ChartChangesDialog({ session, onClose }: DialogProps): JSX.Eleme
   const changes = linked && read?.ok ? changesOf(linked, read.found) : null;
   const same = changes !== null && sameNumbers(changes.was, changes.now);
   const update = (): void => {
-    if (linked && read?.ok) takeFrom(session, linked, read.found, linked.source.columns ?? []);
+    if (linked && read?.ok) takeFrom(session, linked, read.found, columnsOf(linked.source, read.found.table));
     onClose();
   };
 

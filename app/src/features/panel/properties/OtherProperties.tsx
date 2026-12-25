@@ -1,9 +1,10 @@
 // Properties no tag schema names, edited as text, or as a day where one stands,
 // and the form that adds one.
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { DateField } from "../../../ui/DateField";
+import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { InlineInput } from "./fields";
 import { asText, editableAsText, fromText, isDate, validKey } from "./values";
@@ -16,25 +17,40 @@ interface OtherRowsProps {
 
 /** One row per property, in a `<dl className="kasten-props">`. */
 export function OtherRows({ keys, props, onSave }: OtherRowsProps) {
-  return keys.map((key) => (
-    <div key={key} data-item="" className="kasten-prop">
-      <dt title={key}>{key}</dt>
-      <dd>
-        {isDate(props[key]) ? (
-          <DateField value={props[key]} label={key} time className="kasten-prop-input" placeholder="Empty" onChange={(day) => onSave(key, day ?? "")} />
-        ) : editableAsText(props[key]) ? (
-          <InlineInput value={asText(props[key])} label={key} onCommit={(text) => onSave(key, fromText(text, props[key]))} />
+  return keys.map((key) => <OtherRow key={key} name={key} value={props[key]} onSave={onSave} />);
+}
+
+function OtherRow({ name, value, onSave }: { name: string; value: unknown; onSave: OtherRowsProps["onSave"] }) {
+  const cell = useRef<HTMLElement>(null);
+  const day = isDate(value);
+  // A day typed as text gets a day's field: the keyboard stays with the value.
+  useLayoutEffect(() => {
+    if (focusIsLost() && cell.current?.dataset.typing !== undefined) cell.current.querySelector("input")?.focus();
+  }, [day]);
+  return (
+    <div data-item="" className="kasten-prop">
+      <dt title={name}>{name}</dt>
+      <dd
+        ref={cell}
+        onFocus={(e) => {
+          if (e.target instanceof HTMLInputElement) e.currentTarget.dataset.typing = "";
+        }}
+      >
+        {isDate(value) ? (
+          <DateField value={value} label={name} time className="kasten-prop-input" placeholder="Empty" onChange={(next) => onSave(name, next ?? "")} />
+        ) : editableAsText(value) ? (
+          <InlineInput value={asText(value)} label={name} onCommit={(text) => onSave(name, fromText(text, value))} />
         ) : (
           <code className="kasten-prop-raw" title="Edit this value in the Markdown file">
-            {asText(props[key])}
+            {asText(value)}
           </code>
         )}
-        <button type="button" data-next="" className="kasten-prop-remove" aria-label={`Remove ${key}`} title={`Remove ${key}`} onClick={() => onSave(key, null)}>
+        <button type="button" data-next="" className="kasten-prop-remove" aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => onSave(name, null)}>
           ×
         </button>
       </dd>
     </div>
-  ));
+  );
 }
 
 export function NewProperty({ taken, onAdd, onCancel }: { taken: string[]; onAdd(key: string, value: string): void; onCancel(): void }) {

@@ -5,7 +5,8 @@ use std::path::Path;
 
 use kasten_core::history::{Actor, BackupStatus, CommitInfo};
 use kasten_core::{
-    BackupFileStatus, Config, Instant, Kasten, NoteFile, Report, Revision, VaultRestore,
+    BackupFileStatus, Config, Instant, Kasten, NoteFile, ProjectBack, Report, Revision,
+    VaultRestore,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -166,6 +167,15 @@ pub fn name_version(
     state.run(|k| k.name_version(&Actor::Human, &path, &label, rev.as_deref(), Instant::now()))
 }
 
+/// Every version of the file that was given a name, newest first, however long ago.
+#[tauri::command(async)]
+pub fn named_versions(
+    state: State<'_, OpenVault>,
+    path: String,
+) -> Result<Vec<CommitInfo>, String> {
+    state.run(|k| k.named_versions(&path))
+}
+
 /// Puts the whole vault back as it was at `rev`, as one commit that undo
 /// takes back; files made since go to the trash.
 #[tauri::command(async)]
@@ -174,6 +184,27 @@ pub fn restore_vault(state: State<'_, OpenVault>, rev: String) -> Result<VaultRe
         k.commit_edits()?;
         k.restore_vault(&Actor::Human, &rev, Instant::now())
     })
+}
+
+/// What taking a project back to how it was at `until` would change.
+#[tauri::command(async)]
+pub fn project_back(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<ProjectBack, String> {
+    state.run(|k| k.project_back(&project, until))
+}
+
+/// Takes a project back to how it was at `until`, as one commit that undo
+/// takes back; the rest of the vault stays as it is.
+#[tauri::command(async)]
+pub fn restore_project_to(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<VaultRestore, String> {
+    state.run(|k| k.restore_project_to(&Actor::Human, &project, until, Instant::now()))
 }
 
 #[tauri::command(async)]
@@ -201,7 +232,7 @@ pub fn set_config(
 
 #[tauri::command(async)]
 pub fn verify_vault(state: State<'_, OpenVault>) -> Result<Report, String> {
-    state.run(|k| k.verify())
+    state.run(|k| k.verify_with_backup(Instant::now().millis))
 }
 
 /// The vault's change counters as they are now; the window also hears each

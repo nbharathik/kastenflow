@@ -23,7 +23,7 @@ note changes.
 
 | You want | Use |
 | --- | --- |
-| One small thing in a page: a counter, a progress bar, a button, a short list | **A widget.** It has no code, needs no permission and works everywhere. |
+| One small thing in a page: a counter, a progress bar, a button, a short list | **A [widget](widgets.md).** It has no code, needs no permission and works everywhere. |
 | A view of your notes that a widget or a database cannot give: a habit tracker, a map, a dashboard, a timeline | **A smart page.** It is code in a closed box. Use it as a page, or as a block inside another page. |
 | A whole project that is an app, with several screens and data of its own | **A Studio.** An agent builds it, and you allow each version of its code. |
 
@@ -33,7 +33,7 @@ make and easier to change.
 ## Turn them on
 
 Smart pages are a plugin, and they are **off until you turn them on**, for each vault:
-**Settings → Plugins → Smart pages**. While they are off nothing offers to make one,
+**Settings → Plugins → Smart pages**. While they are off, `/smart` in a page only offers to turn them on,
 the pages you already have show their notes, and an AI agent is not given the tools to
 make one; it can only ask you, and you decide (see [Smart pages and AI
 agents](#smart-pages-and-ai-agents)). Turning them off again deletes nothing.
@@ -54,8 +54,8 @@ on**.
   every starter with a picture, and your own templates.
 - **From a starter:** **+ New → New smart page** (on Home, a tab's **+** menu or a
   project's home), then pick **Dashboard**, **Tracker**, **Gallery**, **Map** or
-  **Timeline**. Or type `/smart` in the quick note field, or use *New smart page* in the
-  command palette.
+  **Timeline**. Or type `/smart` in the line at the top of Home, or use *New smart page* in
+  the command palette.
 - **From a page you have:** its ••• menu → **View → Turn into smart page…**, then
   pick a starter. Your text stays as the page's notes.
 - **Ask an AI:** in the chat, **Make a smart page from this**. The assistant proposes
@@ -100,9 +100,9 @@ Words inside a smart page's `index.html` are found by search.
 
 ## Allow to run
 
-A page you made yourself runs at once. A page an **agent** made while you had agents on
-**Review everything** (or that you accepted from the review queue) waits for you: you
-see a card, "Made by Claude Code", with **Allow to run**. One click, once. The same
+A page you made yourself on this computer runs at once. A page an **agent** made while you
+had agents on **Review everything** (or that you accepted from the review queue) waits for
+you: you see a card, "Made by Claude Code", with **Allow to run**. One click, once. The same
 applies to a copy of such a page. Look at it first: **Notes** and **History** are
 available before you allow it. Your click is for the code as it is then: if an agent or
 another program changes the code later, the page waits again and says "Its code changed
@@ -110,8 +110,17 @@ since you allowed it". What you change yourself does not ask. With History off, 
 cannot tell who made a page ("Not known who made this"), so in Review every page
 waits for the click.
 
-A page an agent made in Balanced or Autonomous mode runs at once, because you were not
-asking to look at what agents write. It still runs in the same closed box, below. See
+**Code from somewhere else** waits too, whoever its history names: a page in a project
+bundle, a page or a change that a sync brought (from another person, or from another
+computer of yours), and a file another program wrote. The card says "The code of this page is
+not from this computer". A name in the history can be written by anybody who may push, so
+it proves nothing. You are asked once for each such change. Pages that were in your vault
+before KastenFlow 1.2.6 are taken as they are. In the same way a bundle or a sync can not
+turn smart pages on for you: where one did, the pages wait for your click.
+
+A page an agent made on this computer in Balanced or Autonomous mode runs at once, because
+you were not asking to look at what agents write. (This needs History; with it off, such a
+page asks once for each change.) It still runs in the same closed box, below. See
 [Agent modes](agents.md).
 
 The **Smart pages** plugin in **Settings → Plugins** is the master switch. Off, every
@@ -174,8 +183,8 @@ block follows the size the page asks for (never taller than 1,200 pixels).
 
 **Save as smart template** (the page's View submenu; *Keep this smart page as a template* in
 the palette) keeps the page's code as a template in your vault's `templates/smart/`
-folder. It then appears with the starters under **My
-templates** when you make a smart page. A hand-made template is checked as a whole and
+folder. It then appears with the starters under
+**Yours** when you make a smart page. A hand-made template is checked as a whole and
 refused if any part is not allowed. A page waiting for **Allow to run** cannot be
 saved as a template.
 
@@ -224,7 +233,7 @@ change you can undo), and the page shows the result the next time you look. The
 routine and the page never need to talk.
 
 - Connect Claude Code with `claude mcp add ...` (see [Connect AI
-  agents](guide.md#connect-ai-agents)). For Codex, run
+  agents](agents.md#connect-ai-agents)). For Codex, run
   `kasten-mcp --vault ~/Notes --setup codex`: it prints a block to paste into
   `~/.codex/config.toml`. It only prints.
 - Each run is a session named after the routine ("routine: conference tracking"). Home →

@@ -8,9 +8,12 @@ mod claude;
 mod codex;
 mod edit;
 mod paths;
+#[cfg(all(test, unix))]
+mod rights_tests;
 #[cfg(test)]
 mod tests;
 
+use std::io::Write as _;
 use std::path::Path;
 
 use serde::Serialize;
@@ -188,7 +191,8 @@ fn link_refused(file: &Path) -> String {
 }
 
 /// Writes the new file beside the old one, then moves it into place. A write that fails leaves no `.kastenflow-new` file
-/// behind (it is KastenFlow's own temporary file), and a link is never replaced.
+/// behind (it is KastenFlow's own temporary file), and a link is never replaced. Who may read the file stays as it was:
+/// such files can hold keys.
 fn write_whole(file: &Path, text: &str) -> std::io::Result<()> {
     if is_link(file) {
         return Err(std::io::Error::other(link_refused(file)));
@@ -198,8 +202,16 @@ fn write_whole(file: &Path, text: &str) -> std::io::Result<()> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let fresh = file.with_file_name(format!("{name}.kastenflow-new"));
-    let done =
-        std::fs::write(&fresh, text).and_then(|()| kasten_core::in_use::rename(&fresh, file));
+    let done = std::fs::File::create(&fresh)
+        .and_then(|mut new| {
+            // Before the text goes in, so nobody else can read it meanwhile.
+            #[cfg(unix)]
+            if let Ok(old) = std::fs::metadata(file) {
+                new.set_permissions(old.permissions())?;
+            }
+            new.write_all(text.as_bytes())
+        })
+        .and_then(|()| kasten_core::in_use::rename(&fresh, file));
     if done.is_err() {
         let _ = std::fs::remove_file(&fresh);
     }

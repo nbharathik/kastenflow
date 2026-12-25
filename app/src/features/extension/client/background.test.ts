@@ -6,9 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeMenus, onMenuClick } from "../../../../../browser-extension/src/background";
 import type { PageRead } from "../../../../../browser-extension/src/env";
 import type { Clip, Result } from "../../../../../browser-extension/src/waiting";
-import { READ, TAB, browser, kasten, kept, memory, type Answer, type Call, type Memory } from "./kit";
-
-const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
+import { READ, TAB, TOKEN, browser, kasten, kept, memory, type Answer, type Call, type Memory } from "./kit";
 
 function setup(stored: Record<string, unknown> = { token: TOKEN }, answer?: (call: Call) => Answer | undefined, page: PageRead | null = READ) {
   const storage = memory(stored);

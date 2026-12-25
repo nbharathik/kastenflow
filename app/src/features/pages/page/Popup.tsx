@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { originFor, useLeaveGhost } from "../../../lib/presence";
 import { keepTabInside } from "../../../ui/focus-trap";
@@ -32,6 +32,8 @@ interface PopupProps {
   style?: CSSProperties;
   /** Whether its first control has the focus as it opens (the default), or the popup itself. */
   firstFocused?: boolean;
+  /** False leaves the focus where it is: the popup came with a click in a text, which may be typed in next. */
+  takesFocus?: boolean;
   /** The button that toggles the popup; clicks on it are left to it. */
   anchor?: RefObject<HTMLElement | null>;
   onClose: () => void;
@@ -42,11 +44,13 @@ interface PopupProps {
  * The focus moves into it as it opens, stays inside a dialog while Tab is
  * pressed, and goes back to the button that opened it as it closes, or to
  * what is next to it when that is gone. Escape is for the top one alone. */
-export function Popup({ label, role = "dialog", className = "", style, firstFocused = true, anchor, onClose, children }: PopupProps) {
+export function Popup({ label, role = "dialog", className = "", style, firstFocused = true, takesFocus = true, anchor, onClose, children }: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   const layer = useRef<Layer | null>(null);
   const place = useRef<Place | null>(null);
+  // Read before a field in the popup takes the focus for itself.
+  const [opener] = useState(() => placeOf(document.activeElement));
   // A browser tab's page beside the popup steps aside while it is open.
   useOccludesElement(ref);
   // It fades out as its parent takes it away.
@@ -106,13 +110,13 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
     // Looked for once: mounted a second time (a development build does), the focus is in the popup itself.
     if (!place.current) {
       const button = placeOf(anchor?.current);
-      const was = placeOf(document.activeElement).filter((el) => !root?.contains(el));
+      const was = opener;
       // Opened by a key from somewhere else (a command, a shortcut), back is there and not on the button.
       place.current = byKeyboard() ? [...was, ...button] : [...button, ...was];
     }
     const back = place.current;
     if (root) openedFrom(root, back);
-    if (root && !root.contains(document.activeElement)) {
+    if (takesFocus && root && !root.contains(document.activeElement)) {
       const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled], [aria-disabled='true']), [tabindex='0']") : null;
       (first ?? root).focus({ preventScroll: true });
     }

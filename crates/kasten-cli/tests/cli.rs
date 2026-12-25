@@ -269,6 +269,8 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         sessions.contains(&session) && sessions.contains("claude-code"),
         "{sessions}"
     );
+    let out = kasten(&["undo-session", "no-such-session", "--vault", s(&dir.0)]);
+    assert!(!out.status.success(), "{}", text(&out));
     let out = kasten(&["undo-session", &session, "--vault", s(&dir.0)]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!dir.0.join("inbox/agent-idea.md").exists());
@@ -279,6 +281,23 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         "{}",
         text(&out)
     );
+    assert!(text(&kasten(&["sessions", "--vault", s(&dir.0)])).contains("(trusted until "));
+
+    // What is decided or undone already, or never was, is said so in words.
+    for (command, said) in [
+        ("undo-session", "nothing left to undo"),
+        ("accept", "not wait for review"),
+        ("reject", "not wait for review"),
+    ] {
+        let id = if command == "undo-session" {
+            &session
+        } else {
+            &proposal
+        };
+        let out = kasten(&[command, id, "--vault", s(&dir.0)]);
+        assert!(!out.status.success());
+        assert!(text(&out).contains(said), "{}", text(&out));
+    }
 }
 
 #[test]
