@@ -26,6 +26,8 @@ pub const KINDS: [&str; 9] = [
     "formula",
 ];
 
+pub(crate) mod convert;
+pub(crate) mod follow;
 pub mod formula;
 pub mod sub_items;
 pub mod table_options;

@@ -95,6 +95,12 @@ fn block_of(key: &str, value: &Value, eol: &str) -> Option<String> {
     })
 }
 
+/// The text of a manifest that says `new`: `existing` with only the changed
+/// keys touched, or written afresh when that cannot be done.
+pub(crate) fn manifest_text_after(existing: &str, new: &SmartManifest) -> Option<String> {
+    patched(existing, new).or_else(|| crate::smart::files::manifest_text(new).ok())
+}
+
 /// `existing` changed to say `new`, touching only the lines of the keys that
 /// differ; None when that cannot be done safely (the caller writes the whole
 /// manifest instead).

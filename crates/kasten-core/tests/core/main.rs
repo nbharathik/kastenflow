@@ -243,6 +243,7 @@ mod survey;
 mod synced;
 mod table_wire;
 mod tag_many;
+mod tag_props;
 mod tag_sub_items;
 mod tag_table_options;
 mod tag_timeline;

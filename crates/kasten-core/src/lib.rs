@@ -100,6 +100,7 @@ pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::TaskSet;
+pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,

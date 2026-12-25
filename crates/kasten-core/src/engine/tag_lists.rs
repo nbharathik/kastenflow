@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -23,6 +24,17 @@ fn text_of<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
+}
+
+/// The text of a tag's file, or how a new one begins.
+fn text_or_new(file: &Path, name: &str) -> Result<String> {
+    match fs::read_to_string(file) {
+        Ok(text) => Ok(text),
+        Err(err) if err.kind() == ErrorKind::NotFound => {
+            Ok(format!("name: {}\n", yaml_scalar(name)))
+        }
+        Err(err) => Err(err.into()),
+    }
 }
 
 /// Whether a tag database shows a view: a mapping with a name and a type
@@ -62,7 +74,7 @@ pub(super) fn check_views(tag: &str, views: &[Value]) -> Result<()> {
     Ok(())
 }
 
-fn check_properties(tag: &str, properties: &[Value]) -> Result<()> {
+pub(super) fn check_properties(tag: &str, properties: &[Value]) -> Result<()> {
     let bad = |why: String| Error::Invalid(format!("Properties of “{tag}”: {why}"));
     let mut keys: Vec<&str> = Vec::new();
     for prop in properties {
@@ -166,6 +178,26 @@ impl Kasten {
         self.set_tag_list(actor, name, "properties", properties, false, now)
     }
 
+    /// The file whose name is this tag, whatever it is called, or the one it
+    /// would get.
+    pub(super) fn tag_path(&self, name: &str) -> Result<String> {
+        if !name.chars().any(char::is_alphanumeric) {
+            return Err(Error::Invalid(format!("Not a tag name: “{name}”")));
+        }
+        let known = self
+            .tag_schemas()?
+            .into_iter()
+            .find(|s| s.name.eq_ignore_ascii_case(name));
+        Ok(known.map_or_else(|| format!("tags/{}.yaml", slugify(name)), |s| s.path))
+    }
+
+    /// A tag's file and what it holds, or would hold to begin with.
+    pub(super) fn tag_file_now(&self, name: &str) -> Result<(String, String)> {
+        let path = self.tag_path(name)?;
+        let text = text_or_new(&self.vault.file_of(&path, &[".yaml"])?, name)?;
+        Ok((path, text))
+    }
+
     fn set_tag_list(
         &self,
         actor: &Actor,
@@ -175,25 +207,10 @@ impl Kasten {
         batch: bool,
         now: Instant,
     ) -> Result<TagSchema> {
-        if !name.chars().any(char::is_alphanumeric) {
-            return Err(Error::Invalid(format!("Not a tag name: “{name}”")));
-        }
-        let slug = slugify(name);
-        // The file whose name is this tag, whatever it is called.
-        let known = self
-            .tag_schemas()?
-            .into_iter()
-            .find(|s| s.name.eq_ignore_ascii_case(name));
-        let path = known.map_or_else(|| format!("tags/{slug}.yaml"), |s| s.path);
+        let path = self.tag_path(name)?;
         self.apply(actor, "update_tag_schema", batch, now.millis, |vault| {
             let file = vault.file_of(&path, &[".yaml"])?;
-            let before = match fs::read_to_string(&file) {
-                Ok(text) => text,
-                Err(err) if err.kind() == ErrorKind::NotFound => {
-                    format!("name: {}\n", yaml_scalar(name))
-                }
-                Err(err) => return Err(err.into()),
-            };
+            let before = text_or_new(&file, name)?;
             let mut items = items.to_vec();
             // Views a tag database does not show stay after the new ones.
             if key == "views"
