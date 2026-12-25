@@ -2,7 +2,8 @@
 // of all of it that the person sees before anything is sent. Nothing is sent
 // from here.
 
-import { escapeHtml, pageToHtml, readPage, type Block, type Inline, type Page, type Picture, type Resolver, type Target } from "@kastenflow/web-viewer/render";
+import { languageOf } from "@kasten-slides/react/language-of";
+import { escapeHtml, pageLanguage, pageToHtml, readPage, type Block, type Inline, type Page, type Picture, type Resolver, type Target } from "@kastenflow/web-viewer/render";
 
 import { COVERS, isPictureCover } from "../../pages/page/covers";
 import type { PublishedNow, PublishedPage, PublishSource, SiteFile, SourcePage } from "../types";
@@ -108,14 +109,15 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
   };
 
   /** What every page has, whatever it is made of. */
-  async function frame(page: SourcePage, first: SitePicture | null): Promise<Omit<Document, "body" | "outline" | "description">> {
+  async function frame(page: SourcePage, first: SitePicture | null, language?: string | null): Promise<Omit<Document, "body" | "outline" | "description">> {
     const over = tree && page !== source.pages[0] ? source.title : null;
     const card = first ? null : await draw.card(page.title, over).catch(() => null);
     return {
       title: page.title,
       address: address(page),
       icon: page.icon,
-      language: page.language ?? null,
+      // What its author said, else what its words leave no doubt about.
+      language: page.language ?? language ?? null,
       cover: null,
       card: first ?? (card ? pictures.add(await drawn(source.slug, card), "A card with the title, for the link's preview", page.title) : null),
       siteUrl: around.siteUrl,
@@ -132,7 +134,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
     for (const slide of slides) shown.push({ slide, picture: pictures.add(await drawn(source.slug, slide.png), `Slide ${slide.number}`, page.title) });
     const body = shown.map(({ slide, picture }, i) => slideHtml(slide, picture, relative(address(page), picture.file.path), i === 0)).join("\n");
     const words = slides.flatMap((s) => s.text).join(" ").replace(/\s+/g, " ");
-    return [{ ...(await frame(page, shown[0]?.picture ?? null)), wide: true, outline: [], description: shortened(words, 180), body }];
+    return [{ ...(await frame(page, shown[0]?.picture ?? null, languageOf(words))), wide: true, outline: [], description: shortened(words, 180), body }];
   }
 
   async function notePages(): Promise<Document[]> {
@@ -179,7 +181,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
         // The picture of a shared link: one that every reader of links can show.
         const first = [...(picture ? [picture] : []), ...shown].find((p) => /png|jpeg|webp|gif/.test(p.type) && (p.size?.w ?? 0) >= 200) ?? null;
         return {
-          ...(await frame(page, first)),
+          ...(await frame(page, first, pageLanguage(own))),
           cover: picture ? { picture } : coverName(page.cover),
           outline: outlineOf(own),
           description: firstWords(own),

@@ -11,29 +11,51 @@ import { openAnimation, type OpenAnimation } from "./use-animation";
 /** The most pixels a picture is wide: some windows draw nothing on a larger canvas. */
 const WIDEST = 4096;
 
+/** What the core writes where no picture was drawn (`undrawn_still`): words for the person whose vault it is, not for others. */
+const UNDRAWN = ">Not drawn yet</text>";
+const FRAME = { width: 960, height: 540 };
+
+/** A plain frame with the title, for an animation that has no picture. */
+function titleStill(title: string, { width, height }: { width: number; height: number }): string {
+  const words = title.length > 60 ? `${title.slice(0, 59)}…` : title;
+  return `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" fill="none" stroke="#b9b5ae" stroke-width="2"/><text x="${width / 2}" y="${height / 2}" font-family="Inter, Helvetica, Arial, sans-serif" font-size="${Math.max(12, Math.round(height / 18))}" text-anchor="middle" dominant-baseline="middle" fill="#37352f">${escaped(words)}</text>`;
+}
+
+/** The title a file was named after, for one that is gone. */
+const titleFrom = (path: string): string => (path.split("/").pop() ?? "").replace(/\.animation\.svg$/i, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) || "Animation";
+
+/** The animation at `path`, or null when its file is missing or cannot be read: an export goes on without it. */
+const openOrNull = (client: VaultClient, path: string): Promise<OpenAnimation | null> => openAnimation(client, path).catch(() => null);
+
 /** The inside of the still as the program draws it now. One nobody here has allowed is not run for a picture: it keeps the still it has. */
 async function stillNow({ file, inputs, known }: OpenAnimation, signal?: AbortSignal): Promise<string> {
-  if (!known || (await stillIsFresh(file))) return file.still;
+  const kept = file.still.trim() && !file.still.includes(UNDRAWN) ? file.still : titleStill(file.settings.title, file);
+  if (!known || (await stillIsFresh(file))) return kept;
   try {
     return (await stillOf(file, { inputs, theme: LIGHT, signal })).still;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return file.still;
+    return kept;
   }
 }
 
 const pictureFile = async (open: OpenAnimation, still: string): Promise<string> => withLetters(stillOnly(still === open.file.still ? open.doc.text : editAnimation(open.doc.text, { still })));
 
-/** The still as an SVG file in light colours, with its letters in it and without the program. */
+/** The picture of one whose file is gone: its name in a plain frame. */
+const missingFile = (path: string): Promise<string> => withLetters(`<svg xmlns="http://www.w3.org/2000/svg" width="${FRAME.width}" height="${FRAME.height}" viewBox="0 0 ${FRAME.width} ${FRAME.height}">${titleStill(titleFrom(path), FRAME)}</svg>`);
+
+/** The still as an SVG file in light colours, with its letters in it and without the program. A missing file gives its name in a frame. */
 export async function stillFile(client: VaultClient, path: string, signal?: AbortSignal): Promise<string> {
-  const open = await openAnimation(client, path);
+  const open = await openOrNull(client, path);
+  if (!open) return missingFile(path);
   return pictureFile(open, await stillNow(open, signal));
 }
 
 /** The same as a PNG, for programs that show an SVG badly (Word). Twice the animation's own size unless `width` says otherwise. */
 export async function stillPng(client: VaultClient, path: string, { width, signal }: { width?: number; signal?: AbortSignal } = {}): Promise<Uint8Array> {
-  const open = await openAnimation(client, path);
-  const png = await pngOf(await stillNow(open, signal), open.file, width ?? widthOf(open.file));
+  const open = await openOrNull(client, path);
+  const size = open?.file ?? FRAME;
+  const png = await pngOf(open ? await stillNow(open, signal) : titleStill(titleFrom(path), FRAME), size, width ?? widthOf(size));
   return new Uint8Array(await png.arrayBuffer());
 }
 export const widthOf = ({ width }: { width: number }): number => Math.max(width, Math.min(width * 2, WIDEST));
@@ -55,7 +77,8 @@ export async function livingHtml(open: OpenAnimation, svg: string, signal?: Abor
 
 /** An animation in an exported web page: its still, or with `alive` the living one where its program is known here and runs. */
 export async function animationHtml(client: VaultClient, path: string, { alive = false }: { alive?: boolean } = {}): Promise<string> {
-  const open = await openAnimation(client, path);
+  const open = await openOrNull(client, path);
+  if (!open) return picture(await missingFile(path), titleFrom(path));
   const svg = await pictureFile(open, await stillNow(open));
   if (alive && open.known) {
     try {

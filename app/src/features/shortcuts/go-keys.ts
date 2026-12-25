@@ -15,8 +15,12 @@ export const GO_KEYS: Readonly<Record<string, string>> = {
   S: "slides",
   L: "library",
   D: "tags",
+  G: "graph",
   R: "references",
+  K: "collections",
+  M: "highlights",
   A: "chat",
+  Y: "history",
 };
 
 /** The two keys as they are written. */

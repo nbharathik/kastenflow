@@ -20,6 +20,7 @@ import { findLink, foundPage, isBoardTarget, isDatabaseTarget, isDeckTarget, isD
 import type { Popover } from "../ui/popover";
 import { el, withGlyph } from "../ui/dom";
 import { isAlone } from "./alone";
+import { findNamed, wordsOfBlock } from "./block-names";
 import { BoardEmbed } from "./board-embed";
 import { DatabaseEmbed } from "./database-embed";
 import { DeckEmbed } from "./deck-embed";
@@ -272,6 +273,14 @@ class WikiLinkView implements NodeView {
     return isFileTarget(target) ? "mention" : "page";
   }
 
+  /** A link to one block reads as its page and the block's first words, where they are at hand; never as the block's name. */
+  private blockLabel(page: string, title: string, name: string): string {
+    const own = title === "" && this.view ? findNamed(this.view.state.doc, name) : null;
+    const words = own !== null ? wordsOfBlock(this.view!.state.doc.nodeAt(own)!) : title ? linksOf(this.ctx).blockWords?.(title, name) : null;
+    const short = words && words.length > 48 ? `${words.slice(0, 48).trimEnd()}…` : words;
+    return page ? (short ? `${page} › ${short}` : page) : short || "A block on this page";
+  }
+
   private render(): void {
     const value = String(this.node.attrs.value);
     const embed = Boolean(this.node.attrs.embed);
@@ -305,7 +314,7 @@ class WikiLinkView implements NodeView {
     }
     if (kind !== "mention") {
       this.shown = null;
-      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
+      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : parseWikiTarget(value).heading.startsWith("^") ? " is-one-block" : ""}`;
       this.dom.title = "";
       // What is shown in place has buttons and a name of its own.
       this.dom.removeAttribute("role");
@@ -350,10 +359,12 @@ class WikiLinkView implements NodeView {
     // A place on a day's page, or the day shown in place.
     const named = isDay(target.title) ? linkWords(target.title) : null;
     const shown = named ?? page?.title ?? choices?.[0]?.title ?? (file ? file.title : target.title);
-    const label = target.alias || (target.heading ? `${shown} › ${target.heading}` : shown);
-    const block = !embed && !file && this.alone();
-    const className = `kasten-mention${block ? " is-block" : ""}${found || named ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
-    const tip = page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
+    const label = target.alias || (target.heading.startsWith("^") ? this.blockLabel(shown, target.title, target.heading) : target.heading ? `${shown} › ${target.heading}` : shown);
+    // `[[#Heading]]` and `[[#^name]]` go to a place on this page: there is nothing to make.
+    const here = !target.title && target.heading !== "";
+    const block = !embed && !file && !here && this.alone();
+    const className = `kasten-mention${block ? " is-block" : ""}${found || named || here ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
+    const tip = here ? "Go to this place on the page" : page || named ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     const glyph = embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page"));
     // Links to pages not written yet are looked at again after every change to any page, thousands of them on a long page.
     const path = file?.path ?? page?.path ?? "";

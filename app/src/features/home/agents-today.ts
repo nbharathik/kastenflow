@@ -1,8 +1,8 @@
 // Words and times for Home's "Agents today": what an agent session did, said
 // the way a person would, with no op, commit or session id in sight.
 
+import { count } from "../../lib/count";
 import type { Digest, DigestSession, NoteMeta } from "../../lib/vault/types";
-import { count } from "../review/words";
 
 /** Sessions shown before "and N more". */
 export const SESSION_LIMIT = 3;

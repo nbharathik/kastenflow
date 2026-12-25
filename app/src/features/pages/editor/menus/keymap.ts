@@ -20,6 +20,7 @@ import { openFormula, pickFormula } from "../blocks/inline-picked";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
 import { flipToggleAt } from "../blocks/folds";
 import { backspaceInTitle, deleteInTitle, enterInTitle } from "../blocks/title-keys";
+import { copyLinkHere } from "./block-link";
 import { openBlockMenu } from "./block-menu";
 import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selectCurrentBlock, stepBlockSelection } from "./block-nav";
 import { pickedBlocks } from "./block-range";
@@ -108,6 +109,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-Shift-h": highlight,
     "Mod-d": duplicateSelected,
     "Mod-Alt-t": groupSelected,
+    "Mod-Alt-k": (_state, dispatch, view) => (view && dispatch ? copyLinkHere(view) : false),
     "Mod-Shift-ArrowUp": moveBlock(-1),
     "Mod-Shift-ArrowDown": moveBlock(1),
     "Alt-Shift-ArrowUp": chainCommands(moveLine("row", -1), moveBlock(-1)),

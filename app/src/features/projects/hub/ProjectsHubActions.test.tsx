@@ -125,8 +125,18 @@ describe("the card's menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Open in new tab/ }));
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "page"]);
     open("Photo organiser");
+    usePrefs.setState({ projectOverview: "full" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
     expect(useWorkspace.getState().place.view).toBe("overview");
+  });
+
+  it("opens the overview beside the project's page when Settings says so", async () => {
+    setup([photos]);
+    usePrefs.setState({ projectOverview: "panel" });
+    await mountHub();
+    open("Photo organiser");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open overview" }));
+    expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "projects/photos/_project.md" });
   });
 
   it("offers to resume the tabs saved for the project, and for no other", async () => {
@@ -299,5 +309,40 @@ describe("a long list", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Recently active" }));
     expect(titles()[0]).toBe("Project 001");
     expect(titles()[199]).toBe("Project 200");
+  });
+});
+
+describe("picking cards", () => {
+  const card = (title: string) => screen.getByRole("button", { name: `Open ${title}` });
+  const picked = () => screen.getAllByRole("checkbox").filter((box) => box.getAttribute("aria-checked") === "true").map((box) => box.getAttribute("aria-label"));
+
+  it("picks with X, a run with Shift and an arrow, and all with Ctrl+A, and Esc lets go", async () => {
+    setup([garden, photos, trip]);
+    await mountHub();
+    card("Garden").focus();
+    fireEvent.keyDown(card("Garden"), { key: "x" });
+    expect(picked()).toEqual(["Pick Garden"]);
+    fireEvent.keyDown(card("Garden"), { key: "ArrowRight", shiftKey: true });
+    expect(picked()).toEqual(["Pick Garden", "Pick Photo organiser"]);
+    expect(document.activeElement).toBe(card("Photo organiser"));
+    fireEvent.keyDown(card("Photo organiser"), { key: "ArrowLeft", shiftKey: true });
+    expect(picked()).toEqual(["Pick Garden"]);
+    fireEvent.keyDown(card("Garden"), { key: "a", ctrlKey: true });
+    expect(picked()).toHaveLength(3);
+    fireEvent.keyDown(card("Garden"), { key: "Escape" });
+    expect(picked()).toEqual([]);
+  });
+
+  it("changes the status of all that are picked, with one notice, and opens no project for it", async () => {
+    const { client } = setup([garden, photos, trip]);
+    await mountHub();
+    const before = useWorkspace.getState().place;
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Garden" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Photo organiser" }));
+    expect(useWorkspace.getState().place).toEqual(before);
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Picked projects" })).getByRole("button", { name: /^Status/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Status: Done" }));
+    await waitFor(() => expect(client.setProjectState).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["2 projects are now Done"]));
   });
 });

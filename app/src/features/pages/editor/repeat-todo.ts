@@ -13,7 +13,8 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { dayFrom } from "../../../lib/dates";
 import { dueAt } from "../../../lib/due";
-import { EVERY_MONTHS, goesOn, nextDay, ownDay, ownDayOf, ownDayWords, repeatOf } from "../../../lib/repeat";
+import { nextDay, repeatOf } from "../../../lib/repeat";
+import { EVERY_MONTHS, goesOn, ownDay, ownDayOf, ownDayWords } from "../../../lib/repeat-tick";
 import { insideOneBlock } from "./changed-span";
 import { sourceText } from "./menus/source-text";
 import { fromFile } from "./sections/key";
