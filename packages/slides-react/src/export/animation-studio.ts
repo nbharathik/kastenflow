@@ -33,8 +33,11 @@ export async function paintedStill(bytes: Uint8Array, theme: Theme, paper: strin
   }
 }
 
-/** The SVG that a `data:` address made of text holds. */
-const svgIn = (url: string): Uint8Array => new TextEncoder().encode(decodeURIComponent(url.slice(url.indexOf(",") + 1)));
+/** The SVG that a `data:` address made of text holds. The poster of a film has the film's `paper` behind it; any other lets the slide through. */
+const svgIn = (url: string, paper: string | null): Uint8Array => {
+  const svg = decodeURIComponent(url.slice(url.indexOf(",") + 1));
+  return new TextEncoder().encode(paper ? svg.replace(/^<svg\b[^>]*>/, (tag) => `${tag}<rect width="100%" height="100%" fill="${paper}"/>`) : svg);
+};
 
 export interface StudioTools {
   /** The host's animations; without them no program runs. */
@@ -130,7 +133,7 @@ class Studio {
     const options = { theme, inputs, ...(this.job.signal && { signal: this.job.signal }) };
     const stem = `animation-pictures/${++this.made}`;
     const keep = async (what: string, url: string): Promise<string> => {
-      const svg = svgIn(url);
+      const svg = svgIn(url, wants.film && known ? theme.background : null);
       const png = this.tools.png ? await rasterizeSvg(svg, wide, Math.round((wide * file.height) / file.width)) : null;
       return this.keep(`${stem}-${what}.${png ? "png" : "svg"}`, png ?? svg);
     };
