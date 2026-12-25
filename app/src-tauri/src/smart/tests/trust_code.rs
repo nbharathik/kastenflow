@@ -17,6 +17,7 @@ use crate::smart::code::Reading;
 use crate::smart::commands::restore_version;
 use crate::smart::protocol::{Serving, live_frame, respond};
 use crate::smart::runtime::Runtime;
+use crate::smart::settings;
 use crate::smart::trust::{Touched, Trust, allow_run, open_frame, renote_after, trust};
 
 /// A page an agent made, with its code in it, that waits for a person; and an empty data folder.
@@ -309,4 +310,25 @@ fn frames_of_one_code_share_it_and_one_kept_by_hash_serves_only_the_same_bytes()
     someone_writes(k, &s.path, "app.js", b"window.app = 2;");
     assert_eq!(light.serve("app.js", now), None);
     assert_eq!(code.serve("app.js", now).unwrap(), b"window.app = 1;");
+}
+
+#[test]
+fn a_leave_for_pictures_is_not_kept_for_code_that_came_after_the_look() {
+    let (s, path, id, dir) = waiting("pictures-after-look");
+    let seen = look(s.k(), &path, &dir).stamp;
+    let note = s.k().read(&path).unwrap();
+    let stands = || {
+        settings::web_images(Some(&dir), &id, &|| {
+            crate::smart::page::fingerprint(s.k(), &path)
+        })
+    };
+    someone_writes(s.k(), &path, "app.js", b"window.app = 9;");
+    let give = |seen: &str| crate::smart::trust::allow_web_images(s.k(), &note, &dir, Some(seen));
+    assert!(give(&seen).unwrap_err().contains("changed"));
+    assert!(!stands());
+    give(&look(s.k(), &path, &dir).stamp).unwrap();
+    assert!(stands());
+    // And it ends with the next change, as ever.
+    someone_writes(s.k(), &path, "app.js", b"window.app = 10;");
+    assert!(!stands());
 }

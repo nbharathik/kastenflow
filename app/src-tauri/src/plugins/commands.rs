@@ -191,12 +191,14 @@ pub fn plugin_set_enabled(
         Scope::Vault => {
             let changed =
                 vault.run(|k| k.set_plugin_enabled(&Actor::Human, &id, on, Instant::now()))?;
-            // Smart pages off ends the frames of every page they are off for, at once.
-            if id == kasten_core::SMART_PLUGIN
-                && !on
-                && let Some(kasten) = vault.kasten()
-            {
-                crate::smart::commands::end_disabled_frames(&kasten, &frames);
+            if id == kasten_core::SMART_PLUGIN {
+                if on {
+                    // The person's own word that this vault's smart pages may run on this computer.
+                    crate::smart::commands::allowed_here(&app);
+                } else if let Some(kasten) = vault.kasten() {
+                    // Off ends the frames of every page they are off for, at once.
+                    crate::smart::commands::end_disabled_frames(&kasten, &frames);
+                }
             }
             Ok(changed)
         }

@@ -198,9 +198,26 @@ pub fn smart_turn_into(
     if !kasten.smart_enabled_for_page(&page) {
         return Err(trust::off_words(&kasten));
     }
-    let from = material(&kasten, &starter)?;
+    turn_into(&kasten, &page, &starter, Instant::now())
+}
+
+/// `smart_turn_into`. The commit names the template the code came from, so code nobody here can vouch
+/// for waits in the person's own page as it does in a new one.
+pub fn turn_into(
+    kasten: &Kasten,
+    page: &str,
+    starter: &str,
+    now: Instant,
+) -> Result<MadeSmart, String> {
+    let from = material(kasten, starter)?;
     kasten
-        .smart_turn_into(&Actor::Human, &page, &pairs(&from.files), Instant::now())
+        .smart_turn_into_from(
+            &Actor::Human,
+            page,
+            &pairs(&from.files),
+            from.source.as_deref(),
+            now,
+        )
         .map_err(|e| e.to_string())
 }
 

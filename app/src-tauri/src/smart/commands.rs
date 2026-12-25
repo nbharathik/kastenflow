@@ -125,7 +125,7 @@ pub fn smart_allow_run(
 /// Keeps that a person turned smart pages on in this vault here: the switch is vault data and a
 /// vault that is copied or cloned brings it, so only a person's own act in the app counts as
 /// this computer's say. A failure to keep it only means one more click on the page.
-fn allowed_here(app: &AppHandle) {
+pub(crate) fn allowed_here(app: &AppHandle) {
     if let Some(dir) = data_dir(app) {
         let _ = settings::set_vault_allowed(&dir);
     }
@@ -401,7 +401,8 @@ fn web_images_of(app: &AppHandle, kasten: &kasten_core::Kasten, page: &str, id: 
     })
 }
 
-/// A person's choice: the page may, or may not, show pictures from the web.
+/// A person's choice: the page may, or may not, show pictures from the web. `stamp` is the one
+/// `smart_trust` gave for the page on screen: a leave is not kept for code that came after the look.
 /// Only the window calls it; no agent tool and no page can.
 #[tauri::command(async)]
 pub fn smart_set_web_images(
@@ -409,9 +410,14 @@ pub fn smart_set_web_images(
     state: State<'_, OpenVault>,
     page: String,
     allow: bool,
+    stamp: Option<String>,
 ) -> Result<(), String> {
     let kasten = state.require()?;
-    let id = page::read(&kasten, &page)?.meta.id.unwrap_or_default();
+    let note = page::read(&kasten, &page)?;
     let dir = data_dir(&app).ok_or("KastenFlow has no place to keep this choice.")?;
-    settings::set_web_images(&dir, &id, allow, &page::fingerprint(&kasten, &page))
+    if allow {
+        trust::allow_web_images(&kasten, &note, &dir, stamp.as_deref())
+    } else {
+        settings::set_web_images(&dir, note.meta.id.as_deref().unwrap_or_default(), false, "")
+    }
 }
