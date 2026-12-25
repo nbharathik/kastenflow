@@ -209,3 +209,29 @@ fn a_bundle_that_lists_what_a_folder_may_not_hold_is_refused_before_anything_is_
         .collect();
     refused(mixed, "at most 500 files");
 }
+
+#[test]
+fn a_bundle_does_not_bring_its_projects_word_on_smart_pages() {
+    let f = trip_with_a_smart_page();
+    let page = "projects/trip/_project.md";
+    let before = fs::read_to_string(f.dir.join(page)).unwrap();
+    f.k.set_project_smart_pages(&Actor::Human, page, kasten_core::ProjectSmart::On, NOW)
+        .unwrap();
+    let dest = export(&f);
+    assert!(
+        fs::read_to_string(dest.path(page))
+            .unwrap()
+            .contains("smart_pages")
+    );
+    f.k.import(&Actor::Human, &dest.dir, &ImportOptions::default(), NOW)
+        .unwrap();
+    assert_eq!(
+        f.k.project_smart("trip-2"),
+        kasten_core::ProjectSmart::Vault
+    );
+    let after = fs::read_to_string(f.dir.join("projects/trip-2/_project.md")).unwrap();
+    assert!(!after.contains("smart_pages"));
+    assert_eq!(after.lines().count(), before.lines().count());
+    // And its code was not made here, though the import is the person's.
+    assert!(!f.k.smart_code_made_here("projects/trip-2/pages/tracker.md", None, false));
+}

@@ -161,6 +161,7 @@ mod smart_author;
 mod smart_create;
 mod smart_history;
 mod smart_into;
+mod smart_origin;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
