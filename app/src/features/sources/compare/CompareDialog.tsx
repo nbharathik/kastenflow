@@ -41,6 +41,7 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
   const [beside, setBeside] = useState(true);
   const [name, setName] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -124,9 +125,10 @@ export function CompareDialog({ request, onClose }: { request: CompareRequest; o
           </label>
         </div>
         <Disclosure title="Get a first draft from AI (optional)">
-          <CompareAi papers={chosen} off={off} columns={columns} keys={keys} onDraft={setDraft} />
+          <CompareAi papers={chosen} off={off} columns={columns} keys={keys} onDraft={setDraft} onWaiting={setWaiting} />
         </Disclosure>
         {draft && <p className="text-12 text-muted">The AI’s draft will go under the table, marked to check.</p>}
+        {!draft && waiting && <p className="text-12 text-muted">The AI’s draft is not in the page until you press “Put the draft under the table”.</p>}
       </div>
       {failed && (
         <p role="alert" className="text-13 text-danger">
