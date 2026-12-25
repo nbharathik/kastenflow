@@ -64,6 +64,27 @@ impl Latest {
             set_aside: Vec::new(),
         }
     }
+
+    /// This one together with `finished`, one stopped part way that was
+    /// finished just before it: what that brought is news too.
+    fn after(self, finished: Option<Latest>) -> Latest {
+        let Some(mut all) = finished else {
+            return self;
+        };
+        if self.outcome == LatestOutcome::UpToDate {
+            return all;
+        }
+        if self.outcome == LatestOutcome::Merged {
+            all.outcome = LatestOutcome::Merged;
+        }
+        all.head = self.head;
+        all.changed.extend(self.changed);
+        all.changed.sort();
+        all.changed.dedup();
+        all.copies.extend(self.copies);
+        all.set_aside.extend(self.set_aside);
+        all
+    }
 }
 
 /// A Get latest under way, written before any file is.
@@ -120,7 +141,7 @@ impl Kasten {
             Error::Invalid("No backup is set up on this computer to get the latest from".into())
         })?;
         let token = self.git_token();
-        self.finish_get_latest(now)?;
+        let finished = self.finish_get_latest(now)?;
         // The network, outside the write lock: typing goes on meanwhile.
         let fetched = history
             .fetch_latest(&url, token.as_ref())
@@ -129,18 +150,23 @@ impl Kasten {
             Some(theirs) => {
                 // What the backup held when looked at: not "waiting" here.
                 self.note_fetched(&url, &theirs);
-                self.take_latest(history, &theirs, now, fast_forward_only)
+                let latest = self.take_latest(history, &theirs, now, fast_forward_only)?;
+                Ok(match latest {
+                    Some(latest) => Some(latest.after(finished)),
+                    None => finished,
+                })
             }
-            None => Ok(Some(Latest::nothing(history.head()))),
+            None => Ok(Some(Latest::nothing(history.head()).after(finished))),
         }
     }
 
     /// Gets the latest from a backup file, as from a remote.
     pub fn get_latest_from_file(&self, bundle: &Path, now: Instant) -> Result<Latest> {
         let history = self.history_or_err()?;
-        self.finish_get_latest(now)?;
+        let finished = self.finish_get_latest(now)?;
         let theirs = history.fetch_bundle(bundle)?;
         self.take_latest(history, &theirs, now, false)?
+            .map(|latest| latest.after(finished))
             .ok_or_else(|| Error::Invalid("Getting the latest did not finish".into()))
     }
 
