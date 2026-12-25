@@ -60,6 +60,11 @@ const RULES: &[Rule] = &[
         why: "a checkout never overwrites files in the vault",
         allowed: &[
             (
+                "crates/kasten-core/src/history/copying.rs",
+                1,
+                "checks out into the fresh folder of a copy Kasten just made for an agent, never the vault",
+            ),
+            (
                 "crates/kasten-core/src/history/bundle.rs",
                 1,
                 "checks out into a fresh hidden folder Kasten just made, before it becomes the vault",
@@ -80,6 +85,16 @@ const RULES: &[Rule] = &[
         pattern: "remove_dir_all",
         why: "nothing deletes content",
         allowed: &[
+            (
+                "crates/kasten-core/src/engine/guard/copy.rs",
+                2,
+                "the copy of the vault Kasten made for an agent to work in, in a folder outside the vault: a half-made one, or one whose changes the person took over or let go; only a folder with the marker file Kasten put there",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/shelter.rs",
+                1,
+                "the second hold on the history in the app's own folder outside the vault, once the vault's history has all of it",
+            ),
             (
                 "crates/kasten-core/src/history/bundle.rs",
                 2,
@@ -152,6 +167,16 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-core/src/engine/guard/copy_apply.rs",
+                1,
+                "a file the person said the agent's moved one takes the place of, whose bytes history holds, under the op's rollback",
+            ),
+            (
+                "crates/kasten-core/src/history/copying.rs",
+                1,
+                "a settings file that cannot be read, in the copy of the vault Kasten just made for an agent, never in the vault",
+            ),
+            (
                 "app/src-tauri/src/downloads.rs",
                 3,
                 "the file a download is written to until it is whole, under a name of its own in the Downloads folder, and the empty file that kept the real name free for it (made there with create_new a moment before); never a file that was there",
@@ -170,6 +195,11 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/atomic.rs",
                 5,
                 "the temporary file of an atomic write, and ones interrupted writes left an hour or more ago",
+            ),
+            (
+                "crates/kasten-core/src/engine/guard/files.rs",
+                1,
+                "a file for agents that holds nothing but what KastenFlow wrote in it, when the person takes those out; history keeps it",
             ),
             (
                 "crates/kasten-core/src/import/unfinished.rs",

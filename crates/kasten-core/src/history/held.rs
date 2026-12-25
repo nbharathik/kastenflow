@@ -2,11 +2,14 @@
 //! a folder as a whole: a file History never had must not get into it because
 //! it moved, or a private file would go to the backup with the next push.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use git2::{StatusOptions, StatusShow};
+
 use super::History;
-use super::folder::add_lines;
+use super::folder::{add_lines, local_only};
 use crate::error::Result;
 
 /// A vault path as one line of an ignore list, for that file or folder alone.
@@ -58,6 +61,26 @@ impl History {
         }
         out.sort();
         Ok(out)
+    }
+
+    /// Every file the ignore lists leave out of the whole vault. KastenFlow's
+    /// own files for this computer are not named: they are nobody's work.
+    pub(crate) fn ignored(&self) -> Result<BTreeSet<String>> {
+        let repo = self.repo();
+        let mut options = StatusOptions::new();
+        options
+            .show(StatusShow::Workdir)
+            .include_untracked(false)
+            .include_ignored(true)
+            .recurse_ignored_dirs(true)
+            .exclude_submodules(true);
+        Ok(repo
+            .statuses(Some(&mut options))?
+            .iter()
+            .filter(|entry| entry.status().is_ignored())
+            .map(|entry| String::from_utf8_lossy(entry.path_bytes()).into_owned())
+            .filter(|path| !local_only(path))
+            .collect())
     }
 
     /// Keeps `paths` (as `left_out_of` names them) out of History where they

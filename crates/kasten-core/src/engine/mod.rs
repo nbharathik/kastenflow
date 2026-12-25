@@ -61,6 +61,7 @@ mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
+mod guard;
 mod health;
 mod highlight_cards;
 mod history_rescue;

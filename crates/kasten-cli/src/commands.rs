@@ -69,6 +69,9 @@ pub fn capture(args: &Args) -> Outcome {
         })
         .unwrap_or_default();
     let kasten = open(args)?;
+    if let Some(agent) = crate::in_agents_hands::agent() {
+        return crate::in_agents_hands::capture(&kasten, &agent, &text, tags, args.has("--json"));
+    }
     let note = kasten
         .capture(&Actor::Human, &text, &tags, Instant::now())
         .map_err(|e| e.to_string())?;

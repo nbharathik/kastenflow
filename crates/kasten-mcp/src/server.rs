@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use kasten_core::agent::{AgentOp, Session};
+use kasten_core::guard::{SESSION_ENV, adopted};
 use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{
@@ -262,8 +263,15 @@ impl KastenServer {
         match &self.sessions {
             Sessions::Own(slot) => {
                 let mut slot = slot.lock().unwrap_or_else(|p| p.into_inner());
-                slot.get_or_insert_with(|| Session::named(&client, now))
-                    .clone()
+                // Started in the app's terminal, it is part of the session the app watches there.
+                let watched = || {
+                    let named = std::env::var(SESSION_ENV).ok();
+                    adopted(self.kasten.root(), named.as_deref())
+                };
+                slot.get_or_insert_with(|| {
+                    watched().unwrap_or_else(|| Session::named(&client, now))
+                })
+                .clone()
             }
             Sessions::Shared(all) => {
                 let key = session_key(context, &client);
