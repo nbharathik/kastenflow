@@ -55,15 +55,25 @@ const MOST = 200;
 /** The least room between a panel and the edge of its pane. */
 const EDGE = 8;
 
-/** Keeps a panel over the bar inside its pane: one that would stand out at the right moves left. */
+/** Keeps a panel over the bar inside its pane: one that would stand out at the right moves left.
+ * Again when the bar is another size: opened by a key, it first stands with its words, then without. */
 export function useStaysInside(box: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const pane = el.closest(".kasten-pane")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
-    const { left, right } = el.getBoundingClientRect();
-    const over = right + EDGE - pane.right;
-    if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+    const place = () => {
+      el.style.left = "";
+      const pane = el.closest(".kasten-pane")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+      const { left, right } = el.getBoundingClientRect();
+      const over = right + EDGE - pane.right;
+      if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
+    };
+    place();
+    const bar = el.closest(".ui-pickbar");
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(place);
+    sizes.observe(bar);
+    return () => sizes.disconnect();
   }, [box]);
 }
 
