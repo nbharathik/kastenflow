@@ -171,7 +171,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { url, title
   const another = h("button", { type: "button", hidden: true, onclick: () => void submit(true) }, "Save another snapshot");
   const retry = h("button", { type: "button", hidden: there, onclick: () => void again(null) }, "Try again");
   const done = h("button", { type: "button", class: "primary", hidden: true, onclick: () => env.close() }, "Done");
-  const unpair = h("button", { type: "button", class: "quiet", onclick: () => void forgetPairing(env.storage).then(() => again({ text: "Unpaired here. Revoke it in KastenFlow's Settings, under Browser extension, too.", bad: false })) }, "Unpair this browser");
+  const unpair = h("button", { type: "button", class: "quiet", onclick: () => void forgetPairing(env.storage).then(() => again({ text: "Unpaired here. Revoke it in KastenFlow's Settings, under Browser, too.", bad: false })) }, "Unpair this browser");
 
   fill(
     root,
