@@ -143,7 +143,7 @@ it, leaves it as it is and takes back the rest.
 ## Put rows in your own order
 
 When a table has no sort, no grouping and no sub-items, each title cell has a grip. Drag a row by
-it, or press **Alt+↑** or **Alt+↓**. The order is saved with the view. Add a sort and your order is
+it, or press **Alt+↑** or **Alt+↓**. Pick several rows and they move together. The order is saved with the view. Add a sort and your order is
 set aside; it comes back when you remove the sort.
 
 ## Add pages with a form
