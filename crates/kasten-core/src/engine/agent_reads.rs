@@ -238,6 +238,9 @@ impl Kasten {
             for (path, hash) in known {
                 if self.vault.exists(path) {
                     seen.wrote(path, now.millis);
+                } else {
+                    // Trashed or renamed: a page made here later is another one.
+                    seen.forgets(path);
                 }
                 if let Some(hash) = hash {
                     seen.knows(path, &hash);
