@@ -15,7 +15,8 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   // had chosen a side peek keeps it), and "Open to the right" adds a tab.
   (saved) => ({ ...saved, ...(saved.peekMode === "center" && { peekMode: "full" }), rightReplaces: false }),
   // The status bar is a setting, off to begin with. Whoever had it keeps it.
-  (saved) => ({ ...saved, statusBar: true }),
+  // Properties begin folded to one line: whoever never chose keeps "auto".
+  (saved) => ({ propsFold: "auto", ...saved, statusBar: true }),
 ];
 
 /** The settings saved under `key`, brought up to date: the moves they have

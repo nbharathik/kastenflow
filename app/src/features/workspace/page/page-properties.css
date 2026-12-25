@@ -21,6 +21,13 @@
   }
 }
 
+/* In a narrow pane a value stands below its name. */
+@container pane (max-width: 480px) {
+  .kasten-page-props .kasten-prop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* The line: the first values, how many more, then the tags as small links. */
 .kasten-props-fold {
   display: flex;

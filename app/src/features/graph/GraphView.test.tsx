@@ -20,7 +20,7 @@ const SEED = {
 
 let vault: MemoryVault;
 const state = () => useWorkspace.getState();
-const status = () => screen.getByText(/things? ·/).textContent ?? "";
+const status = () => screen.getByText(/things?, /).textContent ?? "";
 /** Waits for the graph to arrive: the count starts at none. */
 const loaded = () => waitFor(() => expect(status()).toMatch(/^[1-9]\d* things?/));
 
