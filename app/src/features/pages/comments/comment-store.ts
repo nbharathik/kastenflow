@@ -4,7 +4,7 @@
 // others show at once. A page is known by its client and its path, so no page
 // ever shows another's; when nothing shows it any more its list is let go.
 
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { CommentAnchor, PageComment } from "../../../lib/vault/annotation-types";
 import type { VaultClient } from "../../../lib/vault/types";
@@ -94,15 +94,16 @@ function listOf(client: VaultClient, path: string): PageList {
   return list;
 }
 
-/** The comments of the page at `path`, read again after every change to the vault's comments. Nothing is read while `enabled` is false. */
-export function useCommentList(client: VaultClient, path: string, enabled = true): CommentList {
+/** The comments of the page at `path`, read again after every change to the vault's comments, and by `again` when that failed. Nothing is read while `enabled` is false. */
+export function useCommentList(client: VaultClient, path: string, enabled = true): CommentList & { again(): void } {
   const stamp = useStamp("annotations");
   const list = listOf(client, path);
   const now = useSyncExternalStore(list.subscribe, list.get);
   useEffect(() => {
     if (enabled) list.read(stamp);
   }, [list, stamp, enabled]);
-  return enabled ? now : NOTHING;
+  const again = useCallback(() => list.read(stamp), [list, stamp]);
+  return { ...(enabled ? now : NOTHING), again };
 }
 
 /** What can be done to a page's comments. Each gives the comment as it is now, or null when it was refused (the reason is a notice). */

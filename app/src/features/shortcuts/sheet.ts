@@ -29,7 +29,7 @@ export interface SheetSection {
   rows: SheetRow[];
 }
 
-export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat";
+export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat" | "calendar";
 
 export interface SheetGroup {
   spot: Spot;
@@ -79,6 +79,21 @@ const INBOX: KeyLine[] = [
   ["U", "Undo"],
 ];
 
+/** What the list of projects has besides. */
+const PROJECT_KEYS: KeyLine[] = [
+  ["C or N", "Name a new project"],
+  ["P", "Pin or unpin"],
+];
+
+const CALENDAR_KEYS: KeyLine[] = [
+  ["← →", "Earlier, later"],
+  ["T", "Today"],
+  ["M W A", "Month, week, agenda"],
+  ["H", "The hours of the week"],
+  ["Alt+← ↑ → ↓", "Move the chip in use by a day or a week"],
+  ["Alt+Shift+← →", "Move the end of its dates"],
+];
+
 /** A row of keys that are letters, figures or signs on their own: "K", "R, O", "1 to 9, 0", "+ and −". */
 const A_LETTER = /^[A-Z0-9+.\\\]](?![\w+])/;
 
@@ -89,15 +104,21 @@ const NAMES: Record<Spot, string> = {
   board: "On a whiteboard",
   deck: "In a deck",
   chat: "In a chat",
+  calendar: "In the calendar",
 };
 
 /** Where the keys that work in front come from. Null: the view has none of its own. */
-export function spotOf(place: Place): Spot | null {
+export function spotOf(place: Place, focus: Element | null = null): Spot | null {
+  // Beside the view: the chat, a page in a peek or on the side stack, the sidebar's tree.
+  if (focus?.closest(".kasten-chat-dock, .kasten-ai-panels")) return "chat";
+  if (focus?.closest(".kasten-peek-side, .kasten-stack")) return "text";
+  if (focus?.closest('nav[aria-label="Sidebar"] [role="tree"]')) return "list";
+  if (place.view === "calendar") return "calendar";
   if (place.view === "page" || place.view === "journal") return "text";
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "automations", "search"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "automations", "search"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -112,11 +133,13 @@ interface SheetParts {
   letters: boolean;
   /** The Slides editor's keys, written for this system, once they are loaded. */
   deck: SheetSection[];
+  /** What had the focus when it was asked for. */
+  focus?: Element | null;
   /** What is in front, when it is not what the tab shows: a board inside a page. */
   here?: Spot | null;
 }
 
-export function sheetGroups(place: Place, { keymap, overrides, letters, deck, here }: SheetParts): SheetGroup[] {
+export function sheetGroups(place: Place, { keymap, overrides, letters, deck, focus, here }: SheetParts): SheetGroup[] {
   const mac = isMac();
   const commands = KEY_SECTIONS.map(({ title, ids }): SheetSection => ({
     title: title === "Anywhere" ? "The app" : title,
@@ -132,15 +155,17 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, he
     list: [
       { title: "Move and pick", rows: lines(LISTS) },
       ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }, { title: "In the Inbox", rows: lines(INBOX) }] : []),
+      ...(letters && place.view === "projects" ? [{ title: "Projects", rows: lines(PROJECT_KEYS) }] : []),
     ],
     board: BOARD_KEYS.map((keys) => table(letters ? keys : { ...keys, rows: keys.rows.filter(([key]) => !A_LETTER.test(key)) })),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
+    calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],
   };
   // The Inbox's own keys come first there.
   if (place.view === "inbox") sections.list.reverse();
-  const front = here ?? spotOf(place);
-  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat"];
+  const front = here ?? spotOf(place, focus);
+  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))
     .map((spot) => ({

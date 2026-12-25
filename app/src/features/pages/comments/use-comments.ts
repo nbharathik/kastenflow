@@ -29,6 +29,8 @@ export interface CommentsModel {
   text: PageText | null;
   /** Why the comments could not be read, if they could not. */
   error: string | null;
+  /** Reads them again after an error. */
+  again(): void;
   /** Adds a comment; false when it was refused (the reason is a toast). */
   add(text: string, anchor: CommentAnchor): Promise<boolean>;
   /** Answers a comment; false when it was refused. */
@@ -56,7 +58,7 @@ interface Options {
 }
 
 export function useComments({ client, path, editor, ready, body, enabled = true }: Options): CommentsModel {
-  const { comments, error } = useCommentList(client, path, enabled);
+  const { comments, error, again } = useCommentList(client, path, enabled);
   const actions = useCommentActions(client, path);
 
   // The editor is a ref, so the text is read again when it becomes ready and when the body changes.
@@ -69,6 +71,8 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
   const resolve = useCallback(async (id: string, resolved: boolean) => void (await actions.resolve(id, resolved)), [actions]);
   const attach = useCallback(async (id: string, anchor: CommentAnchor) => void (await actions.attach(id, anchor)), [actions]);
 
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
   const show = useCallback(
     (item: PlacedComment) => {
       const range = "range" in item.place ? item.place.range : null;
@@ -78,5 +82,5 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [editor],
   );
 
-  return { path, placed, text, error, add, reply, edit, resolve, attach, show };
+  return { path, placed, text, error, again, add, reply, edit, resolve, attach, show };
 }
