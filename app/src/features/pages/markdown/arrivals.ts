@@ -90,13 +90,14 @@ export class Arrivals<N> {
     if (!made) return false;
     const at = arrival.before ? this.units.indexOf(arrival.before) : this.units.length;
     const grown = joins ? this.units[at - 1] : undefined;
-    const [first, ...others] = made;
+    const [first, ...later] = made;
+    const others = later.map((u) => ({ ...u, gap: this.spaced(u.gap) }));
     if (grown && first) {
       const one = { ...grown, src: grown.src + this.ended(first.gap) + first.src, nodes: first.nodes };
       this.units = [...this.units.slice(0, at - 1), one, ...others, ...this.units.slice(at)];
       for (const other of this.going) if (other.before === grown) other.before = one;
     } else {
-      this.units = put(this.units, arrival.before, made.map((u) => ({ ...u, gap: this.spaced(u.gap) })));
+      this.units = put(this.units, arrival.before, first ? [{ ...first, gap: this.spaced(first.gap) }, ...others] : []);
     }
     this.learn(own?.context);
     return true;
