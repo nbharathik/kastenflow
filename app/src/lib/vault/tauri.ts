@@ -9,7 +9,7 @@ import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage, TableFile } from "./asset-types";
-import { tauriAutomations } from "./automations-tauri";
+import { laterAutomations } from "./automations-later";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
@@ -95,6 +95,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultEvents,
+  ProjectBack,
   VaultRestore,
   SavedAiAction,
   VaultGraph,
@@ -163,6 +164,8 @@ export function tauriVault(label: string): VaultClient {
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
     nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
     namedVersions: (path) => invoke<CommitInfo[]>("named_versions", { path }),
+    projectBack: (project, until) => invoke<ProjectBack>("project_back", { project, until }),
+    restoreProjectTo: (project, until) => invoke<VaultRestore>("restore_project_to", { project, until }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -289,7 +292,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
-    ...tauriAutomations,
+    ...laterAutomations,
     ...tauriRescue,
     ...tauriDesk,
     ...tauriSearch,

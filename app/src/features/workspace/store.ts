@@ -15,6 +15,7 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { opening, openingAgain, withoutFatal } from "./opening";
 import { isProjectPage, opensChoice } from "./opens-in";
 import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
@@ -28,11 +29,14 @@ import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
+import { forgetTyped } from "./page/typed-spots";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
+import { homePins } from "../home/home-pins";
 import { worked } from "./worked";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
+import { withMarks } from "./with-marks";
 import { withSaves } from "./with-saves";
 
 export type { Place, ViewId } from "./tabs";
@@ -122,9 +126,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // New pages are drafts until written in: the client makes them then,
       // and the tabs follow each to its page. What waits in an open page is
       // saved before anything else changes, moves or hands it on.
-      const client = vault ? withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) })) : null;
+      const client = vault ? withMarks(withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }))) : null;
       // What could be undone belongs to the vault that was open.
       forgetSteps();
+      forgetTyped();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
       desk?.leaveDesk();
       // The list is asked for at once: the vault says its id meanwhile.
@@ -133,9 +138,16 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (get().client !== client) return;
       const { kept, fresh } = client ? openVaultWindow(client.label, id) : { kept: null, fresh: false };
       // What was worked on in it, for the first frame of Home.
-      if (client) worked();
+      if (client) {
+        worked();
+        homePins();
+      }
+      let leftOut: string[] = [];
       if (kept) {
-        const { layout, stack, stackOpen } = readLayout(kept);
+        const { left, ...rest } = withoutFatal(kept, readLayout(kept));
+        const { layout, stack, stackOpen } = rest;
+        leftOut = left;
+        opening(rest);
         // Someone may have gone somewhere while the vault was opening: that stays in front.
         set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
         usePrefs.setState(readLists(kept));
@@ -147,6 +159,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       await listed;
       performance.mark?.("kasten:listed");
       if (kept) keepYesterday(get().layout, get().notes, true);
+      for (const path of leftOut) {
+        const title = noteAt(get().notes, path)?.title ?? path;
+        get().toast(`The window closed while it opened “${title}”, so it starts without it`, { label: "Try again", run: () => (openingAgain(path), get().openPath(path)) });
+      }
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
       if (client)

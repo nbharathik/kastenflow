@@ -143,7 +143,7 @@ it, leaves it as it is and takes back the rest.
 ## Put rows in your own order
 
 When a table has no sort, no grouping and no sub-items, each title cell has a grip. Drag a row by
-it, or press **Alt+↑** or **Alt+↓**. The order is saved with the view. Add a sort and your order is
+it, or press **Alt+↑** or **Alt+↓**. Pick several rows and they move together. The order is saved with the view. Add a sort and your order is
 set aside; it comes back when you remove the sort.
 
 ## Add pages with a form
@@ -253,7 +253,9 @@ list of links**, in the block's menu, makes the view an ordinary list again.
 On a page of a project, type `/` and choose **Project tasks**, **Project board**, **Project
 timeline**, **Project pages** or one of the project's own views. What you change in it is changed
 in the project. The arrow in its corner opens it there. In the text it is one line,
-`![[Trip#view:Board]]`, which you can also write in a page of another project.
+`![[Trip#view:Board]]`, which you can also write in a page of another project. When a view is renamed
+in its project, these lines are changed with it. **Project pages** has its filter and sort above it;
+they are kept for the project, so every page that shows it shows the same.
 
 **Change project layout** in the command palette arranges a project's page: **Board + notes**,
 **Timeline + tasks** or **Sub-pages in two columns**. Your text is kept, and one **Undo** takes the

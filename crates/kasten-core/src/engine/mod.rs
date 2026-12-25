@@ -37,6 +37,7 @@ mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
+mod backup_trial;
 mod base_hash;
 mod batch_apply;
 mod batch_decide;
@@ -121,6 +122,7 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plain_copy;
 mod plan_apply;
 mod plan_check;
 mod plan_review;
@@ -139,6 +141,7 @@ mod rescan;
 mod reshape;
 mod reshape_agent;
 mod restore;
+mod restore_project;
 mod review;
 mod review_hunks;
 mod revision;
@@ -164,6 +167,7 @@ mod smart_author;
 mod smart_create;
 mod smart_history;
 mod smart_into;
+mod smart_origin;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -240,6 +244,7 @@ pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use backup_join::Restarted;
+pub use backup_trial::{BackupTrial, TriedFrom};
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
@@ -271,6 +276,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use restore_project::ProjectBack;
 pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
@@ -371,6 +377,9 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// Automations whose files followed a tag's new name, until the ledger
+    /// takes them (engine/automations.rs).
+    followed: Mutex<Vec<automations::Followed>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -460,6 +469,7 @@ impl Kasten {
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            followed: Mutex::default(),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();

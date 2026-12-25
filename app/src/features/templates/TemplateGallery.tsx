@@ -15,6 +15,8 @@ import { titleOf } from "../workspace/names";
 import { noteAt } from "../workspace/tree";
 import { Modal } from "../../ui/Modal";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 
 /** Every template, grouped, with a live preview: pick one to start a page
  * (or, from an empty page, to fill it). */
@@ -29,6 +31,7 @@ export function TemplateGallery() {
   const [selected, setSelected] = useState(gallery?.select ?? null);
   const current = shown.find((t) => t.name === selected) ?? bestMatch(shown, query);
   const [text, setText] = useState<{ path: string; text: string } | null>(null);
+  const [unread, setUnread] = useState<{ path: string; why: string } | null>(null);
   const [title, setTitle] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -44,16 +47,16 @@ export function TemplateGallery() {
   }, [gallery]);
 
   useEffect(() => {
-    if (!client || !current) return;
+    if (!client || !current || unread?.path === current.note.path) return;
     let cancelled = false;
     client.read(current.note.path).then(
       (note) => !cancelled && setText({ path: current.note.path, text: note.text }),
-      () => {},
+      (err: unknown) => !cancelled && setUnread({ path: current.note.path, why: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       cancelled = true;
     };
-  }, [client, current]);
+  }, [client, current, unread]);
 
   useEffect(() => {
     client?.missingTemplates().then(setMissing, () => {});
@@ -231,8 +234,10 @@ export function TemplateGallery() {
             <div className="kasten-gallery-preview">
               {text?.path === current.note.path ? (
                 <TemplatePreview markdown={text.text} title={title.trim() || (current.name === "page" ? "Untitled" : current.label)} icon={current.icon} />
+              ) : unread?.path === current.note.path ? (
+                <ErrorLine className="kasten-gallery-empty" message={`This template could not be read: ${unread.why}`} onRetry={() => setUnread(null)} />
               ) : (
-                <p className="kasten-gallery-empty">Loading…</p>
+                <Wait label="Reading the template" />
               )}
             </div>
           </>

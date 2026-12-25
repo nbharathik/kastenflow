@@ -67,6 +67,7 @@ ai:
     get_latest: auto          # auto (default), ask or manual
     fetch_interval: 15        # minutes between looks at the backup; 0 turns looking off
     keep_files: 7             # backup files kept in a folder, 3 to 60
+    plain_zip: false          # also a ZIP of the plain files beside each backup file
   ```
 - Missing keys take their defaults. Unknown keys are ignored when read and are kept, with comments and their order, when KastenFlow saves the file. Settings of the chat panel (how many chats the list keeps, how many may work at once) are not in this file: they belong to each computer.
 
@@ -180,7 +181,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
-| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
+| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed, and the name of a saved view is rewritten when the view is renamed in the app; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- view gallery -->`, a list of `[[links]]`, `<!-- /view -->` | Pages you picked, shown as a view. See [Views of pages](#views-of-pages) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
@@ -617,7 +618,7 @@ props:
 ```
 
 - A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
-- `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
+- `tab` says that the line is the **Board** (`board`), the **Timeline** (`timeline`) or the list of pages that `![[Trip#view:Pages]]` shows (`pages`), which every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
 - When a property or an option of `#task` is renamed, the views over tasks follow; views over pages do not, since the property there is another one.
@@ -680,7 +681,7 @@ Look at the week's page and add what I should do next.
 
 **What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
 
-**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. When you rename a tag, the automations that name it follow in the same change, and one that is on stays on. A project is named by its folder, which keeps its name when the project gets another title.
 
 **What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
 

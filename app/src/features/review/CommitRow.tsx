@@ -11,6 +11,8 @@ import { FoldBox } from "../../lib/FoldBox";
 import type { ChangedFile, CommitInfo, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { Words } from "../../ui/Words";
 import { whoOf, type Entry } from "../history/entries";
 import { VersionName, WhoDot } from "../history/EntryRow";
@@ -211,7 +213,8 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
       const done = await client.restoreVault(commit.id);
       await reloadLists();
       const when = new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      toast(`Restored the vault to ${when}`, undoCommitted(done.commit, { said: "The vault is as it was before you restored it" }));
+      const changed = done.written.length + done.trashed.length;
+      toast(`Restored the vault to ${when}: ${changed === 0 ? "nothing had changed" : `${count(changed, "file")} changed`}`, undoCommitted(done.commit, { said: "The vault is as it was before you restored it" }));
     } catch (err) {
       toast(message(err), "failed");
     }
@@ -225,7 +228,7 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
       </button>
       {asking && (
         <ConfirmDialog title="Restore everything to this point?" confirm="Restore everything" busy={busy} onConfirm={() => void restore()} onClose={() => setAsking(false)}>
-          <p>Every page and whiteboard goes back to how it was after this change. Anything made since goes to the trash, where it can be restored. Your settings (agent mode, limits, backup) stay as they are now.</p>
+          <p>Every file in the vault goes back to how it was after this change. Anything made since goes to the trash, where it can be restored. Your settings (agent mode, limits, backup) stay as they are now.</p>
           <p>It is one change: Undo takes it all back.</p>
         </ConfirmDialog>
       )}
@@ -240,10 +243,12 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   const [files, setFiles] = useState<ChangedFile[] | null>(() => knownFiles(client, id));
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!client || files) return;
     let live = true;
+    setError(null);
     filesOf(client, id).then(
       (found) => live && setFiles(found),
       (err: unknown) => live && setError(message(err)),
@@ -251,10 +256,10 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
     return () => {
       live = false;
     };
-  }, [client, id, files]);
+  }, [client, id, files, round]);
 
-  if (error) return <p className={`${className} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
-  if (!files) return <p className={`${className} text-13 text-muted`}>Reading the change…</p>;
+  if (error) return <ErrorLine className={className} message={`Could not read this change: ${error}`} onRetry={() => setRound((n) => n + 1)} />;
+  if (!files) return <Wait className={className} label="Reading the change" />;
   if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed.</p>;
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));

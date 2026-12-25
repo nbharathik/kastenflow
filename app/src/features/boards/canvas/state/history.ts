@@ -48,6 +48,8 @@ export interface Stepped {
   did: boolean;
   /** What it left alone, because somebody changed it since. */
   kept: Kept[];
+  /** The things it put on the board again. */
+  back?: string[];
   /** Notes were made or put away with it. */
   notes?: boolean;
 }
@@ -55,9 +57,21 @@ export interface Stepped {
 const MAX = 200;
 const NOTHING: Stepped = { did: false, kept: [] };
 
+/** `change` with the files it names where they are now. */
+function followed(change: BoardChange, moves: ReadonlyMap<string, string>): BoardChange {
+  if (change.kind !== "restore" && change.kind !== "swap") return change;
+  const nodes = change.nodes.map((node) => {
+    const to = typeof node.file === "string" ? moves.get(node.file) : undefined;
+    return to === undefined ? node : { ...node, file: to };
+  });
+  if (change.kind === "restore" || !change.made) return { ...change, nodes };
+  return { ...change, nodes, made: change.made.map((note) => ({ ...note, path: moves.get(note.path) ?? note.path })) };
+}
+
 export class BoardHistory {
   private readonly stacks: { undo: Entry[]; redo: Entry[] } = { undo: [], redo: [] };
   private pushed = 0;
+  private turn: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly queue: BoardQueue,
@@ -93,15 +107,34 @@ export class BoardHistory {
   }
 
   undo(): Promise<Stepped> {
-    return this.step("undo", "redo");
+    const { refused } = this.queue;
+    return this.inTurn(() => this.step("undo", "redo", refused));
   }
 
   redo(): Promise<Stepped> {
-    return this.step("redo", "undo");
+    const { refused } = this.queue;
+    return this.inTurn(() => this.step("redo", "undo", refused));
+  }
+
+  /** One step after the other, each with the note that goes along with it: a second one pressed fast may build on the first. */
+  private inTurn<T>(step: () => Promise<T>): Promise<T> {
+    const run = this.turn.then(step);
+    // Only the order is kept here; a step's own failure is its caller's.
+    this.turn = run.then(() => {}, () => {});
+    return run;
+  }
+
+  /** Files got other paths: a step that puts a card back puts back the one of the note as it is called now. */
+  follow(moves: ReadonlyMap<string, string>): void {
+    for (const stack of [this.stacks.undo, this.stacks.redo]) for (const entry of stack) entry.changes = entry.changes.map((change) => followed(change, moves));
   }
 
   /** Takes the last step back for good, when it is still `group`'s: nothing is left to do again. */
-  async takeBack(group: string): Promise<boolean> {
+  takeBack(group: string): Promise<boolean> {
+    return this.inTurn(() => this.takenBack(group));
+  }
+
+  private async takenBack(group: string): Promise<boolean> {
     await this.queue.idle();
     const entry = this.stacks.undo.at(-1);
     if (entry?.group !== group) return false;
@@ -125,8 +158,7 @@ export class BoardHistory {
     this.changed();
   }
 
-  private async step(from: "undo" | "redo", to: "undo" | "redo"): Promise<Stepped> {
-    const refused = this.queue.refused;
+  private async step(from: "undo" | "redo", to: "undo" | "redo", refused: number): Promise<Stepped> {
     // What is on its way lands on the stacks first.
     await this.queue.idle();
     // The gesture it was meant for was refused: there is nothing of it to take back.
@@ -145,7 +177,8 @@ export class BoardHistory {
       const applied = await this.queue.send(settle(this.queue.doc), settle);
       this.push(this.stacks[to], applied, { beside: entry.beside });
       if (from === "undo") await entry.beside?.undone();
-      return { did: applied.changes.length > 0, kept, ...(applied.turned ? { notes: true } : {}) };
+      const back = applied.changes.flatMap((change) => (change.kind === "restore" ? change.nodes.map((node) => String(node.id)) : []));
+      return { did: applied.changes.length > 0, kept, ...(back.length > 0 ? { back } : {}), ...(applied.turned ? { notes: true } : {}) };
     } catch (err) {
       // It did not happen, so it is there to try again, unless it can never work: then it would only bar the steps before it.
       if (entry.changes.every((change) => settable(change, entry.left))) this.putBack(from, entry);

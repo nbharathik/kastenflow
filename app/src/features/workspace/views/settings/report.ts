@@ -4,12 +4,16 @@
 // the text to copy has nothing private in it.
 
 import type { RequestOutcome, RequestStage } from "../../../chat/agent-types";
+import type { FailKind } from "../../../chat/types";
 
 const STAGES: Record<RequestStage, string> = { signIn: "Sign-in", renewal: "Renewing the sign-in", modelList: "Model list", request: "Request", stream: "Answer" };
 
-const KINDS: Record<string, string> = {
+const KINDS: Record<FailKind, string> = {
   cancelled: "cancelled",
   connection: "connection",
+  offline: "offline",
+  notRunning: "not running",
+  credit: "credit used up",
   modelUnavailable: "model not available",
   permission: "not allowed",
   rateLimited: "rate limit",
@@ -23,7 +27,7 @@ export const stageOf = (stage: RequestStage): string => STAGES[stage] ?? stage;
 /** How the request ended: "Worked", or "Failed: connection (503, closed)". */
 export function resultOf(outcome: RequestOutcome): string {
   if (outcome.ok) return "Worked";
-  const why = outcome.kind ? (KINDS[outcome.kind] ?? outcome.kind) : "";
+  const why = outcome.kind ? ((KINDS as Record<string, string>)[outcome.kind] ?? outcome.kind) : "";
   const detail = [outcome.status !== null ? String(outcome.status) : "", outcome.reason].filter(Boolean).join(", ");
   return `Failed${why ? `: ${why}` : ""}${detail ? ` (${detail})` : ""}`;
 }

@@ -34,6 +34,8 @@ Everything tests read lives here. Tests never touch a real vault.
   and write. The tests of the Slides packages open them and re-save them
   unchanged; `cargo test -p slides-core write_fixtures -- --ignored` writes
   them again when the format changes on purpose.
+- `automations/starters.json`: the automations to start from. The window and the program each have
+  them, and both are tested against this file, so the two cannot drift.
 - `mcp-setup.json`: the lines that point an agent at a vault (the Claude Code command,
   the `mcpServers` entry, the HTTP command, the address and the token's place), for a
   few programs and vaults. `kasten-mcp --setup` and Settings → AI agents are both

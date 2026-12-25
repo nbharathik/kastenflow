@@ -25,7 +25,7 @@ const ACTS: readonly { act: Act; keys: string; label: string; title: string }[] 
   { act: "move", keys: "M", label: "Somewhere else", title: "Move it to a project or a page you choose" },
   { act: "task", keys: "A", label: "Task", title: "Make it a task, with its text in it" },
   { act: "tag", keys: "T", label: "Tag", title: "Add a tag; it stays here" },
-  { act: "board", keys: "B", label: "Board", title: "Put it on a whiteboard" },
+  { act: "board", keys: "B", label: "Whiteboard", title: "Put it on a whiteboard" },
   { act: "page", keys: "P", label: "Page", title: "Keep it as a page, in Pages" },
   { act: "journal", keys: "Y", label: "Journal", title: "Write it into today's journal" },
   { act: "later", keys: "D", label: "Later", title: "Have it come back on a day" },

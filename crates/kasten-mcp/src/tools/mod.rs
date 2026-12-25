@@ -84,7 +84,7 @@ pub(crate) use latex_files::{
 };
 pub(crate) use latex_more::{latex_add_asset, latex_cite, latex_send_page};
 pub use lookup::Writes;
-pub(crate) use lookup::{STAGED_NOTE, locked};
+pub(crate) use lookup::{STAGED_NOTE, Staged, locked};
 pub(crate) use notes_more::*;
 pub use offer::{active_skills, offered, only_reads, told_arguments};
 pub(crate) use organise::{organise_project, project_named};
