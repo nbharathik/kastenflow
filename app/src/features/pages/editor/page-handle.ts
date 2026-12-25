@@ -40,6 +40,8 @@ export interface PageEditorHandle {
   caret(): number | null;
   /** The heading the caret is under; null when there is none, or nobody has put the caret in the page yet. */
   heading(): string | null;
+  /** The words of the line the caret is in, or of the last line with words before it; null when nobody has put the caret in the page yet. */
+  line(): string | null;
   /** Whether the text has the focus now. */
   focused(): boolean;
   /** Puts the caret back near `pos` when the page comes back, without
@@ -108,6 +110,9 @@ export interface PageEditorHandle {
   talk(): TalkEditor;
 }
 
+/** The most of a line that is kept to know it by. */
+const MOST_LINE = 200;
+
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
 export function headingAt(doc: ProseNode, text: string, nth = 1): number | null {
   const wanted = text.trim().toLowerCase();
@@ -173,6 +178,16 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
       let over: string | null = null;
       if (put) doc.forEach((node, at) => void (node.type.name === "heading" && at < selection.head && (over = node.textContent.trim() || null)));
       return over;
+    },
+    line: () => {
+      if (!put) return null;
+      const { doc, selection } = view.state;
+      let last: string | null = null;
+      doc.nodesBetween(0, Math.min(selection.head, doc.content.size), (node) => {
+        if (node.isTextblock) last = node.textContent.trim().slice(0, MOST_LINE) || last;
+        return !node.isTextblock;
+      });
+      return last;
     },
     focused: () => view.hasFocus(),
     placeCaret: (pos, focus) => {

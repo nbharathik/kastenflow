@@ -4,14 +4,17 @@
 // whiteboard, deck, week, journal and From earlier cards.
 
 import { lazyNow } from "../../lib/lazy-now";
+import { PinnedSlot } from "../collections/PinnedSlot";
 import { CardBoundary } from "./CardBoundary";
 import { CardPlace } from "./CardPlace";
 import { Favourites } from "./Favourites";
-import { ProjectTiles } from "./ProjectTiles";
+import { GoOn } from "./go-on/GoOn";
 import { RecentList } from "./RecentList";
 import { Inbox, Todos } from "./SideCards";
 import { HOME_SECTIONS, type HomeSection } from "./sections";
 
+const Needs = lazyNow(() => import("./needs/Needs").then((m) => m.Needs));
+const ProjectRows = lazyNow(() => import("./ProjectRows").then((m) => m.ProjectRows));
 const PageDirectory = lazyNow(() => import("./PageDirectory").then((m) => m.PageDirectory));
 const Schedule = lazyNow(() => import("./Schedule").then((m) => m.Schedule));
 const ExtraCard = lazyNow(() => import("./ExtraCards").then((m) => m.ExtraCard));
@@ -26,6 +29,20 @@ const ThumbCard = lazyNow(() => import("./ThumbCards").then((m) => m.ThumbCard))
 /** `withToday`, `withDates`: Today or the next dates are on, so the to-dos leave out what those list. */
 export function HomeSectionView({ id, withToday = false, withDates = false }: { id: HomeSection; withToday?: boolean; withDates?: boolean }) {
   switch (id) {
+    case "goon":
+      return (
+        <CardBoundary name="Go on with">
+          <GoOn />
+        </CardBoundary>
+      );
+    case "needs":
+      return (
+        <CardBoundary name="Needs you">
+          <Needs />
+        </CardBoundary>
+      );
+    case "pinned":
+      return <PinnedSlot scope={{ kind: "home" }} />;
     case "figures":
       return (
         <CardBoundary name="At a glance">
@@ -41,7 +58,11 @@ export function HomeSectionView({ id, withToday = false, withDates = false }: { 
     case "favourites":
       return <Favourites />;
     case "projects":
-      return <ProjectTiles />;
+      return (
+        <CardBoundary name="Projects">
+          <ProjectRows />
+        </CardBoundary>
+      );
     case "recent":
       return <RecentList />;
     case "pages":

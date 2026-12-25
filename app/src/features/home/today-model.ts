@@ -47,6 +47,9 @@ export interface TodayModel {
 /** The to-dos that are due on `day`, open ones only, most urgent first. */
 export const dueOn = (rows: readonly ListedTask[] | null, day: string): ListedTask[] => (rows ?? []).filter((r) => !listedDone(r) && r.due === day && !r.path.startsWith("templates/")).sort(byUrgency);
 
+/** The open to-dos whose day has passed. */
+export const lateBefore = (rows: readonly ListedTask[] | null, today: string): ListedTask[] => (rows ?? []).filter((r) => !listedDone(r) && r.due !== null && r.due < today && !r.path.startsWith("templates/"));
+
 export function buildToday(parts: readonly EventPart[], rows: readonly TaskRow[] | null, day: string, now: number): TodayModel {
   const allDay: EventPart[] = [];
   const meetings: Meeting[] = [];
