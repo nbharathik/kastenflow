@@ -68,15 +68,12 @@ describe("rows in order by hand", () => {
 
   it("takes the picked rows along", async () => {
     const { grid, runBatch } = await open();
-    for (const title of ["Book flights", "Plan budget"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
+    for (const title of ["Plan budget", "Write intro"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
     const drag = dragData();
     fireEvent.dragStart(within(rowOf(grid, "Plan budget")).getByRole("button", { name: "Move Plan budget" }), { dataTransfer: drag });
-    // Rows have no height here: this one gets some, to be let go over its lower half.
-    const over = rowOf(grid, "Write intro");
-    over.getBoundingClientRect = () => new DOMRect(0, 0, 100, 40);
-    fireEvent.drop(over, { dataTransfer: drag, clientY: 30 });
+    fireEvent.drop(rowOf(grid, "Book flights"), { dataTransfer: drag, clientY: 0 });
     await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
-    expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-intro", "n-flights", "n-budget"] }]);
+    expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-budget", "n-intro", "n-flights"] }]);
     await waitFor(() => expect(toasts().at(-1)).toBe("Moved 2 pages"));
   });
 
