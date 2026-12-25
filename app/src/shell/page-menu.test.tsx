@@ -88,13 +88,13 @@ describe("the page menu's structure", () => {
   });
 
   it("offers Fold or Unfold properties only on a page that has some", () => {
-    expect(labels(entries(note({}))).filter((label) => /properties/.test(label ?? ""))).toEqual([]);
-    expect(labels(entries(note({ tags: ["paper"] })))).toContain("Unfold properties");
-    usePrefs.setState({ propsFold: "shown" });
-    const shown = labels(entries(note({ id: "many", props: { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 } })));
-    expect(shown).toContain("Fold properties");
-    expect(shown).not.toContain("Unfold properties");
-    usePrefs.setState({ propsFold: "folded" });
+    usePrefs.setState({ propsFold: "auto", propsFolded: {} });
+    expect(labels(entries(note({})))).not.toContain("Fold properties");
+    expect(labels(entries(note({ tags: ["paper"] })))).toContain("Fold properties");
+    const many = { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 };
+    const folded = labels(entries(note({ id: "many", props: many })));
+    expect(folded).toContain("Unfold properties");
+    expect(folded).not.toContain("Fold properties");
   });
 });
 
