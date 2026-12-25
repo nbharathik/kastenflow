@@ -252,3 +252,11 @@ describe("lists that meet", () => {
     expect(editor.save()).toBe("- a\n\n* **x** b\n");
   });
 });
+
+describe("an item with items under it", () => {
+  it("takes them along into a toggle", () => {
+    editor.open("- [x] a\n  - [ ] sub\n- [ ] b\n").caret("a").press("7", ctrlAlt);
+    expect(editor.save()).toBe("<details open>\n<summary>a</summary>\n\n- [ ] sub\n\n</details>\n\n- [ ] b\n");
+    expect(editor.press("z", { ctrlKey: true }).save()).toBe("- [x] a\n  - [ ] sub\n- [ ] b\n");
+  });
+});
