@@ -15,6 +15,7 @@ import type { SyncAnswer } from "../../lib/vault/sync-types";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { unsavedNow } from "../workspace/page/open-page";
+import { openSettingsAt } from "../workspace/views/settings/jump";
 import { useWorkspace } from "../workspace/store";
 import { undoCommitted } from "../workspace/undo";
 import { canBackUp } from "./api";
@@ -43,7 +44,8 @@ const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 type Synced = Extract<SyncAnswer, { result: "synced" }>;
 
 /** What came in with a sync, in a sentence; null when nothing did. */
-export function describeSync({ brought, copies, setAside, captured }: Synced): string | null {
+export function describeSync({ brought, copies, setAside, captured, agentsFreer }: Synced): string | null {
+  if (agentsFreer) return "Settings from another computer let agents do more here than before";
   if (copies.length > 0) return `${many(copies.length, "page")} changed in the same place on two computers. Both versions are kept`;
   if (setAside.length > 0) return "Settings changed on two computers. This computer keeps its own, and the others are in the vault's folder, in .kasten/conflicts";
   const phone = captured.notes + captured.lines;
@@ -62,6 +64,7 @@ const HELD: Record<HeldWhy, string> = {
 };
 
 function showWhatCame(answer: Synced): { label: string; run: () => void } {
+  if (answer.agentsFreer) return { label: "Check settings", run: () => openSettingsAt({ group: "agents" }) };
   const { go } = useWorkspace.getState();
   if (answer.copies.length > 0) return { label: "Choose", run: () => void import("../clashes/open").then((m) => m.openClash(answer.copies[0])) };
   if (answer.captured.notes > 0) return { label: "Open inbox", run: () => go({ view: "inbox" }) };
@@ -72,7 +75,7 @@ function showWhatCame(answer: Synced): { label: string; run: () => void } {
 function tellCame(said: string, answer: Synced): void {
   const { toast } = useWorkspace.getState();
   const { captured, copies, setAside } = answer;
-  const undo = copies.length + setAside.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
+  const undo = !answer.agentsFreer && copies.length + setAside.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
   if (undo) toast(said, undo);
   else toast(said, showWhatCame(answer));
 }

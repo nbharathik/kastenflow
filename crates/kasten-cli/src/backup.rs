@@ -108,6 +108,11 @@ pub fn get_latest(args: &Args) -> Outcome {
         );
         return Ok(0);
     }
+    if latest.agents_freer {
+        say!(
+            "Settings from another computer let agents do more here than before. Look at them in Settings, Agents."
+        );
+    }
     match latest.outcome {
         LatestOutcome::UpToDate => say!("Already up to date."),
         LatestOutcome::FastForward => {

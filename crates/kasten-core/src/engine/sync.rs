@@ -125,6 +125,7 @@ impl Kasten {
             all.files += finished.changed.len();
             all.copies.extend(finished.copies);
             all.set_aside.extend(finished.set_aside);
+            all.agents_freer |= finished.agents_freer;
         }
         for _ in 0..TRIES {
             if let Some(stop) = self.bring_in(history, url, now, ask, &mut all)? {
@@ -225,6 +226,7 @@ impl Kasten {
         all.captured.notes += self.new_captures(&latest.changed);
         all.copies.extend(latest.copies);
         all.set_aside.extend(latest.set_aside);
+        all.agents_freer |= latest.agents_freer;
         Ok(None)
     }
 
