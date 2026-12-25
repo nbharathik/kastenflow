@@ -16,6 +16,7 @@ import { EditorView } from "@milkdown/kit/prose/view";
 import { annotationPaint } from "../../annotations/paint";
 import { agentActionsCtx, agentMarks, NOTHING as NO_AGENT, type AgentActions } from "./blocks/agent-marks";
 import { aiPlugin } from "./ai/ai";
+import { trackedPlugin } from "./ai/tracked";
 import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
 import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
@@ -75,6 +76,7 @@ import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
+import { talk } from "./talk";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -258,7 +260,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pageChanges)
     .use(findPlugin)
     .use(citePlugin)
-    .use(aiPlugin)
+    .use([aiPlugin, trackedPlugin])
     .use(imageBlock)
     .use(pasteFiles)
     .use(pastePictures)
@@ -280,7 +282,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkUnderline, underlineSchema].flat())
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
-    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
+    .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   await crepe.create();

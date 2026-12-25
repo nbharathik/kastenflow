@@ -120,19 +120,8 @@
   }
 }
 
-/* The chat's "…" menu and, only when writes are not "Ask first", what they are. */
+/* The "…" menu of a page's or a deck's own chat. */
 .kasten-chat-write {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-}
-
-.kasten-chat-write-label {
-  padding: 1px 7px;
-  border-radius: var(--radius-xl);
-  background: var(--kasten-agent-bg);
-  color: var(--kasten-agent);
-  font-size: var(--text-12);
-  font-weight: 500;
-  white-space: nowrap;
 }
