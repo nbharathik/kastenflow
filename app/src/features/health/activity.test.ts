@@ -104,8 +104,35 @@ describe("the activity indicator", () => {
     expect(now.state).toBe("failed");
     expect(now.also.map((c) => c.state)).toEqual(["external", "proposed", "saving", "indexing", "stale"]);
     // Each state has one label, and the order is the one the others are listed in.
-    expect(ACTIVITY_ORDER).toEqual(["failed", "off", "external", "proposed", "saving", "indexing", "stale"]);
+    expect(ACTIVITY_ORDER).toEqual(["failed", "off", "look", "external", "proposed", "saving", "indexing", "stale"]);
     for (const state of [...ACTIVITY_ORDER, "saved"] as const) expect(ACTIVITY_LABELS[state].length).toBeGreaterThan(0);
+  });
+
+  it("says Needs a look for as long as something is worked around, and leads to Vault health", () => {
+    const leftOut = [{ path: "a.md", why: "another program holds it" }];
+    const backup = { state: "ok", lastPush: 1, failures: 0, lastError: null } as const;
+    for (const [patch, words] of [
+      [{ settings: "The settings file is empty. The last good settings stay in force" }, "The settings file is empty. The last good settings stay in force."],
+      [{ unread: ["private"] }, "1 folder could not be read, so nothing in it shows here."],
+      [{ unread: ["a", "b"] }, "2 folders could not be read, so nothing in them shows here."],
+      [{ backup: { ...backup, leftOut } }, "1 file is not in the history or the backup."],
+    ] as const) {
+      const now = activityOf(calm({ health: { ...healthy(), ...patch } as never }));
+      expect(now.state, words).toBe("look");
+      expect(now.label).toBe("Needs a look");
+      expect(now.detail).toContain(words);
+      expect(now.target).toBe("history");
+    }
+    // A folder left out by choice is no problem, and neither is an empty list.
+    const chosen = [{ path: "sub", why: "it is a Git submodule", chosen: true }];
+    expect(activityOf(calm({ health: { ...healthy({ backup: { ...backup, leftOut: chosen } }), settings: null, unread: [] } })).state).toBe("saved");
+  });
+
+  it("says Failed, not that history is off, when only the backup cannot take what is there", () => {
+    const now = activityOf(calm({ health: { ...healthy(), historyTrouble: { what: "a version is damaged", off: false } } }));
+    expect(now.state).toBe("failed");
+    expect(now.detail).toContain("Nothing is backed up: a version is damaged.");
+    expect(now.also).toEqual([]);
   });
 
   it("works with no health report yet (the first moments, or the preview)", () => {
@@ -122,6 +149,8 @@ describe("the activity indicator", () => {
     expect(now.detail).toContain("open and save as always");
     expect(now.target).toBe("history");
     expect(now.also.map((c) => c.state)).toEqual(["proposed"]);
-    expect(activityOf(calm({ health, commitError: "disk full" })).state).toBe("failed");
+    // The same said twice helps nobody; a page that was not saved still comes first.
+    expect(activityOf(calm({ health, commitError: "it is damaged" })).state).toBe("off");
+    expect(activityOf(calm({ health, saves: { "library/a.md": "failed" } })).state).toBe("failed");
   });
 });

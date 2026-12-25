@@ -10,10 +10,10 @@
 //! settings, a person takes the keys out and leaves a line in the file.
 //!
 //! What the file held when it last read is kept in the cache. A vault whose
-//! file does not read when it is opened, or is empty or gone where there were
-//! settings before, opens all the same, with those, or the last ones history
-//! holds. A change made in the app is then written to a new file, and a damaged
-//! one stays beside it.
+//! file does not read when it is opened, or is empty, or is gone where there
+//! were settings before, opens all the same, with those, or the last ones
+//! history holds. A change made in the app is then written to a new file, and a
+//! damaged one stays beside it.
 
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
@@ -73,13 +73,21 @@ fn undone_away(history: &History) -> bool {
     })
 }
 
-/// The last settings that read and say something, unless a person's undo took
-/// them away: those of this computer's cache, or else of history.
+/// The last settings that read and say something: those of this computer's
+/// cache, or else of history. That history has none is kept in the cache too,
+/// as an empty file: it is searched once, however long it is.
 fn from_before(root: &Path, history: Option<&History>) -> Option<Config> {
-    if history.is_some_and(undone_away) {
+    let kept = root.join(LAST_GOOD);
+    if std::fs::read(&kept).is_ok_and(|bytes| is_blank(&bytes)) {
         return None;
     }
-    last_good(root).or_else(|| history.and_then(from_history))
+    last_good(root).or_else(|| {
+        let found = from_history(history?);
+        if found.is_none() && !kept.exists() {
+            let _ = crate::atomic::write_atomic(&kept, b"");
+        }
+        found
+    })
 }
 
 fn from_history(history: &History) -> Option<Config> {
@@ -96,60 +104,73 @@ fn from_history(history: &History) -> Option<Config> {
 /// gone; None when it holds something.
 fn says_nothing(root: &Path) -> Option<&'static str> {
     match crate::in_use::read_if_there(&root.join(CONFIG_PATH)) {
-        Ok(None) => Some("is gone"),
-        Ok(Some(bytes)) if is_blank(&bytes) => Some("is empty"),
+        Ok(None) => Some(GONE),
+        Ok(Some(bytes)) if is_blank(&bytes) => Some(EMPTY),
         _ => None,
     }
 }
 
+const GONE: &str = "is gone";
+const EMPTY: &str = "is empty";
+
 /// The settings a vault opens with, and what is remembered of their file. One
-/// that is empty or gone, where there were settings before, counts as damaged.
+/// that is empty, or that held settings and is gone, counts as damaged, unless
+/// a person's undo took them away: nothing of KastenFlow's writes an empty one.
+/// In force are then the last settings that did read. Without those they are
+/// the usual ones, but agents ask before every change: they may have been held
+/// to that before.
 pub(super) fn at_opening(
     root: &Path,
     history: Option<&History>,
     read: Result<Config>,
 ) -> (Config, ConfigWatch) {
-    let why = match read {
-        Err(why) => why,
-        Ok(config) => {
-            let before = says_nothing(root).zip(from_before(root, history));
-            let Some((what, before)) = before.filter(|(_, before)| *before != config) else {
-                keep_last_good(root);
-                return (config, ConfigWatch::new(root));
-            };
-            let mut watch = ConfigWatch::new(root);
-            watch.says_nothing(what);
-            return (before, watch);
-        }
-    };
-    without_the_file(root, history, &why)
-}
-
-/// The settings to open a vault with when its config file does not read, and
-/// `why` it does not. They are the last ones that did read. Without those they
-/// are the usual ones, but agents ask before every change: they may have been
-/// held to that before.
-fn without_the_file(root: &Path, history: Option<&History>, why: &Error) -> (Config, ConfigWatch) {
-    let (config, meanwhile) = match from_before(root, history) {
-        Some(config) => (config, FROM_BEFORE),
-        None => {
-            let agents = AgentsConfig {
-                mode: Some(AgentMode::Review),
-                ..AgentsConfig::default()
-            };
-            let config = Config {
-                agents: Some(agents),
-                ..Config::default()
-            };
-            (config, USUAL)
-        }
-    };
     let mut watch = ConfigWatch::new(root);
-    watch.does_not_read(why, meanwhile);
+    let why = match read {
+        Err(why) => Some(why),
+        Ok(config) => {
+            let what = says_nothing(root).filter(|_| !history.is_some_and(undone_away));
+            let before = what.and_then(|_| from_before(root, history));
+            match (what, before) {
+                (Some(what), Some(before)) if before != config => {
+                    watch.says_nothing(what, FROM_BEFORE);
+                    return (before, watch);
+                }
+                (Some(EMPTY), None) => None,
+                _ => {
+                    keep_last_good(root);
+                    return (config, watch);
+                }
+            }
+        }
+    };
+    let before = why.as_ref().and_then(|_| {
+        let undone = history.is_some_and(undone_away);
+        (!undone).then(|| from_before(root, history)).flatten()
+    });
+    let (config, meanwhile) = before.map_or_else(
+        || (usual_but_asking(), USUAL),
+        |config| (config, FROM_BEFORE),
+    );
+    // What is hidden from AI is known to be lost when the file names some of it
+    // and no earlier settings are there to say what.
     watch.hiding_lost = meanwhile == USUAL
         && std::fs::read(root.join(CONFIG_PATH))
             .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains("hidden:"));
+    match why {
+        Some(why) => watch.does_not_read(&why, meanwhile),
+        None => watch.says_nothing(EMPTY, meanwhile),
+    }
     (config, watch)
+}
+
+fn usual_but_asking() -> Config {
+    Config {
+        agents: Some(AgentsConfig {
+            mode: Some(AgentMode::Review),
+            ..AgentsConfig::default()
+        }),
+        ..Config::default()
+    }
 }
 
 /// Which settings are in force while the file does not read.
@@ -209,12 +230,12 @@ impl ConfigWatch {
         }
     }
 
-    /// Notes that the file `is empty` or `is gone`, and that the settings from
-    /// before are in force.
-    fn says_nothing(&mut self, what: &str) {
+    /// Notes that the file `is empty` or `is gone`, and what is in force
+    /// `meanwhile`.
+    fn says_nothing(&mut self, what: &str, meanwhile: &str) {
         self.problem = Some(Problem {
-            full: format!("{CONFIG_PATH} {what}. {FROM_BEFORE}"),
-            short: format!("The vault's settings file, {CONFIG_PATH}, {what}. {FROM_BEFORE}"),
+            full: format!("{CONFIG_PATH} {what}. {meanwhile}"),
+            short: format!("The vault's settings file, {CONFIG_PATH}, {what}. {meanwhile}"),
         });
     }
 }
@@ -242,6 +263,13 @@ impl Kasten {
         self.look_at_config_file();
         let watch = self.watch();
         watch.hiding_lost && watch.problem.is_some()
+    }
+
+    /// Why the settings file is not in force, for as long as it is not, in a
+    /// short sentence without its full stop.
+    pub(super) fn settings_trouble(&self) -> Option<String> {
+        self.look_at_config_file();
+        self.watch().problem.as_ref().map(|p| p.short.clone())
     }
 
     /// What to tell the person about the settings file: why it is not in
@@ -364,7 +392,7 @@ impl Kasten {
         if undone || *held == Config::default() {
             return false;
         }
-        watch.says_nothing(what);
+        watch.says_nothing(what, FROM_BEFORE);
         true
     }
 

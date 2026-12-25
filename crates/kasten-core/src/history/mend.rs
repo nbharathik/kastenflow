@@ -8,9 +8,10 @@
 use std::fs;
 use std::path::Path;
 
-use git2::{ErrorCode, ObjectType, Oid, Repository};
+use git2::{ErrorCode, Oid, Repository};
 
 use super::folder::{has_git_folder, stays_inside};
+use super::loose::may_read;
 use super::{History, open_here};
 use crate::aside::keep_aside;
 use crate::atomic::write_atomic;
@@ -26,7 +27,7 @@ pub(crate) enum Found {
     /// None was started.
     None,
     /// One to go on with, and what was put right in it, if anything was.
-    Open(History, Option<String>),
+    Open(Box<History>, Option<String>),
     /// One that cannot be used, and why, without a full stop.
     Broken(String),
 }
@@ -35,7 +36,7 @@ pub(crate) enum Found {
 /// certain. Never an error: a vault opens without its history too.
 pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
     let first = match open_sound(root) {
-        Ok(Some(history)) => return Found::Open(history, None),
+        Ok(Some(history)) => return Found::Open(Box::new(history), None),
         Ok(None) => return none(root),
         Err(why) => why,
     };
@@ -50,7 +51,7 @@ pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
         Ok((history, (!what.is_empty()).then(|| said(&what))))
     });
     match mended {
-        Ok((history, what)) => Found::Open(history, what),
+        Ok((history, what)) => Found::Open(Box::new(history), what),
         Err(why) => Found::Broken(plain(&why)),
     }
 }
@@ -100,13 +101,26 @@ fn open_sound(root: &Path) -> Result<Option<History>> {
     History::open(root)
 }
 
-/// The newest commit, with what it holds, or None before the first.
-fn newest(repo: &Repository) -> Result<Option<Oid>> {
+/// The newest commit, with the list of what it holds, or None before the
+/// first.
+pub(super) fn newest(repo: &Repository) -> Result<Option<Oid>> {
+    let id = newest_id(repo)?;
+    if let Some(id) = id {
+        let tree = repo.find_commit(id)?.tree_id();
+        may_read(&repo.path().join("objects"), tree)?;
+        repo.find_tree(tree)?;
+    }
+    Ok(id)
+}
+
+/// The newest commit, or None before the first.
+pub(super) fn newest_id(repo: &Repository) -> Result<Option<Oid>> {
     match repo.head() {
         Ok(head) => {
-            let commit = head.peel_to_commit()?;
-            commit.tree()?;
-            Ok(Some(commit.id()))
+            if let Some(id) = head.target() {
+                may_read(&repo.path().join("objects"), id)?;
+            }
+            Ok(Some(head.peel_to_commit()?.id()))
         }
         Err(err) if err.code() == ErrorCode::UnbornBranch => Ok(None),
         Err(err) => Err(err.into()),
@@ -138,14 +152,31 @@ fn mend(root: &Path) -> Result<Vec<&'static str>> {
         done.push("the name of its branch");
     }
 
-    let repo = open_here(root)?;
+    let mut repo = open_here(root)?;
     stays_inside(&repo, root)?;
+    if matches!(newest_id(&repo), Ok(Some(_))) && newest(&repo).is_err() {
+        // Its list of folders can be written again from git's list of files.
+        super::heal::write_newest_again(root);
+        repo = open_here(root)?;
+        if newest(&repo).is_ok() {
+            done.push("a part of its newest entry");
+        }
+    }
     if let Some(branch) = branch(root)
         && !matches!(newest(&repo), Ok(Some(_)))
     {
         // Git notes every commit it makes on a branch in a log of its own.
         let ids = logged(root, &branch);
-        if let Some(id) = ids.iter().rev().find(|id| whole(&repo, **id)) {
+        if let Some(at) = ids
+            .iter()
+            .rposition(|id| super::heal::whole(&repo, root, *id))
+        {
+            let id = ids[at];
+            // What cannot be read of the ones after it would keep the same
+            // from being written for the entry that takes their place.
+            for left in &ids[at + 1..] {
+                super::heal::set_commit_aside(&repo, root, *left)?;
+            }
             let file = git.join("refs/heads").join(&branch);
             // Beside it, the copy would be a branch of that name.
             replace(
@@ -232,30 +263,15 @@ fn only_branch(git: &Path) -> Option<String> {
 
 /// The commits git's log names for `branch`, the oldest first.
 fn logged(root: &Path, branch: &str) -> Vec<Oid> {
-    let log = fs::read(root.join(".git/logs/refs/heads").join(branch)).unwrap_or_default();
+    logged_in(&root.join(".git/logs/refs/heads").join(branch))
+}
+
+/// The commits a log of git's names, the oldest first.
+pub(super) fn logged_in(log: &Path) -> Vec<Oid> {
+    let log = fs::read(log).unwrap_or_default();
     String::from_utf8_lossy(&log)
         .lines()
         .filter_map(|line| Oid::from_str(line.split(' ').nth(1)?).ok())
         .filter(|id| !id.is_zero())
         .collect()
-}
-
-/// Whether the commit is there with every folder and file it names.
-fn whole(repo: &Repository, id: Oid) -> bool {
-    let Ok(tree) = repo.find_commit(id).and_then(|commit| commit.tree()) else {
-        return false;
-    };
-    let Ok(odb) = repo.odb() else {
-        return false;
-    };
-    let mut there = true;
-    let walked = tree.walk(git2::TreeWalkMode::PreOrder, |_, entry| {
-        there = entry.kind() == Some(ObjectType::Commit) || odb.read_header(entry.id()).is_ok();
-        if there {
-            git2::TreeWalkResult::Ok
-        } else {
-            git2::TreeWalkResult::Abort
-        }
-    });
-    there && walked.is_ok()
 }

@@ -55,6 +55,7 @@ export function metaFor(path: string, text: string, modified: number): NoteMeta 
     props: propsOf(split.prefix),
     locked: text_("locked") === "true",
     ...(hidden === undefined ? {} : { hiddenFromAi: hidden }),
+    ...(text_("opens") ? { opens: text_("opens")! } : {}),
     ...(order.length > 0 ? { childrenOrder: order } : {}),
   };
 }

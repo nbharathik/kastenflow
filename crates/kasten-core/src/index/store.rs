@@ -58,8 +58,8 @@ fn insert(
     // The page a captured or clipped note came from, to find it saved again.
     let url_key = crate::clip::note_url_key(text, &meta.props);
     tx.execute(
-        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, made, modified, size, excerpt, words, locked, url_key, children_order, hidden)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)",
+        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, made, modified, size, excerpt, words, locked, url_key, children_order, hidden, opens)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             meta.path,
             meta.id,
@@ -84,6 +84,7 @@ fn insert(
             url_key,
             serde_json::to_string(&meta.children_order).unwrap_or_else(|_| "[]".into()),
             meta.hidden_from_ai,
+            meta.opens,
         ],
     )?;
     let num = tx.last_insert_rowid();

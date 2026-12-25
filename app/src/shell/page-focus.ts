@@ -1,12 +1,12 @@
-// A page opened with the mouse takes the keys: Page Down, Space and the
-// arrows scroll it, not the list it was picked from. Whoever types or moves
-// by keys keeps the focus where it is.
+// A page that was opened takes the keys: Page Down, Space and the arrows
+// scroll it, not the list it was picked from, by the mouse or by Enter. A peek
+// opens no page and leaves the list its keys, and so does whoever types.
 
 import { useEffect, useRef, type RefObject } from "react";
 
 import { useWorkspace } from "../features/workspace/store";
 import { focusIsFree } from "../lib/focus";
-import { byKeyboard } from "../ui/last-input";
+import { typingIn } from "../lib/keys";
 
 /** Looked for this long: the first page of a day also loads its editor, which takes a slow computer its time. */
 const WAIT_MS = 20_000;
@@ -17,8 +17,8 @@ const pageIn = (root: HTMLElement | null) => root?.querySelector<HTMLElement>(PA
 /** What scrolls in it. */
 const scrollerOf = (page: HTMLElement) => (page.matches(".kasten-page") ? page.querySelector<HTMLElement>(":scope > .kasten-page-main") : page);
 
-/** A list that was moved in by keys and then clicked still counts as reached by keys: what was pressed last decides. */
-const clickedList = (held: Element | null): boolean => !byKeyboard() && held?.matches("[data-list-keys]") === true;
+/** A list, or a row of one: what was opened from it has the keys now. */
+const inList = (held: Element | null): boolean => held?.closest("[data-list-keys]") != null && !typingIn(held);
 
 /** Moves the focus into `root` whenever another place is shown in it. `opened`: also as it first shows (a tab just opened). */
 export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: string, isPage: boolean, opened: boolean): void {
@@ -40,7 +40,7 @@ export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: strin
       if (!el) return;
       // A link in the page before was followed: it goes with that page.
       const leaving = before?.contains(held) === true;
-      if (!leaving && (!(focusIsFree() || clickedList(held)) || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]'))) return;
+      if (!leaving && (!(focusIsFree() || inList(held)) || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]'))) return;
       // The pane that is in use, or the only one.
       const { layout } = useWorkspace.getState();
       if (layout.panes.length > 1 && el.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId !== layout.focus) return;

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Where each way out is used, how often, and why that is right.
-const WAYS_OUT: [(&str, &str, usize); 14] = [
+const WAYS_OUT: [(&str, &str, usize); 16] = [
     // The one place that asks a model.
     ("chat/veil/mod.rs", ".reply(", 1),
     // "Test connection" asks for one word and sends nothing of the vault.

@@ -56,6 +56,9 @@ impl Kasten {
         let Some(history) = self.history.get() else {
             return Ok(None);
         };
+        // Before a file changes that still holds what is damaged.
+        history.set_cut_short_aside(&self.lock)?;
+        self.lock.hold(|| history.put_newest_right())?;
         let first = history.head().is_none();
         let left: Vec<String> = fs::read(self.root().join(PENDING))
             .ok()

@@ -81,6 +81,7 @@ impl Index {
                 locked: false,
                 // The graph is drawn for the person, whatever is hidden from AI.
                 hidden_from_ai: None,
+                opens: None,
                 children_order: Vec::new(),
             });
         }

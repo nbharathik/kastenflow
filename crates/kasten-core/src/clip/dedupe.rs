@@ -138,6 +138,7 @@ mod tests {
             props,
             locked: false,
             hidden_from_ai: None,
+            opens: None,
             children_order: Vec::new(),
         }
     }

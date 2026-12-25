@@ -11,7 +11,7 @@ import { useHiddenFromAi } from "../features/hidden-from-ai/store";
 import { hiddenItem } from "../features/hidden-from-ai/switch";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
-import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
 import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
@@ -82,11 +82,12 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
+  const language = usePageLanguage(path);
   const talk = useTalk(path);
   const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
   const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
-  /** What is open: the list of where links open, or the project's journal, for the page it was asked for. */
+  /** What is open: the list of where the page opens, or the project's journal, for the page it was asked for. */
   const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
@@ -111,7 +112,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, hasMap, sourceOpen, chooseOpens: choose }) ?? COMING,
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
     moreLabel: "Page options",
     opened: (
       <>

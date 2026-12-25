@@ -289,8 +289,8 @@ export const PAGE_COMMANDS: Command[] = [
   },
   {
     id: "page-opens",
-    label: "Open links from this page in…",
-    words: "links sub-pages click new tab side peek stack right same tab where",
+    label: "Choose where this page opens…",
+    words: "opens in links sub-pages click new tab side center peek stack right full page same as above project inside where",
     needs: "page",
     run: () => {
       const note = openNote();

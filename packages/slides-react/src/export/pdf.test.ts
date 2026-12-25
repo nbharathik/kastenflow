@@ -52,3 +52,22 @@ describe("a PDF of slides", () => {
     expect(file.match(/ \/Next /g)).toHaveLength(1);
   });
 });
+
+describe("a tagged PDF", () => {
+  const word = { x: 10, y: 20, w: 50, h: 10 };
+  const file = text(pdfOf([{ ...page, words: [{ ...word, text: "b", part: 1 }, { ...word, text: "a", part: 0 }, { ...word, text: "7" }], parts: [{ role: "H1" }, { role: "P" }, { role: "Figure", alt: "A chart" }] }, page], 960, 540));
+
+  it("says its title, its text and its pictures in the order they are read", () => {
+    expect(file).toContain("/MarkInfo << /Marked true >>");
+    expect(file.indexOf("/H1 << /MCID 0 >> BDC")).toBeLessThan(file.indexOf("/P << /MCID 1 >> BDC"));
+    expect(file).toMatch(/\/S \/Figure \/P \d+ 0 R \/Pg \d+ 0 R \/K 2 \/Alt <FEFF0041/);
+    expect(file.match(/BDC|BMC/g)?.length).toBe(file.match(/EMC/g)?.length);
+    expect(file).toMatch(/\/ParentTree << \/Nums \[0 \[\d+ 0 R \d+ 0 R \d+ 0 R\] 1 \[\]\] >>/);
+  });
+
+  it("points at its objects exactly", () => {
+    const table = Number(/startxref\n(\d+)/.exec(file)?.[1]);
+    const offsets = [...file.slice(table).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    offsets.forEach((offset, i) => expect(file.slice(offset).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  });
+});

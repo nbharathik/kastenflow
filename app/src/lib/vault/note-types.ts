@@ -31,6 +31,8 @@ export interface NoteMeta {
   locked: boolean;
   /** The page's own choice to be hidden from AI, when it makes one; `VaultClient.hiddenFromAi` weighs the rest. */
   hiddenFromAi?: boolean;
+  /** Where the page opens, and what is in it (`opens` in its frontmatter), as written. */
+  opens?: string;
   /** For a page: the ids of its sub-pages in the order they show; those it
    * does not name come after, alphabetically. */
   childrenOrder?: string[];
@@ -168,4 +170,4 @@ export interface TaskRow {
 }
 
 /** The frontmatter keys `setMeta` changes. */
-export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";
+export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme" | "language";

@@ -26,6 +26,7 @@ import { howFromView, useWorkspace } from "../../workspace/store";
 import { DiagramItemTile } from "./DiagramItemTile";
 import { NO_FILTERS, filterItems, firstDir, hasFilters, itemsOf, sortItems, tagCounts, typeLabel, type Item, type ItemFilters, type SortKey } from "./items";
 import { useOverviewPrefs, type Mode } from "./overview-prefs";
+import { Said } from "../../../ui/Said";
 
 /** Rows drawn at once; "Show more" adds as many again. */
 const PAGE = 200;
@@ -137,9 +138,9 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
         />
       </div>
 
-      <p className="kasten-overview-count" aria-live="polite">
+      <Said as="p" about="results" className="kasten-overview-count">
         {filtering ? `${shown.length.toLocaleString()} of ${items.length.toLocaleString()}` : `${items.length.toLocaleString()} ${items.length === 1 ? "thing" : "things"}`}
-      </p>
+      </Said>
 
       {items.length === 0 ? (
         <p className="kasten-overview-empty">Nothing in this project yet. The + New menu makes a page, card, whiteboard, deck or diagram here.</p>

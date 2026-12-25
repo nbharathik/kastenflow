@@ -25,6 +25,7 @@ fn note(id: &str, title: &str, props: Value) -> NoteMeta {
         props,
         locked: false,
         hidden_from_ai: None,
+        opens: None,
         children_order: Vec::new(),
     }
 }
