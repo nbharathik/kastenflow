@@ -77,12 +77,18 @@ export interface PluginSidebarRow {
   available?: () => boolean;
 }
 
-/** What a plugin shows in the sidebar's tree for the files it owns: under a project, and among the Favourites. */
+/** The files a plugin owns, for the sidebar's tree: under their project, and among the Favourites. The sidebar draws them like its other rows. */
 export interface PluginTreeRows {
-  /** Whether the file at `path` is one of this plugin's (a favourite of it is drawn by `FavouriteRows`). */
+  /** The name their list is kept under ("diagrams"). */
+  kind: string;
+  icon: IconName;
+  /** What one of them is called, for its tooltip. */
+  noun: string;
+  /** Whether the file at `path` is one of this plugin's. */
   owns(path: string): boolean;
-  ProjectRows: ComponentType<{ project: string; depth: number }>;
-  FavouriteRows: ComponentType<{ paths: readonly string[] }>;
+  files(): readonly { path: string; title: string; project?: string | null }[];
+  /** Tells when the files changed; returns how to stop. */
+  subscribe(heard: () => void): () => void;
 }
 
 export interface PluginSettingsSection {

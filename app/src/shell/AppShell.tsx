@@ -48,7 +48,7 @@ import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
 import { useUpdatesAtStart } from "../features/updates/start";
-import { Sidebar } from "./Sidebar";
+import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
 import { Announcer } from "./Announcer";
@@ -206,7 +206,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </button>
       )}
       <div className="flex min-h-0 flex-1">
-        {sidebarOpen && !focusMode && !choosing && <Sidebar />}
+        {!choosing && <SidebarDock open={sidebarOpen && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
           {focusMode && <FocusBar />}
           {!ready ? (

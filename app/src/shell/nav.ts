@@ -3,10 +3,10 @@
 // group, whether it is pinned until the person says otherwise, and, while its
 // view is not there yet, an `available` that says no.
 //
-// The sidebar shows the pinned views (the person's choice, Settings and the
-// "More views" list change it) and keeps a view that is not pinned in sight
-// while it is the one open or has a count on it. Everything else is one click
-// away in "More views".
+// The sidebar shows the pinned views (the person's choice: "All views",
+// "Customize sidebar" and Settings change it) and keeps a view that is not
+// pinned in sight while it is the one open or something waits in it.
+// Everything else is one click away in "All views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
 import { useReview } from "../features/review/store";
@@ -37,7 +37,7 @@ export interface NavItem {
   available?: () => boolean;
 }
 
-/** Every view the sidebar can list, grouped as "More views" shows them. */
+/** Every view the sidebar can list, grouped as "All views" shows them. */
 export const NAV: readonly NavItem[] = [
   { id: "inbox", label: "Inbox", icon: "inbox", group: "capture", pinned: true },
   { id: "journal", label: "Journal", icon: "journal", group: "capture", pinned: true },
@@ -63,7 +63,7 @@ export const NAV: readonly NavItem[] = [
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];
 
-/** Settings has its own button at the foot of the sidebar. */
+/** Settings is in the menu of the vault's name, at the foot of the sidebar. */
 export const SETTINGS_NAV: NavItem = { id: "settings", label: "Settings", icon: "settings", group: "tools" };
 
 /** The tab a view's row opens: the Browser's row opens a browser tab, at its start page. */
@@ -128,6 +128,14 @@ export function groupedNav(items: readonly NavItem[], query = ""): { id: NavGrou
 
 /** The pinned list with `id` added at its end, or unchanged when it is there. */
 export const pin = (pinned: readonly string[], id: string): string[] => (pinned.includes(id) ? [...pinned] : [...pinned, id]);
+
+/** The pinned list with `id` before the one that is at `at` now, taken from its old place if it was pinned: for a view dragged there. */
+export function placeNav(pinned: readonly string[], id: string, at: number): string[] {
+  const was = pinned.indexOf(id);
+  const list = pinned.filter((p) => p !== id);
+  list.splice(was >= 0 && was < at ? at - 1 : at, 0, id);
+  return list;
+}
 
 /** The pinned list without `id`. */
 export const unpin = (pinned: readonly string[], id: string): string[] => pinned.filter((p) => p !== id);

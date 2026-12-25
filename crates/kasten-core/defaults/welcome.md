@@ -20,7 +20,7 @@ independent backup for important notes.
 - [ ] Press **Ctrl+N**, write a thought, and find it in the **Inbox**
 - [ ] Open the **Journal** and write one line about today
 - [ ] Make a project with **+** beside **Projects** in the sidebar
-- [ ] Open **Whiteboards**, make one, and drag this page onto it
+- [ ] Open **Whiteboards** from the grid button at the foot of the sidebar, make one, and drag this page onto it
 
 ## Where things live
 

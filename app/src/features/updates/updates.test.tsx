@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppInfo, UpdateInfo } from "../../lib/api";
@@ -26,7 +26,7 @@ const found = (info: UpdateInfo) => vi.fn(async () => info);
 beforeEach(() => {
   localStorage.clear();
   useWorkspace.setState({ toasts: [] });
-  useUpdates.setState({ info: null, checking: false, error: null, checkedAt: null, open: false, skipped: undefined });
+  useUpdates.setState({ info: null, checking: false, error: null, checkedAt: null, open: false, skipped: undefined, news: undefined });
 });
 afterEach(cleanup);
 
@@ -110,7 +110,7 @@ describe("the daily check", () => {
 });
 
 describe("after an update", () => {
-  it("says what version runs now, once, with its notes a click away", () => {
+  it("says what version runs now, once, with its notes a click away, which Help points to until then", async () => {
     const open = vi.fn(async () => {});
     greetUpdate({ ...app, appVersion: "0.2.0" }, open);
     // The first run has nothing to compare with.
@@ -118,8 +118,13 @@ describe("after an update", () => {
     greetUpdate(app, open);
     const toast = useWorkspace.getState().toasts.at(-1)!;
     expect(toast.text).toBe("KastenFlow is now 0.3.0");
+    // Kept for Help's dot, also after the notice has gone and the app was closed.
+    expect(useUpdates.getState().news).toBe("0.3.0");
+    expect(loadUpdates().news).toBe("0.3.0");
     toast.action!.run();
     expect(open).toHaveBeenCalledWith("https://github.com/example/kasten/releases/tag/v0.3.0");
+    await waitFor(() => expect(useUpdates.getState().news).toBeUndefined());
+    expect(loadUpdates().news).toBeUndefined();
     greetUpdate(app, open);
     expect(useWorkspace.getState().toasts).toHaveLength(1);
   });
