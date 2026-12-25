@@ -33,4 +33,4 @@ pub mod words;
 
 pub(crate) use adapt::is_tool;
 pub(crate) use instructions::instructions;
-pub(crate) use run::call_in;
+pub(crate) use run::{call_in, placing};

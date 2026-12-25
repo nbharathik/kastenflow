@@ -22,6 +22,11 @@ pub struct Input {
     pub asset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// Where `value` was read: a table of a page or the rows of a tag. The
+    /// app reads it to bring in newer numbers; here it is kept as it is, and
+    /// one of a kind this version does not know is no fault.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Value>,
 }
 
 /// A step as it was found when the program last ran, times in seconds.

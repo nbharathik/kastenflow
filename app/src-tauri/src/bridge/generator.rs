@@ -67,7 +67,7 @@ fn lines(value: &Value) -> Vec<String> {
 }
 
 /// A PNG as the window said it (base64), when it is one and fits `most` bytes.
-fn png_of(text: &str, most: usize) -> Result<(Vec<u8>, u32, u32), String> {
+pub(super) fn png_of(text: &str, most: usize) -> Result<(Vec<u8>, u32, u32), String> {
     if text.len() > most / 3 * 4 + 8 {
         return Err(
             "The picture the code drew is too big to send. Ask for a smaller one".to_owned(),

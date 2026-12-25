@@ -103,6 +103,24 @@ pub enum Call {
         #[serde(default = "default_run")]
         timeout_ms: u64,
     },
+    /// Run the animation carried beside the request (its whole file) out of
+    /// sight in the window's sealed frame, and answer with what a check says
+    /// of it: words, warnings, steps, a sheet of small pictures and the still
+    /// to keep. With `step` (from 0) the picture is that moment in full,
+    /// `time_ms` into the step or as the step ends.
+    ///
+    /// `from` is there when the program is not all the agent's own words: the
+    /// `code_hash` of the program in the vault that it is, or was changed
+    /// from. The app runs it only when that one is known on this computer; of
+    /// any other it shows the still. Nothing is written.
+    AnimationCheck {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_ms: Option<u32>,
+    },
 }
 
 fn default_run() -> u64 {
@@ -145,7 +163,7 @@ fn check_scale(percent: u32) -> Result<()> {
 
 impl Call {
     /// Every kind there is, as written in a request.
-    pub const KINDS: [&'static str; 9] = [
+    pub const KINDS: [&'static str; 10] = [
         "latex_build",
         "latex_export_pdf",
         "diagram_png",
@@ -155,6 +173,7 @@ impl Call {
         "slide_diff",
         "slide_measure",
         "run_generator",
+        "animation_check",
     ];
 
     /// The kind, as written in a request.
@@ -169,6 +188,7 @@ impl Call {
             Call::SlideDiff { .. } => "slide_diff",
             Call::SlideMeasure {} => "slide_measure",
             Call::RunGenerator { .. } => "run_generator",
+            Call::AnimationCheck { .. } => "animation_check",
         }
     }
 
@@ -183,7 +203,8 @@ impl Call {
             | Call::SlidePng { .. }
             | Call::SlideGrid {}
             | Call::SlideDiff { .. }
-            | Call::SlideMeasure {} => "",
+            | Call::SlideMeasure {}
+            | Call::AnimationCheck { .. } => "",
         }
     }
 
@@ -212,6 +233,12 @@ impl Call {
     pub fn check(&self) -> Result<()> {
         match self {
             Call::WatchSelection {} | Call::SlideGrid {} | Call::SlideMeasure {} => Ok(()),
+            Call::AnimationCheck { from, .. } => match from {
+                Some(hash) if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    Err(Error::Invalid("That names no program".to_owned()))
+                }
+                _ => Ok(()),
+            },
             Call::SlidePng { scale_percent, .. } => check_scale(*scale_percent),
             Call::SlideDiff {
                 scale_percent,

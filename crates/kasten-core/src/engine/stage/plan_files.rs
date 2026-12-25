@@ -16,6 +16,7 @@ use crate::assets::NewAsset;
 use crate::atomic::write_atomic;
 use crate::deck;
 use crate::error::Result;
+use crate::history::Actor;
 use crate::note::content_hash;
 use crate::time::Instant;
 
@@ -111,15 +112,40 @@ impl Kasten {
             .agent_turn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let actor = session.actor();
-        let picture = prepare(&actor, name, bytes, &NewAsset::default())?;
+        let mut work = set.clone();
+        let (provisional, new) = self.hold_asset(&mut work, &session.actor(), name, bytes, now)?;
+        if !new {
+            return Ok(provisional);
+        }
+        work.steps.push(Step {
+            op: None,
+            name: "add_asset".to_owned(),
+            summary: format!("Add the picture {}", quoted(name)),
+            paths: vec![provisional.clone()],
+        });
+        self.save_changes(&work)?;
+        *set = work;
+        Ok(provisional)
+    }
+
+    /// Holds a file for `assets/` in the set's own folder: the path it would
+    /// have, and whether the set holds it only now.
+    pub(super) fn hold_asset(
+        &self,
+        set: &mut ChangeSet,
+        actor: &Actor,
+        name: &str,
+        bytes: &[u8],
+        now: Instant,
+    ) -> Result<(String, bool)> {
+        let picture = prepare(actor, name, bytes, &NewAsset::default())?;
         if let Some(path) = picture.already_in(&self.vault) {
-            return Ok(path);
+            return Ok((path, false));
         }
         if let Some(held) = set.assets.iter().find(|a| a.sha256 == picture.sha256()) {
-            return Ok(held.provisional.clone());
+            return Ok((held.provisional.clone(), false));
         }
-        if let Some(mut room) = self.allowance(&actor, now) {
+        if let Some(mut room) = self.allowance(actor, now) {
             for held in &set.assets {
                 room.take(&held.name, held.bytes)?;
             }
@@ -127,33 +153,28 @@ impl Kasten {
         }
         let besides: HashSet<String> = set.assets.iter().map(|a| a.provisional.clone()).collect();
         let provisional = picture.planned_path(&self.vault, &besides)?;
-        let file = format!(
-            "{}.{}",
-            &picture.sha256()[..picture.sha256().len().min(32)],
-            picture.extension()
-        );
-        let mut work = set.clone();
-        work.assets.push(StagedAsset {
+        let file = held_name(picture.sha256(), picture.extension());
+        set.assets.push(StagedAsset {
             provisional: provisional.clone(),
             name: picture.name().to_owned(),
             file: file.clone(),
             sha256: picture.sha256().to_owned(),
             bytes: bytes.len() as u64,
         });
-        work.steps.push(Step {
-            op: None,
-            name: "add_asset".to_owned(),
-            summary: format!("Add the picture {}", quoted(picture.name())),
-            paths: vec![provisional.clone()],
-        });
-        super::check_limits(&work)?;
-        let target = self
-            .changes_dir(&set.id)?
-            .join(super::ASSETS_FOLDER)
-            .join(&file);
-        write_atomic(&target, bytes)?;
-        self.save_changes(&work)?;
-        *set = work;
-        Ok(provisional)
+        super::check_limits(set)?;
+        self.hold_bytes(set, &file, bytes)?;
+        Ok((provisional, true))
     }
+
+    /// Writes the bytes of a held file into the set's folder.
+    pub(super) fn hold_bytes(&self, set: &ChangeSet, file: &str, bytes: &[u8]) -> Result<()> {
+        let folder = self.changes_dir(&set.id)?.join(super::ASSETS_FOLDER);
+        write_atomic(&folder.join(file), bytes)?;
+        Ok(())
+    }
+}
+
+/// The name of a held file in the set's folder.
+pub(super) fn held_name(sha256: &str, extension: &str) -> String {
+    format!("{}.{extension}", &sha256[..sha256.len().min(32)])
 }

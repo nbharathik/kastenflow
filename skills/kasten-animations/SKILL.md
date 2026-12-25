@@ -5,6 +5,8 @@ description: Write animations for KastenFlow slides and pages: small JavaScript 
 
 # Writing an animation
 
+With the KastenFlow tools, `animation` writes and places one in a single call (`make`, with a `page` and `under`, or a `deck` and `slide`), edits it (`change`) and shows it (`look`).
+
 One idea, few things at a time. Write plain JavaScript: no imports, no `async`. The calls fill a timeline that can be drawn at any moment, forwards and backwards. The picture is 960 by 540 (`W`, `H`), 0,0 at the top left; `x` and `y` are a thing's middle.
 
 ## A story

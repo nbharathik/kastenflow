@@ -38,6 +38,7 @@ pub fn handle(side: &dyn Side, request: Request, call: Call) -> Result<Value, St
         | Call::SlideDiff { .. }
         | Call::SlideMeasure {} => super::slides::handle(side, &request, &call),
         Call::RunGenerator { .. } => super::generator::handle(side, &request, &call),
+        Call::AnimationCheck { .. } => super::animation::handle(side, &request, &call),
         call => latex(side, request, call),
     }
 }

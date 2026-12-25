@@ -59,6 +59,9 @@ impl Kasten {
         if let Some(file) = self.studio_op_preview(op)? {
             return Ok(file);
         }
+        if let Some(animation) = self.animation_preview(op)? {
+            return Ok(animation);
+        }
         if let Some(page) = self.page_op_preview(op)? {
             return Ok(page);
         }
@@ -211,6 +214,8 @@ impl Kasten {
             | AgentOp::SmartWrite { .. }
             | AgentOp::SmartDelete { .. }
             | AgentOp::DeckScript { .. }
+            | AgentOp::MakeAnimation { .. }
+            | AgentOp::EditAnimation { .. }
             | AgentOp::StudioWrite { .. }
             | AgentOp::StudioCreate { .. }
             | AgentOp::EditPage { .. }
@@ -347,6 +352,8 @@ impl Kasten {
             | AgentOp::SmartWrite { reason, .. }
             | AgentOp::SmartDelete { reason, .. }
             | AgentOp::DeckScript { reason, .. }
+            | AgentOp::MakeAnimation { reason, .. }
+            | AgentOp::EditAnimation { reason, .. }
             | AgentOp::StudioWrite { reason, .. }
             | AgentOp::StudioCreate { reason, .. }
             | AgentOp::EditPage { reason, .. }

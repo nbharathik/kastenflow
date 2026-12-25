@@ -186,6 +186,7 @@ impl KastenServer {
                 + Self::page_tools()
                 + Self::structure_tools()
                 + Self::studio_tools()
+                + Self::animation_tools()
                 + Self::skills_tools()
                 + Self::parity_tools()
                 + Self::slides_entry_tools()

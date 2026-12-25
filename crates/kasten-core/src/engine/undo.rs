@@ -254,7 +254,9 @@ impl Kasten {
                     if current == change.before {
                         continue;
                     }
-                    if current == change.after {
+                    // An animation the app has drawn since is still as the commit left it.
+                    if current == change.after || self.only_drawn_since(change, &current, &changes)
+                    {
                         writes.push((change.path.clone(), change.before.clone(), current));
                         continue;
                     }

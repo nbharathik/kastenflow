@@ -7,11 +7,8 @@ use kasten_core::animation::{AnimationDoc, AnimationEdit, AnimationInfo, NewAnim
 use tauri::{AppHandle, State};
 
 use super::notes::{HUMAN, OpenVault};
+use crate::bridge::animation::SCOPE;
 use crate::smart::settings;
-
-/// Programs are known by what they say, wherever the file lies: a copy or a
-/// renamed file needs no second question. No deck has this name.
-const SCOPE: &str = "animations";
 
 #[tauri::command(async)]
 pub fn list_animations(state: State<'_, OpenVault>) -> Result<Vec<AnimationInfo>, String> {
@@ -80,6 +77,13 @@ pub fn animation_known(app: AppHandle, hash: String) -> bool {
 pub fn animation_allow(app: AppHandle, hash: String) -> Result<(), String> {
     let dir = settings::dir_for(&app).ok_or("KastenFlow has no place to keep this choice.")?;
     settings::set_generator_allowed(&dir, SCOPE, &hash)
+}
+
+/// The animations an agent of this computer wrote while the app was closed,
+/// for the window to draw. Any other that is not drawn waits for Play.
+#[tauri::command(async)]
+pub fn animations_to_draw(state: State<'_, OpenVault>) -> Result<Vec<String>, String> {
+    state.run(|k| Ok(kasten_mcp::sent::to_draw(k)))
 }
 
 /// Not being able to note it costs a click on Play, not the change.

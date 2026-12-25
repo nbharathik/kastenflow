@@ -104,7 +104,8 @@ Fill a slide:
   `format_paragraphs` (change the list, marker style, number to start at, marker
   size and colour, alignment, spacing and indents of some or all paragraphs of a
   box without rewriting its words), `add_diagram`,
-  `place_image` (keeps proportions; `placeholder`, `box` or `auto`), `add_elements`
+  `place_image` (keeps proportions; `placeholder`, `box` or `auto`), `animation`
+  (a small program people step through, put on a slide by its `make`), `add_elements`
   (any element, including the composites), `patch_elements`, `transform_elements`
   (move, resize, rotate), `align_elements`, `distribute_elements`, `group_elements`,
   `reorder_elements`, `delete_elements`, `replace_all`.

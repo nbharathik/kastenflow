@@ -57,6 +57,8 @@ impl Kasten {
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => (vec![], 0),
             // A saved script or note is not a note changed.
             AgentOp::DeckScript { .. } => (vec![], 0),
+            // The file counts as a picture (its own limits); the page it goes into is a note changed.
+            AgentOp::MakeAnimation { place: None, .. } => (vec![], 0),
             // The files of a Studio are not notes changed.
             AgentOp::StudioWrite { .. } => (vec![], 0),
             AgentOp::JournalAppend { date, project, .. } => {
@@ -94,6 +96,13 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<OpClass> {
+        // A new animation takes nothing away: what waits is what its place would wait for.
+        if let AgentOp::MakeAnimation {
+            place: Some(place), ..
+        } = op
+        {
+            return self.op_class(session, place, now);
+        }
         // Skills: an instruction for every agent, so a change to one waits (not in Autonomous).
         let class = self.skill_review_reason(op);
         if class != OpClass::Ordinary {
