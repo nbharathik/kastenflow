@@ -59,6 +59,16 @@ describe("journal", () => {
     expect(row(days, twoDaysAgo).textContent).toContain("Walked by the river.");
   });
 
+  it("says where the journal begins only under its first day", async () => {
+    const days = await openJournal();
+    // The list goes back further than the first page, two days ago.
+    expect(within(days).queryByText("The first day of this journal")).toBeNull();
+    cleanup();
+    const first = dayFrom(-25);
+    vault = new MemoryVault({ ...SEED, [journalPath(first)]: `---\ntitle: "${first}"\ntype: journal\n---\nBegun.\n` });
+    expect(within(await openJournal()).getByText("The first day of this journal")).toBeTruthy();
+  });
+
   it("opens an earlier day from the list, makes its page only on writing, and goes back", async () => {
     const days = await openJournal();
     await act(async () => fireEvent.click(row(days, yesterday)));

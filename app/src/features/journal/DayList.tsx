@@ -9,6 +9,7 @@ import { Popup } from "../pages/page/Popup";
 import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
 import { daysBack, relativeDay, type DayMark } from "./feed";
 import { MiniCalendar } from "./MiniCalendar";
+import { rowWords } from "./row-words";
 
 /** Days drawn at first and added as the list scrolls. */
 const STEP = 30;
@@ -117,7 +118,7 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
         {upcoming.length > 0 && <p className="kasten-journal-month">Today and before</p>}
         {shown.map((day, i, list) => row(day, i, list))}
         <div ref={more} className="kasten-journal-end">
-          {shown.length < days.length ? null : <span>The first day of this journal</span>}
+          {shown.length === days.length && pages.has(days.at(-1)!) && <span>The first day of this journal</span>}
         </div>
       </div>
     </aside>
@@ -133,7 +134,7 @@ interface DayRowProps {
 }
 
 function DayRow({ day, note, current, relative, onPick }: DayRowProps) {
-  const text = note?.excerpt.trim();
+  const text = note && rowWords(note.excerpt, day);
   // An event of a subscribed calendar dropped on the day makes a note for it.
   const drop = useEventDrop(day);
   return (
