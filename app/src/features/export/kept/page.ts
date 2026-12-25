@@ -69,7 +69,7 @@ export const PAGE_KINDS = {
   board: { label: "Whiteboards", thing: "board", slash: ["board"], probe: "Boardtitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },
   deck: { label: "Decks", thing: "deck", slash: ["deck"], probe: "Decktitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },
   diagram: { label: "Diagrams", thing: "diagram", slash: ["diagram"], probe: "Diagramtitle", ways: all("picture", { phone: "words", copy: "words" }) },
-  smart: { label: "Smart pages and blocks", thing: "smart", slash: [], probe: "Smartwords", ways: all(plain("its title and its notes"), { phone: "words", copy: "words", published: "left" }) },
+  smart: { label: "Smart pages and blocks", thing: "smart", slash: ["smart-block"], probe: "Smartwords", ways: all(plain("its title and its notes"), { phone: "words", copy: "words", published: "left" }) },
   widget: { label: "Widgets", slash: WIDGETS, probe: "Widgetwords", ways: all(plain("its words and numbers; a live list or number, its name")) },
   file: { label: "PDFs, sound, video and other files", thing: "file", slash: ["file"], probe: "Filewords", ways: all("words", { published: "left" }) },
   html: { label: "HTML the app does not draw", blocks: ["raw"], inline: ["raw"], slash: [], probe: "Rawwords", ways: all(plain("its words"), { phone: plain("as written"), copy: "itself", published: "left" }) },

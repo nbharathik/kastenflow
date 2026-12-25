@@ -12,7 +12,7 @@ export const PROJECT_SECTIONS: readonly SectionDef<ProjectSection>[] = [
   { id: "summary", label: "Summary", icon: "gauge", hint: "What the project is, and how far along", wide: true },
   { id: "status", label: "Status", icon: "circle-dot", hint: "How it stands, what is next, and its last review" },
   { id: "progress", label: "Progress", icon: "circle-check", hint: "Tasks done and left, overdue and due this week" },
-  { id: "capture", label: "Quick note", icon: "zap", hint: "Catch a thought as a card in this project", wide: true },
+  { id: "capture", label: "Quick note", icon: "zap", hint: "Write a short note in this project", wide: true },
   { id: "add", label: "Quick add", icon: "plus", hint: "A new page, task, whiteboard, deck, diagram or note" },
   { id: "find", label: "Find in this project", icon: "search", hint: "One search over its pages, cards and files" },
   { id: "pinned", label: "Pinned pages", icon: "pin", hint: "The few pages you pick" },

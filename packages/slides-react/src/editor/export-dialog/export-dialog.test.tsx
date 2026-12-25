@@ -59,11 +59,11 @@ describe("Export", () => {
     pick("Web page");
     fireEvent.click(screen.getByRole("checkbox", { name: "Speaker notes in the page" }));
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true });
+    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true, voice: true });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false, voice: true });
   });
 
   it("opens at Print when that was asked for, and closes for the system's window", async () => {

@@ -146,7 +146,7 @@ fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
 /// The same, with `write` filling the file. It is filled under a name of its
 /// own and gets its real one when it is whole: a full disk, or the app closed
 /// half-way, never leaves half a file that looks finished.
-fn write_with(
+pub(crate) fn write_with(
     dir: &Path,
     name: &str,
     write: impl FnOnce(&mut File) -> io::Result<()>,

@@ -5,13 +5,15 @@ import "katex/dist/katex.min.css";
 import { katexStyles } from "@kasten-slides/react/export-kit";
 import { escapeHtml } from "@kastenflow/web-viewer/render";
 
+import { ensureMathCommands } from "../../maths/commands";
 import { drawTex } from "../../pages/editor/blocks/katex-draw";
 
 /** The width of the text on the narrower sheet, in CSS pixels. */
 const SHEET = 658;
 
-/** Fetches the fonts a formula is measured with. One that does not come leaves the measure a little off, and nothing else. */
+/** Fetches the person's own maths commands, and the fonts a formula is measured with. One that does not come leaves the measure a little off, and nothing else. */
 export const readyToMeasure = async (): Promise<void> => {
+  await ensureMathCommands();
   await Promise.all(["16px KaTeX_Main", "italic 16px KaTeX_Math"].map((font) => document.fonts?.load(font).catch(() => []))); // See above.
 };
 

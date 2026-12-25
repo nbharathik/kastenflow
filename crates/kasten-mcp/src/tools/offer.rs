@@ -28,6 +28,10 @@ const SLIDES_FIRST: [&str; 15] = [
     "render_slide",
 ];
 
+/// Tools of a group that a conversation about it seldom needs: a request has room
+/// for so many tools, and `find_tools` has these when they are asked for.
+const FOUND_LATER: [&str; 3] = ["rename_board", "move_board", "duplicate_board"];
+
 /// The few tools, then those of `groups` in the order given: what is the same
 /// in every request comes first, so a provider can keep it.
 pub fn offered(groups: &[&str]) -> Vec<ToolSpec> {
@@ -39,7 +43,7 @@ pub fn offered(groups: &[&str]) -> Vec<ToolSpec> {
             groups::named(group).map_or(&[], |g| g.tools)
         };
         for tool in tools {
-            if !names.contains(tool) {
+            if !names.contains(tool) && !FOUND_LATER.contains(tool) {
                 names.push(tool);
             }
         }

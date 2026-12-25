@@ -185,6 +185,7 @@ pub fn may_call(window: &str, command: &str) -> bool {
         MAIN => true,
         CAPTURE => CAPTURE_COMMANDS.contains(&command),
         PRESENTER => PRESENTER_COMMANDS.contains(&command),
+        _ if crate::page_window::is_page_window(window) => crate::page_window::may_call(command),
         _ => false,
     }
 }

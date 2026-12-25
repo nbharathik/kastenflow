@@ -1,4 +1,4 @@
-// The palette's "Triage captures", "Daily review", "Weekly review" and
+// The palette's "Sort the Inbox", "Daily review", "Weekly review" and
 // "Subscribe to a calendar…", and their places in the shortcut lists.
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -18,8 +18,8 @@ beforeEach(() => {
 const command = (id: string) => COMMANDS.find((c) => c.id === id)!;
 
 describe("the palette's review and capture commands", () => {
-  it("Triage captures opens the Inbox in triage mode", () => {
-    expect(command("triage").label).toBe("Triage captures");
+  it("Sort the Inbox opens the Inbox in triage mode", () => {
+    expect(command("triage").label).toBe("Sort the Inbox");
     command("triage").run();
     expect(useWorkspace.getState().place).toEqual({ view: "inbox", path: "triage" });
   });

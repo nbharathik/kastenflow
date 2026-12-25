@@ -31,6 +31,7 @@ mod meaning;
 mod notify;
 mod open_vault;
 mod own_files;
+mod page_window;
 mod plugins;
 mod popups;
 mod poster;
@@ -130,8 +131,11 @@ pub fn run() {
                 .with_filename(main_window::state_file(vault_from_env))
                 // Restored while the window is still hidden, in `prepare`.
                 .skip_initial_state(closing::MAIN)
-                // The presenter's window is placed on the display the show leaves free, never where it was last left.
-                .with_denylist(&[presenter::PRESENTER])
+                // The presenter's window is placed on the display the show leaves free, never where it was last left, and a page's
+                // window where there is room for it: its name says nothing of which page it has.
+                .with_filter(|label| {
+                    label != presenter::PRESENTER && !page_window::is_page_window(label)
+                })
                 .build(),
         )
         .manage(chat::commands::ChatState::new(std::sync::Arc::new(
@@ -178,6 +182,7 @@ pub fn run() {
             closing::on_window_event(window, event);
             capture::on_window_event(window, event);
             presenter::on_window_event(window, event);
+            page_window::on_window_event(window, event);
             browser::on_window_event(window, event);
         })
         .setup(|app| {

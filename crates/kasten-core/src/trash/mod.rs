@@ -8,7 +8,7 @@ mod contents;
 mod follow;
 mod merge;
 mod moving_in;
-mod naming;
+pub(crate) mod naming;
 mod project;
 mod restore;
 mod source;

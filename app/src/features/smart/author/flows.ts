@@ -11,6 +11,8 @@ import { flushPath, pageFor } from "../../workspace/page/open-page";
 import { keepLayout, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { settingValues } from "../../../lib/vault/smart-types";
+import { tauriSmartBackend } from "../backend";
 import { setSmartSide } from "../use-smart-side";
 import { type AuthorBackend, type MadeSmart, sentence, tauriAuthorBackend } from "./backend";
 import { buildExportHtml } from "./export-html";
@@ -120,7 +122,10 @@ export async function exportSmartHtml(path: string, title: string, deps: ExportD
     }
     const kit = Object.fromEntries(await author.kitFiles());
     const day = (deps.today ?? (() => dayFrom(0)))();
-    const { html, left } = buildExportHtml({ title, files, kit, snapshot: snapshotOf(key), day });
+    // The copy looks as the person set it: the tag it follows, its title and colour. Without them it still shows its data.
+    const settings = await tauriSmartBackend.info(path).then((info) => settingValues(info.settings ?? []), () => ({}));
+    const snapshot = [...snapshotOf(key), { key: "settings", kind: "settings", args: null, value: settings }];
+    const { html, left } = buildExportHtml({ title, files, kit, snapshot, day });
     const client = useWorkspace.getState().client;
     const save = deps.save ?? (client ? client.saveDownload.bind(client) : null);
     if (!save) throw new Error("There is nowhere to save it.");

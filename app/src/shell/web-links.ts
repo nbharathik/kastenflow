@@ -13,6 +13,7 @@ import { inTauri, openUrl } from "../lib/api";
 import { isKastenLink } from "../lib/kasten-links";
 import { windowCovered } from "../features/browser/cover";
 import { useBrowserPrefs } from "../features/browser/prefs";
+import { inOwnWindow } from "../features/workspace/own-window";
 import { howFrom, useWorkspace, type OpenHow } from "../features/workspace/store";
 
 const WEB = /^(https?:\/\/|mailto:)/i;
@@ -52,7 +53,7 @@ export function webLinkForMenu(event: MouseEvent): string | null {
 export function openWeb(url: string, other = false): void {
   const { webLinks, enabled } = useBrowserPrefs.getState();
   const tab = (webLinks === "tab") !== other;
-  if (tab && enabled && !windowCovered() && /^https?:\/\//i.test(url)) {
+  if (tab && enabled && !inOwnWindow && !windowCovered() && /^https?:\/\//i.test(url)) {
     void import("../features/browser/open").then((m) => m.openInBrowserTab(url));
     return;
   }

@@ -104,6 +104,8 @@ interface Stored extends VaultLists, EasyRead {
   contentDensity: Density;
   /** What was last chosen in the export window, read by `export/window/choices.ts`; null before the first export. */
   exportChoices: Readonly<Record<string, unknown>> | null;
+  /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
+  comeBack: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -216,6 +218,7 @@ const DEFAULTS: Stored = {
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
   exportChoices: null,
+  comeBack: true,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -279,6 +282,7 @@ function load(): Stored {
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
       exportChoices: saved.exportChoices && typeof saved.exportChoices === "object" ? saved.exportChoices : null,
+      comeBack: saved.comeBack !== false,
     };
   } catch {
     return DEFAULTS;
