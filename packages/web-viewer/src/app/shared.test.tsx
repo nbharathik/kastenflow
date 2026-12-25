@@ -90,4 +90,5 @@ it("says before signing out what would be lost and what stays", async () => {
   const words = screen.getByRole("dialog").textContent;
   expect(words).toContain("What another app shared and you have not added is lost too.");
   expect(words).not.toContain("What you have typed");
+  expect(words).toContain("browser's history");
 });

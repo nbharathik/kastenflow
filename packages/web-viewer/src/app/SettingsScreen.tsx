@@ -241,6 +241,7 @@ function SignOut() {
           {typed && <p>What you have typed under Quick note and not saved is lost too.</p>}
           {left && <p>What another app shared and you have not added is lost too.</p>}
           <p>Your token, the notes on this device and the search index are deleted from it. Your notes on GitHub and on your computer stay as they are.</p>
+          <p>The names of notes you opened may stay in your browser's history. You can clear it in the browser.</p>
           <p>If you do not need the token any more, delete it on GitHub as well.</p>
         </Ask>
       )}

@@ -144,6 +144,8 @@ is then there without a connection.
 
 Open Settings (the gear) → **Sign out and forget this device**. It deletes the token, the notes,
 the pictures and the search index from the device. Notes on GitHub and on your computer stay.
+The names of notes you opened may stay in your browser's history; clear it in the browser if you
+like.
 
 If something is still waiting to be sent, typed and not saved, or shared and not added, it says so
 first: signing out would lose it. Connect to the internet and let it be sent, then sign out.
