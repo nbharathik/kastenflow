@@ -236,11 +236,14 @@ started by the document, and no special files such as `latexmkrc`.
 Which files a document can reach depends on the engine:
 
 - **pdfLaTeX and XeLaTeX** from your own TeX stay inside the document's own folder.
-- **LuaLaTeX** does not: a document can read and change files anywhere your account
-  can. KastenFlow asks you before it builds a document with LuaLaTeX, once for each
-  document on each computer, also when its settings file names it.
-- **Tectonic** does not keep a document inside its folder either. Before you build a
-  document from someone you do not know, switch it to `latexmk-pdf`.
+- **Tectonic and LuaLaTeX** do not keep it there: a document can read and change files
+  anywhere your account can.
+
+So KastenFlow asks you before the first build with one of those two, once for each
+document on each computer. A document you make in the app builds with Tectonic without
+the question. One that came with a vault, a sync or an import, or that an agent made,
+asks first. Allow it only for a document you trust; for any other choose pdfLaTeX. An
+agent cannot answer the question for you.
 
 ## Settings for one document
 

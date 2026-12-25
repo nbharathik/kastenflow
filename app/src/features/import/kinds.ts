@@ -36,7 +36,7 @@ export const KINDS: readonly KindInfo[] = [
     kind: "notion",
     name: "Notion",
     icon: "notebook",
-    brings: "Pages and sub-pages, callouts, pictures, and databases as tags with their columns.",
+    brings: "Pages and sub-pages, callouts, pictures, and databases with their columns, dates, choices and links between pages.",
     steps: [
       "In Notion, open Settings, then Export all workspace content. For one page, use its ··· menu, then Export.",
       "Choose Markdown & CSV, and include sub-pages.",
