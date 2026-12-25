@@ -110,7 +110,8 @@ describe("whiteboards in the sidebar", () => {
     await act(async () => fireEvent.keyDown(search, { key: "Enter" }));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: BOARD });
 
-    // Opened once, it is among the recent places.
+    // Opened once, it is among the recent places as soon as something else is open.
+    act(() => useWorkspace.getState().go({ view: "home" }));
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect((await screen.findByRole("listbox", { name: "Results" })).textContent).toContain("Launch plan");
     const again = screen.getByRole("combobox", { name: "Search" });
