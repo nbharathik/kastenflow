@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { dragNotes } from "../workspace/drag";
 import { iconOf, titleOf } from "../workspace/names";
@@ -7,6 +8,7 @@ import { useNote, useWorkspace } from "../workspace/store";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
+import { giveFocus } from "../../ui/place";
 
 const button = "ui-icon-btn is-sm";
 
@@ -16,6 +18,13 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
   const client = useWorkspace((s) => s.client);
   const [open, setOpen] = useState(true);
   const ws = useWorkspace.getState();
+  // The card goes to another place in the page, and at an end its button is off: the keyboard stays on the card's order all the same.
+  const move = (by: -1 | 1) => (event: MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget;
+    const other = by < 0 ? button.nextElementSibling : button.previousElementSibling;
+    flushSync(() => ws.moveInStack(path, by));
+    if (!giveFocus(button)) giveFocus(other as HTMLElement | null);
+  };
   if (!client) return null;
   return (
     <article data-item="" className="kasten-stack-card" aria-label={note ? titleOf(note) : path}>
@@ -27,10 +36,10 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
           <IconOrEmoji icon={note ? iconOf(note) : lineIcon("page")} />
           <span className="truncate">{note ? titleOf(note) : path}</span>
         </button>
-        <button type="button" className={button} aria-label="Move up" disabled={first} onClick={() => ws.moveInStack(path, -1)}>
+        <button type="button" className={button} aria-label="Move up" disabled={first} onClick={move(-1)}>
           <Icon name="back" className="size-3.5 rotate-90" />
         </button>
-        <button type="button" className={button} aria-label="Move down" disabled={last} onClick={() => ws.moveInStack(path, 1)}>
+        <button type="button" className={button} aria-label="Move down" disabled={last} onClick={move(1)}>
           <Icon name="forward" className="size-3.5 rotate-90" />
         </button>
         <button type="button" className={button} aria-label="Open in split view" title="Open in split view" onClick={() => ws.openPath(path, "split")}>

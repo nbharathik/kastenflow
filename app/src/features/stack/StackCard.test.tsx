@@ -54,4 +54,18 @@ describe("a quick-glance card", () => {
     await act(async () => last.click());
     expect(document.activeElement).toBe(search);
   });
+
+  it("keeps the keyboard on a card as it is moved, also at an end of the stack", async () => {
+    render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
+    await screen.findByRole("navigation", { name: "Sidebar" });
+    for (const name of ["plan", "notes", "other"]) await act(async () => useWorkspace.getState().openInStack(`library/${name}.md`));
+    const card = await screen.findByRole("article", { name: "Other" });
+    const button = (label: string) => card.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+    button("Move down").focus();
+    await act(async () => button("Move down").click());
+    expect(document.activeElement).toBe(button("Move down"));
+    await act(async () => button("Move down").click());
+    expect(useWorkspace.getState().stack.at(-1)).toBe("library/other.md");
+    expect(document.activeElement).toBe(button("Move up"));
+  });
 });
