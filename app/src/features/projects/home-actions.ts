@@ -18,8 +18,10 @@ export async function saveHome(project: NoteMeta, settings: ProjectHomeSettings,
   const { client, noteChanged } = useWorkspace.getState();
   if (!client) return false;
   try {
+    const before = asItIs(project);
     const saved = await writeProps(client, project.path, { home: homeProp(settings) });
     noteChanged(saved.meta);
+    if (settings.shown && undo) rememberValues(before, saved.meta, ["home"]);
     if (!settings.shown && undo) say(`Hid the home of “${titleOf(saved.meta)}”. The page menu brings it back.`, { label: "Undo", run: (say) => saveHome(saved.meta, { ...settings, shown: true }, false, say), fits: () => still(saved.meta, (n) => n.props.home) });
     return true;
   } catch (err) {
