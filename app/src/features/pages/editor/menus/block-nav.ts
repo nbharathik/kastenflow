@@ -9,6 +9,7 @@ import { carryFolds } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
 import { isHidden } from "../sections/api";
 import { pastNext, putRiders, ridersOf } from "../talk/riders";
+import { glideBlocks } from "./block-glide";
 import { extendedBlocks, pickedBlocks } from "./block-range";
 import { moveBlocksTo } from "./move-blocks";
 import { tableDepth } from "./places";
@@ -97,7 +98,8 @@ export function moveBlock(dir: -1 | 1): Command {
       const to = pastNext(state.doc, picked.from, picked.to, dir);
       const tr = to === null ? null : moveBlocksTo(state, picked, to);
       if (tr && dispatch && view) carryFolds(view, picked.from, picked.to);
-      if (tr) dispatch?.(tr.scrollIntoView());
+      if (tr && dispatch && view) glideBlocks(view, picked.from, to!, () => dispatch(tr.scrollIntoView()), () => view.state.selection.from);
+      else if (tr) dispatch?.(tr.scrollIntoView());
       return true;
     }
     const block = currentBlock(state);
@@ -123,7 +125,9 @@ export function moveBlock(dir: -1 | 1): Command {
     const selection = wasNode ? NodeSelection.create(tr.doc, at) : TextSelection.between(inside(from), inside(to));
     // An open toggle stays open as it moves.
     if (dispatch && view) carryFolds(view, block.pos, block.pos + size);
-    dispatch?.(tr.setSelection(selection).scrollIntoView());
+    tr.setSelection(selection).scrollIntoView();
+    if (dispatch && view) glideBlocks(view, block.pos, target, () => dispatch(tr), () => at);
+    else dispatch?.(tr);
     return true;
   };
 }

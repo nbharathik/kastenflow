@@ -5,18 +5,22 @@
 // dims, a copy follows the pointer, and a line shows the gap it will land
 // in, between blocks, or upright at a block's edge to put it beside (in columns).
 // The page scrolls near its edges, letting go moves
-// the block in one step (move-block.ts), and Escape puts it back.
+// the block in one step (move-block.ts), and Escape puts it back. Either way
+// the copy glides the last bit to its place, and the blocks around slide.
 
 import type { Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { cornerOf, settleCopy } from "../../../../lib/drop";
+import { motionKind } from "../../../../lib/flip";
 import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import { carryFolds } from "../blocks/folds";
 import { placeBeside, tidyColumn } from "../columns/edit";
 import { columnProbe } from "../columns/probe";
 import { sideAt } from "../columns/side-drop";
 import { el } from "../ui/dom";
-import { blocksIn, type BlocksAt } from "./block-range";
+import { glideBlocks } from "./block-glide";
+import { blocksIn, pickedBlocks, type BlocksAt } from "./block-range";
 import { moveBlockTo } from "./move-block";
 import { moveBlocksTo } from "./move-blocks";
 import { blockNear, dropGap, type BlockAt } from "./units";
@@ -41,6 +45,21 @@ function picture(blocks: readonly HTMLElement[], width: number): HTMLElement {
   }
   ghost.style.width = `${width}px`;
   return ghost;
+}
+
+/** The first of the blocks that were put down: a move leaves them selected. */
+function landedAt(view: EditorView): globalThis.Node | null {
+  const picked = pickedBlocks(view.state.selection);
+  return picked && view.nodeDOM(picked.from);
+}
+
+/** The copy glides to `place`, which shows again as it arrives. */
+function settle(ghost: HTMLElement, place: globalThis.Node | null): void {
+  const block = place instanceof HTMLElement ? place : null;
+  const carried = ghost.firstElementChild;
+  // Unseen by an animation, not by a style: the block's own element stays as the editor made it.
+  const unseen = block && motionKind() === "slide" ? block.animate?.([{ opacity: 0 }, { opacity: 0 }], 1000) : undefined;
+  settleCopy(ghost, cornerOf(carried ?? ghost), block && cornerOf(block), () => unseen?.cancel());
 }
 
 /** Where a unit's insides start, across the page: a list item's text, past its bullet. */
@@ -107,6 +126,8 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   let scroller: HTMLElement | null = null;
   /** What letting go does, or null where the block cannot land. */
   let drop: (() => Transaction | null) | null = null;
+  /** The gap it would land in, a place between blocks. */
+  let place = start;
   let frame = 0;
   let done = false;
 
@@ -127,14 +148,14 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     // In a column the line is as wide as the column, not the page.
     const right = beside.closest(".kasten-column") ? edge.right : Math.max(edge.right, box.right);
     const left = levelOf(view, gap.at);
-    return { drop: () => moveTo(view.state, gap.pos), left, top: (gap.after ? edge.bottom : edge.top) - 1, width: right - left, height: null };
+    return { pos: gap.pos, drop: () => moveTo(view.state, gap.pos), left, top: (gap.after ? edge.bottom : edge.top) - 1, width: right - left, height: null };
   };
 
   /** The place beside a block or in a new column, at the pointer. */
   const beside = () => {
     const side = sideAt(view, x, y);
     if (!side || !placeBeside(view.state, carriedRange, side.beside)) return null;
-    return { drop: () => placeBeside(view.state, carriedRange, side.beside), left: side.x - 1, top: side.top, width: 3, height: side.bottom - side.top };
+    return { pos: start, drop: () => placeBeside(view.state, carriedRange, side.beside), left: side.x - 1, top: side.top, width: 3, height: side.bottom - side.top };
   };
 
   const draw = () => {
@@ -143,6 +164,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     ghost.style.transform = `translate3d(${Math.round(x - grab.x - box.left)}px, ${Math.round(y - grab.y - box.top)}px, 0)`;
     const gap = beside() ?? gapAt();
     drop = gap?.drop ?? null;
+    place = gap?.pos ?? start;
     line.dataset.show = String(gap !== null);
     if (!gap) return;
     line.style.width = `${Math.round(gap.width)}px`;
@@ -219,7 +241,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     window.removeEventListener("blur", onCancel);
     // A click, not a drag: the grip's click opens the block menu.
     if (ghost) {
-      ghost.remove();
+      if (quiet) ghost.remove();
       line?.remove();
       document.documentElement.classList.remove("kasten-dragging-block");
       swallowClick();
@@ -230,8 +252,9 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
       if (tr) {
         // An open toggle stays open where it lands.
         carryFolds(view, start, end);
-        view.dispatch(tr);
+        glideBlocks(view, start, place, () => view.dispatch(tr), null);
       }
+      settle(ghost, tr ? landedAt(view) : view.nodeDOM(start));
     }
     onEnd();
   }
