@@ -81,7 +81,7 @@ describe("Window keys", () => {
     const panels = useShell.getState().panels;
     const said = () => useWorkspace.getState().toasts.map((t) => t.text);
     for (const id of ["panel", "toggle-properties", "reopen-tab"]) runFor(id)!();
-    expect(said()).toEqual(["Open a page first", "Open a page first", "No closed tab to open again"]);
+    expect(said()).toEqual(["The right panel belongs to a page. Open one first", "Open a page first", "No closed tab to open again"]);
     expect(useShell.getState().panels).toBe(panels);
     runFor("peek-next")!();
     await vi.waitFor(() => expect(said()).toContain("Open a page beside a list first"));
