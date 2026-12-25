@@ -8,6 +8,8 @@ import { Icon } from "../../ui/Icon";
 import type { ProjectSmart } from "../smart/backend";
 import { projectChoice, setProjectSmart } from "../smart/availability";
 import { useWorkspace } from "../workspace/store";
+import { PROJECT_PLACE_LABEL, PROJECT_PLACES, type ProjectPlace } from "./panel/where";
+import { usePrefs } from "../workspace/prefs";
 import { projectHome, type ProjectHomeSettings } from "./home";
 import { pageTemplateOf, setPageTemplate } from "./page-template";
 import { useShell } from "../../lib/store";
@@ -15,6 +17,21 @@ import { useShell } from "../../lib/store";
 // What the rows do loads when a row is chosen, not with the first window.
 const saveHome = (note: NoteMeta, home: ProjectHomeSettings) => import("./home-actions").then((m) => m.saveHome(note, home));
 const askToSaveSetup = (project: string | null) => import("./setups/request").then((m) => m.askToSaveSetup(project));
+
+const openIn = (note: NoteMeta, where: ProjectPlace) => import("./panel/open").then((m) => m.openProjectIn(note, where));
+
+/** "Project overview", which opens where the setting says, and the four places it can be opened in. */
+export function overviewItems(note: NoteMeta): MenuEntry[] {
+  const usual = usePrefs.getState().projectOverview;
+  return [
+    { label: "Project overview", icon: <Icon name="dashboard" className="size-4" />, onSelect: () => void openIn(note, usual) },
+    {
+      label: "Open overview in",
+      icon: <Icon name="open" className="size-4" />,
+      submenu: PROJECT_PLACES.map((where) => ({ label: PROJECT_PLACE_LABEL[where], checked: where === usual, onSelect: () => void openIn(note, where) })),
+    },
+  ];
+}
 
 /** The menu item that shows a project's home again, or hides it. */
 export function homeItem(note: NoteMeta) {

@@ -27,6 +27,19 @@ export function openOverview(project: Pick<NoteMeta, "path">, how: OpenHow = "he
   useWorkspace.getState().go(overviewPlace(project.path), how);
 }
 
+/** The tab of the view that was added under `name`. */
+export const tableTab = (name: string): string => `table:${name}`;
+
+/** Goes to a tab of a project: `page` (the project's own page), `tasks`, `board`, `timeline`, `all`, `captures`, `graph` or `tableTab(name)`. */
+export function openProjectTab(project: Pick<NoteMeta, "path" | "project">, tab: string, how: OpenHow = "here"): void {
+  if (tab === "page") return useWorkspace.getState().openPath(project.path, how);
+  // What the overview remembers loads with it: nothing of it is in the window's start.
+  void import("./overview-prefs").then(({ showOverviewTab }) => {
+    showOverviewTab(project.project ?? "", tab);
+    openOverview(project, how);
+  });
+}
+
 /** The palette's "Open project overview": the project of where the person is, or a hint when there is none. */
 export function openCurrentOverview(): void {
   const { place, notes, toast } = useWorkspace.getState();

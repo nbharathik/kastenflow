@@ -43,7 +43,7 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
         noteChanged(saved.meta);
         return true;
       } catch (err) {
-        say(`The saved tables could not be written: ${message(err)}`, "failed");
+        say(`The project's views could not be saved: ${message(err)}`, "failed");
         setOverview(readOverview(latest.current.props));
         return false;
       }
@@ -58,7 +58,7 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
 }
 
 /** A new page called `title` in the project's folder, not opened (a table lists it); null, with a notice, if it could not be made. */
-export async function makeProjectPage(folder: string, title: string): Promise<NoteMeta | null> {
-  const made = await useWorkspace.getState().create({ kind: "page", title, project: folder }, false);
+export async function makeProjectPage(folder: string, title: string, props?: Record<string, unknown>): Promise<NoteMeta | null> {
+  const made = await useWorkspace.getState().create({ kind: "page", title: title.trim(), project: folder, ...(props ? { props } : {}) }, false);
   return made?.meta ?? null;
 }

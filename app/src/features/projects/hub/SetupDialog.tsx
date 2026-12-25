@@ -1,7 +1,7 @@
-// "New project": a name, and what to start from (nothing, or a setup of a few
-// pages, a whiteboard and sometimes a deck). What it would make is worked out
-// by the core and shown before anything is written; Create then makes it in
-// one step that Undo takes back.
+// The setups a project can start from: the app's own and the person's, which
+// are renamed and deleted here. What the chosen one would make is worked out by
+// the core and shown before anything is written; adding it is one step that
+// Undo takes back. It fills a project that is there already.
 
 import "./new-project.css";
 
@@ -11,29 +11,27 @@ import type { SetupInfo, SetupPlan } from "../../../lib/vault/project-types";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
 import { useWorkspace } from "../../workspace/store";
-import { createProject } from "./create-project";
+import { addSetup, type SetupHome } from "./create-project";
 import { SavedChoice } from "./SavedChoice";
 import { describePlan } from "./setup-preview";
 
-/** What the preview is showing for the choice and the name. */
-type Preview = { kind: "blank" } | { kind: "working" } | { kind: "plan"; id: string; plan: SetupPlan } | { kind: "error"; message: string };
+/** What the preview is showing for the choice. */
+type Preview = { kind: "none" } | { kind: "working" } | { kind: "plan"; id: string; plan: SetupPlan } | { kind: "error"; message: string };
 
-const BLANK = { id: "blank", icon: "📄", name: "Blank", summary: "Just the project page." } as const;
-/** How long the name rests before the preview asks the core again. */
-const SETTLE_MS = 150;
+/** How long a choice rests before the core is asked, so going through them with the arrows asks once. */
+const SETTLE_MS = 90;
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export function NewProject({ onClose }: { onClose: () => void }) {
+export function SetupDialog({ project, onClose }: { project: SetupHome; onClose: () => void }) {
   const client = useWorkspace((s) => s.client);
   const title = useId();
-  const [name, setName] = useState("");
-  const [setups, setSetups] = useState<SetupInfo[]>([]);
-  const [chosen, setChosen] = useState<string>(BLANK.id);
-  const [preview, setPreview] = useState<Preview>({ kind: "blank" });
+  /** Null until they are read. */
+  const [setups, setSetups] = useState<SetupInfo[] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview>({ kind: "none" });
   const [busy, setBusy] = useState(false);
   const ask = useRef(0);
 
-  // A client that cannot list setups still offers a blank project.
   const reload = useCallback(
     (live: () => boolean = () => true) =>
       Promise.resolve()
@@ -43,9 +41,13 @@ export function NewProject({ onClose }: { onClose: () => void }) {
             if (!live()) return;
             setSetups(list ?? []);
             // A setup that is gone (deleted here) is no longer the choice.
-            setChosen((was) => (was === BLANK.id || list?.some((s) => s.id === was) ? was : BLANK.id));
+            setChosen((was) => (list?.some((s) => s.id === was) ? was : (list?.[0]?.id ?? null)));
           },
-          () => {},
+          (err: unknown) => {
+            if (!live()) return;
+            setSetups([]);
+            setPreview({ kind: "error", message: message(err) });
+          },
         ),
     [client],
   );
@@ -57,43 +59,45 @@ export function NewProject({ onClose }: { onClose: () => void }) {
     };
   }, [reload]);
 
-  const setup = setups.find((s) => s.id === chosen);
-  const words = name.trim();
+  const setup = setups?.find((s) => s.id === chosen);
+  const { folder } = project;
   useEffect(() => {
     const mine = ++ask.current;
-    if (!setup || !client) {
-      setPreview({ kind: "blank" });
-      return;
-    }
-    // What is shown stays while the core is asked again, so typing does not make it flicker.
+    if (!setup || !client) return;
     setPreview((was) => (was.kind === "plan" && was.id === setup.id ? was : { kind: "working" }));
     const timer = setTimeout(() => {
       void Promise.resolve()
-        .then(() => client.previewSetup(setup.id, { kind: "new", title: words || "New project" }))
+        .then(() => client.previewSetup(setup.id, { kind: "existing", folder }))
         .then(
           (plan) => mine === ask.current && setPreview({ kind: "plan", id: setup.id, plan }),
           (err: unknown) => mine === ask.current && setPreview({ kind: "error", message: message(err) }),
         );
     }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [client, setup, words]);
+  }, [client, setup, folder]);
 
-  const ready = words !== "" && !busy && preview.kind !== "error";
-  const create = async () => {
+  const ready = setup !== undefined && !busy && preview.kind !== "error";
+  const add = async () => {
     if (!ready) return;
     setBusy(true);
-    const made = await createProject(setup ?? "blank", words);
+    const made = await addSetup(project, setup);
     setBusy(false);
     if (made) onClose();
   };
 
-  const builtIn = setups.filter((s) => !s.saved);
-  const mine = setups.filter((s) => s.saved);
-  // The arrow keys go through all of them, the blank one first and "Your setups" last.
-  const choices: { id: string; icon: string; name: string; summary: string }[] = [BLANK, ...builtIn, ...mine];
+  const builtIn = setups?.filter((s) => !s.saved) ?? [];
+  const mine = setups?.filter((s) => s.saved) ?? [];
+  // The arrow keys go through all of them, "Your setups" last.
+  const choices = [...builtIn, ...mine];
+  // The keyboard starts on the chosen one, once there is one.
+  const radios = useRef<HTMLDivElement>(null);
+  const there = setups !== null;
+  useEffect(() => {
+    if (there) radios.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [there]);
   const onRadioKey = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (step === 0) return;
+    if (step === 0 || choices.length === 0) return;
     event.preventDefault();
     // The event is reused once it has been handled: keep the group itself.
     const group = event.currentTarget;
@@ -108,22 +112,16 @@ export function NewProject({ onClose }: { onClose: () => void }) {
         className="kasten-hub-new-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void create();
+          void add();
         }}
       >
         <h2 id={title} className="kasten-hub-new-title">
-          New project
+          Start “{project.title}” from a setup
         </h2>
-        <label className="kasten-hub-new-field">
-          <span>Name</span>
-          <input autoFocus className="ui-field" aria-label="Project name" placeholder="What is the project called?" value={name} onChange={(event) => setName(event.target.value)} spellCheck={false} autoComplete="off" />
-        </label>
-
         <div className="kasten-hub-new-field">
-          <span id={`${title}-start`}>Start from</span>
-          <div role="radiogroup" aria-labelledby={`${title}-start`} className="kasten-hub-choices" onKeyDown={onRadioKey}>
+          <div ref={radios} role="radiogroup" aria-label="Start from" className="kasten-hub-choices" onKeyDown={onRadioKey}>
             <div role="presentation" className="kasten-hub-setups">
-              {[BLANK, ...builtIn].map((choice) => (
+              {builtIn.map((choice) => (
                 <button key={choice.id} type="button" role="radio" aria-checked={choice.id === chosen} data-choice={choice.id} tabIndex={choice.id === chosen ? 0 : -1} className="kasten-hub-setup" onClick={() => setChosen(choice.id)}>
                   <span className="kasten-hub-setup-icon" aria-hidden="true">
                     {choice.icon}
@@ -149,13 +147,13 @@ export function NewProject({ onClose }: { onClose: () => void }) {
         </div>
 
         <section className="kasten-hub-plan" aria-label="What it makes" aria-live="polite">
-          <PlanView preview={preview} />
+          <PlanView preview={setup || preview.kind === "error" ? preview : { kind: there ? "none" : "working" }} />
         </section>
 
         <div className="ui-dialog-foot">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" tone="primary" disabled={!ready}>
-            Create project
+            Add to the project
           </Button>
         </div>
       </form>
@@ -164,7 +162,7 @@ export function NewProject({ onClose }: { onClose: () => void }) {
 }
 
 function PlanView({ preview }: { preview: Preview }) {
-  if (preview.kind === "blank") return <p>It makes the project page and nothing else.</p>;
+  if (preview.kind === "none") return <p className="is-quiet">No setup is chosen.</p>;
   if (preview.kind === "working") return <p className="is-quiet">Working out what it makes…</p>;
   if (preview.kind === "error") return <p className="is-error">{preview.message}</p>;
   const text = describePlan(preview.plan);
@@ -172,6 +170,7 @@ function PlanView({ preview }: { preview: Preview }) {
     ["Pages", text.pages],
     ["Whiteboards", text.boards],
     ["Decks", text.decks],
+    ["Diagrams", text.diagrams],
     ["Tag databases", text.databases],
   ];
   return (

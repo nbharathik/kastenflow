@@ -1,0 +1,73 @@
+/* The project's to-do lines at the foot of a board's column: a small card
+   each, with its box, its words, its day and the page it stands on. */
+
+.kasten-line-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kasten-line-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  font-size: var(--text-13);
+  line-height: 18px;
+
+  & input[type="checkbox"] {
+    flex-shrink: 0;
+    margin: 2px 0 0;
+    accent-color: var(--color-accent);
+  }
+
+  &.is-done .kasten-line-card-text {
+    color: var(--color-muted);
+  }
+}
+
+.kasten-line-card-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.kasten-line-card-text {
+  overflow-wrap: anywhere;
+}
+
+.kasten-line-card-facts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+.kasten-line-card-page {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
+  }
+}
+
+/* Without a day the calendar shows on the card in use. */
+.kasten-line-card:is(:hover, :focus-within) .kasten-task-day.is-none {
+  opacity: 1;
+}

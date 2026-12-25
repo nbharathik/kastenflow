@@ -1,6 +1,14 @@
 // What every view of a tag database gets from the database around it.
 
+import type { ReactNode } from "react";
+
 import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
+
+export interface ColumnFoot {
+  /** How many things it holds, added to the column's count. */
+  count: number;
+  node: ReactNode;
+}
 
 export interface ViewProps {
   /** The tag, as its schema or its notes write it. */
@@ -20,10 +28,12 @@ export interface ViewProps {
   project?: string | null;
   /** Leaves out the view's own bar, for a view inside a dashboard. */
   bare?: boolean;
-  /** Makes the note "+ New" adds, for a table that is not one tag's (a
-   * project's saved table); the table lists it once it exists. Without it,
+  /** Makes the note "+ New" adds, with these property values, for a view that is not one tag's (a
+   * project's); the view lists it once it exists. Without it,
    * New makes a note carrying the tag. */
-  add?(title: string): Promise<NoteMeta | null>;
+  add?(title: string, props?: Record<string, unknown>): Promise<NoteMeta | null>;
+  /** More at the foot of a board's columns that is not its notes (to-do lines), by the column's option. Keep it while nothing changed. */
+  foot?: ReadonlyMap<string, ColumnFoot>;
   /** What the table is called for screen readers, in place of "Notes tagged #tag". */
   label?: string;
 }

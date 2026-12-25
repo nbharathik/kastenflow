@@ -3,7 +3,7 @@
 
 import { startNewBoard } from "../../features/boards/store";
 import { askToExport } from "../../features/projects/export/request";
-import { homeItem, saveSetupItem } from "../../features/projects/home-menu";
+import { homeItem, overviewItems, saveSetupItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { startNewDeck } from "../../features/slides/store";
@@ -109,7 +109,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
       ? [
           { label: "New whiteboard here", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
           { label: "New deck here", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
-          { label: "Project overview", icon: icon("expand"), onSelect: () => openOverview(note) },
+          ...overviewItems(note),
         ]
       : []),
     ...(movable(note)

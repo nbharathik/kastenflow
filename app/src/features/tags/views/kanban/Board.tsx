@@ -48,7 +48,7 @@ function flash(card: HTMLElement): void {
 
 const open = (path: string, how: OpenEvent | OpenHow) => useWorkspace.getState().openPath(path, typeof how === "string" ? how : howFromView(how));
 
-export function Board({ tag, schema, view, notes, onChange, def, project = null, bare = false }: ViewProps & { def: PropDef }) {
+export function Board({ tag, schema, view, notes, onChange, def, project = null, bare = false, add: make, foot }: ViewProps & { def: PropDef }) {
   const { pending, move } = useMoves();
   const shown = useMemo(() => (pending.size ? applyView(withPending(notes, pending), view, schema) : notes), [notes, pending, view, schema]);
   const steady = useRef<Column[]>([]);
@@ -62,9 +62,9 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
   const root = useRef<HTMLDivElement>(null);
   const arriving = useRef<Arrival | null>(null);
   const home = useNoteHome();
-  const latest = useRef({ tag, def, columns, move, project, home });
+  const latest = useRef({ tag, def, columns, move, project, home, make });
   useLayoutEffect(() => {
-    latest.current = { tag, def, columns, move, project, home };
+    latest.current = { tag, def, columns, move, project, home, make };
   });
 
   /** Focuses or shows a card that just moved or was made, once it is in its column. */
@@ -119,10 +119,11 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
 
   const add = useCallback(
     async (value: string | null, title: string) => {
-      const { tag: name, def: group, project: folder, home } = latest.current;
-      const note = await addNote(name, title, value === null ? {} : { [group.key]: value }, { project: folder ?? home.project, parent: home.parent });
-      if (!note) return false;
-      arriving.current = { path: note.meta.path, column: columnKey(value), focus: false, at: Date.now() };
+      const { tag: name, def: group, project: folder, home, make: own } = latest.current;
+      const props = value === null ? {} : { [group.key]: value };
+      const made = own ? await own(title, props) : (await addNote(name, title, props, { project: folder ?? home.project, parent: home.parent }))?.meta;
+      if (!made) return false;
+      arriving.current = { path: made.path, column: columnKey(value), focus: false, at: Date.now() };
       land();
       return true;
     },
@@ -138,7 +139,7 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
         {columns.length > 0 ? (
           <div className="kasten-kanban-board" data-board data-keep-scroll={`board ${tag}`}>
             {columns.map((column) => (
-              <BoardColumn key={columnKey(column.value)} column={column} def={def} defs={defs} colorBy={colorBy} today={today} />
+              <BoardColumn key={columnKey(column.value)} column={column} def={def} defs={defs} colorBy={colorBy} today={today} foot={column.value === null ? undefined : foot?.get(column.value)} />
             ))}
           </div>
         ) : (

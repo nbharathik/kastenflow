@@ -51,6 +51,7 @@ const project = (): ProjectSummary => ({
   notes: 0,
   boards: 0,
   decks: 0,
+  diagrams: 0,
 });
 
 beforeEach(async () => {

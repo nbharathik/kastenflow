@@ -35,7 +35,7 @@ function Tile({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
   );
 }
 
-export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
+export function GalleryView({ tag, schema, notes, project = null, add }: ViewProps) {
   const home = useNoteHome();
   const defs = rowDefs(schema);
   const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
@@ -46,7 +46,7 @@ export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
         {notes.slice(0, limit).map((note) => (
           <Tile key={note.path} note={note} defs={defs} />
         ))}
-        <button type="button" className="kasten-tile is-new" onClick={() => void addNote(tag, "Untitled", {}, { project: project ?? home.project, parent: home.parent })}>
+        <button type="button" className="kasten-tile is-new" onClick={() => void (add ? add("Untitled") : addNote(tag, "Untitled", {}, { project: project ?? home.project, parent: home.parent }))}>
           <span className="kasten-tile-body">+ New</span>
         </button>
       </div>

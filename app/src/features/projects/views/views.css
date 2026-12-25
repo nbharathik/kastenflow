@@ -1,0 +1,111 @@
+/* A project's views: the row of tabs that every tab of a project has in the
+   same place, a view's own bar, and a view inside a page. */
+
+.kasten-project-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 40px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-canvas);
+
+  & > .kasten-project-tabs-scroll {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    align-items: flex-end;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  & .ui-tabs {
+    height: 100%;
+    border-bottom: 0;
+  }
+
+  & .ui-tab {
+    height: 100%;
+    white-space: nowrap;
+  }
+}
+
+/* On the project's own page the row stays in sight while the page scrolls. */
+.kasten-page-main > .kasten-project-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.kasten-project-tabs-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.kasten-project-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+
+  & > .kasten-tagdb-bar {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+.kasten-project-view-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 64px 16px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  text-align: center;
+}
+
+.kasten-project-view-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.kasten-kanban-foot {
+  list-style: none;
+}
+
+/* Inside a page a view is as tall as it needs to be, up to a screen's worth, and scrolls sideways on its own. */
+.kasten-project-view.is-in-page {
+  height: auto;
+  max-width: none;
+  padding: 0;
+  container-type: inline-size;
+
+  & .kasten-tagdb-body {
+    height: auto;
+    max-height: min(560px, 70vh);
+    overflow: auto;
+  }
+
+  & .kasten-kanban {
+    height: auto;
+    min-height: 0;
+  }
+
+  & .kasten-project-view-missing {
+    padding: 24px 16px;
+  }
+}
+
+@container (max-width: 480px) {
+  .kasten-project-view.is-in-page .kasten-kanban-col {
+    flex-basis: 220px;
+  }
+}

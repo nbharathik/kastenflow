@@ -1,0 +1,205 @@
+/* A project's overview in one column: the same sections as on the project's
+   page, without their cards, under the quiet headings of the panel's Details.
+   The rules name the panel as well, so they win over its own for buttons. */
+
+.kasten-projpanel {
+  font-family: var(--font-sans);
+  font-size: var(--text-13);
+}
+
+.kasten-projpanel-head {
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.kasten-projpanel-name {
+  display: flex;
+  min-width: 0;
+  height: 28px;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  font-weight: 600;
+  text-align: left;
+}
+.kasten-projpanel-name:hover {
+  background: var(--color-hover);
+}
+.kasten-projpanel-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The side peek: a readable column in its frame. */
+.kasten-projpanel-side {
+  outline: none;
+}
+.kasten-projpanel-side .kasten-projpanel-name {
+  margin-left: 0;
+}
+.kasten-projpanel-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 24px 32px;
+}
+
+/* One section under the other, a hairline between. */
+.kasten-projpanel-column > div:not(:empty) {
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--color-line);
+}
+.kasten-projpanel-column > div:first-child {
+  border-top: 0;
+}
+.kasten-projpanel-column .kasten-dash-card {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.kasten-projpanel-column .kasten-dash-head {
+  min-height: 24px;
+  margin-bottom: 2px;
+}
+.kasten-projpanel-column .kasten-dash-head > svg {
+  display: none;
+}
+.kasten-projpanel-column .kasten-dash-head h3 {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+.kasten-projpanel-column .kasten-dash-row {
+  height: 28px;
+}
+.kasten-projpanel-column .kasten-dash-row-icon {
+  width: 16px;
+  font-size: var(--text-14);
+}
+.kasten-projpanel-column .kasten-dash-progress {
+  margin-top: 4px;
+}
+
+/* Rows reach a little past the words over them, so that their text lines up. */
+.kasten-dash-card .ui-list.is-nav {
+  margin-inline: -8px;
+}
+
+/* Status: a name and what it is, a line each. */
+.kasten-projpanel-facts {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+}
+.kasten-projpanel-facts dt {
+  color: var(--color-muted);
+}
+.kasten-projpanel-facts dd {
+  display: flex;
+  min-width: 0;
+  height: 28px;
+  align-items: center;
+  gap: 2px;
+}
+.kasten-projpanel-next {
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-projpanel-next:hover {
+  background: var(--color-hover);
+}
+.kasten-projpanel-next.is-empty {
+  color: var(--color-muted);
+}
+
+/* Progress: four numbers in two columns. */
+.kasten-projpanel-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+  margin-top: 8px;
+  color: var(--color-muted);
+}
+.kasten-projpanel-counts b {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.kasten-projpanel-counts [data-late],
+.kasten-projpanel-counts [data-late] b {
+  color: var(--color-danger);
+}
+
+/* Quick add. */
+.kasten-projpanel-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 -6px;
+}
+.kasten-projpanel-task {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.kasten-projpanel-since {
+  margin-bottom: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+
+/* The page tree. */
+.ui-list.is-nav .kasten-projpanel-page {
+  gap: 4px;
+  padding-left: calc(4px + var(--indent, 0px));
+}
+.kasten-projpanel-page[aria-current="page"] .ui-row-title {
+  font-weight: 600;
+}
+.kasten-projpanel-fold {
+  display: grid;
+  width: 18px;
+  height: 100%;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+}
+button.kasten-projpanel-fold:hover {
+  color: var(--color-ink);
+}
+.kasten-projpanel-fold > svg {
+  transition: rotate var(--motion-base) var(--ease-standard);
+}
+.kasten-projpanel-page[aria-expanded="true"] > .kasten-projpanel-fold > svg {
+  rotate: 90deg;
+}
+/* Where a dragged page would go: inside this one, or before or after it. */
+.kasten-projpanel-page[data-drop="into"] {
+  background: var(--color-soft);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.kasten-projpanel-page[data-drop="before"] {
+  box-shadow: 0 -2px 0 -0.5px var(--color-accent);
+}
+.kasten-projpanel-page[data-drop="after"] {
+  box-shadow: 0 2px 0 -0.5px var(--color-accent);
+}
