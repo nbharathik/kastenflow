@@ -11,7 +11,7 @@ use super::{Fake, Seen, Step, Vault, block_on, vault};
 use crate::chat::compact::{self, ELIDED, SUMMARY_HEAD, SUMMARY_SYSTEM};
 use crate::chat::event::EventKind;
 use crate::chat::model::{Message, Stop};
-use crate::chat::plan;
+use crate::chat::offer;
 use crate::chat::prompt;
 use crate::chat::threads::{self, Chats, Profile};
 use crate::chat::{ChatRequest, Events, WriteMode};
@@ -55,9 +55,12 @@ fn reading(from: usize, to: usize) -> Vec<Step> {
 
 /// What the system prompt and the tools weigh before anyone says a word, in tokens.
 fn fixed() -> usize {
-    let mut tools = kasten_mcp::tools::specs();
-    tools.push(plan::spec());
-    compact::State::new(&tools).tools + compact::estimate(&prompt::system("2026-09-24"), &[])
+    let tools = offer::tools(&[]);
+    compact::State::new(&tools).tools
+        + compact::estimate(
+            &prompt::words(None, "2026-09-24", prompt::Blocks::default()),
+            &[],
+        )
 }
 
 fn user_texts(thread: &[Message]) -> Vec<String> {

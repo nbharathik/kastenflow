@@ -80,7 +80,7 @@ export function pageLinks(path: () => string): Pick<LinkProvider, "pages" | "fin
 export function clicksOpen(links: LinkProvider, here: LinkHow): LinkProvider {
   if (here === "here") return links;
   const to = (how?: LinkHow): LinkHow => (!how || how === "here" ? here : how);
-  const { openFile, openBoard, openDeck, openDiagram, openDatabase } = links;
+  const { openFile, openBoard, openDeck, openDiagram, openDatabase, openProjectView } = links;
   return {
     ...links,
     open: (target, how, heading) => links.open(target, to(how), heading),
@@ -89,5 +89,6 @@ export function clicksOpen(links: LinkProvider, here: LinkHow): LinkProvider {
     ...(openDeck && { openDeck: (path: string, how?: LinkHow) => openDeck(path, to(how)) }),
     ...(openDiagram && { openDiagram: (path: string, how?: LinkHow) => openDiagram(path, to(how)) }),
     ...(openDatabase && { openDatabase: (tag: string, how?: LinkHow) => openDatabase(tag, to(how)) }),
+    ...(openProjectView && { openProjectView: (project: string, name: string, how?: LinkHow) => openProjectView(project, name, to(how)) }),
   };
 }

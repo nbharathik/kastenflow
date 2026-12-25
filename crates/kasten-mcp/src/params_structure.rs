@@ -48,10 +48,11 @@ pub struct SaveProjectSetupArgs {
     /// The setup's name, short, on one line.
     pub name: String,
     /// Its file name (letters, digits, dashes); made from the name if left
-    /// out; a taken one gets a number.
+    /// out.
     pub slug: Option<String>,
     /// The starting pages, each by title or vault path; left out: the pages
-    /// directly under the project's pages folder.
+    /// directly under the project's pages folder. A whiteboard, deck or
+    /// diagram is kept only when its vault path is here too.
     pub pages: Option<Vec<String>>,
 }
 
@@ -75,7 +76,7 @@ pub struct SetProjectStateArgs {
 pub struct SetViewOrderArgs {
     /// The tag, with or without the #. It must have a schema with that view.
     pub tag: String,
-    /// The view's name as `query_tag` lists it (`Table`, say).
+    /// The view's name as `query_tag` lists it.
     pub view: String,
     /// The rows first to last, each by id, title or vault path. Rows left out
     /// follow at the end; an empty list takes the order away. Used only while
@@ -102,7 +103,6 @@ pub struct SetTagViewsArgs {
     pub tag: String,
     /// The views, in order, each `{"name": "Pipeline", "type": "kanban", …}`
     /// with its type's settings (group_by, date, sort, …). They replace the
-    /// views it showed; one left out is taken off, which waits for review. An
-    /// unknown type is refused, naming the types there are.
+    /// views it showed; one left out is taken off, which waits for review.
     pub views: Vec<Value>,
 }

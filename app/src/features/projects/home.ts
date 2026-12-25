@@ -5,16 +5,26 @@
 
 import { chosen, sameList, type SectionDef } from "../dashboard/sections";
 
-export type ProjectSection = "summary" | "capture" | "todo" | "kanban" | "recent" | "pages" | "cards" | "boards" | "decks";
+export type ProjectSection = "summary" | "status" | "progress" | "capture" | "add" | "find" | "pinned" | "tree" | "pages" | "boards" | "decks" | "diagrams" | "todo" | "upcoming" | "recent" | "activity" | "kanban" | "cards";
 
+/** Every section a project can show: at the top of its page, and in its overview beside a page (panel/). */
 export const PROJECT_SECTIONS: readonly SectionDef<ProjectSection>[] = [
   { id: "summary", label: "Summary", icon: "gauge", hint: "What the project is, and how far along", wide: true },
-  { id: "capture", label: "Quick note", icon: "zap", hint: "Catch a thought as a card in this project", wide: true },
+  { id: "status", label: "Status", icon: "circle-dot", hint: "How it stands, what is next, and its last review" },
+  { id: "progress", label: "Progress", icon: "circle-check", hint: "Tasks done and left, overdue and due this week" },
+  { id: "capture", label: "Quick note", icon: "zap", hint: "Write a short note in this project", wide: true },
+  { id: "add", label: "Quick add", icon: "plus", hint: "A new page, task, whiteboard, deck, diagram or note" },
+  { id: "find", label: "Find in this project", icon: "search", hint: "One search over its pages, cards and files" },
+  { id: "pinned", label: "Pinned pages", icon: "pin", hint: "The few pages you pick" },
+  { id: "tree", label: "Page tree", icon: "layers", hint: "Pages with their sub-pages, the open one marked" },
   { id: "pages", label: "Pages", icon: "page", hint: "Every page in the project" },
   { id: "boards", label: "Whiteboards", icon: "board", hint: "The project's whiteboards" },
   { id: "decks", label: "Decks", icon: "present", hint: "The project's slide decks, with their first slide" },
+  { id: "diagrams", label: "Diagrams", icon: "diagram", hint: "The project's diagrams" },
   { id: "todo", label: "To-dos", icon: "tasks", hint: "Open to-dos in the project's pages" },
+  { id: "upcoming", label: "Upcoming dates", icon: "calendar", hint: "The next days on its pages and to-dos" },
   { id: "recent", label: "Recently edited", icon: "clock", hint: "The project's latest pages and cards" },
+  { id: "activity", label: "Activity", icon: "history", hint: "What changed since your last review, and by whom" },
   { id: "kanban", label: "Task board", icon: "kanban", hint: "The project's #task notes by status", wide: true },
   { id: "cards", label: "Cards", icon: "cards", hint: "The project's short notes" },
 ];

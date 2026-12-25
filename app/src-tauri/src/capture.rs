@@ -41,7 +41,7 @@ fn window(app: &AppHandle) -> Option<WebviewWindow> {
         return Some(found);
     }
     let built = WebviewWindowBuilder::new(app, CAPTURE, WebviewUrl::App("capture.html".into()))
-        .title("Quick capture")
+        .title("Quick note")
         .inner_size(WIDTH, HEIGHT)
         .resizable(false)
         .decorations(false)
@@ -149,6 +149,9 @@ pub struct Captured {
     pub title: String,
     /// Where it went, in words: "Inbox", "Today's journal", a project.
     pub place: String,
+    /// It is to be opened in the main window, to go on writing.
+    #[serde(default)]
+    pub open: bool,
 }
 
 /// The capture window saved something: it hides, and the main window
@@ -156,6 +159,9 @@ pub struct Captured {
 #[tauri::command]
 pub fn capture_done(app: AppHandle, captured: Captured) {
     hide(&app);
+    if captured.open {
+        crate::main_window::show_main(&app);
+    }
     let _ = app.emit_to(MAIN, "kasten://captured", captured);
 }
 

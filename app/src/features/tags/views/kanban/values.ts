@@ -1,107 +1,39 @@
-// What a kanban card says about a note's properties: a small chip per value,
-// in the schema's order. Dates read as words near today ("Tomorrow") and
-// briefly otherwise, selects carry their option's colour, ticked boxes a ✓,
-// and a deadline gone by on an unfinished card shows as late. Pure, tested.
+// What a card says beside its values: a deadline gone by on a card not yet
+// done, the colour of the option it is coloured by, and its cover. Pure.
 
-import { longDay, nearDay } from "../../../../lib/dates";
 import { isDoneIn } from "../../../../lib/done";
+import { resolveLink } from "../../../../lib/vault/assets";
+import { fileUrl } from "../../../../lib/vault/file-url";
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
 import { asDay } from "../../../calendar/dates";
-import { formulaText } from "../../formula/rows";
-import { optionSwatch, type Swatch } from "../../../panel/properties/schemas";
+import { coverBackground } from "../../../pages/page/covers";
+import { optionSwatch } from "../../../panel/properties/schemas";
 import { propOf } from "../../../panel/properties/values";
+import type { ShownDef } from "../shown";
 
-export type ChipKind = "select" | "date" | "check" | "number" | "formula" | "text" | "url" | "relation" | "more";
-
-export interface CardChip {
-  /** Unique on the card: the property's key, with the item's place for lists. */
-  id: string;
-  kind: ChipKind;
-  text: string;
-  /** The property and its whole value, for the tooltip. */
-  title: string;
-  /** An option's colour. */
-  tone: Swatch | null;
-  /** A deadline gone by on a card not yet done. */
-  late?: boolean;
-}
-
-/** Chips a card shows before the rest fold into "+N". */
-export const MAX_CHIPS = 6;
-const TEXT_MAX = 32;
 /** Date properties that say when something is due. */
 const DEADLINE = /^(due|deadline|due[_ ]?date)$/i;
 
-// One formatter each: making them per call is slow across a thousand cards.
-const NUMBER = new Intl.NumberFormat();
-
-/** Whether a note's status says it is finished (as the calendar reads it). */
-const finished = (note: NoteMeta) => isDoneIn(note.props);
-
-const blank = (value: unknown) => value === null || value === undefined || (typeof value === "string" && !value.trim());
-const short = (text: string) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX).trimEnd()}…` : text);
-const spelled = (value: string, def: PropDef) => def.options.find((o) => o.toLowerCase() === value.trim().toLowerCase()) ?? value.trim();
-
-function host(value: string): string {
-  try {
-    return new URL(value).host.replace(/^www\./, "") || short(value);
-  } catch {
-    return short(value);
-  }
-}
-
-/** The chips one property's value makes (several for a multi-select). */
-function chipsOf(note: NoteMeta, def: PropDef, today: string): CardChip[] {
-  const value = propOf(note.props, def.key);
-  if (blank(value) || (Array.isArray(value) && value.every(blank))) return [];
-  const one = (kind: ChipKind, text: string, whole = text, tone: Swatch | null = null): CardChip[] => [{ id: def.key, kind, text, title: `${def.key}: ${whole}`, tone }];
-  switch (def.type) {
-    case "select":
-    case "multi_select": {
-      const items = (Array.isArray(value) ? value : [value]).filter((v) => !blank(v)).map((v) => spelled(String(v), def));
-      return items.map((text, i) => ({ id: `${def.key}#${i}`, kind: "select", text, title: `${def.key}: ${items.join(", ")}`, tone: optionSwatch(text, def.options) }));
-    }
-    case "date": {
-      const day = asDay(value);
-      if (!day) return [];
-      const [chip] = one("date", nearDay(day, today), longDay(day));
-      return [{ ...chip!, late: DEADLINE.test(def.key) && day < today && !finished(note) }];
-    }
-    case "checkbox":
-      return value === true || value === "true" ? one("check", `✓ ${def.key}`, "yes") : [];
-    case "number":
-      return one("number", `${def.key} ${typeof value === "number" ? NUMBER.format(value) : String(value)}`, String(value));
-    case "formula": {
-      const text = formulaText(value);
-      return text ? one("formula", `${def.key} ${short(text)}`, `${text} (calculated)`) : [];
-    }
-    case "url":
-      return one("url", host(String(value)), String(value));
-    case "relation": {
-      const count = Array.isArray(value) ? value.filter((v) => !blank(v)).length : 1;
-      return one("relation", `↔ ${count}`, `${count} ${count === 1 ? "note" : "notes"}`);
-    }
-    default: {
-      const text = Array.isArray(value) ? value.join(", ") : String(value);
-      return one("text", short(text.trim()), text.trim());
-    }
-  }
-}
-
-/** A card's chips for `defs`: empty values skipped, the ones past
- * MAX_CHIPS folded into a "+N" whose tooltip lists them. */
-export function cardChips(note: NoteMeta, defs: readonly PropDef[], today: string): CardChip[] {
-  const all = defs.flatMap((def) => chipsOf(note, def, today));
-  if (all.length <= MAX_CHIPS + 1) return all;
-  const rest = all.slice(MAX_CHIPS);
-  const titles = [...new Set(rest.map((chip) => chip.title))];
-  return [...all.slice(0, MAX_CHIPS), { id: "more", kind: "more", text: `+${rest.length}`, title: titles.join("\n"), tone: null }];
+/** Whether this is a deadline gone by on a card not yet done. */
+export function isLate(note: NoteMeta, { key, def }: ShownDef, today: string): boolean {
+  if (def?.type !== "date" || !DEADLINE.test(key)) return false;
+  const day = asDay(propOf(note.props, key));
+  return day !== null && day < today && !isDoneIn(note.props);
 }
 
 /** A card's colour by the select `def` (the view's `color_by`), or null. */
-export function tintOf(note: NoteMeta, def: PropDef | null): Swatch | null {
+export function toneOf(note: NoteMeta, def: PropDef | null): string | null {
   if (!def) return null;
   const raw = propOf(note.props, def.key);
   const value = Array.isArray(raw) ? raw[0] : raw;
-  return typeof value === "string" && value.trim() ? optionSwatch(value.trim(), def.options) : null;
+  return typeof value === "string" && value.trim() ? optionSwatch(value.trim(), def.options).fg : null;
 }
+
+/** A cover as a background: a colour, or a picture kept in the vault. */
+export const coverOf = (note: NoteMeta): string | null =>
+  note.cover
+    ? coverBackground(note.cover, (src) => {
+        const path = resolveLink(note.path, src);
+        return (path && fileUrl(path)) || src;
+      })
+    : null;

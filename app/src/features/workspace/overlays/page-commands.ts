@@ -14,10 +14,12 @@ import { currentProject } from "../../projects/overview/open";
 import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
 import { askToPublish } from "../../publish/request";
 import { movePageToTrash } from "../../projects/trash/request";
+import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
-import { highlightSelection } from "../../annotations/highlight-registry";
+import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
+import { linkHere } from "../../pages/editor/blocks/link-here";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
@@ -83,6 +85,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
+    },
+  },
+  {
+    id: "page-skill",
+    label: "Use this page as an AI skill, or stop",
+    words: "skill style memory assistant agent instructions follow",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note && movable(note)) toggleSkill(note);
     },
   },
   {
@@ -224,6 +236,7 @@ export const PAGE_COMMANDS: Command[] = [
       if (note) workspace().openPath(note.path, "peek-side");
     },
   },
+  { id: "open-link", label: "Open the link here", words: "follow go to page web address cursor", when: () => linkHere() !== null, run: () => void linkHere()?.open() },
   {
     id: "save-template",
     label: "Save this page as a template",
@@ -374,6 +387,15 @@ export const PAGE_COMMANDS: Command[] = [
     needs: "page",
     run: () => {
       if (openNote()) void highlightSelection();
+    },
+  },
+  {
+    id: "open-highlight",
+    label: "Open the highlight at the caret",
+    words: "mark web clip comment colour color card link remove",
+    needs: "page",
+    run: () => {
+      if (openNote()) openHighlightHere();
     },
   },
 ];

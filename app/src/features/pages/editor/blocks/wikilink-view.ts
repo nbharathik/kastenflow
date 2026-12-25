@@ -25,6 +25,10 @@ import { DiagramEmbed } from "./diagram-embed";
 import { EmbedCard } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
+import { OPEN_LINK, type ClickKeys } from "./link-here";
+import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
+import { viewInHeading } from "../project-view";
+import { isTickable } from "../pick-links/tickable";
 import { wikiLinkSchema } from "../wikilink";
 
 /** Live mentions, so they can show pages created after they were drawn. */
@@ -52,6 +56,7 @@ class WikiLinkView implements NodeView {
   private database: DatabaseEmbed | null = null;
   private deck: DeckEmbed | null = null;
   private diagram: DiagramEmbed | null = null;
+  private projectView: ProjectViewEmbed | null = null;
   private chooser: Popover | null = null;
 
   constructor(
@@ -60,15 +65,18 @@ class WikiLinkView implements NodeView {
     private aloneOnLine: boolean,
     private readonly view?: EditorView,
     private readonly getPos?: () => number | undefined,
+    /** It is a checkbox now, while links are picked. */
+    private tickable = false,
   ) {
     this.dom = el("span", "kasten-mention", { contentEditable: "false" });
     this.dom.addEventListener("mousedown", (event) => {
       // An embedded whiteboard, database, deck or diagram takes its own clicks.
-      if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.card?.owns(event.target)) return;
+      if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return;
       // The middle button opens a new tab, as in a browser.
       if (event.button !== 0 && event.button !== 1) return;
       // A page, deck or diagram shown in place acts on a click (below): pressing it to
       // select its text or to drag its block opens nothing.
+      if (this.projectView) return;
       if (this.card || this.deck || this.diagram) {
         if (inHead(event.target)) event.preventDefault();
         return;
@@ -86,6 +94,8 @@ class WikiLinkView implements NodeView {
     };
     this.dom.addEventListener("click", clicked);
     this.dom.addEventListener("auxclick", clicked);
+    // Alt+Enter with the cursor at the link, or the palette (open-link.ts).
+    this.dom.addEventListener(OPEN_LINK, (event) => this.follow((event as CustomEvent<ClickKeys>).detail));
     // A right-click shows the Open menu for the file the link names; on a page
     // or deck shown in place, from its header only.
     this.dom.addEventListener("contextmenu", (event) => {
@@ -118,6 +128,7 @@ class WikiLinkView implements NodeView {
     this.database?.destroy();
     this.deck?.destroy();
     this.diagram?.destroy();
+    this.projectView?.destroy();
     // A smart page shown in place stops with its page.
     this.card?.reset();
   }
@@ -126,12 +137,13 @@ class WikiLinkView implements NodeView {
     if (node.type !== this.node.type) return false;
     this.node = node;
     this.aloneOnLine = isAlone(decorations);
+    this.tickable = isTickable(decorations);
     this.render();
     return true;
   }
 
   stopEvent(event: Event): boolean {
-    if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.card?.owns(event.target)) return true;
+    if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return true;
     // A head's icon tool is a button the keyboard presses: the editor leaves its keys alone.
     if (event.type === "keydown" && event.target instanceof Element && event.target.closest(".kasten-embed-tool")) return true;
     return event.type === "mousedown" || event.type === "click";
@@ -143,10 +155,13 @@ class WikiLinkView implements NodeView {
 
   /** Opens the linked page: Ctrl or Cmd for a new tab, Shift for the side
    * stack, Alt for a split. */
-  private follow(event: MouseEvent): void {
+  private follow(event: ClickKeys): void {
     const links = linksOf(this.ctx);
     const { title, heading } = parseWikiTarget(String(this.node.attrs.value));
     const how = linkHowOf(event);
+    // A project's view opens in its project.
+    const view = viewInHeading(heading);
+    if (view && links.openProjectView) return links.openProjectView(title, view, how);
     // `[[#Heading]]` goes to a heading on this page.
     if (!title && heading) return links.open("", how, heading);
     // A file opens, or does nothing when it is not there; it never makes a page.
@@ -196,8 +211,9 @@ class WikiLinkView implements NodeView {
 
   /** What the link shows: a whiteboard, a database, a deck or a page in
    * place, or a mention (a file that has no view of its own is one too). */
-  private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "page" | "mention" {
+  private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "project" | "page" | "mention" {
     if (!embed || !this.alone()) return "mention";
+    if (isProjectViewTarget(value)) return "project";
     const target = parseWikiTarget(value).title;
     if (isBoardTarget(target)) return "board";
     if (isDatabaseTarget(target)) return "database";
@@ -228,13 +244,20 @@ class WikiLinkView implements NodeView {
       this.diagram.destroy();
       this.diagram = null;
     }
+    if (kind !== "project" && this.projectView) {
+      this.projectView.destroy();
+      this.projectView = null;
+    }
     if (kind !== "page" && this.card) {
       this.card.reset();
       this.card = null;
     }
     if (kind !== "mention") {
-      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : ""}`;
+      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
       this.dom.title = "";
+      // What is shown in place has buttons and a name of its own.
+      this.dom.removeAttribute("role");
+      this.dom.removeAttribute("aria-label");
       this.dom.dataset.wikiLink = value;
     }
     if (kind === "board") {
@@ -253,6 +276,10 @@ class WikiLinkView implements NodeView {
       this.diagram ??= new DiagramEmbed(this.dom, this.ctx);
       return this.diagram.render(value);
     }
+    if (kind === "project") {
+      this.projectView ??= new ProjectViewEmbed(this.dom, this.ctx);
+      return this.projectView.render(value);
+    }
     if (kind === "page") {
       this.card ??= new EmbedCard(this.dom, this.ctx);
       return this.card.render(value);
@@ -268,15 +295,17 @@ class WikiLinkView implements NodeView {
     this.dom.className = `kasten-mention${block ? " is-block" : ""}${found ? "" : " is-missing"}${choices ? " is-ambiguous" : ""}${embed ? " is-embed" : ""}`;
     this.dom.title = page ? `Open ${shown}` : choices ? `${choices.length} pages are called ${shown}: click to choose one` : file ? `No file called ${target.title}` : `Create ${target.title}`;
     this.dom.dataset.wikiLink = value;
+    this.dom.setAttribute("role", this.tickable ? "checkbox" : "link");
+    this.dom.setAttribute("aria-label", label);
     const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
     if (!block) return void this.dom.replaceChildren(icon, title);
-    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "A new page. Click to start it" })];
-    this.dom.replaceChildren(icon, title, ...hint, withGlyph(el("span", "kasten-page-block-open"), "icon:arrow-up-right", 15));
+    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "New page" })];
+    this.dom.replaceChildren(icon, title, ...hint);
   }
 }
 
 export const wikiLinkView = $view(
   wikiLinkSchema.node,
-  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos),
+  (ctx) => (node, view, getPos, decorations) => new WikiLinkView(node, ctx, isAlone(decorations), view, getPos, isTickable(decorations)),
 );

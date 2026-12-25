@@ -2,18 +2,20 @@
 // note; a page open on it has its typing saved first and takes the change in
 // after, so the editor never saves over it (as the right panel does).
 
+import { loadReader } from "../../capture/reader";
 import { dayFrom, shortDay } from "../../lib/dates";
 import { withDay, withoutDay } from "../../lib/repeat";
+import { appendTodos } from "../../lib/todo-section";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn, track } from "../workspace/page/open-page";
+import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { setTaskText, tasksIn, type Task } from "../workspace/tasks";
 import { remember, type Say } from "../workspace/undo";
 import { placeOf, useTaskRows } from "./task-rows";
 
-/** The heading a project page keeps its own to-dos under. */
-export const TODO_HEADING = "To-dos";
+export { hasHeading, TODO_HEADING } from "../../lib/todo-section";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -44,6 +46,7 @@ function inTurn<T>(path: string, change: () => Promise<T>): Promise<T> {
 
 const CHANGED = "That to-do changed meanwhile; open the page to tick it";
 const MOVED = "That to-do changed meanwhile; open the page to change its day";
+const CHANGED_SINCE = "That to-do changed meanwhile; open the page to take it away";
 
 /** Ticks a to-do, or unticks it. No notice says so, as the box does; Ctrl+Z takes it back all the same. */
 export async function tickTask(row: TaskRow): Promise<void> {
@@ -57,7 +60,7 @@ export async function tickTask(row: TaskRow): Promise<void> {
 
 /** Writes the other state of the to-do `row`, wherever it stands by now, and gives it back as it is then, with the day of
  * the next one when ticking wrote it; null when it changed meanwhile. `still` keeps the lists as they are for a moment. */
-function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = false): Promise<{ now: TaskRow; next: string | null } | null> {
+export function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = false): Promise<{ now: TaskRow; next: string | null } | null> {
   const { client } = useWorkspace.getState();
   if (!client) return Promise.resolve(null);
   const written = useTaskRows.getState().expect(row, still);
@@ -84,13 +87,19 @@ function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, still = fa
 
 /** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
 export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
+  const put = await writeDay(row, day);
+  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put.back, again: put.again });
+}
+
+/** Writes the day, and gives the ways back and forth; null when nothing was changed. */
+export async function writeDay(row: TaskRow, day: string | null) {
   const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : withDay(text, day)));
-  if (changed === null) return;
+  if (changed === null) return null;
   const { line, before, after } = changed;
-  if (before === after) return;
+  if (before === after) return null;
   // Its words as they are in the text now, whether it was ticked since or not.
   const put = (was: string, is: string) => (say: Say) => rewrite(row.path, (_, texts) => (placeOf(texts, { line, done: row.done, text: was }) ?? placeOf(texts, { line, done: !row.done, text: was }))?.line ?? null, () => is, say);
-  remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, { run: put(after, before), again: put(before, after) });
+  return { back: put(after, before), again: put(before, after) };
 }
 
 /** Changes the text of the to-do that `find` picks, from the page's to-dos as the lists show them and as the text has
@@ -126,35 +135,74 @@ function rewrite(path: string, find: (tasks: readonly TaskRow[], texts: readonly
   });
 }
 
-/** Whether the body has a heading called `heading`, at any level. */
-export function hasHeading(body: string, heading: string): boolean {
-  const wanted = heading.trim().toLowerCase();
-  let fence = false;
-  for (const line of body.split(/\r?\n/)) {
-    if (/^\s{0,3}(```|~~~)/.test(line)) fence = !fence;
-    const m = !fence && /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (m && m[1]!.trim().toLowerCase() === wanted) return true;
-  }
-  return false;
+/** Puts to-dos, as Markdown, under the page's "To-dos", which is made at the end of the page the first time. Gives back
+ * the page as it is then; null when it was refused, with a notice saying why. Ctrl+Z takes them away again. */
+export async function putTodos(path: string, markdown: string, said: string): Promise<NoteFile | null> {
+  const { client, toast } = useWorkspace.getState();
+  if (!client) return null;
+  const put = (say: Say) =>
+    inTurn(path, async () => {
+      try {
+        await flushPath(path);
+        const added = await appendTodos(client, path, markdown);
+        landed(added.note);
+        return added;
+      } catch (err) {
+        say(message(err), "failed");
+        return null;
+      }
+    });
+  const added = await put(toast);
+  if (!added) return null;
+  let last = added;
+  remember(said, {
+    run: (say) => takeAway(path, last, markdown, say),
+    again: async (say) => {
+      const again = await put(say);
+      if (again) last = again;
+      return again !== null;
+    },
+  });
+  return added.note;
 }
 
-/** Adds an open to-do at the end of the page's "To-dos" section, which is
- * made at the end of the page the first time. False when it was refused. */
-export async function addTodo(path: string, text: string): Promise<boolean> {
-  const { client, toast } = useWorkspace.getState();
-  const words = text.replace(/\s+/g, " ").trim();
-  if (!client || !words) return false;
-  const line = `- [ ] ${words}`;
+/** Takes to-dos that were just added off the page: the page as it was, or, when more was written since, only their own lines. */
+function takeAway(path: string, { note, before }: { note: NoteFile; before: NoteFile }, markdown: string, say: Say): Promise<boolean> {
+  const { client } = useWorkspace.getState();
+  if (!client) return Promise.resolve(false);
   return inTurn(path, async () => {
     try {
       await flushPath(path);
-      const { body } = splitFrontmatter((await client.read(path)).text);
-      const saved = hasHeading(body, TODO_HEADING) ? await client.append(path, line, TODO_HEADING) : await client.append(path, `## ${TODO_HEADING}\n\n${line}`, null);
-      landed(saved);
+      const now = await client.read(note.meta.path);
+      const { body } = splitFrontmatter(now.text);
+      const without = now.hash === note.hash ? splitFrontmatter(before.text).body : withoutLines(body, markdown);
+      const saved = without === null ? null : await client.saveBody(now.meta.path, without, now.hash);
+      if (!saved || saved.status === "conflict") {
+        say(CHANGED_SINCE, "failed");
+        return false;
+      }
+      landed(saved.note);
       return true;
     } catch (err) {
-      toast(message(err), "failed");
+      say(message(err), "failed");
       return false;
     }
   });
+}
+
+/** `body` without the lines of `markdown`, where they stand together only once; null otherwise. */
+export function withoutLines(body: string, markdown: string): string | null {
+  const [lines, gone] = [body.split(/(?<=\n)/), markdown.split("\n")];
+  const bare = lines.map((line) => line.replace(/\r?\n$/, ""));
+  const at = bare.flatMap((_, i) => (gone.every((line, k) => bare[i + k] === line) ? [i] : []));
+  return at.length === 1 ? [...lines.slice(0, at[0]), ...lines.slice(at[0]! + gone.length)].join("") : null;
+}
+
+/** Adds what was typed as an open to-do under the page's "To-dos", its day and tags read as everywhere. False when it was refused. */
+export async function addTodo(path: string, text: string): Promise<boolean> {
+  const words = text.replace(/\s+/g, " ").trim();
+  if (!words) return false;
+  const { readThought } = await loadReader();
+  const { markdown, line } = readThought(words, { weekStart: usePrefs.getState().weekStart, todo: true });
+  return (await putTodos(path, markdown, `Added “${withoutDay(line)}”`)) !== null;
 }

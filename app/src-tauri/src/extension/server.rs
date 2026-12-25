@@ -29,9 +29,12 @@ use tokio::task::JoinHandle;
 use super::api::{self, Reply};
 use super::repeats::Repeats;
 use super::shared::{Shared, held};
+use super::{pdfs, picture};
 
 /// The biggest request body: a page's text is cut to this on the way.
 pub(super) const MAX_BODY: usize = 2 << 20;
+/// The biggest body of the one route that takes a picture.
+pub(super) const MAX_PICTURE: usize = 12 << 20;
 /// What is read of a refused body before replying, so the connection closes
 /// cleanly (closed with its body unread, Windows resets it and drops the reply).
 const DRAIN: usize = 4 << 20;
@@ -150,6 +153,18 @@ enum Route {
     Pair,
     Targets,
     Capture,
+    Picture,
+    Pdf,
+}
+
+impl Route {
+    /// The biggest body the route takes, and what is said of a bigger one.
+    fn most(self) -> (usize, &'static str) {
+        match self {
+            Route::Picture => (MAX_PICTURE, "That is over the 12 MB a picture may be"),
+            _ => (MAX_BODY, "That is over the 2 MB a capture may be"),
+        }
+    }
 }
 
 /// A request turned away at the door, and why.
@@ -210,7 +225,9 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         ("POST", "/v1/pair") => Route::Pair,
         ("GET", "/v1/targets") => Route::Targets,
         ("POST", "/v1/capture") => Route::Capture,
-        (_, "/v1/pair" | "/v1/targets" | "/v1/capture") => {
+        ("POST", "/v1/picture") => Route::Picture,
+        ("POST", "/v1/pdf") => Route::Pdf,
+        (_, "/v1/pair" | "/v1/targets" | "/v1/capture" | "/v1/picture" | "/v1/pdf") => {
             return Err(refuse(
                 S::METHOD_NOT_ALLOWED,
                 "That route does not take this method",
@@ -219,7 +236,7 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         _ => {
             return Err(refuse(
                 S::NOT_FOUND,
-                "KastenFlow's extension routes are /v1/pair, /v1/targets and /v1/capture",
+                "KastenFlow's extension routes are /v1/pair, /v1/targets, /v1/capture, /v1/picture and /v1/pdf",
             ));
         }
     };
@@ -233,11 +250,9 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         }
         let declared =
             single(headers, header::CONTENT_LENGTH).and_then(|n| n.parse::<usize>().ok());
-        if declared.is_some_and(|n| n > MAX_BODY) {
-            return Err(refuse(
-                S::PAYLOAD_TOO_LARGE,
-                "That is over the 2 MB a capture may be",
-            ));
+        let (most, why) = route.most();
+        if declared.is_some_and(|n| n > most) {
+            return Err(refuse(S::PAYLOAD_TOO_LARGE, why));
         }
     }
     if route != Route::Pair {
@@ -277,7 +292,7 @@ async fn read_capped(mut body: Incoming, cap: usize, time: Duration) -> Result<V
             };
             if let Some(data) = frame.data_ref() {
                 seen += data.remaining();
-                if seen > DRAIN {
+                if seen > cap.max(DRAIN) {
                     return Err(Unread::Big);
                 }
                 if seen <= cap {
@@ -334,16 +349,13 @@ async fn handle(
             let shared = Arc::clone(&shared);
             blocking(move || api::targets(&shared)).await
         }
-        Route::Pair | Route::Capture => match read_capped(body, MAX_BODY, BODY_TIME).await {
-            Err(Unread::Big) => Reply::no(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "That is over the 2 MB a capture may be",
-            ),
+        route => match read_capped(body, route.most().0, BODY_TIME).await {
+            Err(Unread::Big) => Reply::no(StatusCode::PAYLOAD_TOO_LARGE, route.most().1),
             Err(Unread::Slow) => {
                 Reply::no(StatusCode::REQUEST_TIMEOUT, "That request was too slow")
             }
             Err(Unread::Broken) => Reply::no(StatusCode::BAD_REQUEST, "That request was cut short"),
-            Ok(bytes) if admitted.route == Route::Pair => {
+            Ok(bytes) if route == Route::Pair => {
                 let at_ms = kasten_core::Instant::now().millis;
                 let reply = api::pair(&shared, &admitted.origin, &bytes, now, at_ms);
                 if reply.status == StatusCode::FORBIDDEN {
@@ -352,12 +364,20 @@ async fn handle(
                 reply
             }
             Ok(bytes) => {
-                let shared = Arc::clone(&shared);
                 // Of this extension: another one's clips are its own.
                 let clip = single(&parts.headers, header::HeaderName::from_static(CLIP))
                     .filter(|id| Repeats::is_id(id))
                     .map(|id| format!("{} {id}", admitted.origin));
-                blocking(move || api::capture(&shared, clip.as_deref(), &bytes)).await
+                let shared = Arc::clone(&shared);
+                if route == Route::Pdf {
+                    pdfs::keep(&shared, clip.as_deref(), &bytes).await
+                } else {
+                    let keep: api::Keep = match route {
+                        Route::Picture => picture::keep,
+                        _ => api::keep,
+                    };
+                    blocking(move || api::capture(&shared, clip.as_deref(), &bytes, keep)).await
+                }
             }
         },
     };

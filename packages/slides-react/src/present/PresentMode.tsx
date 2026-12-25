@@ -43,6 +43,8 @@ import { useShowSync } from "./useShowSync.ts";
 import { EndScreen } from "./EndScreen.tsx";
 import { OverStore, bothExtras, overExtras } from "./show-over.ts";
 import { showIcon } from "./show-icons.ts";
+import type { TalkVoice } from "../voice/talk-voice.ts";
+import { useTalkVoice } from "../voice/useTalkVoice.ts";
 import { useLarger } from "./useLarger.ts";
 import { LaterPart } from "../render/Boundary.tsx";
 import { AudioLayer } from "./audio/AudioLayer.tsx";
@@ -69,6 +71,8 @@ export interface PresentModeProps {
   onPresenter?: () => void;
   /** The talk is a rehearsal: the presenter's window is told, with the deck, to start timing it. This window shows nothing of it. */
   rehearse?: boolean;
+  /** Records what is said on each slide of a rehearsal, once the presenter's window asks for it. */
+  voice?: TalkVoice;
   /** When the talk began, in milliseconds; now when left out. A show that is put up again after it threw is still the same talk. */
   since?: number;
   /** Something for the person presenting to know: it goes to their window, and is not shown here. */
@@ -107,7 +111,7 @@ export { BEAT_MS, imagesOf };
 /** The events of reveal.js that change where the person is. */
 const MOVES = ["ready", "slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "overviewhidden", "paused", "resumed"] as const;
 
-function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages, animations: files, onTrouble }: PresentModeProps): JSX.Element {
+function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, voice, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, endScreen = true, onQuestion, onInk, screens, pages, animations: files, onTrouble }: PresentModeProps): JSX.Element {
   // An animation nobody has decided about does not stand in front of an audience: the original does.
   const deck = useMemo(() => decidedDeck(given), [given]);
   const plan = useMemo(() => planOf(deck), [deck]);
@@ -185,6 +189,7 @@ function SlideShow({ deck: given, start, imageUrl, onExit, onSlide, sync, onPres
     if (here !== undefined) onSlide?.(here);
   }, [here, onSlide]);
   useLarger(stage, over, ink, here);
+  useTalkVoice(voice, sync, here, spotAt(plan, snapshot.position)?.step ?? 0);
   const focusStage = useCallback(() => stage.current?.focus({ preventScroll: true }), []);
   const toPosition = useCallback(
     (at: Position) => {

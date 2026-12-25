@@ -29,9 +29,10 @@ const HEIGHT: f64 = 780.0;
 /// change screens, and a window closing. Also an edit of the deck while the show runs (what changed, not the whole deck), a video
 /// that played, paused or sought, the laser's place on the slide, ink drawn, taken back or cleared, the presenter's mouse over the
 /// slide and a click there, a picture shown large or put away, and the presenter's toolbar changing how the show looks (white
-/// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, and what a living animation does.
-/// `toolarge` is this file's own word that a message was too large.
-const KINDS: [&str; 21] = [
+/// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, what a living animation does, and
+/// the person's voice being recorded in a rehearsal (whether it is, and how loud; never the sound). `toolarge` is this file's own
+/// word that a message was too large.
+const KINDS: [&str; 22] = [
     "hello",
     "deck",
     "state",
@@ -53,6 +54,7 @@ const KINDS: [&str; 21] = [
     "magnify",
     "question",
     "animation",
+    "voice",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.
@@ -68,14 +70,14 @@ pub struct Rect {
 }
 
 impl Rect {
-    fn contains(&self, point: (i32, i32)) -> bool {
+    pub(crate) fn contains(&self, point: (i32, i32)) -> bool {
         point.0 >= self.x
             && point.1 >= self.y
             && i64::from(point.0) < i64::from(self.x) + i64::from(self.w)
             && i64::from(point.1) < i64::from(self.y) + i64::from(self.h)
     }
 
-    fn centre(&self) -> (i32, i32) {
+    pub(crate) fn centre(&self) -> (i32, i32) {
         (self.x + (self.w / 2) as i32, self.y + (self.h / 2) as i32)
     }
 }
@@ -136,7 +138,7 @@ fn too_large() -> Value {
     json!({ "type": "toolarge" })
 }
 
-fn rect_of(window: &WebviewWindow) -> Option<Rect> {
+pub(crate) fn rect_of(window: &WebviewWindow) -> Option<Rect> {
     let at = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     Some(Rect {

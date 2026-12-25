@@ -2,7 +2,9 @@
 //! never touches the filesystem.
 
 pub mod agent_modes;
+mod agent_server_test;
 pub mod agents;
+pub mod agents_now;
 pub mod animations;
 pub mod annotations;
 pub mod assets;
@@ -22,6 +24,7 @@ pub mod imports;
 pub mod info;
 pub mod journals;
 pub mod marks;
+pub mod maths;
 pub mod meta;
 pub mod notes;
 pub mod plans;
@@ -33,3 +36,4 @@ pub mod sources;
 pub mod tag_changes;
 pub mod vault;
 pub mod vaults;
+pub mod voice;

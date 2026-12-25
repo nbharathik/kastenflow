@@ -9,6 +9,7 @@ import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
 import { applyAgentTint } from "./agent-tint";
 import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-read";
+import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
 import { names } from "./saved";
@@ -61,6 +62,8 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
+  projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
   rightReplaces: boolean;
   /** The "+" on the tab strip makes new tabs in the pane to the right. */
@@ -99,6 +102,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
+  comeBack: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -189,6 +194,7 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
   sidebarShowCards: false,
@@ -209,6 +215,7 @@ const DEFAULTS: Stored = {
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  comeBack: true,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -250,6 +257,7 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
       sidebarShowCards: saved.sidebarShowCards === true,
@@ -270,6 +278,7 @@ function load(): Stored {
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      comeBack: saved.comeBack !== false,
     };
   } catch {
     return DEFAULTS;

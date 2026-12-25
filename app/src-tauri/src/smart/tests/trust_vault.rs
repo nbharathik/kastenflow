@@ -34,7 +34,7 @@ fn a_vault_with_the_switch_on_and_no_say_from_this_computer_runs_no_page_until_a
     assert_eq!(may_open(k, &note, None, now).unwrap_err(), WORDS);
 
     // One person's click allows the vault here; the pages then open.
-    allow_run(&dir, s.id.as_str()).unwrap();
+    allow_run(k, &note, &dir, None).unwrap();
     let t = trust(k, &note, Some(&dir), now);
     assert!(!t.vault_blocked && !t.needs_allow, "{t:?}");
     assert!(may_open(k, &note, Some(&dir), now).is_ok());
@@ -49,7 +49,7 @@ fn allowing_the_vault_says_nothing_of_the_page_an_agent_made_in_it() {
     let k = s.k();
     let now = Instant::now();
     super::set_mode(k, kasten_core::config_keys::AgentMode::Review, &[]);
-    let (path, id) = super::trust::made_by(k, &super::trust::agent("claude-code"), "Agent tracker");
+    let (path, _) = super::trust::made_by(k, &super::trust::agent("claude-code"), "Agent tracker");
     let dir = fresh("vault-then-page");
     let note = k.read(&path).unwrap();
     // The vault alone: the page still waits, for its own reason.
@@ -59,7 +59,7 @@ fn allowing_the_vault_says_nothing_of_the_page_an_agent_made_in_it() {
     assert_eq!(t.made_by.as_deref(), Some("claude-code"));
     // Its own click covers the page and (the person has said yes to running code here) the vault.
     let other = fresh("page-first");
-    allow_run(&other, &id).unwrap();
+    allow_run(k, &note, &other, None).unwrap();
     let t = trust(k, &note, Some(&other), now);
     assert!(!t.vault_blocked && !t.needs_allow && t.allowed, "{t:?}");
 }

@@ -13,14 +13,13 @@ import { closesWith } from "../ui/close-with-editor";
 import { Popover, type MenuItem, type MenuSection } from "../ui/popover";
 import { markSpot, takeSpot } from "./embed-spot";
 import { placeEmbed } from "./mention";
+import { findTitles } from "./mention-sections";
 
 const MOST = 8;
 
 /** Diagrams whose titles match, those starting with the query first. */
 export function matchDiagrams(diagrams: readonly DiagramLink[], query: string): DiagramLink[] {
-  const q = query.trim().toLowerCase();
-  const found = diagrams.filter((d) => d.title.toLowerCase().includes(q));
-  return found.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q))).slice(0, MOST);
+  return findTitles(diagrams, (d) => d.title, query, MOST);
 }
 
 /** What the embed names: the file's name, or its path when another diagram has the same file name. */

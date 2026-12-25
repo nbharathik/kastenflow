@@ -21,9 +21,10 @@ pub(crate) const SLIDES: &str = "slides";
 pub(crate) const GROUPS: [Group; 11] = [
     Group {
         name: "notes",
-        about: "Find, read, write, file and trash notes; many changes at once; the rules for changing things",
+        about: "Find, read, write, file and trash notes; the user's highlights; many changes at once; the rules for changing things",
         tools: &[
             "search",
+            "list_highlights",
             "read_note",
             "list_notes",
             "find_duplicates",
@@ -129,6 +130,9 @@ pub(crate) const GROUPS: [Group; 11] = [
             "connect",
             "group_on_board",
             "board_edit",
+            "rename_board",
+            "move_board",
+            "duplicate_board",
         ],
     },
     Group {

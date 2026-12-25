@@ -7,15 +7,17 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::composites::follow_content;
 use super::geometry::set_rect;
 use super::layout::placeholder_element;
-use super::pages::room_for;
+use super::pages::{gather, room_for};
+use super::storyboard::{TITLE_SLOTS, alike_before};
 use super::util::assign_ids;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
-use crate::model::{Deck, Element, Slide, Text, TextFit};
-use crate::page::{self, Sizes};
+use crate::model::{Deck, Element, Layout, Paragraph, PlaceholderDef, Run, Slide, Text, TextFit};
+use crate::page::{self, Form, Part, Room, Sizes};
 use crate::resolve::Rect;
 use crate::table_fit::suit_columns;
 
@@ -26,7 +28,7 @@ op_types! {
         pub markdown: String,
         /// What the page is called: the title of the slide that holds the words before its first heading.
         pub title: String,
-        /// The layout of the new slides; `title-body` when absent.
+        /// The layout of the new slides; for each the one that suits its content when absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub layout: Option<String>,
         /// The slide to add them after (and its backup slides); the end when absent.
@@ -45,6 +47,136 @@ op_types! {
     }
 }
 
+fn layout_called(deck: &Deck, name: &str) -> Result<Layout> {
+    deck.theme.layout(name).cloned().ok_or_else(|| {
+        Error::bad_input(
+            AddPageSlides::NAME,
+            format!(
+                "the theme has no layout `{name}`; it has: {}",
+                super::layout::layout_names(deck)
+            ),
+        )
+    })
+}
+
+/// An element for the title in its slot.
+fn title_in(def: &PlaceholderDef, id: String, runs: &[Run]) -> Element {
+    let mut element = placeholder_element(def, id, None);
+    if let Element::Text(t) = &mut element {
+        t.text = Text {
+            fit: Some(TextFit::Shrink),
+            ..Text::from_paragraphs(vec![Paragraph {
+                runs: runs.to_vec(),
+                ..Paragraph::plain("")
+            }])
+        };
+    }
+    element
+}
+
+/// The slide of a part of the page on the layout, and set out the way, that suits what it holds.
+fn suited(cx: &mut Cx, id: String, part: &Part, at: usize, sizes: &Sizes) -> Result<Slide> {
+    let title = page::plain(&part.title);
+    let alike = alike_before(&cx.deck.slides, at);
+    let (theme, size) = (&cx.deck.theme, &cx.deck.size);
+    let (name, form) = page::choose(theme, size, &title, &part.blocks, alike, sizes);
+    let layout = layout_called(cx.deck, name)?;
+    let mut slide = Slide::new(id, layout.name.clone());
+    let mut elements = Vec::new();
+    if let Some(def) = TITLE_SLOTS.iter().find_map(|role| layout.placeholder(role)) {
+        elements.push(title_in(def, String::new(), &part.title));
+    }
+    if let Some(form) = form {
+        let room = Room::of(theme, size, &layout.name, form);
+        let shown = page::shown(&title, &part.blocks);
+        let mut made =
+            page::make(theme, form, shown, room.area, room.places, sizes).unwrap_or_default();
+        // Words that have the layout's own slot fill it, so the slide follows its layout.
+        let body = layout
+            .placeholder("body")
+            .filter(|_| matches!(form, Form::Text | Form::Lead | Form::Large | Form::Beside));
+        match (body, made.first_mut()) {
+            (Some(def), Some(Element::Text(words))) => {
+                let base = &mut words.base;
+                base.placeholder = Some(def.role.clone());
+                if base.rect() == Some((def.x, def.y, def.w, def.h)) {
+                    (base.x, base.y, base.w, base.h) = (None, None, None, None);
+                }
+                elements.extend(made);
+            }
+            (_, Some(_)) => {
+                let name = format!("Section: {}", title.trim());
+                elements.push(gather(made, form, room.area, None, name));
+            }
+            (_, None) => {}
+        }
+    }
+    assign_ids(&mut elements, &mut HashSet::new(), cx.ids, true);
+    slide.elements = elements;
+    Ok(slide)
+}
+
+/// The slide of a part of the page on a layout that was named: the words in the body's slot, what goes with them beside.
+fn on_layout(cx: &mut Cx, id: String, layout: &Layout, part: &Part, sizes: &Sizes) -> Slide {
+    let mut slide = Slide::new(id, layout.name.clone());
+    let media = page::has_media(&part.blocks);
+    let body_area = layout.placeholder("body").map(|b| Rect {
+        x: b.x,
+        y: b.y,
+        w: b.w,
+        h: b.h,
+    });
+    let mut used = HashSet::new();
+    for def in &layout.placeholders {
+        let eid = cx.ids.fresh(ELEMENT, |c| used.contains(c));
+        used.insert(eid.clone());
+        let mut element = placeholder_element(def, eid, None);
+        match def.role.as_str() {
+            "title" => element = title_in(def, element.id().to_owned(), &part.title),
+            "body" => {
+                let mut words = page::text_paragraphs(&part.blocks);
+                if !words.is_empty() {
+                    for p in &mut words {
+                        if p.list.is_none() && p.style.is_none() {
+                            p.list = def.list.clone();
+                        }
+                    }
+                    if let Element::Text(t) = &mut element {
+                        t.text = Text {
+                            fit: Some(TextFit::Shrink),
+                            ..Text::from_paragraphs(words)
+                        };
+                    }
+                    // Words with pictures beside them take their share of the slot.
+                    if media && let Some(area) = body_area {
+                        set_rect(&mut element, page::split(area).0);
+                    }
+                }
+            }
+            _ => {}
+        }
+        slide.elements.push(element);
+    }
+    if let Some(area) = body_area {
+        if media {
+            let words = !page::text_paragraphs(&part.blocks).is_empty();
+            let place = if words { page::split(area).1 } else { area };
+            let mut extra = page::media_elements(&part.blocks, place, sizes);
+            suit_columns(&cx.deck.theme, &mut extra);
+            assign_ids(&mut extra, &mut used, cx.ids, true);
+            slide.elements.extend(extra);
+        }
+    } else {
+        // A layout with no body slot has nowhere to put the words: they go in a box of their own, under the title.
+        let area = room_for(&cx.deck.size, &cx.deck.theme, &slide);
+        let mut extra = page::contents(&part.blocks, area, sizes);
+        suit_columns(&cx.deck.theme, &mut extra);
+        assign_ids(&mut extra, &mut used, cx.ids, true);
+        slide.elements.extend(extra);
+    }
+    slide
+}
+
 impl Op for AddPageSlides {
     type Output = AddedPageSlides;
     const NAME: &'static str = "add_page_slides";
@@ -55,19 +187,11 @@ impl Op for AddPageSlides {
     }
 
     fn run(self, cx: &mut Cx) -> Result<AddedPageSlides> {
-        let layout_name = self
+        let named = self
             .layout
             .as_deref()
-            .unwrap_or(super::slides::DEFAULT_LAYOUT);
-        let layout = cx.deck.theme.layout(layout_name).cloned().ok_or_else(|| {
-            Error::bad_input(
-                Self::NAME,
-                format!(
-                    "the theme has no layout `{layout_name}`; it has: {}",
-                    super::layout::layout_names(cx.deck)
-                ),
-            )
-        })?;
+            .map(|name| layout_called(cx.deck, name))
+            .transpose()?;
         let blocks = page::blocks(&self.markdown);
         let title = if self.title.trim().is_empty() {
             "Page"
@@ -97,72 +221,11 @@ impl Op for AddPageSlides {
         for part in parts {
             let id = cx.ids.fresh(SLIDE, |c| taken.contains(c));
             taken.insert(id.clone());
-            let mut slide = Slide::new(id.clone(), layout.name.clone());
-            let media = page::has_media(&part.blocks);
-            let body_area = layout.placeholder("body").map(|b| Rect {
-                x: b.x,
-                y: b.y,
-                w: b.w,
-                h: b.h,
-            });
-            let mut used = HashSet::new();
-            for def in &layout.placeholders {
-                let eid = cx.ids.fresh(ELEMENT, |c| used.contains(c));
-                used.insert(eid.clone());
-                let mut element = placeholder_element(def, eid, None);
-                match def.role.as_str() {
-                    "title" => {
-                        if let Element::Text(t) = &mut element {
-                            t.text = Text {
-                                fit: Some(TextFit::Shrink),
-                                ..Text::from_paragraphs(vec![crate::model::Paragraph {
-                                    runs: part.title.clone(),
-                                    ..crate::model::Paragraph::plain("")
-                                }])
-                            };
-                        }
-                    }
-                    "body" => {
-                        let mut words = page::text_paragraphs(&part.blocks);
-                        if !words.is_empty() {
-                            for p in &mut words {
-                                if p.list.is_none() && p.style.is_none() {
-                                    p.list = def.list.clone();
-                                }
-                            }
-                            if let Element::Text(t) = &mut element {
-                                t.text = Text {
-                                    fit: Some(TextFit::Shrink),
-                                    ..Text::from_paragraphs(words)
-                                };
-                            }
-                            // Words with pictures beside them take their share of the slot.
-                            if media && let Some(area) = body_area {
-                                set_rect(&mut element, page::split(area).0);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-                slide.elements.push(element);
-            }
-            if let Some(area) = body_area {
-                if media {
-                    let words = !page::text_paragraphs(&part.blocks).is_empty();
-                    let place = if words { page::split(area).1 } else { area };
-                    let mut extra = page::media_elements(&part.blocks, place, &self.sizes);
-                    suit_columns(&cx.deck.theme, &mut extra);
-                    assign_ids(&mut extra, &mut used, cx.ids, true);
-                    slide.elements.extend(extra);
-                }
-            } else {
-                // A layout with no body slot has nowhere to put the words: they go in a box of their own, under the title.
-                let area = room_for(&cx.deck.size, &cx.deck.theme, &slide);
-                let mut extra = page::contents(&part.blocks, area, &self.sizes);
-                suit_columns(&cx.deck.theme, &mut extra);
-                assign_ids(&mut extra, &mut used, cx.ids, true);
-                slide.elements.extend(extra);
-            }
+            let mut slide = match &named {
+                Some(layout) => on_layout(cx, id.clone(), layout, &part, &self.sizes),
+                None => suited(cx, id.clone(), &part, at, &self.sizes)?,
+            };
+            follow_content(&mut slide);
             cx.deck.slides.insert(at, slide);
             at += 1;
             made.push(id);

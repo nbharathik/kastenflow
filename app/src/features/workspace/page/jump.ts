@@ -2,7 +2,7 @@
 // result, whose words the find bar then marks. The page takes the jump
 // once its editor is ready, whether it opens now or is open already.
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { create } from "zustand";
 
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
@@ -16,6 +16,8 @@ export interface Jump {
   nth?: number;
   /** What was searched for: the first of these the page holds is marked. */
   find?: string[];
+  /** Puts the cursor in the text, for a page just made with its title. */
+  write?: boolean;
   /** When it was asked for; a jump left waiting goes stale. */
   at: number;
 }
@@ -25,14 +27,46 @@ const STALE_MS = 10_000;
 export const usePageJump = create<{ jump: Jump | null }>(() => ({ jump: null }));
 
 /** Opens the page at `path` and goes to the heading, or marks the words. */
-export function openAt(path: string, spot: { heading?: string; nth?: number; find?: string[] }, how?: OpenHow): void {
+export function openAt(path: string, spot: { heading?: string; nth?: number; find?: string[]; write?: boolean }, how?: OpenHow): void {
   usePageJump.setState({ jump: { path, ...spot, at: Date.now() } });
   useWorkspace.getState().openPath(path, how);
 }
 
+const HOLD_MS = 3000;
+const STOPS = ["wheel", "pointerdown", "keydown", "touchstart"] as const;
+
+/** Keeps what was jumped to where it is while what stands above the page's text (a project's sections) is still
+ * arriving: until it is still, or the person does something. */
+export function holdPlace(body: HTMLElement | null): () => void {
+  const scroller = body?.closest<HTMLElement>(".kasten-page-main");
+  if (!body || !scroller || typeof ResizeObserver === "undefined") return () => {};
+  let top = body.offsetTop;
+  // The browser's own correction, where it has one, would be added to this one.
+  const own = scroller.style.overflowAnchor;
+  scroller.style.overflowAnchor = "none";
+  const follow = new ResizeObserver(() => {
+    const now = body.offsetTop;
+    // At its very top the page has not gone anywhere yet.
+    if (now !== top && scroller.scrollTop > 0) scroller.scrollTop += now - top;
+    top = now;
+  });
+  for (const child of scroller.children) if (child !== body) follow.observe(child);
+  const stop = () => {
+    clearTimeout(timer);
+    follow.disconnect();
+    scroller.style.overflowAnchor = own;
+    for (const event of STOPS) window.removeEventListener(event, stop, true);
+  };
+  const timer = setTimeout(stop, HOLD_MS);
+  for (const event of STOPS) window.addEventListener(event, stop, true);
+  return stop;
+}
+
 /** Takes a jump meant for the page at `path` once `editor` is ready;
  * `ready` changes each time a new editor is. */
-export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | null>, ready: number): void {
+export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | null>, ready: number, body?: RefObject<HTMLElement | null>): void {
+  const letGo = useRef<(() => void) | null>(null);
+  useEffect(() => () => letGo.current?.(), []);
   const jump = usePageJump((s) => (s.jump?.path === path ? s.jump : null));
   useEffect(() => {
     const handle = editor.current;
@@ -41,7 +75,10 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
     if (Date.now() - jump.at > STALE_MS) return;
     if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find);
-  }, [jump, ready, editor]);
+    else if (jump.write) handle.focusStart();
+    letGo.current?.();
+    letGo.current = holdPlace(body?.current ?? null);
+  }, [jump, ready, editor, body]);
 }
 
 /** The words a search asked for, to mark in the page: the phrase, then

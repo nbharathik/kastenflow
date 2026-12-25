@@ -148,5 +148,6 @@ pub(crate) fn with_keys(
     {
         prefix = with;
     }
-    format!("{prefix}{body}")
+    // A skill that comes with an import instructs nobody until the person switches it on.
+    crate::skills::switched_off(format!("{prefix}{body}"))
 }

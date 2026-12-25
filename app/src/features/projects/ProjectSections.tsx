@@ -1,8 +1,7 @@
 // The sections of a project's home, each a card of the dashboard.
 
-import { lazy, memo, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { relativeTime } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { showBoardsOf, useBoards } from "../boards/store";
@@ -10,6 +9,8 @@ import { DashCard, DashEmpty, MoreToggle } from "../dashboard/DashCard";
 import { MiniList, SeeAll } from "../dashboard/Minis";
 import { BoardMini, DeckMini, NoteRow } from "../dashboard/NoteTiles";
 import { TodoList } from "../dashboard/TodoList";
+import { useDiagrams } from "../diagrams/store";
+import { openManyInTabs } from "../pick/open-tabs";
 import { startNewDeck, useDecks } from "../slides/store";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
@@ -17,8 +18,12 @@ import { Capture } from "../workspace/views/Capture";
 import type { ProjectSection as SectionId } from "./home";
 import { newBoard, newPage } from "./home-actions";
 import { inFolder, sharedParts, type ProjectParts } from "./project-data";
+import { PagesToPick } from "./PagesToPick";
 import { ProjectSummary } from "./ProjectSummary";
 
+// The sections beyond the first ones load when one of them is shown.
+const PartsPart = lazy(() => import("./panel/parts").then((m) => ({ default: m.PartsPart })));
+const OwnPart = lazy(() => import("./panel/parts").then((m) => ({ default: m.OwnPart })));
 const ProjectKanban = lazy(() => import("./ProjectKanban").then((m) => ({ default: m.ProjectKanban })));
 
 interface SectionProps {
@@ -32,7 +37,8 @@ function useParts(project: NoteMeta): ProjectParts {
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const decks = useDecks((s) => s.list);
-  return useMemo(() => sharedParts(notes, boards, project, decks), [notes, boards, project, decks]);
+  const diagrams = useDiagrams((s) => s.list);
+  return useMemo(() => sharedParts(notes, boards, project, decks, diagrams), [notes, boards, project, decks, diagrams]);
 }
 
 /** The sections that read the project's parts follow its notes, boards and
@@ -40,6 +46,14 @@ function useParts(project: NoteMeta): ProjectParts {
  * to a note leaves them alone. */
 function WithParts({ project, children }: { project: NoteMeta; children: (parts: ProjectParts) => ReactNode }) {
   return <>{children(useParts(project))}</>;
+}
+
+/** The sections that list diagrams read them from the vault the first time one is shown. */
+function WithDiagrams({ project, children }: { project: NoteMeta; children: (parts: ProjectParts) => ReactNode }) {
+  useEffect(() => {
+    if (!useDiagrams.getState().loaded) void useDiagrams.getState().load();
+  }, []);
+  return <WithParts project={project}>{children}</WithParts>;
 }
 
 /** Memoized: the home draws its sections again only when the project, a section or the folder is another. */
@@ -61,6 +75,25 @@ export const ProjectSection = memo(function ProjectSection({ id, project, folder
       return <WithParts project={project}>{(parts) => <Boards parts={parts} folder={folder} title={titleOf(project)} />}</WithParts>;
     case "decks":
       return <WithParts project={project}>{(parts) => <Decks parts={parts} folder={folder} />}</WithParts>;
+    case "activity":
+    case "find":
+    case "diagrams":
+      return (
+        <Suspense fallback={null}>
+          <WithDiagrams project={project}>{(parts) => <PartsPart id={id} project={project} folder={folder} parts={parts} />}</WithDiagrams>
+        </Suspense>
+      );
+    case "status":
+    case "progress":
+    case "pinned":
+    case "tree":
+    case "add":
+    case "upcoming":
+      return (
+        <Suspense fallback={null}>
+          <OwnPart id={id} project={project} folder={folder} />
+        </Suspense>
+      );
     case "kanban":
       return (
         <Suspense fallback={<DashCard title="Task board" icon="kanban"><DashEmpty>Opening the board…</DashEmpty></DashCard>}>
@@ -107,7 +140,7 @@ function Recent({ parts }: { parts: ProjectParts }) {
 
 function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
   const [all, setAll] = useState(false);
-  const shown = all ? parts.top : parts.top.slice(0, 8);
+  const shown = useMemo(() => (all ? parts.top : parts.top.slice(0, 8)), [all, parts.top]);
   return (
     <DashCard
       title="Pages"
@@ -116,7 +149,7 @@ function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
       actions={
         <>
           {parts.top.length > 1 && (
-            <IconButton icon="layers" label="Open these pages in tabs" size="sm" onClick={() => useWorkspace.getState().openTabs(parts.top.map(({ note }) => ({ view: "page" as const, path: note.path })))} />
+            <IconButton icon="layers" label="Open these pages in tabs" size="sm" onClick={() => openManyInTabs(parts.top.map(({ note }) => note.path))} />
           )}
           <IconButton icon="plus" label="New page in this project" size="sm" onClick={() => newPage(folder)} />
         </>
@@ -125,11 +158,7 @@ function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
       {parts.top.length === 0 ? (
         <DashEmpty>No pages yet. The + makes one in this project.</DashEmpty>
       ) : (
-        <div className="kasten-dash-rows">
-          {shown.map(({ note, children }) => (
-            <NoteRow key={note.path} note={note} detail={children > 0 ? `${children} sub-page${children === 1 ? "" : "s"}` : relativeTime(note.modified)} />
-          ))}
-        </div>
+        <PagesToPick pages={shown} />
       )}
       <MoreToggle total={parts.top.length} shown={8} open={all} onToggle={() => setAll((a) => !a)} />
     </DashCard>

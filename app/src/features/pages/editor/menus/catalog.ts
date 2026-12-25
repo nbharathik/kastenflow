@@ -7,6 +7,8 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import type { TagViewKind } from "../../../../lib/vault/types";
 import { slashItems as pluginSlash } from "../../../../plugins/contributions";
 import type { WriteAction } from "../../../chat/types";
+import type { ProjectViewLink } from "../links";
+import { nearWordStart } from "../../../workspace/overlays/match";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
 import { WIDGET_CHOICES } from "../widgets/choices";
 
@@ -32,10 +34,16 @@ export type ChoiceAction =
   | { type: "deck" }
   /** Opens the menu of papers in the bibliography and writes `[@key]` for the one picked. */
   | { type: "cite" }
+  /** Opens the menu of smart blocks: the starters, the smart pages there are, and the gallery. */
+  | { type: "smart-block" }
   /** Starts two sections and draws the page as slide-like cards (`layout: sections`). */
   | { type: "smart" }
   /** Puts blocks side by side: a columns block with this many columns. */
   | { type: "columns"; count: 2 | 3 }
+  /** Puts an empty list of pages in the page, which asks which pages go in. */
+  | { type: "pages-view" }
+  /** Shows a view of the project the page is in. */
+  | { type: "project-view"; value: string }
   /** Puts a small live block in the page (`open`: with its settings open), or opens the box to ask a model for one. */
   | { type: "widget"; source(): string; open?: boolean }
   | { type: "widget"; ask: true }
@@ -54,7 +62,7 @@ export interface Choice {
   label: string;
   icon: string;
   iconClass?: string;
-  /** The Markdown shortcut, shown on the right as in Notion. */
+  /** The Markdown to type for it, or its key (`Mod+Alt+0`), shown on the right as in Notion. */
   hint?: string;
   description: string;
   keywords: string[];
@@ -87,7 +95,7 @@ const dbView = (view: TagViewKind, label: string, icon: string, description: str
 });
 
 export const BLOCK_CHOICES: Choice[] = [
-  { key: "text", label: "Text", icon: "icon:text", description: "Just start writing with plain text.", keywords: ["paragraph", "plain", "p"], section: BASIC, action: turn("text") },
+  { key: "text", label: "Text", icon: "icon:text", hint: "Mod+Alt+0", description: "Just start writing with plain text.", keywords: ["paragraph", "plain", "p"], section: BASIC, action: turn("text") },
   { key: "h1", label: "Heading 1", icon: "icon:heading-1", hint: "#", description: "Big section heading.", keywords: ["h1", "title", "#"], section: BASIC, action: turn("h1") },
   { key: "h2", label: "Heading 2", icon: "icon:heading-2", hint: "##", description: "Medium section heading.", keywords: ["h2", "subtitle", "##"], section: BASIC, action: turn("h2") },
   { key: "h3", label: "Heading 3", icon: "icon:heading-3", hint: "###", description: "Small section heading.", keywords: ["h3", "###"], section: BASIC, action: turn("h3") },
@@ -96,19 +104,20 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "todo", label: "To-do list", icon: "icon:todo", hint: "[]", description: "Track tasks with a to-do list.", keywords: ["todo", "task", "checkbox", "check", "[]"], section: BASIC, action: turn("todo") },
   { key: "toggle", label: "Toggle list", icon: "icon:toggle", hint: ">", description: "Toggles can hide and show content inside.", keywords: ["toggle", "collapse", "details", "fold", "expand"], section: BASIC, action: turn("toggle") },
   { key: "page", label: "Page", icon: "icon:page", description: "Add a sub-page inside this page.", keywords: ["subpage", "sub-page", "new page", "child", "nest"], section: BASIC, action: { type: "link", mode: "page" } },
-  { key: "quote", label: "Quote", icon: "icon:quote", hint: "\"", description: "Capture a quote.", keywords: ["blockquote", "citation", ">", "\""], section: BASIC, action: turn("quote") },
+  { key: "quote", label: "Quote", icon: "icon:quote", hint: "\"", description: "Quote someone's words.", keywords: ["blockquote", "citation", ">", "\""], section: BASIC, action: turn("quote") },
   { key: "divider", label: "Divider", icon: "icon:divider", hint: "---", description: "Visually divide blocks.", keywords: ["hr", "rule", "line", "separator", "---"], section: BASIC, action: insert("divider") },
-  { key: "callout", label: "Callout", icon: "icon:bulb", description: "Make writing stand out.", keywords: ["note", "tip", "warning", "info", "admonition", "aside"], section: BASIC, action: turn("callout") },
+  { key: "callout", label: "Callout", icon: "icon:bulb", hint: "> [!tip]", description: "Make writing stand out.", keywords: ["note", "tip", "warning", "info", "admonition", "aside"], section: BASIC, action: turn("callout") },
   { key: "link", label: "Link to page", icon: "icon:link", hint: "[[", description: "Link to an existing page.", keywords: ["mention", "reference", "wiki", "[["], section: BASIC, action: { type: "link", mode: "link" } },
   { key: "image", label: "Image", icon: "icon:image", description: "Upload an image or embed one from a link.", keywords: ["picture", "photo", "img", "media"], section: MEDIA, action: insert("image") },
   { key: "embed", label: "Embed a page", icon: "icon:layers", hint: "![[", description: "Show another page's text here, kept up to date.", keywords: ["embed", "transclude", "include", "show", "page", "![["], section: MEDIA, action: { type: "link", mode: "embed" } },
   { key: "file", label: "File", icon: "icon:attach", description: "Attach a file from your computer.", keywords: ["attachment", "attach", "upload", "pdf", "document", "spreadsheet"], section: MEDIA, action: { type: "files" } },
-  { key: "code", label: "Code", icon: "icon:code", hint: "```", description: "Capture a code snippet.", keywords: ["codeblock", "snippet", "pre", "```"], section: MEDIA, action: turn("code") },
+  { key: "code", label: "Code", icon: "icon:code", hint: "```", description: "Add a code snippet.", keywords: ["codeblock", "snippet", "pre", "```"], section: MEDIA, action: turn("code") },
   { key: "columns-2", label: "2 columns", icon: "icon:split", description: "Put blocks side by side in two columns.", keywords: ["columns", "columns 2", "column", "2 columns", "side by side", "layout", "split"], section: ADVANCED, action: { type: "columns", count: 2 } },
   { key: "columns-3", label: "3 columns", icon: "icon:split", description: "Put blocks side by side in three columns.", keywords: ["columns", "columns 3", "column", "3 columns", "side by side", "layout", "split"], section: ADVANCED, action: { type: "columns", count: 3 } },
-  { key: "table", label: "Table", icon: "icon:table", description: "Add a simple table.", keywords: ["grid", "rows", "columns"], section: ADVANCED, action: insert("table") },
+  { key: "table", label: "Table", icon: "icon:table", hint: "|3x3|", description: "Add a simple table.", keywords: ["grid", "rows", "columns"], section: ADVANCED, action: insert("table") },
   { key: "math", label: "Block equation", icon: "icon:sigma", hint: "$$", description: "Display a standalone equation.", keywords: ["math", "equation", "latex", "tex", "katex", "formula", "$$"], section: ADVANCED, action: turn("math") },
   { key: "inline-equation", label: "Inline equation", icon: "icon:radical", hint: "$", description: "Write an equation inside a line of text.", keywords: ["math", "equation", "inline", "latex", "tex", "katex", "formula", "$"], section: ADVANCED, action: insert("inline-equation") },
+  { key: "pages-view", label: "List of pages", icon: "icon:list", description: "Show pages you pick as a list, table, gallery or board.", keywords: ["pages", "view", "links", "collection", "pick"], section: DATABASE, action: { type: "pages-view" } },
   dbView("table", "Table view", "icon:table", "A database of notes as a table, with properties as columns.", ["table", "spreadsheet", "rows", "columns"]),
   dbView("kanban", "Board view", "icon:kanban", "A database of notes as a board, by status.", ["board", "kanban", "status", "columns"]),
   dbView("list", "List view", "icon:list", "A database of notes as a simple list.", ["list"]),
@@ -123,10 +132,15 @@ export const BLOCK_CHOICES: Choice[] = [
   // The diagrams plugin adds its choice right before this one, which also answers to "diagram" and "draw".
   { key: "board", label: "Whiteboard", icon: "icon:board", description: "Embed a whiteboard to work on in the page.", keywords: ["board", "canvas", "whiteboard", "embed", "diagram", "draw"], section: ADVANCED, action: { type: "link", mode: "board" } },
   { key: "deck", label: "Deck", icon: "icon:present", description: "Show a slide deck in the page, slide by slide.", keywords: ["deck", "slides", "slideshow", "presentation", "powerpoint", "talk"], section: ADVANCED, action: { type: "deck" } },
+  { key: "smart-block", label: "Smart block", icon: "icon:code", description: "A small live block, such as a tracker, a countdown or a dashboard.", keywords: ["smart", "widget", "tracker", "dashboard", "habit", "countdown", "progress", "timer", "app", "live"], section: ADVANCED, action: { type: "smart-block" } },
   { key: "citation", label: "Citation", icon: "icon:book", hint: "[@", description: "Cite a paper from your references, such as [@key].", keywords: ["citation", "cite", "reference", "bibliography", "paper", "source", "pandoc", "bibtex", "[@"], section: ADVANCED, action: { type: "cite" } },
   { key: "smart-page", label: "Sections layout", icon: "icon:layout", description: "Cut the page into sections you can present, one slide each.", keywords: ["sections", "cards", "frames", "layout", "present", "slides", "talk"], section: ADVANCED, action: { type: "smart" } },
   ...WIDGET_CHOICES,
 ];
+
+/** The views of the page's own project, for a page in one. */
+export const projectChoices = (views: readonly ProjectViewLink[]): Choice[] =>
+  views.map(({ value, label, icon, description, keywords }) => ({ key: `project-view-${label.toLowerCase()}`, label, icon, description, keywords, section: "This project", action: { type: "project-view", value } }));
 
 const colourName = (color: string) => color[0]!.toUpperCase() + color.slice(1);
 
@@ -182,13 +196,33 @@ function score(choice: Choice, query: string): number {
   return compact(label).startsWith(compact(query)) ? 1 : 0;
 }
 
-/** The choices matching what was typed after "/", best first; all of them for an empty query. */
-export function matchChoices(choices: readonly Choice[], query: string): Choice[] {
+const wordsIn = (text: string) => text.split(/[\s-]+/).filter(Boolean);
+
+/** Whether each word of `query` starts one of `text`'s, give or take a letter ("tabel", "headng 1"). */
+const nearly = (text: string, query: string) => wordsIn(query).every((typed) => wordsIn(text).some((word) => word.startsWith(typed)) || nearWordStart(text, typed));
+
+/** What a slip of the finger may have meant: the label, and keywords long enough not to be met by chance. */
+const nearlyNamed = (choice: Choice, query: string) => nearly([choice.label, ...choice.keywords.filter((k) => k.length > 3)].join(" ").toLowerCase(), query);
+
+/** The choices matching what was typed after "/", best first; all of them for an empty query. Words with a letter
+ * wrong count only when nothing matches as typed. Among equal matches the one with the higher `weight` comes first. */
+export function matchChoices(choices: readonly Choice[], query: string, weight: (choice: Choice) => number = () => 0): Choice[] {
   const q = query.trim().toLowerCase();
   if (q === "") return [...choices];
-  return choices
-    .map((choice, index) => ({ choice, index, score: score(choice, q) }))
-    .filter((m) => m.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map((m) => m.choice);
+  const ranked = (by: (choice: Choice) => number) =>
+    choices
+      .map((choice, index) => ({ choice, index, score: by(choice) }))
+      .filter((m) => m.score > 0)
+      .map((m) => ({ ...m, weight: weight(m.choice) }))
+      .sort((a, b) => b.score - a.score || b.weight - a.weight || a.index - b.index)
+      .map((m) => m.choice);
+  const found = ranked((choice) => score(choice, q));
+  return found.length > 0 ? found : ranked((choice) => Number(nearlyNamed(choice, q)));
+}
+
+/** Whether a space after `query` can still be part of a choice's name. Words that only come near one must have more of
+ * its name to come ("headng 1"): anything else ("and/or", "/test this") is plain text. */
+export function goesOn(choices: readonly Choice[], query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return choices.some((choice) => score(choice, q) > 0 || (wordsIn(choice.label).length > wordsIn(q).length && nearly(choice.label.toLowerCase(), q)));
 }

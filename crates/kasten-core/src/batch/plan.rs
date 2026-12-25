@@ -7,7 +7,8 @@ use crate::agent::AgentOp;
 use crate::policy::OpClass;
 
 /// The class that holds for a batch: the one of its changes that asks for the
-/// most care (an always-review change over a soft limit over an ordinary one),
+/// most care (a change only a person may let through over an always-review one over a
+/// soft limit over an ordinary one),
 /// with that change's reason.
 pub fn worst(classes: impl IntoIterator<Item = OpClass>) -> OpClass {
     let mut worst = OpClass::Ordinary;
@@ -16,7 +17,8 @@ pub fn worst(classes: impl IntoIterator<Item = OpClass>) -> OpClass {
             OpClass::Ordinary => 0,
             OpClass::Soft(_) => 1,
             OpClass::Always(_) => 2,
-            OpClass::Hard(_) => 3,
+            OpClass::Person(_) => 3,
+            OpClass::Hard(_) => 4,
         };
         if weight(&class) > weight(&worst) {
             worst = class;
@@ -94,6 +96,8 @@ mod tests {
             "a soft limit beats ordinary"
         );
         assert_eq!(worst([soft, always.clone(), OpClass::Ordinary]), always);
+        let person = OpClass::Person("skill".into());
+        assert_eq!(worst([person.clone(), always]), person);
     }
 
     #[test]

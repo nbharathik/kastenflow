@@ -6,6 +6,7 @@ import { agentCommands } from "./agent.ts";
 import { aiCommands } from "./ai.ts";
 import { insertAnimationCommands } from "./animation-insert.ts";
 import { panelAnimationCommands } from "./animation-panel.ts";
+import { animateThisCommands } from "./animation-this.ts";
 import { arrangeCommands } from "./arrange.ts";
 import { chromeCommands } from "./chrome.ts";
 import { codePictureCommands } from "./code-picture.ts";
@@ -36,6 +37,7 @@ import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
 import { styleCommands } from "./text-style.ts";
 import type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
+import { toolCommands } from "../tools/commands.ts";
 import { viewCommands } from "./view.ts";
 
 export type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
@@ -65,6 +67,7 @@ const ALL: Command[] = [
   ...codePictureCommands,
   ...insertAnimationCommands,
   ...panelAnimationCommands,
+  ...animateThisCommands,
   ...cropCommands,
   ...pageCommands,
   ...stepsCommands,
@@ -79,6 +82,7 @@ const ALL: Command[] = [
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
+  ...toolCommands,
   ...seeAsCommands,
 ];
 

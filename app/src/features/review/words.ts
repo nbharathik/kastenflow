@@ -39,7 +39,7 @@ const sentence = (name: string) => {
 export function opWords(op: AgentOp): string {
   switch (op.kind) {
     case "capture":
-      return "Capture a new card";
+      return "Add a quick note";
     case "create_note": {
       const made = `Create ${op.type === "card" ? "card" : "page"} ${quote(op.title)}`;
       return op.template ? `${made} from the template ${quote(op.template)}` : made;
@@ -132,6 +132,12 @@ export function opWords(op: AgentOp): string {
       if (n === 1 && isWidgetText(steps[0]?.markdown)) return steps[0]?.op === "replace" ? "Write a widget again" : "Add a widget to the page";
       return n ? `Edit the page in ${count(n, "step")}` : "Edit the page";
     }
+    case "merge_notes":
+      return `Merge ${count(strings(op.from).length, "note")} into this one`;
+    case "split_page": {
+      const headings = strings(op.headings);
+      return headings.length ? `Split off ${joinAnd(headings.map(quote))} as sub-pages` : "Split into sub-pages at its headings";
+    }
     case "duplicate_note":
       return "Make a copy";
     case "restore_note":
@@ -156,6 +162,12 @@ export function opWords(op: AgentOp): string {
       return `Add the reference ${String(op.key ?? "")} to the bibliography`;
     case "board_changes":
       return String(op.summary ?? "").trim() ? sentence(String(op.summary)) : "Change the board";
+    case "rename_board":
+      return `Rename the whiteboard to ${quote(op.title)}`;
+    case "move_board":
+      return op.project ? `Move the whiteboard to project ${quote(op.project)}` : "Move the whiteboard to the library";
+    case "duplicate_board":
+      return "Make a copy of the whiteboard";
     case "rename_diagram":
       return `Rename the diagram to ${quote(op.title)}`;
     case "move_diagram":

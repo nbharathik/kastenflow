@@ -84,7 +84,7 @@ function viewItems(ctx: CommandContext): MenuItem[] {
 
 /** Two levels: the groups of things to insert, each opening onto its items; then the gallery that finds any of them, and a new slide. */
 function insertItems(ctx: CommandContext): MenuItem[] {
-  return groups(insertGroupItems(ctx), [commandItem("insert.palette", ctx), commandItem("slide.new", ctx)]);
+  return groups(insertGroupItems(ctx), [commandItem("insert.palette", ctx), commandItem("slide.new", ctx), commandItem("insert.reuse-slide", ctx)]);
 }
 
 function formatItems(ctx: CommandContext): MenuItem[] {
@@ -131,6 +131,7 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
       submenu("distribute", "Distribute", distributeItems(ctx), "align-horizontal-distribute-center"),
       submenu("rotate", "Rotate", rotateItems(ctx), "rotate-cw"),
     ],
+    [commandItem("arrange.tidy", ctx)],
     ["arrange.group", "arrange.ungroup", "arrange.ungroup-composite", "arrange.lock"].map((id) => commandItem(id, ctx)),
   );
 }
@@ -138,8 +139,8 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
 /** Help from the assistant (where the host has one) and the brand kit (where the host keeps one): their own group at the end of Tools. */
 function aiAndBrandItems(ctx: CommandContext): MenuItem[] {
   const { ai, brand } = ctx.session.host;
-  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.layout", "ai.notes", "ai.build", "ai.check"];
-  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : []), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
+  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.design-slide", "ai.design-deck", "ai.review-design", "ai.layout", "ai.notes", "ai.build", "ai.check"];
+  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : [commandItem("ai.design-slide", ctx)]), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
 }
 
 /** The menus in the order of the bar. */
@@ -152,7 +153,7 @@ export function barMenus(ctx: CommandContext): BarMenu[] {
     { id: "format", label: "Format", items: () => formatItems(ctx) },
     { id: "slide", label: "Slide", items: () => slideItems(ctx) },
     { id: "arrange", label: "Arrange", items: () => arrangeItems(ctx) },
-    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("lint.open", ctx), commandItem("lint.present", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
+    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("deck.match-look", ctx), commandItem("lint.open", ctx), commandItem("lint.present", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
     { id: "help", label: "Help", items: () => [commandItem("view.palette", ctx), commandItem("view.menu-search", ctx), commandItem("help.shortcuts", ctx)] },
   ];
 }

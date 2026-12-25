@@ -50,10 +50,14 @@ p {
   margin: 0 0 10px;
 }
 
-form {
+form,
+.fields {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+form {
   margin-bottom: 10px;
 }
 
@@ -63,6 +67,7 @@ label {
 
 input[type="text"],
 input:not([type]),
+textarea,
 select {
   width: 100%;
   padding: 6px 8px;
@@ -74,11 +79,20 @@ select {
 }
 
 input:focus-visible,
+textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* Grows with what is typed, where the browser can. */
+textarea {
+  min-height: 48px;
+  max-height: 140px;
+  resize: vertical;
+  field-sizing: content;
 }
 
 fieldset {
@@ -135,6 +149,7 @@ button:disabled {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 4px;
 }

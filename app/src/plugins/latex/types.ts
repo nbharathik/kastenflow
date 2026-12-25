@@ -131,6 +131,29 @@ export interface SyncHit {
   depth: number;
 }
 
+/** What is looked at before a paper is handed in. */
+export type PackMatter = "missingFile" | "citation" | "reference" | "todo" | "font";
+
+export interface PackFinding {
+  matter: PackMatter;
+  /** What it is about: the key, the label, the file, the words of the note. */
+  what: string;
+  /** Relative to the document's folder. */
+  file: string;
+  line: number;
+}
+
+export interface PackReport {
+  files: { name: string; bytes: number }[];
+  /** Files of the folder nothing asks for. */
+  leftOut: string[];
+  findings: PackFinding[];
+  /** Lines with a comment. */
+  comments: number;
+  cited: number;
+  works: number;
+}
+
 export interface SyncSpot {
   file: string;
   line: number;

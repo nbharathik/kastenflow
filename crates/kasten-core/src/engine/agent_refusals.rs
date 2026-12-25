@@ -32,6 +32,15 @@ impl Kasten {
     /// A path agents may write by its form alone: not a template or a
     /// private file.
     pub(super) fn writable_form(path: &str) -> Result<()> {
+        // Where capitals do not count, `agents.md` is the same file.
+        let same = cfg!(any(windows, target_os = "macos"));
+        if crate::guard::files::is_guide(path)
+            || (same && ["agents.md", "claude.md"].contains(&path.to_lowercase().as_str()))
+        {
+            return Err(Error::Invalid(format!(
+                "{path} holds the rules for agents: only the person changes it"
+            )));
+        }
         if crate::vault::in_templates(path) || path.starts_with('.') || path.contains("/.") {
             return Err(Error::Invalid(format!(
                 "{path} is read-only for agents (templates and hidden folders)"
@@ -252,8 +261,11 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,

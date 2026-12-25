@@ -70,6 +70,7 @@ export const ENTRIES: SettingEntry[] = [
       ["pageWidth", "Page width", "How wide page text runs: the usual column, a wider one, or the whole window.", "full width wide normal column margins"],
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
+      ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
     ],
   ),
   ...make(
@@ -78,6 +79,7 @@ export const ENTRIES: SettingEntry[] = [
       ["newTabs", "Open pages in a new tab", "What you click opens in its own tab, so the page you are on stays open, Home included.", "click tabs"],
       ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
       ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
+      ["project", "Show the project overview in", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "project home dashboard panel tab side peek full size status progress"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
       ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],
     ],
@@ -97,7 +99,7 @@ export const ENTRIES: SettingEntry[] = [
     "Smart pages",
   ),
   ...make("sidebar", [
-    ["cards", "Show quick notes under projects", "Quick notes and captures stay on their project's home and in the Inbox; turn this on to list them under the project as well.", "cards captures inbox"],
+    ["cards", "Show quick notes under projects", "Quick notes, and pages kept from the web, stay on their project's home and in the Inbox; turn this on to list them under the project as well.", "cards captures inbox"],
     ["views", "Views and sections", "Turn on what you use every day and drag it into your order. The other views are in All views at the foot of the sidebar, and one that is open or in which something waits shows anyway.", "pin unpin order arrange navigation more all views sections customize favourites recent folders studios", { jump: true }],
   ]),
   ...make(
@@ -289,6 +291,26 @@ export const ENTRIES: SettingEntry[] = [
     ["editor", "Diagram editor", "A separate download, checked to be exactly the file KastenFlow expects before it is installed. Apache-2.0. It never reaches the network.", "draw.io drawio install remove download flowchart"],
     ["credit", "Licence and credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
   ]),
+  ...make("latex", [
+    ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
+    ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
+  ]),
+  ...make("terminal", [
+    ["fontSize", "Font size", "Text in terminals.", "terminal letters bigger smaller"],
+    ["screenReader", "Screen reader mode", "Tells a screen reader each line as it comes.", "terminal accessibility nvda voiceover orca"],
+    ["copy", "Agents work in a copy", "Claude Code and Codex start in a copy of your vault. You bring their changes in, or not.", "terminal safe mode sandbox review"],
+  ]),
+  ...make("terminal", [["files", "In this vault", undefined, "agents.md claude.md rules settings claude code codex remove take out write"]], "Files for agents"),
+  ...make(
+    "terminal",
+    [
+      ["rules", "Rules", "The agent is told to change pages only through KastenFlow.", "claude code codex guardrails agents.md"],
+      ["limits", "The agent's own limits", "Its settings here turn off changing and deleting files directly.", "claude code codex guardrails permissions hook"],
+      ["watch", "KastenFlow watches", "A change made past the tools goes into History under the agent's name, and a page it deleted comes back.", "claude code codex guardrails outside undo"],
+      ["github", "GitHub", "A backup there is out of reach of a mistake on this computer.", "branch rule protect force push ruleset"],
+    ],
+    "What protects your vault",
+  ),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],
     ["journal", "Journal days start from", "The template each new day's page is made from; days already written keep theirs.", "daily diary"],
@@ -297,10 +319,10 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("plugins", [["list", "Plugins", "Extra tools you can switch on, such as diagrams, LaTeX, smart pages and the browser. Some download a program the first time.", "extensions add-ons extras tools diagrams drawio latex smart pages browser download"]]),
   ...make("desktop", [
-    ["keepRunning", "Keep running when the window closes", "KastenFlow stays in the tray, so quick capture and backups carry on. Quit from the tray icon.", "tray background close", { only: "desktop" }],
-    ["capture", "Quick capture", "A small box over any app: type, Tab to choose where it goes, Enter to save.", "shortcut global key hotkey capture", { only: "desktop" }],
+    ["keepRunning", "Keep running when the window closes", "KastenFlow stays in the tray, so quick notes and backups carry on. Quit from the tray icon.", "tray background close", { only: "desktop" }],
+    ["capture", "Quick note from any app", "A small box over any app: type, Tab to choose where it goes, Enter to save.", "shortcut global key hotkey quick capture thought card", { only: "desktop" }],
     ["notifications", "Notifications", "Only while KastenFlow is in the background: when a backup starts failing, a new version is ready, or a chat finished, paused or failed. Never a note's or an answer's words.", "alerts", { only: "desktop" }],
-    ["about", "Quick capture and the tray", "Capture from any app with a shortcut, keep KastenFlow in the tray and hear when a backup fails: these come with the desktop app.", "tray capture", { only: "preview" }],
+    ["about", "Quick note and the tray", "Write a note from any app with a shortcut, keep KastenFlow in the tray and hear when a backup fails: these come with the desktop app.", "tray quick capture", { only: "preview" }],
   ]),
   ...make("shortcuts", [
     ["sheet", "All shortcuts on one sheet", "Every key on one page, to read.", "list cheat sheet help"],

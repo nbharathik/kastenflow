@@ -6,6 +6,7 @@
 
 import type { PageSpot } from "../../../lib/scroll-back";
 import type { NoteFile } from "../../../lib/vault/types";
+import type { NewPagesView } from "../../pages/editor/pages-view/ops";
 import type { PageHistory } from "../../pages/editor/page-history";
 import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
@@ -25,13 +26,16 @@ interface OpenPage {
   /** Reloads the page from disk. */
   reload(): void;
   /** Reloads it only if the file changed and no edits are waiting. */
-  check(): void;
+  /** `said`: a change from outside is told in words. */
+  check(said?: boolean): void;
   view: (() => PageView) | null;
   /** Hands the page's typing not yet passed on (the editor's last moments,
    * a title still being typed) to its session. */
   pass: (() => void) | null;
   /** The undo of its editor, while it has one. */
   history: PageHistory | null;
+  /** Puts a view of pages in its text, while it has an editor. */
+  insertView: ((request: NewPagesView) => boolean) | null;
   /** Shows a text in its editor by changing only what differs, while it has one that can. */
   show: ((body: string) => boolean) | null;
 }
@@ -41,8 +45,8 @@ const open = new Set<OpenPage>();
 const leaving = new Set<PageSession>();
 
 /** Registers an open page; returns how to forget it. */
-export function registerPage(session: PageSession, reload: () => void, check: () => void): () => void {
-  const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null, show: null };
+export function registerPage(session: PageSession, reload: () => void, check: (said?: boolean) => void): () => void {
+  const entry: OpenPage = { session, reload, check, view: null, pass: null, history: null, insertView: null, show: null };
   open.add(entry);
   return () => {
     if (open.delete(entry) && session.unsaved) leaving.add(session);
@@ -288,8 +292,8 @@ export function reloadOpenPage(path?: string): void {
 }
 
 /** Tells the open pages that files changed on disk. */
-export function filesChanged(paths: string[]): void {
-  for (const entry of [...open]) if (paths.includes(entry.session.path)) entry.check();
+export function filesChanged(paths: string[], said = true): void {
+  for (const entry of [...open]) if (paths.includes(entry.session.path)) entry.check(said);
 }
 
 /** Asks every open page to look at its file (after a sleep, when changes may have gone unreported). */
@@ -309,6 +313,14 @@ export function setPageHistory(session: PageSession, history: PageHistory | null
   if (entry) entry.history = history;
 }
 
+/** Registers how a view of pages is put in the text of the page for `session` (null when its editor goes). */
+export function setPageInsert(session: PageSession, insertView: OpenPage["insertView"]): void {
+  const entry = entryOf(session);
+  if (entry) entry.insertView = insertView;
+}
+
+/** What puts a view of pages in the page open on `path`; null when none is. */
+export const pageInsert = (path: string): OpenPage["insertView"] => [...open].find((e) => e.insertView !== null && among(e.session.path, [path]))?.insertView ?? null;
 /** Registers how a page's editor shows a text by changing only what differs. */
 export function setPageShow(session: PageSession, show: ((body: string) => boolean) | null): void {
   const entry = entryOf(session);

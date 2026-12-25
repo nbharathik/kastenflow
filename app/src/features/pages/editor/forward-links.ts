@@ -3,7 +3,7 @@
 // the block menu's "Ask AI", "Copy as CSV", "Turn into database") are offered by the editor only when the provider has
 // them, so they are forwarded only when it has them when the editor is made.
 
-import { findLink, type AskBlockSpec, type LinkProvider, type WidgetSpec } from "./links";
+import { findLink, type AskBlockSpec, type LinkProvider, type PagesViewApi, type WidgetSpec } from "./links";
 
 /** The provider the editor holds: `current()` is asked at every call, so it is always the page's latest. */
 export function forwardLinks(current: () => LinkProvider | undefined): LinkProvider {
@@ -33,6 +33,12 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     mountDiagram: (host, path) => current()?.mountDiagram?.(host, path) ?? (() => {}),
     openDiagram: (path, how) => current()?.openDiagram?.(path, how),
     mountSmart: (host, spec) => current()?.mountSmart?.(host, spec) ?? (() => {}),
+    smartOff: () => current()?.smartOff?.() ?? null,
+    smartStarters: (then) => current()?.smartStarters?.(then) ?? [],
+    smartPages: (then) => current()?.smartPages?.(then) ?? [],
+    createSmart: (starter) => current()?.createSmart?.(starter) ?? Promise.resolve(null),
+    blockGallery: (spot, closed) => current()?.blockGallery?.(spot, closed),
+    askSmart: () => current()?.askSmart?.(),
     webTitle: (url) => current()?.webTitle?.(url) ?? Promise.resolve(null),
     people: () => current()?.people?.() ?? [],
     weekStart: () => current()?.weekStart?.() ?? 1,
@@ -41,6 +47,10 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     mountDatabase: (host, tag, view) => current()?.mountDatabase?.(host, tag, view) ?? (() => {}),
     openDatabase: (tag, how) => current()?.openDatabase?.(tag, how),
     createDatabase: (name, view) => current()?.createDatabase?.(name, view) ?? Promise.resolve(null),
+    madeColumns: () => current()?.madeColumns?.(),
+    projectViews: () => current()?.projectViews?.() ?? [],
+    mountProjectView: (host, project, name) => current()?.mountProjectView?.(host, project, name) ?? (() => {}),
+    openProjectView: (project, name, how) => current()?.openProjectView?.(project, name, how),
     viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),
     canAskForBlock: () => current()?.canAskForBlock?.() ?? false,
     // Offered only when the page has them: without one the menu shows no such item.
@@ -48,6 +58,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     ...(now?.mountWidget ? { mountWidget: (host: HTMLElement, spec: WidgetSpec) => (current() ?? now).mountWidget?.(host, spec) ?? { show: () => {}, unmount: () => {} } } : {}),
     ...(now?.copyLocation ? { copyLocation: (heading: { text: string; nth: number }) => current()?.copyLocation?.(heading) } : {}),
     ...(now?.askAbout ? { askAbout: (block: { text: string; heading?: string }) => current()?.askAbout?.(block) } : {}),
+    ...(now?.mountPagesView ? { mountPagesView: (host: HTMLElement, api: PagesViewApi) => current()?.mountPagesView?.(host, api) ?? (() => {}) } : {}),
     ...(now?.copyText ? { copyText: (text: string, done: string) => current()?.copyText?.(text, done) } : {}),
     ...(now?.turnTableIntoDatabase
       ? {

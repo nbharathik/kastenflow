@@ -264,3 +264,16 @@ pub fn codex_merge(text: Option<&str>, launch: &Launch) -> Result<String, String
         format!("{rest}\n\n{block}")
     })
 }
+
+/// Codex's file without KastenFlow's server; every other line as it was.
+pub fn codex_without(text: &str) -> Result<String, String> {
+    let (rest, ours) = split(text)?;
+    if ours.trim().is_empty() {
+        return Ok(text.to_owned());
+    }
+    // The blank line that parted our tables from the rest goes with them.
+    Ok(match rest.trim_end() {
+        "" => String::new(),
+        rest => format!("{rest}\n"),
+    })
+}

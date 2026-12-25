@@ -1,9 +1,11 @@
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
-import { Menu } from "../../shell/Menu";
+import { Menu, type MenuEntry } from "../../shell/Menu";
+import { openItems } from "../../shell/open-menu";
+import { PointMenu } from "../../shell/PointMenu";
 import { SearchField } from "../../ui/SearchField";
 import { EmptyState } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -12,6 +14,7 @@ import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardThumb } from "./BoardThumb";
+import { boardItems } from "./board-items";
 import { NewBoard } from "./NewBoard";
 import { usePreview } from "./previews";
 import { projectTitle, useBoards } from "./store";
@@ -95,15 +98,22 @@ export function BoardsHome() {
 const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
   const board = usePreview(info);
   const favourite = usePrefs((s) => s.favourites.includes(info.path));
-  const { openPath, trash } = useWorkspace.getState();
+  const notes = useWorkspace((s) => s.notes);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const items = useMemo<MenuEntry[]>(() => [...openItems(info.path), "divider", ...boardItems(info, notes)], [info, notes]);
+  const { openPath } = useWorkspace.getState();
   const things = info.nodes === 1 ? "1 thing" : `${info.nodes} things`;
   return (
     <div
       draggable
       onDragStart={(e) => dragNotes(e, [info.path])}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
       className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" aria-label={`Open ${info.title}`} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="h-[136px] border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
           <BoardThumb board={board} />
         </div>
@@ -127,15 +137,12 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
         <Menu
           label={`More for ${info.title}`}
           buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
-          items={[
-            { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, hint: "Ctrl+click", onSelect: () => openPath(info.path, "tab") },
-            "divider",
-            { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
-          ]}
+          items={items}
         >
           <Icon name="more" className="size-4" />
         </Menu>
       </div>
+      {menu && <PointMenu {...menu} label={info.title} items={items} onClose={() => setMenu(null)} />}
     </div>
   );
 });

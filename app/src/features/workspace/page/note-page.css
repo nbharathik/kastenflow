@@ -61,6 +61,12 @@
   cursor: text;
 }
 
+/* The room of a project's tabs while their code loads, so the title does not move. */
+.kasten-project-tabs-wait {
+  height: 40px;
+  border-bottom: 1px solid var(--color-line);
+}
+
 /* A page that is shorter than its pane keeps its footer at the bottom of the
    pane: the body takes what the header leaves, and the footer takes the
    space left over by its auto margin. A longer page scrolls, with the
@@ -108,11 +114,14 @@
   }
 }
 
+/* The same rows as a page link alone on its line has (styles/mentions.css). */
 .kasten-footer-subpages {
+  display: flex;
+  flex-direction: column;
   margin: 0 -6px 10px;
 
   & .kasten-footer-link {
-    min-height: 30px;
+    min-height: max(30px, var(--row-nav));
     justify-content: center;
     padding: 0 6px;
   }
@@ -120,6 +129,44 @@
   & .kasten-footer-link-title {
     font-size: 0.9375rem;
     font-weight: 500;
+  }
+
+  & .kasten-new-subpage .kasten-footer-link-title {
+    color: var(--notion-text-3);
+    font-weight: 400;
+  }
+
+  & .kasten-new-subpage:is(:hover, :focus-visible) .kasten-footer-link-title {
+    color: var(--notion-text-2);
+  }
+}
+
+/* The row while a title is typed in it: the field stands where the words stood. */
+.kasten-footer-subpages .kasten-new-subpage.is-typing {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  background: var(--notion-hover);
+
+  & svg {
+    flex: none;
+  }
+
+  & input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--notion-text);
+    font-size: 0.9375rem;
+    font-weight: 500;
+
+    &::placeholder {
+      color: var(--notion-text-3);
+      font-weight: 400;
+    }
   }
 }
 
@@ -147,6 +194,11 @@
 .kasten-footer-link-title {
   overflow: hidden;
   color: var(--notion-text);
+
+  & svg {
+    display: inline-block;
+    vertical-align: -0.15em;
+  }
   font-size: var(--text-13);
   text-overflow: ellipsis;
   white-space: nowrap;

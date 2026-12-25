@@ -10,11 +10,11 @@ import "./find.css";
 
 import { undo } from "@milkdown/kit/prose/history";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { IconButton } from "../../../../ui/Button";
 import { Segmented } from "../../../../ui/Segmented";
-import { clearFind, findState, onFindChange, replaceAll, replaceCurrent, setOptions, setQuery, step, type FindOptions } from "./find";
+import { clearFind, findState, onFindChange, replaceAll, replaceCurrent, setFindBar, setOptions, setQuery, showMatch, step, type FindOptions } from "./find";
 import { FindResults } from "./FindResults";
 import type { FindOpen } from "./find-keys";
 import { readFindOptions, writeFindOptions } from "./options";
@@ -30,6 +30,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const [options, setOptionsState] = useState(readFindOptions);
   const [scope, setScope] = useState<Scope>("page");
   const [, changed] = useReducer((n: number) => n + 1, 0);
+  const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   /** Whether a replace was the last thing done here, with nothing typed since. */
   const replaced = useRef(false);
@@ -37,6 +38,14 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const results = useSubPageResults(subPages, under, query, options.matchCase, options.wholeWord);
   const sub = useSubPageReplace(subPages, query, options.matchCase, options.wholeWord, results);
 
+  // A match is kept out from under the bar, also as the bar grows. Before the first search below.
+  useLayoutEffect(() => {
+    setFindBar(view, bar.current);
+    return () => setFindBar(view, null);
+  }, [view]);
+  useLayoutEffect(() => {
+    showMatch(view);
+  }, [view, replacing, under]);
   // The count follows typing in the page.
   useEffect(() => {
     const stop = onFindChange(view, changed);
@@ -55,7 +64,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
     }
     if (find.replace) setReplacing(true);
     if (find.left) return;
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     if (find.typed) input.current?.setSelectionRange(find.seed.length, find.seed.length);
     else input.current?.select();
   }, [view, find]);
@@ -80,7 +89,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
     if (all) replaceAll(view, replacement);
     else replaceCurrent(view, replacement);
     replaced.current = true;
-    if (!stay) input.current?.focus();
+    if (!stay) input.current?.focus({ preventScroll: true });
   };
   const keys = (event: ReactKeyboardEvent, enter: () => void) => {
     // Right after a replace, undo is for the page and not for the words in the field.
@@ -104,7 +113,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const going = replaceable(results.pages);
 
   return (
-    <div className="kasten-find-bar" role="search" aria-label="Find in page">
+    <div ref={bar} className="kasten-find-bar" role="search" aria-label="Find in page">
       <div className="kasten-find-row">
         <IconButton icon={replacing ? "chevron-down" : "chevron"} size="sm" label={replacing ? "Hide replace" : "Replace"} onClick={() => setReplacing(!replacing)} />
         <input

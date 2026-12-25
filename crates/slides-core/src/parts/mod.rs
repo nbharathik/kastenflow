@@ -7,6 +7,7 @@
 //! line, not by boxes.
 
 mod draw;
+pub mod grow;
 mod kinds;
 #[cfg(test)]
 mod tests;
@@ -30,7 +31,7 @@ model! {
         Timeline,
         /// What is done first, second and third.
         Steps,
-        /// Two things side by side.
+        /// Two or three things side by side.
         Comparison,
         /// Four fields around a cross.
         TwoByTwo,
@@ -88,13 +89,19 @@ impl PartKind {
         }
     }
 
+    /// The part called `name`, as its file and the tools spell it: `steps`, `two-by-two`.
+    pub fn named(name: &str) -> Option<PartKind> {
+        let value = serde_json::Value::String(name.trim().to_owned());
+        serde_json::from_value(value).ok()
+    }
+
     /// The most entries it is drawn with: more would be too small to read.
     pub fn most(self) -> usize {
         match self {
             PartKind::Agenda => 8,
             PartKind::Timeline => 6,
             PartKind::Steps | PartKind::Team => 5,
-            PartKind::Comparison => 2,
+            PartKind::Comparison => 3,
             PartKind::TwoByTwo => 4,
             PartKind::Quote | PartKind::KeyNumber => 1,
         }

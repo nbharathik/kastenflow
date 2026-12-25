@@ -1,6 +1,7 @@
 // What a right click offers: on an element, on the empty slide, on a slide in the filmstrip, on the cells of a table, on the empty room of the
 // filmstrip and on a side panel.
 
+import { kindOf } from "../animation/animate-kinds.ts";
 import { copyHere } from "../clipboard/commands.ts";
 import { ungroupable } from "../commands/composites.ts";
 import { croppable } from "../commands/crop.ts";
@@ -45,6 +46,8 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       commandItem("edit.duplicate", ctx, { run: () => session.elements.duplicate() }),
       commandItem("edit.delete", ctx, { run: () => session.elements.remove() }),
     ],
+    // Only for what can be animated, with an assistant to ask.
+    ctx.session.host.animations?.ask && kindOf(picked) ? [commandItem("animation.animate-this", ctx)] : [],
     [
       submenu("order", "Order", orderItems(ctx), "bring-to-front"),
       // Several things align to each other; one aligns to the slide.
@@ -55,6 +58,7 @@ function elementItems(ctx: CommandContext): MenuItem[] {
         "align-center-vertical",
       ),
       submenu("rotate", "Rotate & flip", rotateItems(ctx), "rotate-cw"),
+      ...(picked.length > 1 ? [commandItem("arrange.tidy", ctx)] : []),
       ...(picked.length > 1 || !hasGroup ? [commandItem("arrange.group", ctx)] : []),
       ...(hasGroup ? [commandItem("arrange.ungroup", ctx)] : []),
       // A group is gone into to work on what it holds, as a double click does; Exit group comes back out.
@@ -70,9 +74,14 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       ...(session.host.editDiagram && selectedDiagram(session.state) ? [commandItem("edit.diagram", ctx)] : []),
       // A picture a program draws: its code opens in the code panel.
       ...(session.host.runGenerator && selectedCodePicture(session.state) ? [commandItem("edit.code-picture", ctx)] : []),
+      // A ready-made part: one more of its items, or one less.
+      ...["part.add-item", "part.remove-item"].filter((id) => commandOf(id).enabled?.(session.state, ui.state, session.host, ctx)).map((id) => commandItem(id, ctx)),
+      ...(only?.type === "chart" && !only.locked ? [commandItem("chart.numbers", ctx)] : []),
+      ...(only?.type === "chart" && only.source?.kind === "table" ? [commandItem("chart.update", ctx)] : []),
       // Something made from a page of the host: open the page, make it again from the page as it is now, or cut the tie.
       ...(picked.some((element) => pageOfElement(element) !== null) ? [commandItem("page.open", ctx)] : []),
       ...(picked.some(updatable) ? [commandItem("page.update", ctx)] : []),
+      ...(commandOf("page.show-changes").enabled?.(session.state, ui.state, session.host, ctx) ? [commandItem("page.show-changes", ctx)] : []),
       ...(picked.some((element) => element.source != null) ? [commandItem("page.break-link", ctx)] : []),
       // A web page: show it live beside the slide.
       ...(commandOf("embed.preview-live").enabled?.(session.state, ui.state, session.host, ctx) ? [commandItem("embed.preview-live", ctx)] : []),
