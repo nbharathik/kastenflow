@@ -2,6 +2,7 @@
 // wrote for it, and a steady colour for each agent client.
 
 import type { AgentOp, Proposal } from "../../lib/vault/types";
+import { planFacts } from "../organise/proposal";
 
 const quote = (value: unknown) => `“${String(value ?? "")}”`;
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
@@ -100,6 +101,10 @@ export function opWords(op: AgentOp): string {
       return `Make a section ${quote(op.label)}`;
     case "batch":
       return `Make ${count(Array.isArray(op.ops) ? op.ops.length : 0, "change")} together, or none`;
+    case "organise_project": {
+      const { project, changes } = planFacts(op);
+      return `A plan for the project ${quote(project)}: ${count(changes, "change")}`;
+    }
     case "set_parent":
       return op.parent ? "Put inside another page" : "Take out of its page";
     case "reorder_children":

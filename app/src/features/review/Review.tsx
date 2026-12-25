@@ -6,7 +6,7 @@ import { FlipList } from "../../lib/FlipList";
 import type { Proposal } from "../../lib/vault/types";
 import { useAgentMode } from "../agents/store";
 import { useWorkspace } from "../workspace/store";
-import { useDecisions, useDiffMode, type CardState, type Verb } from "./decide";
+import { useDecisions, useDiffMode, withoutPlans, type CardState, type Verb } from "./decide";
 import { bySession, oldestFirst, type SessionGroup } from "./group";
 import { ProposalCard } from "./ProposalCard";
 import { useReview, useReviewPolling } from "./store";
@@ -132,6 +132,7 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
   const [asking, setAsking] = useState<Verb | null>(null);
   const [running, setRunning] = useState(false);
   const n = live.length;
+  const plain = withoutPlans(live).length;
   const run = async (verb: Verb) => {
     setAsking(null);
     setRunning(true);
@@ -147,22 +148,24 @@ function SessionHeader({ group, live, onAll }: { group: SessionGroup; live: Prop
         </span>
         {n > 1 && (
           <span className="ml-auto flex gap-1">
-            <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
-              Accept all
-            </button>
+            {plain > 1 && (
+              <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
+                Accept all
+              </button>
+            )}
             <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("reject")}>
               Reject all
             </button>
           </span>
         )}
       </div>
-      {asking && n > 1 && (
+      {asking && (asking === "accept" ? plain : n) > 1 && (
         <div className="mt-2">
           <ConfirmBar
-            title={`${asking === "accept" ? "Accept" : "Reject"} all ${count(n, "proposal")} from ${group.client}?`}
+            title={`${asking === "accept" ? "Accept" : "Reject"} all ${count(asking === "accept" ? plain : n, "proposal")} from ${group.client}?`}
             detail={
               asking === "accept"
-                ? "Each runs as its own commit, oldest first. Any that cannot apply stay here with the reason."
+                ? `Each runs as its own commit, oldest first. Any that cannot apply stay here with the reason.${plain < n ? " A plan stays here too, for you to look at." : ""}`
                 : "They move to the proposals archive. Your notes do not change."
             }
             confirm={asking === "accept" ? "Accept all" : "Reject all"}
