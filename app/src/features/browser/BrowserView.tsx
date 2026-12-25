@@ -23,7 +23,8 @@ import { Note, StartPage } from "./BrowserNotes";
 import { CapturePanel } from "./CapturePanel";
 import { BROWSER_EVENT, openWebTab, takeAddressFocus, type BrowserCommand } from "./commands";
 import { covered, useOcclusion } from "./occlusion";
-import { engineNamed, useBrowserOn, useBrowserPrefs } from "./prefs";
+import { sayKept } from "./kept";
+import { engineNamed, useBrowserOn, useBrowserPrefs, withFavourite } from "./prefs";
 import { useWebTitles } from "./titles";
 import { useBounds } from "./use-bounds";
 import { useCapture } from "./use-capture";
@@ -59,6 +60,8 @@ export function BrowserView({ place }: { place: Place }) {
   const [error, setError] = useState<string | null>(null);
   /** What was typed in the address box that cannot be opened. */
   const [notice, setNotice] = useState<string | null>(null);
+  /** Counts the addresses asked for while no page is alive, so that each is tried. */
+  const [asked, setAsked] = useState(0);
   const [picking, setPicking] = useState(false);
   const { full, toggle: toggleFull } = useFullScreen();
 
@@ -73,7 +76,7 @@ export function BrowserView({ place }: { place: Place }) {
 
   const pdf = useKeepPdf(url);
   const keepPdf = pdf.keep;
-  const capture = useCapture(tabId, (saved) => useWorkspace.getState().toast(`Kept in ${saved.place}`, { label: "Open", run: () => useWorkspace.getState().openPath(saved.path) }), (at) => void keepPdf(at));
+  const capture = useCapture(tabId, sayKept, (at) => void keepPdf(at));
   const paper = useSavePaper(tabId);
 
   // What the native view does is asked of the app one thing at a time, so a
@@ -115,9 +118,10 @@ export function BrowserView({ place }: { place: Place }) {
       });
     } else if (shown.current) {
       shown.current = false;
-      run(() => backend.hide(tabId));
+      // A view that cannot be hidden is gone already: closed to make room, or the browser was turned off.
+      run(() => backend.hide(tabId).catch(() => {}));
     }
-  }, [wanted, live, tabId]);
+  }, [wanted, live, tabId, asked]);
 
   // Moved or resized while shown.
   useEffect(() => {
@@ -136,10 +140,23 @@ export function BrowserView({ place }: { place: Place }) {
 
   const go = (text: string) => {
     const made = interpret(text, engine);
-    if ("error" in made) return setNotice(made.error);
+    if ("error" in made) {
+      setNotice(made.error);
+      return false;
+    }
     setNotice(null);
+    setError(null);
     if (live) run(() => backend.nav(tabId, { action: "url", url: made.url }));
-    else useWorkspace.getState().setWebUrl(tabId, made.url);
+    else {
+      useWorkspace.getState().setWebUrl(tabId, made.url);
+      setAsked((n) => n + 1);
+    }
+    return true;
+  };
+
+  const favourite = favourites.some((f) => f.url === url);
+  const toggleFavourite = () => {
+    if (url) useBrowserPrefs.getState().set({ favourites: favourite ? favourites.filter((f) => f.url !== url) : withFavourite(favourites, url, title ?? "") });
   };
 
   useEffect(() => {
@@ -184,18 +201,21 @@ export function BrowserView({ place }: { place: Place }) {
   const stageNote = !backend.available ? (
     <Note heading="The browser needs the desktop app">Web pages are shown by the app's own web view, which the browser preview does not have.</Note>
   ) : known && !on ? (
-    <Note heading="The browser is off">
+    <Note
+      heading="The browser is off"
+      action={
+        <Button tone="primary" onClick={() => openSettingsAt({ group: "browser", row: "browser.enabled" })}>
+          Open Browser settings
+        </Button>
+      }
+    >
       It opens web pages in a view of its own, with its own cookies and history, kept apart from KastenFlow's. Turn it on in Settings.
-      <Button tone="primary" onClick={() => openSettingsAt({ group: "browser", row: "browser.enabled" })}>
-        Open Browser settings
-      </Button>
     </Note>
   ) : !hasUrl ? (
     <StartPage favourites={favourites} onGo={go} />
   ) : error && !live ? (
-    <Note heading="This page could not be shown">
+    <Note heading="This page could not be shown" action={url && <Button onClick={() => void openUrl(url).catch(said("Could not open the system browser"))}>Open in system browser</Button>}>
       {error}
-      {url && <Button onClick={() => void openUrl(url).catch(said("Could not open the system browser"))}>Open in system browser</Button>}
     </Note>
   ) : hidden ? (
     <Note heading={title ?? url ?? "Browser"}>Hidden while something is open over it.</Note>
@@ -211,7 +231,10 @@ export function BrowserView({ place }: { place: Place }) {
         address={address}
         target={capture.target}
         reading={capture.phase === "reading" || capture.phase === "saving" || paper.busy || pdf.busy}
+        favourite={favourite}
         onGo={go}
+        onEdit={() => setNotice(null)}
+        onFavourite={toggleFavourite}
         onNav={(action) => run(() => backend.nav(tabId, { action }))}
         onNewTab={openWebTab}
         onFull={() => void toggleFull()}

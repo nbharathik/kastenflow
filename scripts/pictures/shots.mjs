@@ -22,6 +22,24 @@ const boardReady = async (page) => {
   await page.waitForTimeout(1000);
 };
 
+/** Every page of the tag as a table, and, when a title is given, that page beside it. */
+const tableOf = (beside) => async (page) => {
+  await page.getByRole("tab", { name: "All", exact: true }).click();
+  await page.waitForTimeout(600);
+  if (!beside) return;
+  await page.getByText(beside).first().hover();
+  await page.getByRole("button", { name: `Open ${beside} beside the table` }).click();
+  await page.waitForTimeout(1200);
+};
+
+/** The search view with what it found, and no blinking cursor. */
+const searchFor = (words) => async (page) => {
+  await page.keyboard.press("Control+Shift+f");
+  await page.waitForTimeout(700);
+  await page.keyboard.type(words);
+  await page.waitForTimeout(1500);
+};
+
 /** The chat over the page with a question written: the example has only answers of its own, so none is shown, and no name of its model. */
 const askTheChat = async (page) => {
   await page.keyboard.press("Control+Shift+a");
@@ -56,5 +74,9 @@ export const SHOTS = [
   docs("home", { view: "home" }),
   docs("project", { view: "page", path: "projects/photo-organiser/_project.md" }),
   docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
+  docs("database-table", { view: "tags", path: "#paper" }, { then: tableOf() }),
+  docs("side-peek", { view: "tags", path: "#paper" }, { then: tableOf("Photo organiser roadmap") }),
+  docs("inbox", { view: "inbox" }),
+  docs("search", { view: "home" }, { then: searchFor("photo") }),
   docs("chat-over-page", { view: "page", path: "library/seaside-trip.md" }, { then: askTheChat }),
 ];

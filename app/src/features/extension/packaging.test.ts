@@ -4,7 +4,10 @@
 // folder. This checks the configuration against the extension's own files; an
 // installer, a clean install and an in-place update are not run here.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -83,6 +86,20 @@ describe("the browser extension in the installer", () => {
     expect(sources.length).toBeGreaterThan(0);
     for (const name of sources) expect(compiled.has(name.replace(/\.ts$/, ".js")), name).toBe(true);
   });
+
+  it("was compiled from the sources as they are now: a repair that is not compiled reaches nobody", () => {
+    const folder = mkdtempSync(join(tmpdir(), "kasten-extension-"));
+    try {
+      const compiler = createRequire(join(ROOT, "app", "package.json")).resolve("typescript/package.json");
+      const { bin } = JSON.parse(readFileSync(compiler, "utf8")) as { bin: { tsc: string } };
+      execFileSync(process.execPath, [join(dirname(compiler), bin.tsc), "-p", join(ROOT, "browser-extension"), "--outDir", folder]);
+      const names = readdirSync(folder);
+      expect(readdirSync(join(ROOT, "browser-extension", "dist")).sort()).toEqual(names.sort());
+      for (const name of names) expect(read(`browser-extension/dist/${name}`), name).toBe(readFileSync(join(folder, name), "utf8"));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it("leaves the sources and build files out: only what the browser loads travels", () => {
     const files = [...packed()];

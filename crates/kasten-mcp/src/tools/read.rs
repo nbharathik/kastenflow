@@ -4,9 +4,10 @@
 use std::time::Duration;
 
 use kasten_core::days::moment;
+use kasten_core::note_name::is_note;
 use kasten_core::tag_query::board_columns;
 use kasten_core::tags::formula::Day;
-use kasten_core::{Error, Kasten, NoteMeta, Result, SlideQuery};
+use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result, SlideQuery};
 use serde_json::{Value, json};
 
 use super::part::{Wanted, part, without_empty};
@@ -109,11 +110,25 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     Ok(Value::Array(hits))
 }
 
+/// The one door to a page for an agent: the page `reference` names, or why it
+/// has none. What must not reach an agent is refused here, for `read_note` and
+/// for every tool that hands out words of a page it was not asked for by name.
+fn open_page(k: &Kasten, reference: &str) -> Result<NoteFile> {
+    k.read(&k.resolve(reference)?)
+}
+
+/// Whether an agent may be told of the file at `path` and given words of it: a
+/// page only when `read_note` would open it. Other files (a PDF, a deck, a
+/// LaTeX source) have no such door yet.
+pub(super) fn may_see(k: &Kasten, path: &str) -> bool {
+    !is_note(path) || open_page(k, path).is_ok_and(|note| note.meta.path == path)
+}
+
 pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
-    let path = k.resolve(&args.note)?;
-    let mut out = part(&k.read(&path)?, &args.wanted())?;
+    let note = open_page(k, &args.note)?;
+    let mut out = part(&note, &args.wanted())?;
     if args.with_backlinks {
-        out["backlinks"] = json!(k.backlinks(&path)?);
+        out["backlinks"] = json!(k.backlinks(&note.meta.path)?);
     }
     Ok(out)
 }

@@ -10,6 +10,9 @@
 //! trusted it or let it work on its own. The agent's own text (in a file it
 //! made, or added to one) is its to change. A vault without history has no
 //! earlier text to weigh against: there a change is weighed by itself.
+//!
+//! A new LaTeX document that still is its template, letter for letter, holds
+//! nothing anybody wrote: filling it takes nothing out.
 
 use std::collections::BTreeSet;
 
@@ -20,6 +23,7 @@ use crate::diff::removed_fraction;
 use crate::error::Result;
 use crate::frontmatter::split;
 use crate::history::{CommitInfo, Want};
+use crate::latex::Template;
 use crate::pages;
 use crate::sections::{append_under, replace_section};
 use crate::time::Instant;
@@ -105,15 +109,18 @@ impl Kasten {
                 together,
             })
         };
+        if alone <= 0.0 || Template::is_untouched(now_holds) {
+            return Ok(None);
+        }
         if alone > limit {
             return Ok(over(alone, false));
-        }
-        if alone <= 0.0 {
-            return Ok(None);
         }
         let Some(before) = self.before_agents(session, path, now_holds, now)? else {
             return Ok(None);
         };
+        if Template::is_untouched(&before) {
+            return Ok(None);
+        }
         // Only a change that takes out more of what was there waits for it.
         let together = share(&before, after);
         Ok(if together > share(&before, now_holds) {

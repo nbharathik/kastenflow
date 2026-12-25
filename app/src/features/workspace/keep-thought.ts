@@ -40,10 +40,9 @@ export async function keepRead(thought: Thought, { target = INBOX, open = false 
   };
   if (aim.kind === "inbox" && client.kind === "vault" && isAddress(thought.markdown)) {
     const clipped = await clipOrKeep(thought.markdown);
-    // A PDF went to the PDFs, and is open already.
-    if (clipped && !("meta" in clipped)) return { path: clipped.path, title: clipped.path.slice(clipped.path.lastIndexOf("/") + 1), place: "your PDFs" };
-    if (clipped && open) openPath(clipped.meta.path);
-    return clipped && { path: clipped.meta.path, title: clipped.meta.title, place };
+    // A PDF is open already.
+    if (clipped && open && !clipped.open) openPath(clipped.path);
+    return clipped;
   }
   const page = aim.kind === "page" ? aim.path : aim.kind === "journal" ? await ensureJournal() : aim.kind === "project" && thought.todo ? (notes.find((n) => n.kind === "project" && n.project === aim.slug)?.path ?? null) : null;
   if (aim.kind === "journal" && page === null) return null;
