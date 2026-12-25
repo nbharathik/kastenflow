@@ -117,9 +117,10 @@ export function BoardAction({ path, open, onOpen, onClose, hint, compact }: Acti
       // Undo takes the new card off the board again; the note stays.
       toast(`Added to “${title}”`, {
         label: "Undo",
-        run: async () => {
+        run: async (say) => {
           await client.boardApply(board, [{ kind: "remove", ids: added.created }]);
-          toast(`Took it off “${title}”`);
+          say(`Took it off “${title}”`);
+          return true;
         },
       });
     } catch (err) {

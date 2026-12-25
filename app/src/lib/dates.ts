@@ -86,6 +86,12 @@ export function nearDay(day: string, today: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
+export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
+  const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));
+  return [from, to].map((day) => (near ? BRIEF : BRIEF_YEAR).format(dateOf(day))).join(" to ");
+}
+
 /** "Thursday, 24 September 2026" for a YYYY-MM-DD day. */
 export function longDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
@@ -164,10 +170,9 @@ export function relativeTime(millis: number, now = Date.now()): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
   const days = daysBetween(isoDay(new Date(millis)), isoDay(new Date(now)));
-  if (days <= 0) {
-    const hours = Math.round(minutes / 60);
-    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  }
+  const hours = Math.round(minutes / 60);
+  // Shortly after midnight, an hour ago is still an hour ago.
+  if (days <= 0 || hours < 6) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
   return SHORT_DATE.format(new Date(millis));

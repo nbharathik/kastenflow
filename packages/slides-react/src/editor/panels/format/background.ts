@@ -16,7 +16,7 @@ export async function chooseImage(session: EditorSession): Promise<string | null
     const read = await readImage(file);
     return await session.host.addImage(read.name, read.bytes);
   } catch (thrown) {
-    session.host.notify?.(thrown instanceof Error && thrown.message !== "" ? `The picture could not be added: ${thrown.message}` : "The picture could not be added.");
+    session.host.notify?.(thrown instanceof Error && thrown.message !== "" ? `The picture could not be added: ${thrown.message}` : "The picture could not be added.", "failed");
     return null;
   }
 }

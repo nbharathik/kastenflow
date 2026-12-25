@@ -338,6 +338,17 @@ describe("a list pasted in a title", () => {
     expect(paste(title(1), "- Only this")).toBe(true);
   });
 
+  it("is left to a title with words when the lines are one heading in two, and is slides when the title is empty", async () => {
+    const { session } = await setup({ slides: 1 });
+    const before = session.deck.slides.length;
+    expect(paste(title(1), " that wrap\nin the paper")).toBe(true);
+    expect(paste(title(1), "3. Results and\ndiscussion")).toBe(true);
+    expect(session.deck.slides).toHaveLength(before);
+    fireEvent.click(screen.getByRole("button", { name: "New slide" }));
+    expect(paste(title(2), "Method\nResults")).toBe(false);
+    expect(session.deck.slides).toHaveLength(before + 2);
+  });
+
   it("reads headings, numbers and tabs", () => {
     expect(slidesOfList("# One\n\nWords\n\n# Two\n- a\n\t- b").map((s) => [s.title, s.points])).toEqual([
       ["One", [{ level: 0, text: "Words" }]],

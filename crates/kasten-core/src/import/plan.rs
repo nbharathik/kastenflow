@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use super::again::{Again, Entry};
 use super::base64;
 pub(crate) use super::names::{
-    Names, asset_path, clean_title, last_part, parent_folder, slug_path, unique_titles,
+    Names, asset_path, clean_title, last_part, loses_marks, parent_folder, slug_path, unique_titles,
 };
 use super::warnings::Warnings;
 use super::watch::Watch;
@@ -91,6 +91,13 @@ pub(crate) enum Bytes {
 }
 
 impl Bytes {
+    pub fn size(&self) -> Result<u64> {
+        match self {
+            Bytes::File(file) => Ok(fs::metadata(file)?.len()),
+            Bytes::Base64 { .. } => Ok(self.read()?.len() as u64),
+        }
+    }
+
     pub fn read(&self) -> Result<Vec<u8>> {
         match self {
             Bytes::File(file) => Ok(fs::read(file)?),

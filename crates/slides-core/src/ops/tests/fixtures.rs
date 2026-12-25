@@ -253,11 +253,9 @@ fn the_four_by_three_fixture_is_drawn_for_its_own_slide() {
     let text = fs::read_to_string(dir().join("four-three.deck")).unwrap();
     let deck = canonical::parse(&text).unwrap();
     assert_eq!((deck.size.w, deck.size.h), (720.0, 540.0));
-    // Its slots are the theme's, refitted to 720 by 540, so nothing sticks out of the slide.
-    assert_eq!(
-        deck.theme,
-        crate::themes::by_name_sized("Lecture", &deck.size).unwrap()
-    );
+    // It keeps the look it was made with, also since the theme of its name became another one.
+    assert!(!deck.theme.is_calm());
+    // Its slots are its theme's, fitted to 720 by 540, so nothing sticks out of the slide.
     for layout in &deck.theme.layouts {
         for slot in &layout.placeholders {
             assert!(

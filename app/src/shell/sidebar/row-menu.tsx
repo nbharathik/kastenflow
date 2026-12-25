@@ -1,0 +1,149 @@
+// What a row's ••• and its right-click offer, for each kind of row. Worked
+// out when the menu opens, so that rows at rest carry none of it.
+
+import { startNewBoard } from "../../features/boards/store";
+import { askToExport } from "../../features/projects/export/request";
+import { homeItem, saveSetupItem } from "../../features/projects/home-menu";
+import { openOverview } from "../../features/projects/overview/open";
+import { movePageToTrash } from "../../features/projects/trash/request";
+import { startNewDeck } from "../../features/slides/store";
+import { editorKeys } from "../../features/shortcuts/editor-keys";
+import { titleOf } from "../../features/workspace/names";
+import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
+import { nestNote } from "../../features/workspace/placing";
+import { usePrefs } from "../../features/workspace/prefs";
+import { moveProject, setArchived } from "../../features/workspace/project-actions";
+import { groupOf, projectKey } from "../../features/workspace/project-order";
+import { moveStep, siblingsOf } from "../../features/workspace/reorder";
+import { useWorkspace } from "../../features/workspace/store";
+import { movable, treeOf } from "../../features/workspace/tree";
+import { useShell } from "../../lib/store";
+import type { NoteMeta } from "../../lib/vault/types";
+import { Icon, type IconName } from "../../ui/Icon";
+import type { MenuEntry, MenuItem } from "../menu-types";
+import { openItems } from "../open-menu";
+import { showOverviewTab } from "../../features/projects/overview/overview-prefs";
+import type { SideRow } from "./rows";
+import { setOpen } from "./tree-state";
+
+const icon = (name: IconName, turn = "") => <Icon name={name} className={`size-4 ${turn}`} />;
+
+/** What the menu needs to know of the tree around the row. */
+export interface MenuAround {
+  picked: boolean;
+  /** Something is picked already: the next one is picked with a click. */
+  picking: boolean;
+  /** The projects listed beside this one, in order, by their keys. */
+  projects: readonly string[];
+  pick(): void;
+  rename(): void;
+}
+
+/** Makes a page in the project or page of `row`, whose row opens to show it. */
+export function addPage(row: SideRow): void {
+  const { note } = row;
+  if (!note || !HOLDS_PAGES.has(note.kind)) return;
+  if (!row.open) setOpen(note.path, true);
+  const { newPage } = useWorkspace.getState();
+  if (note.kind === "project") newPage({ project: note.project });
+  else newPage({ parent: note.path });
+}
+
+/** Opens the saved table a project's row lists. */
+export function openProjectView(row: SideRow, how: Parameters<typeof openOverview>[1] = "here"): void {
+  if (!row.note?.project) return;
+  showOverviewTab(row.note.project, `table:${row.title}`);
+  openOverview(row.note, how);
+}
+
+/** Moves a listed project a place up (-1) or down (1) among the pinned ones, or among the rest. */
+export function stepProject(shown: readonly string[], key: string, step: -1 | 1): boolean {
+  const at = shown.indexOf(key);
+  const { start, end } = groupOf(shown, usePrefs.getState().pinnedProjects, at);
+  return at >= 0 && at + step >= start && at + step <= end && moveProject(shown, at, at + step);
+}
+
+const favouriteItem = (path: string): MenuItem => {
+  const { favourites, toggleFavourite } = usePrefs.getState();
+  return { label: favourites.includes(path) ? "Remove from Favourites" : "Add to Favourites", icon: icon("star"), onSelect: () => toggleFavourite(path) };
+};
+
+function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): MenuEntry[] {
+  if (row.quiet) return ["divider", { label: "Unarchive", icon: icon("undo"), onSelect: () => void setArchived(note, false) }];
+  const key = projectKey(note);
+  const at = projects.indexOf(key);
+  const { start, end } = groupOf(projects, usePrefs.getState().pinnedProjects, at);
+  return [
+    "divider",
+    { label: row.pinned ? "Unpin" : "Pin to top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
+    ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(projects, key, -1) }] : []),
+    ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(projects, key, 1) }] : []),
+    homeItem(note),
+    { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
+    saveSetupItem(note.project),
+    { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) },
+  ];
+}
+
+function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[] {
+  const { path } = note;
+  const { notes, duplicate } = useWorkspace.getState();
+  const { pinnedPages, togglePinnedPage } = usePrefs.getState();
+  const project = note.kind === "project";
+  const holdsPages = HOLDS_PAGES.has(note.kind);
+  const pinned = pinnedPages.includes(path);
+  const beside = siblingsOf(notes, note)?.list ?? [];
+  const at = beside.findIndex((n) => n.path === path);
+  const holder = note.parent ? treeOf(notes).byId.get(note.parent) : undefined;
+  return [
+    { label: around.picked ? "Unpick" : around.picking ? "Pick" : "Select", icon: icon("circle-check"), hint: around.picking ? "Click" : undefined, onSelect: around.pick },
+    "divider",
+    favouriteItem(path),
+    ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
+    "divider",
+    ...openItems(path),
+    "divider",
+    ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
+    ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
+    ...(project
+      ? [
+          { label: "New whiteboard here", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
+          { label: "New deck here", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
+          { label: "Project overview", icon: icon("expand"), onSelect: () => openOverview(note) },
+        ]
+      : []),
+    ...(movable(note)
+      ? [
+          { label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicate(path) },
+          { label: "Move to…", icon: icon("move-to"), onSelect: () => useShell.getState().setMoving(path) },
+        ]
+      : []),
+    ...(at > 0 ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void moveStep(path, -1) }] : []),
+    ...(at >= 0 && at < beside.length - 1 ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void moveStep(path, 1) }] : []),
+    ...(holder?.kind === "page" && holder.path !== path ? [{ label: `Take out of “${titleOf(holder)}”`, icon: icon("move-to"), onSelect: () => void nestNote(path, null) }] : []),
+    ...(project && row.depth === (row.quiet ? 1 : 0) && row.section !== "Favourites" && row.section !== "Recent" ? projectItems(note, row, around) : []),
+    { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
+  ];
+}
+
+/** Whether a row has a menu at all: a "Show more" has none. */
+export const hasMenu = (row: SideRow): boolean => row.kind === "note" || row.kind === "file" || row.kind === "view";
+
+export function rowMenu(row: SideRow, around: MenuAround): MenuEntry[] {
+  const { path, note } = row;
+  if (row.kind === "note" && note) return noteItems(note, row, around);
+  if (row.kind === "file" && path) {
+    return [
+      favouriteItem(path),
+      "divider",
+      ...openItems(path),
+      { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(path) }] },
+    ];
+  }
+  if (row.kind !== "view") return [];
+  return [
+    { label: "Open", icon: icon("open"), onSelect: () => openProjectView(row) },
+    { label: "Open in new tab", icon: icon("external"), onSelect: () => openProjectView(row, "tab") },
+    { label: "Open to the right", icon: icon("split"), onSelect: () => openProjectView(row, "right") },
+  ];
+}

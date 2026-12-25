@@ -46,7 +46,7 @@ export function updateFromLibrary(session: EditorSession, name: string, entry: L
     const added = scratch.apply("import_layouts", importInput(entry)).output.added[0];
     design = added === undefined ? undefined : readDeck(scratch.layoutDesign(added)).slides[0];
   } catch (error) {
-    session.host.notify?.(messageOf(error));
+    session.host.notify?.(messageOf(error), "failed");
     return undefined;
   } finally {
     scratch.dispose();
@@ -102,7 +102,7 @@ export async function saveSharedLayout(session: EditorSession, library: LayoutLi
     ops =[["save_layout", asked], ...relinked.ops];
     copy = relinked.copy;
   } catch (error) {
-    session.host.notify?.(messageOf(error));
+    session.host.notify?.(messageOf(error), "failed");
     return undefined;
   } finally {
     scratch.dispose();
@@ -111,7 +111,7 @@ export async function saveSharedLayout(session: EditorSession, library: LayoutLi
   try {
     await library.save(text);
   } catch (error) {
-    session.host.notify?.(`Your layouts could not be saved: ${messageOf(error)}`);
+    session.host.notify?.(`Your layouts could not be saved: ${messageOf(error)}`, "failed");
     return undefined;
   }
   const done = session.run(() => session.core.applyBatch(ops));
@@ -133,7 +133,7 @@ export async function sendToLibrary(session: EditorSession, library: LayoutLibra
   try {
     await library.save(text);
   } catch (error) {
-    session.host.notify?.(`Your layouts could not be saved: ${messageOf(error)}`);
+    session.host.notify?.(`Your layouts could not be saved: ${messageOf(error)}`, "failed");
     return undefined;
   }
   if (known !== undefined) return "updated";
@@ -142,7 +142,7 @@ export async function sendToLibrary(session: EditorSession, library: LayoutLibra
   try {
     ops = relinkOps(scratch, name, id).ops;
   } catch (error) {
-    session.host.notify?.(messageOf(error));
+    session.host.notify?.(messageOf(error), "failed");
     return undefined;
   } finally {
     scratch.dispose();

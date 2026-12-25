@@ -46,7 +46,9 @@ export function commandItems(context: CommandContext): PaletteItem[] {
     // A menu says "Fit" under Zoom; away from its menu the command's own "Zoom to fit" says what it is. A label that adds to the command's
     // ("Undo typing") is kept.
     const own = hit.id === undefined ? undefined : COMMANDS.get(hit.id)?.label;
-    const label = own !== undefined && own.length > hit.label.length && own.toLowerCase().includes(hit.label.toLowerCase()) ? own : hit.label;
+    // "Chart" under Apply layout is the name of a layout, not a chart to put on the slide.
+    const layout = hit.id?.startsWith("layout-") === true && hit.path.length > 1;
+    const label = layout ? `Layout: ${hit.label}` : own !== undefined && own.length > hit.label.length && own.toLowerCase().includes(hit.label.toLowerCase()) ? own : hit.label;
     items.set(id, {
       id,
       group: "Commands",

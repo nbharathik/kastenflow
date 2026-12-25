@@ -9,6 +9,7 @@ import { announce, type BulkDeps, type Done } from "../../../library/bulk";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { untouched } from "../../../workspace/undo";
+import { insist, undoMany } from "../../../workspace/undo-many";
 
 export function bulkDeps(progress?: (done: number, total: number) => void): BulkDeps | null {
   const workspace = useWorkspace.getState();
@@ -46,15 +47,13 @@ export async function duplicateRows(deps: BulkDeps, rows: readonly NoteMeta[]): 
     text: `${first ? `Made a copy of “${first}”` : `Made ${plural(copies.length, "copy", "copies")} of ${plural(rows.length - failed.length, "row")}`}${tail}`,
     undo:
       copies.length > 0
-        ? async () => {
-            let kept = 0;
-            for (const copy of copies) {
-              if (await untouched(copy, deps.client)) await deps.trash(copy.meta.path);
-              else kept++;
-            }
-            await deps.refresh();
-            if (kept > 0) useWorkspace.getState().toast(`${plural(kept, "copy", "copies")} changed since, so ${kept === 1 ? "it was" : "they were"} left`);
-          }
+        ? undoMany(copies, {
+            name: (copy) => titleOf(copy.meta),
+            back: async (copy) => (await untouched(copy, deps.client)) && insist((say) => useWorkspace.getState().trash(copy.meta.path, true, say)),
+            did: "moved to the trash",
+            gone: "was changed since",
+            then: deps.refresh,
+          })
         : undefined,
   };
 }

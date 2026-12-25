@@ -31,6 +31,9 @@ export interface Pasted<N> {
   context: string;
 }
 
+/** A block this long, in characters, is taken to read back as it was written when nothing can run into it. */
+const LONG_BLOCK = 20_000;
+
 export class Arrivals<N> {
   private readonly going = new Set<Arrival<N>>();
   private units: readonly Unit<N>[];
@@ -155,7 +158,10 @@ export class Arrivals<N> {
   private written(nodes: readonly N[]): Unit<N>[] | null {
     const shown = nodes.filter((node) => !isBlank(this.codec, node));
     if (shown.length === 0) return [];
-    return this.holding(loadMarkdown(this.codec, this.codec.serialize(shown).trim()).snapshot.units, shown);
+    const src = this.codec.serialize(shown).trim();
+    // A long table is all of that text, and reading it again would hold the page.
+    if (shown.length === 1 && src.length > LONG_BLOCK && this.codec.ends?.(shown[0]!)) return [{ gap: "", src, nodes: shown }];
+    return this.holding(loadMarkdown(this.codec, src).snapshot.units, shown);
   }
 
   private learn(context = ""): void {

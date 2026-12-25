@@ -253,8 +253,8 @@ function heir(shape: ListShape, was: ListShape, id: string): string | null {
   return old.items.slice(place + 1).find(stays) ?? old.items.slice(0, place).findLast(stays) ?? (shape.lanes[now]!.items.length === 0 ? old.head : null);
 }
 
-/** The rows have changed from `was`. The keys stay on their row; if it went (or into a folded group), they go to the one that took its place. Rows that are gone are no longer picked or open. */
-export function settle(state: ListState, shape: ListShape, was: ListShape): ListState {
+/** The rows have changed from `was`. The keys stay on their row; if it went (or into a folded group), they go to the one that took its place. Rows that are gone are no longer picked or open; `stays` names those that are only out of sight (in a tree, under a row that was folded), which stay picked. */
+export function settle(state: ListState, shape: ListShape, was: ListShape, stays: (id: string) => boolean = () => false): ListState {
   let { current, place, picked, peek, run } = state;
   if (current !== null) {
     const now = shape.at.get(current);
@@ -271,7 +271,8 @@ export function settle(state: ListState, shape: ListShape, was: ListShape): List
       place = next === null ? 0 : shape.at.get(next)!;
     }
   }
-  if (picked.size > 0 && [...picked].some((id) => !shape.where.has(id))) picked = new Set([...picked].filter((id) => shape.where.has(id)));
+  const kept = (id: string) => shape.where.has(id) || stays(id);
+  if (picked.size > 0 && ![...picked].every(kept)) picked = new Set([...picked].filter(kept));
   if (peek !== null && !shape.where.has(peek)) peek = current !== null && shape.where.has(current) ? current : null;
   if (run && !shape.at.has(run.from)) run = null;
   const same = current === state.current && place === state.place && picked === state.picked && peek === state.peek && run === state.run;

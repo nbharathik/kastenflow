@@ -11,7 +11,7 @@ import { useCallback, useMemo, useRef, useState, type FocusEvent, type KeyboardE
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { useWorkspace } from "../../../workspace/store";
-import { setValue } from "../../actions";
+import { setCell } from "../../actions";
 import type { Column } from "./columns";
 import { HEAD_HEIGHT, ROW_HEIGHT, useLatest, type CellHandle, type SubApi, type TableCtx } from "./context";
 import { locate, moveFor, reveal, type Active, type Bounds, type CellAt } from "./grid";
@@ -143,9 +143,7 @@ export function useGrid(
       open(path, how) {
         useWorkspace.getState().openPath(path, how);
       },
-      async save(path, key, value) {
-        return (await setValue(path, key, value)) !== null;
-      },
+      save: setCell,
     };
     return { ctx, select, stopEditing, reveal: (row: number) => revealCell({ row, col: 0 }) };
   }, [scroller, latest, setEditing, sub]);

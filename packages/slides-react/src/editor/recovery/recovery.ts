@@ -34,7 +34,8 @@ export function keyOf(session: EditorSession): string {
 export async function detect(session: EditorSession, journal: RecoveryJournal): Promise<Offer | null> {
   const key = keyOf(session);
   const entry = await journal.read(key).catch(() => null);
-  if (!entry) return null;
+  // The deck may have been closed while the journal was read: there is nothing left to compare with, and the entry waits for the next opening.
+  if (!entry || session.ended) return null;
   const current = session.core.save();
   if (entry.text === current) {
     await journal.clear(key).catch(() => undefined);
@@ -53,6 +54,8 @@ export async function detect(session: EditorSession, journal: RecoveryJournal): 
 export function follow(session: EditorSession, journal: RecoveryJournal, delay: number = JOURNAL_DELAY): () => void {
   const key = keyOf(session);
   let base = hashText(session.core.save());
+  /** The deck that `base` names: another one that counts as saved is what the file holds now (an edit that was saved, a change taken in from outside). */
+  let saved = session.state.deck;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
   let last = "";
@@ -68,10 +71,13 @@ export function follow(session: EditorSession, journal: RecoveryJournal, delay: 
     clearTimeout(timer);
     timer = undefined;
     if (session.state.saving.status === "saved") {
+      if (saved !== session.state.deck) {
+        saved = session.state.deck;
+        base = hashText(session.core.save());
+      }
       if (!dirty) return;
       dirty = false;
       last = "";
-      base = hashText(session.core.save());
       void journal.clear(key).catch(() => undefined);
       return;
     }
@@ -102,7 +108,7 @@ export function followToTheEnd(session: EditorSession, journal: RecoveryJournal)
     stop();
     // Also when a changed file made the save go to a copy: all of it is there.
     if (!session.unsaved) return void journal.clear(keyOf(session)).catch(() => undefined);
-    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`);
+    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`, "failed");
   });
 }
 

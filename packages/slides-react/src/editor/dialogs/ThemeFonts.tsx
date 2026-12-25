@@ -1,4 +1,4 @@
-import type { Theme } from "@kasten-slides/wasm";
+import { type Theme, fontPairs } from "@kasten-slides/wasm";
 import type { JSX } from "react";
 
 import { TextField } from "../panels/format/controls.tsx";
@@ -36,8 +36,32 @@ export function ThemeFonts({ session, theme }: { session: EditorSession; theme: 
     const name = family.trim();
     if (name !== "" && name !== theme.fonts[role].family) editTheme(session, { fonts: { [role]: { family: name } } });
   };
+  const pairs = fontPairs();
+  const pair = pairs.find(({ fonts }) => fonts.heading.family === theme.fonts.heading.family && fonts.body.family === theme.fonts.body.family);
   return (
     <div className="ks-dg-fonts">
+      <div className="ks-dg-font">
+        <span className="ks-sp-label">Pair</span>
+        {/* Headings and text at once, in typefaces that go together. */}
+        <select
+          className="ks-select"
+          aria-label="Font pair"
+          value={pair?.name ?? ""}
+          onChange={(event) => {
+            const chosen = pairs.find(({ name }) => name === event.target.value);
+            if (chosen) editTheme(session, { fonts: { heading: chosen.fonts.heading, body: chosen.fonts.body } });
+          }}
+        >
+          <option value="" disabled>
+            Choose…
+          </option>
+          {pairs.map(({ name }) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
       {ROLES.map(([role, label]) => {
         const family = theme.fonts[role].family;
         return (

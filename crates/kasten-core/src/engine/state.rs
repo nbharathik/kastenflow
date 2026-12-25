@@ -35,6 +35,8 @@ pub(super) struct State {
     /// The remote the person confirmed on this computer, the only one
     /// scheduled pushes go to.
     pub(super) confirmed_remote: Option<String>,
+    /// Nothing goes to that remote yet: the app looks first at who can see it.
+    pub(super) remote_on_hold: bool,
     /// The token for the remote's server, from the app's keychain; held
     /// in memory only.
     pub(super) git_token: Option<crate::history::GitToken>,
@@ -51,6 +53,8 @@ pub(super) struct State {
     pub(super) batch: Option<super::batch_apply::Running>,
     /// Fail the next batch after this many changes (tests).
     pub(super) fail_batch_after: Option<usize>,
+    /// What to say of an import that was cut short and taken back.
+    pub(super) import_taken_back: Option<String>,
     /// Paths an op wrote that the index could not take yet.
     pub(super) unindexed: BTreeSet<String>,
     /// Stop the next Get latest before its branch moves (tests).

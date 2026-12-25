@@ -19,10 +19,15 @@ const LINK_END: char = '\u{e005}';
 /// The path in the export of the file with this MD5.
 type FileByHash<'a> = &'a dyn Fn(&str) -> Option<String>;
 
-/// What a note's HTML names: its files by hash, and the titles of the other notes.
+/// The to-dos of a group by its id, each with whether it is done.
+type TasksById<'a> = &'a dyn Fn(&str) -> Option<Vec<(bool, String)>>;
+
+/// What a note's HTML names: its files by hash, its tasks, and the titles of
+/// the other notes.
 #[derive(Default)]
 pub(crate) struct Around<'a> {
     pub file: Option<FileByHash<'a>>,
+    pub tasks: Option<TasksById<'a>>,
     pub titles: Option<&'a HashSet<String>>,
 }
 
@@ -95,6 +100,14 @@ impl Reader<'_> {
                 out.extend(self.all(e.children));
                 out
             }
+            // A plain page's own box to tick.
+            "input"
+                if e.attr("type")
+                    .is_some_and(|t| t.eq_ignore_ascii_case("checkbox")) =>
+            {
+                let done = e.attr("checked").is_some();
+                vec![Node::Text((if done { DONE } else { OPEN }).to_string())]
+            }
             "en-media" => {
                 let hash = e.attr("hash").unwrap_or("").to_lowercase();
                 let picture = e.attr("type").is_some_and(|t| t.starts_with("image/"));
@@ -133,6 +146,19 @@ impl Reader<'_> {
                 // Evernote keeps each item's words in a block of their own.
                 e.children = unwrapped(std::mem::take(&mut e.children));
                 vec![Node::Element(e)]
+            }
+            "div" if style.contains("--en-task-group:true") => {
+                let id = style.split("--en-id:").nth(1).unwrap_or("");
+                let id = id.split(';').next().unwrap_or("");
+                let tasks = self.around.tasks.and_then(|find| find(id));
+                let items = tasks.unwrap_or_default().into_iter().map(|(done, words)| {
+                    let mark = if done { DONE } else { OPEN };
+                    let words = Node::Text(format!("{mark}{words}"));
+                    Node::Element(element("li", &[], vec![words]))
+                });
+                let mut out = vec![Node::Element(element("ul", &[], items.collect()))];
+                out.extend(self.all(e.children));
+                out
             }
             "div" if style.contains("-en-codeblock:true") => {
                 let lines: Vec<String> = e

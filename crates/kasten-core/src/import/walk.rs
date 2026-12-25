@@ -1,6 +1,6 @@
 //! The folder being imported (or one export file): checked against the
 //! vault, listed without its hidden files (Obsidian's `.obsidian/` and
-//! `.trash/`, `.git/`), and told apart: a Heptabase backup, a Notion, Roam or
+//! `.trash/`, `.git/`, and any other, which is named), and told apart: a Heptabase backup, a Notion, Roam or
 //! Evernote export, a Logseq graph, an Obsidian vault or plain Markdown.
 
 use std::fs;
@@ -61,7 +61,7 @@ pub(crate) struct Source {
 
 impl Source {
     /// Every file to import, sorted by path.
-    pub fn files(&self) -> Result<Vec<SourceFile>> {
+    pub fn files(&self) -> Result<Found> {
         let Some(file) = &self.file else {
             return walk(&self.root);
         };
@@ -69,7 +69,10 @@ impl Source {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        Ok(vec![source_file(name, file.clone(), &fs::metadata(file)?)])
+        Ok(Found {
+            files: vec![source_file(name, file.clone(), &fs::metadata(file)?)],
+            skipped: Vec::new(),
+        })
     }
 
     /// The folder's name, or the file's without its extension.
@@ -154,35 +157,78 @@ fn source_file(rel: String, abs: PathBuf, meta: &fs::Metadata) -> SourceFile {
     }
 }
 
-/// Every file under `root`, sorted by path, leaving out hidden files and
-/// folders and symbolic links.
-pub(crate) fn walk(root: &Path) -> Result<Vec<SourceFile>> {
-    let mut out = Vec::new();
+/// The files of a folder, and what in it is not read.
+#[derive(Debug, Default)]
+pub(crate) struct Found {
+    pub files: Vec<SourceFile>,
+    /// Each path that is left out, with whether it is a link to another place.
+    pub skipped: Vec<(bool, String)>,
+}
+
+/// What programs and computers keep beside notes: nothing to tell about it.
+const USUAL: [&str; 22] = [
+    ".obsidian",
+    ".trash",
+    ".git",
+    ".gitignore",
+    ".gitattributes",
+    ".gitkeep",
+    ".github",
+    ".vscode",
+    ".idea",
+    ".ds_store",
+    ".localized",
+    ".logseq",
+    ".stfolder",
+    ".stversions",
+    ".stignore",
+    ".smart-env",
+    ".unpacked",
+    ".spotlight-v100",
+    ".fseventsd",
+    ".trashes",
+    ".temporaryitems",
+    ".documentrevisions-v100",
+];
+
+fn usual(name: &str) -> bool {
+    let name = name.to_lowercase();
+    // `._name` holds what a Mac keeps of a file on a drive of another kind.
+    USUAL.contains(&name.as_str()) || name.starts_with("._") || name.starts_with(".trash-")
+}
+
+/// Every file under `root`, sorted by path. Hidden files and folders, those of
+/// `node_modules`, and links to other places are named, not followed.
+pub(crate) fn walk(root: &Path) -> Result<Found> {
+    let mut out = Found::default();
     walk_dir(root, "", &mut out)?;
-    out.sort_by(|a, b| a.rel.cmp(&b.rel));
+    out.files.sort_by(|a, b| a.rel.cmp(&b.rel));
+    out.skipped.sort();
     Ok(out)
 }
 
-fn walk_dir(dir: &Path, prefix: &str, out: &mut Vec<SourceFile>) -> Result<()> {
+fn walk_dir(dir: &Path, prefix: &str, out: &mut Found) -> Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || name == "node_modules" {
-            continue;
-        }
+        let kind = entry.file_type()?;
         let rel = if prefix.is_empty() {
-            name
+            name.clone()
         } else {
             format!("{prefix}/{name}")
         };
-        let kind = entry.file_type()?;
-        if kind.is_symlink() {
+        let hidden = name.starts_with('.') || name == "node_modules";
+        if hidden || kind.is_symlink() {
+            if !usual(&name) {
+                out.skipped.push((kind.is_symlink(), rel));
+            }
             continue;
         }
         if kind.is_dir() {
             walk_dir(&entry.path(), &rel, out)?;
         } else if kind.is_file() {
-            out.push(source_file(rel, entry.path(), &entry.metadata()?));
+            out.files
+                .push(source_file(rel, entry.path(), &entry.metadata()?));
         }
     }
     Ok(())

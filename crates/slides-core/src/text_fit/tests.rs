@@ -26,7 +26,8 @@ fn long(words: usize) -> Text {
 
 #[test]
 fn a_short_text_keeps_its_size_and_a_long_one_shrinks_until_it_fits() {
-    let t = theme();
+    // A theme whose styles name no smallest size: any hundredth will do.
+    let t = crate::themes::earlier::light();
     assert_eq!(
         estimated_scale(&t, "body", &Text::plain("Hello"), 400.0, 200.0),
         1.0

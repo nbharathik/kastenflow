@@ -50,7 +50,7 @@ export function PosterField({ session, value, onPick, label = "Poster" }: Poster
       const read = await readImage(file);
       onPick(await host.addImage(read.name, read.bytes));
     } catch {
-      host.notify?.("That picture could not be added.");
+      host.notify?.("That picture could not be added.", "failed");
     }
   };
 

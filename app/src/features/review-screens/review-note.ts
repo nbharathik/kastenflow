@@ -67,9 +67,10 @@ export async function saveReviewAsNote(review: Review, period: ReviewPeriod, hig
   useWorkspace.getState().toast(`Saved the ${period.kind} review as a note`, {
     label: "Undo",
     fits: () => untouched(note),
-    run: async () => {
-      await useWorkspace.getState().trash(note.meta.path, true);
+    run: async (say) => {
+      if (!(await useWorkspace.getState().trash(note.meta.path, true, say))) return false;
       markDone(period.kind, before);
+      return true;
     },
   });
   return note;

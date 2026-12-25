@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { derive } from "../features/workspace/store-layout";
 import { useWorkspace } from "../features/workspace/store";
 import { initialLayout } from "../features/workspace/tabs";
+import { canMoveBy, moveTabBy, sendTabAcross, withFront } from "./tab-actions";
+import { placesFor, slotNear } from "./tab-drag";
 import { TabStrip } from "./TabStrip";
 
 const pane = () => useWorkspace.getState().layout.panes[0]!;
@@ -34,7 +36,7 @@ describe("the tab strip", () => {
       tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: window.innerWidth - 2, clientY: window.innerHeight - 2 }));
     });
     const menu = screen.getByRole("menu", { name: "Tab options" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(expect.arrayContaining(["Pin tab", "Open in split view", "Close tab"]));
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(expect.arrayContaining(["Pin tab", "Open in split view", "Move tab left", "Close other tabs", expect.stringMatching(/^Close tab/)]));
     act(() => within(menu).getByRole("menuitem", { name: "Pin tab" }).click());
     expect(pane().tabs.find((t) => t.place.view === "inbox")?.pinned).toBe(true);
     expect(screen.queryByRole("menu", { name: "Tab options" })).toBeNull();
@@ -57,5 +59,37 @@ describe("the tab strip", () => {
     act(() => list.dispatchEvent(new Event("scroll")));
     expect(list.className).toContain("is-clipped-start");
     expect(list.className).not.toContain("is-clipped-end");
+  });
+
+  it("moves and closes tabs without the pointer, and closes a pane with its last tab", () => {
+    const view = render(strip());
+    act(() => useWorkspace.getState().openTab({ view: "inbox" }));
+    act(() => useWorkspace.getState().openTab({ view: "tasks" }));
+    act(() => withFront((p, tab) => moveTabBy(p, tab, -1)));
+    expect(pane().tabs.map((t) => t.place.view)).toEqual(["home", "tasks", "inbox"]);
+    expect(canMoveBy(-1)).toBe(true);
+    act(() => withFront(sendTabAcross));
+    expect(useWorkspace.getState().layout.panes.map((p) => p.tabs.map((t) => t.place.view))).toEqual([["home", "inbox"], ["tasks"]]);
+    act(() => useWorkspace.getState().closeTab());
+    expect(useWorkspace.getState().layout.panes).toHaveLength(1);
+    view.rerender(strip());
+    const inbox = screen.getByRole("tab", { name: "Inbox" });
+    act(() => void inbox.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })));
+    expect(pane().tabs.map((t) => t.place.view)).toEqual(["home"]);
+  });
+});
+
+describe("where a dragged tab lands", () => {
+  const slots = [
+    { left: 10, width: 30, pinned: true },
+    { left: 42, width: 100, pinned: false },
+    { left: 144, width: 60, pinned: false },
+  ];
+  it("makes room at the nearest place, and keeps pinned tabs in front", () => {
+    expect(placesFor(slots, 80, null)).toEqual([10, 42, 144]);
+    expect(placesFor(slots, 80, 1)).toEqual([10, 124, 226]);
+    expect([0, 60, 130, 400].map((x) => slotNear(slots, x, false))).toEqual([1, 1, 2, 3]);
+    expect(slotNear(slots, 400, true)).toBe(1);
+    expect(slotNear([], 400, false)).toBe(0);
   });
 });

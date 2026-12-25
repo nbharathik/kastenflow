@@ -4,6 +4,7 @@ import { Notes } from "../../present/notes.tsx";
 import { undoKey } from "../filmstrip/keys.ts";
 import type { EditorSession } from "../session/session.ts";
 import { useEditorValue } from "../useEditor.ts";
+import { useNews } from "../../use-kept.ts";
 import { type Style, styleOfKey } from "./format.ts";
 import { insertWords } from "./pasted.ts";
 import { applyRich, inlineShortcut, lineShortcut } from "./rich.ts";
@@ -28,6 +29,7 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
   // The notes drawn out of sight, then copied into the box: the box's own content is the person's, never React's.
   const [seed, setSeed] = useState({ text: stored });
   const [empty, setEmpty] = useState(stored === "");
+  const unfilled = useNews();
 
   const write = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -49,7 +51,8 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
 
   useLayoutEffect(() => {
     const target = box.current;
-    if (!target) return;
+    // Filled once with each: shown again with its tab, the box has what was typed since, and the caret in it.
+    if (!target || !unfilled(seed)) return;
     const drawn = seedBox.current?.firstElementChild;
     target.replaceChildren(...(drawn ? [...drawn.cloneNode(true).childNodes] : []));
     shown.current = seed.text;

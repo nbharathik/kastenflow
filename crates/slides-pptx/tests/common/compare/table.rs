@@ -1,6 +1,6 @@
 //! Comparing two tables: the same shape, the same widths of columns, and the words and fills of each cell.
 
-use slides_core::{Deck, TableEl, VAlign};
+use slides_core::{Deck, Insets, TableEl, VAlign, cell_look, drawn_table_style, table_fit};
 
 use super::Diff;
 use super::elements::Pair;
@@ -43,6 +43,7 @@ pub fn compare_table(diff: &mut Diff, at: &str, pair: &Pair, a: &TableEl, b: &Ta
         );
         return;
     }
+    let matrix = a.to_matrix().ok();
     let (ca, _) = table_fractions(a, width, 1.0);
     let (cb, _) = table_fractions(b, width, 1.0);
     if ca.iter().zip(&cb).any(|(x, y)| (x - y).abs() > 1) {
@@ -97,14 +98,24 @@ pub fn compare_table(diff: &mut Diff, at: &str, pair: &Pair, a: &TableEl, b: &Ta
                     run.bold = true;
                 }
             }
+            let theme = &pair.a.0.theme;
+            let col = matrix.as_ref().map_or(c, |m| {
+                let placed = m.cells.iter().filter(|p| p.at.row == r).nth(c);
+                placed.map_or(c, |p| p.at.col)
+            });
+            // Figures stand at the right, and the first and last words on the edges of the table.
+            if theme.is_calm() && table_fit::figure_columns(a).get(col) == Some(&true) {
+                table_fit::to_the_right(&mut ta.paragraphs);
+            }
+            ta.insets = ta.insets.or_else(|| flush(a, pair.a.0, (r, col)));
             text::compare(
                 diff,
                 &cell,
                 &Side {
                     deck: pair.a.0,
                     text: &ta,
-                    base: "body",
-                    valign: VAlign::Top,
+                    base: theme.cell_style(),
+                    valign: theme.cell_valign(),
                     index_of: pair.index_a,
                 },
                 &Side {
@@ -117,4 +128,19 @@ pub fn compare_table(diff: &mut Diff, at: &str, pair: &Pair, a: &TableEl, b: &Ta
             );
         }
     }
+}
+
+/// The space around the words of a cell whose column stands on an edge of the table, when it has any of its own.
+fn flush(table: &TableEl, deck: &Deck, (row, col): (usize, usize)) -> Option<Insets> {
+    let style = drawn_table_style(&deck.theme, table)?;
+    let (rows, cols) = (table.rows.len(), table.columns.len());
+    let (left, right) = cell_look(&style, table.header_row, rows, cols, row, col).flush;
+    let side = |bare: bool| if bare { 0.0 } else { 9.6 };
+    (left || right).then(|| Insets {
+        left: side(left),
+        right: side(right),
+        top: 4.8,
+        bottom: 4.8,
+        extra: slides_core::Extra::new(),
+    })
 }

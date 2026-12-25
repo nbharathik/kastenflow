@@ -5,6 +5,7 @@
 import type { Element, Theme } from "@kasten-slides/wasm";
 
 import type { Box } from "../theme/index.ts";
+import type { FitPeers } from "../text/fit-peers.ts";
 import type { TextFields } from "../text/TextBlock.tsx";
 
 /**
@@ -33,6 +34,8 @@ export interface RenderCx {
   readonly paper: string;
   /** Whether the element being drawn comes from the theme's master rather than from the slide. */
   readonly master: boolean;
+  /** What the texts of the slide that are set at one size need. */
+  readonly peers?: FitPeers;
 }
 
 /** The cell of a table whose words an editor draws over the slide: the table, and the first row and column of the cell. */

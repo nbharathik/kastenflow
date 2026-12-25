@@ -50,7 +50,7 @@ export function PageDialog({ session, onClose }: DialogProps): JSX.Element | nul
       else if (!chosen.current) closing.current();
     } catch (error) {
       if (!live()) return;
-      host.notify?.(error instanceof Error ? error.message : String(error));
+      host.notify?.(error instanceof Error ? error.message : String(error), "failed");
       if (!chosen.current) closing.current();
     }
   };

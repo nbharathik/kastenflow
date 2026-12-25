@@ -17,7 +17,8 @@ async function open() {
   return { vault, source, rows: () => within(source).queryAllByRole("listitem") };
 }
 
-const summary = () => within(screen.getByRole("group", { name: "Summary" }));
+/** What stands beside the view's name. */
+const head = () => document.querySelector(".ui-frame-head")!.textContent;
 
 beforeEach(() => {
   localStorage.clear();
@@ -28,8 +29,7 @@ afterEach(cleanup);
 describe("the Highlights view", () => {
   it("lists each source's highlights in reading order", async () => {
     const { source, rows } = await open();
-    expect(summary().getByText("3 highlights")).toBeTruthy();
-    expect(summary().getByText("1 PDF")).toBeTruthy();
+    expect(head()).toContain("Highlights31 PDF");
     expect(within(source).getByText("3 highlights")).toBeTruthy();
     expect(rows().map((r) => r.textContent)).toEqual([
       expect.stringMatching(/^A note should hold one idea.*The rule the rest follows from\.Page 1/),
@@ -96,8 +96,7 @@ describe("the Highlights view", () => {
     await useWorkspace.getState().connect({ client: new MemoryVault({}) });
     render(<HighlightsHome />);
     expect(await screen.findByRole("heading", { name: "Read and highlight PDFs" })).toBeTruthy();
-    expect(summary().getByText("0 highlights")).toBeTruthy();
-    expect(summary().getByText("0 PDFs")).toBeTruthy();
+    expect(head()).toBe("Highlights");
     // One clear action, and no filters for nothing.
     expect(screen.queryByRole("toolbar", { name: "Filters" })).toBeNull();
   });
@@ -108,7 +107,7 @@ describe("the Highlights view", () => {
     expect(within(library).getByRole("button", { name: /A Zettelkasten primer/ }).textContent).toContain("3 highlights");
     await act(async () => fireEvent.click(within(rows()[0]!).getByRole("button", { name: "Make card" })));
     await expect.poll(() => within(library).getByRole("button", { name: /A Zettelkasten primer/ }).textContent).toContain("1 card");
-    expect(summary().getByText("1 card")).toBeTruthy();
+    expect(head()).toContain("1 PDF, 1 card");
     fireEvent.click(screen.getByRole("button", { name: "No card yet" }));
     expect(rows()).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "No card yet" }));

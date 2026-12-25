@@ -7,7 +7,7 @@ import { undoKey } from "../filmstrip/keys.ts";
 import { Ghost } from "./Ghost.tsx";
 import { bodyLineEdit } from "./lines.ts";
 import { textToMarkdown, titleMarkdown } from "./markdown.ts";
-import { type PastedSlide, slidesOfList } from "./pasted.ts";
+import { type PastedSlide, isList, slidesOfList } from "./pasted.ts";
 import { bodyElement, titleElement } from "./titles.ts";
 import { useDraft } from "./useDraft.ts";
 import { canStartTitle, createTitle, readField, writeField } from "./write.ts";
@@ -83,8 +83,10 @@ export const OutlineRow = memo(function OutlineRow({ session, api, slide, index,
   };
 
   const onTitlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = slidesOfList(event.clipboardData.getData("text/plain"));
-    if (pasted.length === 0) return;
+    const text = event.clipboardData.getData("text/plain");
+    const pasted = slidesOfList(text);
+    // Lines that are no list go in at the caret of a title that has words, as one line: a heading copied from a PDF comes in two.
+    if (pasted.length === 0 || (titleDraft.value.trim() !== "" && !isList(text))) return;
     event.preventDefault();
     // A copy pasted on the slides of the editor is not this: the words are the field's.
     event.stopPropagation();

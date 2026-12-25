@@ -55,6 +55,20 @@ describe("the name of a deck", () => {
     later.session.slides.setTitle("Lecture 4");
     later.write("Search");
     expect(later.name()).toBe("Lecture 4");
+    // Nor when the title says the same for a while.
+    later.write("Lecture 4");
+    later.write("Lecture 4, trees");
+    expect(later.name()).toBe("Lecture 4");
+  });
+
+  it("is given by hand in one step of undo, after which it follows again", async () => {
+    const { session, write, name } = await open();
+    write("Draft");
+    session.slides.setTitle("Lecture 4");
+    session.undo();
+    expect(name()).toBe("Draft");
+    write("Search");
+    expect(name()).toBe("Search");
   });
 
   it("follows words that came another way, and leaves a move of the title a step as small as any", async () => {

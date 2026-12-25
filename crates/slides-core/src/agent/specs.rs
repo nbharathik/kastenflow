@@ -62,6 +62,10 @@ const HIDDEN: &[&str] = &[
     // A Mermaid chart is written in the editor's Insert dialog; an assistant draws a flow with `add_diagram`.
     "add_mermaid",
     "update_mermaid",
+    // The editor's ready-made parts. Offered inside `update_elements` and `build_deck`.
+    "add_part",
+    "rearrange_slide",
+    "split_slide",
 ];
 
 /// Whether `name` is an operation that is not a tool of its own (see `HIDDEN`): it works inside

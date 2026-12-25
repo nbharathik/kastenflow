@@ -133,6 +133,7 @@ mod history_paths;
 mod history_two_handles;
 mod huge_notes;
 mod import_heptabase;
+mod import_losses;
 mod import_notion;
 mod import_obsidian;
 mod import_round_trip;

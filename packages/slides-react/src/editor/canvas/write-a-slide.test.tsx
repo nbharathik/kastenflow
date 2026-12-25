@@ -1,6 +1,6 @@
 // A slide is written with the keyboard alone: a new slide takes the first letters as its title, and Tab and Enter go from box to box.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
@@ -114,6 +114,22 @@ describe("going from box to box", () => {
     expect(slot("title")).toBeDefined();
   });
 
+  it("takes that box back with Ctrl+Z while nothing is written in it", async () => {
+    const { session, press, write, slot, wordsIn } = await open();
+    press("A");
+    press("Enter");
+    press("z", { ctrlKey: true });
+    expect(session.state.editing).toBeNull();
+    expect(slot("body")).toBeUndefined();
+    expect(wordsIn("title")).toBe("A");
+    act(() => session.redo());
+    act(() => session.startEditing(slot("body")!.id));
+    // Words of its own are undone first.
+    write("one");
+    press("z", { ctrlKey: true });
+    expect(session.state.editing).toBe(slot("body")!.id);
+  });
+
   it("breaks a line in a title with Shift+Enter", async () => {
     const { session, press, slot } = await open("title-body");
     press("A");
@@ -147,6 +163,25 @@ describe("a list begun by typing on its slot", () => {
     expect(session.slide.elements).toHaveLength(2);
     const again = slot("body")!;
     expect(again.type === "text" && again.text.paragraphs[0]?.runs[0]?.t).toBe("");
+  });
+});
+
+describe("the link card of an open box", () => {
+  it("can be pressed: the box stays open and the words get the link", async () => {
+    const { session, press, write, slot } = await open("title-body");
+    press("S");
+    write("ee this");
+    press("a", { ctrlKey: true });
+    press("k", { ctrlKey: true });
+    const field = await screen.findByRole("textbox", { name: "Link address" });
+    fireEvent.pointerDown(field, { button: 0 });
+    fireEvent.change(field, { target: { value: "example.org" } });
+    const apply = screen.getByRole("button", { name: "Apply" });
+    fireEvent.pointerDown(apply, { button: 0 });
+    fireEvent.click(apply);
+    expect(session.state.editing).toBe(slot("title")!.id);
+    press("Escape");
+    expect(JSON.stringify(slot("title"))).toContain("https://example.org");
   });
 });
 

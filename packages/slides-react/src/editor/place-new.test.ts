@@ -1,7 +1,7 @@
 // Where a new thing goes: the slot that is picked, then the first empty slot that suits it, then the free place in line with the title,
 // and never on somebody's words. Every way of adding something asks the same function.
 
-import type { Element } from "@kasten-slides/wasm";
+import type { Element, Text } from "@kasten-slides/wasm";
 import { describe, expect, it } from "vitest";
 
 import { newDeck } from "../test/engine.ts";
@@ -10,12 +10,14 @@ import { runCommand } from "./commands/index.ts";
 import { plainText } from "./factory.ts";
 import { insertPictures } from "./gallery/pictures.ts";
 import { insertBlock } from "./ideas/apply.ts";
-import { insertComposite } from "./insert-composite.ts";
+import { designIdeas } from "./ideas/ideas.ts";
+import { insertComposite, shownSlide } from "./insert-composite.ts";
 import { MemoryHost } from "./memory-host.ts";
-import { occupiedBy } from "./placement.ts";
+import { occupiedBy, placeNew } from "./placement.ts";
 import { EditorSession } from "./session/session.ts";
 import type { Box } from "./session/types.ts";
 import { EditorUi } from "./ui-state.ts";
+import { wordsBox } from "./words-box.ts";
 
 const crosses = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -76,6 +78,19 @@ describe("an empty slot", () => {
     expect(session.slide.elements.map((e) => e.type).sort()).toEqual(["group", "text"]);
   });
 
+  it("that is picked takes a part, and the slot beside it stays", async () => {
+    const { session, slot, box } = await open("two-columns");
+    const right = box(slot("body2"));
+    session.select([slot("body2").id]);
+    insertBlock(session, "steps");
+    const part = session.slide.elements.find((e) => e.type === "group")!;
+    expect(crosses(box(part), box(slot("body")))).toBe(false);
+    expect(box(part).x).toBeGreaterThanOrEqual(right.x - 1);
+    expect(session.slide.elements.some((e) => e.placeholder === "body2")).toBe(false);
+    session.undo();
+    expect(slot("body2").type).toBe("text");
+  });
+
   it("is not taken by a small thing, unless it is picked", async () => {
     const { session, slot, last } = await open("title-body");
     insertComposite(session, "math");
@@ -85,6 +100,25 @@ describe("an empty slot", () => {
     session.select([slot("body").id]);
     insertComposite(session, "math");
     expect(last().placeholder).toBe("body");
+  });
+});
+
+describe("another layout", () => {
+  it("moves what fills a slot with the slot, off the slots that are empty there", async () => {
+    const { session, slot, last, box } = await open("title-body");
+    insertComposite(session, "chart");
+    const chart = last();
+    session.slides.setLayout("title-image");
+    const now = session.slide.elements.find((e) => e.id === chart.id)!;
+    expect(crosses(box(now), box(slot("image")))).toBe(false);
+    // The idea with a layout shows it there before it is picked, and what the layout has no slot for is not offered it.
+    session.undo();
+    const deck = { ...session.deck, theme: { ...session.deck.theme, layouts: session.deck.theme.layouts.filter((l) => /^(title-image|title-body|title-only)$/.test(l.name)) } };
+    const slide = { ...session.slide, elements: session.slide.elements.map((e) => (e.placeholder === "title" && e.type === "text" ? { ...e, text: plainText("Sales") } : e)) };
+    const ideas = designIdeas({ deck, ideas: () => [] }, slide);
+    const idea = ideas.find((i) => i.id === "layout:title-image")!;
+    expect(idea.preview.elements.find((e) => e.id === chart.id)).toMatchObject({ x: box(now).x, w: box(now).w });
+    expect(ideas.map((i) => i.id)).not.toContain("layout:title-only");
   });
 });
 
@@ -99,6 +133,16 @@ describe("the free place", () => {
     expect(crosses(placed, words), JSON.stringify(placed)).toBe(false);
     expect(crosses(placed, box(slot("title")))).toBe(false);
     expect(placed.w).toBeGreaterThan(300);
+  });
+
+  it("lets a table be narrower, never lower than its words", async () => {
+    const { session, slot, box, write } = await open("title-body");
+    write("title", "Seven points");
+    write("body", "One", "Two", "Three", "Four", "Five", "Six", "Seven");
+    const on = shownSlide(session);
+    const { box: placed } = placeNew(on, { w: 480, h: 132 }, { slots: "block", fit: "wide", least: { w: 180, h: 120 } });
+    expect(placed.h).toBe(132);
+    expect(crosses(placed, wordsBox(session.deck.theme, box(slot("body")), (slot("body") as { text: Text }).text, { style: "body" })), JSON.stringify(placed)).toBe(false);
   });
 
   it("starts at the title's left edge under a title alone", async () => {
@@ -160,6 +204,24 @@ describe("pasted words", () => {
       ["Inside", "bullet", 1],
       ["Two", "bullet", 0],
     ]);
+  });
+
+  it("have their numbers back as the list's own, and keep one the list would give another", async () => {
+    const pasted = async (words: string) => {
+      const { session, slot } = await open("title-body");
+      session.select([slot("body").id]);
+      pasteWords(session, words);
+      const body = slot("body");
+      return body.type === "text" ? body.text.paragraphs.map((p) => [p.runs[0]?.t, p.list ?? null, p.level ?? 0]) : [];
+    };
+    expect(await pasted("1. First\n2. Second\n   a. sub\n3. Third")).toEqual([
+      ["First", "number", 0],
+      ["Second", "number", 0],
+      ["sub", "number", 1],
+      ["Third", "number", 0],
+    ]);
+    expect(await pasted("3) Third\n4) Fourth")).toEqual([["3) Third", null, 0], ["4) Fourth", null, 0]]);
+    expect(await pasted("- One\n    - Inside\netc. and more")).toEqual([["One", "bullet", 0], ["Inside", "bullet", 1], ["etc. and more", "bullet", 0]]);
   });
 
   it("are a code block in the slot for code", async () => {

@@ -3,15 +3,15 @@
 import type { Theme } from "@kasten-slides/wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { newDeck } from "../test/engine.ts";
+import { earlierDeck } from "../test/engine.ts";
 import { COLOR_TOKENS, colorOf, hexOf, isColorToken } from "./color.ts";
 
 let light: Theme;
 let dark: Theme;
 
 beforeAll(async () => {
-  light = (await newDeck("Light deck", "Light")).deck.theme;
-  dark = (await newDeck("Dark deck", "Dark")).deck.theme;
+  light = (await earlierDeck("Light deck", "Light")).deck.theme;
+  dark = (await earlierDeck("Dark deck", "Dark")).deck.theme;
 });
 
 describe("colorOf", () => {

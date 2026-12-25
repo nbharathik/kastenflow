@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { momentOf, readableDate, relativeTime } from "../../../lib/dates";
 import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { localStamp } from "../../templates/template-vars";
 import { Disclosure } from "../../../ui/Disclosure";
 import { DayActivity } from "../../journal/DayActivity";
+import { linksOut } from "../../panel/links/links-out";
 import { iconOf, readable, titleOf } from "../names";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { openMenuHandlers } from "../../../shell/open-menu";
@@ -12,14 +13,24 @@ import { useLiveMeta } from "../note-stats";
 import { howFromPage } from "../open-how";
 import { useWorkspace } from "../store";
 import { childrenOf } from "../tree";
+import type { BodyStore } from "./use-page-editor";
 
-/** Below the page, folded away until asked: its sub-pages, the pages that
- * link to it, what else happened that day (on a journal day) and the page's
- * details. Each toggle remembers whether it was left open. */
-export function PageFooter({ note, client }: { note: NoteMeta; client: VaultClient }) {
+/** Whether one of the toggles there used to be was left open. */
+const leftOpen = (): boolean => {
+  try {
+    return ["page.backlinks", "page.details"].some((id) => localStorage.getItem(`kasten.disclosure.${id}`) === "1");
+  } catch {
+    return false;
+  }
+};
+
+/** Below the page: the sub-pages its text does not name, and one quiet line
+ * that unfolds the pages that link to it, what else happened that day (on a
+ * journal day) and the page's details. */
+export function PageFooter({ note, client, body }: { note: NoteMeta; client: VaultClient; body?: BodyStore }) {
   // The footer reads the list itself, so a save elsewhere draws the footer and not the whole page around it.
   const notes = useWorkspace((s) => s.notes);
-  const children = note.kind === "journal" ? [] : childrenOf(notes, note);
+  const children = useUnnamed(note.kind === "journal" ? NONE : childrenOf(notes, note), note, notes, body);
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
   // Saving this page cannot change what links to it; other notes can.
   const others = useOthers(notes, note.path);
@@ -38,28 +49,55 @@ export function PageFooter({ note, client }: { note: NoteMeta; client: VaultClie
     };
   }, [client, note.title, note.path, others]);
 
+  const links = backlinks.length;
   return (
     <footer className="kasten-page-footer" aria-label="About this page">
       {children.length > 0 && (
-        <Disclosure id="page.subpages" title="Sub-pages" meta={children.length}>
+        <section className="kasten-footer-subpages" aria-label="Sub-pages">
           {children.map((child) => (
             <FooterLink key={child.path} note={child} from={note.path} />
           ))}
-        </Disclosure>
+        </section>
       )}
-      {backlinks.length > 0 && (
-        <Disclosure id="page.backlinks" title={`${backlinks.length} ${backlinks.length === 1 ? "page links" : "pages link"} here`}>
-          {backlinks.map((link) => (
-            <FooterLink key={link.path} note={{ path: link.path, title: link.title, icon: link.icon, kind: "page" }} from={note.path} detail={readable(link.snippet)} />
-          ))}
-        </Disclosure>
-      )}
-      {note.kind === "journal" && <DayActivity day={note.title} />}
-      <Disclosure id="page.details" title="Details">
+      <Disclosure id="page.about" defaultOpen={leftOpen()} title={links > 0 ? `${links} ${links === 1 ? "link" : "links"}, details` : "Details"}>
+        {links > 0 && (
+          <section aria-label="Pages that link here">
+            <h3 className="kasten-footer-head">Pages that link here</h3>
+            {backlinks.map((link) => (
+              <FooterLink key={link.path} note={{ path: link.path, title: link.title, icon: link.icon, kind: "page" }} from={note.path} detail={readable(link.snippet)} />
+            ))}
+          </section>
+        )}
         <Details note={note} />
+        {note.kind === "journal" && <DayActivity day={note.title} />}
       </Disclosure>
     </footer>
   );
+}
+
+const NONE: NoteMeta[] = [];
+/** The text is looked at again this long after the last key. */
+const SETTLE_MS = 500;
+
+/** The sub-pages that the page's own text does not link to: the others are in it already. */
+function useUnnamed(children: NoteMeta[], note: NoteMeta, notes: readonly NoteMeta[], body?: BodyStore): NoteMeta[] {
+  const [text, setText] = useState(() => body?.get() ?? "");
+  const any = children.length > 0;
+  useEffect(() => {
+    if (!body || !any) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setText(body.get());
+    const stop = body.subscribe(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setText(body.get()), SETTLE_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [body, any]);
+  const named = useMemo(() => new Set(any ? linksOut(text, notes, note).flatMap((l) => (l.kind === "page" ? [l.note.path] : [])) : []), [any, text, notes, note]);
+  return children.filter((child) => !named.has(child.path));
 }
 
 type Linked = Pick<NoteMeta, "path" | "title" | "icon" | "kind">;
@@ -106,7 +144,7 @@ function Details({ note: listed }: { note: NoteMeta }) {
 }
 
 /** The day and time it was where the stamp was written, and how long ago. */
-const when = (stamp: string, millis: number) => `${readableDate(stamp)} · ${relativeTime(millis)}`;
+const when = (stamp: string, millis: number) => `${readableDate(stamp)}, ${relativeTime(millis)}`;
 
 /** A value that changes when any note but `path` changes. */
 function useOthers(notes: NoteMeta[], path: string): NoteMeta[] {

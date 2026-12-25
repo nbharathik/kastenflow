@@ -2,8 +2,10 @@
 // layout kept for each vault (`vault-window.ts`), so that it reopens as it
 // was left.
 
+import type { NoteMeta } from "../../lib/vault/types";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
+import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
@@ -116,13 +118,14 @@ export function derive(layout: Layout): Pick<LayoutState, "layout" | "place" | "
 }
 
 type Set = (partial: Partial<LayoutState> | ((s: LayoutState) => Partial<LayoutState>)) => void;
-type Get = () => LayoutState & { recentVisit(place: Place): void };
+type Get = () => LayoutState & { notes: readonly NoteMeta[]; recentVisit(place: Place): void };
 
 /** The layout actions, for the workspace store. */
 export function layoutSlice(set: Set, get: Get) {
   const apply = (next: Layout) => {
     // Going to another place, tab or pane: what a save just counted reaches the lists now, not up to 2 s after.
     settleStats();
+    keepYesterday(get().layout, get().notes);
     set(derive(next));
     const { stack, stackOpen } = get();
     keep({ layout: next, stack, stackOpen });
@@ -192,7 +195,9 @@ export function layoutSlice(set: Set, get: Get) {
         opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
-        apply(tabs.closePane(get().layout, paneId));
+        const { layout, notes } = get();
+        keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
+        apply(tabs.closePane(layout, paneId));
       },
       cycleTab(step: 1 | -1) {
         apply(tabs.cycleTab(get().layout, step));

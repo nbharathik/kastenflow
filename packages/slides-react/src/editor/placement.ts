@@ -21,6 +21,8 @@ const BACKGROUND = 0.75;
 
 const EPSILON = 1e-6;
 
+type Size = { w: number; h: number };
+
 /** How good a free rectangle is: by its area, or by how large it lets a thing of a size be. */
 type Score = (box: Box) => number;
 const area: Score = (box) => box.w * box.h;
@@ -84,6 +86,22 @@ export function cornerBox(size: { w: number; h: number }, corner: Corner, slide:
   return { x: Math.round(x), y: Math.round(slide.h - CORNER.bottom - size.h), w: size.w, h: size.h };
 }
 
+/**
+ * The corner itself or, when something small stands at the foot of the slide there (its number, the name of the talk),
+ * the place beside or over that; undefined when neither is free.
+ */
+function inCorner(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner: Corner): Box | undefined {
+  const inTheWay = (box: Box): Box | undefined => obstacles.find((o) => crosses(inflate(o, 4), box));
+  const there = cornerBox(size, corner, slide);
+  const taken = inTheWay(there);
+  if (!taken) return there;
+  if (taken.y < slide.h * 0.8) return undefined;
+  const beside = { ...there, x: Math.round(corner === "bottom-right" ? taken.x - GAP / 2 - size.w : taken.x + taken.w + GAP / 2) };
+  const over = { ...there, y: Math.round(taken.y - GAP / 2 - size.h) };
+  const near = corner === "bottom-right" ? [beside, over] : [over, beside];
+  return near.find((box) => box.x >= 0 && box.x + box.w <= slide.w && box.y >= 0 && !inTheWay(box));
+}
+
 /** How far each element put over the others is moved from the one before it, so that it does not hide exactly behind it. */
 const CASCADE = 24;
 
@@ -98,14 +116,22 @@ export function boxFor(size: { w: number; h: number }, obstacles: readonly Box[]
   return freeBoxFor(size, obstacles, slide, corner, title) ?? middleBox(size, obstacles, slide);
 }
 
+/** The part of the slide a new thing goes on: inside the margins, or as wide as the title. */
+function frameOf(slide: Size, title?: Box | null): Box {
+  const side = title ? Math.max(0, Math.min(title.x, slide.w / 2)) : MARGIN.x;
+  return { x: side, y: MARGIN.y, w: slide.w - 2 * side, h: slide.h - 2 * MARGIN.y };
+}
+
+/** The left edge of a place: exactly the frame's where it begins there, since a design's title need not stand on a whole number, else a whole number. */
+const inLine = (x: number, frame: Box): number => (x === frame.x ? x : Math.round(x));
+
 /** `boxFor` where there is room for it; null where there is not. */
 function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner, title?: Box | null): Box | null {
   if (corner) {
-    const there = cornerBox(size, corner, slide);
-    if (!obstacles.some((o) => crosses(inflate(o, 4), there))) return there;
+    const there = inCorner(size, obstacles, slide, corner);
+    if (there) return there;
   }
-  const side = title ? Math.max(0, Math.min(title.x, slide.w / 2)) : MARGIN.x;
-  const frame: Box = { x: side, y: MARGIN.y, w: slide.w - 2 * side, h: slide.h - 2 * MARGIN.y };
+  const frame = frameOf(slide, title);
   const around = obstacles.map((o) => inflate(o, GAP));
   const fits = (room: Box): number => Math.min(1, room.w / size.w, room.h / size.h);
   // In line with a title, the place that lets the thing be largest is the best; without one, the largest place.
@@ -113,7 +139,22 @@ function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], s
   if (!free || fits(free) < LEAST) return null;
   const w = Math.max(1, Math.round(size.w * fits(free)));
   const h = Math.max(1, Math.round(size.h * fits(free)));
-  if (title) return { x: Math.round(free.x), y: Math.round(free.y), w, h };
+  if (title) return { x: inLine(free.x, frame), y: Math.round(free.y), w, h };
+  return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
+}
+
+/**
+ * The free place for a thing that takes the width there is and keeps its height (a table): never smaller than `least`, so its words can
+ * still be read. Null where there is no such place.
+ */
+function wideBoxFor(size: Size, least: Size, obstacles: readonly Box[], slide: Size, title: Box | null): Box | null {
+  const low = { w: Math.min(size.w, least.w), h: Math.min(size.h, least.h) };
+  const frame = frameOf(slide, title);
+  const free = largestFree(frame, obstacles.map((o) => inflate(o, GAP)), (room) => (room.w < low.w || room.h < low.h ? 0 : Math.min(1, room.w / size.w) * Math.min(1, room.h / size.h)));
+  if (!free || free.w < low.w || free.h < low.h) return null;
+  const w = Math.round(Math.min(size.w, free.w));
+  const h = Math.round(Math.min(size.h, free.h));
+  if (title) return { x: inLine(free.x, frame), y: Math.round(free.y), w, h };
   return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
 }
 
@@ -188,9 +229,12 @@ export interface PlaceHow {
    */
   slots?: "picture" | "block" | "code" | "none";
   /**
-   * What it does with a slot: `fill` takes all of it, `wide` its width, and `contain` (the default) keeps its own shape inside it.
+   * What it does with a slot: `fill` takes all of it, `wide` its width, and `contain` (the default) keeps its own shape inside it. In the
+   * free place a `wide` thing takes the width there is and keeps its height; the others keep their shape.
    */
   fit?: "fill" | "wide" | "contain";
+  /** The least a `wide` thing can be with its words still readable. */
+  least?: Size | undefined;
   /** A small thing for the edge of the slide: that corner when it is free, and never a slot. */
   corner?: Corner | undefined;
 }
@@ -259,10 +303,15 @@ export function placeNew(on: PlaceOn, size: { w: number; h: number }, how: Place
   const slot = how.corner ? undefined : slotToFill(on, how.slots ?? "none");
   const room = slot ? boxOf(on.theme, on.layout, slot) : null;
   if (slot && room) {
-    const box = how.fit === "fill" ? room : how.fit === "wide" ? { ...room, h: Math.min(size.h, room.h) } : containIn(room, size, slot.type === "image");
+    const box = how.fit === "fill" ? room : how.fit === "wide" ? { ...room, h: Math.max(Math.min(size.h, room.h), Math.min(how.least?.h ?? 0, on.size.h - room.y)) } : containIn(room, size, slot.type === "image");
     return { box, slot: { id: slot.id, role: slot.placeholder ?? "" } };
   }
   const title = titleBox(on);
   const all = inTheWay(on, true);
+  if (how.fit === "wide") {
+    const least = how.least ?? { w: 0, h: 0 };
+    const shown = inTheWay(on, false);
+    return { box: wideBoxFor(size, least, all, on.size, title) ?? wideBoxFor(size, least, shown, on.size, title) ?? middleBox(size, shown, on.size) };
+  }
   return { box: freeBoxFor(size, all, on.size, how.corner, title) ?? boxFor(size, inTheWay(on, false), on.size, how.corner, title) };
 }

@@ -112,7 +112,7 @@ export async function chooseDiagram(session: EditorSession): Promise<void> {
     const picture = await host.pickDiagram();
     if (picture) await insertDiagram(session, picture);
   } catch (err) {
-    host.notify?.(message(err));
+    host.notify?.(message(err), "failed");
   }
 }
 
@@ -125,8 +125,8 @@ export async function editDiagram(session: EditorSession): Promise<void> {
   try {
     const picture = await host.editDiagram(picked.source);
     if (!picture) return;
-    if (!(await replaceDiagram(session, slideId, picked.id, picture))) host.notify?.("The slide changed while the diagram was open, so its picture was not replaced here.");
+    if (!(await replaceDiagram(session, slideId, picked.id, picture))) host.notify?.("The slide changed while the diagram was open, so its picture was not replaced here.", "failed");
   } catch (err) {
-    host.notify?.(message(err));
+    host.notify?.(message(err), "failed");
   }
 }

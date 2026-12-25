@@ -32,7 +32,7 @@ describe("the Insert menu", () => {
     return [...open.querySelectorAll(":scope > button > .ks-menu-label")].map((r) => r.firstChild?.textContent);
   };
 
-  it("lists the twelve composites under their groups, and then the gallery", async () => {
+  it("lists the composites and ready-made parts under their groups, and then the gallery", async () => {
     await setup();
     click(bar("Insert"));
     expect(rowNames().at(-2)).toMatch(/^Insert gallery/);
@@ -49,13 +49,14 @@ describe("the Insert menu", () => {
       "Step label",
       "Timer",
       "Mermaid diagram…",
-      "Agenda block",
-      "Quote block",
-      "Key number block",
-      "Timeline block",
-      "Team block",
-      "Comparison block",
-      "2 × 2 grid block",
+      "Agenda",
+      "Timeline",
+      "Numbered steps",
+      "Comparison",
+      "2 by 2",
+      "Team",
+      "Quote",
+      "Key number",
     ]);
   });
 

@@ -61,6 +61,11 @@ describe("Import PowerPoint…", () => {
     await waitFor(() => expect(failed).toHaveBeenCalled());
     expect(String(failed.mock.calls[0]?.[0]).length).toBeGreaterThan(10);
     expect(client.createDeck).not.toHaveBeenCalled();
+    // With nowhere of its own to say so, it is a notice that stays.
+    cleanup();
+    render(<ImportButton project={null}>Import PowerPoint…</ImportButton>);
+    fireEvent.change(screen.getByLabelText("PowerPoint file"), { target: { files: [new File(["words"], "notes.pptx")] } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(failed.mock.calls[0]![0], "failed"));
     // The button is usable again.
     await act(async () => {});
     expect(screen.getByRole("button", { name: "Import PowerPoint…" }).hasAttribute("disabled")).toBe(false);

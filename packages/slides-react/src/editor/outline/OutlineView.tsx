@@ -4,6 +4,7 @@ import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
+import { useNews } from "../../use-kept.ts";
 import { editorOf, focusIsLost } from "../focus/home.ts";
 import { isSelectAllKey } from "../select-all/dom.ts";
 import { type OutlineApi, OutlineRow } from "./OutlineRow.tsx";
@@ -74,7 +75,9 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
   useEffect(() => ui.areas.register("outline", () => root.current && selectAllText(root.current)), [ui]);
 
   // Opening the outline shows the slide that was being edited.
+  const opening = useNews();
   useLayoutEffect(() => {
+    if (!opening()) return;
     root.current?.querySelector(`[data-slide="${shown}"]`)?.scrollIntoView?.({ block: "nearest" });
     // It is there to be written in: its caret is in the title of that slide, unless somebody is typing somewhere else.
     const now = document.activeElement;

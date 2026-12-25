@@ -11,6 +11,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { movedValue, propOf } from "../panel/properties/values";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
+import type { Say } from "../workspace/undo";
 import { asDay, type DateItem } from "./dates";
 import { dayLabel, itemId, rangeLabel, type Pending } from "./layout";
 import { rangeId, type DateRange } from "./ranges";
@@ -109,11 +110,11 @@ export function useMoves(): Moves {
    * dragging a range's end leaves its start as written, while a move back
    * after one still on its way writes everything the first one changed. */
   const write = useCallback(
-    (target: MoveTarget, values: readonly unknown[], days: readonly string[]): Promise<boolean> => {
+    (target: MoveTarget, values: readonly unknown[], days: readonly string[], say: Say = useWorkspace.getState().toast): Promise<boolean> => {
       const { id } = target;
       const queue = queues.current.get(id) ?? { last: Promise.resolve(), count: 0 };
       const run = async () => {
-        const { client, noteChanged, toast, notes } = useWorkspace.getState();
+        const { client, noteChanged, notes } = useWorkspace.getState();
         try {
           if (!client) return false;
           const now = notes.find((note) => note.path === target.path)?.props;
@@ -126,7 +127,7 @@ export function useMoves(): Moves {
           noteChanged(saved.meta);
           return true;
         } catch (err) {
-          toast(message(err), "failed");
+          say(message(err), "failed");
           return false;
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
@@ -154,16 +155,16 @@ export function useMoves(): Moves {
       useWorkspace.getState().toast(words.done, {
         label: "Undo",
         fits: () => holdsNow(target, moved),
-        run: async () => {
+        run: async (say) => {
           show(target.id, fromDays);
-          const ok = await write(target, from, fromDays);
-          if (ok) useWorkspace.getState().toast(words.undone);
+          const ok = await write(target, from, fromDays, say);
+          if (ok) say(words.undone);
           return ok;
         },
         fitsAgain: () => holdsNow(target, from),
-        again: () => {
+        again: (say) => {
           show(target.id, to);
-          return write(target, moved, to);
+          return write(target, moved, to, say);
         },
       });
     },

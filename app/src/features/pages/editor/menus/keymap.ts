@@ -3,6 +3,7 @@
 // Ctrl+Alt+4 makes a to-do here, not a level-4 heading. Keys the page itself
 // handles (Ctrl+K without a selection opens search) fall through.
 
+import { useShell } from "../../../../lib/store";
 import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
@@ -105,7 +106,8 @@ function bindings(ctx: Ctx): Record<string, Command> {
     // With blocks selected, Shift and an arrow grow the selection; in text they select text as usual.
     "Shift-ArrowUp": extendBlockSelection(-1),
     "Shift-ArrowDown": extendBlockSelection(1),
-    Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || selectCurrentBlock(state, dispatch, view),
+    // In focus mode it is the way out, also with the caret in the text.
+    Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
     Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
@@ -130,6 +132,13 @@ function openMenuHere(view: EditorView): boolean {
   })();
   openBlockMenu(view, picked?.from ?? block.pos, () => caret, picked && picked.count > 1 ? picked : undefined);
   return true;
+}
+
+/** Escape in the text brings the window back first; ProseMirror keeps the key from the window's own shortcuts. */
+function leaveFocus(run: boolean): boolean {
+  const { focusMode, toggleFocus } = useShell.getState();
+  if (focusMode && run) toggleFocus();
+  return focusMode;
 }
 
 export const notionKeymap = $prose((ctx) => {

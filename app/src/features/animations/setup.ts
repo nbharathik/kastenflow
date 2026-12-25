@@ -2,7 +2,7 @@
 // frame, as a code picture's does, because the window's own policy lets no script run that is written into a page. In a browser the
 // package writes the page into the frame itself.
 
-import { setFrameSource } from "@kasten-slides/animation";
+import { setFrameSource } from "@kasten-slides/animation/frame-source";
 import { isTauri } from "@tauri-apps/api/core";
 
 import { tauriGeneratorBackend } from "../slides/generator/backend";

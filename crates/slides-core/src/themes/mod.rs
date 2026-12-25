@@ -1,108 +1,71 @@
-//! The built-in themes: Light, Dark, Serif and Lecture, and the seven designed ones, Minimal, Bold,
-//! Modern, Academic, Pitch, Dark Studio and Warm Paper.
+//! The built-in themes: nine designs, most of them light and dark, and three themes kept from
+//! earlier versions.
 //!
 //! A theme is plain data. A deck copies the one it starts from, so it opens
 //! the same wherever it goes and never looks this catalog up again.
 //!
-//! All of them offer the same twelve layouts under the same names, so a deck can
-//! change theme and keep every slide's layout. They differ in colour and type,
-//! in the stripes, rules and marks of their master and, in Lecture's case, in a
-//! header bar with a logo that pushes content down. Every theme is drawn for a
-//! 960 by 540 slide; [`by_name_sized`] refits one to the size of a deck.
+//! The designs offer the same layouts under the same names, so a deck can change theme and keep
+//! every slide's layout; the earlier themes have the twelve of them there were. Every theme is drawn
+//! for a 960 by 540 slide; [`by_name_sized`] refits one to the size of a deck.
 
+mod accent;
+mod catalogue;
 mod designs;
+pub mod earlier;
 mod fonts;
-mod layouts;
 mod master;
 mod palette;
 pub mod samples;
-mod styles;
 #[cfg(test)]
 mod tests;
 
-use crate::model::{Colors, Element, Extra, Fonts, Highlight, Layout, Size, Theme};
+pub use accent::{is_dark, readable_accent};
+pub use catalogue::{ThemeCard, cards};
+pub use designs::{dark, light};
+pub use fonts::{PAIRS as FONT_PAIRS, pair as font_pair};
+
+use crate::model::{Extra, Size, Theme};
 use crate::resize::{Fit, scale_theme};
 use crate::units::{SLIDE_HEIGHT, SLIDE_WIDTH};
 
-const LIGHT: &str = "Light";
-const DARK: &str = "Dark";
-const SERIF: &str = "Serif";
-const LECTURE: &str = "Lecture";
-const MINIMAL: &str = "Minimal";
-const BOLD: &str = "Bold";
-const MODERN: &str = "Modern";
-const ACADEMIC: &str = "Academic";
-const PITCH: &str = "Pitch";
-const DARK_STUDIO: &str = "Dark Studio";
-const WARM_PAPER: &str = "Warm Paper";
-
 /// The theme a new deck starts from.
-pub const DEFAULT: &str = LIGHT;
+pub const DEFAULT: &str = "Light";
 
 /// Builds one of the themes.
 type Build = fn() -> Theme;
 
 /// The built-in themes by name, in the order a picker lists them.
-const BUILT_IN: [(&str, Build); 11] = [
-    (LIGHT, light),
-    (DARK, dark),
-    (SERIF, serif),
-    (LECTURE, lecture),
-    (MINIMAL, designs::minimal),
-    (BOLD, designs::bold),
-    (MODERN, designs::modern),
-    (ACADEMIC, designs::academic),
-    (PITCH, designs::pitch),
-    (DARK_STUDIO, designs::dark_studio),
-    (WARM_PAPER, designs::warm_paper),
+const BUILT_IN: [(&str, Build); 20] = [
+    ("Light", designs::light),
+    ("Dark", designs::dark),
+    ("Classic", designs::classic),
+    ("Classic Dark", designs::classic_dark),
+    ("Warm Paper", designs::warm_paper),
+    ("Warm Paper Dark", designs::warm_paper_dark),
+    ("Academic", designs::academic),
+    ("Academic Dark", designs::academic_dark),
+    ("Lecture", designs::lecture),
+    ("Lecture Dark", designs::lecture_dark),
+    ("Modern", designs::modern),
+    ("Modern Dark", designs::modern_dark),
+    ("Minimal", designs::minimal),
+    ("Minimal Dark", designs::minimal_dark),
+    ("Bold", designs::bold),
+    ("Bold Dark", designs::bold_dark),
+    ("Report", designs::report),
+    ("Serif", earlier::serif),
+    ("Pitch", earlier::pitch),
+    ("Dark Studio", earlier::dark_studio),
 ];
 
-/// White paper, Inter, and the blue, red, yellow and green of Google's own slides.
-pub fn light() -> Theme {
-    theme(
-        LIGHT,
-        palette::light(),
-        fonts::sans(),
-        layouts::twelve(&layouts::PLAIN),
-        vec![master::slide_number()],
-    )
-}
-
-/// The light theme's type and layouts on near-black paper.
-pub fn dark() -> Theme {
-    theme(
-        DARK,
-        palette::dark(),
-        fonts::sans(),
-        layouts::twelve(&layouts::PLAIN),
-        vec![master::slide_number()],
-    )
-}
-
-/// Warm paper and serif headings, set in the fonts PowerPoint ships with.
-pub fn serif() -> Theme {
-    theme(
-        SERIF,
-        palette::serif(),
-        fonts::serif(),
-        layouts::twelve(&layouts::PLAIN),
-        vec![master::slide_number()],
-    )
-}
-
-/// The university look: a grey header bar across the top of every content
-/// slide, with the university's logo at its right. The title and section
-/// slides go without the bar, the logo and the number.
+/// A lecture's design, which has a place for a logo and a margin for notes.
 pub fn lecture() -> Theme {
-    let mut layouts = layouts::twelve(&layouts::BARRED);
-    for layout in layouts
-        .iter_mut()
-        .filter(|layout| matches!(layout.name.as_str(), "title" | "section"))
-    {
-        layout.hide_master = true;
-    }
-    let master = vec![master::header_bar(), master::logo(), master::slide_number()];
-    theme(LECTURE, palette::lecture(), fonts::sans(), layouts, master)
+    designs::lecture()
+}
+
+/// Warm paper and serif headings, kept from an earlier version.
+pub fn serif() -> Theme {
+    earlier::serif()
 }
 
 /// The built-in themes, in the order a picker lists them.
@@ -136,46 +99,66 @@ pub fn by_name_sized(name: &str, size: &Size) -> Option<Theme> {
     Some(found)
 }
 
-/// What the themes share: how a dimmed element looks and the outline of a
-/// highlighted one, and the text styles of the first four.
-fn theme(
-    name: &str,
-    colors: Colors,
-    fonts: Fonts,
-    layouts: Vec<Layout>,
-    master: Vec<Element>,
-) -> Theme {
-    Theme {
-        name: name.to_owned(),
-        colors,
-        fonts,
-        text_styles: styles::text_styles(),
-        layouts,
-        master,
-        dimmed_opacity: 0.25,
-        highlight: Highlight {
-            color: "accent1".to_owned(),
-            width: 2.0,
-            extra: Extra::new(),
-        },
-        new_slide_layout: None,
-        extra: Extra::new(),
-    }
+/// The Light theme of versions before the designs had one grid: what a deck made then carries, and is
+/// drawn with for good.
+pub fn earlier_light() -> Theme {
+    earlier::light()
 }
 
-/// The names of the twelve layouts every built-in theme offers. A layout a person made never
-/// takes one of these names, which is how an editor tells the two apart.
-pub const BUILT_IN_LAYOUTS: [&str; 12] = [
+/// The name of the slot whose hint is `prompt` in the built-in layouts, so a slot read from another
+/// file is known by what it asks for.
+pub fn slot_prompted(prompt: &str) -> Option<String> {
+    let layouts = light().layouts;
+    let mut slots = layouts.iter().flat_map(|l| &l.placeholders);
+    slots
+        .find(|slot| slot.prompt == prompt.trim())
+        .map(|slot| slot.role.clone())
+}
+
+/// The name of the built-in layout that is called `label`, for a file that keeps only the label.
+pub fn layout_called(label: &str) -> Option<String> {
+    let label = label.trim();
+    light()
+        .layouts
+        .into_iter()
+        .find(|layout| layout.label.eq_ignore_ascii_case(label))
+        .map(|layout| layout.name)
+}
+
+/// The nine text styles without a look of their own: what a file from another program starts from.
+pub fn plain_text_styles() -> std::collections::BTreeMap<String, crate::model::TextStyle> {
+    earlier::text_styles()
+}
+
+/// The names of the layouts every design offers. A layout a person makes never takes one of these
+/// names, which is how an editor tells the two apart.
+pub const BUILT_IN_LAYOUTS: [&str; 19] = [
     "title",
     "section",
+    "agenda",
     "title-body",
     "title-only",
     "two-columns",
-    "title-image",
-    "image-caption",
-    "code",
     "comparison",
+    "title-image",
+    "image-left",
+    "image-full",
+    "image-caption",
+    "table",
+    "chart",
     "big-number",
     "quote",
+    "code",
+    "references",
+    "thanks",
     "blank",
 ];
+
+/// A theme from before the calm parts: what a deck that was made earlier is drawn with.
+#[cfg(test)]
+pub(crate) fn before_calm() -> Theme {
+    Theme {
+        parts: None,
+        ..light()
+    }
+}

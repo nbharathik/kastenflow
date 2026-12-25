@@ -110,14 +110,14 @@ export async function pictureAt(player: Player, file: AnimationFile, theme: Anim
  * The still of an animation, ready for its file: `editAnimation(text, { still: s.still, settings: s.settings })`. Without a moment it is
  * the one the file's still has now, or the best one.
  */
-export async function stillOf(file: AnimationFile, options: PictureOptions & { at?: Moment } = {}): Promise<{ still: string; settings: { still: { of: string; step: number; time: number }; steps: AnimationFile["settings"]["steps"] }; state: PlayerState }> {
+export async function stillOf(file: AnimationFile, options: PictureOptions & { at?: Moment } = {}): Promise<{ still: string; settings: { still: { of: string; step: number; time: number }; steps: AnimationFile["settings"]["steps"]; description?: string }; state: PlayerState }> {
   return withPlayer(file, options, async (player, state) => {
     const kept = file.settings.still;
     const known = kept && kept.step < state.steps.length ? { step: kept.step, time: Math.min(kept.time, state.steps[kept.step]!.seconds) } : null;
     const picture = await pictureAt(player, file, options.theme, options.at ?? known ?? (await bestMoment(player, state)));
     return {
       still: picture.svg,
-      settings: { still: { of: await drawnFrom(file), step: picture.step, time: Math.round(picture.time * 1000) / 1000 }, steps: stepsFor(state) },
+      settings: { still: { of: await drawnFrom(file), step: picture.step, time: Math.round(picture.time * 1000) / 1000 }, steps: stepsFor(state), ...(state.about && { description: state.about }) },
       state: player.state,
     };
   });

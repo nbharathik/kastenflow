@@ -17,6 +17,7 @@ use crate::ids::{ELEMENT, SLIDE};
 use crate::model::{Deck, Element, Slide, Text, TextFit};
 use crate::page::{self, Sizes};
 use crate::resolve::Rect;
+use crate::table_fit::suit_columns;
 
 op_types! {
     /// Puts a page on slides: one for each of its sections.
@@ -150,6 +151,7 @@ impl Op for AddPageSlides {
                     let words = !page::text_paragraphs(&part.blocks).is_empty();
                     let place = if words { page::split(area).1 } else { area };
                     let mut extra = page::media_elements(&part.blocks, place, &self.sizes);
+                    suit_columns(&cx.deck.theme, &mut extra);
                     assign_ids(&mut extra, &mut used, cx.ids, true);
                     slide.elements.extend(extra);
                 }
@@ -157,6 +159,7 @@ impl Op for AddPageSlides {
                 // A layout with no body slot has nowhere to put the words: they go in a box of their own, under the title.
                 let area = room_for(&cx.deck.size, &cx.deck.theme, &slide);
                 let mut extra = page::contents(&part.blocks, area, &self.sizes);
+                suit_columns(&cx.deck.theme, &mut extra);
                 assign_ids(&mut extra, &mut used, cx.ids, true);
                 slide.elements.extend(extra);
             }

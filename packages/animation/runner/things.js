@@ -351,6 +351,7 @@
   A.settle = (thing, late) => {
     for (const [prop, value] of late.sort((a, b) => (a[0] === "at" ? -1 : b[0] === "at" ? 1 : 0))) {
       if (prop === "at") thing.place(value);
+      else if (typeof value === "string" && !Number.isFinite(Number(value))) A.warn(`${thing.kind}: “${prop}” is a number, not “${value}”. For a place in words use at: "${value}" or at: above(other).`);
       else if (typeof value === "number" && !Number.isFinite(value)) A.warn(`${thing.kind}: “${prop}” is not a number.`);
       else thing[prop] = value;
     }

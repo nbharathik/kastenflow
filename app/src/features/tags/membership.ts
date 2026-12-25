@@ -8,7 +8,7 @@ import type { TagAdded } from "../../lib/vault/collection-types";
 import type { NoteMeta, TagSchema, TagView, VaultClient } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
-import { undoCommitted } from "../workspace/undo";
+import { undoCommitted, type Say } from "../workspace/undo";
 import { applyView, notesWith, scoped } from "./model";
 
 /** Where the pages are going: the view they should show up in. */
@@ -57,9 +57,10 @@ export async function addPagesToTag(paths: readonly string[], destination: Desti
   const had = added.already.length > 0 ? `, ${added.already.length} already had it` : "";
   const first = added.changed.length === 1 ? `“${titleOf(added.changed[0]!)}”` : plural(added.changed.length, "page");
   const said = `Took ${first} out of #${tag}`;
-  const untagged = async () => {
+  const untagged = async (say: Say) => {
     await untag(client, added);
-    toast(said);
+    say(said);
+    return true;
   };
   toast(`Added ${first} to #${tag}${had}`, undoCommitted(added.commit, { said, then: useWorkspace.getState().refresh }) ?? { label: "Undo", run: untagged });
   const hidden = hiddenBy(added.changed, destination, useWorkspace.getState().notes);

@@ -61,10 +61,10 @@ describe("measuring text in the browser", () => {
     expect(seen[2]?.room).toMatch(/^width:141\.42\d*px$/);
     expect(document.querySelector(".ks-measure"), "nothing is left on the page").toBeNull();
 
-    // The biggest of a table's cells, and the room each element was given.
+    // The biggest of a table's cells, against the column it is in, and the room each other element was given.
     const words = "Some wordsand more".length;
     expect(measures.words).toEqual({ textWidth: 100 + words, textHeight: 10 * words, areaWidth: 300, areaHeight: 80 });
-    expect(measures.grid).toMatchObject({ textWidth: 100 + "a much longer cell".length, textHeight: 10 * "a much longer cell".length, areaWidth: 400, areaHeight: 90 });
+    expect(measures.grid).toMatchObject({ textWidth: 100 + "a much longer cell".length, textHeight: 10 * "a much longer cell".length, areaWidth: 200, areaHeight: 90 });
     expect(Object.keys(measures)).toEqual(["words", "bubble", "grid"]);
   });
 

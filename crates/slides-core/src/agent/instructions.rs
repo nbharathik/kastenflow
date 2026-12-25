@@ -193,7 +193,7 @@ mod tests {
             "render_slide",
             "hash",
             "one accent",
-            "title 36 pt",
+            "title 34 pt",
             "Markdown",
             "get_deck",
         ] {

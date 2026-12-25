@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::again::{Standing, standing};
 use super::front::{Keys, with_keys};
+use super::front_links::with_links;
 use super::markdown::inline_tags;
 use super::pages::{body_of, joined};
 use super::plan::{Context, Day, Note, stamp};
@@ -67,12 +68,14 @@ pub(super) fn journal_days(
             }
         };
         let path = day_file(None, &date);
-        let body = body_of(&note, &date, &path, blocks, resolver);
+        let note = with_links(&note, &path, resolver, warnings);
+        let note = note.as_ref();
+        let body = body_of(note, &date, &path, blocks, resolver);
         let tags = joined(note.tags.clone(), &inline_tags(&body));
         let source = (note.key.clone(), note.hash.clone());
         if let Some(&i) = at.get(&date) {
             let day = &mut out[i];
-            let more = format!("{}{body}", own_values(&note));
+            let more = format!("{}{body}", own_values(note));
             day.text = format!("{}\n{more}", day.text.trim_end_matches('\n'));
             day.tags.extend(tags);
             day.sources.push(source);
@@ -80,7 +83,7 @@ pub(super) fn journal_days(
         }
         let exists = over.is_none() && ctx.vault.exists(&path);
         let text = if exists {
-            format!("{}{body}", own_values(&note))
+            format!("{}{body}", own_values(note))
         } else {
             let updated = stamp(note.updated, ctx.now);
             let created = note

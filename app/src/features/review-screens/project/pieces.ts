@@ -12,7 +12,7 @@ import { laterDay, type Later } from "../../inbox/queue";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import type { ProjectRef } from "./refs";
-import { still, untouched } from "../../workspace/undo";
+import { still, untouched, type Say } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -25,15 +25,15 @@ export function openTasksOf(notes: readonly NoteMeta[], folder: string): NoteMet
 }
 
 /** Changes the project's state and takes the page into the list; null when the core refused, which the window has said. */
-async function change(project: ProjectRef, state: ProjectStateChange): Promise<NoteMeta | null> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
+async function change(project: ProjectRef, state: ProjectStateChange, say: Say = useWorkspace.getState().toast): Promise<NoteMeta | null> {
+  const { client, noteChanged } = useWorkspace.getState();
   if (!client) return null;
   try {
     const { meta } = await client.setProjectState(project.path, state);
     noteChanged(meta);
     return meta;
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     return null;
   }
 }
@@ -41,7 +41,7 @@ async function change(project: ProjectRef, state: ProjectStateChange): Promise<N
 /** The notice for a changed state, with an Undo that puts `before` back while the page still says what `saved` does. */
 function offerUndo(text: string, project: ProjectRef, saved: NoteMeta, before: ProjectStateChange, after: ProjectStateChange): void {
   const state = (n: NoteMeta) => [n.props.next_action, n.props.reviewed, n.props.review_after];
-  useWorkspace.getState().toast(text, { label: "Undo", run: () => change(project, before), fits: () => still(saved, state), again: () => change(project, after) });
+  useWorkspace.getState().toast(text, { label: "Undo", run: (say) => change(project, before, say), fits: () => still(saved, state), again: (say) => change(project, after, say) });
 }
 
 /** Pins `task` as the note the project does next (null: no next action). */
@@ -87,9 +87,10 @@ export async function newProjectUpdate(project: ProjectRef): Promise<boolean> {
   const text = reviewed ? `Made the update for “${project.title}” and marked it reviewed` : `Made the update for “${project.title}”`;
   workspace.toast(text, {
     label: "Undo",
-    run: async () => {
-      await useWorkspace.getState().trash(page.meta.path, true);
+    run: async (say) => {
+      if (!(await useWorkspace.getState().trash(page.meta.path, true, say))) return false;
       if (reviewed) await change(project, { reviewed: project.lastReview });
+      return true;
     },
     fits: () => untouched(page),
   });

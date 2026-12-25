@@ -138,6 +138,10 @@ model! {
         pub base: Base,
         /// A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...
         pub shape: String,
+        /// The preset's adjust values as PowerPoint writes them, in its order: the angles and the thickness of a
+        /// `blockArc`. The preset's own when absent; a corner's radius is the style's.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub adjust: Vec<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub text: Option<Text>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
@@ -224,6 +228,7 @@ model! {
         pub extra: Extra,
     }
 
+    #[derive(Default)]
     #[serde(rename_all = "camelCase")]
     pub struct TableRow {
         #[serde(default, skip_serializing_if = "Option::is_none")]

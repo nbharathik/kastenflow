@@ -15,7 +15,7 @@ import { arrangeProjects, isArchived, partitionArchived, reorder } from "./proje
 import { useWorkspace } from "./store";
 import { nestNote } from "./placing";
 import { projects, treeOf } from "./tree";
-import { still } from "./undo";
+import { still, type Say } from "./undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -79,22 +79,22 @@ export async function moveInto(paths: readonly string[], project: string | null,
  * properties, or the property removed. A page open on it writes its typing
  * first and takes the change in. The toast offers Undo. False when the core refused (toasted).
  */
-export async function setArchived(note: NoteMeta, archived: boolean): Promise<boolean> {
-  const { client, noteChanged, toast } = useWorkspace.getState();
+export async function setArchived(note: NoteMeta, archived: boolean, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { client, noteChanged } = useWorkspace.getState();
   if (!client) return false;
   let saved;
   try {
     saved = await writeProps(client, note.path, { archived: archived ? true : null });
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     return false;
   }
   noteChanged(saved.meta);
   const title = titleOf(saved.meta);
   const meta = saved.meta;
-  toast(archived ? `Archived “${title}”` : `“${title}” is back in Projects`, {
+  say(archived ? `Archived “${title}”` : `“${title}” is back in Projects`, {
     label: "Undo",
-    run: () => setArchived(meta, !archived),
+    run: (say) => setArchived(meta, !archived, say),
     fits: () => still(meta, isArchived),
   });
   return true;

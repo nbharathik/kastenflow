@@ -323,8 +323,8 @@ export interface SlidesHost {
   systemFonts?(): Promise<string[]>;
   /** The words, of those given, that the system's dictionary does not know. Left out, the spelling check asks the browser's own checker. */
   misspelled?(words: string[]): Promise<string[]>;
-  /** Tells the person something short. */
-  notify?(message: string): void;
+  /** Tells the person something short; `"failed"` for something that went wrong, which should stay until it is read. */
+  notify?(message: string, how?: "failed"): void;
   /**
    * Opens the presenter's window and resolves to the link to it, or null when it could not be opened. Without this the
    * editor opens a browser window on the page's own address (`?presenter=…`), which the page has to show as the presenter's view.

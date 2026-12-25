@@ -5,52 +5,34 @@
   "use strict";
   const A = window.__anim;
   const { real } = A;
+  // From here on the library is out of a program's reach, and so is the word that lets a script run (the policy's nonce).
+  const { nonce } = document.currentScript;
+  const seal = window.__seal;
+  const make = document.createElement.bind(document);
+  delete window.__anim;
+  delete window.__seal;
+  for (const node of document.querySelectorAll("script,meta")) node.remove();
   const post = (message) => real.post(message, "*");
   A.tell = post;
 
-  // --- Words and faults -------------------------------------------------------------------------------------------------------------------------
-  const logs = [];
-  for (const name of ["log", "info", "warn", "error", "debug"]) {
-    console[name] = (...parts) => {
-      if (logs.length >= 50) return;
-      logs.push(parts.map((p) => {
-        if (typeof p === "string") return p;
-        try {
-          return JSON.stringify(p) ?? String(p);
-        } catch {
-          return String(p);
-        }
-      }).join(" ").slice(0, 300));
-    };
-  }
+  const { logs, faultWords } = A;
   let job = null;
   let failed = false;
-  /** The fault in words a writer can act on. */
-  const words = (error) => {
-    const said = (error?.message ?? String(error)).replace(/^Failed to execute '\w+' on '\w+': /, "");
-    const missing = /^(?:Can't find variable: )?([A-Za-z_$][\w$]*) is not defined$/.exec(said)?.[1] ?? /^Can't find variable: ([\w$]+)$/.exec(said)?.[1];
-    if (missing) {
-      const near = A.nearest(missing, A.names());
-      return `There is no “${missing}” here.${near ? ` Did you mean “${near}”?` : ""}`;
-    }
-    const early = /access '([\w$]+)' before initialization|access uninitialized variable\.?|Cannot access uninitialized/.exec(said);
-    if (early) return `“${early[1] ?? "This name"}” is used before it has a value.${A.names().includes(early[1]) ? ` It is also a function of the library: give your own value another name, such as “${early[1]}1”.` : ""}`;
-    const call = /^([\w$.]+) is not a function/.exec(said)?.[1];
-    if (call?.includes(".")) return `${said}. A thing has: to, moveTo, moveBy, place, point, add, toFront, toBack, hide, show.`;
-    return `${error?.name && error.name !== "Error" ? `${error.name}: ` : ""}${said}`;
-  };
   A.fail = (error, line) => {
     if (failed) return;
     failed = true;
     playing = false;
     const at = line ?? error?.line ?? A.lineIn(error?.stack);
-    post({ type: "error", message: words(error).slice(0, 600), line: at > 0 ? at : null });
+    // What was noticed on the way often names the cause: an input that is not there gives an empty table, and the fault comes later.
+    post({ type: "error", message: faultWords(error).slice(0, 600), line: at > 0 ? at : null, stuck: error?.stuck === true, warnings: A.warnings.slice(0, 10), logs: logs.slice(0, 20) });
   };
   real.listen.call(window, "error", (e) => {
     e.preventDefault();
     if (!job) return;
     if (!e.error && /^Script error/.test(e.message)) return;
     if (/ResizeObserver/.test(e.message)) return;
+    // Code the app could not read is given to the engine only to hear what is wrong with it; when the engine says nothing, the app does.
+    if (job.unread && !(e.error instanceof SyntaxError)) return A.fail(new Error("This line cannot be read. Write it in a simpler way."), job.unread);
     A.fail(e.error ?? new Error(e.message), e.error?.line ?? A.lineIn(e.error?.stack) ?? e.lineno - A.OFFSET);
   });
   real.listen.call(window, "unhandledrejection", (e) => {
@@ -80,8 +62,9 @@
     }
     if (A.texWanted.size) wantTex();
   };
+  let onTheWay = false;
   A.redraw = () => {
-    if (!playing) draw();
+    if (!playing && !onTheWay) draw();
     state();
   };
   let told = 0;
@@ -109,8 +92,11 @@
       return A.fail(error);
     }
     A.theirs = false;
-    // `stage.innerHTML = ...` also takes the library's own layer away: it comes back on top.
-    if (!A.root.isConnected) A.stage.appendChild(A.root);
+    // `stage.innerHTML = ...` and `document.body.innerHTML = ...` also take the library's own layers away: they come back on top, and
+    // only what is there to be used takes the pointer from the page under it.
+    if (!A.root.isConnected || A.root.parentNode !== A.stage) A.stage.appendChild(A.root);
+    if (!A.stage.isConnected) document.body.appendChild(A.stage);
+    if (A.hasPage()) A.lookOver();
     if (A.stage.innerHTML.length > 4e6 || A.things.length > 20000) return A.fail(new Error("The picture has too many parts. Keep it to a few hundred things."));
     A.webNow = A.clock.web || A.hasPage() || (document.getAnimations?.().length ?? 0) > 0;
     if (A.webNow) {
@@ -127,15 +113,42 @@
     soiled = false;
   };
 
-  const go = (to) => {
+  const settle = (to) => {
     const step = Math.min(last(), Math.max(0, Math.floor(to.step) || 0));
-    const next = { step, time: Math.max(0, Number(to.time) || 0), carried: Math.max(0, Number(to.carried) || 0) };
+    const next = { step, time: A.clamp(Number(to.time) || 0, 0, 3600), carried: A.clamp(Number(to.carried) || 0, 0, 1e6) };
     if (to.end) next.time = steps[step].seconds;
     const back = clockOf(next) < A.now.L - 1e-6;
     // An own page can only go forward; and what a click set off is not part of the story: both begin again.
     if ((back && A.webNow) || (soiled && !to.keep)) again(back || soiled ? A.log.filter((e) => e.kind === "set") : []);
     moment = next;
     resting = 0;
+  };
+  const go = (to) => {
+    settle(to);
+    draw();
+  };
+  /** Goes to a moment that may be far off: what has to be worked out on the way is done in small parts, so the window stays awake. */
+  const travel = async (to) => {
+    settle(to);
+    onTheWay = true;
+    let worked = 0;
+    for (let said = real.now(); built && !failed; ) {
+      const from = real.now();
+      A.turn();
+      try {
+        if (A.catchUp(storyOf(moment), clockOf(moment), moment.step, 60)) break;
+      } catch (error) {
+        return A.fail(error);
+      }
+      worked += real.now() - from;
+      if (worked > 20_000) return A.fail(Object.assign(new Error("It takes too long to work out this moment. Do less in each frame, or work it out from the time alone."), { stuck: true }));
+      if (real.now() - said > 1000) {
+        said = real.now();
+        post({ type: "busy" });
+      }
+      await A.breathe();
+    }
+    onTheWay = false;
     draw();
   };
   const again = (events) => {
@@ -151,6 +164,7 @@
   };
 
   let before = 0;
+  let slow = 0;
   const frame = () => {
     if (!playing || failed) return;
     const now = real.now();
@@ -175,6 +189,9 @@
       }
     }
     draw();
+    // Each moment is within its second, but a program that needs much of one every time leaves the window nothing.
+    slow = A.cost > 250 ? slow + A.cost : 0;
+    if (slow > 5000) return A.fail(Object.assign(new Error(`Each moment takes about ${Math.round(A.cost)} ms to draw, so nothing else could go on, and it was ended. Draw fewer things, or do less in each frame.`), { stuck: true }));
     state(playing);
     if (playing) real.frame(frame);
   };
@@ -214,21 +231,22 @@
     build();
     if (failed) return;
     if (first && wantTex()) return;
-    ready();
+    return ready();
   };
-  const ready = () => {
+  const ready = async () => {
     const events = job.events ?? [];
     job.events = null;
     moment = { step: 0, time: 0, carried: 0 };
     draw();
     for (const event of events) A.act(event, true);
-    if (job.at) go(job.at);
+    if (job.at) await travel(job.at);
     if (failed) return;
     post({
       type: "built",
       steps: steps.map(({ name, seconds, loop, auto, notes }) => ({ name: name.slice(0, 120), seconds, loop, auto, notes: notes.slice(0, 4000) })),
       endless: A.endless,
       web: A.webNow,
+      about: A.about ?? "",
       controls: [...A.targets.values()].slice(0, 50).map(({ name, kind }) => ({ name: name.slice(0, 80), kind })),
       warnings: A.warnings.slice(0, 40),
       logs: logs.slice(),
@@ -256,22 +274,30 @@
     A.forgetWidths();
     A.clear(job.width, job.height);
     A.offer();
-    const script = document.createElement("script");
+    seal((name) => name === "meta" || name === "base" || A.warn(A.keptOut(name), null));
+    const script = make("script");
     script.dataset.own = "";
-    script.textContent = `"use strict";\nfunction __animation() {\n${data.code}\n}\n//# sourceURL=animation.js`;
+    script.nonce = nonce;
+    // Nobody can ask the element for its word, and once the program is read no script runs any more, in this page or in one inside it.
+    for (const kind of [HTMLElement, SVGElement]) Object.defineProperty(kind.prototype, "nonce", { value: "", writable: true });
+    Object.defineProperty(document, "currentScript", { value: null });
+    script.textContent = `"use strict";${data.unread ? "throw 0;" : ""}\nfunction __animation() {\n${data.code}\n}\n//# sourceURL=animation.js`;
     document.head.appendChild(script);
     script.remove();
+    const lock = Object.assign(make("meta"), { httpEquiv: "Content-Security-Policy", content: "script-src 'none'" });
+    document.head.appendChild(lock);
+    lock.remove();
     // A fault in the writing has been told by the error event.
     if (failed) return;
     if (typeof window.__animation !== "function") return A.fail(new Error("The code could not be read."));
-    start(true);
+    return start(true);
   };
 
   /** What the app asks to know, at the moment it names or at this one. */
-  const answer = (data) => {
+  const answer = async (data) => {
     if (data.step !== undefined) {
       playing = false;
-      go(data);
+      await travel(data);
     }
     if (failed) return;
     if (texDue) return void waiting.push(data);
@@ -283,7 +309,8 @@
       if (data.want.includes("again")) {
         // The same moment, reached from the very beginning in one jump.
         again([]);
-        go(data);
+        await travel(data);
+        if (failed) return;
         out.again = A.mark();
       }
     } catch (error) {
@@ -294,8 +321,8 @@
   };
 
   const does = {
-    load: (data) => job === null && void load(data),
-    tex: (data) => {
+    load: (data) => job === null && load(data),
+    tex: async (data) => {
       keepTex(data.found ?? {});
       texDue = false;
       if (!built || steps.length === 0) return;
@@ -304,19 +331,19 @@
       const early = job.events !== null;
       if (early) return start(rounds < 6);
       again(log);
-      moment = at;
-      draw();
-      if (!texDue) for (const question of waiting.splice(0)) answer(question);
+      await travel({ ...at, keep: true });
+      if (!texDue) for (const question of waiting.splice(0)) await answer(question);
     },
     play,
     pause: () => {
       playing = false;
       state();
     },
-    go: (data) => {
+    go: async (data) => {
       const was = playing;
       playing = false;
-      go(data);
+      await travel(data);
+      if (failed) return;
       if (data.play ?? was) {
         playing = true;
         before = real.now();
@@ -356,42 +383,32 @@
     },
     ask: answer,
   };
+  // One after another: some take a while, and what is asked next is about the moment they lead to.
+  const todo = [];
+  let busy = false;
+  const work = async () => {
+    if (busy) return;
+    busy = true;
+    while (todo.length) {
+      const data = todo.shift();
+      // Of a line of the time that is pulled along, only the last place counts.
+      if (data.type === "go" && todo[0]?.type === "go") continue;
+      if (failed || (!built && !["load", "tex"].includes(data.type))) continue;
+      const done = does[data.type](data);
+      if (done instanceof Promise) await done.catch(A.fail);
+    }
+    busy = false;
+  };
+  const parent = window.parent;
   real.listen.call(window, "message", (e) => {
     // Only the window that holds this frame may tell it what to do.
-    if (e.source !== window.parent || !e.data || typeof e.data.type !== "string" || !Object.hasOwn(does, e.data.type)) return;
+    if (e.source !== parent || !e.data || typeof e.data.type !== "string" || !Object.hasOwn(does, e.data.type)) return;
     if (!job && e.data.type !== "load") return;
-    if (failed && e.data.type !== "load") return;
-    if (!built && !["load", "tex"].includes(e.data.type)) return;
-    does[e.data.type](e.data);
+    // Whether it is still awake is answered at once.
+    if (e.data.type === "ask" && !e.data.want.length && e.data.step === undefined) return post({ type: "answer", id: e.data.id, step: moment.step, time: moment.time });
+    todo.push(e.data);
+    void work();
   });
-
-  // --- The keyboard is the show's ------------------------------------------------------------------------------------------------------------------------------------
-  const typing = () => {
-    const at = document.activeElement;
-    return Boolean(at && (at.isContentEditable || at.nodeName === "TEXTAREA" || at.nodeName === "SELECT" || (at.nodeName === "INPUT" && !/^(?:button|checkbox|radio|range|submit|reset|color)$/.test(at.type))));
-  };
-  const KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Escape", " ", "Enter", "b", "B", ".", "w", "W", "f", "F", "n", "N", "p", "P"]);
-  real.listen.call(window, "keydown", (e) => {
-    if (e.taken || typing() || e.ctrlKey || e.metaKey || e.altKey || !KEYS.has(e.key)) return;
-    e.preventDefault();
-    post({ type: "key", key: e.key, shift: e.shiftKey });
-  });
-  for (const kind of ["pointerdown", "pointermove", "pointerup"]) {
-    let sent = 0;
-    real.listen.call(window, kind, (e) => {
-      if (A.echo) return;
-      if (kind === "pointerup") real.later(() => post({ type: "focus", typing: typing() }), 0);
-      // An own page listens to the pointer itself, so the other window is told where it goes.
-      if (!A.webNow || (kind === "pointermove" && real.now() - sent < 30)) return;
-      sent = real.now();
-      post({ type: "pointer", kind, x: e.clientX, y: e.clientY, down: e.buttons > 0 });
-    }, true);
-  }
-  real.listen.call(window, "pointermove", () => {
-    if (real.now() - told < 200) return;
-    told = real.now();
-    post({ type: "over" });
-  }, true);
 
   post({ type: "ready" });
 })();
