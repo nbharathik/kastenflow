@@ -12,6 +12,7 @@
 //! commands are the window's alone, like every command (a frame can call none).
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use kasten_core::Instant;
 use kasten_core::deck::{GeneratorFile, GeneratorInfo, GeneratorSaved};
@@ -36,6 +37,22 @@ const DECK_KIT_JS: &str = include_str!("../../../src/generator-kit/deck-kit.js")
 /// itself, and the pages take it out of a program's reach.
 pub const NONCE: &str = "{nonce}";
 
+/// The page of a code picture: whole in one file and in the two frames of an
+/// animation's, so code cannot lead its frame to an address with the deck's
+/// numbers in it.
+fn runner() -> &'static str {
+    static PAGE: LazyLock<String> = LazyLock::new(|| {
+        let scripts = [
+            ("seal", super::animation::SEAL),
+            ("deck-kit", DECK_KIT_JS),
+            ("kit", KIT_JS),
+            ("runner", RUNNER_JS),
+        ];
+        super::animation::behind_the_door(RUNNER_HTML, &scripts)
+    });
+    &PAGE
+}
+
 /// The file a request names, when `rest` (the parts of the address after the frame's secret) is
 /// `generator/<file>` and the file is one of the four the runner is made of.
 pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
@@ -48,7 +65,7 @@ pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
     let text = match name.as_str() {
         "animation.html" | "runner.html" => {
             let page = match name.as_str() {
-                "runner.html" => RUNNER_HTML,
+                "runner.html" => runner(),
                 _ => super::animation::page(),
             };
             // Without a random word nothing is served: a known one would open the frame.

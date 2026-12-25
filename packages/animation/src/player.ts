@@ -4,8 +4,7 @@
 
 import { type AnimationFile, inputValues, type StepInfo } from "./file";
 import { fontsFor } from "./fonts";
-import { guardedProgram } from "./guard";
-import { runnerPage } from "./runner-source";
+import { giveSource } from "./frame-source";
 import { cleanAnswer, cleanEvent, isObject, lineOf, list, logsOf, num, warningsOf, words } from "./said";
 import type { Formula } from "./tex";
 import { type AnimationTheme, familiesOf, LIGHT } from "./theme";
@@ -100,16 +99,6 @@ export interface Answer extends Moment {
   events?: AnimationEvent[];
 }
 export type Want = "still" | "report" | "mark" | "again" | "state";
-
-/** Where the frame's page comes from. The app sets one that uses its own closed scheme; elsewhere the page is written into the frame.
- * What it gives back is called when the frame ends. */
-export type FrameSource = (frame: HTMLIFrameElement) => void | (() => void);
-let source: FrameSource = (frame) => {
-  frame.srcdoc = runnerPage();
-};
-export const setFrameSource = (next: FrameSource): void => {
-  source = next;
-};
 
 export interface PlayerOptions {
   /** Where the frame is put. It fills this element. */
@@ -255,7 +244,11 @@ export function createPlayer(options: PlayerOptions): Player {
     }
   }, BEAT);
 
+  // The parser is large, and is loaded with the first program.
+  const guard = import("./guard");
   const load = async (): Promise<void> => {
+    const { guardedProgram } = await guard;
+    if (closed) return;
     const { code, unread, awaited: line } = guardedProgram(file.code);
     if (line !== null) early.push({ message: "Leave `await` out: play(...) and wait(...) put things one after another by themselves.", line });
     // Digits and Latin letters always: the library writes some words itself.
@@ -381,9 +374,11 @@ export function createPlayer(options: PlayerOptions): Player {
   let loads = 0;
   let most = 1;
   frame.addEventListener("load", () => {
-    if (++loads > most) fail({ kind: "program", line: null, message: "The animation tried to leave its place and was ended." });
+    // A frame that waits for its address is loaded empty first, and that is nobody's doing.
+    if (!frame.hasAttribute("src") && !frame.hasAttribute("srcdoc")) return;
+    if (++loads > most) fail({ kind: "program", line: null, message: "The program tried to leave its frame and was ended." });
   });
-  release = source(frame);
+  release = giveSource(frame);
   holder.appendChild(frame);
   sizes?.observe(holder);
   fit();

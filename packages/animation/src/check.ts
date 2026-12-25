@@ -3,7 +3,6 @@
 // the start, the middle and the end of every step, so whoever wrote the program can see what they made.
 
 import type { AnimationFile } from "./file";
-import { firstBroken } from "./guard";
 import { bestMoment, faultOf, paint, type Picture, pictureAt, type PictureOptions, stepEnd, stepsFor, toBlob, withPlayer } from "./pictures";
 import type { Fault, Moment, Player, PlayerState, WordsReport } from "./player";
 import { LIGHT } from "./theme";
@@ -175,7 +174,7 @@ export async function checkAnimation(file: AnimationFile, options: PictureOption
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     const fault = faultOf(error) ?? { kind: "program" as const, line: null, message: error instanceof Error ? error.message : String(error) };
-    const broken = /^SyntaxError/.test(fault.message) ? firstBroken(file.code) : null;
+    const broken = /^SyntaxError/.test(fault.message) ? (await import("./guard")).firstBroken(file.code) : null;
     const line = broken ?? fault.line;
     const warnings = (fault.warnings ?? []).map((w) => ({ ...w, ...codeAt(file.code, w.line) }));
     return { ...none, error: { ...fault, line, ...codeAt(file.code, line) }, warnings, logs: fault.logs ?? [] };

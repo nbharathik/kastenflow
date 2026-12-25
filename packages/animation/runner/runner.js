@@ -7,7 +7,10 @@
   const { real } = A;
   // From here on the library is out of a program's reach, and so is the word that lets a script run (the policy's nonce).
   const { nonce } = document.currentScript;
+  const seal = window.__seal;
+  const make = document.createElement.bind(document);
   delete window.__anim;
+  delete window.__seal;
   for (const node of document.querySelectorAll("script,meta")) node.remove();
   const post = (message) => real.post(message, "*");
   A.tell = post;
@@ -271,7 +274,8 @@
     A.forgetWidths();
     A.clear(job.width, job.height);
     A.offer();
-    const script = document.createElement("script");
+    seal((name) => name === "meta" || name === "base" || A.warn(A.keptOut(name), null));
+    const script = make("script");
     script.dataset.own = "";
     script.nonce = nonce;
     // Nobody can ask the element for its word, and once the program is read no script runs any more, in this page or in one inside it.
@@ -280,7 +284,7 @@
     script.textContent = `"use strict";${data.unread ? "throw 0;" : ""}\nfunction __animation() {\n${data.code}\n}\n//# sourceURL=animation.js`;
     document.head.appendChild(script);
     script.remove();
-    const lock = Object.assign(document.createElement("meta"), { httpEquiv: "Content-Security-Policy", content: "script-src 'none'" });
+    const lock = Object.assign(make("meta"), { httpEquiv: "Content-Security-Policy", content: "script-src 'none'" });
     document.head.appendChild(lock);
     lock.remove();
     // A fault in the writing has been told by the error event.
