@@ -4,6 +4,8 @@
 
 import { isMac } from "../../features/shortcuts/keymap";
 import { Button, IconButton } from "../../ui/Button";
+import { Segmented } from "../../ui/Segmented";
+import type { Pane } from "./room";
 
 const MOD = () => (isMac() ? "Cmd" : "Ctrl");
 
@@ -26,28 +28,42 @@ interface Props {
   onCite?(): void;
   /** Opens the inline AI panel at the caret. */
   onAsk?(): void;
+  /** Which of text and PDF is shown, where there is room for one only. */
+  pane?: Pane;
+  onPane?(pane: Pane): void;
 }
 
-export function Toolbar({ title, folder, filesOpen, auto, building, hasPdf, onFiles, onAuto, onBuild, onStop, onExport, onPack, onSync, onCite, onAsk }: Props) {
+export function Toolbar({ title, folder, filesOpen, auto, building, hasPdf, onFiles, onAuto, onBuild, onStop, onExport, onPack, onSync, onCite, onAsk, pane, onPane }: Props) {
   return (
     <div className="latex-toolbar" role="toolbar" aria-label="LaTeX document">
       <IconButton icon="sidebar" label={filesOpen ? "Hide the files" : "Show the files"} active={filesOpen} onClick={onFiles} />
       <span className="latex-title" title={folder}>
         {title}
       </span>
+      {pane && onPane && (
+        <Segmented
+          label="Show"
+          value={pane}
+          choices={[
+            { value: "text", label: "Text" },
+            { value: "pdf", label: "PDF" },
+          ]}
+          onChange={onPane}
+        />
+      )}
       <label className="latex-auto" title="Build a moment after you stop typing">
         <input type="checkbox" role="switch" checked={auto} onChange={(e) => onAuto(e.target.checked)} aria-label="Auto-build" />
         <span className="latex-track" aria-hidden="true" />
-        Auto-build
+        <span className="latex-word">Auto-build</span>
       </label>
       {onCite && (
         <Button icon="book" onClick={onCite} title="Insert a citation from your references">
-          Cite
+          <span className="latex-word">Cite</span>
         </Button>
       )}
       {onAsk && (
         <Button icon="wand" onClick={onAsk} title={`Ask AI to write or rewrite at the cursor (${MOD()}+K). Its answer may be wrong: you keep or undo it.`}>
-          Ask AI
+          <span className="latex-word">Ask AI</span>
         </Button>
       )}
       {building && (
@@ -59,15 +75,15 @@ export function Toolbar({ title, folder, filesOpen, auto, building, hasPdf, onFi
         Build
       </Button>
       <Button icon="download" disabled={!hasPdf} onClick={onExport} title={hasPdf ? "Keep the PDF in the document's folder" : "Build the document first"}>
-        Export PDF
+        <span className="latex-word">Export PDF</span>
       </Button>
       {onPack && (
         <Button icon="archive" onClick={onPack} title="Check the paper and pack it in one zip for a publisher">
-          Hand in…
+          <span className="latex-word">Hand in…</span>
         </Button>
       )}
       <Button icon="pointer" disabled={!hasPdf} onClick={onSync} title={hasPdf ? "Show the line you are on in the PDF" : "Build the document first"}>
-        Sync to PDF
+        <span className="latex-word">Sync to PDF</span>
       </Button>
     </div>
   );

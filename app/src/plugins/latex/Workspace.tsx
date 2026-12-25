@@ -3,7 +3,8 @@
 // hidden; this file draws it and wires the keys, the palette's actions and the
 // three panels' widths.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 import { leaveEditor } from "../../features/workspace/page/leave-editor";
 import { registerWriter } from "../../features/workspace/page/open-page";
@@ -27,6 +28,7 @@ import { Outline } from "./Outline";
 import { PackDialog } from "./pack/PackDialog";
 import { USUAL_PREVIEW, USUAL_TREE, useLatexPrefs } from "./prefs";
 import { PreviewPane, type PreviewHandle } from "./PreviewPane";
+import { type Pane, roomFor, roomy } from "./room";
 import { Session } from "./session";
 import { StatusLine } from "./StatusLine";
 import { Toolbar } from "./Toolbar";
@@ -91,7 +93,30 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   const building = snap.requesting || snap.build.phase === "queued" || snap.build.phase === "running";
   const side = useRef<HTMLDivElement>(null);
   const sourceBox = useRef<HTMLDivElement>(null);
-  const assist = useAssist({ session, index, backend, editor, preview, open: snap.open, side, source: sourceBox });
+  // Little room: the files make way, then text and PDF take turns (room.ts).
+  const body = useRef<HTMLDivElement>(null);
+  const [bodyWidth, setBodyWidth] = useState(0);
+  const [filesAsked, setFilesAsked] = useState(false);
+  const [pane, setPane] = useState<Pane>("text");
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    // A hidden tab has no width: it keeps the last one.
+    const measure = () => el.clientWidth > 0 && setBodyWidth(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const wide = roomy(bodyWidth, treeWidth);
+  useEffect(() => {
+    if (wide) setFilesAsked(false);
+  }, [wide]);
+  const room = roomFor(bodyWidth, { treeOpen: prefs.treeOpen, treeWidth, previewWidth, asked: filesAsked });
+  /** Brings a side forward before something in it is shown or gets the keyboard. */
+  const reveal = (next: Pane) => flushSync(() => setPane(next));
+  const assist = useAssist({ session, index, backend, editor, preview, open: snap.open, side, source: sourceBox, reveal });
   const problems = useDiagnostics((s) => s.byDoc[doc.folder]);
   const chat = useLatexChat(editor, snap.open, doc.folder, doc.main);
 
@@ -134,11 +159,29 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
   };
 
   const toggleAuto = () => prefs.set({ autoBuild: !useLatexPrefs.getState().autoBuild });
-  const toggleFiles = () => prefs.set({ treeOpen: !useLatexPrefs.getState().treeOpen });
+  const toggleFiles = () => {
+    if (wide) return prefs.set({ treeOpen: !useLatexPrefs.getState().treeOpen });
+    // Hiding them where they were asked for leaves the choice for a wide window alone.
+    if (!room.files) prefs.set({ treeOpen: true });
+    setFilesAsked(!room.files);
+  };
+  const cite = () => {
+    reveal("text");
+    insertCitation(assist.index, editor);
+  };
+  const askAi = () => {
+    reveal("text");
+    const view = editor.current?.view();
+    if (view) openInline(view);
+  };
+  const focusOutline = () => {
+    if (!room.files) flushSync(toggleFiles);
+    assist.focusOutline();
+  };
 
   // The palette's commands act on this document while it is on screen.
-  const latest = useRef({ exportPdf, syncToPdf, toggleAuto, toggleFiles });
-  latest.current = { exportPdf, syncToPdf, toggleAuto, toggleFiles };
+  const latest = useRef({ exportPdf, syncToPdf, toggleAuto, toggleFiles, cite, askAi, focusOutline });
+  latest.current = { exportPdf, syncToPdf, toggleAuto, toggleFiles, cite, askAi, focusOutline };
   const assistRef = useRef(assist);
   assistRef.current = assist;
   const chatRef = useRef(chat);
@@ -152,14 +195,11 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
       syncToPdf: () => void latest.current.syncToPdf(),
       toggleAuto: () => latest.current.toggleAuto(),
       toggleFiles: () => latest.current.toggleFiles(),
-      focusOutline: () => assistRef.current.focusOutline(),
+      focusOutline: () => latest.current.focusOutline(),
       focusProblems: () => assistRef.current.focusProblems(),
-      insertCitation: () => insertCitation(assistRef.current.index, editor),
+      insertCitation: () => latest.current.cite(),
       fixWithAi: () => chatRef.current.fix(),
-      inlineAi: () => {
-        const view = editor.current?.view();
-        if (view) openInline(view);
-      },
+      inlineAi: () => latest.current.askAi(),
       runAction: (slug) => {
         const at = session.snapshot().open;
         if (at) void runLatexAction(slug, at, latexSelection(editor.current?.view() ?? null, at));
@@ -174,7 +214,7 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
       <Toolbar
         title={doc.title}
         folder={doc.folder}
-        filesOpen={prefs.treeOpen}
+        filesOpen={room.files}
         auto={prefs.autoBuild}
         building={building}
         hasPdf={hasPdf}
@@ -185,11 +225,10 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
         onExport={() => void exportPdf()}
         onPack={() => setHandingIn(true)}
         onSync={() => void syncToPdf()}
-        onCite={() => insertCitation(assist.index, editor)}
-        onAsk={() => {
-          const view = editor.current?.view();
-          if (view) openInline(view);
-        }}
+        onCite={cite}
+        onAsk={askAi}
+        pane={room.turns ? pane : undefined}
+        onPane={setPane}
       />
       {handingIn && (
         <PackDialog
@@ -204,13 +243,29 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
           onClose={() => setHandingIn(false)}
         />
       )}
-      <Banners snap={snap} onKeepMine={() => void session.keepMine()} onUseDisk={() => session.useDisk()} onRetry={() => void session.saveAll()} />
-      <div className="latex-body">
-        {prefs.treeOpen && (
+      <Banners snap={snap} onKeepMine={() => {
+          void session.keepMine();
+          editor.current?.focus();
+        }}
+        onUseDisk={() => {
+          session.useDisk();
+          editor.current?.focus();
+        }}
+        onRetry={() => void session.saveAll()} />
+      <div ref={body} className="latex-body" data-turn={room.turns ? pane : undefined}>
+        {room.files && (
           <div className="latex-panel" style={{ width: treeWidth }}>
             <div ref={side} className="latex-side">
-              <FileTree files={snap.files} folder={doc.folder} open={open} dirty={snap.dirty} onOpen={(path) => void session.openFile(path).then(() => editor.current?.focus())} />
-              <Outline index={assist.index} path={open} onJump={(line) => editor.current?.goToLine(line)} onAdd={assist.addSection} />
+              <FileTree files={snap.files} folder={doc.folder} open={open} dirty={snap.dirty} onOpen={(path) =>
+                  void session.openFile(path).then(() => {
+                    reveal("text");
+                    editor.current?.focus();
+                  })
+                } />
+              <Outline index={assist.index} path={open} onJump={(line) => {
+                  reveal("text");
+                  editor.current?.goToLine(line);
+                }} onAdd={assist.addSection} />
             </div>
             <ResizeHandle label="Resize the files" edge="right" width={treeWidth} min={120} max={400} initial={USUAL_TREE} onChange={setTreeWidth} onCommit={(treeWidth) => prefs.set({ treeWidth })} />
           </div>
@@ -243,8 +298,8 @@ function Body({ backend, session, index }: { backend: LatexBackend; session: Ses
           )}
           <ErrorList diagnostics={problems ?? []} folder={doc.folder} main={doc.main} files={snap.files} onJump={assist.goTo} onFix={chat.fix} onFixOne={chat.fixOne} onExplain={chat.explain} advice={engineAdvice(doc.engine, session.textOf(doc.mainPath), problems ?? [])} />
         </div>
-        <div className="latex-panel" style={{ width: previewWidth }}>
-          <ResizeHandle label="Resize the preview" edge="left" width={previewWidth} min={240} max={900} initial={USUAL_PREVIEW} onChange={setPreviewWidth} onCommit={(previewWidth) => prefs.set({ previewWidth })} />
+        <div className="latex-panel is-preview" style={room.turns ? { left: room.files ? treeWidth : 0 } : { width: room.previewWidth }}>
+          <ResizeHandle label="Resize the preview" edge="left" width={room.previewWidth} min={240} max={900} initial={USUAL_PREVIEW} onChange={setPreviewWidth} onCommit={(previewWidth) => prefs.set({ previewWidth })} />
           <PreviewPane ref={preview} backend={backend} session={session} snap={snap} onPick={(point) => void assist.fromPdf(point)} />
         </div>
       </div>
