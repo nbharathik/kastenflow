@@ -25,3 +25,4 @@ export { memorySyncPair, readMessage } from "./sync.ts";
 export type { PresentMessage, PresentSync } from "./sync.ts";
 export { broadcastSync, echoBus, echoingPair, linkOver } from "./wire.ts";
 export type { Wire } from "./wire.ts";
+export type { ShowReport } from "./show-log.ts";

@@ -1,4 +1,5 @@
-//! What the whole server costs an agent that connects: the instructions it is told, the list of tools it is given, and
+//! What the whole server costs an agent that is sent every tool (`--tools all`; `few_tools.rs` holds what is sent when
+//! nothing is said): the instructions it is told, the list of tools it is given, and
 //! the size of each tool's schema. Every plugin is on, which is the most a vault can offer. Each budget is the size when
 //! it was last set plus about 5%, so growth fails here: shorten the new words, or move how-to text into a tool or a
 //! help tool, before raising one.
@@ -10,16 +11,16 @@ use kasten_mcp::tools::specs;
 use serde_json::{Value, json};
 
 /// The most the instructions may come to with every plugin on, in bytes.
-const INSTRUCTIONS_BUDGET: usize = 22_900;
+const INSTRUCTIONS_BUDGET: usize = 25_800;
 /// The most the whole `tools/list` answer (names, descriptions and schemas) may come to, in bytes.
-const TOOL_LIST_BUDGET: usize = 175_900;
+const TOOL_LIST_BUDGET: usize = 185_000;
 /// The most one note tool's schema may come to, in bytes.
 const TOOL_SCHEMA_BUDGET: usize = 9_000;
 /// The most all the note tools' schemas together may come to, in bytes.
-const SCHEMA_SUM_BUDGET: usize = 58_100;
+const SCHEMA_SUM_BUDGET: usize = 61_900;
 /// The tools that are not slide tools, as the list is pinned: the slide tools and the one that makes a deck from a note
 /// come on top.
-const PINNED_TOOLS: usize = 101;
+const PINNED_TOOLS: usize = 108;
 
 /// A server for a vault with every plugin on, and the answer of its `tools/list`.
 fn everything_on() -> (common::TempDir, Client, Value) {

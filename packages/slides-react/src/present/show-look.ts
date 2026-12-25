@@ -4,6 +4,8 @@
 export interface ShowLook {
   /** The white screen, up or down. */
   white?: boolean;
+  /** "End of show" on the screen, or the last slide again. */
+  ended?: boolean;
   /** Full screen on or off. */
   fullscreen?: true;
   /** The mouse pointer hidden always, not only at rest. */
@@ -18,7 +20,7 @@ export interface ShowLook {
 /** The longest wait for auto-advance, in seconds. */
 export const MOST_AUTO = 3600;
 
-const FLAGS = ["white", "cursor", "numbers", "loop"] as const;
+const FLAGS = ["white", "ended", "cursor", "numbers", "loop"] as const;
 
 /** The settings in what came, or null when there is none or one is of the wrong kind. */
 export function readLook(value: unknown): ShowLook | null {
@@ -42,11 +44,13 @@ export interface LookTarget {
   reveal: { configure(config: Record<string, unknown>): void };
   stage: HTMLElement | null;
   chrome: { white(on?: boolean): boolean; fullscreen(): void };
+  onEnded(on: boolean): void;
 }
 
 /** Puts a look on the running show. */
-export function applyLook(look: ShowLook, { reveal, stage, chrome }: LookTarget): void {
+export function applyLook(look: ShowLook, { reveal, stage, chrome, onEnded }: LookTarget): void {
   if (look.white !== undefined) chrome.white(look.white);
+  if (look.ended !== undefined) onEnded(look.ended);
   if (look.fullscreen) chrome.fullscreen();
   if (look.cursor !== undefined) stage?.classList.toggle("ks-show-nocursor", look.cursor);
   if (look.numbers !== undefined) reveal.configure({ slideNumber: look.numbers ? "c/t" : false });

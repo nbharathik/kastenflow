@@ -36,7 +36,7 @@
 
 .ks-pf-issue {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: start;
   gap: 4px 10px;
   padding: 6px 8px;
@@ -63,13 +63,6 @@
 .ks-pf-hint {
   color: var(--ks-ink-2);
   font-size: 12px;
-}
-
-.ks-pf-rule {
-  align-self: center;
-  color: var(--ks-ink-2);
-  font-family: var(--ks-mono, monospace);
-  font-size: 11px;
 }
 
 .ks-pf-go {
