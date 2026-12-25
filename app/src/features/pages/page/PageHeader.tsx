@@ -47,10 +47,12 @@ export interface PageHeaderProps {
   onDate?: (day: string | null) => void;
   /** The day weeks start on, for dates such as "next week". */
   weekStart?: () => number;
+  /** Whether wrong words are marked in the title, as they are in the text. */
+  spellCheck?: boolean;
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
+export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart, spellCheck = true }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
   const titleRow = useRef<HTMLDivElement>(null);
@@ -147,6 +149,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
               autoFocus={autoFocusTitle}
               onDate={onDate}
               weekStart={weekStart}
+              spellCheck={spellCheck}
             />
           </h1>
           {date && (
@@ -179,13 +182,14 @@ interface TitleFieldProps {
   autoFocus?: boolean;
   onDate?: (day: string | null) => void;
   weekStart?: () => number;
+  spellCheck?: boolean;
 }
 
 /** Webviews that size a text area to its text themselves (CSS
  * `field-sizing: content`), with no layout forced from script. */
 const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
-function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
+function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart, spellCheck }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const opening = useNews();
   useEffect(() => {
@@ -245,7 +249,7 @@ function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoF
       className="kasten-page-title"
       placeholder="Untitled"
       aria-label="Page title"
-      spellCheck
+      spellCheck={spellCheck}
       readOnly={readOnly}
       value={value}
       onChange={(event) => {
