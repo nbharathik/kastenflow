@@ -242,6 +242,7 @@ fn what_the_phone_captured_comes_in_once_on_two_computers() {
 
     let first = synced(&two.a, 2);
     assert_eq!((first.captured.notes, first.captured.lines), (1, 1));
+    assert!(first.captured.commit.is_some());
     synced(&two.b, 3);
     synced(&two.a, 4);
     synced(&two.b, 5);
@@ -256,6 +257,32 @@ fn what_the_phone_captured_comes_in_once_on_two_computers() {
         assert!(!k.root().join("inbox/web").join(&line).exists());
     }
     assert_eq!(head_of(&two.a), head_of(&two.b));
+}
+
+#[test]
+fn captured_lines_taken_back_stay_back_on_both_computers() {
+    let two = two_computers();
+    let (line, words) = capture(ID, Some("2026-10-07"), "The boat goes back at six.");
+    phone_adds(&two, &line, &words);
+    let commit = synced(&two.a, 2).captured.commit.unwrap();
+    assert!(
+        two.a
+            .undo_commit(&commit, at(3))
+            .unwrap()
+            .conflict
+            .is_none()
+    );
+    for seconds in 4..7 {
+        synced(&two.a, seconds * 10);
+        synced(&two.b, seconds * 10 + 5);
+    }
+    assert_eq!(head_of(&two.a), head_of(&two.b));
+    for k in [&two.a, &two.b] {
+        // The capture is in the inbox again, and its day's page has no such line.
+        assert!(k.root().join("inbox/web").join(&line).is_file());
+        let day = std::fs::read_to_string(k.root().join("journal/2026/2026-10-07.md"));
+        assert!(!day.is_ok_and(|text| text.contains("The boat goes back")));
+    }
 }
 
 #[test]

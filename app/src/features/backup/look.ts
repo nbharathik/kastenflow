@@ -16,6 +16,7 @@ import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { unsavedNow } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
+import { undoCommitted } from "../workspace/undo";
 import { canBackUp } from "./api";
 import { tellNotDone } from "./not-done";
 import { pausedAsPublic } from "./popover-model";
@@ -65,6 +66,15 @@ function showWhatCame(answer: Synced): { label: string; run: () => void } {
   return { label: "See changes", run: () => go({ view: "history" }) };
 }
 
+/** Says what came in, with the way to it, or with Undo where all of it is lines for the journal. */
+function tellCame(said: string, answer: Synced): void {
+  const { toast } = useWorkspace.getState();
+  const { captured, copies } = answer;
+  const undo = copies.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
+  if (undo) toast(said, undo);
+  else toast(said, showWhatCame(answer));
+}
+
 /** Says what a sync came to; nothing for the quiet answers. */
 export function tellLook(answer: SyncAnswer, told: { available: boolean }): void {
   const { toast, refresh } = useWorkspace.getState();
@@ -73,7 +83,7 @@ export function tellLook(answer: SyncAnswer, told: { available: boolean }): void
     const said = describeSync(answer);
     if (!said) return;
     void refresh();
-    toast(said, showWhatCame(answer));
+    tellCame(said, answer);
   } else if (answer.result === "available") {
     if (told.available) return;
     told.available = true;
@@ -100,7 +110,8 @@ export async function runSync(): Promise<void> {
     if (answer.result === "available") return;
     const came = describeSync(answer);
     if (came) await refresh();
-    toast(came ?? (answer.sent > 0 ? `Synced: ${many(answer.sent, "change")} sent` : "Everything is up to date"), came ? showWhatCame(answer) : undefined);
+    if (came) tellCame(came, answer);
+    else toast(answer.sent > 0 ? `Synced: ${many(answer.sent, "change")} sent` : "Everything is up to date", undefined);
   } catch (err) {
     tellNotDone(err, () => void runSync());
   } finally {

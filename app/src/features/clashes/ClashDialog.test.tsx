@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/api/core", async (original) => ({
 import type { ClashItem, ClashView } from "../../lib/vault/sync-types";
 import { useWorkspace } from "../workspace/store";
 import ClashDialog from "./ClashDialog";
-import { ClashLine } from "./ClashLine";
+import { ClashLine, WithClashLine } from "./ClashLine";
 import { openClash, useClashView } from "./open";
 import { setClashes, useClashes } from "./store";
 
@@ -140,4 +140,20 @@ it("a page says that it has a second version, on either of the two", () => {
   useClashView.setState({ open: false, copy: null });
   fireEvent.click(screen.getAllByRole("button", { name: "Choose" })[0]!);
   expect(useClashView.getState()).toEqual({ open: true, copy: plan.copy });
+});
+
+it("shows the line above a board too, and keeps what is under it as the line comes and goes", () => {
+  render(
+    <WithClashLine path={board.path}>
+      <input aria-label="Inside" />
+    </WithClashLine>,
+  );
+  const inside = screen.getByLabelText("Inside");
+  expect(screen.queryByRole("note")).toBeNull();
+  act(() => setClashes([board]));
+  expect(screen.getByRole("note", { name: "Changed on two computers" })).toBeTruthy();
+  expect(screen.getByLabelText("Inside")).toBe(inside);
+  act(() => setClashes([]));
+  expect(screen.queryByRole("note")).toBeNull();
+  expect(screen.getByLabelText("Inside")).toBe(inside);
 });

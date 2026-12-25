@@ -36,12 +36,15 @@ pub struct Synced {
 }
 
 /// What the phone captured and a sync took in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Captured {
     /// New notes in the inbox.
     pub notes: usize,
     /// Lines added to journal days.
     pub lines: usize,
+    /// The history entry that added the lines, for Undo; none when there are
+    /// several.
+    pub commit: Option<String>,
 }
 
 #[cfg(test)]

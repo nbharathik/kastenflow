@@ -162,6 +162,8 @@ their own.
 What you write with [your notes on your phone](on-your-phone.md) comes in with the
 next sync: notes to your inbox, which says how many were captured on the go, and
 journal lines to the page of their day, the oldest first. Each comes in once.
+**Undo** in the notice takes the lines out of the journal again and puts them in
+your inbox, where they stay.
 
 Settings → Vault health also lists second copies that OneDrive, Dropbox,
 Nextcloud and Syncthing leave: **Compare** shows both, and the one you do not

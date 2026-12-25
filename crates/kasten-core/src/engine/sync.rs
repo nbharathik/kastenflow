@@ -107,7 +107,12 @@ impl Kasten {
             if let Some(stop) = self.bring_in(history, url, now, ask, &mut all)? {
                 return Ok(stop);
             }
-            all.captured.lines += self.take_in_captures(now)?.lines;
+            let taken = self.take_in_captures(now)?;
+            if taken.lines > 0 {
+                // Undo takes back one entry: with more than one there is none to offer.
+                all.captured.commit = taken.commit.filter(|_| all.captured.lines == 0);
+                all.captured.lines += taken.lines;
+            }
             self.commit_edits()?;
             self.commit_external()?;
             let waiting = self.unpushed_for(history, url);

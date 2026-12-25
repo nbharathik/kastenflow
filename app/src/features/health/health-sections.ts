@@ -136,10 +136,12 @@ function sync({ health, notes, remote = null, backup = null, clashes, now }: Hea
   }
   let summary = `${ended(said.label)} ${ended(said.detail)}`.trim() + (health.history.on ? " History is on." : "");
   const left = health.backup.leftOut ?? [];
-  if (left.length > 0) {
+  const big = backup?.skipped ?? [];
+  if (left.length + big.length > 0) {
     if (level === "ok" || level === "info") level = "warn";
-    summary = `${summary} ${plural(left.length, "file is", "files are")} not in it.`;
+    summary = `${summary} ${plural(left.length + big.length, "file is", "files are")} not in it.`;
     issues.push(...left.map(({ path, why }) => ({ id: `left:${path}`, text: `Not in the history or the backup: ${path}`, detail: `${capital(why)}. It is tried again every ten minutes.`, go: { path } })));
+    issues.push(...big.map(({ path }) => ({ id: `big:${path}`, text: `Too big for the backup: ${path}`, detail: "GitHub takes files up to 100 MB. Move it out of the vault, or shrink it.", go: { path } })));
   }
   return { id: "backup", title: "Sync", level, summary, issues };
 }

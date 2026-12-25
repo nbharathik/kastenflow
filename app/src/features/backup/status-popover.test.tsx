@@ -183,6 +183,18 @@ describe("looking for other computers' changes", () => {
     tellLook({ result: "held", why: "unsavedEdits" }, told);
     expect(toast).toHaveBeenCalledTimes(1);
   });
+
+  it("offers Undo when only journal lines came from the phone, and the inbox when a note did", () => {
+    const toast = vi.fn();
+    useWorkspace.setState({ toast, refresh: vi.fn(async () => {}) });
+    const came = { result: "synced" as const, brought: 1, files: 1, sent: 1, copies: [], setAside: [] };
+    tellLook({ ...came, captured: { notes: 0, lines: 2, commit: "c1" } }, { available: false });
+    expect(toast).toHaveBeenLastCalledWith("2 captured on the go", expect.objectContaining({ label: "Undo" }));
+    tellLook({ ...came, captured: { notes: 1, lines: 2, commit: "c1" } }, { available: false });
+    expect(toast).toHaveBeenLastCalledWith("3 captured on the go", expect.objectContaining({ label: "Open inbox" }));
+    tellLook({ ...came, captured: { notes: 0, lines: 2, commit: null } }, { available: false });
+    expect(toast).toHaveBeenLastCalledWith("2 captured on the go", expect.objectContaining({ label: "See changes" }));
+  });
 });
 
 describe("the Home card", () => {

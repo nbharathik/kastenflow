@@ -145,6 +145,14 @@ describe("the health page's sections", () => {
     expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
   });
 
+  it("names what is too big for GitHub, and what to do about it", () => {
+    const backup = { skipped: [{ path: "library/talk.mp4", size: 200 * 1024 * 1024, since: "" }] } as unknown as HealthInput["backup"];
+    const sync = section(sectionsOf(input({ backup })), "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues.at(-1)).toMatchObject({ text: "Too big for the backup: library/talk.mp4", go: { path: "library/talk.mp4" } });
+    expect(sync.issues.at(-1)!.detail).toContain("100 MB");
+  });
+
   it("names the pages and folders that are in no list, and has no such part when there are none", () => {
     expect(section(sectionsOf(input()), "unlisted")).toBeUndefined();
     const left = section(sectionsOf(input({ health: report({ unread: ["private"], unlisted: [{ path: "big.md", why: "it is over 16 MB" }] }) })), "unlisted");

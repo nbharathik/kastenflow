@@ -30,6 +30,8 @@ export interface Captured {
   notes: number;
   /** Lines added to journal days. */
   lines: number;
+  /** The history entry that added the lines, for Undo; none when there are several. */
+  commit?: string | null;
 }
 
 /** A page or file that two computers changed in the same place. */

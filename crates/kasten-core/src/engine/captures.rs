@@ -34,6 +34,8 @@ pub struct TakenIn {
     pub lines: usize,
     /// The days they went to, the earliest first.
     pub days: Vec<String>,
+    /// The history entry that holds it, for Undo.
+    pub commit: Option<String>,
 }
 
 /// What is to be done with the captures that wait.
@@ -194,7 +196,7 @@ impl Kasten {
         };
         let template = self.config().journal_template;
         let actor = Actor::Human;
-        let (taken, _) = self.apply_committing(
+        let (taken, commit) = self.apply_committing(
             &actor,
             "take_in_captures",
             false,
@@ -208,6 +210,7 @@ impl Kasten {
                             notes: Vec::new(),
                             lines: lines.len(),
                             days: plan.days.keys().cloned().collect(),
+                            commit: None,
                         },
                         paths,
                         message,
@@ -219,7 +222,7 @@ impl Kasten {
                 }
             },
         )?;
-        Ok(taken)
+        Ok(TakenIn { commit, ..taken })
     }
 }
 
