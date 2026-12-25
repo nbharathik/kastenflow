@@ -202,11 +202,10 @@ fn restoring_everything_passes_over_a_git_folder() {
     none_of_them(two.b.root());
 }
 
-const NAME: &str = "inbox/Screenshot 10:30.png";
-
 #[cfg(unix)]
 #[test]
 fn a_name_only_some_systems_allow_comes_in_where_it_can() {
+    const NAME: &str = "inbox/Screenshot 10:30.png";
     let two = two_computers();
     fs::write(two.a.root().join(NAME), "picture").unwrap();
     fs::write(two.a.root().join("inbox/a\\b.md"), "Back.\n").unwrap();
