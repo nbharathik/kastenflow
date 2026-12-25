@@ -28,7 +28,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes",
+  "importNotes", "changeTagProperties", "renameTag",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
@@ -61,6 +61,7 @@ type Left = Names<
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "planTagProperties" | "planTagRename"
   | "animations" | "animation" | "animationKnown" | "allowAnimation"
 >;
 

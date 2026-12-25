@@ -9,6 +9,7 @@ import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
+import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
 import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
 import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
@@ -180,6 +181,7 @@ const RULES = {
   ...HEALTH_RULES,
   ...AGENT_MODE_RULES,
   ...BATCH_RULES,
+  ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
 } satisfies Record<MethodName, Rule>;

@@ -7,50 +7,38 @@ import "./tags.css";
 
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
-import type { TagView } from "../../lib/vault/types";
+import type { TagSchema, TagView } from "../../lib/vault/types";
+import { Menu } from "../../shell/Menu";
+import { Icon } from "../../ui/Icon";
 import { CalendarView } from "../calendar/CalendarView";
 import { chipStyle, schemaOf, swatch } from "../panel/properties/schemas";
 import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { addNote } from "./actions";
+import { loadActive, saveActive } from "./active-view";
 import { AddExistingPages } from "./AddExistingPages";
 import { DatabaseTools } from "./DatabaseTools";
 import { FormulaProblems, useFormulaRows } from "./formula/use-formula-rows";
 import { useNoteHome } from "./home";
 import { applyView, findInView, notesWith, viewsOf } from "./model";
+import { askToRename } from "./rename/request";
 import { SchemaEditor } from "./SchemaEditor";
 import { useTags } from "./store";
 import { ParentTitlesProvider, useSubItems } from "./sub-items";
 import { TagDropZone } from "./TagDropZone";
-import { RevealedLine, useTagMembership, withRevealed } from "./use-membership";
+import { MadeContext, RevealedLine, useTagMembership, withRevealed } from "./use-membership";
+import { changeWords, saveViews } from "./view-undo";
 import { ViewBar } from "./ViewBar";
 import { ViewTabs } from "./ViewTabs";
 import { GalleryView } from "./views/GalleryView";
 import { KanbanView } from "./views/KanbanView";
 import { ListView } from "./views/ListView";
+import { fillOf } from "./views/table/prefill";
 import { TableView } from "./views/TableView";
 import type { ViewProps } from "./views/types";
 
 /** The timeline loads when a database first shows one. */
 const TimelineView = lazy(() => import("./views/TimelineView").then((m) => ({ default: m.TimelineView })));
-
-const ACTIVE = (tag: string) => `kasten.tagview.${tag.toLowerCase()}`;
-
-function loadActive(tag: string): string | null {
-  try {
-    return localStorage.getItem(ACTIVE(tag));
-  } catch {
-    return null;
-  }
-}
-
-function saveActive(tag: string, name: string): void {
-  try {
-    localStorage.setItem(ACTIVE(tag), name);
-  } catch {
-    // The first view shows next time.
-  }
-}
 
 export function ViewBody(props: ViewProps) {
   switch (props.view.type) {
@@ -61,7 +49,7 @@ export function ViewBody(props: ViewProps) {
     case "gallery":
       return <GalleryView {...props} />;
     case "calendar":
-      return <CalendarView scope={{ tag: props.tag, date: props.view.date, notes: props.notes }} />;
+      return <CalendarView scope={{ tag: props.tag, date: props.view.date, notes: props.notes, fill: fillOf(props.view, props.schema) }} />;
     case "timeline":
       return (
         <Suspense fallback={<p className="kasten-tag-empty">Loading the timeline…</p>}>
@@ -99,9 +87,9 @@ export function TagDatabase({ tag }: { tag: string }) {
   const listed = useMemo(() => withRevealed(shown, tagged, membership.revealed), [shown, tagged, membership.revealed]);
   const sub = useSubItems(name, view, schema, tagged, listed);
 
-  const saveViews = (next: TagView[]) => void useTags.getState().saveViews(name, next);
   const change = (next: TagView) => {
-    saveViews(views.map((v, i) => (i === index ? next : v)));
+    const text = changeWords(view, next);
+    void saveViews(name, views.map((v, i) => (i === index ? next : v)), text === null ? null : { text });
     if (next.name !== view.name) select(next.name);
   };
   const select = (viewName: string) => {
@@ -122,30 +110,38 @@ export function TagDatabase({ tag }: { tag: string }) {
           {tagged.length.toLocaleString()} {tagged.length === 1 ? "note" : "notes"}
         </span>
         <span className="flex-1" />
-        <DatabaseTools properties={schema?.properties.length ?? 0} onProperties={() => setEditing(true)} onAddExisting={() => membership.setPicking(true)} onNew={() => setAdding(true)} />
+        {/* Together, so a narrow window puts all of them on the next line and not one. */}
+        <span className="kasten-tagdb-acts">
+          <DatabaseTools properties={schema?.properties.length ?? 0} onProperties={() => setEditing(true)} onAddExisting={() => membership.setPicking(true)} onNew={() => setAdding(true)} />
+          <Menu label={`Options for #${name}`} buttonClass="kasten-tagdb-button is-icon" items={[{ label: "Rename or merge this tag…", icon: <Icon name="edit" className="size-4" />, onSelect: () => askToRename(name) }]}>
+            <Icon name="more" className="size-4" />
+          </Menu>
+        </span>
       </header>
-      {adding && <NewNote tag={name} onDone={() => setAdding(false)} />}
+      {adding && <NewNote tag={name} view={view} schema={schema} onMade={membership.made} onDone={() => setAdding(false)} />}
       <ViewTabs
         views={views}
         active={index}
         schema={schema}
         onSelect={(i) => select(views[i]!.name)}
-        onSave={(next, selected) => {
-          saveViews(next);
+        onSave={(next, selected, told) => {
+          void saveViews(name, next, told);
           if (selected) select(selected);
         }}
       />
-      <ViewBar view={view} schema={schema} shown={shown.length} total={tagged.length} onChange={change} find={{ query, onQuery: setQuery }} subItems={{ menu: sub.menu, present: sub.chips !== null }} />
+      <ViewBar view={view} schema={schema} shown={shown.length} total={tagged.length} rows={tagged} onChange={change} find={{ query, onQuery: setQuery }} subItems={{ menu: sub.menu, present: sub.chips !== null }} />
       <TagDropZone tag={name} onDrop={membership.add} className="kasten-tagdb-body">
         {view.scope === "project" ? (
           // Such a view shows what is filed in the project of the page it sits in.
           <p className="kasten-tag-empty">This view lists the notes filed in one project. In a project&rsquo;s page, type /database and pick it from the list.</p>
         ) : (
           <>
-            <RevealedLine count={listed.length - shown.length} onHide={membership.hideRevealed} />
+            <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={membership.hideRevealed} />
             <FormulaProblems value={calculated.problems}>
               <ParentTitlesProvider value={sub.chips}>
-                <ViewBody tag={name} schema={schema} view={view} notes={sub.notes} pool={sub.pool} onChange={change} />
+                <MadeContext.Provider value={membership.made}>
+                  <ViewBody tag={name} schema={schema} view={view} notes={sub.notes} pool={sub.pool} onChange={change} />
+                </MadeContext.Provider>
               </ParentTitlesProvider>
             </FormulaProblems>
           </>
@@ -157,12 +153,22 @@ export function TagDatabase({ tag }: { tag: string }) {
   );
 }
 
+interface NewNoteProps {
+  tag: string;
+  /** The view in front: the note takes the values its filters ask for. */
+  view: TagView;
+  schema: TagSchema | null;
+  onMade(path: string): void;
+  onDone(): void;
+}
+
 /** A title field for a new note carrying the tag. */
-export function NewNote({ tag, onDone }: { tag: string; onDone: () => void }) {
+export function NewNote({ tag, view, schema, onMade, onDone }: NewNoteProps) {
   const [title, setTitle] = useState("");
   const home = useNoteHome();
   const submit = async () => {
-    if (title.trim()) await addNote(tag, title, {}, home);
+    const note = title.trim() ? await addNote(tag, title, fillOf(view, schema), home) : null;
+    if (note) onMade(note.meta.path);
     onDone();
   };
   return (

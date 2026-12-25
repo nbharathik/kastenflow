@@ -11,7 +11,9 @@ import { useCallback, useMemo, useRef, useState, type FocusEvent, type KeyboardE
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { useWorkspace } from "../../../workspace/store";
+import { noteAt } from "../../../workspace/tree";
 import { setValue } from "../../actions";
+import { saveValue } from "../../save-value";
 import type { Column } from "./columns";
 import { HEAD_HEIGHT, ROW_HEIGHT, useLatest, type CellHandle, type SubApi, type TableCtx } from "./context";
 import { locate, moveFor, reveal, type Active, type Bounds, type CellAt } from "./grid";
@@ -144,7 +146,8 @@ export function useGrid(
         useWorkspace.getState().openPath(path, how);
       },
       async save(path, key, value) {
-        return (await setValue(path, key, value)) !== null;
+        const note = noteAt(useWorkspace.getState().notes, path);
+        return note ? saveValue(note, key, value) : (await setValue(path, key, value)) !== null;
       },
     };
     return { ctx, select, stopEditing, reveal: (row: number) => revealCell({ row, col: 0 }) };

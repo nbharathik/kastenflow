@@ -3,7 +3,7 @@
 // shows up here, and the field stays for the next one. Escape closes it.
 // The count of notes shown sits on the right.
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 
 import type { NoteMeta, TagSchema, TagView } from "../../../../lib/vault/types";
 import { useWorkspace } from "../../../workspace/store";
@@ -11,7 +11,8 @@ import { addNote } from "../../actions";
 import { titleOf } from "../../../workspace/names";
 import { useNoteHome } from "../../home";
 import { Glyph } from "./icons";
-import { prefill } from "./prefill";
+import { fillOf } from "./prefill";
+import { MadeContext } from "../../use-membership";
 import { addSubItem } from "./sub-moves";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../../ui/glyph";
@@ -61,6 +62,7 @@ export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label,
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const home = useNoteHome();
+  const told = useContext(MadeContext);
   useEffect(() => {
     if (under) setAdding(true);
   }, [under]);
@@ -73,18 +75,19 @@ export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label,
     const text = title.trim();
     if (!text) return;
     setTitle("");
-    // With "match any" no one filter is implied, so a new row takes no values from them.
-    const implied = view.filter_mode === "any" ? undefined : view.filter;
     const made = under
-      ? addSubItem(tag, under, text, add ? {} : prefill(implied, schema), add)
+      ? addSubItem(tag, under, text, add ? {} : fillOf(view, schema), add)
       : add
         ? add(text).then((meta) => meta?.path ?? null)
-        : addNote(tag, text, prefill(implied, schema), home).then((note) => note?.meta.path ?? null);
+        : addNote(tag, text, fillOf(view, schema), home).then((note) => note?.meta.path ?? null);
     const path = await made.catch((err: unknown) => {
       useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
       return null;
     });
-    if (path) onAdded(path);
+    if (path) {
+      told(path);
+      onAdded(path);
+    }
     // The core said why (toasted); what was typed comes back to try again.
     else setTitle((typed) => typed || text);
   };

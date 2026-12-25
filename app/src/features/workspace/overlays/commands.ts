@@ -49,6 +49,7 @@ import { openBackupWizard } from "../../backup/wizard";
 import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
+import { renameTagInFront } from "../../tags/rename/request";
 import type { Need } from "./needs";
 import { PAGE_COMMANDS } from "./page-commands";
 import { useRunningChats } from "../../../shell/running-chats";
@@ -87,6 +88,7 @@ export const COMMANDS: Command[] = [
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
   { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
+  { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
   { id: "collections", label: "Go to Collections", words: "saved searches queries filters smart lists", run: () => workspace().go({ view: "collections" }) },
   { id: "new-collection", label: "New collection…", words: "save search saved filter smart list query create", run: () => newCollection() },
   { id: "calendar", label: "Go to Calendar", words: "month week dates due schedule", run: () => workspace().go({ view: "calendar" }) },

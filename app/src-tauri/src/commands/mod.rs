@@ -28,5 +28,6 @@ pub mod projects;
 pub mod references;
 pub mod replace;
 pub mod sources;
+pub mod tag_changes;
 pub mod vault;
 pub mod vaults;
