@@ -5,13 +5,10 @@
 import { useRef } from "react";
 
 import { journalPath } from "../features/journal/feed";
-import { keyTitle } from "../features/shortcuts/store";
 import { useWorkspace } from "../features/workspace/store";
 import { activeTab, type Pane } from "../features/workspace/tabs";
 import { noteAt } from "../features/workspace/tree";
 import { isoDay } from "../lib/dates";
-import { useShell } from "../lib/store";
-import { IconButton } from "../ui/Button";
 import { PaneBar } from "../ui/PaneBar";
 import { AutonomousMark } from "./AutonomousMark";
 import { useBoardParts, useJournalParts, usePageParts } from "./bar-parts";
@@ -20,13 +17,14 @@ import { usePath } from "./path";
 import { GlobalActions } from "./GlobalActions";
 import { NewTabButton } from "./NewTab";
 import { Trouble } from "./StatusAway";
+import { ShowSidebar } from "./ShowSidebar";
 import { StepButton } from "./StepButton";
 
-/** `alone`: the row of tabs is left out (Settings), so what stands at its end stands here. */
+/** A deck has a row of its own, with the way back in it, so this one is left out there.
+ * `alone`: the row of tabs is left out (Settings), so what stands at its end stands here. */
 export function TopBar({ pane, first, alone = false }: { pane: Pane; first: boolean; alone?: boolean }) {
   const { id: tab, place } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
-  const sidebarOpen = useShell((s) => s.sidebarOpen);
   const parts = usePaneBars((s) => s.of[tab]);
   const titleAway = usePaneBars((s) => s.titleAway[tab] === true);
   const bar = useRef<HTMLElement>(null);
@@ -49,7 +47,7 @@ export function TopBar({ pane, first, alone = false }: { pane: Pane; first: bool
         ref={bar}
         start={
           <>
-            {!sidebarOpen && first && <IconButton icon="sidebar" label="Show sidebar" title={keyTitle("Show sidebar", "sidebar")} onClick={() => useShell.getState().toggleSidebar()} />}
+            {first && <ShowSidebar />}
             <StepButton pane={pane} way="back" />
             <StepButton pane={pane} way="forward" />
           </>

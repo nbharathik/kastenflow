@@ -53,6 +53,7 @@ import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
 import { useUpdatesAtStart } from "../features/updates/start";
+import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews, SettingsWindow } from "./lazy-views";
@@ -119,7 +120,7 @@ export interface AppShellProps {
 }
 
 export function AppShell({ connect = connectVault }: AppShellProps) {
-  const sidebarOpen = useShell((s) => s.sidebarOpen);
+  const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
@@ -219,7 +220,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </button>
       )}
       <div className="flex min-h-0 flex-1">
-        {!choosing && <SidebarDock open={sidebarOpen && !focusMode} edge={!focusMode} />}
+        {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
           {focusMode && ready && !choosing && !problem && <LeaveFocus />}
           {!ready ? (

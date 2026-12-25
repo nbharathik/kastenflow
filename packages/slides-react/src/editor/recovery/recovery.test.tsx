@@ -235,7 +235,7 @@ describe("recovering and discarding", () => {
   it("refuses text that is not a deck and changes nothing", async () => {
     const { session } = await setup();
     const before = session.core.save();
-    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false })).toBe(false);
+    expect(recover(session, { entry: { text: "nope", time: 1, base: "b" }, fileChanged: false, key: "decks/talk.deck" })).toBe(false);
     expect(session.core.save()).toBe(before);
   });
 

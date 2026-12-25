@@ -105,6 +105,7 @@ export const ENTRIES: SettingEntry[] = [
     HOME_SECTIONS.map((s): Spec => [s.id, s.label, s.hint, "section show hide customize"]),
   ),
   ...make("slides", [
+    ["sidebar", "Hide the sidebar in decks", "A deck has the whole window; the sidebar is back with the next page. Showing it in a deck turns this off.", "slides deck editor room space wide full window"],
     ["autoLists", "Make lists as you type", "- or 1. at the start of a line begins a list.", "slides deck text bullets numbers autocorrect typing"],
     ["autoLinks", "Make links as you type", "A web address followed by a space becomes a link.", "slides deck text url address autocorrect typing"],
     ["autocorrect", "Replace signs as you type", "-- becomes a dash, ... an ellipsis, (c) \u00a9, -> an arrow and :smile: a face.", "slides deck text symbols emoji correct typing"],

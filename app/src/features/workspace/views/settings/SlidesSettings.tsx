@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { setTextPrefs, subscribeTextPrefs, textPrefs, type TextPrefs } from "@kasten-slides/react/text-prefs";
 
 import { PANEL_DEFAULTS, usePanelPrefs, type AssistantLinks } from "../../../chat/panel-prefs";
+import { usePrefs } from "../../prefs";
 import { Group, resetOf, Row, Switch } from "./parts";
 
 const TYPED: readonly (keyof TextPrefs)[] = ["autoLists", "autoLinks", "autocorrect", "smartQuotes"];
@@ -20,8 +21,10 @@ const LINKS: { id: AssistantLinks; label: string }[] = [
 export function SlidesSettings() {
   const typed = useSyncExternalStore(subscribeTextPrefs, textPrefs);
   const chat = usePanelPrefs();
+  const hideSidebar = usePrefs((s) => s.hideSidebarInDecks);
   return (
     <Group title="Slides" sub>
+      <Switch id="slides.sidebar" usual checked={hideSidebar} onChange={(hideSidebarInDecks) => usePrefs.getState().set({ hideSidebarInDecks })} />
       {TYPED.map((key) => (
         <Switch key={key} id={`slides.${key}`} usual checked={typed[key]} onChange={(on) => setTextPrefs({ [key]: on })} />
       ))}
