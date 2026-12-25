@@ -31,28 +31,45 @@ export function openActivity({ target }: Activity): void {
 }
 
 /** Saving is said only when it does not work, and once more when it does again: never each "Saving…" on the way. */
-function useSaidWhenNotSaved({ state, detail }: Activity): void {
-  const failed = state === "failed";
+function useSaidWhenNotSaved(): void {
+  const commitError = useVaultStatus((s) => s.error);
+  const health = useHealth((s) => s.activity);
+  // Only what is wrong, or nothing: the window draws again when that changes, and not at each step of every save.
+  const wrong = useShell((s) => {
+    const { state, detail } = activityOf({ saves: s.saveStates, commitError, health });
+    return state === "failed" ? detail : null;
+  });
+  const failed = wrong !== null;
   const was = useRef(false);
   useEffect(() => {
-    if (failed) say(detail, { now: true, about: "saving" });
+    if (wrong !== null) say(wrong, { now: true, about: "saving" });
     else if (was.current) say("Working again: your changes are being saved.", { about: "saving" });
     was.current = failed;
-  }, [failed, detail]);
+  }, [failed, wrong]);
 }
 
 /** Keeps the state fresh for as long as the window is open, whether or not it is shown. */
 export function useActivityWatch(): void {
   const client = useWorkspace((s) => s.client);
-  const commitError = useVaultStatus((s) => s.error);
-  const status = useVaultStatus((s) => s.status);
   const stamp = useStamp("notes", "boards", "decks");
   // Read after a change to the vault has settled, after a commit, and on a slow beat for what happens outside (proposals, copies). Only the light look: the whole report is read where it is shown.
   useEffect(() => {
     if (!client) return;
-    const timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [client, stamp, status, commitError]);
+    let timer: ReturnType<typeof setTimeout>;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void useHealth.getState().refreshActivity(), SETTLE_MS);
+    };
+    soon();
+    // Listened to here and not drawn from: the status is read every minute, and the whole window would be drawn again with it.
+    const stop = useVaultStatus.subscribe((now, was) => {
+      if (now.status !== was.status || now.error !== was.error) soon();
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [client, stamp]);
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
-  useSaidWhenNotSaved(useActivity());
+  useSaidWhenNotSaved();
 }
