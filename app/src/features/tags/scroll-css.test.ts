@@ -28,6 +28,11 @@ describe("table scrolling css", () => {
     expect(text).not.toMatch(/table-layout:\s*fixed/);
   });
 
+  it("lays out an embedded database as one in a tab, not as text being written", () => {
+    const text = css("features/pages/editor/blocks/database-embed.css");
+    expect(text).toMatch(/\.kasten-db-embed-body\s*\{[^}]*line-break:\s*auto;[^}]*overflow-wrap:\s*normal;/);
+  });
+
   it("gives an embedded database a definite height", () => {
     const text = css("features/pages/editor/blocks/database-embed.css");
     expect(text).toMatch(/\.kasten-db-embed-body\s*\{[^}]*\n\s*height:\s*min\(/);
