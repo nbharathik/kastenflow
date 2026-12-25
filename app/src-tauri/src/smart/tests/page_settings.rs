@@ -12,7 +12,7 @@ use super::trust::{approved, data, made_by};
 use super::{files, set_mode, smart};
 use crate::smart::page::fingerprint;
 use crate::smart::page_settings::set;
-use crate::smart::trust::{allow_run, trust};
+use crate::smart::trust::{allow_run, set_pictures, trust};
 use crate::smart::{reads, settings};
 
 const YAML: &[u8] =
@@ -52,6 +52,18 @@ fn a_changed_setting_does_not_make_an_allowed_page_ask_or_lose_its_web_pictures(
         .unwrap();
     set(k, Some(&dir), &path, "tag", Some(&json!("idea")), now).unwrap();
     assert!(waits());
+    assert!(!pictures());
+
+    // A leave is for the code that was looked at, not for what came in its place meanwhile.
+    let seen = crate::smart::code::Reading::of(k, &path).unwrap().stamp;
+    k.smart_write_file(&Actor::Human, &path, "app.js", b"another()", None, now)
+        .unwrap();
+    assert!(set_pictures(k, &dir, &path, true, Some(&seen)).is_err());
+    assert!(!pictures());
+    let seen = crate::smart::code::Reading::of(k, &path).unwrap().stamp;
+    set_pictures(k, &dir, &path, true, Some(&seen)).unwrap();
+    assert!(pictures());
+    set_pictures(k, &dir, &path, false, Some("old")).unwrap();
     assert!(!pictures());
 }
 
