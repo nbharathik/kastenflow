@@ -177,7 +177,7 @@ pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
     Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
-    Span, ThingHit,
+    Span, ThingHit, ThingPlace,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

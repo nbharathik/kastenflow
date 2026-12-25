@@ -28,6 +28,20 @@ pub struct ThingHit {
     pub node: Option<String>,
     /// The words around the match.
     pub snippet: String,
+    /// Where it is in a diagram, whose editor goes to a place and not to a box.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<ThingPlace>,
+}
+
+/// A rectangle on a page of a diagram, in the page's own units.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ThingPlace {
+    /// Which page, counted from 0.
+    pub page: usize,
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub height: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

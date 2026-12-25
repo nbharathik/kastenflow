@@ -9,6 +9,8 @@
 // come as `autosave`; `export` asks for a picture and its answer is an
 // `export` event whose `data` is a data URI.
 
+import type { ThingPlace } from "../../lib/vault/types";
+
 /** The URL parameters of the frame, apart from the theme and language. */
 const EMBED = "embed=1&proto=json&configure=1&offline=1&spin=1&libraries=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0";
 
@@ -34,7 +36,9 @@ export type EditorEvent =
   | { event: "status"; message: string; modified: boolean }
   | { event: "template"; xml: string | null; name: string | null }
   /** The words of every label of the diagram (the answer to `textContent`). */
-  | { event: "textContent"; text: string };
+  | { event: "textContent"; text: string }
+  /** The answer to `viewbox`: the page it was shown on, counted from 0. */
+  | { event: "viewbox"; page: number };
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
@@ -86,6 +90,8 @@ export function parseEvent(data: unknown): EditorEvent | null {
       const words = text(m.data);
       return words === null ? null : { event: "textContent", text: words };
     }
+    case "viewbox":
+      return typeof m.currentPage === "number" ? { event: "viewbox", page: m.currentPage } : null;
     default:
       return null;
   }
@@ -100,6 +106,8 @@ export type EditorAction =
   /** Lays the selected cells out (the whole diagram when none is selected) with the editor's own layouts, one after the other. */
   | { action: "layout"; layouts: { layout: string; config?: Record<string, unknown> }[] }
   | { action: "textContent" }
+  | { action: "viewbox"; viewbox: { x: number; y: number; width: number; height: number; border: number } }
+  | { action: "invokeAction"; actionName: "nextPage" | "previousPage" }
   | { action: "status"; message: string; modified: boolean }
   | { action: "spinner"; show: boolean; message?: string }
   | { action: "template"; callback: boolean; enableRecent?: 0 | 1; enableSearch?: 0 | 1; enableCustomTemp?: 0 | 1; noExitOnCancel?: boolean };
@@ -164,6 +172,18 @@ export function layoutDiagram(preset: LayoutPreset): EditorAction {
   const { layout, config } = LAYOUTS[preset];
   return { action: "layout", layouts: [config ? { layout, config: { ...config } } : { layout }] };
 }
+
+/** Room round a place that is shown, so that a small box is not blown up to fill the window. */
+const ROUND = 160;
+
+/** Asks the editor to show a place on the page it is on. Only the view changes, not the diagram. */
+export const viewPlace = ({ x, y, width, height }: Omit<ThingPlace, "page">): EditorAction => ({
+  action: "viewbox",
+  viewbox: { x: x - ROUND, y: y - ROUND, width: width + 2 * ROUND, height: height + 2 * ROUND, border: 0 },
+});
+
+/** Turns to the page after or before the one shown. */
+export const turnPage = (by: 1 | -1): EditorAction => ({ action: "invokeAction", actionName: by > 0 ? "nextPage" : "previousPage" });
 
 /** Asks for the words of the diagram's labels, answered with a `textContent` event. */
 export const textContent = (): EditorAction => ({ action: "textContent" });
