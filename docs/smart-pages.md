@@ -110,6 +110,10 @@ since you allowed it". What you change yourself does not ask. With History off, 
 cannot tell who made a page ("Not known who made this"), so in Review every page
 waits for the click.
 
+A page of your own waits as well when its code came from outside KastenFlow: another
+program put the code folder beside it, or you started it from a template that another
+program wrote.
+
 A page an agent made in Balanced or Autonomous mode runs at once, because you were not
 asking to look at what agents write. It still runs in the same closed box, below. See
 [Agent modes](agents.md).

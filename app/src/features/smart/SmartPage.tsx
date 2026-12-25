@@ -109,15 +109,16 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
   };
 
   const webImages = info?.webImages ?? false;
+  const stamp = trust.trust?.stamp;
   const onPictures = useCallback(
     (allow: boolean) => {
       setProblem(null);
-      asked.setWebImages(pagePath, allow).then(
+      asked.setWebImages(pagePath, allow, stamp).then(
         () => patch({ webImages: allow }),
         (err: unknown) => setProblem(failureWords(err)),
       );
     },
-    [asked, pagePath, patch],
+    [asked, pagePath, patch, stamp],
   );
   const shows = desktop && side === "smart" && info?.ready === true;
   const middle = useMemo(

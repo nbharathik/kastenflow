@@ -22,6 +22,7 @@ import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { SmartBackend } from "./backend";
+import { useVaultQuiet } from "./vault-changes";
 import { failureWords } from "./words";
 import { undoCommitted } from "../workspace/undo";
 
@@ -55,6 +56,8 @@ export function HistoryTab({ pagePath, backend, changes, onRestored }: Props) {
   const [round, setRound] = useState(0);
   // The newest versions first; "Show older versions" asks for more, up to what the app gives.
   const [limit, setLimit] = useState(PAGE_OF_VERSIONS);
+  // Somebody else may be changing the code: whoever looks at what changed sees the newest version, too.
+  const quiet = useVaultQuiet();
 
   useEffect(() => {
     let live = true;
@@ -65,7 +68,7 @@ export function HistoryTab({ pagePath, backend, changes, onRestored }: Props) {
     return () => {
       live = false;
     };
-  }, [backend, pagePath, round, limit]);
+  }, [backend, pagePath, round, limit, quiet]);
 
   if (problem) return <p className="kasten-smart-note">The history of this page’s code could not be read: {problem}</p>;
   if (!versions) return <Wait label="Reading the history" />;

@@ -81,8 +81,8 @@ export interface SmartBackend {
   errors(page: string): Promise<ErrorLog>;
   clearErrors(page: string): Promise<void>;
   info(page: string): Promise<PageInfo>;
-  /** A person's choice, made in the window: the page may or may not show pictures from the web. */
-  setWebImages(page: string, allow: boolean): Promise<void>;
+  /** A person's choice, made in the window: the page may or may not show pictures from the web. `stamp` is the code it is on screen with (`Trust.stamp`): other code gets no leave. */
+  setWebImages(page: string, allow: boolean, stamp?: string): Promise<void>;
   /** Who made the page and whether a person has to allow it to run. */
   trust(page: string): Promise<Trust>;
   /** A person's "Allow to run" for the page. `stamp` is the one `trust` gave with the question: code that changed since is not allowed by it. */
@@ -123,7 +123,7 @@ export const tauriSmartBackend: SmartBackend = {
   errors: (page) => invoke<ErrorLog>("smart_errors", { page }),
   clearErrors: (page) => invoke<void>("smart_clear_errors", { page }),
   info: (path) => invoke<PageInfo>("smart_page_info", { path }),
-  setWebImages: (page, allow) => invoke<void>("smart_set_web_images", { page, allow }),
+  setWebImages: (page, allow, stamp) => invoke<void>("smart_set_web_images", { page, allow, stamp: stamp ?? null }),
   trust: (page) => invoke<Trust>("smart_trust", { page }),
   allowRun: (page, stamp) => invoke<void>("smart_allow_run", { page, stamp: stamp ?? null }),
   runEnabled: (page) => invoke<boolean>("smart_run_enabled", { page: page ?? null }),
