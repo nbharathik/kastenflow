@@ -23,12 +23,26 @@ export function invert(before: BoardDoc, changes: readonly BoardChange[], made: 
   const back = steps.reverse().flat();
   for (const change of changes) {
     if (change.kind === "note" && turned) back.push({ kind: "swap", nodes: turned.nodes, made: turned.notes, ...(change.todo ? { todo: true } : {}) });
+    // Whatever it was, it is that again; a note that was renamed since is the card's as before.
     if (change.kind === "unnote" && turned) back.push({ kind: "swap", nodes: turned.nodes });
+    if (change.kind === "swap" && turned) back.push(...againOf(change, turned));
   }
   if (!taken) return back;
   const inFile = new Map([...taken.nodes, ...taken.edges].map((item) => [item.id, item]));
   const whole = (item: Record<string, unknown>) => asInFile(item, inFile.get(item.id));
   return back.map((change) => (change.kind === "restore" ? { ...change, nodes: change.nodes.map(whole), edges: change.edges.map(whole) } : change));
+}
+
+/** Doing a swap over: what became a note is one again, a new one for a note that went to the trash and the same one for a note that stayed. */
+function againOf(change: Extract<BoardChange, { kind: "swap" }>, turned: NonNullable<BoardApplied["turned"]>): BoardChange[] {
+  const stayed = new Set(turned.notes.map((note) => note.path));
+  const trashed = new Set((change.made ?? []).map((note) => note.path).filter((path) => !stayed.has(path)));
+  const ids = turned.nodes.filter((node) => trashed.has(String(node.file))).map((node) => String(node.id));
+  const same = turned.nodes.filter((node) => !trashed.has(String(node.file)));
+  const out: BoardChange[] = [];
+  if (same.length > 0) out.push({ kind: "swap", nodes: same });
+  if (ids.length > 0) out.push({ kind: "note", ids, ...(change.todo ? { todo: true } : {}) });
+  return out;
 }
 
 /** Puts back nodes as `doc` has them, with their edges, sizes and folds. */
@@ -135,11 +149,8 @@ function inverseOf(doc: BoardDoc, change: BoardChange, made: string | undefined)
     // What it was before is in the core's answer (`turned`).
     case "note":
     case "unnote":
+    case "swap":
       return [];
-    case "swap": {
-      const ids = change.nodes.map((n) => String(n.id));
-      return change.made?.length ? [{ kind: "note", ids, ...(change.todo ? { todo: true } : {}) }] : [{ kind: "unnote", ids }];
-    }
     case "stack":
       return doc.nodes.some((n) => change.ids.includes(n.id)) ? [{ kind: "stack", ids: doc.nodes.map((n) => n.id), to: "order" }] : [];
     case "source":
