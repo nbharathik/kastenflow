@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 
 use kasten_core::history::Actor;
-use kasten_core::import::{ImportConflictKind as Kind, ImportKind, ImportOptions, ImportSummary};
+use kasten_core::import::{
+    ImportConflictKind as Kind, ImportKind, ImportOptions, ImportStage, ImportSummary,
+};
 use serde_json::Value;
 
 use super::project::{
@@ -132,7 +134,7 @@ fn importing_a_bundle_into_the_vault_it_came_from_settles_the_folder_and_the_ids
         new.iter().all(|p| p.starts_with("projects/trip-2/")),
         "only the project's files are new: {new:?}"
     );
-    assert_eq!(new.len(), 6);
+    assert_eq!(new.len(), 7);
     for (path, bytes) in &before {
         assert_eq!(after.get(path), Some(bytes), "{path} is as it was");
     }
@@ -431,4 +433,68 @@ fn a_web_address_and_code_that_look_like_a_path_stay_as_they_were() {
             "[[projects/trip-2/pages/plan]]"
         )
     );
+}
+
+#[test]
+fn a_page_in_the_project_says_what_was_settled_and_what_is_missing() {
+    let (a, bundle) = exported();
+    let planned = plan(&a, &bundle);
+    let path = "projects/trip-2/pages/import-report-trip.md";
+    assert_eq!(planned.report_path.as_deref(), Some(path));
+    assert!(!a.exists(path), "planning writes nothing");
+    import(&a, &bundle);
+    let report = a.k.read(path).unwrap();
+    assert_eq!(report.meta.title, "Import report: Trip");
+    for words in [
+        "- `projects/trip`: ",
+        "- `3 notes`: ",
+        "- 2 links lead to notes outside the project",
+    ] {
+        assert!(report.text.contains(words), "{words}: {}", report.text);
+    }
+}
+
+#[test]
+fn stopping_a_bundle_or_its_undo_leaves_everything_as_it_was() {
+    let (_a, bundle) = exported();
+    let into = fresh();
+    into.put("projects/other/_project.md", "Mine\n");
+    into.reindex();
+    into.k.commit_external().unwrap();
+    let before = tree(&into.dir);
+    let head = into.head();
+    let options = ImportOptions::default();
+    let stages = [
+        ImportStage::Reading,
+        ImportStage::Preparing,
+        ImportStage::Writing,
+    ];
+    for stage in stages {
+        let stopped = into
+            .k
+            .import_watched(&Actor::Human, &bundle.dir, &options, NOW, &|p| {
+                !(p.stage == stage && p.done > 1)
+            });
+        let told = stopped.unwrap_err().to_string();
+        assert!(told.contains("nothing was changed"), "{told}");
+        assert_eq!(tree(&into.dir), before, "{stage:?} left something behind");
+        assert!(!into.dir.join(".kasten/cache/import.json").exists());
+        assert!(!into.dir.join("projects/trip").exists());
+        assert_eq!(into.head(), head);
+    }
+
+    let (_, commit) = import(&into, &bundle);
+    let here = tree(&into.dir);
+    for stage in &stages[1..] {
+        let stopped = into
+            .k
+            .undo_commit_watched(&commit, NOW, &|p| !(p.stage == *stage && p.done > 1));
+        let told = stopped.unwrap_err().to_string();
+        assert!(told.contains("The undo was stopped"), "{told}");
+        assert_eq!(tree(&into.dir), here, "{stage:?} took something away");
+        assert_eq!(into.head(), commit);
+    }
+    let undone = into.k.undo_commit(&commit, NOW).unwrap();
+    assert!(undone.conflict.is_none(), "{:?}", undone.conflict);
+    assert_eq!(tree(&into.dir), before);
 }

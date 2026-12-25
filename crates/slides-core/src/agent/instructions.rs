@@ -77,7 +77,7 @@ pub(super) fn workflow() -> String {
     "HOW TO BUILD A DECK THAT READS WELL
 A slides skill the person keeps (`skills`) comes first.
 1. Outline: one idea a slide, and a title that says it as a sentence. Few words on the slide; the notes carry the talk.
-2. Show it: a real picture (add_asset, then place_image), a chart with its message as the title, a table, a simple drawing (add_diagram, place_diagram for draw.io), a design; for a process in steps or a quantity to play with, place_animation, one or two a talk. Bullets are what is left; never the same slide three times in a row.
+2. Show it: a real picture (add_asset, then place_image), a chart with its message as the title, a table, a simple drawing (add_diagram, place_diagram for draw.io), a design; for a process in steps or a quantity to play with, `animation`, one or two a talk. Bullets are what is left; never the same slide three times in a row.
 3. Build: build_deck from one spec (slots, design, table, chart, image and notes for each slide, never positions), or create_deck from an outline. Later: add_slide with add_part, or rearrange_slide, in update_elements; set_chart_data, replace_asset, set_notes, set_notes_bulk.
 4. Look: a build answers with every slide drawn. render_grid draws them again, render_slide one (with `elements`, before you write), render_diff before and after. Else lint_deck is your eyes.
 5. Fix what you see and what lint_deck reports; look again. Finish with no errors.
@@ -130,7 +130,7 @@ pub fn instructions_for(facts: &Facts) -> String {
     out.push_str("- One idea to a slide, at most 60 words, under a title that says it as a sentence. What is said goes into the speaker notes.\n");
     out.push_str("- Show it: a real picture, a chart or table with its message as the title, a diagram (add_diagram, not bullets with arrows), a design (steps, timeline, quote ...: build_deck, or add_part in a batch).\n");
     out.push_str("- Type of 14 pt or more and 24 units of margin: never shrink it. One accent colour: accent1 for what matters, text1, text2 and bg2 for the rest. No decoration. Every picture has alt text, every figure a citation.\n");
-    out.push_str("- A process or a number to play with: place_animation, one or two.\n");
+    out.push_str("- A process or a number to play with: `animation`, one or two.\n");
     out.push_str("- Build up an idea with steps (set_steps); show a change with Morph (duplicate_slide, change the copy, set_morph).\n");
     out.push_str("- Point something out without changing it with add_deck_comment; read theirs with list_deck_comments and settle one with resolve_deck_comment. Decoration takes empty alt text (\"\").\n\n");
     out.push_str(

@@ -19,6 +19,7 @@ import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { sourceTitle, useSources } from "../store";
 import { escapeMarkdown, quoteBlock, type PaperRef } from "./pages";
+import { withoutPageEnding } from "../../../lib/vault/note-name";
 
 /** What is put in a page: a highlight and where it is from. */
 export type Quote = { kind: "pdf"; source: string; highlight: Highlight } | { kind: "page"; note: string; highlight: TextHighlight };
@@ -68,7 +69,7 @@ export async function quotationOf(quote: Quote): Promise<Quotation> {
     return { markdown: quoteBlock(paper, quote.highlight), about: paper.label || paper.title };
   }
   const note = noteAt(useWorkspace.getState().notes, quote.note);
-  const title = note ? titleOf(note) : quote.note.split("/").pop()!.replace(/\.md$/, "");
+  const title = note ? titleOf(note) : withoutPageEnding(quote.note.split("/").pop()!);
   return { markdown: webQuote({ id: note?.id ?? null, title, url: await addressOf(quote.note, note) }, quote.highlight), about: title };
 }
 

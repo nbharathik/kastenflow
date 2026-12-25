@@ -5,9 +5,9 @@
 use super::beside::fills;
 use super::form::after_lead;
 use super::{Block, Form, Sizes, contents, make, text_paragraphs};
-use crate::arrange::{Pick, Piece, pick_after, repeats};
+use crate::arrange::{Before as Earlier, Pick, Piece, few_points, pick_after, repeats};
 use crate::model::{Element, Layout, Size, Theme};
-use crate::parts;
+use crate::parts::{self, Points};
 use crate::resolve::Rect;
 
 /// The space a text box keeps between its edge and its words, across and down.
@@ -128,10 +128,11 @@ fn picked(title: &str, blocks: &[Block], alike: usize) -> Pick {
 fn suited(
     title: &str,
     blocks: &[Block],
-    alike: usize,
+    earlier: &Earlier,
     sizes: &Sizes,
     theme: &Theme,
 ) -> Vec<(&'static str, Form)> {
+    let alike = earlier.alike;
     let whole = picked(title, blocks, alike);
     // A sentence before a list or a table says what it is about; the look is the list's.
     let under = after_lead(blocks).map(|(_, rest)| picked(title, rest, alike));
@@ -172,6 +173,15 @@ fn suited(
     if after_lead(blocks).is_some_and(|(_, rest)| rest.len() > 1) {
         out.push(("title-only", Form::Wide));
     }
+    let words = text_paragraphs(blocks);
+    if few_points(&words).is_some() && !super::has_media(blocks) {
+        out.extend(earlier.turns.iter().flat_map(|look| match look {
+            // What is too long to be set larger is a list all the same.
+            Points::List => vec![("title-body", Form::Large), ("title-body", Form::Text)],
+            Points::Lines => vec![("title-only", Form::Lines)],
+            Points::Fields => vec![("title-only", Form::Fields)],
+        }));
+    }
     if alike >= 2 {
         out.push(("title-only", Form::Rows));
     }
@@ -207,14 +217,14 @@ fn standing_in<'t>(theme: &'t Theme, name: &'t str) -> &'t str {
         .map_or(name, |l| l.name.as_str())
 }
 
-/// The layout and the form of a slide called `title` that shows `blocks`, after `alike` slides that are a title and
-/// words. Nothing to show, or only the title again, is a section.
+/// The layout and the form of a slide called `title` that shows `blocks`, after the slides
+/// that `earlier` tells of. Nothing to show, or only the title again, is a section.
 pub fn choose<'t>(
     theme: &'t Theme,
     size: &Size,
     title: &str,
     blocks: &[Block],
-    alike: usize,
+    earlier: &Earlier,
     sizes: &Sizes,
 ) -> (&'t str, Option<Form>) {
     if blocks.iter().all(|b| matches!(b, Block::Rule)) || only_repeats(title, blocks) {
@@ -222,7 +232,7 @@ pub fn choose<'t>(
     }
     let blocks = shown(title, blocks);
     let words = standing_in(theme, "title-body");
-    suited(title, blocks, alike, sizes, theme)
+    suited(title, blocks, earlier, sizes, theme)
         .into_iter()
         .map(|(layout, form)| match layout {
             "title-body" => (words, form),
@@ -278,7 +288,7 @@ pub fn remake(
         .flatten()
         .map(|(words, _)| words);
     let forms = had.into_iter().chain(
-        suited(before.title, blocks, 0, sizes, theme)
+        suited(before.title, blocks, &Earlier::default(), sizes, theme)
             .into_iter()
             .map(|(_, form)| form),
     );

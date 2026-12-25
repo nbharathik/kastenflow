@@ -46,12 +46,14 @@ export class BoardQueue {
   private round = 0;
   /** Counts batches sent, so a read that started before one is not taken. */
   private sent = 0;
+  /** How many wait for the board to have its other path. */
+  private held = 0;
   /** The board as shown: the core's last answer and the batches on their way. */
   doc: BoardDoc;
 
   constructor(
     private readonly client: Client,
-    readonly path: string,
+    public path: string,
     initial: BoardDoc,
     private readonly shown: (doc: BoardDoc) => void,
     /** What is shown over the core's board although it did not take it: words that wait to be sent again. */
@@ -105,6 +107,18 @@ export class BoardQueue {
     return run;
   }
 
+  /** Lets nothing go out until the returned call: the file is getting another path, and what is done meanwhile is for that one. */
+  hold(): () => void {
+    let go = () => {};
+    const until = new Promise<void>((done) => (go = done));
+    this.chain = this.chain.then(() => until);
+    this.held++;
+    return () => {
+      this.held--;
+      go();
+    };
+  }
+
   /** Resolves once every batch sent so far is done. */
   idle(): Promise<void> {
     return this.chain.then(() => {});
@@ -116,7 +130,7 @@ export class BoardQueue {
    * miss that batch, so it is dropped; the batch's own change brings the
    * next read. */
   async refresh(): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.busy || this.held > 0) return false;
     const sent = this.sent;
     const fresh = await this.client.board(this.path);
     if (this.busy || sent !== this.sent) return false;

@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexAddAssetArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
     /// Its file name, such as `results.png`: png, jpg or pdf (svg is kept but TeX cannot use it). A number is added when it is taken.
     pub name: String,
@@ -16,7 +16,7 @@ pub struct LatexAddAssetArgs {
     pub base64: Option<String>,
     /// A picture that is in the vault already (`assets/results.png`), instead of `base64`.
     pub vault_path: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -24,7 +24,7 @@ pub struct LatexAddAssetArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexCiteArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
     /// The `.tex` file to cite in, relative to the document's folder (`main.tex`, `sections/intro.tex`).
     pub file: String,
@@ -32,7 +32,7 @@ pub struct LatexCiteArgs {
     pub key: String,
     /// At the end of the paragraph with this piece of the file, which must be in it once; else at the end of the file's text.
     pub at: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -52,6 +52,6 @@ pub struct LatexSendPageArgs {
     pub template: Option<String>,
     /// For a new document: the project's folder name to make it in. The library when left out.
     pub project: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }

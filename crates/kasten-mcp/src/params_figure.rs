@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct DiagramToFigureArgs {
-    /// The diagram's title or vault path (`.drawio`).
+    /// Its title or vault path.
     pub diagram: String,
     /// A page's name of the diagram (the first page when left out).
     pub page: Option<String>,
@@ -18,6 +18,6 @@ pub struct DiagramToFigureArgs {
     pub name: Option<String>,
     /// The width the `\includegraphics` line gets: `\linewidth` (the default), `0.8\linewidth`, `\textwidth`, `8cm`, `120mm`, `300pt` or `3in`.
     pub width: Option<String>,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }

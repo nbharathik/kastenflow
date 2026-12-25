@@ -5,16 +5,16 @@ import "./chart/chart.css";
 
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import type { NoteMeta, TagView } from "../../../lib/vault/types";
+import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
 import { IconButton } from "../../../ui/Button";
 import { figure } from "../../widgets/model/figure";
 import { ChartDrawn, type DrawnAs } from "../../widgets/view/parts/ChartDrawn";
-import { relatedNote } from "../../panel/links/related";
-import { titleOf } from "../../workspace/names";
+import { viewsOf } from "../model";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { ChartHead } from "./chart/ChartHead";
 import { chartOf } from "./chart/data";
+import { titlesFrom } from "./chart/saved";
 import { ListView } from "./ListView";
 import type { ViewProps } from "./types";
 
@@ -38,12 +38,7 @@ function Charted(props: ViewProps) {
     () =>
       chartOf(notes, view, schema, {
         weekStart,
-        titleOf: named
-          ? (id) => {
-              const found = relatedNote(named, id);
-              return found ? titleOf(found) : id;
-            }
-          : undefined,
+        titleOf: named ? titlesFrom(named) : undefined,
       }),
     [notes, view, schema, weekStart, named],
   );
@@ -61,7 +56,7 @@ function Charted(props: ViewProps) {
 
   return (
     <div ref={root} className="kasten-chart">
-      {!bare && <ChartHead view={view} schema={schema} chart={chart} onChange={onChange} />}
+      {!bare && <ChartHead view={view} schema={schema} chart={chart} title={props.label ?? `${view.name} of #${props.tag}`} saved={isSaved(schema, view) ? props.tag : null} onChange={onChange} />}
       <div className={`kasten-chart-both${spot ? " has-pages" : ""}`}>
         <div className="kasten-chart-main kasten-w-chart">
           {problem ? (
@@ -98,6 +93,9 @@ function Charted(props: ViewProps) {
     </div>
   );
 }
+
+/** Whether it is a view a tag's file keeps, which a slide can find again. */
+const isSaved = (schema: TagSchema | null, view: TagView): boolean => (schema?.path ?? "") !== "" && viewsOf(schema).some((v) => v.name === view.name && v.type === "chart");
 
 /** The pages of one group, with everything a list of pages can do. */
 function Listed({ props, name, notes }: { props: ViewProps; name: string; notes: readonly NoteMeta[] }) {

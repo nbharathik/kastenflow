@@ -88,6 +88,9 @@ fn a_diagram_is_found_by_its_labels_and_filters_narrow() {
     let drawn = k.search_things("quokka type:diagram", 10).unwrap();
     assert_eq!(nodes(&drawn), [Some("kiln")]);
     assert_eq!(drawn[0].snippet, "Quokka kiln");
+    let place = drawn[0].place.as_ref().unwrap();
+    assert!(place.page == 0 && place.width > 0 && place.height > 0);
+    assert!(all.iter().all(|h| h.path != mine || h.place.is_none()));
     assert!(
         k.search_things("quokka project:photo-organiser", 10)
             .unwrap()

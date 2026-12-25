@@ -9,7 +9,8 @@ import { build, type Plugin } from "vite";
 
 /**
  * What the page may do. It connects to GitHub's API and to nothing else,
- * shows pictures only of its own and out of its own memory, runs only its
+ * shows pictures only of its own and out of its own memory (a drawing as a
+ * `data:` address, which belongs to no origin), runs only its
  * own scripts, and no text can become HTML or a script (trusted types).
  * A page cannot forbid frames by itself, so `main.tsx` refuses to run in one.
  */
@@ -17,7 +18,7 @@ export const POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' blob:",
+  "img-src 'self' blob: data:",
   "font-src 'self'",
   "connect-src https://api.github.com",
   "worker-src 'self'",

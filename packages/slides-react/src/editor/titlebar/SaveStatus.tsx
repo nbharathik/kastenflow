@@ -9,7 +9,8 @@ import { useEditorValue } from "../useEditor.ts";
 /**
  * Where saving stands. Saved and saving (a change that waits a moment to be
  * written is on its way too) are one small mark of the same size, which says
- * the word when the pointer is on it, so nothing in the bar moves as one types; an error
+ * the word when the pointer is on it, so nothing in the bar moves as one types. It is
+ * not read out: with every change it would talk over what the change was. An error
  * says why and offers to try again; a conflict, where the file changed under
  * the editor and saving is paused until the person chooses, is a banner that
  * cannot be missed.
@@ -53,7 +54,7 @@ export function SaveStatus({ session }: { session: EditorSession }): JSX.Element
   }
 
   return (
-    <span className={`ks-save ks-save-mark is-${saving.status}`} role="status" data-tip={saving.status === "saved" ? "Saved" : "Saving…"}>
+    <span className={`ks-save ks-save-mark is-${saving.status}`} data-tip={saving.status === "saved" ? "Saved" : "Saving…"}>
       <Icon name={saving.status === "saved" ? "check" : "refresh-cw"} size={13} />
       <span className="ks-save-said">{saving.status === "saved" ? "Saved" : "Saving…"}</span>
     </span>

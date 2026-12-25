@@ -184,7 +184,12 @@ fn from_folder(err: &git2::Error, folder: &str) -> String {
         );
     }
     if err.code() == ErrorCode::NotFound
-        || has(&["could not find repository", "failed to resolve path"])
+        || has(&[
+            "could not find repository",
+            "failed to resolve path",
+            // What git says to a path where nothing is.
+            "unsupported url protocol",
+        ])
     {
         return format!(
             "There is no backup at {folder} now. If it is on a disk of its own, connect the disk and try again, or choose another place in Settings, Backup and sync."
@@ -296,6 +301,20 @@ mod tests {
         ] {
             assert_eq!(place(url), expected, "{url}");
         }
+    }
+
+    #[test]
+    fn a_folder_that_is_not_there_is_said_to_be_gone() {
+        let nothing = met(
+            ErrorCode::GenericError,
+            ErrorClass::Net,
+            "unsupported URL protocol",
+            "/srv/notes.git",
+        );
+        assert!(
+            nothing.starts_with("There is no backup at /srv/notes.git"),
+            "{nothing}"
+        );
     }
 
     #[test]

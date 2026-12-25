@@ -43,7 +43,7 @@ describe("the field of Ctrl+K before the rest has loaded", () => {
   });
 
   it("has the focus at once, and does what was typed once the rows are there", async () => {
-    const { useShell, useWorkspace } = await setUp();
+    const { useShell, useWorkspace, page } = await setUp();
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(document.activeElement).toBe(field());
     type("glaze");
@@ -52,6 +52,10 @@ describe("the field of Ctrl+K before the rest has loaded", () => {
     type("glaze and more");
     await waitFor(() => expect(useWorkspace.getState().place.path).toBe("library/glaze.md"), { timeout: MINUTE });
     expect(useShell.getState().paletteOpen).toBe(false);
+    // Back on what had it, the focus only waits there: the page that opens may take it.
+    await waitFor(() => expect(page.hasAttribute("data-focus-rests")).toBe(true));
+    page.blur();
+    expect(page.hasAttribute("data-focus-rests")).toBe(false);
   }, MINUTE);
 
   it("does the arrows held in order, and forgets them when words follow", async () => {

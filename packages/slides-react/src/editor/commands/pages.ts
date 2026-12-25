@@ -1,4 +1,4 @@
-import { openElementPage, pageOfElement } from "../../pages/open.ts";
+import { openElementPage, openPage, pageOfElement, pageOfSlide } from "../../pages/open.ts";
 import { breakLink, updatable, updateFromPages } from "../../pages/insert.ts";
 import { selectedElements } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -24,6 +24,13 @@ export const pageCommands: Command[] = [
     icon: "file-text",
     enabled: (_state, _ui, host) => host.pickPage !== undefined && host.readPage !== undefined,
     run: ({ ui }) => ui.openDialog("insert-page"),
+  },
+  {
+    id: "insert.slides",
+    label: "Slides from another deck…",
+    icon: "copy",
+    enabled: (_state, _ui, host) => host.insertSlides !== undefined,
+    run: ({ session }) => session.host.insertSlides?.(session.state.slideId),
   },
   {
     id: "page.update",
@@ -69,10 +76,16 @@ export const pageCommands: Command[] = [
     id: "page.open",
     label: "Open the page",
     icon: "external-link",
-    enabled: (state, _ui, host) => host.openPage !== undefined && selectedElements(state).some((element) => pageOfElement(element) !== null),
+    // Of what is selected, else the page the slide itself came from.
+    enabled: (state, _ui, host) => {
+      const slide = state.deck.slides.find((one) => one.id === state.slideId);
+      return host.openPage !== undefined && (selectedElements(state).some((element) => pageOfElement(element) !== null) || (state.selection.length === 0 && slide !== undefined && pageOfSlide(slide) !== null));
+    },
     run: ({ session }) => {
       const element = selectedElements(session.state).find((e) => pageOfElement(e) !== null);
-      if (element) openElementPage(session.host, element);
+      if (element) return void openElementPage(session.host, element);
+      const page = session.state.selection.length === 0 ? pageOfSlide(session.slide) : null;
+      if (page) openPage(session.host, page.path, page.section);
     },
   },
 ];

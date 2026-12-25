@@ -3,13 +3,15 @@
 // was left.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { rekeyBoard } from "../boards/canvas/state/registry";
+import { moveKey } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
 import { closeAfterAsking } from "./before-close";
 import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
+import { followPins } from "../home/home-pins";
+import { followWorked } from "./worked";
 import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
 import { moveTabTo, splitOff } from "./tab-moves";
@@ -280,10 +282,12 @@ export function layoutSlice(set: Set, get: Get) {
         let layout = get().layout;
         for (const [from, to] of moves) {
           layout = tabs.renamePath(layout, from, to);
-          rekeyBoard(from);
+          moveKey(from, to);
         }
         if (layout !== get().layout) apply(layout);
         followLeft(moves);
+        followWorked(moves);
+        followPins(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         usePeek.getState().follow(moves);

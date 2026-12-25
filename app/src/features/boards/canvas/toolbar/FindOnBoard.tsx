@@ -22,7 +22,7 @@ function named(node: BoardNode): { label: string; detail: string; icon: string }
     const board = node.file?.endsWith(".canvas");
     const diagram = node.file?.endsWith(".drawio");
     const name = node.title || node.file?.split("/").pop()?.replace(/\.(md|canvas)$/, "") || "Card";
-    return { label: diagram ? titleOfPath(node.file!) : name, detail: board ? "Board" : diagram ? "Diagram" : "Card", icon: lineIcon(board ? "board" : diagram ? "diagram" : "page") };
+    return { label: diagram ? titleOfPath(node.file!) : name, detail: board ? "Whiteboard" : diagram ? "Diagram" : "Card", icon: lineIcon(board ? "board" : diagram ? "diagram" : "page") };
   }
   if (node.kind === "group") return { label: node.label || "Section", detail: "Section", icon: lineIcon("section") };
   if (node.kind === "link") return { label: node.url ?? "Link", detail: "Link", icon: lineIcon("link") };

@@ -49,6 +49,9 @@ export interface ViewBarProps {
   inPage?: boolean;
   /** Makes a page; without it there is no "New". */
   onNew?(): void;
+  /** Makes a page with a form for the tag; beside it, all its forms. */
+  onNewForm?(): void;
+  onForms?(): void;
   onAddExisting?(): void;
   /** Saves the properties the pages have, for "New property". */
   onSaveProperties?(properties: PropDef[]): Promise<boolean>;
@@ -60,7 +63,7 @@ export interface ViewBarProps {
 
 type Open = "filter" | "add" | "properties" | null;
 
-export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onAddExisting, onSaveProperties, onEditProperties, onRenameTag }: ViewBarProps) {
+export function ViewBar({ view, schema, shown, total, rows, onChange, find, subItems, tabs, inPage = false, onNew, onNewForm, onForms, onAddExisting, onSaveProperties, onEditProperties, onRenameTag }: ViewBarProps) {
   const root = useRef<HTMLDivElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const propertiesButton = useRef<HTMLButtonElement>(null);
@@ -166,13 +169,18 @@ export function ViewBar({ view, schema, shown, total, rows, onChange, find, subI
             onClick={() => setOpen(open === "properties" ? null : "properties")}
           />
         )}
-        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onRenameTag })}>
+        <Menu label="More" buttonClass="ui-icon-btn kasten-bar-tool" items={moreItems({ view, schema, fields, total, sub: subItems, onChange, onAddExisting, onForms, onRenameTag })}>
           <Icon name="more" className="size-[17px]" />
         </Menu>
         {onNew && (
           <Button tone="primary" icon="plus" className="kasten-bar-new kasten-bar-tool" aria-label="New page" title="New page" onClick={onNew}>
             New
           </Button>
+        )}
+        {onNew && onNewForm && (
+          <Menu label="More ways to add a page" buttonClass="ui-icon-btn kasten-bar-tool" items={[{ label: "New page", icon: <Icon name="plus" className="size-4" />, onSelect: onNew }, { label: "New with a form…", icon: <Icon name="list-plus" className="size-4" />, onSelect: onNewForm }]}>
+            <Icon name="chevron-down" className="size-4" />
+          </Menu>
         )}
       </div>
       {chips && <Chips view={view} fields={fields} problems={problems} group={group} sorted={sorted} more={more} plus={plus} count={count} onChange={onChange} onClear={clear} />}

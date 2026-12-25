@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexReadArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
     /// The file to read, relative to the document's folder (`sections/intro.tex`). The root file when left out, or the file `doc` names.
     pub file: Option<String>,
@@ -24,7 +24,7 @@ pub struct LatexReadArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexEditArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
     /// The file to change, relative to the document's folder (`main.tex`, `sections/intro.tex`).
     pub file: String,
@@ -32,9 +32,9 @@ pub struct LatexEditArgs {
     pub search: String,
     /// What to put in its place (it may be empty to take the text out).
     pub replace: String,
-    /// The file's `hash` from `latex_read`. If it changed since, nothing is written: read it again.
+    /// The `hash` `latex_read` gave.
     pub base_hash: String,
-    /// Why, for the reviewer.
+    /// Why.
     pub reason: Option<String>,
 }
 
@@ -42,7 +42,7 @@ pub struct LatexEditArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexBuildArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
     /// True to have the app build the document now and wait for the result. Left out or false, this only reads what the last build said. Building needs the app open.
     #[serde(default)]
@@ -56,9 +56,9 @@ pub struct LatexBuildArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct LatexExportPdfArgs {
-    /// The document: its folder, title or any file in it.
+    /// Its folder, its title or a file in it.
     pub doc: String,
-    /// Why, for the reviewer.
+    /// Why.
     #[serde(default)]
     pub reason: Option<String>,
 }

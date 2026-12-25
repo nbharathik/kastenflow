@@ -1,4 +1,4 @@
-// The look or the import under way, kept outside the view: it goes on while
+// The look, the import or its undo under way, kept outside the view: it goes on while
 // another view is open, the status bar shows it there with its Cancel, and
 // the Import view picks it up where it is.
 
@@ -6,8 +6,9 @@ import { create } from "zustand";
 
 import type { ImportProgress, ImportSummary, Imported } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
+import type { Say } from "../workspace/undo";
 import { KINDS } from "./kinds";
-import { cancelImport, hearProgress, planImport, runImport, undoImport, useUndoneImport, type Outcome } from "./run";
+import { cancelImport, hearProgress, planImport, runImport, takeOut, useUndoneImport, type Outcome } from "./run";
 
 export type Busy = "looking" | "importing" | "undoing";
 
@@ -105,7 +106,7 @@ export async function lookAt(source: string, bring?: Parameters<typeof look>[0])
 export async function start(): Promise<void> {
   const { source, plan, busy } = get();
   if (!plan || busy) return;
-  const imported = await work("importing", () => runImport(source, options()));
+  const imported = await work("importing", () => runImport(source, options(), undoImport));
   if (imported) set({ done: imported.value, plan: null });
 }
 
@@ -114,9 +115,30 @@ export function cancel(): void {
   void cancelImport();
 }
 
+/** Takes the import `commit` back, shown as the import was. Its error says why it was not; what the view shows is its own. */
+export async function undoImport(commit: string, say: Say): Promise<true> {
+  if (get().busy) throw new Error("Another import is under way. Undo this one when that is done");
+  let why: unknown = null;
+  await work("undoing", async () => {
+    try {
+      await takeOut(commit, say);
+      return { ok: true, value: null };
+    } catch (err) {
+      why = err;
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  if (!why) return true;
+  // Where the view shows something else, only the notice says it.
+  if (get().done?.commit !== commit) set({ error: null, stopped: false });
+  throw why;
+}
+
 export async function undo(): Promise<void> {
   const commit = get().done?.commit;
-  if (commit && !get().busy) await work("undoing", () => undoImport(commit));
+  if (!commit || get().busy) return;
+  // Why it did not work stands in the view, which has the button.
+  await undoImport(commit, useWorkspace.getState().toast).catch(() => {});
 }
 
 /** What was looked at is what gets imported: another folder or name puts the plan away. */
@@ -145,14 +167,28 @@ const STAGES: Record<Progress["stage"], string> = {
   saving: "Saving it as one change",
 };
 
+/** One that is done sooner shows nothing. */
+export const QUIET_MS = 400;
+
 export const LABELS: Record<Busy, string> = {
   looking: "Looking at your notes",
   importing: "Importing your notes",
   undoing: "Undoing the import",
 };
 
-/** What it is doing now. */
-export const doing = ({ busy, at, stopping }: Pick<ImportJob, "busy" | "at" | "stopping">): string => (stopping ? "Stopping" : at ? STAGES[at.stage] : busy ? LABELS[busy] : "");
+/** Taking an import back goes the same way, the other way round. */
+const BACK: Partial<typeof STAGES> = {
+  reading: "Reading what came in",
+  preparing: "Checking what changed since",
+  writing: "Taking it out of your vault",
+};
 
-/** What is being saved is written already: from there on, Undo takes it back. */
+/** What it is doing now. */
+export function doing({ busy, at, stopping }: Pick<ImportJob, "busy" | "at" | "stopping">): string {
+  if (stopping) return "Stopping";
+  if (at) return (busy === "undoing" && BACK[at.stage]) || STAGES[at.stage];
+  return busy ? LABELS[busy] : "";
+}
+
+/** What is being saved is written already: from there on, only Undo takes an import back. */
 export const canStop = ({ stopping, at }: Pick<ImportJob, "stopping" | "at">): boolean => !stopping && at?.stage !== "saving";
