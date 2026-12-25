@@ -10,6 +10,7 @@ import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { hiddenItem } from "../features/hidden-from-ai/switch";
 import { organiseItems } from "../features/organise/menu";
 import { askToExportPage } from "../features/projects/export/request";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
@@ -77,6 +78,9 @@ export const PALETTE_IDS: Record<string, string> = {
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
+  "Hide from AI": "hide-from-ai",
+  "Show to AI": "hide-from-ai",
+  "Show to AI anyway": "hide-from-ai",
   "Show Markdown file": "markdown",
   "Hide Markdown file": "markdown",
   // The sections layout keeps its old command id, so keys a person set for it still work.
@@ -242,6 +246,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
         ]
       : []),
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
+    hiddenItem(note.path, titleOf(note)),
   ];
 
   const opens: MenuEntry[] = [

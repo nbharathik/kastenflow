@@ -13,11 +13,13 @@ import { SeeAll } from "../dashboard/Minis";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { Review, ReviewPeriod } from "./assemble";
+import { loadHidden, useHiddenStore } from "../hidden-from-ai/store";
 import { heldNow, hold, useHeld } from "./held";
 import { QUESTIONS, Questions, Summary } from "./Questions";
 import { ReviewList } from "./ReviewList";
 import { reviewMarkdown } from "./review-note";
 import { aheadGroups, happenedGroups, keptOf, openGroups, ownMoves, type ReviewRow } from "./rows";
+import { sendable } from "./sendable";
 import { SummaryButton } from "./SummaryButton";
 import type { HappenedRead } from "./use-happened";
 
@@ -53,10 +55,17 @@ export function ReviewBody({ held, title, period, read, review, loading, project
   const seeChange = useCallback((row: ReviewRow) => row.commit !== null && setChange({ ...row, commit: row.commit }), []);
 
   // Written when asked for, from what is on the screen and the words as they are by then.
-  const write = (summary: string | null) => {
+  const write = (summary: string | null, groups = kept()) => {
     const { answers } = heldNow(held);
     const questions = QUESTIONS[period.kind].map((question) => ({ question, text: answers[question] ?? "" }));
-    return reviewMarkdown({ period, groups: keptOf([...past, ...ahead, ...open], out), answers: questions, summary, project: project && { ...project, moves } }, useWorkspace.getState().notes);
+    return reviewMarkdown({ period, groups, answers: questions, summary, project: project && { ...project, moves } }, useWorkspace.getState().notes);
+  };
+  const kept = () => keptOf([...past, ...ahead, ...open], out);
+  // For the AI: what is hidden from it is read again first, as a page may have been hidden a moment ago.
+  const forAi = async () => {
+    await loadHidden();
+    const { groups, from } = sendable(kept(), useHiddenStore.getState().paths, project?.folder);
+    return { markdown: write(null, groups), from };
   };
 
   const openAsides = useMemo(() => ({ overdue: toTasks }), []);
@@ -115,7 +124,7 @@ export function ReviewBody({ held, title, period, read, review, loading, project
       <Questions held={held} questions={QUESTIONS[period.kind]} />
       <footer className="kasten-review-foot">
         {foot(() => write(heldNow(held).summary))}
-        <SummaryButton title={title} markdown={() => write(null)} onSummary={(text) => hold(held, { summary: text })} />
+        <SummaryButton title={title} review={forAi} onSummary={(text) => hold(held, { summary: text })} />
       </footer>
       {change && (
         <Suspense fallback={null}>

@@ -57,7 +57,7 @@ export function FromExamples() {
     try {
       const examples = await Promise.all(chosen.map(async (source: Source) => ({ source, text: (await (source.kind === "deck" ? client.deck(source.path) : client.read(source.path))).text })));
       const selection = examplesText(examples);
-      await answer.start((id, onText) => useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: INSTRUCTION, title: "A style from examples", selection, before: "", after: "" }, onText));
+      await answer.start((id, onText) => useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: INSTRUCTION, title: "A style from examples", from: chosen.map((s) => s.path), selection, before: "", after: "" }, onText));
     } catch (err) {
       setProblem(`An example could not be read: ${message(err)}`);
     }

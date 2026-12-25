@@ -21,6 +21,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [Working with an outside AI](#working-with-an-outside-ai)
 - [When the app has to be open](#when-the-app-has-to-be-open)
 - [What an AI can read of your selection](#what-an-ai-can-read-of-your-selection)
+- [What is hidden from AI](#what-is-hidden-from-ai)
 - [Look and read](#look-and-read)
 - [Write notes](#write-notes)
 - [Edit a page by its blocks](#edit-a-page-by-its-blocks)
@@ -88,6 +89,8 @@ through these tools and never by editing your files on its own. What to expect:
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
   to it, and nothing is ever deleted for good. See [Agent modes](agents.md).
+- **What you hide from AI is not there for it.** No tool, resource or error names a hidden
+  page, project or deck. See [What is hidden from AI](#what-is-hidden-from-ai).
 - **It turns nothing on.** Plugins are yours to switch. The tools of a plugin that is off
   are not offered. For smart pages it can only ask, and nothing turns on until you accept.
 - **It runs no program.** KastenFlow never runs Python, TeX or any program because an AI
@@ -155,6 +158,21 @@ have selected in the app right now.
   selected, the selection is out of date (a minute old), or the app is closed.
 - A program of your own that can write to your vault's folder could ask for the selection the
   same way; it is as private as the vault's folder on your computer.
+
+## What is hidden from AI
+
+A person can hide a page, a project, a deck, a whiteboard, a diagram or a folder from AI.
+Every tool and resource goes through one check, so the same holds for all of them:
+
+- **Looking for it** gives what looking for something that does not exist gives. It is left
+  out of searches, lists, backlinks, tasks, history, diffs, digests and exports.
+- **A link to it** in a page you may read shows as `[[hidden page 3]]`. Leave it as it is
+  when you write the page back: the person's own link is put back in its place. A number
+  that is not known any more (the server was started again) is refused, so read the page again.
+- **A change to it** is refused in every mode. So is a change that would take it along:
+  moving or trashing the page it is inside, renaming a tag it has, or undoing a session
+  that changed it.
+- **No tool shows it again.** `hidden_from_ai` is a person's to set.
 
 ## Look and read
 

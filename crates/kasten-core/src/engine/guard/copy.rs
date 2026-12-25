@@ -109,8 +109,14 @@ fn there_and_empty(folder: &Path) -> Result<bool> {
 
 impl Kasten {
     /// Makes a copy of the vault as it is now in `folder` (new or empty, outside the vault) for a session.
+    /// Not while something is hidden from AI: the copy is the whole vault with its history, as plain files.
     pub(crate) fn make_copy(&self, folder: &Path) -> Result<()> {
         let history = self.history_or_err()?;
+        if !self.veil().is_empty() {
+            return Err(Error::Invalid(
+                "Some of this vault is hidden from AI, and a copy would hand it to the agent. Show it to AI first, or let the agent work without a copy, through KastenFlow's tools".to_owned(),
+            ));
+        }
         let folder = outside(self.root(), folder)?;
         // The lock keeps history from being packed while its files are read.
         self.lock.hold(|| {

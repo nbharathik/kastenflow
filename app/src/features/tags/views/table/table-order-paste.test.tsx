@@ -68,7 +68,7 @@ describe("rows in order by hand", () => {
 
   it("takes the picked rows along", async () => {
     const { grid, runBatch } = await open();
-    for (const title of ["Plan budget", "Write intro"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
+    for (const title of ["Write intro", "Plan budget"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
     const drag = dragData();
     fireEvent.dragStart(within(rowOf(grid, "Plan budget")).getByRole("button", { name: "Move Plan budget" }), { dataTransfer: drag });
     fireEvent.drop(rowOf(grid, "Book flights"), { dataTransfer: drag, clientY: 0 });

@@ -6,11 +6,15 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { askForAnimation, openAnimationGallery, writeAnimationByHand } from "../../../animations/open";
 import { animationPlace } from "../blocks/animation-block";
+import { activePath } from "../../../chat/open-pages";
 
 export type AnimationChoice = "pick" | "ask" | "write";
 
 /** The most text that goes along with a request, in characters. */
 const MOST_CONTEXT = 3000;
+
+/** The page the text is from: the one in front, whose menu it is. */
+const pageOf = () => activePath() ?? "";
 
 /** The heading `pos` stands under and the text around it, up to the next heading: what an animation there is likely about. */
 export function textAround(doc: Node, pos: number): string {
@@ -38,11 +42,11 @@ export function startAnimation(view: EditorView, choice: AnimationChoice, pos: n
   if (choice === "pick") return openAnimationGallery({ insert });
   if (choice === "write") return writeAnimationByHand(insert);
   const context = textAround(view.state.doc, pos);
-  askForAnimation({ insert, ...(context ? { context } : {}) });
+  askForAnimation({ insert, ...(context ? { context, page: pageOf() } : {}) });
 }
 
 /** Asks for an animation about the text between `from` and `to`, to stand under it. */
 export function animateText(view: EditorView, from: number, to: number): void {
   const context = view.state.doc.textBetween(from, to, "\n", " ").trim().slice(0, MOST_CONTEXT);
-  askForAnimation({ context, insert: animationPlace(view, to) });
+  askForAnimation({ context, page: pageOf(), insert: animationPlace(view, to) });
 }

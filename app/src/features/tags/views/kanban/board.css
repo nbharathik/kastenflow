@@ -51,6 +51,12 @@
     opacity: 0.5;
   }
 
+  /* A page dragged in from elsewhere lands in this column. */
+  .kasten-kanban-col[data-drop="into"] {
+    border-radius: var(--radius-lg);
+    background: var(--color-soft);
+  }
+
   .kasten-kanban-head {
     display: flex;
     height: 32px;

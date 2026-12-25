@@ -107,6 +107,7 @@ mod trash;
 mod underway;
 mod vault;
 pub mod vectors;
+pub mod veil;
 pub mod watch;
 pub mod widget;
 
@@ -129,10 +130,10 @@ pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
-    BackupTrial, BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea,
-    Kasten, KitInfo, Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES, MAX_IDEAS, NoteRef,
-    NoteStats, Outcome, Placed, Problem, ProjectBack, QUIET_MS, Report, SessionInfo, Tick,
-    TriedFrom, UndoConflict, Undone, VaultRestore, computer_name, kits,
+    BackupTrial, BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied,
+    HiddenFromAi, Idea, Kasten, KitInfo, Latest, LatestOutcome, MAX_ASSET_BYTES, MAX_BIB_BYTES,
+    MAX_IDEAS, NoteRef, NoteStats, Outcome, Placed, Problem, ProjectBack, QUIET_MS, Report,
+    SessionInfo, Tick, TriedFrom, UndoConflict, Undone, VaultRestore, computer_name, kits,
 };
 pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{

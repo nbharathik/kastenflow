@@ -18,6 +18,7 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriHidden } from "./hidden-tauri";
 import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
@@ -284,6 +285,7 @@ export function tauriVault(label: string): VaultClient {
     replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
+    trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
@@ -301,6 +303,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriDesk,
     ...tauriSearch,
     ...tauriAgentModes,
+    ...tauriHidden,
     ...tauriAgentsNow,
     ...tauriBatch,
     ...tauriPlans,

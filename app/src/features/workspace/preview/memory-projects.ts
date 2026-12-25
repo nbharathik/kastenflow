@@ -45,6 +45,11 @@ export class MemoryProjects extends MemoryAnimations {
     else this.ledger.update(this.revisionSigns());
   }
 
+  /** A change that is in none of the kinds of file the counters tell apart, such as a setting. */
+  protected touched(): void {
+    this.revisions().touch();
+  }
+
   async revision(): Promise<Revision> {
     return this.revisions().revision;
   }

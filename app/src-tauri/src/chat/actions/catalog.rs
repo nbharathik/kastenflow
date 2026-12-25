@@ -182,7 +182,16 @@ pub const SMART_ACTIONS: [&str; 3] = [
 /// while smart pages are off everywhere (the vault's plugin and every project).
 pub fn load(kasten: &Kasten) -> Result<Catalog, String> {
     let files = kasten.ai_actions().map_err(|e| e.to_string())?;
+    // An action is a page whose text is sent: a hidden one is not offered, and the list says why.
+    let veil = kasten.veil();
+    let (hidden, files): (Vec<NoteFile>, Vec<NoteFile>) =
+        files.into_iter().partition(|f| veil.hides(&f.meta.path));
     let mut catalog = merge(&files);
+    catalog.problems.extend(hidden.iter().map(|file| Problem {
+        slug: slug_of(&file.meta.path),
+        path: file.meta.path.clone(),
+        message: "This page is hidden from AI, so the action is not offered".to_owned(),
+    }));
     if !kasten.smart_enabled_anywhere() {
         catalog
             .actions

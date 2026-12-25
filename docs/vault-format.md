@@ -57,6 +57,9 @@ ai:
     until: 2026-12-01T18:00:00Z   # optional; autonomous ends then and agents are balanced again
     projects:
       thesis: {mode: review}  # a project folder's own mode
+    hidden:                   # hidden from AI; a page keeps this in its own frontmatter
+      library/salary.deck: true
+      journal: true           # a folder, with everything in it
   ```
 
   Only a person changes it. An `until` in the past never loosens a mode: a mode of `review` stays.
@@ -163,6 +166,7 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `language` | The language the page is written in, by its code (`da`, `pt-BR`), when a person picked one: a screen reader and a spelling check go by it, also on published pages. Another value is kept and ignored. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
+| `hidden_from_ai` | `true` hides the page and its sub-pages from every AI; on a project's `_project.md`, everything in the project. `false` shows one page inside something hidden. The nearest choice wins: the page's own, then the pages it is inside, then the folders, from the innermost out. A value that is not plainly a no hides. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
 
 Any other key, and any Markdown KastenFlow does not draw itself, is kept byte for byte on every save.

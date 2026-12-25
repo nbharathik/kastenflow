@@ -11,6 +11,8 @@ use kasten_core::Kasten;
 
 use serde::Deserialize;
 
+use super::veil;
+
 const SKILL: &str = include_str!("../../../../skills/kasten/SKILL.md");
 
 /// Whether an answer may hold a widget that the chat draws live, as the
@@ -139,7 +141,10 @@ fn skill() -> String {
 
 /// The prompt for a thread started on `today`, the person's day, whose answers hold live blocks as `blocks` says.
 pub fn system(kasten: &Kasten, today: &str, blocks: Blocks) -> String {
-    words(kasten_mcp::tools::active_skills(kasten), today, blocks)
+    // Without the names of hidden pages, as a coding agent's program is sent this as it is.
+    let skills = kasten_mcp::tools::active_skills(kasten);
+    let skills = skills.map(|line| veil::unnumbered(&kasten.veil().clean_text(&line, false)));
+    words(skills, today, blocks)
 }
 
 /// The prompt, with what `blocks` says of live blocks and the line that names the user's active skills.
