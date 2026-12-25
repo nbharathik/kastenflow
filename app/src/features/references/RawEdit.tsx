@@ -40,7 +40,9 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
   const problem = checkRaw(entry.key, text);
   const dirty = text.trim() !== start.trim();
   // Another tab or reference may be looked at before this is saved.
-  useEffect(() => keepEdit(`raw:${row.id}`, dirty ? { start, text } : null));
+  useEffect(() => {
+    keepEdit(`raw:${row.id}`, dirty ? { start, text } : null);
+  });
 
   if (!row.managed) {
     return (
