@@ -21,7 +21,7 @@ function noteOf(built, whole) {
     return whole && built.kept === "link" ? "Only its link went: the page's text could not be read." : "";
 }
 /** `whole` says that the page itself was asked for, not only its link. */
-export const makeClip = (built, whole = false) => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" });
+export const makeClip = (built, whole = false) => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" || built.kept === "picture" });
 export const titleOf = (clip) => clip.request.title?.trim() || clip.request.url;
 /** A clip as it was kept, or null for anything else that is found there. */
 function readClip(value) {

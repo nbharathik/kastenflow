@@ -1,0 +1,108 @@
+/* "May belong here" under a page's text. It takes no room of its own: the line
+   stands at the foot of the empty space below the text (.kasten-page-tail),
+   so nothing moves when it comes or goes. */
+.kasten-belongs {
+  position: relative;
+  height: 0;
+  container-type: inline-size;
+}
+
+.kasten-belongs-line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 2px;
+  display: flex;
+  align-items: center;
+  gap: 2px var(--space-2);
+  color: var(--notion-text-2);
+  font-family: var(--notion-font);
+  font-size: var(--text-13);
+
+  & ul {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 2px var(--space-1);
+  }
+
+  & li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    border-radius: var(--radius-sm);
+
+    &:hover,
+    &:focus-within {
+      background: var(--notion-hover);
+    }
+  }
+}
+
+.kasten-belongs-label {
+  flex: none;
+}
+
+.kasten-belongs-open {
+  display: flex;
+  min-width: 0;
+  height: var(--control-sm);
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--notion-text);
+
+  & span:last-child {
+    overflow: hidden;
+    max-width: 11rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.kasten-belongs-act {
+  display: inline-flex;
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--notion-text-2);
+  font-size: var(--text-12);
+
+  &:hover {
+    background: var(--notion-hover);
+    color: var(--notion-text);
+  }
+}
+
+/* In a narrow pane the pages stand under each other, still within the empty space. */
+@container (max-width: 34rem) {
+  .kasten-belongs-line {
+    flex-wrap: wrap;
+  }
+
+  .kasten-belongs-line ul {
+    flex-direction: column;
+    align-items: flex-start;
+    order: 1;
+    width: 100%;
+  }
+
+  .kasten-belongs-line li {
+    max-width: 100%;
+  }
+}
+
+.kasten-page.is-presenting .kasten-belongs {
+  display: none;
+}
+
+@media print {
+  .kasten-belongs {
+    display: none;
+  }
+}

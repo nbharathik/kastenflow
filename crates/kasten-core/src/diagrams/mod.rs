@@ -53,7 +53,7 @@ pub use pairs::{
     Moves, duplicate_diagram, files_of, has_unique_name, move_diagram, rename_diagram,
 };
 pub(crate) use pairs::{move_diagram_with, rename_diagram_with};
-pub(crate) use relink::relink_pages;
+pub(crate) use relink::{relink_pages, retarget_with};
 
 /// The elements of an SVG or XML text and where each stands, once it is known
 /// to be well formed and to declare nothing.

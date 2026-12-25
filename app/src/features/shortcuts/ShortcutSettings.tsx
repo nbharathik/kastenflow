@@ -147,6 +147,10 @@ function KeyRow({ id, keys, changed, recording, note, onRecord, onNote }: KeyRow
     onNote(said ? { text: said } : null);
     change.current?.focus();
   };
+  const remove = () => {
+    useKeys.getState().set(id, null);
+    change.current?.focus();
+  };
   const keep = () => {
     onNote(null);
     change.current?.focus();
@@ -197,7 +201,7 @@ function KeyRow({ id, keys, changed, recording, note, onRecord, onNote }: KeyRow
         )}
       </button>
       <span className="flex w-14 justify-end gap-0.5">
-        {keys.length > 0 && !recording && <IconButton icon="close" label={`Remove the key for ${label}`} title="Remove" size="sm" onClick={() => useKeys.getState().set(id, null)} />}
+        {keys.length > 0 && !recording && <IconButton icon="close" label={`Remove the key for ${label}`} title="Remove" size="sm" onClick={remove} />}
         {changed && !recording && (
           <IconButton
             icon="undo"
@@ -206,6 +210,8 @@ function KeyRow({ id, keys, changed, recording, note, onRecord, onNote }: KeyRow
             size="sm"
             onClick={() => {
               const took = useKeys.getState().set(id, undefined);
+              // This button goes, and with it the focus.
+              change.current?.focus();
               onNote(took.length ? { text: `Taken from ${took.map(commandLabel).join(", ")}.` } : null);
             }}
           />

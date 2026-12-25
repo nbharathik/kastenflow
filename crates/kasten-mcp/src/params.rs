@@ -100,6 +100,8 @@ pub struct JournalArgs {
     pub date: Option<String>,
     /// A project's folder name or title: its own journal, not the vault's.
     pub project: Option<String>,
+    /// `day`, `week`, `review` (since the project's last) or a first day: what happened from then to `date`.
+    pub happened: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

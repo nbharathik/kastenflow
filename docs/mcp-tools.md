@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **109 tools** for notes, tags,
+The list below was taken from the tools the server registers: **113 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -154,7 +154,7 @@ have selected in the app right now.
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
-| `get_journal` | no | A day's journal note (today by default); reading never creates it. |
+| `get_journal` | no | A day's journal note (today by default); reading never creates it. With `happened`, what happened instead: `day`, `week` (seven days), `review` with a `project` (since its last review, or a week) or a first day (YYYY-MM-DD), up to `date`, or today. It answers what was written, changed, ticked and moved on, pages begun and left, and which agents did what, for the whole vault or one `project`. `by` is `user`, `agent` or `both`; empty lists are left out, each holds 40 at most, and `more` says how many were cut. |
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
@@ -165,6 +165,7 @@ have selected in the app right now.
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
+| `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
 | `activity_digest` | no | What agents did lately, session by session, read from History; your own edits are never in it. |
 | `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn, what your agent mode lets it do, and what to do about a problem. |
@@ -244,6 +245,9 @@ have selected in the app right now.
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
 | `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
+| `rename_board` | yes | Gives a whiteboard a new title; its file, links, embeds and cards follow. |
+| `move_board` | yes | Moves a whiteboard into a project or the library; what links to it keeps working. |
+| `duplicate_board` | yes | Makes a copy of a whiteboard next to it. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
@@ -348,10 +352,13 @@ server offers them; each has its own description in the server's list.
 
 - **Look:** `list_decks`, `get_deck`, `get_slide`, `get_outline`, `list_layouts`, `get_theme`,
   `search_assets`, `lint_deck`
-- **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
-  elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
-  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
+- **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
+  spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  every slide when something can draw it (`picture: false` turns it off) and with what the check
+  found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`
