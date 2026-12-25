@@ -45,13 +45,6 @@ const WORD_AFTER = /^[\p{L}\p{N}_]/u;
 /** An accent written as a character of its own belongs to the letter before it: `cafe` is not in `café`. */
 const ACCENT = /^\p{M}/u;
 
-/** `text` in lower case and as long as it was: a letter whose lower case is longer (`İ`) stays. */
-function lowered(text: string): string {
-  const lower = text.toLowerCase();
-  if (lower.length === text.length) return lower;
-  return Array.from(text, (c) => (c.toLowerCase().length === c.length ? c.toLowerCase() : c)).join("");
-}
-
 /** In small letters, each where it was: only a Turkish İ would become two characters, and move all that comes after it. */
 const lowered = (text: string) => text.replaceAll("İ", "i").toLowerCase();
 
