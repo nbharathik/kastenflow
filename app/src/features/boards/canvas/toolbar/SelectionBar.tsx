@@ -13,7 +13,7 @@ import { makeNotes } from "../state/convert";
 import { removeFromBoard, setCardSize, setColor, toggleFold, wrapInSection } from "../state/gestures";
 import { openBeside, openFile } from "../state/making";
 import { ColorDot } from "./ColorDot";
-import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
+import { closeOnEscape, focusBoard, focusFirst, inBar, moveAlong, useDismiss } from "./dismiss";
 import { FloatingPanel } from "./FloatingPanel";
 import { ToolIcon, type ToolIconName } from "./icons";
 import { LayoutMenu } from "./LayoutMenu";
@@ -141,6 +141,11 @@ export function SelectionBar() {
     focusBoard(bar.current);
     setPanel(null);
   }, []);
+  /** What takes the bar away hands the keys back first. */
+  const last = (action: () => unknown) => () => {
+    focusBoard(bar.current);
+    void action();
+  };
   if (!key || busy) return null;
   const nodes = ids.map((id) => byId.get(id)).filter((n): n is BoardNode => Boolean(n));
   const actions = barActions(nodes);
@@ -194,7 +199,7 @@ export function SelectionBar() {
       case "fold":
         return <BarButton key={action} icon="fold" label={section?.collapsed ? "Unfold section" : "Fold section"} turned={Boolean(section?.collapsed)} onClick={() => toggleFold(board, section!.id)} />;
       case "ungroup":
-        return <BarButton key={action} icon="section" label="Ungroup section" title="Take the section away; what is inside stays" onClick={() => removeFromBoard(board, [section!.id])} />;
+        return <BarButton key={action} icon="section" label="Ungroup section" title="Take the section away; what is inside stays" onClick={last(() => removeFromBoard(board, [section!.id]))} />;
       case "align":
         return (
           <WithPanel key={action} open={panel === "align"} close={close} side={side} button={<BarButton icon="layout" label="Align and arrange" expanded={panel === "align"} onClick={() => toggle("align")} />}>
@@ -202,11 +207,11 @@ export function SelectionBar() {
           </WithPanel>
         );
       case "group":
-        return <BarButton key={action} icon="wrap" label="Wrap in a section" title="Wrap in a section (G)" onClick={() => void wrapInSection(board, ids)} />;
+        return <BarButton key={action} icon="wrap" label="Wrap in a section" title="Wrap in a section (G)" onClick={last(() => wrapInSection(board, ids))} />;
       case "note":
-        return <BarButton key={action} icon="card" label={nodes.length > 1 ? "Turn into notes" : "Turn into a note"} title={nodes.length > 1 ? "Turn the stickies into notes (N)" : "Turn into a note (N)"} onClick={() => void makeNotes(board, ids)} />;
+        return <BarButton key={action} icon="card" label={nodes.length > 1 ? "Turn into notes" : "Turn into a note"} title={nodes.length > 1 ? "Turn the stickies into notes (N)" : "Turn into a note (N)"} onClick={last(() => makeNotes(board, ids))} />;
       case "remove":
-        return <BarButton key={action} icon="remove" label="Remove from board" title="Remove from board (Delete). Notes stay in the vault." onClick={() => removeFromBoard(board, ids)} />;
+        return <BarButton key={action} icon="remove" label="Remove from board" title="Remove from board (Delete). Notes stay in the vault." onClick={last(() => removeFromBoard(board, ids))} />;
       case "more":
         return (
           <BarButton
@@ -225,7 +230,7 @@ export function SelectionBar() {
 
   return (
     <NodeToolbar nodeId={ids} isVisible position={below ? Position.Bottom : Position.Top} offset={offset}>
-      <div ref={bar} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
+      <div ref={bar} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" onKeyDown={inBar} data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
         {actions.map(render)}
       </div>
     </NodeToolbar>
