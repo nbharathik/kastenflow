@@ -132,17 +132,19 @@ fn steps(pen: &mut Pen, items: &[PartItem]) {
 fn comparison(pen: &mut Pen, items: &[PartItem]) {
     let (w, h) = (pen.w, pen.h);
     let line = pen.line(Type::Label);
+    // One line each is no list, and stands without a point before it.
+    let single = items.iter().all(|i| said(i).lines().count() < 2);
     for (item, (x, each)) in items.iter().zip(columns(w, items.len().max(2), 48.0)) {
         pen.words(Type::Label, &item.title, (x, 0.0, each, line));
         pen.rule((x, line + 8.0), (each, 0.0));
         if !said(item).is_empty() {
             let y = line + 22.0;
-            pen.list(
-                Type::Body,
-                said(item),
-                ListKind::Bullet,
-                (x, y, each, h - y),
-            );
+            let place = (x, y, each, h - y);
+            if single {
+                pen.words(Type::Body, said(item), place);
+            } else {
+                pen.list(Type::Body, said(item), ListKind::Bullet, place);
+            }
         }
     }
 }

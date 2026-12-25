@@ -15,7 +15,6 @@ import { useHeardAnswer } from "./hear-answer";
 import { MessageRow } from "./Message";
 import { PartBoundary } from "./PartBoundary";
 import { PlanList } from "./PlanList";
-import { SessionBar } from "./SessionBar";
 
 /** Within this many pixels of the bottom counts as at the bottom. */
 const NEAR = 48;
@@ -193,9 +192,6 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
           )}
           <PartBoundary of={thread} name="list of changes">
             <ChatProposals thread={thread} />
-          </PartBoundary>
-          <PartBoundary of={thread} name="undo bar">
-            <SessionBar thread={thread} />
           </PartBoundary>
         </div>
       </div>

@@ -11,6 +11,7 @@ import { useWorkspace } from "../workspace/store";
 import { KIND_NAMES, VIEW_KINDS, freshName, newView } from "./model";
 import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
+import type { Told } from "./view-undo";
 
 export const KIND_ICONS: Record<TagViewKind, IconName> = { table: "table", kanban: "kanban", list: "list", calendar: "calendar", gallery: "gallery", timeline: "calendar-days" };
 
@@ -20,7 +21,7 @@ interface ViewTabsProps {
   schema: TagSchema | null;
   onSelect(index: number): void;
   /** Saves the views, then shows `selected` when given. */
-  onSave(next: TagView[], selected?: string): void;
+  onSave(next: TagView[], selected: string | undefined, told: Told): void;
 }
 
 export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsProps) {
@@ -33,8 +34,15 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
       return;
     }
     const view = newView(kind, schema, views);
-    onSave([...views, view], view.name);
+    onSave([...views, view], view.name, { text: `Added the view “${view.name}”`, back: () => onSelect(active) });
   };
+  // It goes at once; its notice brings it back as it was, and in front again.
+  const remove = (view: TagView, i: number) =>
+    onSave(
+      views.filter((_, j) => j !== i),
+      views[i === 0 ? 1 : i - 1]!.name,
+      { text: `Deleted the view “${view.name}”`, notice: true, back: () => onSelect(i) },
+    );
   const menu = (view: TagView, i: number): (MenuItem | "divider")[] => [
     { label: "Rename", icon: <Icon name="edit" className="size-4" />, onSelect: () => setRenaming(i) },
     {
@@ -42,11 +50,11 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
       icon: <Icon name="copy" className="size-4" />,
       onSelect: () => {
         const copy = { ...view, name: freshName(views, view.name) };
-        onSave([...views.slice(0, i + 1), copy, ...views.slice(i + 1)], copy.name);
+        onSave([...views.slice(0, i + 1), copy, ...views.slice(i + 1)], copy.name, { text: `Duplicated the view “${view.name}”`, back: () => onSelect(i) });
       },
     },
     ...(views.length > 1
-      ? (["divider", { label: "Delete view", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => onSave(views.filter((_, j) => j !== i), views[i === 0 ? 1 : i - 1]!.name) }] as const)
+      ? (["divider", { label: "Delete view", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => remove(view, i) }] as const)
       : []),
   ];
   return (
@@ -60,7 +68,7 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
               taken={views.filter((_, j) => j !== i).map((v) => v.name.toLowerCase())}
               onDone={(name) => {
                 setRenaming(null);
-                if (name && name !== view.name) onSave(views.map((v, j) => (j === i ? { ...v, name } : v)), name);
+                if (name && name !== view.name) onSave(views.map((v, j) => (j === i ? { ...v, name } : v)), name, { text: `Renamed the view “${view.name}” to “${name}”`, back: () => onSelect(i) });
               }}
             />
           ) : (

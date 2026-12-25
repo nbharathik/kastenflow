@@ -11,6 +11,8 @@ or when it is safe.
 - [See how the backup is doing](#see-how-the-backup-is-doing)
 - [When a backup does not go through](#when-a-backup-does-not-go-through)
 - [Use your notes on another computer](#use-your-notes-on-another-computer)
+- [If you move or rename the vault's folder](#if-you-move-or-rename-the-vaults-folder)
+- [If the history on this computer is damaged](#if-the-history-on-this-computer-is-damaged)
 - [What is not in the backup](#what-is-not-in-the-backup)
 - [Files over 100 MB](#files-over-100-mb)
 - [If the repository becomes public](#if-the-repository-becomes-public)
@@ -125,6 +127,25 @@ waiting to be backed up, no open page has unsaved changes, and no merge is
 needed. You see a notice, "Brought in 3 changes from another computer", with **See
 changes**. If it is not safe, KastenFlow asks you once. If both computers
 changed the same page, the other version is kept beside yours as a copy.
+Settings → Vault health lists such copies, and the ones OneDrive, Dropbox,
+Nextcloud and Syncthing leave: **Compare** shows both, and the one you do
+not keep goes to the trash.
+
+## If you move or rename the vault's folder
+
+The backup is set for each vault on each computer. When you open a vault whose
+folder was moved or renamed, KastenFlow knows it again and asks once: **Go on as
+before** keeps the same repository and the same folder for backup files, **No,
+leave it off** starts without a backup. A copy of a vault is not taken for the
+vault itself: it starts without one.
+
+## If the history on this computer is damaged
+
+The vault opens without it, and nothing is backed up until it is back. Settings →
+Vault health offers to bring the whole history back from your backup, or from a
+backup file, or to start a new one. What changed since the last backup becomes
+the next entry. The damaged history is moved to `.git-damaged-` and the time, in
+the vault's folder, and never deleted.
 
 ## What is not in the backup
 
@@ -133,6 +154,13 @@ changed the same page, the other version is kept beside yours as a copy.
 - **Your keys and tokens.** API keys and the GitHub token live in the system
   keychain.
 - **Files over 100 MB.** See below.
+- **Files that cannot be read.** Another program may hold a file, or your account
+  may not open it. The rest is backed up, the panel behind the status bar's
+  backup item names the file and says why, and it is tried again every ten
+  minutes.
+- **Copies of a damaged history** (`.git-damaged-…`). They stay on this computer.
+
+The weekly check names what is in no backup too.
 
 Backup copies your notes' history too, so a note you deleted a long time ago is
 still in the repository. Keep the repository private.

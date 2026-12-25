@@ -120,7 +120,9 @@ import type { Ungrouped } from "./Ungrouped";
 import type { UnmergeCells } from "./UnmergeCells";
 import type { UpdateMermaid } from "./UpdateMermaid";
 import type { UpdatePageContents } from "./UpdatePageContents";
+import type { UpdateTalkSlides } from "./UpdateTalkSlides";
 import type { UpdatedPageContents } from "./UpdatedPageContents";
+import type { UpdatedTalkSlides } from "./UpdatedTalkSlides";
 
 /** Each operation with the type of its input and of what it returns. */
 export interface OpMap {
@@ -173,6 +175,7 @@ export interface OpMap {
   add_page_slides: { input: AddPageSlides; output: AddedPageSlides };
   add_storyboard_slides: { input: AddStoryboardSlides; output: AddedStoryboard };
   acknowledge_source: { input: AcknowledgeSource; output: Acknowledged };
+  update_talk_slides: { input: UpdateTalkSlides; output: UpdatedTalkSlides };
   patch_elements: { input: PatchElements; output: null };
   transform_elements: { input: TransformElements; output: null };
   delete_elements: { input: DeleteElements; output: null };
@@ -266,6 +269,7 @@ export const OP_NAMES = [
   "add_page_slides",
   "add_storyboard_slides",
   "acknowledge_source",
+  "update_talk_slides",
   "patch_elements",
   "transform_elements",
   "delete_elements",

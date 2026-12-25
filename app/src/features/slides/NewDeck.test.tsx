@@ -52,10 +52,36 @@ describe("the template gallery", () => {
     useWorkspace.setState({ client: fakeVault(), notes: [] });
     render(<NewDeck />);
     await waitFor(() => expect(templates()).toHaveLength(17));
-    const designs = themeCards().filter((card) => !card.earlier);
-    expect(templates().map((card) => card.getAttribute("aria-label"))).toEqual(designs.map((card) => `${card.name} template`));
+    expect(templates().map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Light template",
+      "Dark template",
+      "Classic template",
+      "Classic Dark template",
+      "Warm Paper template",
+      "Warm Paper Dark template",
+      "Academic template",
+      "Academic Dark template",
+      "Lecture template",
+      "Lecture Dark template",
+      "Modern template",
+      "Modern Dark template",
+      "Minimal template",
+      "Minimal Dark template",
+      "Bold template",
+      "Bold Dark template",
+      "Report template",
+    ]);
     await waitFor(() => expect(templates().every((card) => card.querySelectorAll(".ks-slide").length === 3)).toBe(true));
     expect(templates()[0]?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("keeps the earlier designs behind a button", async () => {
+    useWorkspace.setState({ client: fakeVault(), notes: [] });
+    render(<NewDeck />);
+    await waitFor(() => expect(templates()).toHaveLength(17));
+    expect(screen.queryByRole("radio", { name: "Pitch template" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show earlier designs" }));
+    expect(["Serif", "Pitch", "Dark Studio"].every((name) => screen.queryByRole("radio", { name: `${name} template` }) !== null)).toBe(true);
   });
 
   it("picks one at a time", async () => {
@@ -173,7 +199,21 @@ describe("making a deck", () => {
     const deck = made(client);
     expect(deck.theme.name).toBe("Academic");
     expect(deck.size).toEqual({ w: 960, h: 720 });
-    expect(deck.slides.map((slide) => slide.layout)).toEqual(["title", "agenda", "section", "title-image", "title-body", "comparison", "big-number", "table", "title-only", "chart", "quote", "references", "thanks"]);
+    expect(deck.slides.map((slide) => slide.layout)).toEqual([
+      "title",
+      "agenda",
+      "section",
+      "title-image",
+      "title-body",
+      "comparison",
+      "big-number",
+      "table",
+      "title-only",
+      "chart",
+      "quote",
+      "references",
+      "thanks",
+    ]);
   });
 
   it("makes a deck of a title slide alone when the example slides are turned off", async () => {

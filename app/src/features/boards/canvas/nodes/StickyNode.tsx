@@ -11,6 +11,7 @@ import { StickyEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
 import { StaleMark, useStale } from "./StaleMark";
 import { StickyText } from "./sticky-text";
+import { UnsavedMark } from "./UnsavedMark";
 
 export const StickyNode = memo(function StickyNode({ id, data, selected }: BoardNodeProps) {
   const board = useBoard();
@@ -26,6 +27,7 @@ export const StickyNode = memo(function StickyNode({ id, data, selected }: Board
       ) : (
         <StickyText text={node.text ?? ""} />
       )}
+      {!editing && <UnsavedMark id={id} />}
       {stale && !editing && <StaleMark id={id} />}
     </div>
   );

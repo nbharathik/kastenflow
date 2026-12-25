@@ -4,6 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::PageTalk;
 use super::{
     ArchivedSlide, DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter,
     MotionDirection, SlideAccess, Theme, is_false, is_zero,
@@ -195,6 +196,9 @@ model! {
         /// Where the slide was taken from, when it came from another deck. A copy of the slide keeps it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub origin: Option<SlideOrigin>,
+        /// The page this slide was written in, for a slide made from a talk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub talk: Option<PageTalk>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -265,6 +269,7 @@ impl Slide {
             comments: Vec::new(),
             access: None,
             origin: None,
+            talk: None,
             extra: Extra::new(),
         }
     }

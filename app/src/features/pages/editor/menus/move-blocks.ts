@@ -7,32 +7,41 @@
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, type EditorState, type Selection, type Transaction } from "@milkdown/kit/prose/state";
 
+import { isTalkComment } from "../talk/model";
+import { besideRiders, putRiders, ridersOf, takeRiders } from "../talk/riders";
 import { selectBlocks, type BlocksAt } from "./block-range";
 import { asItemOf, landing, leavingRange, moveBlockTo } from "./move-block";
 import { isList } from "./units";
 
 /**
- * Moves the sibling blocks `range` to `target`, a position between blocks;
+ * Moves the sibling blocks `range` to `to`, a position between blocks;
  * null when they cannot go there or would not move (a drop on or inside
  * themselves). The blocks moved are what is selected after.
  */
-export function moveBlocksTo(state: EditorState, range: BlocksAt, target: number): Transaction | null {
+export function moveBlocksTo(state: EditorState, range: BlocksAt, to: number): Transaction | null {
   const { doc } = state;
   if (range.count === 1) {
     const node = doc.nodeAt(range.from);
-    return node ? moveBlockTo(state, { pos: range.from, node }, target) : null;
+    return node ? moveBlockTo(state, { pos: range.from, node }, to) : null;
   }
-  if (target >= range.from && target <= range.to) return null;
+  if (to >= range.from && to <= range.to) return null;
+  const target = besideRiders(doc, to);
   const $from = doc.resolve(range.from);
   const parent = $from.parent;
   const nodes: Node[] = [];
-  for (let i = $from.index(); i < $from.index() + range.count; i++) nodes.push(parent.child(i));
+  const inside = doc.resolve(target).depth > 0;
+  // A talk's comments mean nothing inside another block, where they would show.
+  for (let i = $from.index(); i < $from.index() + range.count; i++) if (!inside || !isTalkComment(parent.child(i))) nodes.push(parent.child(i));
+  if (nodes.length === 0) return null;
   const list = isList(parent) ? parent.type : null;
   const schema = doc.type.schema.nodes;
   const tr = state.tr;
   const gone = leavingRange(doc, range.from, range.to);
+  const riders = ridersOf(doc, gone.from, gone.to);
+  if (target >= riders.from && target <= riders.to && riders.to - riders.from > gone.to - gone.from) return null;
   if (gone.fill) tr.replaceWith(gone.from, gone.to, gone.fill);
   else tr.delete(gone.from, gone.to);
+  takeRiders(tr, riders, gone.from, gone.to);
   let at = tr.mapping.map(target);
 
   /** What went in: where the first starts, where the last ends. */
@@ -72,6 +81,9 @@ export function moveBlocksTo(state: EditorState, range: BlocksAt, target: number
 
   const moved = placed as { from: number; to: number } | null;
   if (moved) {
+    const by = putRiders(tr, riders, moved.from, moved.to);
+    moved.from += by;
+    moved.to += by;
     // Siblings are selected as a range; a lone block, or ones split apart by the landing, as the first.
     let selection: Selection | null = selectBlocks(tr.doc, moved.from, moved.to);
     if (!selection) {

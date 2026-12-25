@@ -11,6 +11,7 @@ import { flushAllFor } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
 import type { ApplyResult, ChangesView, FileChange, Recalculated } from "../types";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -39,7 +40,7 @@ export async function loadChanges(chat: string): Promise<ChangesView> {
 
 /** Lists, open boards, open decks and open diagrams (an editor open on one loads what was written) take in what was written. */
 function wrote(paths: string[]): void {
-  const notes = paths.filter((p) => p.endsWith(".md"));
+  const notes = paths.filter((p) => isPagePath(p));
   if (notes.length > 0) void useWorkspace.getState().filesChanged(notes);
   boardFilesChanged(paths);
   deckFilesChanged(paths);

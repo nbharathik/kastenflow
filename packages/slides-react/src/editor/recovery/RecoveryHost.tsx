@@ -103,7 +103,7 @@ export function RecoveryHost({ session }: { session: EditorSession }): JSX.Eleme
       session={session}
       offer={offer}
       onRecover={() => {
-        if (recover(session, offer)) void journal.clear(offer.key).catch(() => undefined);
+        recover(session, offer, journal);
         setOffer(null);
         setSettled(true);
       }}

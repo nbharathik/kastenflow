@@ -6129,6 +6129,17 @@
               "type": "null"
             }
           ]
+        },
+        "talk": {
+          "description": "The page this slide was written in, for a slide made from a talk.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageTalk"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -6415,6 +6426,55 @@
       "required": [
         "deckId",
         "slide"
+      ]
+    },
+    "PageTalk": {
+      "description": "Where a slide was written: a page of the host whose sections are slides. It is what \"Update from the page\"\ngoes by; the slide itself is whole without it.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "description": "The page, as the host names pages.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The host's stable name for the page, so a moved page is found again.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "section": {
+          "description": "The heading the slide stands under, as it reads; empty for the title slide.",
+          "type": "string",
+          "default": ""
+        },
+        "nth": {
+          "description": "Which of the headings that read so it is, from 1.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 0
+        },
+        "part": {
+          "description": "Which slide of the section it is, from 0: one that says a lot makes several.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "default": 0
+        },
+        "hash": {
+          "description": "A fingerprint of what the page said when the slide was made.",
+          "type": "string"
+        },
+        "made": {
+          "description": "A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "hash",
+        "made"
       ]
     },
     "Section": {

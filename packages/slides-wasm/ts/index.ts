@@ -14,5 +14,7 @@ export type { FontPair, PartSpec, Purpose, TableFit } from "./look.ts";
 export { draftStoryboard, pageBlocks, pageBody, pageFingerprint, pageFit, pageLink, pageMadeOf, pageParts, pageSection, pageSections } from "./pages.ts";
 export type { PageFit, PageFitRequest, PagePart, StoryPage } from "./pages.ts";
 export { citationOrder, closestReference, referenceList, referencesVersion, setReferences, subscribeReferences } from "./references.ts";
+export { TalkMaker, isSpoken, talkPlan } from "./talk.ts";
+export type { PictureSizes, TalkLook, TalkPage } from "./talk.ts";
 export { UNTITLED } from "./untitled.ts";
 export type * from "./generated/index.ts";

@@ -5,7 +5,7 @@ import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expa
 import { applyChanges } from "./changes.ts";
 import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
-import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, PartItems, Probe, Report, Slide, Theme } from "./generated/index.ts";
+import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, PartItems, Probe, Report, Slide, TalkChange, Theme } from "./generated/index.ts";
 import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
@@ -162,6 +162,15 @@ export class DeckEngine {
     const items = JSON.parse(guard(() => this.raw.partItems(slide, element.id))) as PartItems | null;
     this.parts.set(element, { theme, items });
     return items;
+  }
+
+  /**
+   * What differs between the deck and the page its slides were made from, as the page reads now: slides older than their page, changed
+   * by hand since, sections with no slide yet and slides whose section is gone, each with the slide as the page would make it.
+   * `update_talk_slides` does what is picked. `page` is the page as the slides name it; the one the first of them names when left out.
+   */
+  talkChanges(markdown: string, title: string, sizes?: Readonly<Record<string, [number, number]>>, page?: string): TalkChange[] {
+    return JSON.parse(guard(() => this.raw.talkChanges(markdown, title, sizes ? JSON.stringify(sizes) : undefined, page))) as TalkChange[];
   }
 
   /** The deck as a Markdown outline: a heading for each slide, its text, and its notes. */

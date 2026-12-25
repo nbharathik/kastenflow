@@ -94,3 +94,30 @@ export function useImageDrops(session: EditorSession, page: RefObject<HTMLElemen
 
   return { onDragOver, onDragLeave, onDrop };
 }
+
+/**
+ * Handlers for the grey round the slide: a picture or a link let go there goes on the slide where there is a good place for it, instead of
+ * being opened by the browser in place of the app. What the slide itself has taken is left alone.
+ */
+export function useAsideDrops(session: EditorSession): Pick<DropHandlers, "onDragOver" | "onDrop"> {
+  const onDragOver = useCallback((event: DragEvent<HTMLElement>) => {
+    if (event.defaultPrevented || !(hasImageDrag(event) || hasFileDrag(event) || hasLinkDrag(event))) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  }, []);
+  const onDrop = useCallback(
+    (event: DragEvent<HTMLElement>) => {
+      if (event.defaultPrevented) return;
+      const dragged = droppedImage(event);
+      const files = pictureFiles(event.dataTransfer?.files ?? []);
+      const link = !dragged && files.length === 0 ? droppedLink(event) : null;
+      if (!dragged && files.length === 0 && link === null && !hasFileDrag(event)) return;
+      event.preventDefault();
+      if (dragged) void insertImage(session, dragged);
+      else if (files.length > 0) void insertImageFiles({ session }, files, { source: "file" });
+      else if (link !== null) insertComposite(session, "embed", { address: link });
+    },
+    [session],
+  );
+  return { onDragOver, onDrop };
+}

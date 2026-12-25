@@ -11,6 +11,7 @@ import { howFrom, howFromName, useWorkspace, type OpenHow } from "../workspace/s
 import { noteAt } from "../workspace/tree";
 import type { Keys } from "./controller";
 import type { GraphOpens } from "./graph-prefs";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** Where a plain click opens: the choice made in the graph, or with `auto` the way Settings opens links, and to the right when that is the same tab. */
 export function plainOpens(setting: GraphOpens, pageLinks: Opens): Opens {
@@ -60,7 +61,7 @@ export async function makePage(project: string | null): Promise<NoteFile | null>
 /** Makes a page and links it from `source` (a `[[link]]` added to the end of it), for a drag from a node to empty space. Resolves to the new page, or null (and says why). */
 export async function makeLinkedPage(source: GraphNode, project: string | null): Promise<NoteFile | null> {
   const path = source.path;
-  if (!path || !path.endsWith(".md") || source.kind === "ghost") {
+  if (!path || !isPagePath(path) || source.kind === "ghost") {
     toast("Only a page can link to a new page. Make the missing page first, or drag from a page.");
     return null;
   }

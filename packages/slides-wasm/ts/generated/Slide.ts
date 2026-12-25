@@ -3,6 +3,7 @@ import type { Background } from "./Background";
 import type { DeckComment } from "./DeckComment";
 import type { Element } from "./Element";
 import type { HeaderFooter } from "./HeaderFooter";
+import type { PageTalk } from "./PageTalk";
 import type { SlideAccess } from "./SlideAccess";
 import type { SlideOrigin } from "./SlideOrigin";
 import type { Transition } from "./Transition";
@@ -51,4 +52,8 @@ access?: SlideAccess | null,
 /**
  * Where the slide was taken from, when it came from another deck. A copy of the slide keeps it.
  */
-origin?: SlideOrigin | null, };
+origin?: SlideOrigin | null, 
+/**
+ * The page this slide was written in, for a slide made from a talk.
+ */
+talk?: PageTalk | null, };
