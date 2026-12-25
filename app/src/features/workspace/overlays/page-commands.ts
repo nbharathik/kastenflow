@@ -9,6 +9,7 @@ import { mapPage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
+import { hiddenItem } from "../../hidden-from-ai/switch";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { movePageToTrash } from "../../projects/trash/request";
 import { saveAsTemplate } from "../../templates/kits";
@@ -69,6 +70,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
+    },
+  },
+  {
+    id: "hide-from-ai",
+    label: "Hide this page from AI, or show it",
+    words: "private secret hidden show agent chat assistant privacy",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note) hiddenItem(note.path, titleOf(note)).onSelect();
     },
   },
   {

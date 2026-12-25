@@ -55,6 +55,8 @@ export interface PageEditorProps {
   agent?: AgentActions;
   /** The page's title, which AI is told along with the page. */
   title?: string;
+  /** Where the page is kept: AI is asked nothing about a page that is hidden from it, and the page in front may be another one (a peek). */
+  path?: string;
   /** Opens the template gallery to fill the page: "Template…" in the slash
    * menu while the page is empty. Read when the editor is made. */
   onTemplate?: () => void;
@@ -75,7 +77,7 @@ export interface PageEditorProps {
 }
 
 /** The Milkdown page editor. Reloads when `body` changes identity. */
-export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", path, onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   const onSaveFailedRef = useRef(onSaveFailed);
@@ -225,6 +227,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
             view={view}
             open={ai}
             title={title}
+            path={path}
             parse={(markdown) => crepeRef.current?.editor.ctx.get(parserCtx)(markdown) ?? null}
             serialize={(doc) => crepeRef.current?.editor.ctx.get(serializerCtx)(doc) ?? ""}
             onClose={() => {

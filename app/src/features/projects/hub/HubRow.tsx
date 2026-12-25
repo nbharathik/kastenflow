@@ -5,6 +5,7 @@ import { memo } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { HiddenMark } from "../../hidden-from-ai/HiddenMark";
 import { iconOf } from "../../workspace/names";
 import { Counts, Marks, MoreButton, NextAction, Progress } from "./CardParts";
 import { activityText } from "./hub-text";
@@ -31,6 +32,7 @@ export const HubRow = memo(function HubRow({ s, now, pinned, tab, actions }: Ite
                 <Icon name="pin" className="size-3.5 rotate-45" />
               </span>
             )}
+            <HiddenMark path={s.path} className="kasten-hub-pin" />
           </span>
           {s.summary && <span className="kasten-hub-row-summary">{s.summary}</span>}
         </span>

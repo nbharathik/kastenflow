@@ -322,6 +322,14 @@
   .side-row:has(.side-actions [aria-expanded="true"]) .side-marks {
     opacity: 0;
   }
+  /* A folder's count is wider than the button that comes in its place, so it keeps room of its own. */
+  .side-row[data-kind="folder"] > .side-marks {
+    position: static;
+  }
+  .side-row[data-kind="folder"] > .side-actions {
+    position: absolute;
+    right: var(--space-2);
+  }
   .side-dot {
     width: 6px;
     height: 6px;
@@ -713,6 +721,12 @@
     }
     .side-row:has(.side-actions) .side-marks {
       display: none;
+    }
+    .side-row[data-kind="folder"] > .side-marks {
+      display: flex;
+    }
+    .side-row[data-kind="folder"] > .side-actions {
+      position: static;
     }
   }
   @media (forced-colors: active) {

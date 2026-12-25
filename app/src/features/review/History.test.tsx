@@ -38,7 +38,7 @@ class HistoryVault extends MemoryVault {
   }
 
   override async sessions(): Promise<SessionInfo[]> {
-    return this.runs;
+    return this.withTrust(this.runs);
   }
 
   override async commitChanges(rev: string): Promise<ChangedFile[]> {
@@ -237,5 +237,37 @@ describe("History", () => {
     expect(trust).toHaveBeenCalledWith("S1", 60);
     expect(await screen.findByText(/soft limits are lifted, the refusals still apply/)).toBeTruthy();
     expect(within(panel).getByText(/Trusted until/)).toBeTruthy();
+  });
+
+  const session = async (panel: HTMLElement) => fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /claude-code/ }));
+
+  it("still says until when after a reload of the window, and stops trusting where trusting is", async () => {
+    await vault.trustSession("S1", 60);
+    vault.runs = [...vault.runs, { ...vault.runs[0]!, id: "S2", client: "codex" }];
+    await vault.trustSession("S2", 60);
+    await openHistory();
+    fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
+    const panel = screen.getByRole("tabpanel");
+    await session(panel);
+    expect(within(panel).getAllByText(/^Trusted until/)).toHaveLength(2);
+    expect(within(panel).getByRole("button", { name: "Trust for another hour" })).toBeTruthy();
+    await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Stop trusting" })));
+    // The other session keeps its trust.
+    await waitFor(() => expect(within(panel).getAllByText(/^Trusted until/)).toHaveLength(1));
+    expect(Object.keys(await vault.trustedSessions())).toEqual(["S2"]);
+    expect(within(panel).getByRole("button", { name: "Trust for an hour" })).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Stop trusting" })).toBeNull();
+    expect(await screen.findByText(/Stopped trusting this claude-code session/)).toBeTruthy();
+  });
+
+  it("lets the trust in a session that was undone be stopped", async () => {
+    await vault.trustSession("S1", 60);
+    vault.runs = [{ ...vault.runs[0]!, undone: true }];
+    await openHistory();
+    fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
+    const panel = screen.getByRole("tabpanel");
+    await session(panel);
+    expect(within(panel).getByRole("button", { name: "Stop trusting" })).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: /^Trust for/ })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { openMenuHandlers } from "../../shell/open-menu";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { readable } from "../workspace/names";
 import type { Row } from "./filters";
 import { KindTile } from "./kind-tile";
@@ -88,6 +89,7 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
             <AgentStar />
           </span>
         )}
+        <HiddenMark path={row.path} className="mt-1" />
       </div>
 
       {text && (

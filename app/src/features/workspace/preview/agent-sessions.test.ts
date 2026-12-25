@@ -28,6 +28,24 @@ describe("preview agent sessions", () => {
     expect(await v.sessions()).toEqual([{ id: "chat-s1", client: "chat", started: NOW + 60_000, last: NOW + 60_000, commits: 2, undone: false }]);
   });
 
+  it("keeps the trust in a session over a reload, until it runs out or is stopped", async () => {
+    const clock = { now: NOW };
+    let kept: string | null = null;
+    const storage = { load: () => kept, save: (data: string) => void (kept = data) };
+    const open = () => new MemoryVault({}, storage, () => clock.now);
+    const v = open();
+    await v.agentCreate(CHAT, card("Hotel ideas"), "Three.\n");
+    await v.trustSession("chat-s1", 60);
+    await v.trustSession("other", 120);
+    const until = NOW + 3_600_000;
+    expect((await open().sessions())[0]!.trustedUntil).toBe(until);
+    clock.now = until;
+    expect((await open().sessions())[0]!.trustedUntil).toBeUndefined();
+    expect(await open().trustedSessions()).toEqual({ other: NOW + 7_200_000 });
+    await v.stopTrusting("other");
+    expect(await open().trustedSessions()).toEqual({});
+  });
+
   it("undoes a session newest first, the card going to the trash", async () => {
     const v = new MemoryVault({}, undefined, () => NOW);
     const made = await v.agentCreate(CHAT, card("Hotel ideas"), "Three near the station.\n");

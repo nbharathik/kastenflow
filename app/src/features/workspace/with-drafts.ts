@@ -13,6 +13,7 @@ import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
 import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import { HEALTH_RULES } from "../../lib/vault/health-types";
+import { HIDDEN_RULES } from "../../lib/vault/hidden-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
@@ -141,6 +142,8 @@ const RULES = {
   undoSession: "pass",
   clipUrl: "pass",
   trustSession: "pass",
+  stopTrusting: "pass",
+  trustedSessions: "pass",
   commitChanges: "pass",
   agentMarks: none,
   acceptAgentMarks: { empty: () => undefined },
@@ -180,6 +183,7 @@ const RULES = {
   ...BUNDLE_RULES,
   ...HEALTH_RULES,
   ...AGENT_MODE_RULES,
+  ...HIDDEN_RULES,
   ...BATCH_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,

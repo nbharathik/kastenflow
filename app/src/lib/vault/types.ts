@@ -16,6 +16,7 @@ import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { HealthOps } from "./health-types";
 import type { JournalOps } from "./journal-types";
+import type { HiddenOps } from "./hidden-types";
 import type { ImportOps } from "./import-types";
 import type {
   Backlink,
@@ -66,6 +67,9 @@ export type { GraphEdge, GraphKind, GraphNode, GraphOps, GraphScope, VaultGraph 
 export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, SessionInfo, Undone } from "./agent-types";
 export type { AgentMode, AgentModeOps, AgentPolicy, AgentPolicyView, Checkpoint } from "./agent-mode-types";
 export { AGENT_MODES } from "./agent-mode-types";
+
+// What is hidden from AI: see hidden-types.ts.
+export type { HiddenFromAi, HiddenOps } from "./hidden-types";
 
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
@@ -139,6 +143,7 @@ export interface VaultClient
     BundleOps,
     HealthOps,
     AgentModeOps,
+    HiddenOps,
     BatchOps,
     JournalOps,
     RevisionOps {
@@ -316,6 +321,10 @@ export interface VaultClient
   /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
   clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;
+  /** Holds a trusted session to the soft limits again, at once. */
+  stopTrusting(session: string): Promise<void>;
+  /** The sessions trusted now, each with when that ends (milliseconds since the Unix epoch). */
+  trustedSessions(): Promise<Record<string, number>>;
   /** The files a commit changed, before and after. */
   commitChanges(rev: string): Promise<ChangedFile[]>;
   /** The lines of a note an agent wrote that you have not edited or accepted. */

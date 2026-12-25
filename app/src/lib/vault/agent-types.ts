@@ -31,6 +31,8 @@ export interface SessionInfo {
   last: number;
   commits: number;
   undone: boolean;
+  /** When your trust in it ends, in milliseconds since the Unix epoch; left out when it is not trusted. */
+  trustedUntil?: number;
 }
 
 /** One agent session's share of a day (the core's `activity_digest`). Only

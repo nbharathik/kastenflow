@@ -4,7 +4,7 @@
 import { chromeOf } from "../chrome/chrome.ts";
 import { type CommandContext, textFormat } from "../commands/index.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
-import { SEPARATOR, commandItem, groups, submenu } from "./build.ts";
+import { SEPARATOR, commandItem, groups, plainItem, submenu } from "./build.ts";
 import { historyLabel } from "./history-label.ts";
 import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems } from "./items-arrange.ts";
 import { tableItems } from "./items-cells.ts";
@@ -26,7 +26,7 @@ export interface BarMenu {
 export const EXPORTS = ["pptx", "pdf", "png", "markdown", "html"];
 
 function fileItems(ctx: CommandContext): MenuItem[] {
-  const { exportAs, print, home } = ctx.ui.actions;
+  const { exportAs, print, home, fileItems: hostItems } = ctx.ui.actions;
   return groups(
     home ? [commandItem("view.home", ctx)] : [],
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx)],
@@ -38,6 +38,8 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
     [submenu("download", "Download", EXPORTS.map((format) => commandItem(`file.export-${format}`, ctx, { disabledIf: !exportAs })), "download")],
     [commandItem("file.print", ctx, { disabledIf: !print })],
+    // What the host does with the deck's file.
+    hostItems?.().map(({ id, label, run, ...more }) => plainItem(id, label, run, more)),
   );
 }
 

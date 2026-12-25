@@ -5,6 +5,8 @@ import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { usePaneId } from "../workspace/pane-context";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { hiddenItem } from "../hidden-from-ai/switch";
 import { registerWriter } from "../workspace/page/open-page";
 import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
@@ -81,6 +83,19 @@ export function DeckView({ path }: { path: string }) {
     };
   }, [client, path, wanted]);
 
+  // One object for as long as the deck is open: the mark draws itself, and the menu asks for its rows as it opens.
+  const actions = useMemo(
+    () => ({
+      ...DECK_ACTIONS,
+      titleMark: <HiddenMark path={path} className="mx-1" />,
+      fileItems: () => {
+        const { label, hint, onSelect } = hiddenItem(path, deckTitle(useDecks.getState().list, path));
+        return [{ id: "host.hide-from-ai", label, description: hint, icon: label === "Hide from AI" ? ("eye-off" as const) : ("eye" as const), run: onSelect }];
+      },
+    }),
+    [path],
+  );
+
   if (!loaded) return <Wait view label="Opening the deck" />;
   if (loaded.status === "failed") {
     return (
@@ -93,7 +108,7 @@ export function DeckView({ path }: { path: string }) {
         key={path}
         text={loaded.text}
         host={loaded.host}
-        actions={DECK_ACTIONS}
+        actions={actions}
         autoFocus={autoFocus}
         focusKey={focusKey}
         routeOrphanKeys={routeOrphanKeys}

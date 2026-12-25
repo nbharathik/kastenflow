@@ -207,12 +207,17 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::activity_digest,
         commands::agents::undo_session,
         commands::agents::trust_session,
+        commands::agents::stop_trusting,
+        commands::agents::trusted_sessions,
         commands::agents::commit_changes,
         // --- agent modes and checkpoints (1.2.2)
         commands::agent_modes::agent_policy,
         commands::agent_modes::set_agent_policy,
         commands::agent_modes::list_checkpoints,
         commands::agent_modes::restore_to_checkpoint,
+        // --- hidden from AI
+        commands::hidden::hidden_from_ai,
+        commands::hidden::set_hidden_from_ai,
         // --- a batch the person runs (1.2.2)
         commands::batch::batch_run,
         commands::batch::page_blocks,

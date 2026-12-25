@@ -69,6 +69,7 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
       <div className="ks-title-block">
         <DeckTitle session={session} ui={ui} />
         <FavouriteStar session={session} />
+        {ui.actions.titleMark}
         <SaveStatus session={session} />
       </div>
       {folded ? <CollapsedMenu session={session} ui={ui} /> : <MenuBar session={session} ui={ui} />}

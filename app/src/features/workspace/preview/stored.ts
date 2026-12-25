@@ -34,7 +34,11 @@ export interface Stored {
   sidecars?: Record<string, string>;
   /** Saved collections (`views/*.yaml`) by path. */
   views?: Record<string, string>;
+  /** Trusted agent sessions, with when that ends. */
+  trust?: Record<string, number>;
   config?: VaultConfig;
+  /** Folders, decks, boards and diagrams hidden from AI, or shown in a hidden folder, by path. */
+  hidden?: Record<string, boolean>;
 }
 
 export interface PreviewStorage {

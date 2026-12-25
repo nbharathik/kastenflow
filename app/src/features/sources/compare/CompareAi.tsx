@@ -6,6 +6,7 @@
 
 import { useMemo, useState } from "react";
 
+import { MANAGED_BIB } from "../../../lib/vault/reference-types";
 import { Button } from "../../../ui/Button";
 import { openProviders } from "../../chat/actions";
 import { modelFor } from "../../chat/prefs";
@@ -32,6 +33,9 @@ interface Props {
   /** The draft to put in the page, or null for none. */
   onDraft(text: string | null): void;
 }
+
+/** Where the passages are from: a paper's PDF, or the list of references its abstract is kept in. */
+const fromOf = (passages: readonly Passage[]): string[] => [...new Set(passages.map((p) => (p.from === "pdf" ? (p.paper.source ?? "") : MANAGED_BIB)))];
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -91,7 +95,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
     onDraft(null);
     const sentPapers = [...new Map(sending.map((p) => [p.paper.id, p.paper])).values()];
     await answer.start((id, onText) =>
-      useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: instructionFor(sentPapers, columns), title: "Comparison", selection, before: "", after: "" }, onText),
+      useChat.getState().ensure().write({ id, provider: model.provider, model: model.model, action: "ask", instruction: instructionFor(sentPapers, columns), title: "Comparison", from: fromOf(sending), selection, before: "", after: "" }, onText),
     );
   };
 

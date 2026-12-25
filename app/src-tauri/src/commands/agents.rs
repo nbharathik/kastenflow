@@ -1,6 +1,8 @@
 //! Agent review and sessions: proposals waiting for the owner, accepting or
 //! rejecting them, agent sessions and undoing one.
 
+use std::collections::BTreeMap;
+
 use kasten_core::agent::Proposal;
 use kasten_core::{ChangedFile, Digest, Instant, SessionInfo, Undone};
 use serde_json::Value;
@@ -53,7 +55,7 @@ pub fn list_sessions(
     state: State<'_, OpenVault>,
     limit: Option<usize>,
 ) -> Result<Vec<SessionInfo>, String> {
-    state.run(|k| k.sessions(limit.unwrap_or(50)))
+    state.run(|k| k.sessions_with_trust(limit.unwrap_or(50), Instant::now()))
 }
 
 /// What agents did since `since` (milliseconds since the Unix epoch), session
@@ -80,6 +82,19 @@ pub fn trust_session(
 ) -> Result<(), String> {
     let until = Instant::now().millis + minutes.unwrap_or(60).min(24 * 60) * 60_000;
     state.run(|k| k.trust_session(&session, until))
+}
+
+/// Holds a trusted session to the soft limits again, at once.
+#[tauri::command(async)]
+pub fn stop_trusting(state: State<'_, OpenVault>, session: String) -> Result<(), String> {
+    state.run(|k| k.stop_trusting(&session).map(|_| ()))
+}
+
+/// The sessions trusted now, each with when that ends (milliseconds since the
+/// Unix epoch): the mark beside a session in the views that read no history.
+#[tauri::command(async)]
+pub fn trusted_sessions(state: State<'_, OpenVault>) -> Result<BTreeMap<String, u64>, String> {
+    state.run(|k| Ok(k.trusted_sessions(Instant::now())))
 }
 
 /// The files one commit changed, before and after.

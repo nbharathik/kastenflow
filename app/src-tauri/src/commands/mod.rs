@@ -18,6 +18,7 @@ pub mod folders;
 pub mod formulas;
 pub mod graph;
 pub mod health;
+pub mod hidden;
 pub mod imports;
 pub mod info;
 pub mod journals;
