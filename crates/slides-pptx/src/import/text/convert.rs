@@ -185,14 +185,14 @@ fn pieces(p: &Node, level: &Level, env: &TextEnv, sink: &mut dyn TextSink) -> Ve
                 let shown = child.child("a:t").map(|t| t.text()).unwrap_or_default();
                 match child.attr("type") {
                     // The sample is what a slide would show; a program's placeholder such as `<number>` is not.
-                    Some("slidenum") => {
+                    Some(kind) if crate::numbers::is_number(kind) => {
                         let sample =
                             if !shown.is_empty() && shown.chars().all(|c| c.is_ascii_digit()) {
                                 shown
                             } else {
                                 "1".to_owned()
                             };
-                        (sample, Some("slideNumber".to_owned()))
+                        (sample, Some(crate::numbers::NUMBER.to_owned()))
                     }
                     Some(kind) => {
                         sink.warn(&format!("a `{kind}` field became the text it showed"));

@@ -9,6 +9,7 @@ use super::resolve::Style;
 use crate::color::Color;
 use crate::cx::{Cx, Link};
 use crate::fonts::{self, Face};
+use crate::numbers;
 use crate::units::{hundredths, thousandths};
 use crate::xml::Xml;
 
@@ -257,9 +258,12 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     } else {
         mark.clone()
     };
-    let numbered = run.field.as_deref() == Some("slideNumber");
-    let plain = numbered && !cx.master && cx.shared.plain_numbers;
-    if numbered && !plain {
+    if let Some(fixed) = run.field.as_deref().and_then(numbers::fixed_type) {
+        let kind = if !cx.master && cx.shared.plain_numbers {
+            fixed
+        } else {
+            "slidenum"
+        };
         let shown = if cx.master {
             run.t.clone()
         } else {
@@ -267,7 +271,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
         };
         x.open("a:fld")
             .attr("id", &cx.field_id())
-            .attr("type", "slidenum");
+            .attr("type", kind);
         mark.write(x, "a:rPr", None);
         x.text_element("a:t", &shown);
         x.close();
@@ -285,7 +289,6 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     }
     // The step label is the words of the page being written; without steps it keeps its own.
     let shown = match run.field.as_deref() {
-        Some("slideNumber") if plain => cx.number.to_string(),
         Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
         Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
         _ => run.t.clone(),

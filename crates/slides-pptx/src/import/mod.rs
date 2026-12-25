@@ -305,6 +305,12 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
             .unwrap_or_else(|| "blank".to_owned());
         slides.push(slides_core::Slide::new(imp.id(SLIDE), layout));
     }
+    let has_number = |e: &slides_core::Element| slides_core::shows_field(e, crate::numbers::NUMBER);
+    if let Some((_, number)) = imp.number.take()
+        && !theme.master.iter().any(has_number)
+    {
+        theme.master.extend(number);
+    }
     if let Some(first) = slides.first_mut()
         && first.backup
     {

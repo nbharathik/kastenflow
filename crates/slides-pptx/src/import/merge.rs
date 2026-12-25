@@ -50,41 +50,16 @@ fn title_of(slide: &Slide) -> String {
         .unwrap_or_default()
 }
 
-/// `[words](address)` as `words (address)`, which is how an export writes a link into notes.
-fn links_as_words(line: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some(open) = rest.find('[') {
-        let after = &rest[open + 1..];
-        let Some(close) = after.find("](") else { break };
-        let Some(end) = after[close + 2..].find(')') else {
-            break;
-        };
-        let (words, address) = (&after[..close], &after[close + 2..close + 2 + end]);
-        out.push_str(&rest[..open]);
-        out.push_str(words);
-        if !address.is_empty() && address != words {
-            out.push_str(&format!(" ({address})"));
-        }
-        rest = &after[close + 2 + end + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
 /// Notes as words only, to tell a change of words from a change of markup the file cannot hold.
 fn plain_lines(notes: &str) -> Vec<String> {
-    notes
-        .lines()
+    crate::notes::plain(notes)
+        .iter()
         .map(|l| {
-            let l = links_as_words(l.trim())
-                .trim_start_matches(['#', '-', '*', '•', ' '])
-                .to_owned();
-            l.chars()
-                .filter(|c| !matches!(c, '*' | '_' | '`'))
-                .collect::<String>()
+            let l = l
                 .trim()
-                .to_owned()
+                .trim_start_matches(['#', '-', '*', '•', '–', '▪', ' ']);
+            let words = l.chars().filter(|c| !matches!(c, '*' | '_' | '`'));
+            words.collect::<String>().trim().to_owned()
         })
         .filter(|l| !l.is_empty())
         .collect()

@@ -102,3 +102,54 @@ fn the_demo_and_the_text_heavy_deck_keep_their_ids_too() {
     let (deck, files) = variety::text_heavy();
     assert_ids_survive("text heavy", &deck, files);
 }
+
+/// A deck whose first slide is hidden, so that PowerPoint would count otherwise, with the theme's number on every slide
+/// and one a slide holds itself.
+fn numbered() -> Deck {
+    let mut engine = slides_core::Engine::create("t", "Light", 3).unwrap_or_else(|e| panic!("{e}"));
+    for title in ["One", "Two"] {
+        let slide = serde_json::json!({ "layout": "title-only", "content": { "title": title }, "notes": "Say it. [click] Show it." });
+        engine
+            .apply("add_slide", slide)
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+    let mut deck = engine.into_deck();
+    deck.present.slide_numbers = true;
+    deck.slides[1].hidden = true;
+    let mut own = Element::text_el(
+        slides_core::Base::new("e-own").place(64.0, 200.0, 200.0, 40.0),
+        slides_core::Text::plain("2"),
+    );
+    if let Element::Text(t) = &mut own {
+        t.text.paragraphs[0].runs[0].field = Some("slideNumber".to_owned());
+    }
+    deck.slides[2].elements.push(own);
+    deck
+}
+
+#[test]
+fn a_number_is_a_number_again_and_no_extra_box_where_the_pages_are_counted_otherwise() {
+    let deck = numbered();
+    let exported =
+        export(&deck, &Files::default(), &Options::default()).unwrap_or_else(|e| panic!("{e}"));
+    let imported =
+        import(&exported.bytes, &ImportOptions::default()).unwrap_or_else(|e| panic!("{e}"));
+    let is_number = |e: &&Element| slides_core::shows_field(e, "slideNumber");
+    let on_theme = imported.deck.theme.master.iter().filter(is_number).count();
+    assert_eq!(on_theme, 1, "the theme draws the number again");
+    // An empty slot of the first slide is not written.
+    for (got, want) in imported.deck.slides.iter().zip(&deck.slides).skip(1) {
+        assert_eq!(got.elements.len(), want.elements.len());
+        assert_eq!(
+            got.elements.iter().filter(is_number).count(),
+            want.elements.iter().filter(is_number).count()
+        );
+    }
+    let (merged, _) = back(&deck, Files::default());
+    for (got, want) in merged.slides.iter().zip(&deck.slides) {
+        assert_eq!(got.elements.len(), want.elements.len());
+        assert_eq!(got.notes, want.notes, "the clicks stay in the deck's notes");
+    }
+    let own = merged.slides[2].elements.last();
+    assert!(own.is_some_and(|e| slides_core::shows_field(e, "slideNumber")));
+}

@@ -224,6 +224,36 @@ fn transition(root: &Node) -> Option<Transition> {
     })
 }
 
+/// The shapes of a slide without the theme's number, which an export writes on every slide when the pages of the file are
+/// numbered otherwise. The first is kept for the theme.
+fn without_number(imp: &mut Importer, env: &Env, part: &PartCx, tree: &Node) -> Node {
+    let mut kept = tree.clone();
+    let mut found = Vec::new();
+    kept.children.retain(|child| {
+        let DomChild::Node(shape) = child else {
+            return true;
+        };
+        let Some(words) = crate::numbers::around_master_number(shape) else {
+            return true;
+        };
+        let is_first = imp.number.is_none() && found.is_empty();
+        let known = imp.number.as_ref().map(|(w, _)| w);
+        let is_theirs = is_first
+            || known.is_some_and(|w| *w == words)
+            || found.iter().any(|(w, _): &(String, Node)| *w == words);
+        if is_first {
+            found.push((words, shape.clone()));
+        }
+        !is_theirs
+    });
+    if let Some((words, shape)) = found.pop() {
+        let mut elements = convert_shapes(imp, env, part, &[shape]);
+        lock(&mut elements);
+        imp.number = Some((words, elements));
+    }
+    kept
+}
+
 /// Converts the slide in `part` into the slide `id`.
 pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers: bool) -> Slide {
     let rels = imp.pkg.rels_of(part);
@@ -290,8 +320,9 @@ pub fn convert(imp: &mut Importer, env: &Env, part: &str, id: &str, keep_markers
         );
     }
     if let Some(tree) = root.at(&["p:cSld", "p:spTree"]) {
+        let tree = without_number(imp, env, &pcx, tree);
         let mut cx = Cx::new(imp, env, &pcx);
-        let mut own = shapes::children(&mut cx, tree);
+        let mut own = shapes::children(&mut cx, &tree);
         shapes::join_connectors(&mut cx, &mut own);
         elements.extend(own);
     }

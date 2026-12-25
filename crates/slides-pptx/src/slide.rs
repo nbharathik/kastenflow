@@ -1,7 +1,7 @@
 //! A slide part: the background, then the elements in stacking order.
 
 use slides_core::resolve::Rect;
-use slides_core::{Background, Deck, Element, Slide, shows_field};
+use slides_core::{Background, Slide};
 
 use crate::backing::Behind;
 use crate::cx::Cx;
@@ -54,22 +54,6 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.close();
 }
 
-/// The theme's slide number, for a slide that has to say its own.
-fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
-    let bare = deck
-        .theme
-        .layout(&slide.layout)
-        .is_some_and(|layout| layout.hide_master);
-    if bare || !deck.present.slide_numbers {
-        return Vec::new();
-    }
-    let numbers = deck.theme.master.iter();
-    numbers
-        .filter(|element| shows_field(element, "slideNumber"))
-        .cloned()
-        .collect()
-}
-
 /// The slide part. `hidden` skips it when the show is played.
 pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     cx.ids.assign(&slide.elements);
@@ -98,7 +82,7 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     let mut footer = slides_core::section_elements(cx.deck, slide);
     footer.extend(slides_core::footer_elements(cx.deck, slide));
     if cx.shared.plain_numbers {
-        footer.extend(number_elements(cx.deck, slide));
+        footer.extend(crate::numbers::of_master(cx.deck, slide));
     }
     if !footer.is_empty() {
         cx.ids.assign(&footer);
