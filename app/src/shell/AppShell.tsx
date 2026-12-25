@@ -46,6 +46,7 @@ import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
+import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { usePaperDialog } from "../features/references/add-state";
@@ -81,6 +82,7 @@ const ResearchOverlays = lazy(() => import("../features/references/ResearchOverl
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
+const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
@@ -146,6 +148,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
+  const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
@@ -330,6 +333,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {trashing && (
         <Suspense fallback={null}>
           <TrashProject />
+        </Suspense>
+      )}
+      {renamingTag && (
+        <Suspense fallback={null}>
+          <RenameTag />
         </Suspense>
       )}
       {savingSetup && (

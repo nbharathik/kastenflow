@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import { keepPlaceInLists } from "../../../ui/place";
-import { setCell } from "../../tags/actions";
+import { setCell } from "../../tags/save-value";
 import { MemoryVault } from "../preview/memory-vault";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";

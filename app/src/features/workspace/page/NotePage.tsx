@@ -144,7 +144,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const opened = useMemo(() => readLayout(loaded.prefix), [loaded.prefix]);
   const own = usePageLayouts((s) => s.of.get(session)) ?? opened;
   const layout = shownLayout(own, defaults);
-  useEffect(() => takeLayout(session, opened), [session, opened]);
+  useEffect(() => {
+    takeLayout(session, opened);
+  }, [session, opened]);
   useEffect(() => () => keepLayout(session, null), [session]);
   const paneId = usePaneId();
   const panelOpen = useShell((s) => s.panels.includes(paneId));

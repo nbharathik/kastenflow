@@ -7,9 +7,7 @@ import { writeProps } from "../calendar/write";
 import { namedByPath } from "../panel/links/related";
 import { titleOf } from "../workspace/names";
 import { track } from "../workspace/page/open-page";
-import { rememberValues } from "../workspace/page/value-steps";
 import { useWorkspace } from "../workspace/store";
-import { noteAt } from "../workspace/tree";
 import type { Say } from "../workspace/undo";
 import type { NoteHome } from "./home";
 
@@ -45,15 +43,8 @@ async function write(path: string, key: string, value: unknown, say: Say): Promi
   }
 }
 
-/** Sets one cell of a table: `setValue`, as a step that Ctrl+Z takes back. False when it was refused. */
-export async function setCell(path: string, key: string, value: unknown): Promise<boolean> {
-  // What waits to be written for this page is what a later change is made on.
-  await queues.get(path);
-  const before = noteAt(useWorkspace.getState().notes, path);
-  const saved = await setValue(path, key, value);
-  if (saved && before) rememberValues(before, saved.meta, [key]);
-  return saved !== null;
-}
+/** What still waits to be written for this page: a later change is made on it. */
+export const waiting = (path: string): Promise<unknown> => queues.get(path) ?? Promise.resolve();
 
 /** A new page carrying `tag` and these properties, made in one commit and
  * not opened, in its database's home (home.ts); the toast offers to open it. */

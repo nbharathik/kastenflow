@@ -224,6 +224,17 @@ views:
 
 Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
 
+### New names and types
+
+What a new name does is written into every file that says the old one, in one change:
+
+- **A property** is renamed in the notes that carry the tag (the key under `props:`, in its place), in the tag's file (its properties, views and formulas), and in the filters, sorts and columns of collections, projects' tables and smart pages that ask for the tag. Another tag that has a property of the old name keeps it, and a note with both tags then has both.
+- **An option** is renamed the same way: in the values of the notes and wherever a view, collection or table names it.
+- **A type** that changes writes each value the way the new type holds it (`"12"` becomes `12`, `a, b` becomes a list). A value the new type cannot hold stays in the note as it is written. Options that notes use and the property lacks are added.
+- **A tag** is renamed in the `tags:` of notes and templates, its file moves to `tags/<new name>.yaml` with the new `name:`, and links, whiteboards, collections, tables and smart pages that name it follow. When a tag has the new name already, the two become one: its file keeps its own properties and gets those it lacks, the other's views come after its own, and the other file goes to `.trash/`. `#words` in the text of a page are text and stay, and `trip/2026` is a tag of its own.
+
+Every other byte of these files stays as it was. Taking a property or an option off the list changes no note.
+
 ### Formula properties
 
 A `formula` property has a `formula` key and is worked out when the rows are read. It is never stored in a note, and a note cannot set it.
@@ -237,6 +248,17 @@ properties:
 ```
 
 A formula is at most 400 characters, up to 8 calls deep and 60 parts. Values are numbers, `"text"`, property names (and the built-in `title`, `created`, `updated`, `modified`), a relation's number as `relation.key` (inside `sum`, `min` or `max` only) and calls of `days_until`, `days_since`, `count`, `count_backlinks`, `sum`, `min`, `max` and `if_empty`. There are no operators. A formula that cannot be read, names a property the tag lacks, or uses another formula or itself is refused when the schema is saved, with the position of the mistake. A view can filter and sort by a formula, with the extra filter operators `gt`, `gte`, `lt` and `lte`, which compare numbers.
+
+### Which rows a view shows, and in which order
+
+The app and the tools for agents follow the same rules, so both see the same rows in the same order:
+
+- Text is compared without capitals and accents, and numbers in it count as numbers: "Item 2" comes before "Item 10".
+- A number property is sorted by number, a day by day, a select by the order of its options, a relation by the titles of its notes, a tick with the ones not ticked first.
+- A value that is not of the property's type ("many" in a number property) comes after those that are, and rows without a value come last, whichever way the view is sorted. Rows that are equal are in order of their title, then of their path.
+- `modified`, `created` and `updated` are filtered as days and sorted as moments.
+- A filter on a relation holds the id of a note; its title is understood as well.
+- A filter with a word for days keeps the word (`{key: due, op: is, value: this-week}`), so the view moves with the calendar. See [Days](#days).
 
 ### View settings
 

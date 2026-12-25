@@ -144,8 +144,8 @@ describe("the health page", () => {
   it("goes to Review from the proposals and to the settings that fix a backup", async () => {
     vi.spyOn(vault, "vaultHealth").mockResolvedValue(report({ proposals: 1, backup: { state: "failing", lastPush: 1, failures: 2, lastError: "no route" } }));
     render(<HealthCenter />);
-    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup and history settings" }));
-    expect(useSettingsJump.getState().target).toEqual({ group: "history" });
+    fireEvent.click(await screen.findByRole("button", { name: "Open settings: Backup settings" }));
+    expect(useSettingsJump.getState().target).toEqual({ group: "backup" });
     fireEvent.click(screen.getByRole("button", { name: "Open Review: Review the proposed changes" }));
     expect(useWorkspace.getState().place.view).toBe("review");
   });
