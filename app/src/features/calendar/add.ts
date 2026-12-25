@@ -10,6 +10,7 @@ import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import type { NoteHome } from "../tags/home";
 import type { AddKind } from "./actions";
+import type { CalendarScope } from "./CalendarView";
 import { dayLabel, newTaskProps } from "./layout";
 
 export const ADD_KINDS: readonly { kind: AddKind; label: string; icon: IconName; hint: string }[] = [
@@ -27,7 +28,7 @@ export const DAY_KEY = "date";
 
 interface Context {
   /** A tag database's calendar: its tag, and the date property it shows. */
-  scope?: { tag: string; date?: string };
+  scope?: Pick<CalendarScope, "tag" | "date" | "add">;
   schemas: readonly TagSchema[] | null;
   /** Where a tag database's notes go (tags/home.ts). */
   home?: NoteHome;
@@ -45,9 +46,9 @@ export async function addOnDay(kind: AddKind, day: string, title: string, { scop
     const dateKey = scope?.date ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
     const props = scope ? { [dateKey]: day } : newTaskProps(schema, day);
     // One commit: the page carries its tag and its day from the start.
-    const note = await ws.create({ kind: "page", title, tags: [tag], props, project: scope ? (home?.project ?? null) : null, parent: scope ? (home?.parent ?? null) : null }, false);
-    if (!note) return false;
-    ws.toast(`Added “${titleOf(note.meta)}” on ${when}`, { label: "Open", run: () => ws.openPath(note.meta.path) });
+    const page = scope?.add ? await scope.add(title, props) : (await ws.create({ kind: "page", title, tags: [tag], props, project: scope ? (home?.project ?? null) : null, parent: scope ? (home?.parent ?? null) : null }, false))?.meta;
+    if (!page) return false;
+    ws.toast(`Added “${titleOf(page)}” on ${when}`, { label: "Open", run: () => ws.openPath(page.path) });
     return true;
   }
   if (kind === "todo") {

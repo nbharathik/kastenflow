@@ -1,4 +1,4 @@
-// A board of 1,000 cards: it draws in reasonable time, carrying a card over
+// A board of 1,000 cards: it draws in reasonable time and only the cards in view, carrying a card over
 // the columns redraws nothing, and a drop redraws only the two columns it
 // touches (memoised cards), measured with React's Profiler.
 
@@ -49,15 +49,18 @@ it("draws 1,000 cards, redraws nothing while one is carried, and little when it 
     </Profiler>,
   );
   const drawn = performance.now() - start;
-  expect(document.querySelectorAll("[data-card]")).toHaveLength(COUNT);
+  // Each of the four columns has 250 and draws a screenful.
+  expect([...document.querySelectorAll(".kasten-kanban-count")].map((c) => c.textContent)).toEqual(["250", "250", "250", "250"]);
+  expect(document.querySelectorAll("[data-card]").length).toBeLessThanOrEqual(160);
+  expect(document.querySelectorAll("[data-card]").length).toBeGreaterThan(40);
   // The database reads the schemas again once it is up; let that settle.
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
   const full = commits[0]!;
   expect(full.phase).toBe("mount");
 
   const board = document.querySelector<HTMLElement>(".kasten-kanban")!;
-  const column = (label: string) => within(board).getByRole("region", { name: label });
-  const card = screen.getByRole("button", { name: "Task 0" });
+  const column = (label: string) => within(board).getByRole("rowgroup", { name: label });
+  const card = screen.getByRole("row", { name: "Task 0" });
   expect(card.closest("[data-column]")?.getAttribute("aria-label")).toBe("Todo");
 
   commits.length = 0;
@@ -71,7 +74,7 @@ it("draws 1,000 cards, redraws nothing while one is carried, and little when it 
 
   await act(async () => fireEvent.pointerUp(column("Doing"), { button: 0, pointerId: 1, clientX: 140, clientY: 60 }));
   expect(card.isConnected).toBe(false);
-  expect(screen.getByRole("button", { name: "Task 0" }).closest("[data-column]")?.getAttribute("aria-label")).toBe("Doing");
+  expect(screen.getByRole("row", { name: "Task 0" }).closest("[data-column]")?.getAttribute("aria-label")).toBe("Doing");
   const drop = commits[0]!;
   await expect.poll(async () => (await vault.read("library/t0000.md")).text).toContain("status: Doing");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));

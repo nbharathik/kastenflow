@@ -12,3 +12,9 @@ export function openBeside(path: string | null): void {
 
 /** The page shown beside right now, for a view's `peek` in useListKeys. */
 export const useBeside = (): string | null => usePeek((s) => (s.peek?.mode === "side" ? s.peek.path : null));
+
+/** Whether that page is shown beside, asked once: for a key that opens and closes it. */
+export const isBeside = (path: string): boolean => {
+  const { peek } = usePeek.getState();
+  return peek?.mode === "side" && peek.path === path;
+};

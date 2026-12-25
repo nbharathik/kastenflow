@@ -75,6 +75,16 @@ export function groupId(note: NoteMeta, spec: GroupSpec): string | null {
   return text;
 }
 
+/** What a new page in a group holds, so that it lands there; null for groups a
+ * page cannot be put in (when it was made, the project it is in). */
+export function groupValues(spec: GroupSpec, id: string | null, today: string): Record<string, unknown> | null {
+  if (spec.kind === "project" || spec.key === "created" || spec.key === "updated") return null;
+  if (id === null) return {};
+  if (spec.kind === "checkbox") return id === "true" ? { [spec.key]: true } : {};
+  if (spec.kind === "date") return { [spec.key]: today.startsWith(id) ? today : `${id}-01` };
+  return { [spec.key]: spec.kind === "select" ? id : [id] };
+}
+
 /** A relation's id as a title, when the table can look it up. */
 export type Resolve = (id: string) => string;
 

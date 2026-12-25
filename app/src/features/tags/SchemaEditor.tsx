@@ -7,22 +7,11 @@ import { useState } from "react";
 import type { PropDef, TagSchema } from "../../lib/vault/types";
 import { Modal } from "../../ui/Modal";
 import { validKey } from "../panel/properties/values";
+import { PROPERTY_TYPES } from "./bar/property-types";
 import { FormulaField } from "./formula/FormulaField";
 import { useFormulaChecks } from "./formula/use-formula-checks";
 import { joinOptions, splitOptions } from "./option-list";
 import { useTags } from "./store";
-
-const TYPES: { type: string; label: string }[] = [
-  { type: "text", label: "Text" },
-  { type: "number", label: "Number" },
-  { type: "select", label: "Select" },
-  { type: "multi_select", label: "Multi-select" },
-  { type: "date", label: "Date" },
-  { type: "checkbox", label: "Checkbox" },
-  { type: "url", label: "Link" },
-  { type: "relation", label: "Relation" },
-  { type: "formula", label: "Formula" },
-];
 
 const hasOptions = (type: string) => type === "select" || type === "multi_select";
 
@@ -82,7 +71,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           <li key={i}>
             <input aria-label="Property name" placeholder="name" value={d.key} onChange={(e) => edit(i, { key: e.target.value })} autoFocus={i === drafts.length - 1 && !d.key} />
             <select aria-label={`Type of ${d.key || "the new property"}`} value={d.type} onChange={(e) => edit(i, { type: e.target.value })}>
-              {TYPES.map((t) => (
+              {PROPERTY_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.label}
                 </option>
@@ -108,7 +97,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           </li>
         ))}
       </ol>
-      <button type="button" className="kasten-tagdb-add" onClick={() => setDrafts([...drafts, { key: "", type: "text", options: "", formula: "" }])}>
+      <button type="button" className="kasten-schema-add" onClick={() => setDrafts([...drafts, { key: "", type: "text", options: "", formula: "" }])}>
         + Add a property
       </button>
       {wrong && <p className="kasten-schema-problem">{wrong}</p>}

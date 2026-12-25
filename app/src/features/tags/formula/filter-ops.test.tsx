@@ -21,7 +21,7 @@ const view: TagView = { name: "All", type: "table" };
 function openFilter(key: string) {
   const onChange = vi.fn();
   render(<ViewBar view={view} schema={schema} shown={3} total={3} onChange={onChange} />);
-  fireEvent.click(screen.getByRole("button", { name: "+ Filter" }));
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
   const popup = screen.getByRole("dialog", { name: "Add a filter" });
   fireEvent.click(within(popup).getByRole("button", { name: /^Property:/ }));
   fireEvent.click(within(screen.getByRole("listbox", { name: "Property" })).getByRole("option", { name: key }));
@@ -57,11 +57,12 @@ describe("filter conditions", () => {
     expect(screen.getByText("left is less than 3")).toBeTruthy();
   });
 
-  it("sorts by a calculated property from the + Sort list", () => {
+  it("sorts by a calculated property from More", () => {
     const onChange = vi.fn();
     render(<ViewBar view={view} schema={schema} shown={3} total={3} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
-    fireEvent.click(within(screen.getByRole("listbox", { name: "Sort" })).getByRole("option", { name: "left" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sort by" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "left" }));
     expect(onChange).toHaveBeenCalledWith({ ...view, sort: [{ key: "left", dir: "asc" }] });
   });
 });

@@ -55,11 +55,12 @@ export async function setCell(path: string, key: string, value: unknown): Promis
 }
 
 /** A new page carrying `tag` and these properties, made in one commit and
- * not opened, in its database's home (home.ts); the toast offers to open it. */
-export async function addNote(tag: string, title: string, props: Record<string, unknown> = {}, home: Partial<NoteHome> = {}): Promise<NoteFile | null> {
+ * not opened, in its database's home (home.ts); the toast offers to open it.
+ * `quiet` leaves that out, for a list that shows the page where it was typed. */
+export async function addNote(tag: string, title: string, props: Record<string, unknown> = {}, home: Partial<NoteHome> = {}, quiet = false): Promise<NoteFile | null> {
   const { create, openPath, toast } = useWorkspace.getState();
   const values = Object.fromEntries(Object.entries(props).filter(([, v]) => v !== null && v !== undefined && v !== ""));
   const note = await create({ kind: "page", title: title.trim(), tags: [tag], props: values, project: home.project ?? null, parent: home.parent ?? null }, false);
-  if (note) toast(`Added “${titleOf(note.meta)}” to #${tag}`, { label: "Open", run: () => openPath(note.meta.path) });
+  if (note && !quiet) toast(`Added “${titleOf(note.meta)}” to #${tag}`, { label: "Open", run: () => openPath(note.meta.path) });
   return note;
 }

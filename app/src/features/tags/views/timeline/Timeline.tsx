@@ -14,7 +14,11 @@ import { useMoves } from "../../../calendar/use-moves";
 import { howFromView } from "../../../workspace/store-layout";
 import { useWorkspace } from "../../../workspace/store";
 import { Dropdown } from "../../../library/Dropdown";
+import { Button } from "../../../../ui/Button";
 import { useFrontActions } from "../../in-front";
+import { isBeside, openBeside } from "../beside";
+import { colorDef } from "../kanban/model";
+import { toneOf } from "../kanban/values";
 import { Bar } from "./Bar";
 import { Header, Lines } from "./Header";
 import { daysOf, laneDef, lanesOf, newDatesTarget, readItems, targetOf, withPending, type Item, type Keys } from "./items";
@@ -32,12 +36,12 @@ const LANE_PAD = 6;
 /** The room a marker's title takes beside it, estimated from its length. */
 const labelRoom = (title: string) => Math.min(180, title.length * 7) + 18;
 
-interface TimelineProps extends Pick<ViewProps, "tag" | "schema" | "notes" | "onChange"> {
+interface TimelineProps extends Pick<ViewProps, "tag" | "schema" | "notes" | "onChange" | "label"> {
   view: TagView;
   keys: Keys;
 }
 
-export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineProps) {
+export function Timeline({ tag, view, schema, notes, keys, onChange, label }: TimelineProps) {
   const today = dayFrom(0);
   const scale = scaleOf(view.scale);
   const scroller = useRef<HTMLDivElement>(null);
@@ -51,6 +55,8 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
   const shown = useMemo(() => withPending(dated, moves.pending), [dated, moves.pending]);
   const def = laneDef(view, schema);
   const lanes = useMemo(() => lanesOf(shown, def), [shown, def]);
+  // A bar has its option's colour, of what the view is coloured by or else its lane's.
+  const paint = colorDef(view, schema) ?? (def?.type === "relation" ? null : def);
 
   // The days the grid covers change only when the first or last date does.
   const first = shown.reduce((a, i) => (i.dates!.start < a ? i.dates!.start : i.dates!.end !== null && i.dates!.end < a ? i.dates!.end : a), today);
@@ -151,6 +157,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
     event.preventDefault();
     event.stopPropagation();
     if (action.kind === "open") return void useWorkspace.getState().openPath(id, "peek");
+    if (action.kind === "beside") return openBeside(isBeside(id) ? null : id);
     if (action.kind === "shift") return change(id, action.grip, action.days, true);
     const next = neighbour(latest.current.rows, id, action.step);
     if (next && next !== id) {
@@ -176,19 +183,18 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
     <div className="kasten-tl" data-scale={scale}>
       <div className="kasten-tl-tools">
         <Dropdown label="Scale" value={scale} options={SCALES.map((s) => ({ value: s, label: SCALE_LABELS[s] }))} onChange={saveScale} />
-        <button type="button" className="kasten-tagdb-button" onClick={() => centre(false)}>
+        <Button size="sm" tone="quiet" onClick={() => centre(false)}>
           Today
-        </button>
-        <span className="kasten-tl-tip">Drag a bar to move it, an end to resize it. Alt+← or Alt+→ shifts it a day.</span>
+        </Button>
       </div>
       <span id={hint} className="sr-only">
-        Arrow keys move between bars. Alt with left or right arrow shifts the dates by a day, and with Shift moves the end. Enter opens the note.
+        Arrow keys move between bars. Alt with left or right arrow shifts the dates by a day, and with Shift moves the end. Enter opens the page, Space opens it beside.
       </span>
       {nothing && (
         <p className="kasten-tl-empty" role="note">
           {undated.length > 0
-            ? `None of these notes has a “${keys.start}” date yet. Use Set dates beside them, then drag to adjust.`
-            : `No notes yet. Add one with + New, and give it a “${keys.start}” date to see it here.`}
+            ? `None of these pages has a “${keys.start}” date yet. Set dates puts one on today, to drag from there.`
+            : "No pages here yet"}
         </p>
       )}
       <div className="kasten-tl-body">
@@ -197,7 +203,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
           className="kasten-tl-scroll"
           data-keep-scroll={`timeline ${tag}`}
           role="group"
-          aria-label={`Timeline of notes tagged #${tag}`}
+          aria-label={label ?? `Timeline of notes tagged #${tag}`}
           // Once the person has scrolled or used the grid, it keeps its place when dates change.
           onWheel={() => (touched.current = true)}
           onPointerDown={() => (touched.current = true)}
@@ -223,6 +229,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
                       from={span.from}
                       scale={scale}
                       top={LANE_PAD + row * ROW_H}
+                      tone={toneOf(item.note, paint)}
                       today={today}
                       active={item.id === activeId}
                       preview={drag.preview?.id === item.id ? drag.preview : null}

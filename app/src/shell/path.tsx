@@ -118,7 +118,11 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, titleAway
     return [top, ...(project ? [noteCrumb(notes, project)] : []), board!];
   }
   if (path && decks) return here(deckTitle(decks, path), lineIcon("present"));
-  if (path && view === "tags") return here(path);
+  if (path && view === "tags") {
+    // The count is of the tag's pages, so it stands at the tag.
+    const [tags, tag] = here(path);
+    return [{ ...tags!, count: undefined }, { ...tag!, count: parts?.count }];
+  }
   if (path && view === "highlights") return here(source, lineIcon("book"));
   if (path && view === "overview") {
     const project = noteAt(notes, path);

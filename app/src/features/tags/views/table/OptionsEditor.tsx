@@ -3,7 +3,7 @@
 // are. An option's colour comes from its place in the list, so putting it
 // elsewhere gives it another colour.
 
-import { useRef, type RefObject } from "react";
+import { useContext, useRef, type RefObject } from "react";
 
 import type { TagSchema } from "../../../../lib/vault/types";
 import { chipStyle, optionSwatch } from "../../../panel/properties/schemas";
@@ -11,7 +11,7 @@ import type { Column } from "./columns";
 import { Floating } from "./Floating";
 import { Glyph } from "./icons";
 import { moveOption, removeOption, renameOption } from "./option-edit";
-import { saveDefs } from "./schema-tools";
+import { SchemaToolsContext } from "./schema-tools";
 
 interface OptionsEditorProps {
   anchor: RefObject<HTMLElement | null>;
@@ -24,8 +24,9 @@ interface OptionsEditorProps {
 export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditorProps) {
   const panel = useRef<HTMLDivElement>(null);
   const options = schema.properties.find((p) => p.key === column.key)?.options ?? [];
+  const { save } = useContext(SchemaToolsContext);
   const run = (next: ReturnType<typeof moveOption>) => {
-    if (next) void saveDefs(schema.name, next);
+    if (next) void save?.(next);
   };
   return (
     <Floating anchor={anchor} label={`Options of ${column.label}`} onClose={() => onClose(false)} minWidth={280}>
