@@ -52,7 +52,8 @@ export function checkViewerPage(html) {
   const rules = new Map(policies[0].split(";").map((rule) => rule.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
   const needed = { "default-src": "'none'", "script-src": "'self'", "style-src": "'self'", "connect-src": "https://api.github.com", "form-action": "'none'", "base-uri": "'none'", "require-trusted-types-for": "'script'" };
   for (const [name, value] of Object.entries(needed)) if (rules.get(name) !== value) throw new Error(`the viewer's policy must say ${name} ${value}`);
-  for (const [name, value] of rules) if (/\*|unsafe|data:|https?:/.test(value) && name !== "connect-src") throw new Error(`the viewer's policy is too open: ${name} ${value}`);
+  // Pictures may stand in their own address: a drawing opened alone then belongs to no origin.
+  for (const [name, value] of rules) if (/\*|unsafe|data:|https?:/.test(name === "img-src" ? value.replace(/\bdata:/, "") : value) && name !== "connect-src") throw new Error(`the viewer's policy is too open: ${name} ${value}`);
 }
 
 /** Runs a pnpm command; on Windows pnpm is a .cmd shim, which Node starts only through a shell. */

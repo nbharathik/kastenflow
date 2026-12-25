@@ -31,7 +31,7 @@ test("the demo build refuses a page where the policy cannot be inserted", () => 
   assert.throws(() => secureDemoPage("<html><body></body></html>"), /head/);
 });
 
-const VIEWER = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'" /><meta name="referrer" content="no-referrer" /><script type="module" src="./assets/main.js"></script></head></html>`;
+const VIEWER = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'" /><meta name="referrer" content="no-referrer" /><script type="module" src="./assets/main.js"></script></head></html>`;
 
 test("the viewer is published only with a policy that keeps a token in", () => {
   checkViewerPage(VIEWER);
@@ -40,7 +40,8 @@ test("the viewer is published only with a policy that keeps a token in", () => {
     ["https://api.github.com", "https://api.github.com https://example.com", /connect-src/],
     ["https://api.github.com", "'self' https://api.github.com", /connect-src/],
     ["script-src 'self'", "script-src 'self' 'unsafe-inline'", /script-src/],
-    ["img-src 'self' blob:", "img-src https:", /img-src/],
+    ["img-src 'self' blob: data:", "img-src https: data:", /img-src/],
+    ["base-uri", "font-src data:; base-uri", /font-src/],
     ["; require-trusted-types-for 'script'", "", /trusted-types/],
     ["no-referrer", "origin", /address/],
     ["</head>", "<script>1</script></head>", /inline script/],

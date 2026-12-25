@@ -3,7 +3,8 @@
 // code drew (and a look at it as a PNG), or the PNG, or the error with the line of the code. The app checks what comes back before
 // anyone uses it. Nothing here touches the vault.
 
-import { base64Of, drawWithin } from "../../diagrams/draw-png";
+import { base64Of } from "../../../lib/base64";
+import { drawWithin } from "../../diagrams/draw-png";
 import { answerApp } from "./backend";
 import { domFrameHost } from "./frame";
 import { type FrameHost, runCode } from "./sandbox";
