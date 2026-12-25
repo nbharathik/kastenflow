@@ -9,7 +9,7 @@ use std::fs;
 use std::io::ErrorKind;
 
 use super::follow;
-use super::merge::{Taken, merge_into};
+use super::merge::{BeforeMove, Taken, merge_into};
 use super::restore::{Back, place_page};
 use super::together::Together;
 use super::{in_stamp, notes_of};
@@ -46,11 +46,12 @@ fn look_at(vault: &Vault, name: &str) -> Result<Place> {
 /// Puts the project whose folder was `projects/<name>` back from the trash
 /// folder `when`, with the pages below its own that went with it from
 /// elsewhere. Every step is noted in `done`, for the caller to put back when
-/// this fails or a later step does.
+/// this fails or a later step does; `before` is asked before each move.
 pub(super) fn bring_back(
     vault: &Vault,
     when: &str,
     name: &str,
+    before: BeforeMove,
     done: &mut Rollback,
 ) -> Result<Back> {
     let folder = format!("projects/{name}");
@@ -63,7 +64,7 @@ pub(super) fn bring_back(
 
     let (into, mut moves) = match look_at(vault, name)? {
         Place::LeftBehind => {
-            let moves = merge_into(vault, &trashed, &folder, Taken::Beside, done)?;
+            let moves = merge_into(vault, (&trashed, &folder), Taken::Beside, before, done)?;
             (name.to_owned(), moves)
         }
         place => {
@@ -73,6 +74,7 @@ pub(super) fn bring_back(
             };
             let target = format!("projects/{into}");
             let moves = companions::pairs(vault, &trashed, &target);
+            before(&trashed, &target, done)?;
             done.rename(
                 &vault.tracked_file(&trashed)?,
                 &vault.tracked_file(&target)?,
@@ -94,7 +96,7 @@ pub(super) fn bring_back(
         .map(|(old, new)| (old.as_str(), new.as_str()));
     follow::inside(vault, &back, names, done)?;
     let rewritten = match names {
-        Some(names) => follow::elsewhere(vault, &back, names, done)?,
+        Some((old, _)) => follow::elsewhere(vault, &back, old, done)?,
         None => Vec::new(),
     };
     Ok(Back {

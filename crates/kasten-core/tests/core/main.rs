@@ -263,6 +263,7 @@ mod trailers;
 mod trash;
 mod trash_projects;
 mod trash_projects_more;
+mod trash_projects_undo;
 mod trash_subpages;
 mod undo;
 mod undo_commit;
