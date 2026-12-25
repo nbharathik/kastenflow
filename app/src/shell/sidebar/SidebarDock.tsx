@@ -72,6 +72,13 @@ function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown
   /** What got the focus when the sidebar went, while nothing was done with it. */
   const lent = useRef<Element | null>(null);
   const was = useRef(shown);
+  /** The keys were in the sidebar last: a browser may take them out of what is hidden before it is asked where they are. */
+  const inside = useRef(false);
+  useEffect(() => {
+    const onFocus = (event: FocusEvent) => void (inside.current = event.target instanceof Node && slide.current?.contains(event.target) === true);
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, [slide]);
   useEffect(() => {
     const keep = () => void (lent.current = null);
     const kinds = ["pointerdown", "beforeinput"] as const;
@@ -86,8 +93,10 @@ function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown
     const now = document.activeElement;
     if (!shown) {
       if (!slide.current?.contains(now) && !(focusIsLost() && byKeyboard())) return;
+      const own = slide.current?.contains(now) || inside.current;
       goToPage();
-      lent.current = document.activeElement;
+      // Lost with something else that went (the panel, the row over the page, in focus mode), they stay in the page afterwards.
+      lent.current = own ? document.activeElement : null;
     } else if (open && byKeyboard() && (focusIsLost() || now === lent.current)) goToSidebar();
   }, [slide, open, shown]);
 }
