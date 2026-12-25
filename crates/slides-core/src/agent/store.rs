@@ -221,8 +221,8 @@ pub trait Store {
         unavailable("Reading a file")
     }
 
-    /// The deck as a PowerPoint file, and what could not be written exactly.
-    fn make_pptx(&mut self, _deck: &Deck) -> StoreResult<(Vec<u8>, Vec<String>)> {
+    /// The deck as a PowerPoint file, and what could not be written exactly. Its hidden and backup slides go in only when `hidden`.
+    fn make_pptx(&mut self, _deck: &Deck, _hidden: bool) -> StoreResult<(Vec<u8>, Vec<String>)> {
         unavailable("PowerPoint export")
     }
 
