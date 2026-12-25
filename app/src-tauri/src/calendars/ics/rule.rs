@@ -1,5 +1,7 @@
 //! A recurrence rule (`RRULE`, RFC 5545 §3.3.10) read from its text.
 
+use std::collections::HashSet;
+
 use super::civil::Local;
 use super::time::{parse_date, parse_date_time};
 
@@ -53,26 +55,35 @@ fn weekday(name: &str) -> Option<u8> {
         .map(|i| i as u8)
 }
 
+/// Leaves out what a list says twice: each day is held against the whole of it.
+fn once<T: Copy + Eq + std::hash::Hash>(list: &mut Vec<T>) {
+    let mut seen = HashSet::new();
+    list.retain(|item| seen.insert(*item));
+}
+
 /// Numbers separated by commas, each a whole number within `range` (and not 0
 /// unless `zero` allows it).
 fn numbers(text: &str, range: std::ops::RangeInclusive<i32>, zero: bool) -> Option<Vec<i32>> {
-    text.split(',')
+    let mut list = text
+        .split(',')
         .map(|n| {
             let n: i32 = n.trim().parse().ok()?;
             (range.contains(&n) && (zero || n != 0)).then_some(n)
         })
-        .collect()
+        .collect::<Option<Vec<i32>>>()?;
+    once(&mut list);
+    Some(list)
 }
 
 fn unsigned(text: &str, max: i32) -> Option<Vec<u32>> {
     let mut list = numbers(text, 0..=max, true)?;
     list.sort_unstable();
-    list.dedup();
     Some(list.into_iter().map(|n| n as u32).collect())
 }
 
 fn by_day(text: &str) -> Option<Vec<(i32, u8)>> {
-    text.split(',')
+    let mut list = text
+        .split(',')
         .map(|part| {
             let part = part.trim();
             let split = part.len().checked_sub(2)?;
@@ -88,7 +99,9 @@ fn by_day(text: &str) -> Option<Vec<(i32, u8)>> {
             };
             ((-53..=53).contains(&ordinal)).then_some((ordinal, day))
         })
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+    once(&mut list);
+    Some(list)
 }
 
 fn until(text: &str) -> Option<Until> {
