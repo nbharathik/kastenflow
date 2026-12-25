@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { tauriAgentModes } from "./agent-mode-tauri";
+import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage } from "./asset-types";
 import { tauriBatch } from "./batch-tauri";
@@ -275,6 +276,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriHealth,
     ...tauriRescue,
     ...tauriAgentModes,
+    ...tauriAgentsNow,
     ...tauriBatch,
     ...tauriTagChanges,
     ...tauriJournals,

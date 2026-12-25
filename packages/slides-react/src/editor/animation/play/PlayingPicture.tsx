@@ -13,6 +13,7 @@ import type { OpenedAnimation } from "../../animation-host.ts";
 import type { EditorSession } from "../../session/session.ts";
 import { TextButton } from "../../ui/Button.tsx";
 import { stopHere, tellMoment, usePlaying } from "../show-step.ts";
+import "../../../animation/living.css";
 import "./playing.css";
 
 type Opened = OpenedAnimation & { file: AnimationFile };

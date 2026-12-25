@@ -14,6 +14,8 @@ interface ShellState {
   /** What the palette's field holds when it opens. */
   paletteQuery: string;
   shortcutsOpen: boolean;
+  /** The box for a quick note, over the window. */
+  quickNote: boolean;
   /** The board whose keys come first, also when it is shown inside a page. */
   shortcutsHere: "board" | null;
   /** Shows the Markdown file beside the page. */
@@ -41,6 +43,7 @@ interface ShellState {
   /** Opens or closes the palette; `query` fills its field when it opens. */
   setPalette: (open: boolean, query?: string) => void;
   setShortcuts: (open: boolean, here?: "board") => void;
+  setQuickNote: (open: boolean) => void;
   setSaveState: (path: string, state: SaveState) => void;
   setMoving: (path: string | null, by?: (go: Go) => void) => void;
   openGallery: (gallery: ShellState["gallery"]) => void;
@@ -57,6 +60,7 @@ export const useShell = create<ShellState>()((set) => ({
   paletteOpen: false,
   paletteQuery: "",
   shortcutsOpen: false,
+  quickNote: false,
   shortcutsHere: null,
   sourceOpen: false,
   saveStates: {},
@@ -72,6 +76,7 @@ export const useShell = create<ShellState>()((set) => ({
   toggleSource: () => set((s) => ({ sourceOpen: !s.sourceOpen })),
   setPalette: (paletteOpen, paletteQuery = "") => set({ paletteOpen, paletteQuery }),
   setShortcuts: (shortcutsOpen, here) => set({ shortcutsOpen, shortcutsHere: here ?? null }),
+  setQuickNote: (quickNote) => set({ quickNote }),
   // A page that is saved is the usual state and is left out (every reader takes a missing one as saved), so the map holds only pages that are not.
   setSaveState: (path, state) =>
     set((s) => {

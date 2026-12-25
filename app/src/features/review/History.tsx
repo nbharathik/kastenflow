@@ -2,6 +2,7 @@ import "./review.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { BackupLine } from "../backup/BackupLine";
 import { HistoryOnlyHere } from "../backup/told-up-front";
 import { TODAY_BY_AGENTS } from "./today-by-agents";
 import type { Checkpoint, CommitInfo, SessionInfo } from "../../lib/vault/types";
@@ -94,6 +95,7 @@ export function History() {
   return (
     <ViewFrame title="History" className="pb-24" middle={tabs}>
       <HistoryOnlyHere />
+      <BackupLine />
 
       {error && (
         <div className="mt-4">

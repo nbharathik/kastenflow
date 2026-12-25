@@ -31,6 +31,7 @@ fn capture(url: &str, title: &str) -> WebCapture {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
+        note: None,
     }
 }
 

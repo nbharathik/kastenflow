@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 // Plain DOM queries, as the view's other tests do.
-const titles = () => [...document.querySelectorAll('[role="option"][aria-labelledby]')].map((o) => document.getElementById(o.getAttribute("aria-labelledby")!)?.textContent);
+const titles = () => [...document.querySelectorAll('[data-library-item]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
 const choose = (control: string, option: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${control}:`) }));
   fireEvent.click(within(screen.getByRole("listbox", { name: control })).getByRole("option", { name: option }));

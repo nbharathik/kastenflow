@@ -37,6 +37,19 @@ fn a_day_is_taken_away_with_its_time() {
 }
 
 #[test]
+fn a_day_is_taken_out_with_its_time() {
+    for (text, out) in [
+        ("Call Ana @2026-12-25 14:00 #work", "Call Ana #work"),
+        ("Call Ana [[2026-12-25|friday]] 9:05", "Call Ana"),
+        ("Call 📅 2026-12-25 14:00", "Call 14:00"),
+        ("@2026-12-25 call Ana", "call Ana"),
+        ("Call Ana @2026-02-30", "Call Ana @2026-02-30"),
+    ] {
+        assert_eq!(without_day(text), out);
+    }
+}
+
+#[test]
 fn ticking_writes_the_next_one_and_unticking_takes_it_back() {
     for case in cases()["tick"].as_array().unwrap() {
         let found = tick(

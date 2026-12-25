@@ -7,7 +7,7 @@ import { addMonths } from "../../ui/DayPicker";
 import { DATE_PRESETS, dateFilterLabel, monthFilter, monthName, rangeEnds, rangeFilter, type DateFilter } from "./date-filter";
 import { Dropdown } from "./Dropdown";
 
-const field = "h-7 min-w-0 rounded-md border border-line bg-raised px-1.5 text-12 text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+const field = "h-7 min-w-0 rounded-md border border-line bg-raised px-1.5 text-12 text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /** "Created" or "Updated": a preset (today, this or last week, this or last
  * month) from the list, or a chosen month or a custom range under it. */

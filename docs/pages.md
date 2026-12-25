@@ -124,6 +124,12 @@ A page with a lot of tags and properties can fold them into one line.
 Folding only changes how the page looks. The file is not touched, so nothing is
 written and Undo has nothing to take back.
 
+## Sub-pages
+
+At the foot of a page, below the sub-pages its text does not link to, stands **New
+sub-page**. Click it (or press Enter on it), type the title and press **Enter**: the page
+is made under this one and opens with the cursor in its text. **Escape** makes nothing.
+
 ## Order of sub-pages
 
 A page's sub-pages are listed alphabetically until you put them in your own order.

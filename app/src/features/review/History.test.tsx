@@ -181,10 +181,11 @@ describe("History", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
     const panel = screen.getByRole("tabpanel");
     fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /claude-code/ }));
-    // Its commits, from the history list.
+    // What it did, by page, from the history list.
+    fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /Paper draft/ }));
     expect(within(panel).getByText("Added text")).toBeTruthy();
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Undo session" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Undo session" }));
     const ask = within(panel).getByRole("alertdialog", { name: "Undo this session?" });
     expect(ask.textContent).toContain(
       "Reverts this session's 2 changes as new commits. Later edits you made are kept; if one conflicts the undo stops and tells you.",
@@ -210,9 +211,22 @@ describe("History", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
     const panel = screen.getByRole("tabpanel");
     fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /claude-code/ }));
-    fireEvent.click(within(panel).getByRole("button", { name: "Undo session" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Undo session" }));
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Undo session" })));
-    expect((await within(panel).findByRole("status")).textContent).toBe("Reverted 2 changes.");
+    expect(await within(panel).findByText("Reverted 2 changes.")).toBeTruthy();
+    // The notice offers the way back.
+    expect(useWorkspace.getState().toasts.at(-1)).toMatchObject({ text: "Undid 2 changes by claude-code", action: { label: "Undo the undo" } });
+  });
+
+  it("says who made a change and why, with the way to the whole session", async () => {
+    await openHistory();
+    fireEvent.click(screen.getByRole("tab", { name: "Changes" }));
+    const panel = screen.getByRole("tabpanel");
+    await within(panel).findByText("approved by ada");
+    await act(async () => fireEvent.click(row(panel, "approved by ada")));
+    expect(within(panel).getByText("claude-code asked for this, and ada approved it.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "See all it did" }));
+    expect((await screen.findByRole("tab", { name: /Agent sessions/ })).getAttribute("aria-selected")).toBe("true");
   });
 
   it("opens the session a page asks for", async () => {
@@ -223,11 +237,12 @@ describe("History", () => {
     await waitFor(() => expect(tab.getAttribute("aria-selected")).toBe("true"));
     const panel = screen.getByRole("tabpanel");
     expect(await within(panel).findByRole("button", { expanded: true, name: /claude-code/ })).toBeTruthy();
-    expect(within(panel).getByText("Added text")).toBeTruthy();
+    expect(await within(panel).findByRole("button", { expanded: false, name: /Paper draft/ })).toBeTruthy();
   });
 
-  it("trusts a session for an hour", async () => {
-    const trust = vi.spyOn(vault, "trustSession");
+  it("trusts a session for an hour, and stops trusting it", async () => {
+    const trust = vi.spyOn(vault, "trustSession").mockImplementation(async () => void (vault.runs = [{ ...vault.runs[0]!, trustedUntil: Date.now() + 3_600_000 }]));
+    const untrust = vi.spyOn(vault, "untrustSession").mockImplementation(async () => void (vault.runs = [{ ...vault.runs[0]!, trustedUntil: null }]));
     await openHistory();
     fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
     const panel = screen.getByRole("tabpanel");
@@ -236,6 +251,35 @@ describe("History", () => {
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Trust for an hour" })));
     expect(trust).toHaveBeenCalledWith("S1", 60);
     expect(await screen.findByText(/soft limits are lifted, the refusals still apply/)).toBeTruthy();
-    expect(within(panel).getByText(/Trusted until/)).toBeTruthy();
+    // It comes from the vault, so it is still there when the view is opened anew.
+    expect(await within(panel).findByText(/Trusted until/)).toBeTruthy();
+    await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Stop trusting" })));
+    expect(untrust).toHaveBeenCalledWith("S1");
+    await waitFor(() => expect(within(panel).queryByText(/Trusted until/)).toBeNull());
+  });
+
+  it("shows only the changes of a project, an agent or a day that is picked", async () => {
+    vault.commits.push(commit("p1", at(8, 1), { summary: "edit: Plan" }));
+    const all = vault.history.bind(vault);
+    const history = vi.spyOn(vault, "history").mockImplementation(async (path, limit) => (path === "projects/trip" ? vault.commits.filter((c) => c.id === "p1") : all(path, limit)));
+    await vault.create({ kind: "project", title: "Trip", date: "2026-10-01" });
+    await openHistory();
+    fireEvent.click(screen.getByRole("tab", { name: "Changes" }));
+    const panel = screen.getByRole("tabpanel");
+    await within(panel).findByText("Welcome");
+    const pick = async (menu: string, choice: string) => {
+      fireEvent.click(within(panel).getByRole("button", { name: "Filter the changes" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: menu }));
+      fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: choice }));
+    };
+    const subjects = () => [...panel.querySelectorAll("li [data-change] > :first-child")].map((el) => el.textContent);
+    await pick("Agent", "claude-code");
+    await waitFor(() => expect(subjects()).toEqual(["Paper draft", "Paper draft"]));
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove claude-code" }));
+    await pick("Day", "Yesterday");
+    await waitFor(() => expect(subjects()).toEqual(["Welcome", "Plan"]));
+    await pick("Project", "Trip");
+    await waitFor(() => expect(subjects()).toEqual(["Plan"]));
+    expect(history).toHaveBeenCalledWith("projects/trip", 300);
   });
 });

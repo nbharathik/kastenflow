@@ -1,7 +1,7 @@
 // What the editor asks the engine about a deck's look: the themes as a gallery shows them, an accent that
 // can be read, the font pairs, the ready-made parts, and the heights of a table's rows.
 
-import { fontPairs as pairs, partKinds as kinds, readableAccent as accent, tableFit as fit, themeCards as cards } from "../pkg/slides_wasm.js";
+import { fontPairs as pairs, partKinds as kinds, purposes as talks, readableAccent as accent, tableFit as fit, themeCards as cards } from "../pkg/slides_wasm.js";
 import type { Colors, Fonts, PartItem, PartKind, TableEl, Theme, ThemeCard } from "./generated/index.ts";
 import { guard } from "./errors.ts";
 
@@ -10,6 +10,19 @@ let themes: ThemeCard[] | undefined;
 /** The built-in themes in the order a gallery shows them: the designs with their dark versions, then the earlier ones. */
 export function themeCards(): ThemeCard[] {
   return (themes ??= JSON.parse(guard(() => cards())) as ThemeCard[]);
+}
+
+/** What a new deck can be for: the name `NewDeckOptions.purpose` takes, and what a person reads. */
+export interface Purpose {
+  name: string;
+  label: string;
+}
+
+let purposes: Purpose[] | undefined;
+
+/** The purposes a new deck can start for, each with six to eight empty slides whose slots say what goes there. */
+export function deckPurposes(): Purpose[] {
+  return (purposes ??= JSON.parse(guard(() => talks())) as Purpose[]);
 }
 
 /** A colour as it can be used for a deck's accent: itself, or the nearest one that reads well on both backgrounds. Undefined when it is no `#rrggbb`. */

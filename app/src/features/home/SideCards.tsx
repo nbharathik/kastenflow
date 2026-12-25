@@ -45,7 +45,7 @@ export function Inbox() {
   const cards = useMemo(() => queueOf(notes, today), [notes, today]);
   if (cards.length === 0) return null;
   return (
-    <DashCard title="Inbox" icon="inbox" count={cards.length} actions={<SeeAll label="Triage" run={() => useWorkspace.getState().go({ view: "inbox", path: "triage" })} />}>
+    <DashCard title="Inbox" icon="inbox" count={cards.length} actions={<SeeAll label="Sort" run={() => useWorkspace.getState().go({ view: "inbox", path: "triage" })} />}>
       <div className="kasten-dash-rows" onKeyDown={roveKeys}>
         {cards.slice(0, CARDS).map((card) => (
           <NoteRow key={card.path} note={card} detail={ago(card.modified)} />

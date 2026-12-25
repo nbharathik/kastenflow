@@ -4,16 +4,19 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
-import { withoutDay } from "../../lib/repeat";
+import { todoName, withoutDay } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
+import { ThoughtRow } from "../../capture/ThoughtRow";
+import { useThought } from "../../capture/use-thought";
+import { useReading } from "../workspace/reading";
 import { howFromView, useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
-import { addTodo, tickTask } from "./todo-actions";
+import { putTodos, tickTask } from "./todo-actions";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
@@ -114,6 +117,7 @@ function projectName(path: string): string | null {
 }
 
 export function TodoRow({ row, today, showPage, where = "page", timed = false }: TodoRowProps) {
+  const name = todoName(row.text);
   const page = isDay(row.title) ? shortDay(row.title) : row.title;
   const project = where === "project" ? projectName(row.path) : null;
   const open = (event: Parameters<typeof howFromView>[0]) => useWorkspace.getState().openPath(row.path, howFromView(event));
@@ -123,7 +127,7 @@ export function TodoRow({ row, today, showPage, where = "page", timed = false }:
         type="checkbox"
         data-rove=""
         checked={row.done}
-        aria-label={row.text}
+        aria-label={name}
         onChange={() => void tickTask(row)}
         onKeyDown={(event) => {
           // Space ticks it, as any checkbox; Enter goes to where it is written.
@@ -133,8 +137,8 @@ export function TodoRow({ row, today, showPage, where = "page", timed = false }:
         }}
       />
       {timed && row.at && <span className="kasten-todo-time">{row.at}</span>}
-      <span className="kasten-todo-text" title={showPage ? `${row.text} · ${page}` : row.text}>
-        {row.due ? withoutDay(row.text) : row.text}
+      <span className="kasten-todo-text" title={showPage ? `${name} · ${page}` : name}>
+        {name}
       </span>
       {showPage && (
         <button type="button" className={`kasten-todo-page${where === "project" && !project ? " is-quiet" : ""}`} title={`Open ${page}`} aria-label={project ? `${project}: open ${page}` : `Open ${page}`} onClick={open}>
@@ -157,12 +161,14 @@ export type AddTarget = string | { key: string; find(): Promise<string | null> }
 /** A field that stays focused when the page it writes to reloads. */
 let refocus: { path: string; until: number } | null = null;
 
-/** "Add a to-do…": writes a to-do to the target page. */
+/** "Add a to-do…": writes a to-do to the target page, or to that of the project it names. */
 export function AddTodo({ target }: { target: AddTarget }) {
   const path = typeof target === "string" ? target : target.key;
   const [text, setText] = useState("");
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const reading = useReading();
+  const field = useThought({ text, setText, box: input, reading, todo: true });
   useLayoutEffect(() => {
     if (refocus && refocus.path === path && Date.now() < refocus.until) input.current?.focus();
     refocus = null;
@@ -176,15 +182,33 @@ export function AddTodo({ target }: { target: AddTarget }) {
         busy.current = true;
         refocus = { path, until: Date.now() + 4000 };
         void (async () => {
-          const page = typeof target === "string" ? target : await target.find();
-          const added = page !== null && (await addTodo(page, text));
+          const { project, markdown, line } = await field.read();
+          const named = project && useWorkspace.getState().notes.find((n) => n.kind === "project" && n.project === project.slug)?.path;
+          const page = named ?? (typeof target === "string" ? target : await target.find());
+          const added = page !== null && (await putTodos(page, markdown, `Added “${withoutDay(line)}”`)) !== null;
           busy.current = false;
-          if (added) setText("");
+          if (!added) return;
+          setText((now) => (now === text ? "" : now));
+          field.reset();
+          // It went where this list may not show it.
+          if (named && named !== path) useWorkspace.getState().toast(`Added to “${project.title}”`, { label: "Open", run: () => useWorkspace.getState().openPath(named) });
         })();
       }}
     >
       <span className="kasten-todo-box" aria-hidden="true" />
-      <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a to-do…" aria-label="Add a to-do" />
+      <input
+        ref={input}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          field.moved();
+        }}
+        onSelect={field.moved}
+        onKeyDown={field.onKeyDown}
+        placeholder="Add a to-do…"
+        aria-label="Add a to-do"
+      />
+      <ThoughtRow field={field} className="kasten-todo-understood" />
     </form>
   );
 }

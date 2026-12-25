@@ -16,6 +16,7 @@ import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/Menu";
 import { showOpenMenu } from "../../shell/open-menu";
+import { loadMovePicker } from "../../shell/move-picker";
 import { PointMenu } from "../../shell/PointMenu";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
@@ -23,7 +24,6 @@ import { useListKeys, useListState, type OpenEvent } from "../../ui/useListKeys"
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useBoards } from "../boards/store";
 import { titleOf } from "../workspace/names";
-import { loadMovePicker } from "../workspace/overlays/LazyMovePicker";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { asksBeforeTrash, bringBack, goThere, intoJournal, keepCard, makePage, makeTask, throwAway } from "./finishing";
@@ -155,7 +155,7 @@ export function Inbox({ triage = false }: { triage?: boolean }) {
     return [
       ...(one ? [{ label: "Open the page", hint: "Enter", onSelect: () => useWorkspace.getState().openPath(one.path, "here") }] : []),
       ...(paths.some((path) => byPath.get(path) && isDeferred(byPath.get(path)!, today)) ? [{ label: "Bring it back now", onSelect: () => void bringBack(paths) }] : []),
-      { label: "Keep as a card, in Pages", onSelect: () => void keepCard(paths) },
+      { label: "Keep as a note, in Pages", onSelect: () => void keepCard(paths) },
       ...(one
         ? [
             { label: "Add to a collection…", onSelect: () => (setOpen(true), setAsked({ what: "collection" as const, paths, many: false })) },

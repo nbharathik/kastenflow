@@ -9,7 +9,9 @@
   padding: 0 10px;
   border: 1px solid var(--ks-line-strong);
   border-radius: var(--ks-radius-md);
+  background: none;
   color: var(--ks-ink);
+  font: inherit;
   font-size: 13px;
   cursor: pointer;
   transition: background-color var(--ks-fast) var(--ks-ease);

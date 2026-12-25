@@ -5,8 +5,11 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { isAddress } from "../../../lib/address";
 import { useWorkspace } from "../store";
-import { captureThought } from "../capture";
-import { clipOrKeep } from "./clip";
+import { INBOX, type Target } from "../../../capture/targets";
+import { ThoughtRow } from "../../../capture/ThoughtRow";
+import { useThought } from "../../../capture/use-thought";
+import { keepRead } from "../keep-thought";
+import { useReading } from "../reading";
 import { editorKeys } from "../../shortcuts/editor-keys";
 import { Icon } from "../../../ui/Icon";
 
@@ -31,7 +34,8 @@ interface CaptureProps {
 /** A box to catch a thought, short or long. Enter keeps it in the
  * Inbox; Shift+Enter starts a new line; Ctrl+Enter keeps it and opens it, to
  * go on writing a page. Its first line becomes the title and the rest the
- * body. A web address is clipped: the page's article becomes the card. */
+ * body. A web address is clipped: the page's article becomes the note. A day,
+ * a tag, a to-do and a project are read from the words, and shown under them. */
 export function Capture({ autoFocus = false, project = null, label = "Quick note", className = "mt-6", quiet = false, onLeave }: CaptureProps) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,6 +43,8 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
   const desktop = useWorkspace((s) => s.client?.kind === "vault");
   const clip = desktop && !project && isAddress(text);
   const long = text.includes("\n");
+  const reading = useReading();
+  const field = useThought({ text, setText, box, reading });
 
   // The box grows with its text, up to MAX_ROWS lines.
   useLayoutEffect(() => {
@@ -53,11 +59,16 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
     const markdown = text.trim();
     if (!markdown || busy) return;
     setBusy(true);
-    const done = clip ? clipOrKeep(markdown) : captureThought(markdown, { project, open });
-    void Promise.resolve(done)
+    const here = project ? reading.projects.find((p) => p.slug === project) : undefined;
+    const target: Target = here ? { kind: "project", ...here } : INBOX;
+    void field
+      .read()
+      .then((thought) => keepRead(thought, { target, open }))
       .then((kept) => {
-        // A thought not kept stays in the box to try again (the toast says why).
-        if (kept) setText((now) => (now.trim() === markdown ? "" : now));
+        // A note not kept stays in the box to try again (the notice says why).
+        if (!kept) return;
+        setText((now) => (now.trim() === markdown ? "" : now));
+        field.reset();
       })
       .finally(() => {
         setBusy(false);
@@ -80,8 +91,13 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
           rows={1}
           autoFocus={autoFocus}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            field.moved();
+          }}
+          onSelect={field.moved}
           onKeyDown={(e) => {
+            if (field.onKeyDown(e)) return;
             if (e.key === "Escape" && onLeave && !e.nativeEvent.isComposing) {
               e.preventDefault();
               e.stopPropagation();
@@ -91,7 +107,7 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
             e.preventDefault();
             save(e.ctrlKey || e.metaKey);
           }}
-          placeholder={quiet ? "Capture a thought or a link" : desktop && !project ? "Capture a thought, or paste a link to clip the page" : "Capture a thought…"}
+          placeholder={quiet ? "Write a note, or paste a link" : desktop && !project ? "Write a note, [] for a to-do, or paste a link" : "Write a note, or [] for a to-do"}
           aria-label={label}
           data-capture-box=""
           disabled={busy}
@@ -103,6 +119,7 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
           </button>
         )}
       </div>
+      <ThoughtRow field={field} clips={clip} className="mb-1 mt-1 pl-[26px]" />
       {text.trim() && !clip && (
         <p className="kasten-capture-hint mt-1.5 flex flex-wrap gap-x-3 pl-[26px] text-12 text-muted">
           <span>

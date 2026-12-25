@@ -1,21 +1,27 @@
 import "./smart.css";
 import "./author/print.css";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { inTauri } from "../../lib/api";
-import { Button, IconButton } from "../../ui/Button";
-import { Disclosure } from "../../ui/Disclosure";
+import { usePaneBars } from "../../shell/pane-bar";
+import { ViewFrame } from "../../ui/ViewFrame";
+import { Wait } from "../../ui/Wait";
+import { useTabId } from "../workspace/pane-context";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
 import { AllowRun } from "./AllowRun";
 import type { AuthorBackend } from "./author/backend";
 import { HistoryTab } from "./HistoryTab";
+import { SettingsButton } from "./SettingsPanel";
 import { SmartFrame } from "./SmartFrame";
+import { SmartLoading, SmartState } from "./SmartState";
 import { SmartTabs } from "./SmartTabs";
 import { usePageInfo } from "./use-page-info";
+import { useSettings } from "./use-settings";
 import type { SmartSide } from "./use-smart-side";
 import { useTrust } from "./use-trust";
-import { NO_VIEW_LINE, PICTURES_WARNING } from "./words";
+import { useVaultQuiet } from "./vault-changes";
+import { failureWords, NEEDS_APP_LINE, NO_VIEW_LINE, PICTURES_WARNING, UNFINISHED_LINE, UNFINISHED_NOTE } from "./words";
 
 /** The code editor loads when "Edit code" is first used. */
 const AuthorPane = lazy(() => import("./author/AuthorPane").then((m) => ({ default: m.AuthorPane })));
@@ -33,110 +39,143 @@ interface Props {
 }
 
 /**
- * A smart page opened on its own: full width, with a header that switches
- * between its smart view, its notes and the history of its code. The notes
- * side is the ordinary page, drawn by the page view around this one.
+ * A smart page opened on its own: it fills the pane, and the pane's one row
+ * switches between its smart view, its notes and the history of its code. The
+ * notes side is the ordinary page, drawn by the page view around this one.
  */
 export function SmartPage({ pagePath, pageId, title, side, onSide, backend, author }: Props) {
   const asked = backend ?? tauriSmartBackend;
   const desktop = backend !== undefined || inTauri();
   const [reload, setReload] = useState(0);
-  const trust = useTrust(pagePath, asked, desktop);
-  const { info, failed, patch } = usePageInfo(pagePath, asked, desktop, reload);
+  // Its code, its settings and whether it may run are looked at again when the vault has changed.
+  const round = useVaultQuiet(desktop);
+  const trust = useTrust(pagePath, asked, desktop, round + reload);
+  const { info, failed, patch } = usePageInfo(pagePath, asked, desktop, round + reload);
+  const settings = useSettings(pagePath, info?.settings, asked);
   const [problem, setProblem] = useState<string | null>(null);
+  const again = useCallback(() => setReload((n) => n + 1), []);
+
+  // No title stands in the page itself, so the row names it, as it does for a page whose title is out of sight.
+  const tab = useTabId();
+  useEffect(() => {
+    if (!tab) return;
+    const { setTitleAway } = usePaneBars.getState();
+    setTitleAway(tab, true);
+    return () => setTitleAway(tab, false);
+  }, [tab]);
+
+  const fix = () => void import("./chat").then((m) => m.fixErrors(pagePath, title));
+  const improve = () => void import("./chat").then((m) => m.improveLayout(pagePath, title));
+  const code = { label: "Edit code", run: () => onSide("code") };
+  const notes = { label: "Show its notes", run: () => onSide("notes") };
 
   const smart = () => {
-    if (!desktop) return <p className="kasten-smart-note">Smart pages open in the KastenFlow app.</p>;
-    if (failed) {
-      return (
-        <div className="kasten-smart-note">
-          <p>“{title}” could not be opened as a smart page.</p>
-          <Button size="sm" onClick={() => onSide("notes")}>
-            Show its notes
-          </Button>
-        </div>
-      );
-    }
-    if (trust.trust === null || info === null) {
-      return (
-        <p className="kasten-smart-wait" role="status">
-          Loading this page…
-        </p>
-      );
-    }
+    if (!desktop) return <SmartState line={NEEDS_APP_LINE} />;
+    if (failed && info === null) return <SmartState alert line={`“${title}” could not be opened as a smart page.`} actions={[{ label: "Try again", main: true, run: again }, notes]} />;
+    if (trust.trust === null || info === null) return <SmartLoading />;
     if (trust.trust.needsAllow) {
-      const { madeBy, unknownMaker, writtenOutside, vaultBlocked } = trust.trust;
-      return <AllowRun madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} writtenOutside={writtenOutside} vaultBlocked={vaultBlocked} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+      const { madeBy, unknownMaker, writtenOutside, vaultBlocked, changed } = trust.trust;
+      return <AllowRun madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} writtenOutside={writtenOutside} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={code.run} onChanges={() => onSide("history")} busy={trust.busy} problem={trust.problem} />;
+    }
+    if (trust.trust.unfinished) {
+      return <SmartState label="This page is held back" line={<strong>{UNFINISHED_LINE}</strong>} note={UNFINISHED_NOTE} actions={[{ label: "Try again", main: true, disabled: trust.busy, run: () => void trust.runAgain() }, code, { label: "Fix with AI", run: fix }]} problem={trust.problem} />;
     }
     if (!info.ready) {
+      const start = () => void import("./author/starter-picker").then((m) => m.chooseStarter({ turnInto: pagePath, onDone: again, backend: author }));
       return (
-        <div className="kasten-smart-note kasten-smart-empty">
-          <p>{NO_VIEW_LINE}</p>
-          {info.problems.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          <Button size="sm" onClick={() => void import("./author/starter-picker").then((m) => m.chooseStarter({ turnInto: pagePath, onDone: () => setReload((n) => n + 1), backend: author }))}>
-            Start from a starter
-          </Button>
-          <Button size="sm" onClick={() => onSide("notes")}>
-            Show its notes
-          </Button>
-        </div>
+        <SmartState
+          line={NO_VIEW_LINE}
+          note={info.problems.length > 0 ? info.problems.map((line) => <span key={line}>{line} </span>) : undefined}
+          actions={[{ label: "Start from a starter", main: true, run: start }, notes]}
+        />
       );
     }
     return (
-      <>
-        <div className="kasten-smart-stage">
-          <SmartFrame pagePath={pagePath} pageId={pageId} title={title} backend={asked} fill reloadKey={`${reload}:${info.webImages}`} />
-        </div>
-        <Disclosure id="smart-page-options" title="Page options" className="kasten-smart-options">
-          <label className="kasten-smart-check">
-            <input
-              type="checkbox"
-              aria-describedby="kasten-smart-pictures-warning"
-              checked={info.webImages}
-              onChange={(event) => {
-                const allow = event.target.checked;
-                setProblem(null);
-                asked.setWebImages(pagePath, allow).then(
-                  () => patch({ webImages: allow }),
-                  (err: unknown) => setProblem(err instanceof Error ? err.message : "That did not work."),
-                );
-              }}
-            />
-            <span>Allow pictures from the web</span>
-          </label>
-          <p id="kasten-smart-pictures-warning" className="kasten-smart-warning">
-            {PICTURES_WARNING}
-          </p>
-          {problem && (
-            <p role="alert" className="kasten-smart-allow-problem">
-              {problem}
-            </p>
-          )}
-        </Disclosure>
-      </>
+      <div className="kasten-smart-stage">
+        <SmartFrame
+          pagePath={pagePath}
+          pageId={pageId}
+          title={title}
+          backend={asked}
+          fill
+          {...(settings.values ? { settings: settings.values } : {})}
+          reloadKey={`${reload}:${info.webImages}:${trust.trust.code ?? ""}`}
+          onEditCode={code.run}
+          onFix={fix}
+        />
+      </div>
     );
   };
 
-  return (
-    <div className="kasten-smart-page">
-      <header className="kasten-smart-bar">
-        <h1 className="kasten-smart-title">{title}</h1>
+  const webImages = info?.webImages ?? false;
+  const onPictures = useCallback(
+    (allow: boolean) => {
+      setProblem(null);
+      asked.setWebImages(pagePath, allow).then(
+        () => patch({ webImages: allow }),
+        (err: unknown) => setProblem(failureWords(err)),
+      );
+    },
+    [asked, pagePath, patch],
+  );
+  const shows = desktop && side === "smart" && info?.ready === true;
+  const middle = useMemo(
+    () => (
+      <>
         <SmartTabs side={side === "code" ? "smart" : side} onSide={onSide} />
-        {side === "smart" && desktop && <IconButton icon="refresh" label="Reload this page" size="sm" onClick={() => setReload((n) => n + 1)} />}
-        {(side === "smart" || side === "code") && desktop && <IconButton icon="code" label="Edit code" size="sm" active={side === "code"} onClick={() => onSide(side === "code" ? "smart" : "code")} />}
-        {side === "smart" && desktop && <IconButton icon="layout" label="Improve its layout with AI" size="sm" onClick={() => void import("./chat").then((m) => m.improveLayout(pagePath, title))} />}
-        {side === "smart" && desktop && <IconButton icon="wand" label="Fix its errors with AI" size="sm" onClick={() => void import("./chat").then((m) => m.fixErrors(pagePath, title))} />}
-      </header>
+        {shows && (
+          <SettingsButton settings={settings} label={settings.list.length > 0 ? "Settings and page options" : "Page options"} size="md">
+            <Pictures allowed={webImages} problem={problem} onChange={onPictures} />
+          </SettingsButton>
+        )}
+      </>
+    ),
+    [side, onSide, shows, settings, webImages, problem, onPictures],
+  );
+
+  const actions = desktop
+    ? [
+        ...(side === "smart" ? [{ id: "smart-reload", label: "Reload this page", icon: "refresh", onSelect: again } as const] : []),
+        ...(side === "smart" || side === "code" ? [{ id: "smart-code", label: "Edit code", icon: "code", active: side === "code", onSelect: () => onSide(side === "code" ? "smart" : "code") } as const] : []),
+        ...(side === "smart"
+          ? ([
+              { id: "smart-improve", label: "Improve its layout with AI", icon: "layout", quiet: true, onSelect: improve },
+              { id: "smart-fix", label: "Fix its errors with AI", icon: "wand", quiet: true, onSelect: fix },
+            ] as const)
+          : []),
+      ]
+    : [];
+
+  return (
+    <ViewFrame title={title} width="full" className="kasten-smart-page" middle={middle} actions={actions}>
       {side === "history" ? (
-        <HistoryTab pagePath={pagePath} backend={asked} onRestored={() => setReload((n) => n + 1)} />
+        <HistoryTab pagePath={pagePath} backend={asked} onRestored={again} />
       ) : side === "code" ? (
-        <Suspense fallback={<p className="kasten-smart-wait">Opening the editor…</p>}>
+        <Suspense fallback={<Wait label="Opening the editor" />}>
           <AuthorPane pagePath={pagePath} pageId={pageId} title={title} backend={backend} author={author} />
         </Suspense>
       ) : (
         smart()
+      )}
+    </ViewFrame>
+  );
+}
+
+/** The person's leave for pictures from the web, with what it means. */
+function Pictures({ allowed, problem, onChange }: { allowed: boolean; problem: string | null; onChange(allow: boolean): void }) {
+  return (
+    <div className="kasten-smart-options">
+      <label className="kasten-smart-check">
+        <input type="checkbox" aria-describedby="kasten-smart-pictures-warning" checked={allowed} onChange={(event) => onChange(event.target.checked)} />
+        <span>Allow pictures from the web</span>
+      </label>
+      <p id="kasten-smart-pictures-warning" className="kasten-smart-warning">
+        {PICTURES_WARNING}
+      </p>
+      {problem && (
+        <p role="alert" className="kasten-smart-allow-problem">
+          {problem}
+        </p>
       )}
     </div>
   );

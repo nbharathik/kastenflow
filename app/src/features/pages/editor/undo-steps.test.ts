@@ -19,6 +19,31 @@ describe("undo", () => {
     expect(editor.doc.textContent).toBe("");
   });
 
+  it.each([
+    ["# ", "heading"],
+    ["1. ", "ordered_list"],
+    ["[] ", "bullet_list"],
+    ['" ', "blockquote"],
+    ["> ", "toggle"],
+    ["```js ", "code_block"],
+    ["---", "hr"],
+    ["$$ ", "math_block"],
+  ])("gives back %s", (typed, kind) => {
+    editor.open("").type(typed);
+    expect(editor.types()[0]).toBe(kind);
+    back();
+    expect(editor.types()).toEqual(["paragraph"]);
+    expect(editor.doc.textContent).toBe(typed);
+  });
+
+  it.each(["**bold**", "*slanted*", "~~struck~~", "==marked==", "`code`"])("gives back %s with its marks", (typed) => {
+    editor.open("").type(typed);
+    expect(editor.doc.firstChild!.firstChild!.marks).toHaveLength(1);
+    back();
+    expect(editor.doc.textContent).toBe(typed);
+    expect(editor.doc.firstChild!.firstChild!.marks).toHaveLength(0);
+  });
+
   it("takes a new code block back to its marks", () => {
     editor.open("").type("```js");
     editor.press("Enter");

@@ -9,7 +9,7 @@ Data: `{ pins: [{ label, lat, lon, note?, id? }], highlight: ["France", "Asia", 
 
 - `lat` and `lon` are degrees. A pin without a usable position is left out and one line says how many.
 - A highlighted region matches a region's name, its code or its continent, ignoring case. The world data decides which names exist: with country data "Europe" lights every European country; with the coarse placeholder file it lights the continent.
-- Options: `fit` (`"world"`, or `"content"` to zoom to the pins and highlighted regions), `labels` (`true`, `false`, or `"auto"`: shown up to 12 pins), `list: false` (hide the list of places beside the map), `world` (other map data), `onSelect(pin, index)`, `label`, `empty`.
+- Options: `fit` (`"world"`, or `"content"` to zoom to the pins and highlighted regions), `labels` (`true`, `false`, or `"auto"`: shown up to 12 pins, less those that would stand on another), `list: false` (hide the list of places beside the map), `world` (other map data), `onSelect(pin, index)`, `label`, `empty`.
 - The map is an image with a name and a text description of every place; the list of places beside it is the keyboard way in. A pin with an `id` opens its note (or calls `onSelect`). Hovering or focusing a place highlights its pin.
 - `kit.maps.project(lon, lat)` gives `[x, y]` on the 1000 wide canvas (Equal Earth projection) if a page wants to draw its own marks.
 

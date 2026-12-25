@@ -76,7 +76,7 @@ the person keeps themselves (the `skills` tool, in KastenFlow) comes before this
 | `agenda` | up to 8 | the parts of the talk |
 | `steps` | up to 5 | an order: first, then, last |
 | `timeline` | up to 6, a date each | what happened when |
-| `comparison` | 2, a line for each point | two things side by side |
+| `comparison` | 3, a line for each point | two or three things side by side |
 | `two-by-two` | up to 4 | four fields around a cross |
 | `team` | up to 5 | people and roles |
 | `quote` | 1, who said it as `text` | somebody's words |
@@ -117,7 +117,11 @@ Fill a slide:
   `format_paragraphs` (change the list, marker style, number to start at, marker
   size and colour, alignment, spacing and indents of some or all paragraphs of a
   box), `add_diagram`,
-  `place_image` (keeps proportions; `placeholder`, `box` or `auto`), `add_elements`
+  `place_image` (keeps proportions; `placeholder`, `box` or `auto`),
+  `place_animation` (a small program people step through and change live, for
+  something that changes, a process with steps or a quantity to play with; one or
+  two in a talk, and a plain picture for a photo, one fact or a list; the skill
+  `kasten-animations` says how to write one), `add_elements`
   (any element, including the composites), `patch_elements`, `transform_elements`
   (move, resize, rotate), `align_elements`, `distribute_elements`, `group_elements`,
   `reorder_elements`, `delete_elements`, `replace_all`.

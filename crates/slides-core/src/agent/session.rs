@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::store::{DeckText, Saved, Store};
 use super::{
-    ToolError, ToolOutput, ToolResult, build, bulk, chart_tool, code_pictures, comments, create,
-    edit, figures, files, look, place, read, scripts, steps, template,
+    ToolError, ToolOutput, ToolResult, animations, build, bulk, chart_tool, code_pictures,
+    comments, create, edit, figures, files, look, place, read, scripts, steps, template,
 };
 use crate::canonical;
 use crate::lint::{self, Options, Severity};
@@ -105,6 +105,7 @@ impl Agent {
             "set_notes_bulk" => bulk::set_notes_bulk(self, store, &args),
             "build_deck" => build::build_deck(self, store, &args),
             "slides_help" => Ok(ToolOutput::text(super::instructions::workflow())),
+            "place_animation" => animations::place_animation(self, store, &args),
             "place_code_picture" => code_pictures::place_code_picture(self, store, &args),
             "run_code_picture" => code_pictures::run_code_picture(self, store, &args),
             "rerun_code_pictures" => code_pictures::rerun_code_pictures(self, store, &args),

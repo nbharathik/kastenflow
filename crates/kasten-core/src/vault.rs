@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
 use crate::error::{Error, Result};
+use crate::guard::files::is_guide;
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
 use crate::note_name::ends_in;
 
@@ -212,7 +213,8 @@ impl Vault {
     }
 
     /// Every note in the vault, sorted by path. Templates are included, with
-    /// kind `template`.
+    /// kind `template`; the texts for agents in the vault's own folder
+    /// (`AGENTS.md`, `CLAUDE.md`) are no notes, here and in every walk below.
     pub fn notes(&self) -> Result<Vec<NoteMeta>> {
         let mut out = Vec::new();
         self.walk(&self.root, "", &mut out)?;
@@ -299,6 +301,7 @@ impl Vault {
             } else if kind.is_file()
                 && !name.starts_with('.')
                 && ends_in(&name, ext)
+                && !is_guide(&rel())
                 && wanted(&rel())
             {
                 return Ok(true);
@@ -345,6 +348,7 @@ impl Vault {
             } else if kind.is_file()
                 && !name.starts_with('.')
                 && exts.iter().any(|ext| ends_in(&name, ext))
+                && !is_guide(&rel())
             {
                 let rel = rel();
                 // Gone since the folder was read.
@@ -376,7 +380,11 @@ impl Vault {
             // Symbolic links are not followed, so a link cannot loop or lead out.
             if kind.is_dir() && !private(&name) {
                 self.walk(&entry.path(), &rel, out)?;
-            } else if kind.is_file() && crate::note_name::is_note(&name) && !name.starts_with('.') {
+            } else if kind.is_file()
+                && crate::note_name::is_note(&name)
+                && !name.starts_with('.')
+                && !is_guide(&rel)
+            {
                 // A file far past any note is not read into memory here.
                 if entry.metadata().is_ok_and(|m| m.len() > MOST_NOTE_BYTES) {
                     continue;

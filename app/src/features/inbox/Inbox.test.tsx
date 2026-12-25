@@ -260,12 +260,12 @@ describe("what else it can become", () => {
     expect(titles()).toEqual(["Kiln guide", "Old article"]);
   });
 
-  it("keeps it as a card from the more menu, marked Filed where it lies", async () => {
+  it("keeps it as a note from the more menu, marked Filed where it lies", async () => {
     await start();
     await hit("j");
     await hit("j");
     fireEvent.click(within(screen.getByRole("toolbar", { name: "What to do with it" })).getByRole("button", { name: "More" }));
-    await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: /Keep as a card/ })));
+    await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: /Keep as a note/ })));
     await eventually(async () => expect((await props("library/old.md")).status).toBe("Filed"));
     expect(titles()).toEqual(["Kiln guide", "Plain thought"]);
   });
@@ -292,7 +292,7 @@ describe("what else it can become", () => {
     const picker = await screen.findByRole("dialog", { name: "Add to collection" });
     const other = await within(picker).findByRole("option", { name: /Hot topics/ });
     expect(other.getAttribute("aria-disabled")).toBe("true");
-    expect(other.textContent).toContain("A search: cards match it");
+    expect(other.textContent).toContain("A search: notes match it");
     await act(async () => void fireEvent.click(within(picker).getByRole("option", { name: /Reading list/ })));
     await eventually(async () => expect((await vault.read("inbox/kiln.md")).meta.tags).toEqual(["capture", "reading", "papers"]));
     await hit("u");
