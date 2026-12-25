@@ -107,8 +107,7 @@ describe("the table's changes are the ones the core is tested with", () => {
 
   it("put rows in order by hand", () => {
     const next = gatheredAt(ALL, new Set([ALL[2]!.path]), ALL[0]!.path, false);
-    expect(next).not.toBeNull();
-    const ids = idsAfter(ALL, ALL, next!);
+    const ids = next && idsAfter(ALL, ALL, next);
     expect(ids).not.toBeNull();
     expect([viewOrder("travel", "Trips", ids!)]).toEqual(wanted("put rows in order by hand"));
   });

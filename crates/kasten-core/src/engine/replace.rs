@@ -159,6 +159,14 @@ struct Edit {
     count: usize,
 }
 
+/// Says which of the pages the replacement cannot be written in.
+fn stopped_by(title: &str, err: Error) -> Error {
+    match err {
+        Error::Invalid(why) => Error::Invalid(format!("{why}. The page is “{title}”")),
+        other => other,
+    }
+}
+
 /// The page as it will be, or why the replace is refused.
 fn plan(vault: &Vault, req: &Asked<'_>, expected: &Expected) -> Result<Edit> {
     let file = vault.path_of(&expected.path)?;
@@ -173,7 +181,8 @@ fn plan(vault: &Vault, req: &Asked<'_>, expected: &Expected) -> Result<Edit> {
         )));
     }
     let parts = split(&note.text);
-    let (body, count) = replace_in_body(parts.body, req.spec, req.with)?;
+    let (body, count) = replace_in_body(parts.body, req.spec, req.with)
+        .map_err(|err| stopped_by(&note.meta.title, err))?;
     if count != expected.count {
         return Err(stale());
     }

@@ -30,7 +30,7 @@ const ThumbCard = lazyNow(() => import("./ThumbCards").then((m) => m.ThumbCard))
 
 /** The parts of the usual Home are fetched together as Home is drawn, not one after the other. */
 export const loadUsual = (): void => {
-  // Only fetched early: a part whose fetch failed loads again as it is drawn, and its card says so then.
+  // One that fails is asked for again as it is drawn, which says so.
   for (const part of [GoOn, Schedule, Needs, ProjectRows]) part.load().catch(() => {});
 };
 

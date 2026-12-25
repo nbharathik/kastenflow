@@ -68,6 +68,6 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       return true;
     },
 
-    rename: (target, title) => void useWorkspace.getState().rename(target, title),
+    rename: (target, title) => useWorkspace.getState().rename(target, title),
   };
 }
