@@ -224,6 +224,15 @@ describe("the graph canvas", () => {
     expect(r.log.open).not.toHaveBeenCalled();
   });
 
+  it("frames a graph that is laid out already when it is made again", () => {
+    const r = rig();
+    const wanted = [r.at(0), r.at(1)];
+    const again = new GraphController(r.canvas, r.log as unknown as Handlers, () => r.places.current);
+    again.update(modelOf(graph, SHOW_ALL), { colourBy: "kind", selected: -1, nameAll: true, editable: true });
+    expect([again.screenOf(0), again.screenOf(1)]).toEqual(wanted);
+    again.destroy();
+  });
+
   it("zooms about the pointer with the wheel", () => {
     const r = rig();
     const before = r.at(1);

@@ -12,13 +12,14 @@ import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { dragNotes } from "../../workspace/drag";
 import { directoryOf, placeOf } from "../../workspace/links";
-import { iconOf, readable } from "../../workspace/names";
+import { readable } from "../../workspace/names";
 import { bodiesBack, landed, type BodyChange } from "../../workspace/page/body-back";
 import { flushPath } from "../../workspace/page/open-page";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { whereIfShared } from "../../workspace/where";
 import { errorText, type PanelPage } from "../page-edit";
+import { useAsListed } from "./as-listed";
 import { linkMention } from "./link-mention";
 import { LinksOut } from "./LinksOut";
 import { OnBoards } from "./OnBoards";
@@ -77,6 +78,7 @@ function Snippet({ text, title }: { text: string; title: string }) {
 
 function LinkRow({ link, title, action }: { link: Backlink; title: string; action?: ReactNode }) {
   const openPath = useWorkspace((s) => s.openPath);
+  const { title: name, icon } = useAsListed(link);
   // Where the page lives, when another page shares its title.
   const where = useWorkspace((s) => {
     const note = noteAt(s.notes, link.path);
@@ -84,9 +86,9 @@ function LinkRow({ link, title, action }: { link: Backlink; title: string; actio
   });
   return (
     <li className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [link.path])}>
-      <button type="button" className="kasten-link-open" title={`Open ${link.title}${where ? ` (${where})` : ""} (Ctrl+click: new tab)`} onClick={(e) => openPath(link.path, howFrom(e))}>
+      <button type="button" className="kasten-link-open" title={`Open ${name}${where ? ` (${where})` : ""} (Ctrl+click: new tab)`} onClick={(e) => openPath(link.path, howFrom(e))}>
         <span className="kasten-link-title">
-          <IconOrEmoji icon={iconOf({ icon: link.icon, kind: "page" })} /> {link.title}
+          <IconOrEmoji icon={icon} /> {name}
           {where && <span className="kasten-link-where"> · {where}</span>}
         </span>
         {link.snippet && <Snippet text={link.snippet} title={title} />}

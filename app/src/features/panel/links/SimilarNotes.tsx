@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 
 import type { RelatedNote, VaultClient } from "../../../lib/vault/types";
 import { dragNotes } from "../../workspace/drag";
-import { iconOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { errorText } from "../page-edit";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { useAsListed } from "./as-listed";
 
 /** `stamp` changes when other notes do, so the list follows along. */
 export function SimilarNotes({ client, path, stamp }: { client: VaultClient; path: string; stamp: string }) {
@@ -49,23 +49,25 @@ export function SimilarNotes({ client, path, stamp }: { client: VaultClient; pat
       ) : (
         <ul className="kasten-links">
           {found!.map((n) => (
-            <li key={n.path} className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [n.path])}>
-              <button
-                type="button"
-                className="kasten-link-open"
-                title={`Open ${n.title} (Ctrl+click: new tab, Shift+click: side stack)`}
-                onClick={(e) => useWorkspace.getState().openPath(n.path, howFrom(e))}
-              >
-                <span className="kasten-link-title">
-                  <IconOrEmoji icon={iconOf({ icon: n.icon, kind: "page" })} /> {n.title}
-                  {n.linked && <span className="kasten-link-badge">linked</span>}
-                </span>
-                {n.shared.length > 0 && <span className="kasten-link-snippet">shares {n.shared.join(", ")}</span>}
-              </button>
-            </li>
+            <SimilarRow key={n.path} note={n} />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function SimilarRow({ note }: { note: RelatedNote }) {
+  const { title, icon } = useAsListed(note);
+  return (
+    <li className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [note.path])}>
+      <button type="button" className="kasten-link-open" title={`Open ${title} (Ctrl+click: new tab, Shift+click: side stack)`} onClick={(e) => useWorkspace.getState().openPath(note.path, howFrom(e))}>
+        <span className="kasten-link-title">
+          <IconOrEmoji icon={icon} /> {title}
+          {note.linked && <span className="kasten-link-badge">linked</span>}
+        </span>
+        {note.shared.length > 0 && <span className="kasten-link-snippet">shares {note.shared.join(", ")}</span>}
+      </button>
+    </li>
   );
 }

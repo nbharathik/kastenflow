@@ -106,6 +106,8 @@ export class GraphController {
       this.lit = null;
       this.treeFor = null;
       this.userMoved = this.userMoved && model.nodes.length > 0;
+      // Made again for a graph that is laid out already (its tab was hidden): no step of the layout will frame it.
+      if (!this.userMoved && this.usable()) this.cam = this.fitted();
     }
     this.settings = settings;
     this.invalidate();
