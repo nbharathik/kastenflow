@@ -57,7 +57,7 @@ export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind,
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 
 // Tags, their schemas and views, starter kits: see tag-types.ts.
-export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
+export type { AddedKit, ChartInterval, ChartKind, ChartMeasure, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
 
 // Sources and highlights: see source-types.ts.
 export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceChapter, SourceHighlights, SourceInfo, SourceNotes, SourceOps, SourceRenamed } from "./source-types";
