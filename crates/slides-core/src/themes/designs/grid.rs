@@ -31,6 +31,8 @@ pub(super) struct Grid {
     /// Where the words under a title start, and where everything ends.
     pub top: f64,
     pub bottom: f64,
+    /// The room for one line of a heading over a column.
+    pub label: f64,
     /// Where the words under a title start from the left: further in than the title when it has a column of its own.
     pub content_left: f64,
     /// Space kept free at the right of running text, for notes by hand.
@@ -141,7 +143,8 @@ impl Grid {
     /// A large title and a line under it. The title stands on a line and grows upward from it, so the
     /// line under it is always in the same place.
     fn cover(&self, name: &str, label: &str, title: Slot, under: Slot) -> Layout {
-        let title_h = 156.0;
+        // Two lines of the largest title a design sets, 66 points.
+        let title_h = 212.0;
         let title_at = (self.left, self.cover - title_h, self.cover_w, title_h);
         let under_at = (self.left, self.cover + 20.0, self.cover_w.min(640.0), 84.0);
         Layout {
@@ -210,8 +213,8 @@ impl Grid {
     /// Two columns, each with a heading over its text.
     fn comparison(&self) -> Layout {
         let (x, y, w, h) = self.words();
-        let (label, label2) = Self::halves((x, y, w, 34.0));
-        let under = 44.0;
+        let (label, label2) = Self::halves((x, y, w, self.label));
+        let under = self.label + 10.0;
         let (body, body2) = Self::halves((x, y + under, w, h - under));
         self.with_rule(
             "comparison",
@@ -356,7 +359,7 @@ impl Grid {
                 ),
                 slot(
                     &Slot("label", "lead", "Click to add what it counts"),
-                    (self.left, y + 10.0, self.width().min(640.0), 112.0),
+                    (self.left, y + 10.0, self.width().min(640.0), 128.0),
                     VAlign::Top,
                 ),
             ],
@@ -421,7 +424,7 @@ fn image_full(grid: &Grid) -> Layout {
             picture((0.0, 0.0, SLIDE_WIDTH, picture_h)),
             slot(
                 &Slot("title", "lead", "Click to add one line about the picture"),
-                (grid.left, picture_h + 20.0, grid.width() - 96.0, 50.0),
+                (grid.left, picture_h + 18.0, grid.width() - 96.0, 62.0),
                 VAlign::Top,
             ),
         ],

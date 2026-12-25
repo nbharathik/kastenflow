@@ -29,7 +29,7 @@ export const extraCommands: Command[] = [
     (block): Command => ({
       id: `insert.block.${block.kind}`,
       // "Steps" alone is the panel that brings a slide in bit by bit.
-      label: `Insert ${block.label.toLowerCase()}`,
+      label: block.kind === "steps" ? "Numbered steps" : block.label,
       icon: "layout-dashboard",
       run: ({ session }) => void insertBlock(session, block.kind),
     }),
