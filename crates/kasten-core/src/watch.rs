@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::event::ModifyKind;
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -16,6 +16,11 @@ use crate::error::{Error, Result};
 
 /// How long the folder must be quiet before changes are reported.
 const SETTLE: Duration = Duration::from_millis(250);
+
+/// How long a change waits at most for that quiet: while a program writes
+/// without a pause (a long download into the vault), what changed is reported
+/// all the same, a part at a time.
+const AT_MOST: Duration = Duration::from_millis(1500);
 
 /// Stops watching when dropped.
 pub struct VaultWatcher {
@@ -84,13 +89,19 @@ fn pump(
     on_change: &impl Fn(Changes),
 ) {
     let mut pending = Pending::default();
+    let mut since = Instant::now();
     loop {
         let received = if pending.is_empty() {
             match rx.recv() {
-                Ok(event) => Some(event),
+                Ok(event) => {
+                    since = Instant::now();
+                    Some(event)
+                }
                 // The watcher was dropped.
                 Err(_) => return,
             }
+        } else if since.elapsed() >= AT_MOST {
+            None
         } else {
             match rx.recv_timeout(SETTLE) {
                 Ok(event) => Some(event),
@@ -119,7 +130,7 @@ fn pump(
             }
             // The watcher failed to follow a burst: what changed is not known.
             Some(Err(_)) => pending.need_rescan(),
-            // Quiet for a moment: report what changed.
+            // Quiet for a moment, or waited for long enough: report what changed.
             None => on_change(pending.take_changes()),
         }
     }
@@ -152,6 +163,32 @@ mod tests {
         ] {
             assert_eq!(rel(skipped), None, "{skipped}");
         }
+    }
+
+    #[test]
+    fn a_change_shows_while_another_program_goes_on_writing() {
+        let root = std::env::temp_dir();
+        let (tx, rx) = mpsc::channel();
+        let (told, tells) = mpsc::channel();
+        let pumping = root.clone();
+        let pump = std::thread::spawn(move || {
+            pump(&rx, &pumping, &|changes| {
+                let _ = told.send(changes.paths);
+            });
+        });
+        let event = |name: &str| {
+            Ok(notify::Event::new(EventKind::Any).add_path(root.join(format!("not-there/{name}"))))
+        };
+        tx.send(event("first.md")).unwrap();
+        let begun = Instant::now();
+        let mut first = None;
+        while first.is_none() && begun.elapsed() < Duration::from_secs(4) {
+            tx.send(event("log.md")).unwrap();
+            first = tells.recv_timeout(Duration::from_millis(50)).ok();
+        }
+        assert_eq!(first.unwrap(), ["not-there/first.md", "not-there/log.md"]);
+        drop(tx);
+        pump.join().unwrap();
     }
 
     #[test]
