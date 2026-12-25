@@ -129,6 +129,7 @@ mod get_latest_apply;
 mod get_latest_property;
 mod graph;
 mod half_written;
+mod happened;
 mod has_any_deck;
 mod health;
 mod highlight_cards;

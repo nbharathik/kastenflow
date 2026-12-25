@@ -222,6 +222,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::reject_proposal,
         commands::agents::list_sessions,
         commands::agents::activity_digest,
+        commands::agents::happened,
         commands::agents::undo_session,
         commands::agents::trust_session,
         commands::agents::commit_changes,

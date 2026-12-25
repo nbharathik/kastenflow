@@ -14,6 +14,7 @@ import { PdfAddress, type ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
+import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -237,6 +238,7 @@ export function tauriVault(label: string): VaultClient {
     rejectProposal: (id) => invoke<void>("reject_proposal", { id }),
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
+    happened: (ask) => invoke<Happened>("happened", { since: ask.since, to: ask.to ?? null, project: ask.project ?? null }),
     undoSession: (session) => invoke<Undone>("undo_session", { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
