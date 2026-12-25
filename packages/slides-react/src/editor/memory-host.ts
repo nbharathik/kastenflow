@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import type { VoiceHost } from "../voice/voice.ts";
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
 import type { AnimationHost } from "./animation-host.ts";
@@ -52,6 +53,8 @@ export class MemoryHost implements SlidesHost {
   scripts?: ScriptsHost;
   /** Where rehearsals are kept, for a test to give: the page's local storage unless it does. */
   rehearsals?: RehearsalStore;
+  /** Where voices are kept, for a test to give: none unless it does. */
+  voice?: VoiceHost;
   /** Where the deck is kept, for a test to give. */
   deckPath?: string;
   /** The name comments are written under, for a test to give. */

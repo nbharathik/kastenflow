@@ -10,7 +10,7 @@ import { NodeSelection, type EditorState, type Selection, type Transaction } fro
 import { isTalkComment } from "../talk/model";
 import { besideRiders, putRiders, ridersOf, takeRiders } from "../talk/riders";
 import { selectBlocks, type BlocksAt } from "./block-range";
-import { asItemOf, landing, leavingRange, moveBlockTo } from "./move-block";
+import { asItemOf, dropBlankLine, landing, leavingRange, listBeside, moveBlockTo } from "./move-block";
 import { isList } from "./units";
 
 /**
@@ -64,11 +64,16 @@ export function moveBlocksTo(state: EditorState, range: BlocksAt, to: number): T
     } else {
       // Anywhere else they make a list of their own.
       const kind = list ?? schema.bullet_list!;
-      const wrapped = kind.create(null, nodes.map((item) => asItemOf(item, kind)));
-      const land = landing(tr.doc, at, wrapped, null);
-      if (!land) return null;
-      if (land.split) tr.split(land.pos);
-      put(land.split ? land.pos + 1 : land.pos, land.node);
+      const items = nodes.map((item) => asItemOf(item, kind));
+      const beside = listBeside(tr.doc, at, kind);
+      const wrapped = kind.create(null, items);
+      const land = beside === null ? landing(tr.doc, at, wrapped, null) : null;
+      if (beside !== null) put(beside, items);
+      else if (!land) return null;
+      else {
+        if (land.split) tr.split(land.pos);
+        put(land.split ? land.pos + 1 : land.pos, land.node);
+      }
     }
   } else {
     for (const node of nodes) {
@@ -79,11 +84,15 @@ export function moveBlocksTo(state: EditorState, range: BlocksAt, to: number): T
     }
   }
 
-  const moved = placed as { from: number; to: number } | null;
-  if (moved) {
-    const by = putRiders(tr, riders, moved.from, moved.to);
-    moved.from += by;
-    moved.to += by;
+  const landed = placed as { from: number; to: number } | null;
+  if (landed) {
+    const by = putRiders(tr, riders, landed.from, landed.to);
+    landed.from += by;
+    landed.to += by;
+    const steps = tr.steps.length;
+    if (doc.resolve(target).parent !== parent) dropBlankLine(tr, landed.from, tr.doc.resolve(landed.to).index() - tr.doc.resolve(landed.from).index());
+    const after = tr.mapping.slice(steps);
+    const moved = { from: after.map(landed.from), to: after.map(landed.to, -1) };
     // Siblings are selected as a range; a lone block, or ones split apart by the landing, as the first.
     let selection: Selection | null = selectBlocks(tr.doc, moved.from, moved.to);
     if (!selection) {

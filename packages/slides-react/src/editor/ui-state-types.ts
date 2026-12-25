@@ -61,6 +61,7 @@ export type DialogName =
   | "import-layouts"
   | "preflight"
   | "rehearsals"
+  | "voice"
   // The slides made from pages, looked at again after the pages changed.
   | "review-sources"
   // The keys of a show, as a card; the master of the deck (background, logo, graphics, numbers) in one place; slides made from Markdown.
@@ -197,7 +198,7 @@ export interface EditorActions {
    * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
    * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
    */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; voice?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
@@ -215,6 +216,8 @@ export interface EditorActions {
    * vault). The Master dialog links to it, only when the host gives this: a deck holds no slide-number setting of its own.
    */
   slideNumbers?(): void;
+  /** Opens the host's own list of keys, with the editor's on it. Without it the editor shows its own. */
+  shortcuts?(): void;
   /**
    * The editor went into full screen (`on`) or came out: it covers the whole window of the app, with or without this. A host that
    * has more to do (a desktop shell taking its own window full screen) does it here. The browser's Fullscreen API is not used. A host

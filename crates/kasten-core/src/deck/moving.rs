@@ -69,12 +69,38 @@ fn encoded(path: &str) -> String {
         .collect()
 }
 
+/// `text` with the whole address `old` written as `new`: not where a longer name goes
+/// on after it (`talk.deck.bak`) or before it.
+fn swapped(text: &str, old: &str, new: &str) -> String {
+    let goes_on = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_');
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (start, _) in text.match_indices(old) {
+        let end = start + old.len();
+        let mut after = text[end..].chars();
+        let longer = match after.next() {
+            None => false,
+            Some('.') => after.next().is_some_and(char::is_alphanumeric),
+            Some(c) => goes_on(c) || c == '%',
+        };
+        let inside = text[..start].chars().next_back().is_some_and(goes_on);
+        if longer || inside {
+            continue;
+        }
+        out.push_str(&text[copied..start]);
+        out.push_str(new);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
 /// `text` with every `kasten:deck/` address of the deck at `old` naming `new`.
 fn readdressed(text: &str, old: &str, new: &str) -> String {
     let address = |path: &str| format!("kasten:deck/{path}");
     let to = address(&encoded(new));
-    let out = crate::bundle::rewrite::path(text, &address(&encoded(old)), &to);
-    crate::bundle::rewrite::path(&out, &address(old), &to)
+    let out = swapped(text, &address(&encoded(old)), &to);
+    swapped(&out, &address(old), &to)
 }
 
 /// Rewrites the `kasten:deck/` addresses in every page and board that named

@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useTestEditor } from "../../../../test/editor";
+import { startLink } from "./mention";
 import { slashAllowed, slashQuery, startSlash } from "./slash";
 
 const editor = useTestEditor();
@@ -127,6 +128,44 @@ describe("the slash menu", () => {
     editor.type("/");
     expect(menu()?.textContent).toContain("Basic blocks");
     expect(menu()?.textContent).not.toContain("Template…");
+  });
+
+  it("takes the plus's own / away again when nothing is picked, and keeps what was typed", () => {
+    const plus = () => {
+      editor.open("");
+      startSlash(editor.view, 1);
+      expect(editor.doc.textContent).toBe("/");
+    };
+    plus();
+    editor.press("Escape");
+    expect(editor.doc.textContent).toBe("");
+    plus();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(menu()).toBeNull();
+    expect(editor.doc.textContent).toBe("");
+    plus();
+    editor.type("Zebras are here");
+    expect(editor.doc.textContent).toBe("Zebras are here");
+    editor.open("").type("/").press("Escape");
+    expect(editor.doc.textContent).toBe("/");
+  });
+
+  it("takes the [[ of a command away again, but not from a link written out", () => {
+    editor.open("");
+    startLink(editor.view, 1, "link");
+    editor.press("Escape");
+    expect(editor.doc.textContent).toBe("");
+    startLink(editor.view, 1, "link");
+    editor.type("Plan]]");
+    expect(editor.save()).toBe("[[Plan]]\n");
+    editor.open("").type("[[").press("Escape");
+    expect(editor.doc.textContent).toBe("[[");
+  });
+
+  it("offers a table for what the hint says to type", () => {
+    editor.open("").type("|3x3| ");
+    expect(editor.types()[0]).toBe("table");
+    expect(editor.doc.firstChild!.childCount).toBe(3);
   });
 
   it("opens from the handle's plus in an empty block", () => {

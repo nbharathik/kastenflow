@@ -12,6 +12,7 @@ import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
 import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPicture, watchDiagrams } from "../diagrams/slides";
+import { ensureMathCommands } from "../maths/commands";
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
@@ -29,6 +30,7 @@ import { onBibFiles } from "./events";
 import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
 import { allowEmbeds, embeddedPages, openTauriPresenter } from "./presenter-link";
+import { voiceHost } from "./voice-host";
 import { rehearsalStore } from "./rehearse/store";
 import { writeQuestions } from "./show-questions";
 import { useDecks } from "./store";
@@ -42,6 +44,8 @@ export interface KastenHost extends SlidesHost {
 /** A host for the deck at `path`, whose text was read with `hash`. */
 export function kastenHost(client: VaultClient, path: string, hash: string, notify: NonNullable<SlidesHost["notify"]>): KastenHost {
   let base = hash;
+  // The formulas of the deck take the person's own commands.
+  void ensureMathCommands();
   return {
     deckPath: path,
     recoveryName: client.label,
@@ -83,6 +87,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     // The brand kit (logo, colours, fonts) of the vault or the project the deck is in, and help from the assistant inside the editor's menus.
     ...brandHost(client, path),
     ...editorAi(path),
+    // What the person says on each slide, recorded in a rehearsal and kept in the vault.
+    ...voiceHost(client),
     // Diagrams: Insert → Diagram… and Edit diagram, on the vault's diagrams; and, for a picture whose diagram changed since it was drawn,
     // the diagram's version now, a fresh picture without opening its editor, and hearing that a diagram changed.
     pickDiagram: () => pickDiagramPicture(client, path),
