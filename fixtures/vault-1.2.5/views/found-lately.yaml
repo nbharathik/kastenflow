@@ -1,0 +1,9 @@
+format: 1
+name: Found lately
+icon: compass
+query: "#specimen"
+when: {updated: last-30-days}
+sort: [{key: updated, dir: desc}]
+display: {type: table, columns: [title, status], limit: 50}
+# a remark
+newer_key: {kept: true}
