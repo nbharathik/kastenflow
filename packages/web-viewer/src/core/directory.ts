@@ -5,9 +5,9 @@
 import { webAddress, type FileKind, type Picture, type Resolver, type Target, vaultPath } from "../render/index";
 import { isDay } from "./dates";
 import type { NoteInfo } from "./note";
-import { fileKind, fileTitle, isNote, namesFile } from "./paths";
+import { fileKind, fileTitle, isNote, namesFile, withoutEnding } from "./paths";
 
-const pathKey = (path: string) => path.trim().toLowerCase().replace(/\.md$/, "");
+const pathKey = (path: string) => withoutEnding(path.trim().toLowerCase());
 const titleKey = (title: string) => title.trim().toLowerCase();
 
 export type Found = { note: NoteInfo } | { choices: NoteInfo[] } | null;
@@ -22,7 +22,9 @@ export class Directory {
   /** `files` are the paths of everything visible in the vault that is no note. */
   constructor(notes: Iterable<NoteInfo>, files: Iterable<string>) {
     for (const note of notes) {
-      this.byPath.set(pathKey(note.path), note);
+      // Of `a.md` and `a.markdown` the first has the short name.
+      const key = pathKey(note.path);
+      if (!this.byPath.has(key) || note.path.endsWith(".md")) this.byPath.set(key, note);
       if (note.id && !this.byId.has(note.id)) this.byId.set(note.id, note);
       const list = this.byTitle.get(titleKey(note.title));
       if (list) list.push(note);

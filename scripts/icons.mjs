@@ -71,6 +71,9 @@ const NAMES = {
   download: "download",
   upload: "upload",
   send: "arrow-up",
+  play: "play",
+  pause: "pause",
+  aloud: "volume-2",
   stop: "square",
   attach: "paperclip",
   filter: "list-filter",
@@ -93,6 +96,7 @@ const NAMES = {
   gallery: "layout-grid",
   list: "list",
   timeline: "gantt-chart",
+  chart: "chart-column",
   // Things
   help: "circle-help",
   info: "info",

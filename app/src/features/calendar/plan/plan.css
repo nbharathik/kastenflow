@@ -1,0 +1,75 @@
+/* The narrow list of what has no day yet, beside the week. */
+
+.kasten-plan {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(176px, 21cqw, 264px);
+  min-height: 0;
+  padding: 0 2px;
+  border-radius: var(--radius-xl);
+
+  /* A to-do that has a day is carried over it. */
+  &.is-over {
+    background: var(--color-soft);
+    outline: 1px dashed var(--color-accent);
+  }
+}
+
+.kasten-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+
+  & h2 {
+    margin: 0;
+    font-size: var(--text-13);
+    font-weight: 600;
+  }
+}
+
+.kasten-plan-count {
+  flex: 1;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.kasten-plan-day {
+  display: grid;
+  gap: 4px;
+
+  & > span {
+    overflow: hidden;
+    font-size: var(--text-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.kasten-plan-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.kasten-plan-rows .ui-row {
+  cursor: grab;
+}
+
+/* The list and the days, side by side; the days take what is left. */
+.kasten-cal-main {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+
+  & > :last-child {
+    flex: 1;
+    min-width: 0;
+  }
+}

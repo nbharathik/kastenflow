@@ -24,7 +24,7 @@ export function CommentsColumn({ client, path, editor, ready, body }: Props) {
   const words = useSelectedWords(editor, ready, MOST_QUOTE);
   return (
     <aside className="kasten-comments-col" aria-label="Comments">
-      <CommentsStacks model={model} editor={editor} words={words} />
+      <CommentsStacks model={model} editor={editor} words={words} path={path} />
     </aside>
   );
 }

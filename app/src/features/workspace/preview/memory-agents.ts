@@ -5,9 +5,9 @@
 // agent's session (agent-sessions.ts), notes, boards and decks alike, so History
 // lists the session and undoing it reverts all of it, newest first, as the
 // core does with git. Agents that connect over MCP need a vault on disk, so
-// the preview has no proposals.
+// the preview has no proposals but those put there (memory-proposals.ts).
 
-import type { AgentAccess, AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, NoteMeta, Proposal, Renamed, ServerTest, SessionInfo, Undone, UndonePage, VaultRestore } from "../../../lib/vault/types";
+import type { AgentAccess, AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, NoteMeta, Proposal, ProposalPart, Renamed, ServerTest, SessionInfo, SettledPart, Undone, UndonePage, VaultRestore } from "../../../lib/vault/types";
 import { ended, timeOf } from "../../agents/policy";
 import type { Happened, HappenedAsk } from "../../../lib/vault/happened-types";
 import type { Brainstormed, Idea } from "../../chat/types";
@@ -17,8 +17,10 @@ import { chatFile, digestIn, sessionEdits, sessionsIn, type Agent } from "./agen
 import { happenedIn } from "./happened";
 import { deckHead } from "./memory-decks";
 import { MemoryDiagrams } from "./memory-diagrams";
+import { mergedInto, pendingOf, proposalFor, textOf, waitsOn } from "./memory-proposals";
 import { addFiles, below, boardTitle, group, writeCanvas, type Canvas } from "./memory-extras";
 import type { Version } from "./stored";
+import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { newId } from "./vault-text";
 
 /** How many versions the preview keeps of each note or board. */
@@ -63,8 +65,8 @@ export class MemoryAgents extends MemoryDiagrams {
     const before = was ?? renamed?.text;
     const summary = renamed ? `rename: ${renamed.old} → ${note.meta.title}` : `${this.verb ?? (existed ? "edit" : "create")}: ${note.meta.title}`;
     // The first version of a note that was there already keeps what it was, or nothing could say what changed.
-    // An agent's version stays its own: a person's edit after it is a new one.
-    if (!renamed && !this.verb && last && existed && !last.session && last.summary.startsWith("edit:") && this.now() - last.time < BATCH_MS) {
+    // An agent's version stays its own, and a named one what it was named for: a person's edit after it is a new one.
+    if (!renamed && !this.verb && last && existed && !last.session && !last.label && last.summary.startsWith("edit:") && this.now() - last.time < BATCH_MS) {
       last.text = text;
       last.time = this.now();
       if (!this.following) delete last.followed;
@@ -93,19 +95,74 @@ export class MemoryAgents extends MemoryDiagrams {
   }
 
   async proposals(): Promise<Proposal[]> {
-    return [];
+    return (this.data.proposals ?? []).map((p) => ({ ...p }));
   }
 
-  async acceptProposal(): Promise<unknown> {
-    throw new Error("The browser preview has no agent proposals");
+  /** Puts an agent's change to a page's text there, to look at and to test with. */
+  propose(path: string, wants: { after: string; client?: string; session?: string; note?: string }): Proposal {
+    const note = this.get(path);
+    const made = proposalFor(newId(this.now()), this.now(), note.meta, splitFrontmatter(note.text).body, wants);
+    (this.data.proposals ??= []).push(made);
+    this.persist();
+    return made;
   }
 
-  async acceptProposalHunks(): Promise<unknown> {
-    throw new Error("The browser preview has no agent proposals");
+  async acceptProposal(id?: string): Promise<unknown> {
+    const { before, after } = textOf(pendingOf(this.data, id));
+    return this.settleProposalPart(id!, { base: before, body: after, rest: null });
   }
 
-  async rejectProposal(): Promise<void> {
-    throw new Error("The browser preview has no agent proposals");
+  async acceptProposalHunks(id?: string, body?: string): Promise<unknown> {
+    const { before } = textOf(pendingOf(this.data, id));
+    return this.settleProposalPart(id!, { base: before, body: body!, rest: null });
+  }
+
+  async settleProposalPart(id: string, part: ProposalPart): Promise<SettledPart> {
+    const pending = pendingOf(this.data, id);
+    const { path } = textOf(pending);
+    const page = this.get(path);
+    const now = splitFrontmatter(page.text).body;
+    const text = part.body === null ? now : mergedInto(part.base, part.body, now);
+    const waits = waitsOn(pending, part, text);
+    const written = text === now ? null : await this.agentWrites(pending, path, text, page.hash);
+    const decision = this.decided(id, waits);
+    return { note: part.body === null ? null : (written ?? page), commit: written && this.data.versions![path]!.at(-1)!.id, decision, waits };
+  }
+
+  async rejectProposal(id?: string): Promise<void> {
+    this.decided(pendingOf(this.data, id).id, null);
+  }
+
+  /** Writes a page's text as a change of its own, in the agent's session. */
+  private async agentWrites({ client, session }: Agent, path: string, body: string, hash: string): Promise<NoteFile> {
+    this.verb = "edit";
+    try {
+      const { note } = await this.saveBody(path, body, hash);
+      Object.assign(this.data.versions![path]!.at(-1)!, { client, session });
+      return note;
+    } finally {
+      this.verb = null;
+    }
+  }
+
+  /** Puts what still waits in a proposal's place, or takes it off the list; answers what undoes that. */
+  private decided(id: string, waits: Proposal | null): string {
+    const list = this.data.proposals!;
+    const decision = newId(this.now());
+    (this.data.decisions ??= {})[decision] = list;
+    this.data.proposals = list.flatMap((p) => (p.id !== id ? [p] : waits ? [waits] : []));
+    this.persist();
+    return decision;
+  }
+
+  /** Has a decided change wait again. Whether `decision` was one. */
+  protected undoDecision(decision: string): boolean {
+    const list = this.data.decisions?.[decision];
+    if (!list) return false;
+    this.data.proposals = list;
+    delete this.data.decisions![decision];
+    this.persist();
+    return true;
   }
 
   async sessions(limit = 50): Promise<SessionInfo[]> {
@@ -170,6 +227,19 @@ export class MemoryAgents extends MemoryDiagrams {
     return saved;
   }
 
+  /** A page's text written by `agent`: a version of its own in the page's history. */
+  async agentEdit(agent: Agent, path: string, body: string): Promise<NoteFile> {
+    this.verb = "edit";
+    try {
+      const { note } = await this.saveBody(path, body, this.get(path).hash);
+      Object.assign(this.data.versions![path]!.at(-1)!, agent);
+      this.persist();
+      return note;
+    } finally {
+      this.verb = null;
+    }
+  }
+
   /** The core's `brainstorm`: a card for each idea, in the board's project
    * or else the inbox, put on the board in a grid, and a section called
    * `label` around them below what is there, all as `agent`. */
@@ -224,11 +294,15 @@ export class MemoryAgents extends MemoryDiagrams {
     this.data.versions = { ...versions, ...this.data.versions };
   }
 
-  /** Adds a version, keeping the latest MAX_VERSIONS. */
+  /** Adds a version, keeping the latest MAX_VERSIONS and those with a name. */
   protected keepVersion(path: string, version: Version): void {
     const list = ((this.data.versions ??= {})[path] ??= []);
     list.push(version);
-    if (list.length > MAX_VERSIONS) list.splice(0, list.length - MAX_VERSIONS);
+    while (list.length > MAX_VERSIONS) {
+      const oldest = list.findIndex((v) => !v.label);
+      if (oldest < 0 || oldest === list.length - 1) break;
+      list.splice(oldest, 1);
+    }
   }
 
   /** A chat transcript kept as a note in chats/ (the core's `save_chat`). */

@@ -14,7 +14,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
   const id = useId();
   const open = pinned || hover;
   // The note fades out for a moment after it is closed.
-  const { present, state } = usePresence(open, 90);
+  const { present, state } = usePresence(open, 140);
   const shown = useRef(children);
   if (open) shown.current = children;
 

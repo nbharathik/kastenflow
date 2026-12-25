@@ -12,6 +12,7 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { RowWindow } from "../../ui/RowWindow";
 import type { ListKeys } from "../../ui/useListKeys";
+import { WaitingLater } from "../automations/WaitingLater";
 import { caughtDay } from "../workspace/capture";
 import { dragNotes } from "../workspace/drag";
 import { titleOf } from "../workspace/names";
@@ -64,6 +65,7 @@ export function ItemList({ keys, byPath, queue, later, laterOpen, onLater, weekO
       <Capture quiet className="inbox-capture" onLeave={keys.focus} />
       <div className="inbox-list" data-scroll-list="" data-keep-scroll="inbox list">
         {fromPhone > 0 && <p className="inbox-phone">{capturedWords(fromPhone)}</p>}
+        <WaitingLater />
         <RowList label="Inbox" keys={keys} wash className="inbox-rows">
           <RowWindow ids={waiting} height={height}>
             {row}

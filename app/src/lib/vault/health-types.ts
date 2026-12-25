@@ -61,6 +61,14 @@ export interface MeaningHealth {
   running: boolean;
 }
 
+export interface FailedAutomation {
+  path: string;
+  title: string;
+  problem: string;
+  /** Milliseconds since the Unix epoch. */
+  when: number;
+}
+
 export interface Health {
   /** The change counters now. */
   revision: Revision;
@@ -109,6 +117,8 @@ export interface Health {
   /** The folder backup files go to on this computer (desktop only). */
   backupFolder?: string | null;
   meaning?: MeaningHealth | null;
+  /** The automations that are on and whose last run failed (desktop only). */
+  automations?: FailedAutomation[];
   appVersion?: string;
   /** Why the vault's settings file is not in force (it does not parse, or a newer version wrote it); the settings from before stay. */
   configProblem?: string | null;

@@ -22,10 +22,3 @@ export function shelfOf(width: number): Shelf {
   const picture = Math.round((card * 9) / 16);
   return { columns, picture, line: picture + CARD_TEXT + CARD_GAP };
 }
-
-/** The decks in lines of `columns`. */
-export function linesOf<T>(items: readonly T[], columns: number): T[][] {
-  const lines: T[][] = [];
-  for (let i = 0; i < items.length; i += columns) lines.push(items.slice(i, i + columns));
-  return lines;
-}

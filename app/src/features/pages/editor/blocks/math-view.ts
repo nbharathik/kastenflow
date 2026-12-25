@@ -13,7 +13,7 @@ import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milk
 import { $prose, $view } from "@milkdown/kit/utils";
 
 import { later } from "../../../../lib/later";
-import { openMathsDialog } from "../../../maths/commands";
+import { openMathsDialog } from "../../../maths/dialog";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { EDIT_FORMULA } from "./inline-picked";

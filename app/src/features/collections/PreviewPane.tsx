@@ -16,7 +16,7 @@ export function PreviewPane({ note, onClose, onBoard }: { note: NoteMeta; onClos
   const open = (event: MouseEvent) => useWorkspace.getState().openPath(note.path, howFrom(event));
   const where = note.project ? note.project : note.path.startsWith("inbox/") ? "Inbox" : "Pages";
   return (
-    <aside aria-label="Preview" className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-4">
+    <aside aria-label="Preview" className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-panel p-4 @max-2xl:max-h-[45%] @max-2xl:w-auto @max-2xl:border-t @max-2xl:border-l-0">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 text-18">
           <IconOrEmoji icon={iconOf(note)} />
@@ -59,7 +59,7 @@ export function PreviewPane({ note, onClose, onBoard }: { note: NoteMeta; onClos
           Peek
         </Button>
         <Button size="sm" onClick={onBoard}>
-          Add to board…
+          Add to a whiteboard
         </Button>
         <Button size="sm" onClick={() => addToAiContext([note])}>
           Add to AI context

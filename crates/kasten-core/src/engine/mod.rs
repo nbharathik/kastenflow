@@ -27,6 +27,8 @@ mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod automation_steps;
+mod automations;
 mod away;
 mod backup_check;
 mod backup_extra;
@@ -228,6 +230,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -265,6 +268,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};

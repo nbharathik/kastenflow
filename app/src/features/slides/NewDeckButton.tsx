@@ -1,5 +1,6 @@
 import { Menu } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { startDeck } from "./make-deck";
 import { PLAIN } from "./start-kept";
 import { useStartWays } from "./start-ways";
@@ -28,7 +29,7 @@ export function NewDeckButton({ onDesigns, onPages }: { onDesigns(): void; onPag
         ]}
       >
         <Icon name="plus" className="size-4" />
-        {importing ? "Importing…" : "New deck"}
+        <Words room="Importing…">{importing ? "Importing…" : "New deck"}</Words>
         <Icon name="chevron-down" className="size-3.5" />
       </Menu>
       {field}

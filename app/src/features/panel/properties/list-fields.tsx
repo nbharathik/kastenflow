@@ -130,8 +130,8 @@ export function RelationField({ value, label, onSave, self }: ListFieldProps & {
         );
       })}
       <span className="kasten-picker-anchor">
-        <button ref={anchor} type="button" className="kasten-chip-add" aria-label={`Add a page to ${label}`} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
-          + Add
+        <button ref={anchor} type="button" className={`kasten-chip-add${items.length > 0 ? "" : " is-empty"}`} aria-label={`Add a page to ${label}`} aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
+          {items.length > 0 ? "+ Add" : "Empty"}
         </button>
         {picking && (
           <NotePicker

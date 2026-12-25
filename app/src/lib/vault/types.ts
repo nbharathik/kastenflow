@@ -4,10 +4,11 @@
 
 import type { AgentModeOps } from "./agent-mode-types";
 import type { AgentsNowOps } from "./agents-now-types";
+import type { AutomationOps } from "./automation-types";
 import type { BatchOps } from "./batch-types";
 import type { TaskOps } from "./task-types";
 import type { TagChangeOps } from "./tag-change-types";
-import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
+import type { AgentMark, ChangedFile, Digest, Proposal, ProposalPart, SessionInfo, SettledPart, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardTemplate, BoardView } from "./board-types";
@@ -56,7 +57,7 @@ export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind,
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 
 // Tags, their schemas and views, starter kits: see tag-types.ts.
-export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
+export type { AddedKit, ChartInterval, ChartKind, ChartMeasure, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
 
 // Sources and highlights: see source-types.ts.
 export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceChapter, SourceHighlights, SourceInfo, SourceNotes, SourceOps, SourceRenamed } from "./source-types";
@@ -72,7 +73,7 @@ export type { GraphEdge, GraphKind, GraphNode, GraphOps, GraphScope, VaultGraph 
 export type { Happened, HappenedAgent, HappenedAsk, HappenedBy, HappenedPage, HappenedProject, HappenedTodo } from "./happened-types";
 // Agents' proposals, sessions and marks: see agent-types.ts. How much they may
 // do and where the vault can be put back to: see agent-mode-types.ts.
-export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, SessionInfo, Undone } from "./agent-types";
+export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, ProposalPart, SessionInfo, SettledPart, Undone } from "./agent-types";
 export type { AgentMode, AgentModeOps, AgentPolicy, AgentPolicyView, Checkpoint } from "./agent-mode-types";
 export type { AgentAccess, AgentNow, AgentsNow, AgentsNowOps, ServerTest, UndonePage } from "./agents-now-types";
 export { AGENT_MODES } from "./agent-mode-types";
@@ -114,6 +115,7 @@ export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan,
 export { BUNDLE_MANIFEST } from "./bundle-types";
 export type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "./search-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
+export type { AutomationOps } from "./automation-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
 /** What the core tells the window while it runs. */
@@ -139,6 +141,13 @@ export interface TaskSet {
   takenBack: boolean;
 }
 
+/** An AI action just kept, with the name it got. */
+export interface SavedAiAction {
+  path: string;
+  title: string;
+  commit: string | null;
+}
+
 export interface VaultClient
   extends SourceOps,
     ImportOps,
@@ -153,6 +162,7 @@ export interface VaultClient
     ReferenceOps,
     BundleOps,
     HealthOps,
+    AutomationOps,
     RescueOps,
     AgentModeOps,
     AgentsNowOps,
@@ -249,8 +259,8 @@ export interface VaultClient
   /** A note's text at a commit. */
   version(rev: string, path: string): Promise<string | null>;
   restoreVersion(path: string, rev: string): Promise<NoteFile>;
-  /** Names the file as it stands (a deck's "Before the committee"): a new entry in its history that changes nothing in it. Returns the entry's id. */
-  nameVersion(path: string, label: string): Promise<string>;
+  /** Names the file as it stands (a deck's "Before the committee"), or as it was at `rev`: a new entry in its history that changes nothing in it. Returns the entry's id. */
+  nameVersion(path: string, label: string, rev?: string): Promise<string>;
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
@@ -349,12 +359,16 @@ export interface VaultClient
   /** Keeps a sound for a slide in place of the one it had. `kind` is the ending of its file. */
   saveVoice?(said: { deck: string; slide: string; kind: string; ms: number; clicks: number[] }, sound: Uint8Array): Promise<DeckVoice>;
   removeVoice?(deck: string, slide: string): Promise<DeckVoice>;
+  /** Keeps `instruction` as an AI action of the vault, a new file; each of `fields` stands in it as `{{name}}`. */
+  saveAiAction?(title: string, instruction: string, fields: string[]): Promise<SavedAiAction>;
   /** Keeps `text` as the maths commands, written against the file with `baseHash`. */
   saveMathMacros?(baseHash: string, text: string): Promise<MathMacrosSaved>;
   proposals(): Promise<Proposal[]>;
   acceptProposal(id: string): Promise<unknown>;
   /** Accepts a change to a page's text with only the hunks the person kept: `body` is the text they put together. Merged with edits made since, and refused where those overlap. */
   acceptProposalHunks(id: string, body: string): Promise<unknown>;
+  /** Decides some of a proposed text change: writes what was kept, and leaves the rest waiting against the page as it then is. Merged and refused as `acceptProposalHunks` is. */
+  settleProposalPart(id: string, part: ProposalPart): Promise<SettledPart>;
   rejectProposal(id: string): Promise<void>;
   sessions(limit?: number): Promise<SessionInfo[]>;
   /** What agents did since `since` (milliseconds since the Unix epoch), session by session; your own edits are not in it. */

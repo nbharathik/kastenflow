@@ -27,6 +27,8 @@ interface ReviewState {
   refresh(): Promise<void>;
   /** Takes a decided proposal off the list before the next read. */
   drop(id: string): void;
+  /** Puts what still waits of a proposal in its place, or takes it off the list. A read that began before says no more. */
+  put(id: string, waits: Proposal | null): void;
 }
 
 export const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -53,6 +55,11 @@ export const useReview = create<ReviewState>()((set) => ({
 
   drop(id) {
     set((s) => ({ proposals: s.proposals.filter((p) => p.id !== id) }));
+  },
+
+  put(id, waits) {
+    reads++;
+    set((s) => ({ proposals: s.proposals.flatMap((p) => (p.id !== id ? [p] : waits ? [waits] : [])) }));
   },
 }));
 

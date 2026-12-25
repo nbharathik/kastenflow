@@ -16,6 +16,9 @@ use crate::own_files;
 const FILE: &str = "settings.json";
 /// Vaults remembered in "Recent".
 const MAX_RECENT: usize = 8;
+/// The minutes before a to-do's hour that a reminder may come, and the usual.
+pub const REMIND_BEFORE: [i64; 4] = [0, 5, 10, 30];
+const USUAL_REMIND_BEFORE: i64 = 0;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -60,6 +63,13 @@ pub struct AppSettings {
     pub capture_shortcut: Option<String>,
     /// System notifications while Kasten is in the background (default on).
     pub notifications: Option<bool>,
+    /// Reminders of to-dos with an hour (default off); none until the person
+    /// was asked once and said yes or no.
+    pub reminders: Option<bool>,
+    /// How many minutes before its hour a to-do is said, when changed.
+    pub remind_before: Option<i64>,
+    /// A reminder may show the to-do's own words (default off).
+    pub remind_names: Option<bool>,
     /// The browser tab is on (default off): a web page of its own inside
     /// Kasten, which is why it waits for the person to turn it on.
     pub browser: Option<bool>,
@@ -163,6 +173,23 @@ impl AppSettings {
 
     pub fn notifies(&self) -> bool {
         self.notifications.unwrap_or(true)
+    }
+
+    /// Whether to-dos with an hour are said: asked for, and notices not off.
+    pub fn reminds(&self) -> bool {
+        self.reminders.unwrap_or(false) && self.notifies()
+    }
+
+    /// How many minutes before its hour a to-do is said.
+    pub fn reminds_before(&self) -> i64 {
+        self.remind_before
+            .filter(|minutes| REMIND_BEFORE.contains(minutes))
+            .unwrap_or(USUAL_REMIND_BEFORE)
+    }
+
+    /// Whether a reminder may name its to-do: off until the person allows it.
+    pub fn names_todos(&self) -> bool {
+        self.remind_names.unwrap_or(false)
     }
 
     /// Whether the browser tab may open: off until the person turns it on.
@@ -428,6 +455,34 @@ mod tests {
         let older = AppSettings::load(&dir);
         assert!(!older.extension_on());
         assert_eq!(older.extension_port(), 7434);
+    }
+
+    #[test]
+    fn reminders_are_off_until_asked_for_and_quiet_without_notices() {
+        let dir = scratch("reminders");
+        fs::create_dir_all(&dir).unwrap();
+        // Settings saved before reminders existed still load, and nobody was asked.
+        fs::write(
+            dir.join(FILE),
+            r#"{"vault": "/notes/a", "notifications": true}"#,
+        )
+        .unwrap();
+        let older = AppSettings::load(&dir);
+        assert_eq!(older.reminders, None);
+        assert!(!older.reminds() && !older.names_todos());
+        assert_eq!(older.reminds_before(), 0);
+        AppSettings::update(&dir, |s| {
+            s.reminders = Some(true);
+            s.remind_before = Some(5);
+        })
+        .unwrap();
+        let mut settings = AppSettings::load(&dir);
+        assert!(settings.reminds() && !settings.names_todos());
+        assert_eq!(settings.reminds_before(), 5);
+        settings.remind_before = Some(-7);
+        assert_eq!(settings.reminds_before(), 0);
+        settings.notifications = Some(false);
+        assert!(!settings.reminds());
     }
 
     #[test]
