@@ -17,7 +17,7 @@ import { freshHost } from "./embed-host";
 import { embedTool } from "./embed-tools";
 import { SmartEmbed } from "./smart-embed";
 import { embeddedBox } from "../web-pictures";
-import { PICTURES } from "../web-pictures/address";
+import { describe, PICTURES, siteOf, webAddress } from "../web-pictures/address";
 
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
@@ -49,7 +49,12 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view
   }
   const dom = drawBlocks(ctx, blocks, view);
   // Pictures are linked relative to the embedded page, not this one.
-  for (const img of dom.querySelectorAll("img")) img.setAttribute("src", page.url(img.getAttribute("src") ?? ""));
+  for (const img of dom.querySelectorAll("img")) {
+    const src = img.getAttribute("src") ?? "";
+    // One on the web is never loaded from here: it is said in words.
+    if (webAddress(src)) img.replaceWith(el("span", "kasten-web-picture-said", { textContent: `Picture: ${describe(img.alt, img.getAttribute("caption") ?? img.title)} (${siteOf(webAddress(src)!)})` }));
+    else img.setAttribute("src", page.url(src));
+  }
   // Links inside read as page names, not as `[[brackets]]`.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {
     const target = parseWikiTarget(link.dataset.wikiLink ?? "");

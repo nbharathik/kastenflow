@@ -1,104 +1,124 @@
-/* The reader's selection bar, a highlight's card and the side list of
-   highlights. */
-
-/* The selection's bar and a highlight's card */
+/* The reader's selection bar, a highlight's popup (in the reader and on pages
+   kept from the web) and the frame of the reader's list of highlights. Where
+   the two stand is worked out in ui/stay-inside.ts. */
 
 .kasten-sel-bar,
-.kasten-hl-pop {
-  position: absolute;
-  z-index: 20;
-  translate: -50% 0;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-xl);
-  background: var(--color-canvas);
-  box-shadow: var(--shadow-lift, 0 12px 32px -8px rgb(15 15 15 / 0.28));
-  color: var(--color-ink);
-  user-select: none;
+.kasten-hl-place {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-float);
+  box-sizing: border-box;
 }
 
 .kasten-sel-bar {
-  padding: 5px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: var(--notion-menu-bg);
+  box-shadow: var(--notion-shadow);
+  color: var(--color-ink);
+  user-select: none;
 }
 
 .kasten-sel-row {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .kasten-sel-sep {
   width: 1px;
-  height: 18px;
-  margin: 0 3px;
+  height: 16px;
+  margin: 0 4px;
   background: var(--color-line);
 }
 
-.kasten-sel-comment {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: var(--radius-lg);
-  color: var(--color-muted);
-  font-size: var(--text-13);
-  font-weight: 550;
+.kasten-sel-row .kasten-hl-swatch,
+.kasten-hl-colors .kasten-hl-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-md);
 
-  &:hover,
-  &[aria-expanded="true"] {
-    background: var(--color-hover);
-    color: var(--color-ink);
+  &:active {
+    background: var(--color-selected);
   }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+}
+
+/* The colour used last: a comment's highlight gets it. */
+.kasten-sel-row .kasten-hl-swatch.is-last::before {
+  box-shadow:
+    0 0 0 2px var(--notion-menu-bg),
+    0 0 0 3px var(--color-faint);
 }
 
 .kasten-sel-note {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
   width: 280px;
-  padding: 6px 3px 2px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
+}
+
+.kasten-sel-pop .kasten-sel-note {
+  padding: 0;
 }
 
 .kasten-sel-note textarea,
 .kasten-hl-comment {
   width: 100%;
-  padding: 7px 9px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
   outline: none;
   background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
   font-size: var(--text-13);
   line-height: 1.45;
-  resize: vertical;
+  resize: none;
   user-select: text;
 
   &:focus {
-    border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+    border-color: var(--color-accent);
+  }
+
+  &::placeholder {
+    color: var(--color-muted);
   }
 }
 
-.kasten-sel-save,
-.kasten-hl-primary {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-lg);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-13);
-  font-weight: 600;
-
-  &:disabled {
-    opacity: 0.7;
-  }
+.kasten-hl-comment {
+  min-height: 52px;
+  max-height: 168px;
 }
 
-.kasten-sel-save {
-  align-self: flex-end;
+/* The popup's own box is the one that is placed; the shared popup draws it. */
+.kasten-hl-place {
+  width: 288px;
 }
 
-.kasten-hl-pop {
+.kasten-popup.kasten-hl-pop {
+  position: relative;
+  z-index: auto;
+  max-height: var(--inside-height, 80vh);
+  overflow-y: auto;
+  outline: none;
+}
+
+.kasten-hl-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 300px;
-  padding: 10px;
+  padding: 8px;
 }
 
 .kasten-hl-colors {
@@ -108,36 +128,12 @@
 
 .kasten-hl-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-
-  & button:not(.kasten-hl-primary) {
-    height: 30px;
-    padding: 0 10px;
-    border-radius: var(--radius-lg);
-    color: var(--color-muted);
-    font-size: var(--text-13);
-    font-weight: 550;
-
-    &:hover {
-      background: var(--color-hover);
-      color: var(--color-ink);
-    }
-
-    &.is-danger:hover {
-      color: var(--notion-red);
-    }
-  }
+  align-items: center;
+  gap: 2px;
 
   & .kasten-hl-primary {
     margin-right: auto;
   }
-}
-
-.kasten-hl-note {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-12);
 }
 
 /* The side list */
@@ -146,104 +142,38 @@
   flex: none;
   width: 288px;
   overflow: auto;
-  padding: 14px 12px 40px;
+  box-sizing: border-box;
+  padding: 0 8px 40px;
   border-left: 1px solid var(--color-line);
   background: var(--color-canvas);
-
-  & ol {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
 }
 
 .kasten-reader-list-head {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   display: flex;
+  height: 40px;
   align-items: center;
-  gap: 6px;
-  margin: 0 4px 10px;
-  color: var(--color-muted);
-  font-size: var(--text-12);
+  justify-content: space-between;
+  padding: 0 4px 0 6px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: var(--text-13);
   font-weight: 500;
 }
 
+.kasten-reader-list-count {
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
 .kasten-reader-list-empty {
-  margin: 4px;
+  margin: 4px 6px;
   color: var(--color-muted);
   font-size: var(--text-13);
   line-height: 1.5;
-}
-
-.kasten-reader-item {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: 100%;
-  padding: 9px 10px 9px 13px;
-  border-radius: var(--radius-lg);
-  background: var(--color-panel);
-  box-shadow: inset 3px 0 0 var(--swatch-yellow);
-  text-align: left;
-  transition: background-color var(--motion-fast);
-
-  &.is-green {
-    box-shadow: inset 3px 0 0 var(--swatch-green);
-  }
-
-  &.is-blue {
-    box-shadow: inset 3px 0 0 var(--swatch-blue);
-  }
-
-  &.is-pink {
-    box-shadow: inset 3px 0 0 var(--swatch-pink);
-  }
-
-  &.is-purple {
-    box-shadow: inset 3px 0 0 var(--swatch-purple);
-  }
-
-  &:hover {
-    background: var(--color-hover);
-  }
-
-  &[draggable="true"] {
-    cursor: grab;
-  }
-}
-
-.kasten-reader-item-text {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-13);
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.kasten-reader-item-comment {
-  color: var(--color-muted);
-  font-size: var(--text-13);
-  font-style: italic;
-  line-height: 1.4;
-}
-
-.kasten-reader-item-meta {
-  color: var(--color-muted);
-  font-size: var(--text-12);
-}
-
-.kasten-reader-item-card {
-  margin-left: 4px;
-  color: var(--color-accent);
-}
-
-@media (max-width: 900px) {
-  .kasten-reader-list {
-    display: none;
-  }
 }
 
 /* Where the reader's find found its text. */

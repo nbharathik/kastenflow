@@ -13,6 +13,7 @@ use super::Site;
 use super::common::{name_of, write_c_nv_pr, write_xfrm};
 use super::shape::corner;
 use crate::cx::Cx;
+use crate::film::{self, Living};
 use crate::media::Picture;
 use crate::rels;
 use crate::style::{combined, write_effects, write_line};
@@ -146,9 +147,10 @@ fn write_pic(
     base: &Base,
     site: &Site,
     picture: &Picture,
-    crop: Option<&Crop>,
+    fit: Fit,
     mask: Option<&Mask>,
 ) {
+    let crop = fit.crop;
     let Site {
         id,
         frame,
@@ -166,7 +168,11 @@ fn write_pic(
 
     x.open("p:pic");
     x.open("p:nvPicPr");
-    write_c_nv_pr(x, cx, *id, &name, base);
+    if fit.living.is_some_and(Living::is_film) {
+        film::write_c_nv_pr(x, *id, &name, base.alt.as_deref());
+    } else {
+        write_c_nv_pr(x, cx, *id, &name, base);
+    }
     x.open("p:cNvPicPr");
     x.open("a:picLocks")
         .flag("noGrp", ph.is_some())
@@ -176,6 +182,9 @@ fn write_pic(
     x.open("p:nvPr");
     if let Some(ph) = ph {
         ph.write(x);
+    }
+    if let Some(living) = fit.living {
+        living.write(x);
     }
     x.close();
     x.close();
@@ -276,6 +285,8 @@ fn write_empty_slot(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
 struct Fit<'a> {
     crop: Option<&'a Crop>,
     covers: bool,
+    /// What it still has of the animation it was made from.
+    living: Option<&'a Living>,
 }
 
 fn place(
@@ -302,7 +313,7 @@ fn place(
                 extra: slides_core::Extra::new(),
             };
             let crop = fit.crop.or_else(|| fit.covers.then_some(&made));
-            write_pic(x, cx, base, site, &picture, crop, mask);
+            write_pic(x, cx, base, site, &picture, Fit { crop, ..fit }, mask);
         }
         Err(reason) => {
             // The picture of a formula comes from the host; without it, the formula's source is the next best thing.
@@ -335,15 +346,22 @@ pub fn write_image(x: &mut Xml, cx: &mut Cx, el: &ImageEl, site: &Site) {
         }
         return;
     }
+    let path = el.src.trim();
+    // A picture that cannot be shown has no film to play in its place.
+    let living = cx
+        .picture(path)
+        .is_ok()
+        .then(|| film::prepare(cx, el, site.id));
     place(
         x,
         cx,
         &el.base,
         site,
-        el.src.trim(),
+        path,
         Fit {
             crop: el.crop.as_ref(),
             covers: el.covers(),
+            living: living.as_ref(),
         },
         el.mask.as_ref(),
     );

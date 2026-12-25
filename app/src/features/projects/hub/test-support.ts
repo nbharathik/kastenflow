@@ -36,6 +36,7 @@ export function summary(folder: string, over: Partial<ProjectSummary> = {}): Pro
     notes: 0,
     boards: 0,
     decks: 0,
+    diagrams: 0,
     ...over,
   };
 }

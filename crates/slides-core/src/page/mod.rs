@@ -14,7 +14,10 @@ use ts_rs::TS;
 
 use crate::model::Run;
 
+mod beside;
 mod build;
+mod choose;
+mod form;
 mod inline;
 mod lines;
 mod made;
@@ -29,6 +32,8 @@ mod tests;
 mod tests_build;
 
 pub use build::{Sizes, contents, has_media, media_elements, split, text_paragraphs};
+pub use choose::{Before, Room, choose, remake, shown};
+pub use form::{Form, make};
 pub use inline::page_link;
 pub use made::{is_fingerprint, made_of};
 pub use parse::blocks;

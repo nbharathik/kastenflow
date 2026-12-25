@@ -7,11 +7,12 @@ import "./web-pictures.css";
 
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { openWeb } from "../../../../shell/web-links";
 import type { WebPictures } from "../files";
 import { closesWith } from "../ui/close-with-editor";
 import { el, withGlyph } from "../ui/dom";
 import { Popover } from "../ui/popover";
-import { siteOf, webPicturesIn } from "./address";
+import { describe, siteOf, webPicturesIn } from "./address";
 import { countOnWeb, keepPictures, notDrawn, redraw, showOnce, webPicturesOf } from "./state";
 
 export interface Picture {
@@ -24,7 +25,7 @@ export interface Picture {
 interface Choice {
   key: string;
   label: string;
-  run: () => void;
+  run: (event?: MouseEvent) => void;
 }
 
 interface Around {
@@ -92,7 +93,7 @@ export class WebPictureBox {
   }
 
   private get name(): string {
-    return this.picture.alt.trim() || this.picture.caption.trim() || "Picture from the web";
+    return describe(this.picture.alt, this.picture.caption);
   }
 
   /** What the second line says: the site, what is going on, or what went wrong. */
@@ -122,11 +123,12 @@ export class WebPictureBox {
         },
       });
     }
-    if (embedded || !view.editable) return choices;
+    const open: Choice = { key: "open", label: "Open", run: (event) => openWeb(address, event?.shiftKey ?? false) };
+    if (embedded || !view.editable) return [...choices, open];
     choices.push({ key: "keep", label: "Keep in my notes", run: () => void keepPictures(view, web, [address]) });
     const count = countOnWeb(view);
     if (count > 1) choices.push({ key: "all", label: `Keep all ${count}`, run: () => void keepPictures(view, web, [...webPicturesIn(view.state.doc)]) });
-    return choices;
+    return [...choices, open];
   }
 
   /** The picture itself, once it was asked for. */
@@ -159,7 +161,7 @@ export class WebPictureBox {
       button.dataset.key = key;
       // Not `disabled`, which would drop the keyboard's place.
       button.setAttribute("aria-disabled", String(busy));
-      button.addEventListener("click", () => void (busy || run()));
+      button.addEventListener("click", (event) => void (busy || run(event)));
       actions.append(button);
     }
     const bar = el("div", "kasten-web-picture-bar");
@@ -186,8 +188,8 @@ export class WebPictureBox {
   }
 
   private openMenu(choices: Choice[]): void {
-    const icons: Record<string, string> = { show: "icon:eye", keep: "icon:download", all: "icon:download" };
-    const items = choices.map(({ key, label, run }) => ({ key, label, icon: icons[key]!, onPick: run }));
+    const icons: Record<string, string> = { show: "icon:eye", keep: "icon:download", all: "icon:download", open: "icon:arrow-up-right" };
+    const items = choices.map(({ key, label, run }) => ({ key, label, icon: icons[key]!, onPick: () => run() }));
     closesWith(this.around.view, new Popover([{ items }], { anchor: () => this.dom.getBoundingClientRect(), label: "Picture from the web", ownKeys: true }));
   }
 

@@ -1,16 +1,16 @@
 // What the overview's All tab lists: the project's pages, cards (captures
-// among them), whiteboards and decks as one list, found as you type and
-// filtered by type, tag and dates. Pure functions over the window's lists,
+// among them), whiteboards, decks and diagrams as one list, found as you type
+// and filtered by type, tag and dates. Pure functions over the window's lists,
 // using the Library's reading of the search box (`tag:`, `type:`, `on:`,
 // `created:`, `updated:`, `after:`, `before:`) so both places mean the same.
 
-import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
+import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../../lib/vault/types";
 import { dateFilterSpan, type DateFilter } from "../../library/date-filter";
 import { passesDates, rowDates, type Query } from "../../library/filters";
 import { iconOf, titleOf } from "../../workspace/names";
 import { lineIcon } from "../../../ui/glyph";
 
-export type ItemKind = "page" | "card" | "board" | "deck";
+export type ItemKind = "page" | "card" | "board" | "deck" | "diagram";
 
 export interface Item {
   /** Unique: the path. */
@@ -38,6 +38,7 @@ export interface Item {
   note?: NoteMeta;
   board?: BoardInfo;
   deck?: DeckInfo;
+  diagram?: DiagramInfo;
 }
 
 export const CAPTURE_TAG = "capture";
@@ -67,10 +68,13 @@ function noteItem(note: NoteMeta): Item {
 const boardItem = (board: BoardInfo): Item => ({ key: board.path, kind: "board", capture: false, path: board.path, title: board.title, icon: lineIcon("board"), tags: [], ...rowDates({ created: null, updated: null, modified: board.modified }), haystack: board.title.toLowerCase(), type: "board", board });
 const deckItem = (deck: DeckInfo): Item => ({ key: deck.path, kind: "deck", capture: false, path: deck.path, title: deck.title, icon: lineIcon("present"), tags: [], ...rowDates({ created: null, updated: null, modified: deck.modified }), haystack: deck.title.toLowerCase(), type: "deck", deck });
 
-/** Everything in the project at `folder`: its pages and cards (the project page itself left out), whiteboards and decks. */
-export function itemsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[], decks: readonly DeckInfo[], folder: string): Item[] {
+const diagramItem = (diagram: DiagramInfo): Item => ({ key: diagram.path, kind: "diagram", capture: false, path: diagram.path, title: diagram.title, icon: lineIcon("diagram"), tags: [], ...rowDates({ created: null, updated: null, modified: diagram.modified }), haystack: diagram.title.toLowerCase(), type: "diagram", diagram });
+
+/** Everything in the project at `folder`: its pages and cards (the project page itself left out), whiteboards, decks and diagrams. */
+export function itemsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[], decks: readonly DeckInfo[], folder: string, diagrams: readonly DiagramInfo[] = []): Item[] {
+  const here = (thing: { project: string | null }) => thing.project === folder;
   const mine = notes.filter((n) => n.project === folder && n.kind !== "template" && n.kind !== "project" && n.kind !== "chat");
-  return [...mine.map(noteItem), ...boards.filter((b) => b.project === folder).map(boardItem), ...decks.filter((d) => d.project === folder).map(deckItem)];
+  return [...mine.map(noteItem), ...boards.filter(here).map(boardItem), ...decks.filter(here).map(deckItem), ...diagrams.filter(here).map(diagramItem)];
 }
 
 export interface ItemFilters {
@@ -143,7 +147,7 @@ export function sortItems(items: readonly Item[], sort: Sort): Item[] {
 /** What the type column says. */
 export function typeLabel(item: Pick<Item, "kind" | "capture">): string {
   if (item.capture) return "Capture";
-  return { page: "Page", card: "Card", board: "Whiteboard", deck: "Deck" }[item.kind];
+  return { page: "Page", card: "Card", board: "Whiteboard", deck: "Deck", diagram: "Diagram" }[item.kind];
 }
 
 /** Every tag the items carry, the most used first. */

@@ -151,3 +151,14 @@
     border-radius: var(--radius-md);
   }
 }
+
+/* The empty picture's field while a web address is in it. */
+.kasten-page-editor .milkdown .is-web-address .image-preview {
+  display: none;
+}
+
+/* In an embedded page: the words only. */
+.kasten-page-editor .milkdown .kasten-web-picture-said {
+  color: var(--notion-text-2);
+  font-size: var(--text-13);
+}

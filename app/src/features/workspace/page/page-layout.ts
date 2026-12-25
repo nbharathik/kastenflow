@@ -4,7 +4,8 @@
 // picking the default clears its key. A value set by hand that Kasten does
 // not know stays in the file as it is, and the default shows. The same
 // header also holds where its links open (`opens`) and how it is drawn
-// (`layout`), which have no default to differ from.
+// (`layout`), which have no default to differ from, and for a talk the look
+// of its slides (`slides-theme`: a theme's name or a template deck's path).
 
 import { create } from "zustand";
 
@@ -26,10 +27,13 @@ export const LAYOUT_VALUES = {
   width: ["normal", "wide", "full"],
   text: ["small", "normal", "large", "xl"],
   opens: OPENS,
-  layout: ["sections", "smart"],
+  layout: ["sections", "smart", "talk"],
 } as const satisfies Record<LayoutKey, readonly string[]>;
 
-export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] };
+/** The key of the look of a talk's slides; any one line of text is a value. */
+export const SLIDES_THEME = "slides-theme";
+
+export type PageLayout = { [K in LayoutKey]?: (typeof LAYOUT_VALUES)[K][number] } & { [SLIDES_THEME]?: string };
 
 export const isLayoutKey = (key: string): key is LayoutKey => Object.hasOwn(LAYOUT_VALUES, key);
 
@@ -41,6 +45,7 @@ export function readLayout(prefix: string): PageLayout {
     const value = values[key];
     if (value !== undefined && allowed.includes(value)) layout[key] = value;
   }
+  if (values[SLIDES_THEME]) layout[SLIDES_THEME] = values[SLIDES_THEME];
   return layout as PageLayout;
 }
 
@@ -99,7 +104,7 @@ export function takeLayout(session: PageSession, layout: PageLayout): void {
 }
 
 /** Sets or clears one key of a page's own layout, and writes it. */
-export function setLayout(session: PageSession, key: LayoutKey, value: string | null): void {
+export function setLayout(session: PageSession, key: LayoutKey | typeof SLIDES_THEME, value: string | null): void {
   const own: Record<string, string> = { ...usePageLayouts.getState().of.get(session) };
   if (value === null) delete own[key];
   else own[key] = value;

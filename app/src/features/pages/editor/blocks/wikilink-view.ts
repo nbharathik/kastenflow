@@ -28,6 +28,8 @@ import { closeCalendar, dayOfLink, drawDay, goToDay, onOpenDay, redateLink, togg
 import { EmbedCard, redrawDays } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
+import { isProjectViewTarget, ProjectViewEmbed } from "./project-view-embed";
+import { viewInHeading } from "../project-view";
 import { wikiLinkSchema } from "../wikilink";
 
 /** Stops the watch that draws the days again when another begins; it runs while there are mentions. */
@@ -58,6 +60,7 @@ class WikiLinkView implements NodeView {
   private database: DatabaseEmbed | null = null;
   private deck: DeckEmbed | null = null;
   private diagram: DiagramEmbed | null = null;
+  private projectView: ProjectViewEmbed | null = null;
   private chooser: Popover | null = null;
 
   constructor(
@@ -70,11 +73,12 @@ class WikiLinkView implements NodeView {
     this.dom = el("span", "kasten-mention", { contentEditable: "false" });
     this.dom.addEventListener("mousedown", (event) => {
       // An embedded whiteboard, database, deck or diagram takes its own clicks.
-      if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.card?.owns(event.target)) return;
+      if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return;
       // The middle button opens a new tab, as in a browser.
       if (event.button !== 0 && event.button !== 1) return;
       // A page, deck or diagram shown in place acts on a click (below): pressing it to
       // select its text or to drag its block opens nothing.
+      if (this.projectView) return;
       if (this.card || this.deck || this.diagram) {
         if (inHead(event.target)) event.preventDefault();
         return;
@@ -154,6 +158,7 @@ class WikiLinkView implements NodeView {
     this.database?.destroy();
     this.deck?.destroy();
     this.diagram?.destroy();
+    this.projectView?.destroy();
     // A smart page shown in place stops with its page.
     this.card?.reset();
   }
@@ -168,7 +173,7 @@ class WikiLinkView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.card?.owns(event.target)) return true;
+    if (this.board?.owns(event.target) || this.database?.owns(event.target) || this.deck?.owns(event.target) || this.diagram?.owns(event.target) || this.projectView?.owns(event.target) || this.card?.owns(event.target)) return true;
     // A head's icon tool is a button the keyboard presses: the editor leaves its keys alone.
     if (event.type === "keydown" && event.target instanceof Element && event.target.closest(".kasten-embed-tool")) return true;
     return event.type === "mousedown" || event.type === "click";
@@ -185,6 +190,9 @@ class WikiLinkView implements NodeView {
     const { title, heading } = parseWikiTarget(String(this.node.attrs.value));
     const how = linkHowOf(event);
     if (how === "here" && this.pickDay()) return;
+    // A project's view opens in its project.
+    const view = viewInHeading(heading);
+    if (view && links.openProjectView) return links.openProjectView(title, view, how);
     // `[[#Heading]]` goes to a heading on this page.
     if (!title && heading) return links.open("", how, heading);
     // A file opens, or does nothing when it is not there; it never makes a page.
@@ -235,8 +243,9 @@ class WikiLinkView implements NodeView {
 
   /** What the link shows: a whiteboard, a database, a deck or a page in
    * place, or a mention (a file that has no view of its own is one too). */
-  private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "page" | "mention" {
+  private kind(value: string, embed: boolean): "board" | "database" | "deck" | "diagram" | "project" | "page" | "mention" {
     if (!embed || !this.alone()) return "mention";
+    if (isProjectViewTarget(value)) return "project";
     const target = parseWikiTarget(value).title;
     if (isBoardTarget(target)) return "board";
     if (isDatabaseTarget(target)) return "database";
@@ -268,12 +277,16 @@ class WikiLinkView implements NodeView {
       this.diagram.destroy();
       this.diagram = null;
     }
+    if (kind !== "project" && this.projectView) {
+      this.projectView.destroy();
+      this.projectView = null;
+    }
     if (kind !== "page" && this.card) {
       this.card.reset();
       this.card = null;
     }
     if (kind !== "mention") {
-      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : ""}`;
+      this.dom.className = `kasten-embed${kind === "board" ? " kasten-board-embed" : kind === "database" ? " kasten-db-embed" : kind === "deck" ? " kasten-deck-embed" : kind === "diagram" ? " kasten-diagram-embed" : kind === "project" ? " kasten-project-embed" : ""}`;
       this.dom.title = "";
       this.dom.dataset.wikiLink = value;
     }
@@ -292,6 +305,10 @@ class WikiLinkView implements NodeView {
     if (kind === "diagram") {
       this.diagram ??= new DiagramEmbed(this.dom, this.ctx);
       return this.diagram.render(value);
+    }
+    if (kind === "project") {
+      this.projectView ??= new ProjectViewEmbed(this.dom, this.ctx);
+      return this.projectView.render(value);
     }
     if (kind === "page") {
       this.card ??= new EmbedCard(this.dom, this.ctx, this.view);

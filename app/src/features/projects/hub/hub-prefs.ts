@@ -13,7 +13,7 @@ export interface HubPrefs {
   status: StatusFilter;
 }
 
-export const DEFAULT_HUB: HubPrefs = { layout: "gallery", sort: "manual", status: "all" };
+export const DEFAULT_HUB: HubPrefs = { layout: "list", sort: "manual", status: "all" };
 
 const KEY = "kasten.projects-hub";
 

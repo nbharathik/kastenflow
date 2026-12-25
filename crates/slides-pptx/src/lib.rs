@@ -15,6 +15,7 @@ mod color;
 mod cx;
 mod elements;
 mod error;
+mod film;
 mod fonts;
 pub mod import;
 mod kept;
@@ -356,9 +357,14 @@ pub fn export_with(
         images,
         warnings,
         kept,
+        animation_tags,
         ..
     } = shared;
     images.add_to(&mut package);
+    for (n, xml) in animation_tags.into_iter().enumerate() {
+        let name = format!("ppt/tags/animation{}.xml", n + 1);
+        package.add(&name, package::CT_TAGS, xml);
+    }
     kept.add_to(&mut package);
     Ok(Exported {
         bytes: package.finish()?,

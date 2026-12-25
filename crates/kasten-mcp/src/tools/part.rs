@@ -202,7 +202,7 @@ mod tests {
             let told = part(&note, &wanted).unwrap();
             let text = told["body"].as_str().unwrap();
             assert!(text.len() <= PART && text.ends_with('\n'));
-            assert_eq!(told.get("title").is_some(), true);
+            assert!(told.get("title").is_some());
             read.push_str(text);
             parts += 1;
             match told["next"]["from"].as_u64() {

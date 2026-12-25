@@ -24,6 +24,9 @@ pub enum OpClass {
     /// An op that waits for a person whoever is trusted (a full rewrite, a tag
     /// schema, a template, a deck or board or diagram sent to the trash).
     Always(String),
+    /// An op only a person may let through, whatever mode holds: autonomous
+    /// mode does not lift it (a change to a skill, which instructs every agent).
+    Person(String),
     /// Never done by an agent, in any mode.
     Hard(String),
 }
@@ -49,7 +52,7 @@ pub enum Decision {
 
 const REVIEW_ALL: &str = "Review everything is on, so every change waits for your review";
 
-/// The three modes against the four kinds of op (the table in the guardrails).
+/// The three modes against the kinds of op (the table in the guardrails).
 pub fn decide(mode: AgentMode, class: OpClass) -> Decision {
     let plain = Commit {
         autonomous: false,
@@ -61,6 +64,7 @@ pub fn decide(mode: AgentMode, class: OpClass) -> Decision {
     };
     match (mode, class) {
         (_, OpClass::Hard(why)) => Decision::Refuse(Error::Invalid(why)),
+        (_, OpClass::Person(why)) => Decision::Propose(why),
         (AgentMode::Review, OpClass::Ordinary) => Decision::Propose(REVIEW_ALL.to_owned()),
         (AgentMode::Review | AgentMode::Balanced, OpClass::Soft(why) | OpClass::Always(why)) => {
             Decision::Propose(why)
@@ -183,21 +187,22 @@ mod tests {
                 OpClass::Ordinary,
                 OpClass::Soft("soft".into()),
                 OpClass::Always("always".into()),
+                OpClass::Person("person".into()),
                 OpClass::Hard("hard".into()),
             ]
         };
         let expected = [
             (
                 AgentMode::Review,
-                ["propose", "propose", "propose", "refuse"],
+                ["propose", "propose", "propose", "propose", "refuse"],
             ),
             (
                 AgentMode::Balanced,
-                ["commit", "propose", "propose", "refuse"],
+                ["commit", "propose", "propose", "propose", "refuse"],
             ),
             (
                 AgentMode::Autonomous,
-                ["lifted", "lifted", "auto", "refuse"],
+                ["lifted", "lifted", "auto", "propose", "refuse"],
             ),
         ];
         for (mode, want) in expected {

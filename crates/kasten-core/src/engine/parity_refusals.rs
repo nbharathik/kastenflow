@@ -17,7 +17,15 @@ use crate::slug::slugify;
 
 /// The page header keys an agent may set; the title is `rename_note`, the
 /// lock is the person's.
-const META_KEYS: [&str; 6] = ["icon", "cover", "font", "width", "text", "layout"];
+const META_KEYS: [&str; 7] = [
+    "icon",
+    "cover",
+    "font",
+    "width",
+    "text",
+    "layout",
+    "slides-theme",
+];
 
 /// The longest value of a page header setting an agent may write: an icon,
 /// a picture's address or a choice, never a block of text.
@@ -28,6 +36,17 @@ const COLLECTION_KEYS: [&str; 6] = ["icon", "query", "when", "filter", "sort", "
 
 fn bad(message: impl Into<String>) -> Error {
     Error::Invalid(message.into())
+}
+
+/// Refuses a path that is not a board.
+fn board_file(path: &str) -> Result<()> {
+    if path.ends_with(".canvas") {
+        Ok(())
+    } else {
+        Err(bad(format!(
+            "{path} is not a whiteboard: this changes a .canvas file"
+        )))
+    }
 }
 
 /// Refuses a path that is not a note.
@@ -147,6 +166,16 @@ impl Kasten {
                 fields,
                 allow_duplicate,
             } => self.reference_refusals(kind, key, fields, *allow_duplicate),
+            AgentOp::RenameBoard { path, title } => {
+                board_file(path)?;
+                crate::board::checked_title(title)?;
+                self.no_locked_board_mentions(path, "rename it")
+            }
+            AgentOp::MoveBoard { path, .. } => {
+                board_file(path)?;
+                self.no_locked_board_mentions(path, "move it")
+            }
+            AgentOp::DuplicateBoard { path } => board_file(path),
             AgentOp::RenameDiagram { path, title } => {
                 self.diagram_file(path)?;
                 if title.trim().is_empty() {
@@ -178,7 +207,25 @@ impl Kasten {
     /// that embed it, which are rewritten: a locked note cannot be.
     fn no_locked_mentions(&self, path: &str, doing: &str) -> Result<()> {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let lower = name.to_lowercase();
+        self.no_locked_names(&[name.to_owned()], doing)
+    }
+
+    /// The same for a board, which a link also names by its title and an
+    /// address by its path; a locked node's words on another board hold too.
+    fn no_locked_board_mentions(&self, path: &str, doing: &str) -> Result<()> {
+        let names = crate::board::names_in_links(&self.vault, path)?;
+        self.no_locked_names(&names, doing)?;
+        match crate::board::locked_words_naming(&self.vault, &names)? {
+            Some(board) => Err(bad(format!(
+                "A locked note on the board {board} names {}, so an agent cannot {doing}",
+                names[0]
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    fn no_locked_names(&self, names: &[String], doing: &str) -> Result<()> {
+        let lower: Vec<String> = names.iter().map(|name| name.to_lowercase()).collect();
         // Every note is read: a lock in a header the typed reader gives up on
         // is seen only by `locked_for_agents`, which counts an unreadable
         // header as locked (the index's own column does not see it).
@@ -187,12 +234,13 @@ impl Kasten {
                 continue;
             };
             // Links name a file whatever its case (Windows and macOS do not tell them apart).
-            if note.text.to_lowercase().contains(&lower)
+            let text = note.text.to_lowercase();
+            if let Some(at) = lower.iter().position(|name| text.contains(name))
                 && super::agent_refusals::locked_for_agents(&note)
             {
                 return Err(bad(format!(
-                    "{} is locked and names {name}, so an agent cannot {doing}",
-                    meta.path
+                    "{} is locked and names {}, so an agent cannot {doing}",
+                    meta.path, names[at]
                 )));
             }
         }

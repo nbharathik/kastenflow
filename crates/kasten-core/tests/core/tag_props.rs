@@ -291,3 +291,96 @@ fn an_agent_and_a_change_out_of_date_are_refused() {
     );
     assert_eq!(all(t.vault.root()), before);
 }
+
+/// A project page whose `overview` holds these lines.
+fn project_with(lines: &[&str]) -> String {
+    let list: Vec<String> = lines
+        .iter()
+        .map(|line| format!("    - {}\n", serde_json::to_string(line).unwrap()))
+        .collect();
+    format!(
+        "---\nid: CINEMA\ntitle: Cinema\ntype: project\nprops:\n  overview:\n{}---\nHome\n",
+        list.concat()
+    )
+}
+
+#[test]
+fn a_projects_long_views_are_written_and_read_back_whole() {
+    let (t, k) = open();
+    let page = "projects/cinema/_project.md";
+    fs::create_dir_all(t.vault.root().join("projects/cinema")).unwrap();
+    fs::write(t.vault.root().join(page), project_with(&["not json"])).unwrap();
+    // Twelve views with more columns than anyone has, and quotes, colons and
+    // hashes where YAML would trip over them.
+    let columns: Vec<String> = (0..80).map(|n| format!("ein Feld: #{n} \"é\"")).collect();
+    let lines: Vec<String> = (0..12)
+        .map(|n| {
+            json!({"name": format!("View {n}"), "type": "table", "columns": columns}).to_string()
+        })
+        .collect();
+    let props = json!({ "overview": lines });
+    let saved = k
+        .update_props(&Actor::Human, page, props.as_object().unwrap(), NOW)
+        .unwrap();
+    assert_eq!(json!(saved.meta.props["overview"]), json!(lines));
+    let again = k.read(page).unwrap();
+    assert_eq!(json!(again.meta.props["overview"]), json!(lines));
+}
+
+#[test]
+fn a_projects_views_over_its_tasks_follow_and_those_over_its_pages_do_not() {
+    let (t, k) = open();
+    let tasks = r#"{"name":"Mine","type":"kanban","scope":"project","of":"tasks","group_by":"status","date":"due","start":"due","end":"due","filter":[{"key":"status","op":"is","value":"Todo"}],"sort":[{"key":"due","dir":"asc"}],"columns":["status","due"],"widths":{"due":90},"mine":"status"}"#;
+    let timeline = r#"{"name":"Timeline","type":"timeline","scope":"project","tab":"timeline","of":"tasks","start":"due"}"#;
+    let pages = r#"{"name":"Pages by status","type":"table","scope":"project","of":"pages","group_by":"status","columns":["status","due"]}"#;
+    let old = r#"{"name":"Old","type":"table","scope":"project","columns":["status","due"]}"#;
+    let properties = r#"{"properties":[{"key":"status","type":"select","options":["Todo"]},{"key":"due","type":"date"}]}"#;
+    let page = project_with(&[tasks, timeline, pages, old, properties, "not json"]);
+    fs::create_dir_all(t.vault.root().join("projects/cinema")).unwrap();
+    fs::write(t.vault.root().join("projects/cinema/_project.md"), &page).unwrap();
+    k.rescan(NOW.millis).unwrap();
+    k.commit_external().unwrap();
+    let change = PropertyChange {
+        properties: vec![
+            json!({"key": "state", "type": "select", "options": ["To do", "Doing", "Done"]}),
+            json!({"key": "by", "type": "date"}),
+            json!({"key": "priority", "type": "select", "options": ["Low", "Medium", "High"]}),
+        ],
+        renamed: vec![renamed("status", "state"), renamed("due", "by")],
+        options: vec![RenamedOption {
+            key: "state".to_owned(),
+            from: "Todo".to_owned(),
+            to: "To do".to_owned(),
+        }],
+    };
+    let report = k
+        .change_tag_properties(&Actor::Human, "task", &change, NOW)
+        .unwrap();
+    assert!(report.projects.contains(&"Cinema".to_owned()));
+
+    let note = k.read("projects/cinema/_project.md").unwrap();
+    let lines: Vec<&str> = note.meta.props["overview"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| line.as_str().unwrap())
+        .collect();
+    let view: Value = serde_json::from_str(lines[0]).unwrap();
+    assert_eq!(
+        view,
+        json!({"name": "Mine", "type": "kanban", "scope": "project", "of": "tasks",
+            "group_by": "state", "date": "by", "start": "by", "end": "by",
+            "filter": [{"key": "state", "op": "is", "value": "To do"}],
+            "sort": [{"key": "by", "dir": "asc"}], "columns": ["state", "by"],
+            "widths": {"by": 90}, "mine": "status"})
+    );
+    let view: Value = serde_json::from_str(lines[1]).unwrap();
+    assert_eq!(
+        (&view["start"], &view["tab"]),
+        (&json!("by"), &json!("timeline"))
+    );
+    assert_eq!(lines[2..], [pages, old, properties, "not json"]);
+
+    k.undo_commit(&report.commit.unwrap(), NOW).unwrap();
+    assert_eq!(read(&t, "projects/cinema/_project.md"), page);
+}

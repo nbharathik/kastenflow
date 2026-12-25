@@ -52,7 +52,8 @@ const film = await filmOf(file, { kind: "mp4", theme, rate: 30, signal, onProgre
 const page = await standalonePage(file, { theme });               // one HTML text for <iframe sandbox="allow-scripts" srcdoc>
 ```
 
-`standalonePage` needs nothing from anywhere: its letters and formulas are in it. `stillUrl(file, theme)` is the still as an address for
+`standalonePage` needs nothing from anywhere: its letters and formulas are in it. With `words: null` it has no button: the page around it sends the
+messages (`play`, `pause`, `go`, `again`) and hears its keys. A page with several keeps `standaloneRunner()` once and a `standaloneJob` for each. `stillUrl(file, theme)` is the still as an address for
 `<img>`. A still whose program has changed since is told by `stillIsFresh(file)`.
 
 ## Check one

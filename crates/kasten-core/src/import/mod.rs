@@ -64,6 +64,7 @@ mod report;
 mod resolve;
 mod roam;
 mod types;
+pub(crate) use markdown::relative;
 pub(crate) mod unfinished;
 mod walk;
 mod warnings;

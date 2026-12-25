@@ -16,6 +16,7 @@ import { bigPasteBusy, onBigPasteSettled } from "../paste-big";
 import { LOAD_META } from "../sections/key";
 import { webAddress, webPicturesIn } from "./address";
 import { WebPictureBox, type Picture } from "./box";
+import { keepWhatIsGiven } from "./given";
 import { forgetWebPictures, keepPictures } from "./state";
 
 const words = (value: unknown) => (typeof value === "string" ? value : "");
@@ -59,6 +60,7 @@ function around(ctx: Ctx, id: string): NodeViewConstructor {
     const before = ctx.get(nodeViewCtx).find(([name, made]) => name === id && made !== own)?.[1];
     if (!before) throw new Error(`Nothing draws ${id}`);
     const drawn = before(node, view, getPos, decorations, inner);
+    if (!node.attrs.src) keepWhatIsGiven(drawn.dom as HTMLElement, view, getPos, () => filesOf(ctx)?.web);
     const update = drawn.update?.bind(drawn);
     // A link typed into an empty picture may be one on the web.
     if (update) drawn.update = (next, ...rest) => !webAddress(next.attrs.src) && update(next, ...rest);

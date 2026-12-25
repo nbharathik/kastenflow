@@ -2,7 +2,7 @@
 // cropped to fill it; the rest go side by side in an empty slot for text or in the free place, at their own shape. Pictures let go or pasted
 // at the pointer stay there, unless the pointer is over an empty slot, which takes them. The whole is one step of undo.
 
-import type { Element } from "@kasten-slides/wasm";
+import type { AnimationUse, Element } from "@kasten-slides/wasm";
 
 import { hitAt, itemsOf } from "../canvas/geometry.ts";
 import { image as imageElement } from "../factory.ts";
@@ -17,7 +17,11 @@ export interface Picture {
   /** How many pixels wide and high it is. */
   size: { w: number; h: number };
   alt: string;
+  /** How it behaves here, for a living animation: it is never cropped, so that nothing in it that can be touched is cut off. */
+  animation?: Partial<AnimationUse>;
 }
+
+const behaviour = ({ animation }: Picture): { animation?: Partial<AnimationUse> } => (animation && Object.keys(animation).length > 0 ? { animation } : {});
 
 type Size = { w: number; h: number };
 type Operations = Parameters<EditorSession["core"]["applyBatch"]>[0];
@@ -71,7 +75,7 @@ export function insertPictures(session: EditorSession, pictures: readonly Pictur
   let on: PlaceOn = shownSlide(session);
   const prefers = (picture: Picture, share?: number): Size => preferredBox(picture.size, on.size, share);
   const add = (made: readonly { picture: Picture; box: Box }[], slot?: Element): void => {
-    const elements = made.map(({ picture, box }, i) => ({ ...imageElement(picture.path, box, picture.alt), ...(slot && i === 0 ? { placeholder: slot.placeholder } : {}) }) as Element);
+    const elements = made.map(({ picture, box }, i) => ({ ...imageElement(picture.path, box, picture.alt), ...behaviour(picture), ...(slot && i === 0 ? { placeholder: slot.placeholder } : {}) }) as Element);
     const above = slot ? { at: on.elements.findIndex((element) => element.id === slot.id) + 1 } : {};
     operations.push(["add_elements", { slide, elements, ...above }]);
     if (slot) operations.push(["delete_elements", { slide, ids: [slot.id] }]);
@@ -90,7 +94,8 @@ export function insertPictures(session: EditorSession, pictures: readonly Pictur
     const place = placeNew(on, { w: 1, h: 1 }, { slots: "picture", fit: "fill" }).box;
     if (slot?.type === "image") {
       const picture = rest.shift() as Picture;
-      operations.push(["patch_elements", { slide, patches: [{ id: slot.id, patch: { src: picture.path, alt: picture.alt, crop: coverCrop(picture.size, place) as never } }] }]);
+      const look = picture.animation ? { ...containIn(place, { w: picture.size.w * 10, h: picture.size.h * 10 }, true), crop: null, ...behaviour(picture) } : { crop: coverCrop(picture.size, place) };
+      operations.push(["patch_elements", { slide, patches: [{ id: slot.id, patch: { src: picture.path, alt: picture.alt, ...look } as never }] }]);
       filled.push(slot.id);
       // The next picture finds this slot taken.
       on = { ...on, selection: [], elements: on.elements.map((element) => (element.id === slot.id ? ({ ...element, src: picture.path } as Element) : element)) };

@@ -111,7 +111,7 @@ impl ChatState {
             return Ok(());
         }
         Err(format!(
-            "This vault's settings send “{}” to {}. KastenFlow sends notes there only once you confirm it: open Settings, AI providers, and choose Confirm.",
+            "This vault's settings send “{}” to {}. KastenFlow sends notes there only once you confirm it: open Settings, AI, and choose Confirm.",
             provider.name,
             address::origin_of(provider)?
         ))

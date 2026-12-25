@@ -8,12 +8,16 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
+import { steppingWay } from "../features/workspace/step";
 import { motionMs } from "../lib/motion";
 
 /** How long the fade takes, in milliseconds. */
 export const VIEW_FADE_MS = 90;
 /** What it starts from: a view that is there whole is never empty first. */
 export const VIEW_FADE_FROM = 0.6;
+
+/** Back comes in from the left and Forward from the right, by this little. */
+const STEP_PX = 8;
 
 /** Fades `element` in when `place` changes. `fadeOnMount` also fades a view mounted after the pane was already showing something (a newly opened tab). */
 export function useViewEnter(element: RefObject<HTMLElement | null>, place: string, fadeOnMount = false): void {
@@ -27,7 +31,9 @@ export function useViewEnter(element: RefObject<HTMLElement | null>, place: stri
     const el = element.current;
     const ms = motionMs(VIEW_FADE_MS);
     if (!el || ms === 0 || typeof el.animate !== "function") return;
-    const fade = el.animate([{ opacity: VIEW_FADE_FROM }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    const way = steppingWay();
+    const from = way && { translate: `${way === "back" ? -STEP_PX : STEP_PX}px 0` };
+    const fade = el.animate([{ opacity: VIEW_FADE_FROM, ...from }, { opacity: 1, ...(from && { translate: "0 0" }) }], { duration: from ? motionMs(140) : ms, easing: "cubic-bezier(0.2, 0, 0, 1)" });
     return () => fade.cancel();
     // fadeOnMount only matters at the first run.
   }, [element, place]);

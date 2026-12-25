@@ -1,4 +1,4 @@
-// Talking to Kasten: three requests to 127.0.0.1, with what went wrong said in
+// Talking to Kasten: a few requests to 127.0.0.1, with what went wrong said in
 // words a person can act on. No cookies, no referrer, never to any other address.
 
 import type { Fetch } from "./env.js";
@@ -38,6 +38,9 @@ export class KastenError extends Error {
 
 /** How long a request may take: a big page is read and written in a second or two. */
 const TIMEOUT_MS = 20_000;
+
+/** How often a PDF is asked after: Kasten answers after 15 seconds at most, so this is about as long as it tries itself. */
+const PDF_ASKS = 22;
 
 /** The address Kasten's extension routes are on. */
 export const baseUrl = (port: number): string => `http://127.0.0.1:${port}`;
@@ -91,6 +94,12 @@ function placesIn(answer: Record<string, unknown>): Targets {
   };
 }
 
+/** What Kasten kept, as its answer says. */
+function savedIn({ ok, path, title, place, already }: Record<string, unknown>): Saved {
+  if (ok !== true || typeof title !== "string" || typeof place !== "string") throw notKasten(200);
+  return { ok, path: typeof path === "string" ? path : "", title, place, ...(already === true ? { already } : {}) };
+}
+
 const notKasten = (status: number) => new KastenError("other", "That did not look like an answer from KastenFlow. Another program may be using its port.", status);
 
 export class Kasten {
@@ -118,7 +127,7 @@ export class Kasten {
       });
     } catch (error) {
       if (error instanceof Error && error.name === "TimeoutError") throw new KastenError("closed", `KastenFlow took more than ${TIMEOUT_MS / 1000} seconds to answer.`);
-      throw new KastenError("closed", `KastenFlow did not answer at 127.0.0.1:${this.port}. Open KastenFlow, and in Settings → Browser extension turn the extension on and check the port.`);
+      throw new KastenError("closed", `KastenFlow did not answer at 127.0.0.1:${this.port}. Open KastenFlow, and in Settings → Browser turn the extension on and check the port.`);
     }
     let answer: unknown = null;
     try {
@@ -152,8 +161,27 @@ export class Kasten {
 
   /** Keeps a capture. `clip` names it, so that Kasten knows it when it is sent once more. */
   async capture(request: CaptureRequest, clip?: string): Promise<Saved> {
-    const { ok, path, title, place } = await this.call("POST", "/v1/capture", request, clip);
-    if (ok !== true || typeof title !== "string" || typeof place !== "string") throw notKasten(200);
-    return { ok, path: typeof path === "string" ? path : "", title, place };
+    const { pdf, ...rest } = request;
+    if (pdf) return this.keepPdf(rest, clip);
+    return savedIn(await this.newer("POST", rest.png === undefined ? "/v1/capture" : "/v1/picture", rest, clip));
+  }
+
+  /** Has Kasten fetch a PDF, and asks until it is there: a big one takes longer than one answer may. */
+  private async keepPdf({ url, title }: CaptureRequest, clip?: string): Promise<Saved> {
+    for (let asked = 0; asked < PDF_ASKS; asked++) {
+      const answer = await this.newer("POST", "/v1/pdf", { url, title }, clip);
+      if (answer["fetching"] !== true) return savedIn(answer);
+    }
+    throw new KastenError("busy", "KastenFlow is still fetching that PDF.");
+  }
+
+  /** `call`, on a route that an older Kasten does not have. */
+  private async newer(method: "POST", path: string, body: unknown, clip?: string): Promise<Record<string, unknown>> {
+    try {
+      return await this.call(method, path, body, clip);
+    } catch (error) {
+      if (path !== "/v1/capture" && error instanceof KastenError && error.status === 404) throw new KastenError("invalid", "This KastenFlow is too old for that. Update it, then try again.", 404);
+      throw error;
+    }
   }
 }

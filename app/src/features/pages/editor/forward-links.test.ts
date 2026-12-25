@@ -44,6 +44,10 @@ function everyCall(): Required<LinkProvider> {
     openDatabase: vi.fn(),
     createDatabase: vi.fn(),
     viewOf: vi.fn(),
+    projectViews: vi.fn(() => []),
+    mountProjectView: vi.fn(() => () => {}),
+    openProjectView: vi.fn(),
+    madeColumns: vi.fn(),
     copyText: vi.fn(),
     turnTableIntoDatabase: vi.fn(),
   } as unknown as Required<LinkProvider>;

@@ -24,6 +24,9 @@ export function siteOf(address: string): string {
   }
 }
 
+/** What to call a picture that is not shown: its description, else its caption. */
+export const describe = (alt: string, caption: string): string => alt.trim() || caption.trim() || "Picture from the web";
+
 /** The addresses of the pictures in `doc` that are on the web, each once, in the page's order. */
 export function webPicturesIn(doc: Node): Set<string> {
   const found = new Set<string>();

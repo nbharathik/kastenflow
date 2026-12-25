@@ -10,6 +10,7 @@ export type { BrandHost, BrandScope } from "./brand/brand-host.ts";
 export type { JournalEntry, RecoveryJournal } from "./recovery/journal.ts";
 export { useOrphanKeys } from "./focus/orphan-keys.ts";
 export type { PreviewMode, PreviewPlace, PreviewRect, WebPreviewEvent, WebPreviewHandle, WebPreviewHost, WebPreviewState } from "./web-preview-host.ts";
+export type { AnimationChange, AnimationEntry, AnimationHost, AnimationRequest, OpenedAnimation } from "./animation-host.ts";
 export type { AiPanelProps, AiStatus, AiStatusSource, DeckFavourite, DeliveredFile, DiagramPicture, FrameVerdict, HostImage, HostPage, HostPageSection, HostPageText, ImageEdit, ImageUse, OpenPageWay, PagePanelProps, PresentScreens, SaveOutcome, ScreenInfo, SlidesHost } from "./host.ts";
 export { LayoutPicker } from "./layouts/LayoutPicker.tsx";
 export type { LayoutPickerProps } from "./layouts/LayoutPicker.tsx";
@@ -20,7 +21,9 @@ export type { ScriptApplied, ScriptError, ScriptFile, ScriptRun, ScriptsHost } f
 export type { CodeError, GeneratorLibraryEntry, GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust, InputText, Program as CodePictureProgram } from "./code-picture/types.ts";
 export { STARTERS as CODE_PICTURE_STARTERS } from "./code-picture/starters.ts";
 export type { TemplateInfo, TemplatesHost } from "./layouts/templates-host.ts";
+export { animationsOnImages } from "./animation/image-store.ts";
 export { MemoryHost } from "./memory-host.ts";
+export { makeFile } from "./exporting/make-file.ts";
 export { followReferences } from "./session/references.ts";
 export { EditorSession } from "./session/session.ts";
 export type { SessionOptions } from "./session/session.ts";

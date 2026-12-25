@@ -4,6 +4,8 @@
 import type { Deck } from "@kasten-slides/wasm";
 import { type JSX, type PointerEvent, lazy, useLayoutEffect, useRef, useState } from "react";
 
+import type { AnimationLink } from "./animation/channel.ts";
+import { SlideAnimations } from "./animation/SlideAnimations.tsx";
 import { LaterPart, SlideBoundary } from "../render/Boundary.tsx";
 import { SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
@@ -26,6 +28,8 @@ export interface SlideNowProps {
   imageUrl: ImageUrl;
   ink?: InkStore | undefined;
   media?: MediaChannel | undefined;
+  /** The slide's animations, which move here as they do in front of the audience. */
+  animations?: AnimationLink | undefined;
   mirror?: Mirror | undefined;
   /** The pen or the laser has the pointer. */
   inHand(): boolean;
@@ -47,7 +51,7 @@ interface Drag {
   moved: boolean;
 }
 
-export function SlideNow({ deck, plan, spot, imageUrl, ink, media, mirror, inHand, zoomed, onZoom, magnified, onMagnify, onPlace }: SlideNowProps): JSX.Element {
+export function SlideNow({ deck, plan, spot, imageUrl, ink, media, animations, mirror, inHand, zoomed, onZoom, magnified, onMagnify, onPlace }: SlideNowProps): JSX.Element {
   const box = useRef<HTMLElement>(null);
   const drag = useRef<Drag | null>(null);
   const slide = spot?.slide.id ?? null;
@@ -102,7 +106,9 @@ export function SlideNow({ deck, plan, spot, imageUrl, ink, media, mirror, inHan
                 else mouse?.onClickCapture(event);
               }}
             >
-              <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
+              <SlideAnimations slide={spot.slide} step={spot.step} live channel={animations?.channel}>
+                <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
+              </SlideAnimations>
               {media ? <LazyLiveLayer deck={deck} slide={spot.slide} step={spot.step} imageUrl={imageUrl} media={media} /> : null}
               {ink ? (
                 <LaterPart on={[slide]}>

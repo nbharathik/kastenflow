@@ -10,6 +10,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { embedContent } from "../blocks/embed-view";
 import { createKastenCrepe } from "../crepe";
 import type { WebPictures } from "../files";
+import { holdPage } from "../held-page";
+import { editorReady, takeEditor } from "../pool";
 import { openNote, type OpenNote } from "../session";
 import { siteOf, webAddress } from "./address";
 
@@ -84,7 +86,7 @@ describe("a picture on the web", () => {
     expect(web.fetch).not.toHaveBeenCalled();
     const [block, chip] = boxes();
     expect(block!.getAttribute("aria-label")).toBe("Picture from the web: A cat, example.com");
-    expect([...block!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show once", "Keep in my notes", "Keep all 3"]);
+    expect([...block!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show once", "Keep in my notes", "Keep all 3", "Open"]);
     expect(chip!.querySelector("button")!.getAttribute("aria-label")).toBe("Picture from the web: b, pics.example");
     expect(note.save()).toBe(THREE);
     // The vault's own pictures are drawn as before.
@@ -121,7 +123,7 @@ describe("a picture on the web", () => {
     dom.append(embedContent(crepe.editor.ctx, { title: "Other", markdown: THREE, url: (src) => src }, "", view()));
     expect(dom.querySelectorAll("img")).toHaveLength(0);
     const first = dom.querySelector(".kasten-web-picture")!;
-    expect([...first.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show once"]);
+    expect([...first.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show once", "Open"]);
     first.querySelector("button")!.click();
     await vi.waitFor(() => expect(first.querySelector("img")?.getAttribute("src")).toMatch(/^blob:/));
   });
@@ -176,6 +178,54 @@ describe("keeping web pictures", () => {
     expect(told[0]).toMatch(/closed before its picture was kept/);
     expect(kept).toEqual([]);
     expect(note.save()).toBe(THREE);
+  });
+});
+
+describe("an address put into an empty picture", () => {
+  it("is kept at once, not when the text around brings it", async () => {
+    open("![]()\n");
+    const input = root.querySelector<HTMLInputElement>(".link-input-area")!;
+    input.value = "https://example.com/a.png";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(note.save()).toBe("![](../assets/a.png)\n"));
+    open("![]()\n");
+    open("![](https://example.com/b.png)\n");
+    await settled();
+    expect(web.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an editor that goes from one page to the next", () => {
+  it("never writes a picture asked for in the page before into the next, which keeps its own", async () => {
+    await editorReady();
+    const editor = takeEditor()!;
+    const hold = (keep: WebPictures["keep"]) => {
+      root.append(editor.host);
+      const onChange = vi.fn();
+      const files = { save: () => Promise.reject(new Error("no")), url: (src: string) => src, web: { ...web, keep } };
+      const page = holdPage(editor, "![A](https://example.com/a.png)\n", { onChange, onSaveFailed: vi.fn(), openFind: vi.fn(), onArriving: vi.fn(), pageKey: undefined, options: { files } });
+      return { onChange, page };
+    };
+    let arrive = (_path: string) => {};
+    const first = hold(() => new Promise((done) => (arrive = done)));
+    await settled();
+    press("Keep in my notes");
+    await settled();
+    first.page.leave(undefined);
+
+    const next = hold(async () => "assets/next.png");
+    await settled();
+    expect(boxes()).toHaveLength(1);
+    arrive("assets/first.png");
+    await settled();
+    next.page.flush();
+    expect(first.onChange).not.toHaveBeenCalled();
+    expect(next.onChange).not.toHaveBeenCalled();
+    press("Keep in my notes");
+    await settled();
+    next.page.flush();
+    expect(next.onChange).toHaveBeenLastCalledWith("![A](../assets/next.png)\n");
+    next.page.leave(undefined);
   });
 });
 
