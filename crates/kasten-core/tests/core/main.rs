@@ -262,6 +262,7 @@ mod tag_views_check;
 mod template_variables;
 mod templates;
 mod text_highlights;
+mod tidy;
 mod trailers;
 mod trash;
 mod trash_projects;
