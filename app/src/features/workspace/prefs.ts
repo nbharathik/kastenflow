@@ -233,7 +233,7 @@ function load(): Stored {
       navPinned: Array.isArray(saved.navPinned) ? names(saved.navPinned) : null,
       moreViews: saved.moreViews === true,
       keepTabs: clampKeep(saved.keepTabs),
-      propsFold: PROPS_FOLDS.includes(saved.propsFold as PropsFold) ? (saved.propsFold as PropsFold) : "auto",
+      propsFold: PROPS_FOLDS.includes(saved.propsFold as PropsFold) ? (saved.propsFold as PropsFold) : DEFAULTS.propsFold,
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,

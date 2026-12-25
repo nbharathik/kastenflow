@@ -69,6 +69,13 @@ describe("saved settings and new defaults", () => {
     expect((await start()).getState().statusBar).toBe(true);
   });
 
+  it("folds the properties of a new installation, and leaves them as they were for whoever used the app before", async () => {
+    expect((await start()).getState().propsFold).toBe("folded");
+    localStorage.clear();
+    localStorage.setItem(VERSION, "1");
+    expect((await start()).getState().propsFold).toBe("auto");
+  });
+
   it("starts from the defaults when the saved settings are broken, and leaves a newer version's number alone", async () => {
     localStorage.setItem(KEY, "{broken");
     (await start()).getState().set({ peekMode: "center" });
