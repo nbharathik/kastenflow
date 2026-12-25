@@ -89,7 +89,6 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         clip::clip_url,
         clip::web_title,
         clip::fetch_source,
-        clip::fetch_picture,
         web::open_url,
         web_picture::web_picture,
         updates::check_update,
