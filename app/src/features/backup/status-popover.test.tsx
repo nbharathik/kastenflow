@@ -10,7 +10,7 @@ import type { BackUpNow, BackupStatus } from "../../lib/vault/backup-types";
 import type { VaultStatus } from "../../lib/vault/types";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
-import { githubPage, sayBackUpNow } from "./back-up-now";
+import { githubPage, runBackUpNow, sayBackUpNow } from "./back-up-now";
 import { hasUnsavedEdits, lookOnce, tellLook } from "./look";
 import { popoverView } from "./popover-model";
 import { WHEN, whenOf } from "./schedule";
@@ -131,6 +131,35 @@ describe("Back up now always answers", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sync now" })));
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("sync_now", { unsavedEdits: false }));
     expect(toast).toHaveBeenCalledWith("Everything is up to date", undefined);
+  });
+
+  it("writes the backup file too, where a folder is set, and says so when that is the only backup", async () => {
+    const toast = vi.fn();
+    useWorkspace.setState({ toast });
+    const { refresh } = useVaultStatus.getState();
+    useVaultStatus.setState({ refresh: async () => {}, status: { ...vault({ state: "off" }), remote: null, backupFolder: "/disk" } });
+    let written = true;
+    let remote: BackUpNow = { answer: "not", reason: { kind: "noBackup" } };
+    invoke.mockImplementation(async (name: string) => {
+      if (name === "backup_file_now") return { path: "x", head: "h", written, bytes: 1, removed: [], kept: [] };
+      return name === "backup_now" ? remote : undefined;
+    });
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("Backed up: a new backup file is in your folder.", undefined);
+    written = false;
+    await runBackUpNow();
+    expect(toast.mock.lastCall![0]).toContain("newest backup file already has every change");
+    remote = { answer: "done", sent: 2 };
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("Backed up: 2 changes sent.", undefined);
+    expect(invoke.mock.calls.filter(([name]) => name === "backup_file_now")).toHaveLength(3);
+    invoke.mockImplementation(async (name: string) => {
+      if (name === "backup_file_now") throw "The disk is full";
+      return name === "backup_now" ? remote : undefined;
+    });
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("The backup file could not be written: The disk is full", expect.objectContaining({ failed: true }));
+    useVaultStatus.setState({ refresh });
   });
 
   it("finds the web page of a GitHub backup", () => {

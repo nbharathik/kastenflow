@@ -11,8 +11,10 @@ import { writeEverything } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
+import { backupFileNow, type BackupFile } from "./api";
 import { runGetLatest } from "./latest";
 import { tellDone, tellNotDone } from "./not-done";
+import { message } from "./parts";
 import { showBackup } from "./popover-state";
 import { useBackupStatus } from "./use-backup-status";
 
@@ -65,16 +67,31 @@ export function sayBackUpNow(answer: BackUpNow): string {
   }
 }
 
+/** The backup file, where this vault has a folder for them: every way that is set up is used. Null without a folder. */
+async function writeFile(): Promise<BackupFile | { problem: string } | null> {
+  if (!useVaultStatus.getState().status?.backupFolder) return null;
+  try {
+    return await backupFileNow();
+  } catch (err) {
+    return { problem: `The backup file could not be written: ${message(err)}` };
+  }
+}
+
 /** Writes what is typed, backs up, and says how it went. Answers the answer, or null on an error. */
 export async function runBackUpNow(): Promise<BackUpNow | null> {
+  const again = () => void runBackUpNow();
   try {
     const left = await writeEverything();
+    const file = await writeFile();
     const answer = await invoke<BackUpNow>("backup_now");
-    if (answer.answer === "not") useWorkspace.getState().toast(sayBackUpNow(answer), wayOn(answer.reason));
+    const onlyFile = file !== null && answer.answer === "not" && answer.reason.kind === "noBackup";
+    if (answer.answer === "not" && !onlyFile) useWorkspace.getState().toast(sayBackUpNow(answer), wayOn(answer.reason));
+    else if (file && "problem" in file) useWorkspace.getState().toast(file.problem, { failed: true, again });
+    else if (file && onlyFile) tellDone(file.written ? "Backed up: a new backup file is in your folder." : "Nothing to back up: the newest backup file already has every change.", left);
     else tellDone(sayBackUpNow(answer), left);
     return answer;
   } catch (err) {
-    tellNotDone(err, () => void runBackUpNow());
+    tellNotDone(err, again);
     return null;
   } finally {
     void useVaultStatus.getState().refresh();
