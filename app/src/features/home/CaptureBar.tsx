@@ -44,18 +44,24 @@ export function CaptureBar() {
   const save = (open: boolean) => {
     const markdown = text.trim();
     if (!markdown || busy) return;
-    setBusy(true);
-    void Promise.all([import("../workspace/keep-thought"), field.read()])
+    const reading = field.read();
+    // A page takes a while to fetch, so its address stays in sight. A thought leaves the field at once, for the next one.
+    if (clip) setBusy(true);
+    else {
+      setText("");
+      field.reset();
+    }
+    void Promise.all([import("../workspace/keep-thought"), reading])
       .then(([{ keepRead }, thought]) => keepRead(thought, { open }))
+      .catch(() => null) // Its code did not load: as when the vault refuses it, the words come back.
       .then((kept) => {
-        // A note not kept stays in the field to try again (the notice says why).
-        if (!kept) return;
-        setText((now) => (now.trim() === markdown ? "" : now));
-        field.reset();
-      })
-      .finally(() => {
+        if (clip && kept) {
+          setText("");
+          field.reset();
+        }
+        // A thought not kept comes back to try again (the notice says why), before what was typed meanwhile.
+        if (!clip && !kept) setText((now) => (now.trim() ? `${markdown}\n${now}` : markdown));
         setBusy(false);
-        box.current?.focus();
       });
   };
 
@@ -111,7 +117,7 @@ export function CaptureBar() {
           aria-controls={options.length > 0 ? list : undefined}
           aria-activedescendant={options.length > 0 ? `${list}-${current}` : undefined}
           data-capture-box=""
-          disabled={busy}
+          readOnly={busy}
           className="kasten-home-capture-text"
         />
         {clip ? (

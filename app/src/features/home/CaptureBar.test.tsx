@@ -98,8 +98,22 @@ describe("the capture field", () => {
     const box = setup();
     type(box, "Keep me");
     await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
-    await waitFor(() => expect(box.disabled).toBe(false));
-    expect(box.value).toBe("Keep me");
+    await waitFor(() => expect(box.value).toBe("Keep me"));
+  });
+
+  it("is ready for the next thought at once, and a refused one comes back before it", async () => {
+    let refuse = (_: Error) => {};
+    capture.mockImplementationOnce(() => new Promise((_, no) => (refuse = no)));
+    const box = setup();
+    box.focus();
+    type(box, "First");
+    await act(async () => void fireEvent.keyDown(box, { key: "Enter" }));
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+    type(box, "Second");
+    await waitFor(() => expect(capture).toHaveBeenCalled());
+    await act(async () => refuse(new Error("The vault is read-only")));
+    await waitFor(() => expect(box.value).toBe("First\nSecond"));
   });
 
   it("clips a web address as a page in the desktop app", async () => {
