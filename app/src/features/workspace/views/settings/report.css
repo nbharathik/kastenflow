@@ -53,3 +53,10 @@
     white-space: nowrap;
   }
 }
+
+.kasten-set-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
