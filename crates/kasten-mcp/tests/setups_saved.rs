@@ -232,5 +232,5 @@ fn whiteboards_decks_and_diagrams_are_kept_when_named_by_path() {
     assert_eq!(made["result"]["things"], 2, "{made}");
     let missing = json!({ "project": "note-taking-study", "name": "Kit 2", "pages": ["projects/note-taking-study/decks/gone.deck"] });
     let refused = call(&k, &s, "save_project_setup", missing).unwrap_err();
-    assert!(refused.to_string().contains("no longer there"), "{refused}");
+    assert!(refused.to_string().contains("decks/gone.deck"), "{refused}");
 }

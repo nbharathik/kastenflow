@@ -83,7 +83,7 @@ describe("a project's view in a page", () => {
       const found = [...document.querySelectorAll<HTMLElement>(".kasten-menu [role=option], .kasten-menu [role=menuitem]")].filter((e) => e.textContent?.includes("Project board"));
       expect(found).toHaveLength(inProject ? 1 : 0);
       if (inProject) {
-        view.someProp("handleKeyDown", (handle) => handle(view, new KeyboardEvent("keydown", { key: "Enter" })));
+        view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
         expect(session.save()).toContain("![[Trip#view:Board]]");
       }
       await crepe!.destroy();
