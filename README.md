@@ -25,45 +25,31 @@ KastenFlow is for people who read, think and then have to explain it. It runs on
 
 ## What you can do
 
-### Write pages that find each other
+- **Write** pages that link to each other, and see the pages of a tag as a table, a board, a gallery, a calendar or a timeline.
+- **Give a talk** from a page or with the full slide editor, and export it to PowerPoint, PDF or one web page.
+- **Keep projects moving** with whiteboards, and with to-dos from every page in one list and a calendar.
+- **Read and cite** papers, and write your own with the LaTeX plugin.
+- **Share** a page, a project or a deck on a website of your own, when you want others to see it.
 
-Pages are made of blocks: text, tables, equations, callouts and small widgets. Type `[[` to link one to another. A tag can have properties, and then its pages show as a table, a board, a gallery, a calendar or a timeline.
+Click a picture to see it large.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="site/img/page-dark.webp"><img alt="A page with tags and properties" src="site/img/page.webp" width="100%"></picture>
-
-### Give a talk from your notes
-
-Write a talk as a page, with its slides beside the words, or use the full slide editor. Charts, code and formulas can appear step by step. The presenter window has your notes, the next slide and the time. Export to PowerPoint, PDF or one web page.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="site/img/slides-dark.webp"><img alt="The slide editor with a chart" src="site/img/slides.webp" width="100%"></picture>
-
-Say what you want to explain, and the assistant writes a living animation: one you can stop, drag and change, on a slide or a page.
-
-<p align="center"><img src="docs/screenshots/animation.gif" width="640" alt="An animation: a point goes round a circle and its height draws the sine curve"></p>
-
-### Keep projects moving
-
-A project holds its pages, whiteboards and to-dos, and shows its next step and what is overdue. To-dos from every page come together in one list and in a calendar.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/project-dark.webp"><img alt="The home of a project" src="docs/screenshots/project.webp" width="100%"></picture>
-
-### Think on a whiteboard
-
-Put notes on a whiteboard as cards, connect them with arrows and draw beside them. A card is the note itself, so a change shows everywhere.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/whiteboard-dark.webp"><img alt="A whiteboard with cards and arrows" src="docs/screenshots/whiteboard.webp" width="100%"></picture>
-
-### Read papers and cite them
-
-Highlight a PDF inside the app, and each highlight becomes a card that leads back to its place. Cite from your `.bib` file in pages and slides, or write the whole paper with the LaTeX plugin.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="site/img/pdf-dark.webp"><img alt="A PDF with highlights beside it" src="site/img/pdf.webp" width="100%"></picture>
-
-### Take it with you
-
-Read and search your notes in your phone's browser, straight from your private repository, and send a quick note back. Publish a page, a project or a deck to a website of your own when you want others to see it.
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-dark.webp"><img alt="The phone viewer with sample notes" src="site/img/phone.webp" width="260"></picture></p>
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="site/img/page.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="site/img/page-dark.webp"><img alt="A page with tags and properties" src="site/img/page.webp" width="100%"></picture></a><br><b>Pages</b><br><sub>Text, tables, equations and widgets, linked to each other</sub></td>
+    <td width="33%" valign="top"><a href="site/img/database.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="site/img/database-dark.webp"><img alt="A tag's pages on a board, by their status" src="site/img/database.webp" width="100%"></picture></a><br><b>Databases</b><br><sub>The pages of a tag as a table, board, calendar or timeline</sub></td>
+    <td width="33%" valign="top"><a href="docs/screenshots/project.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/project-dark.webp"><img alt="The home of a project" src="docs/screenshots/project.webp" width="100%"></picture></a><br><b>Projects</b><br><sub>Pages, to-dos and the next step in one place</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><a href="site/img/slides.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="site/img/slides-dark.webp"><img alt="The slide editor with a chart" src="site/img/slides.webp" width="100%"></picture></a><br><b>Slides</b><br><sub>Charts, code and formulas that appear step by step</sub></td>
+    <td width="33%" valign="top"><a href="docs/screenshots/animation.gif"><picture><img alt="An animation: a point goes round a circle and its height draws the sine curve" src="docs/screenshots/animation.gif" width="100%"></picture></a><br><b>Animations</b><br><sub>Say what to explain, and the assistant writes it</sub></td>
+    <td width="33%" valign="top"><a href="docs/screenshots/presenter-view.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/presenter-view-dark.webp"><img alt="The presenter window with notes, the next slide and the time" src="docs/screenshots/presenter-view.webp" width="100%"></picture></a><br><b>Presenting</b><br><sub>Your notes, the next slide and the time</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><a href="docs/screenshots/whiteboard.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/whiteboard-dark.webp"><img alt="A whiteboard with cards and arrows" src="docs/screenshots/whiteboard.webp" width="100%"></picture></a><br><b>Whiteboards</b><br><sub>Your notes as cards, joined with arrows</sub></td>
+    <td width="33%" valign="top"><a href="site/img/pdf.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="site/img/pdf-dark.webp"><img alt="A PDF with highlights beside it" src="site/img/pdf.webp" width="100%"></picture></a><br><b>Papers</b><br><sub>Highlights that become cards, and references to cite</sub></td>
+    <td width="33%" valign="top"><a href="docs/screenshots/on-a-phone.webp"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/on-a-phone-dark.webp"><img alt="The phone viewer with sample notes" src="docs/screenshots/on-a-phone.webp" width="100%"></picture></a><br><b>On your phone</b><br><sub>Read, search and send a quick note back</sub></td>
+  </tr>
+</table>
 
 ## Start
 

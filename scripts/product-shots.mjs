@@ -69,6 +69,10 @@ async function openViewer(page, url) {
   await page.getByRole("button", { name: "Look around with sample notes" }).click();
 }
 
+/** A tall picture on a wide ground, so that it stands beside the wide ones of the README's gallery. */
+const wide = (picture, theme) => `<body style="margin:0;height:100vh;overflow:hidden;display:grid;justify-items:center;background:${theme === "dark" ? "#2a2a29" : "#e9e8e4"}">
+  <img style="width:620px;margin-top:90px;border-radius:40px;box-shadow:0 0 0 12px ${theme === "dark" ? "#111" : "#fff"},0 24px 60px rgb(0 0 0/.3)" src="data:image/png;base64,${picture.toString("base64")}">`;
+
 const servers = { app: null, viewer: null };
 for (const kind of new Set(wanted.map((s) => (s.place ? "app" : "viewer")))) servers[kind] = await serve(resolve(builds[kind]));
 const browser = await openBrowser();
@@ -89,7 +93,15 @@ for (const shot of wanted) {
       const shown = (await shot.then?.(page)) ?? page;
       await page.waitForTimeout(700);
       const name = `${shot.name}${theme === "dark" ? "-dark" : ""}.webp`;
-      console.log(await writeWebp(writer, await shown.screenshot(), join(to ?? join(root, shot.folder), name), { width: shot.width }));
+      const picture = await shown.screenshot();
+      console.log(await writeWebp(writer, picture, join(to ?? join(root, shot.folder), name), { width: shot.width }));
+      if (shot.wide) {
+        await writer.setViewportSize({ width: 1600, height: 1000 });
+        await writer.setContent(wide(picture, theme));
+        await writer.waitForFunction(() => document.images[0].complete);
+        const file = join(to ?? join(root, "docs/screenshots"), name.replace(shot.name, shot.wide));
+        console.log(await writeWebp(writer, await writer.screenshot(), file, { width: 1600 }));
+      }
     } catch (e) {
       problems.push(`${shot.name} ${theme}: ${e.message.split("\n")[0]}`);
     }

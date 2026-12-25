@@ -1,5 +1,6 @@
 // The pictures of the app, one entry each: the size of the window, the place that is open, what is done there first, and the folder
-// and width it is written with. A picture without a place is one of the phone viewer.
+// and width it is written with. A picture without a place is one of the phone viewer; `wide` names a second one of
+// it on a wide ground, in docs/screenshots.
 
 const SITE = { width: 1200, height: 750 };
 const WIDE = { width: 1440, height: 900 };
@@ -94,7 +95,7 @@ export const SHOTS = [
   site("references", { view: "references" }),
   site("agents", { view: "agents" }),
   site("talk-page", { view: "home" }, { size: WIDE, then: talkPage }),
-  { name: "phone", size: PHONE, folder: "site/img", width: 660, then: (page) => page.getByText("Notes", { exact: true }).last().click() },
+  { name: "phone", size: PHONE, folder: "site/img", width: 660, wide: "on-a-phone", then: (page) => page.getByText("Notes", { exact: true }).last().click() },
   docs("home", { view: "home" }),
   docs("project", { view: "page", path: "projects/photo-organiser/_project.md" }),
   docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
