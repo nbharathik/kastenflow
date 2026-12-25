@@ -1,4 +1,4 @@
-// After the latest answer that changed notes: a quiet one-line chip, "Changed
+// Above the message box once the chat changed notes: a quiet line, "Changed
 // 3 notes", to undo everything the chat did (after asking) or look at it in
 // History. It can be hidden until the chat changes something new, and is not
 // there while an answer streams; the thread's "…" menu always offers both.
@@ -111,20 +111,15 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
   }, [asked]);
 
   const reverted = outcome && !("error" in outcome) && !outcome.conflict && thread.undone ? outcome.reverted : null;
-  const chip = !hidden && !thread.streaming && asking === null;
-  if (!outcome && !(reverted && reverted.length > 0) && asking === null && !chip) return null;
+  const back = reverted && reverted.length > 0 ? reverted : null;
+  // The way back from an undo stays in sight, also where the line was put away before.
+  const chip = !thread.streaming && asking === null && (!hidden || back !== null);
+  if (!(outcome && !reverted) && asking === null && !chip) return null;
 
   return (
     <section className="kasten-chat-session" aria-label="This chat's changes">
-      {outcome && <UndoOutcome outcome={outcome} />}
-      {reverted && reverted.length > 0 && (
-        <div className="kasten-chat-session-chip">
-          <button type="button" className="kasten-chat-session-text-button" disabled={busy} onClick={() => void redo(reverted)}>
-            <Icon name="undo" className="size-3.5" />
-            Undo the undo
-          </button>
-        </div>
-      )}
+      {/* An undo that worked is said by the line itself, with the way back; one that did not needs its words. */}
+      {outcome && !reverted && <UndoOutcome outcome={outcome} />}
       {asking !== null && (
         <ConfirmBar
           title={asking > 0 ? `Undo ${asking} changes from this chat?` : "Undo this chat's changes?"}
@@ -137,7 +132,14 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
       {chip && (
         <div className="kasten-chat-session-chip">
           <Icon name="agent" className="size-3.5" />
-          <span className="kasten-chat-session-text">{thread.undone ? "Changes undone" : changedLabel(notes)}</span>
+          <span className="kasten-chat-session-text" role={back ? "status" : undefined}>
+            {back ? `Undid ${back.length} ${back.length === 1 ? "change" : "changes"}` : thread.undone ? "Changes undone" : changedLabel(notes)}
+          </span>
+          {back && (
+            <button type="button" className="kasten-chat-session-text-button" disabled={busy} onClick={() => void redo(back)}>
+              Undo the undo
+            </button>
+          )}
           {!thread.undone && (
             <button type="button" className="kasten-chat-session-icon" aria-label="Undo this chat's changes" title={busy ? "Undoing…" : "Undo this chat's changes"} disabled={busy} onClick={() => void start()}>
               <Icon name="undo" className="size-3.5" />
@@ -146,7 +148,10 @@ function Undo({ thread, session }: { thread: Thread; session: string }) {
           <button type="button" className="kasten-chat-session-icon" aria-label="See in History" title="See in History" onClick={() => links.showSession(session)}>
             <Icon name="history" className="size-3.5" />
           </button>
-          <button type="button" className="kasten-chat-session-icon" aria-label="Hide this" title="Hide this until the chat changes something new" onClick={() => useSessionUi.getState().dismiss(thread.id, key)}>
+          <button type="button" className="kasten-chat-session-icon" aria-label="Hide this" title="Hide this until the chat changes something new" onClick={() => {
+              setOutcome(null);
+              useSessionUi.getState().dismiss(thread.id, key);
+            }}>
             <Icon name="close" className="size-3.5" />
           </button>
         </div>

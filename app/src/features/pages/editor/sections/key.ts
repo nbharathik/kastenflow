@@ -1,6 +1,6 @@
 // What the sections plugin keeps, and the messages it is sent.
 
-import { PluginKey } from "@milkdown/kit/prose/state";
+import { PluginKey, type Transaction } from "@milkdown/kit/prose/state";
 import type { DecorationSet } from "@milkdown/kit/prose/view";
 import { $ctx } from "@milkdown/kit/utils";
 
@@ -51,6 +51,12 @@ export interface SmartState {
 /** A transaction with this meta replaced the page's whole text, as opening a
  * note does: its folds are read from what was kept. */
 export const LOAD_META = "kasten-load";
+
+/** A transaction with this meta put in what changed in the page's file, block by block: nobody typed it here. */
+export const TAKE_META = "kasten-take";
+
+/** Whether `tr` shows what the file says, rather than what was done on the page. */
+export const fromFile = (tr: Transaction): boolean => tr.getMeta(LOAD_META) === true || tr.getMeta(TAKE_META) === true;
 
 export type SectionsMeta =
   /** Folds or unfolds the sections with these keys (a divider's position, or START). */

@@ -65,6 +65,34 @@ model! {
         #[schemars(skip)]
         pub extra: Extra,
     }
+
+    /// Where a slide was written: a page of the host whose sections are slides. It is what "Update from the page"
+    /// goes by; the slide itself is whole without it.
+    #[serde(rename_all = "camelCase")]
+    pub struct PageTalk {
+        /// The page, as the host names pages.
+        pub page: String,
+        /// The host's stable name for the page, so a moved page is found again.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub id: Option<String>,
+        /// The heading the slide stands under, as it reads; empty for the title slide.
+        #[serde(default)]
+        pub section: String,
+        /// Which of the headings that read so it is, from 1.
+        #[serde(default)]
+        pub nth: usize,
+        /// Which slide of the section it is, from 0: one that says a lot makes several.
+        #[serde(default)]
+        pub part: usize,
+        /// A fingerprint of what the page said when the slide was made.
+        pub hash: String,
+        /// A fingerprint of the slide as it was made. A slide that has another one now was changed by hand, and an update leaves it alone.
+        pub made: String,
+        #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
+        #[ts(skip)]
+        #[schemars(skip)]
+        pub extra: Extra,
+    }
 }
 
 impl PageSource {

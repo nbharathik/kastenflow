@@ -1,6 +1,6 @@
-/* A thread's messages: questions on the right, answers with their text,
-   tool rows and actions, and the bar for what the chat changed. Colours
-   from the page palette (tokens.css). */
+/* A thread's messages: questions on the right, answers as the text of a page
+   with their steps and actions, and the line for what the chat changed.
+   Colours from the page palette (tokens.css). */
 
 /* A question, on the right. */
 .kasten-chat-question {
@@ -13,8 +13,8 @@
 
 .kasten-chat-bubble {
   margin: 0;
-  padding: 9px 14px;
-  border-radius: var(--radius-3xl) var(--radius-3xl) var(--radius-lg) var(--radius-3xl);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xl);
   background: var(--color-well);
   font-size: var(--text-14);
   line-height: 1.55;
@@ -32,11 +32,16 @@
   white-space: nowrap;
 }
 
-/* An answer: text and tool rows, then its actions. */
+/* An answer reads as a page does: its text, its steps, then its actions. */
 .kasten-chat-answer {
   min-width: 0;
+  font-size: var(--text-15);
+  line-height: 1.55;
+}
+
+.kasten-chat:is([data-variant="panel"], [data-variant="dock"]) .kasten-chat-answer,
+.kasten-chat:is([data-variant="panel"], [data-variant="dock"]) .kasten-chat-bubble {
   font-size: var(--text-14);
-  line-height: 1.65;
 }
 
 /* A finished answer that is not the newest draws only while it is near the
@@ -55,10 +60,10 @@
 }
 
 .kasten-chat-caret {
-  display: block;
-  width: 8px;
-  height: 8px;
-  margin: 6px 0 0 2px;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-2);
   border-radius: 50%;
   background: var(--notion-accent);
   animation: kasten-chat-pulse 1s ease-in-out infinite;
@@ -68,7 +73,6 @@
   margin: 4px 0 0;
   color: var(--notion-text-3);
   font-size: var(--text-13);
-  font-style: italic;
 }
 
 .kasten-chat-error {
@@ -161,24 +165,20 @@
   white-space: nowrap;
 }
 
-/* A tool call: one line. */
+/* A step: one quiet line. */
 .kasten-chat-tool {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  margin: 6px 0;
-  padding: 4px 8px;
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 0 0 1px var(--notion-line);
+  min-height: 24px;
+  margin: var(--space-1) 0;
   color: var(--notion-text-2);
   font-size: var(--text-13);
   line-height: 1.45;
 
   &[data-state="failed"] {
-    box-shadow: none;
-    background: var(--notion-red-bg);
-    color: var(--notion-red);
+    color: var(--color-danger);
   }
 }
 
@@ -187,12 +187,11 @@
   flex: none;
   place-items: center;
   width: 16px;
-  color: var(--notion-green);
+  color: var(--notion-text-3);
   font-size: var(--text-12);
-  font-weight: 700;
 
   [data-state="failed"] > & {
-    color: var(--notion-red);
+    color: var(--color-danger);
   }
 
   [data-state="unfinished"] > & {
@@ -201,8 +200,9 @@
 }
 
 .kasten-chat-tool-text {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .kasten-chat-tool-note {
@@ -227,17 +227,15 @@
   padding: 0 8px;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--notion-bg);
-  box-shadow: inset 0 0 0 1px var(--notion-line);
-  color: var(--notion-text);
-  font-size: var(--text-12);
+  color: var(--notion-text-2);
+  font-size: var(--text-13);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 
   &:hover {
-    box-shadow: inset 0 0 0 1px var(--notion-accent);
-    color: var(--notion-accent);
+    background: var(--notion-hover);
+    color: var(--notion-text);
   }
 }
 
@@ -251,25 +249,22 @@
   animation: kasten-chat-spin 0.8s linear infinite;
 }
 
-/* What the chat changed: one quiet line with Undo and History as icons. */
+/* What the chat changed, above the message box: one quiet line with Undo and History as icons. */
 .kasten-chat-session {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
 }
 
 .kasten-chat-session-chip {
-  display: inline-flex;
-  max-width: 100%;
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   height: 28px;
-  padding: 0 4px 0 9px;
-  border-radius: var(--radius-2xl);
-  box-shadow: inset 0 0 0 1px var(--notion-line);
-  color: var(--notion-text-3);
+  padding: 0 4px 0 12px;
+  color: var(--notion-text-2);
   font-size: var(--text-12);
 
   & > svg {
@@ -278,6 +273,7 @@
 }
 
 .kasten-chat-session-text {
+  flex: 1;
   min-width: 0;
   margin-right: 2px;
   overflow: hidden;
@@ -309,8 +305,8 @@
 .kasten-chat-session-text-button {
   display: inline-flex;
   width: auto;
-  gap: 5px;
-  padding: 0 8px 0 6px;
+  align-items: center;
+  padding: 0 8px;
   font-size: var(--text-12);
   font-weight: 500;
 }

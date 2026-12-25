@@ -11,7 +11,7 @@ import { CLAUDE, resetChat, scriptedChat, type Scripted } from "./test-kit";
 import { threadTitle, type Answer, type SentAttachment } from "./thread";
 import type { ChatEvent } from "./types";
 import { useUnread } from "./unread";
-import { newChat } from "./view/ThreadList";
+import { newChat } from "./view/new-chat";
 
 let chat: Scripted;
 const store = () => useChat.getState();

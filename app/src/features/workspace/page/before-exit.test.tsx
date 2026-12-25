@@ -8,7 +8,8 @@ import { useChat } from "../../chat/store";
 import { CLAUDE, resetChat, scriptedChat } from "../../chat/test-kit";
 import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
-import { writeEverything, writeEverythingOrStop } from "./before-exit";
+import { setValue } from "../../tags/actions";
+import { writeEverything, writeEverythingOrStop, writeWaiting } from "./before-exit";
 import { NotePage } from "./NotePage";
 import { registerWriter } from "./open-page";
 
@@ -63,6 +64,31 @@ describe("writing everything before the app restarts", () => {
     await useWorkspace.getState().connect({ client: null });
     await expect(writeEverything()).resolves.toEqual([]);
     await expect(writeEverythingOrStop()).resolves.toBeUndefined();
+  });
+
+  it("waits for a value whose field was left just now, though a slow vault has not even been asked for it", async () => {
+    await useWorkspace.getState().connect({ client: vault });
+    render(<NotePage client={vault} path="library/welcome.md" />);
+    await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
+    const slow = (name: "read" | "updateProps") => {
+      const real = vault[name].bind(vault) as (...args: unknown[]) => Promise<unknown>;
+      vi.spyOn(vault, name).mockImplementation((async (...args: unknown[]) => {
+        await new Promise((done) => setTimeout(done, 40));
+        return real(...args);
+      }) as never);
+    };
+    slow("read");
+    slow("updateProps");
+    // Two cells of a table, one after the other: the second waits for the first.
+    void setValue("library/welcome.md", "mood", "calm");
+    void setValue("library/welcome.md", "place", "home");
+    let written: unknown;
+    await act(async () => void (written = await writeWaiting()));
+    expect(written).toMatchObject({ files: [], busy: false });
+    vi.restoreAllMocks();
+    const { text } = await vault.read("library/welcome.md");
+    expect(text).toContain("mood: calm");
+    expect(text).toContain("place: home");
   });
 
   it("names what could not be saved, and stops another vault or a new version there", async () => {

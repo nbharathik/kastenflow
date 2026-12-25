@@ -24,6 +24,7 @@ import { present } from "../state/present";
 import { select, type Menu } from "../state/store";
 import { ColorSwatches } from "./ColorSwatches";
 import { LayoutMenu } from "./LayoutMenu";
+import { isPagePath, withoutPageEnding } from "../../../../lib/vault/note-name";
 
 function Item({ label, hint, danger, onSelect }: { label: string; hint?: string; danger?: boolean; onSelect: () => void }) {
   return (
@@ -231,7 +232,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
   }
 
   const nodes = target.ids.map((id) => board.node(id)).filter((n): n is BoardNode => Boolean(n));
-  const cards = nodes.filter((n) => n.kind === "file" && n.file?.endsWith(".md") && !n.missing);
+  const cards = nodes.filter((n) => n.kind === "file" && isPagePath(n.file ?? "") && !n.missing);
   const single = nodes.length === 1 ? nodes[0]! : null;
   if (confirm) {
     return (
@@ -254,15 +255,15 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
     <>
       {cards.length > 0 && <Item label={cards.length > 1 ? "Open in the side stack" : "Open beside the board"} hint="Enter" onSelect={run(() => [...cards].reverse().forEach((c) => openFile(board, c.file!, "stack")))} />}
       {single?.kind === "file" && single.file && !single.missing && <Item label="Open in a new tab" hint="Ctrl+click" onSelect={run(() => openFile(board, single.file!, "tab"))} />}
-      {single?.kind === "file" && single.file?.endsWith(".md") && !single.missing && <Item label="Open in split view" hint="Alt+click" onSelect={run(() => openFile(board, single.file!, "split"))} />}
-      {single?.kind === "file" && single.file?.endsWith(".md") && !single.missing && (
+      {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && <Item label="Open in split view" hint="Alt+click" onSelect={run(() => openFile(board, single.file!, "split"))} />}
+      {single?.kind === "file" && isPagePath(single.file ?? "") && !single.missing && (
         <Item
           label="Copy link"
           hint="[[ ]]"
           onSelect={run(() => {
             const notes = board.deps.notes();
             const meta = noteAt(notes, single.file!);
-            return navigator.clipboard?.writeText(meta ? linkFor(meta, notes) : `[[${single.file!.replace(/\.md$/, "")}]]`);
+            return navigator.clipboard?.writeText(meta ? linkFor(meta, notes) : `[[${withoutPageEnding(single.file!)}]]`);
           })}
         />
       )}

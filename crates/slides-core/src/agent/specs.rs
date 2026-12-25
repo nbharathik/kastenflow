@@ -55,6 +55,7 @@ const HIDDEN: &[&str] = &[
     "add_page_slides",
     // A storyboard is drafted and edited by a person in the editor; an assistant makes slides with `add_slide` (or `deck_from_note`).
     "add_storyboard_slides",
+    "update_talk_slides",
     "acknowledge_source",
     // The spelling check's word list and the deck's font files are the editor's own dialogs.
     "set_dictionary",

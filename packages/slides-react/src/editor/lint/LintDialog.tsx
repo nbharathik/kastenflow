@@ -36,6 +36,8 @@ export function groupIssues(slides: readonly Slide[], issues: ReadonlyMap<string
 export function canSplit(slide: Slide, issue: Issue): boolean {
   if (issue.rule !== "text-overflow" || !issue.element) return false;
   const element = slide.elements.find((one) => one.id === issue.element);
+  // Two slides help rows that are too many, not a column too narrow for a word: the hint speaks of a second slide for the first only.
+  if (element?.type === "table" && issue.hint && !issue.hint.includes("second slide")) return false;
   if (element?.type === "table") return element.rows.length - (element.headerRow ? 1 : 0) >= 2;
   return element?.type === "text" && element.text.paragraphs.filter((paragraph, i) => i === 0 || !paragraph.level).length >= 2;
 }

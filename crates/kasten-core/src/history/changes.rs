@@ -1,5 +1,7 @@
 //! What one commit changed, file by file, for undoing an agent session.
 
+use std::path::Path;
+
 use git2::{DiffOptions, Oid};
 
 use super::History;
@@ -13,6 +15,17 @@ pub struct FileChange {
     pub path: String,
     pub before: Option<Vec<u8>>,
     pub after: Option<Vec<u8>>,
+}
+
+/// A path of a commit as a vault path. Only on Windows is a backslash another
+/// slash: elsewhere it is a character that a file's name may have.
+fn path_text(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text.into_owned()
+    }
 }
 
 impl History {
@@ -37,7 +50,7 @@ impl History {
                 .new_file()
                 .path()
                 .or_else(|| delta.old_file().path())
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .map(path_text)
                 .unwrap_or_default();
             out.push(FileChange {
                 path,
@@ -63,7 +76,7 @@ impl History {
                     .new_file()
                     .path()
                     .or_else(|| delta.old_file().path())
-                    .map(|p| p.to_string_lossy().replace('\\', "/"))
+                    .map(path_text)
             })
             .collect())
     }

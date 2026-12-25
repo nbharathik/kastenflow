@@ -4,20 +4,13 @@ import { useWorkspace } from "../../features/workspace/store";
 import { onMark } from "../../lib/trace";
 import { longTasks } from "./measure";
 import { marksBetween, type Run } from "./report";
-
-/** The page the harness last opened, and the time that page loaded (a `loaded` mark for it with no later `wanted`). */
-let shown: string | null = null;
-onMark((name, markPath) => {
-  if (name === "open:wanted") shown = null;
-  else if (name === "open:loaded" && markPath) shown = markPath;
-});
+import { watchPage } from "./watch-page";
 
 /** Opening the page that is already open draws nothing new, so the harness first goes Home and lets it settle. */
 async function leaveIfOpen(path: string): Promise<void> {
-  if (shown !== path) return;
+  if (useWorkspace.getState().place.path !== path) return;
   goHome();
-  shown = null;
-  await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  await sleep(300);
 }
 
 /** The editor's marks carry no path, so `open:painted` is the first one after `open:loaded` for this path. Resolves with ms from `open:wanted`. */
@@ -43,16 +36,23 @@ export async function openAndWait(path: string, timeoutMs = 10_000): Promise<num
   });
 }
 
-/** One open as a run: its time, its marks and the long tasks while it lasted. */
+/** Late jumps (a foot that moves down, a picture that comes in) still belong to an opening. */
+const AFTER_MS = 300;
+
+/** One open as a run: its time, its marks, the long tasks while it lasted, and what was seen of the page. Another page is open before. */
 export async function timedOpen(path: string): Promise<Run> {
+  const watched = await watchPage();
   const tasks = longTasks();
   tasks.start();
   const from = performance.now();
   try {
     const ms = await openAndWait(path);
-    return { ms, marks: marksBetween(from, performance.now()), longTasks: tasks.stop() };
+    const run: Run = { ms, marks: marksBetween(from, performance.now()), longTasks: tasks.stop() };
+    await sleep(AFTER_MS);
+    return { ...run, seen: watched.stop() };
   } catch (error) {
     tasks.stop();
+    watched.stop();
     throw error;
   }
 }

@@ -152,6 +152,10 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "a storyboard is drafted and edited by a person in the editor",
     ),
     (
+        "update_talk_slides",
+        "the app reads the page a talk is written as, and the person picks what is brought over",
+    ),
+    (
         "acknowledge_source",
         "the person says a changed page is fine as it is",
     ),

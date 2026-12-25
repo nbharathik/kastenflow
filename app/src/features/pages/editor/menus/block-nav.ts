@@ -8,6 +8,7 @@ import { NodeSelection, TextSelection, type Command, type EditorState } from "@m
 import { carryFolds } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
 import { isHidden } from "../sections/api";
+import { pastNext, putRiders, ridersOf } from "../talk/riders";
 import { extendedBlocks, pickedBlocks } from "./block-range";
 import { moveBlocksTo } from "./move-blocks";
 import { tableDepth } from "./places";
@@ -93,7 +94,8 @@ export function moveBlock(dir: -1 | 1): Command {
       const $pos = state.doc.resolve(picked.from);
       const sibling = $pos.parent.maybeChild(dir < 0 ? $pos.index() - 1 : $pos.index() + picked.count);
       if (!sibling || isTitle(sibling)) return true;
-      const tr = moveBlocksTo(state, picked, dir < 0 ? picked.from - sibling.nodeSize : picked.to + sibling.nodeSize);
+      const to = pastNext(state.doc, picked.from, picked.to, dir);
+      const tr = to === null ? null : moveBlocksTo(state, picked, to);
       if (tr && dispatch && view) carryFolds(view, picked.from, picked.to);
       if (tr) dispatch?.(tr.scrollIntoView());
       return true;
@@ -105,11 +107,16 @@ export function moveBlock(dir: -1 | 1): Command {
     const sibling = $pos.parent.maybeChild(index + dir);
     if (!sibling || isTitle(sibling)) return true;
     const size = block.node.nodeSize;
+    const target = pastNext(state.doc, block.pos, block.pos + size, dir);
+    if (target === null) return true;
     const { from, to } = state.selection;
     const wasNode = state.selection instanceof NodeSelection;
-    const tr = state.tr.delete(block.pos, block.pos + size);
-    const at = dir < 0 ? block.pos - sibling.nodeSize : block.pos + sibling.nodeSize;
-    tr.insert(at, block.node);
+    // A talk's comments go with the block they are for.
+    const riders = ridersOf(state.doc, block.pos, block.pos + size);
+    const tr = state.tr.delete(riders.from, riders.to);
+    const place = tr.mapping.map(target);
+    tr.insert(place, block.node);
+    const at = place + putRiders(tr, riders, place, place + size);
     // The block moved whole, so the caret keeps its place inside it; of a
     // selection reaching past it, the part inside it stays selected.
     const inside = (pos: number) => tr.doc.resolve(at + Math.min(Math.max(pos - block.pos, 0), size));

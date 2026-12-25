@@ -109,6 +109,7 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "update_page_contents",
     "add_page_slides",
     "add_storyboard_slides",
+    "update_talk_slides",
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
