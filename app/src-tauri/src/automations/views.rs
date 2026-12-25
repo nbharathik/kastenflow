@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use kasten_core::automation::file::AutomationFile;
 use kasten_core::automation::ledger::Ledger;
 use kasten_core::automation::run::TrialPlan;
-use kasten_core::automation::{Draft, Run, RunState};
+use kasten_core::automation::{Draft, Run, RunState, twice};
 use kasten_core::{Instant, Kasten};
 use serde::Serialize;
 
@@ -85,9 +85,19 @@ fn view(
 const RECENT: usize = 1_000;
 
 /// The last run of each automation, by path, and how many of its runs wait.
-fn known(ledger: &Ledger) -> kasten_core::Result<HashMap<String, (Option<Run>, usize)>> {
+/// A result that is there already is let go first, so it is never shown, and
+/// one that is on stays so when a tag in its file got another name.
+fn known(
+    kasten: &Kasten,
+    ledger: &Ledger,
+) -> kasten_core::Result<HashMap<String, (Option<Run>, usize)>> {
+    ledger.follow(kasten)?;
+    let mut kept = ledger.runs(None, RECENT)?;
+    if twice::settle(kasten, ledger, &kept)? {
+        kept = ledger.runs(None, RECENT)?;
+    }
     let mut runs: HashMap<String, (Option<Run>, usize)> = HashMap::new();
-    for run in ledger.runs(None, RECENT)? {
+    for run in kept {
         let (last, waiting) = runs.entry(run.path.clone()).or_default();
         *waiting += usize::from(run.state == RunState::Waiting);
         // The newest comes first.
@@ -102,7 +112,7 @@ pub fn list(
     ledger: &Ledger,
     now: Instant,
 ) -> kasten_core::Result<Vec<Automation>> {
-    let mut runs = known(ledger)?;
+    let mut runs = known(kasten, ledger)?;
     Ok(kasten
         .automations()?
         .into_iter()
@@ -120,7 +130,9 @@ pub fn one(
     file: AutomationFile,
     now: Instant,
 ) -> kasten_core::Result<Automation> {
-    let of_it = known(ledger)?.remove(&file.path).unwrap_or_default();
+    let of_it = known(kasten, ledger)?
+        .remove(&file.path)
+        .unwrap_or_default();
     Ok(view(kasten, ledger, file, of_it, now))
 }
 
@@ -147,7 +159,7 @@ pub fn changes(kasten: &Kasten, run: &Run) -> Result<ChangesView, String> {
 }
 
 pub fn failures(kasten: &Kasten, ledger: &Ledger) -> kasten_core::Result<Vec<Failure>> {
-    let mut runs = known(ledger)?;
+    let mut runs = known(kasten, ledger)?;
     let mut failed = Vec::new();
     for file in kasten.automations()? {
         if !ledger.state_of(&file).on {

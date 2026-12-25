@@ -8,7 +8,7 @@ Open it with `Ctrl+K`, "Go to Automations". It is not in the sidebar at first; a
 
 1. Choose "New automation". Start from an example or from "Your own".
 2. Say when it starts: at a time, when something is captured, when a note gets a tag, or only when you press "Run now".
-3. Add steps: add or remove a tag, move the note, add a journal line, make a page from a template, fill in a report, or ask an agent. The sentence at the top always says what you have made.
+3. Add steps: add or remove a tag, move the note, add a journal line, make a page from a template, fill in a report, or ask an agent. The sentence at the top always says what you have made, such as "Every Friday at 16:00: gather your week and propose a review page."
 4. "Try it" shows what it would do now. It changes nothing and asks no agent.
 5. Save, then turn it on. Before it is on you see when it runs next, about what it uses, and where its results go.
 
@@ -20,13 +20,13 @@ A result waits until you look at it. The Inbox and Home say so in one line, and 
 
 Steps without an agent can also write at once: tick "Write without asking me". What an agent writes always waits for you.
 
-Every run is in the history on the same page: when, why it began, what it used, and why it failed if it did. A run that was written can be undone there.
+The last hundred runs, and every one that still waits, are in the history on the same page: when, why it began, what it used, and why it failed if it did. A run that was written can be undone there.
 
 ## When it runs
 
 - Only while KastenFlow is open and the computer is awake. If a time was missed, it runs once when you are back, not once for each time missed.
-- Turning it on is for this computer only. An automation that comes with a vault, or from another computer, is off until you turn it on.
-- If its file changes, it stops until you have looked at it and turned it on again.
+- Turning it on is for this computer only. An automation that comes with a vault, or from another computer, is off until you turn it on. If it is on in two computers, both run it: a result your notes hold already, or one that came twice, is shown once.
+- If its file changes, it stops until you have looked at it and turned it on again. Renaming a tag in KastenFlow is no such change: the automation follows, and stays on.
 - A captured or tagged note is taken once it has been left alone for 20 seconds, at most 50 notes in a run. Notes that were there when you turned it on do not start it, nor does what an automation wrote.
 - It needs the vault's history, so that a run can be undone.
 
