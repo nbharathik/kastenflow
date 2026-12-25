@@ -7,6 +7,7 @@ import { create } from "zustand";
 
 import type { ActivityFacts, Health } from "../../lib/vault/health-types";
 import type { VerifyReport } from "../../lib/vault/types";
+import { tellAway } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 
 interface HealthState {
@@ -55,6 +56,7 @@ export const useHealth = create<HealthState>()((set, get) => ({
       const told = get().activity?.notices ?? [];
       for (const notice of activity.notices ?? []) if (!told.includes(notice)) useWorkspace.getState().toast(notice);
       set({ activity });
+      tellAway(activity);
     } catch {
       // Keep the last reading; the next beat tries again.
     }

@@ -11,6 +11,7 @@ import { useWorkspace } from "../../features/workspace/store";
 import { openSettingsAt } from "../../features/workspace/views/settings/jump";
 import { keyTitle } from "../../features/shortcuts/store";
 import { appInfo, inTauri } from "../../lib/api";
+import { laterPart } from "../../lib/later";
 import { said } from "../../lib/said";
 import { useShell } from "../../lib/store";
 import { BrandMark } from "../../ui/BrandMark";
@@ -18,8 +19,9 @@ import { IconButton } from "../../ui/Button";
 import { Icon, type IconName } from "../../ui/Icon";
 import { BackupState, useBackupSaid } from "../BackupState";
 import { Menu, type MenuEntry } from "../Menu";
-import { AllViews } from "./AllViews";
 import { toggleSidebar } from "./shown";
+
+const AllViews = laterPart(() => import("./AllViews").then((m) => m.AllViews));
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 

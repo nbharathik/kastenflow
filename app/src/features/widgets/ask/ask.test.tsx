@@ -263,6 +263,7 @@ describe("a block in the chat", () => {
 
   it("grows while it is written, and is offered once it is whole", async () => {
     const id = await answered("```widget\ncounter: Glasses of water\nvalue: 3\ngo", false);
+    console.log(document.querySelector("article")?.innerHTML);
     expect(await screen.findByRole("group", { name: "Glasses of water" })).toBeTruthy();
     expect(button("Add to page")).toBeNull();
     await act(async () => {

@@ -48,8 +48,9 @@ afterEach(() => {
 async function ask() {
   movePageToTrash({ path: PAGE });
   expect(useTrashRequest.getState().request).toEqual({ path: PAGE });
-  render(<TrashProject />);
+  const dialog = render(<TrashProject />);
   await screen.findByText("Seaside trip, 2 pages, 1 board and 1 deck go to the trash.");
+  return dialog;
 }
 
 describe("moving a project to the trash", () => {
@@ -92,6 +93,19 @@ describe("moving a project to the trash", () => {
     expect((await vault.read("library/packing.md")).text).toBe(SEED["library/packing.md"]);
     await waitFor(() => expect(useBoards.getState().list.map((b) => b.path)).toEqual([BOARD]));
     expect((await vault.decks()).map((d) => d.path)).toEqual([DECK]);
+  });
+
+  it("gives the keyboard to the page in front when what had it is gone", async () => {
+    render(
+      <section className="kasten-pane is-focused">
+        <div data-scroll-root>The page in front</div>
+      </section>,
+    );
+    const dialog = await ask();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
+    await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
+    dialog.unmount();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("The page in front"));
   });
 
   it("stays where it is while something in it cannot be saved, and says what", async () => {
