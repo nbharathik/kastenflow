@@ -153,7 +153,7 @@ export function ReuseDrawer({ session, onClose }: DialogProps): JSX.Element {
   const none = state !== "loading" && decks.length === 0;
   return (
     <Dialog
-      title="Slide from another deck"
+      title="Slides from another deck"
       side
       clear
       width={WIDTH}

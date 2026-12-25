@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { useNews } from "../../lib/use-kept";
+import { dayLine } from "../../lib/day-line";
 import { dayFrom } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { focusMovedOn, placeOf, returnTo } from "../../ui/place";
 import { useEventDrop } from "../calendar/external/use-event-drop";
+import { useTaskList, type ListedTask } from "../dashboard/task-rows";
 import { Popup } from "../pages/page/Popup";
 import { howFrom, useWorkspace, type OpenHow } from "../workspace/store";
 import { usePlaceState } from "../workspace/place-state";
@@ -80,13 +82,20 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
     document.querySelector(`.kasten-journal-days [data-day="${current}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, [current]);
 
+  const listed = useTaskList();
+  const todos = useMemo(() => {
+    const by = new Map<string, ListedTask[]>();
+    for (const task of listed ?? []) if (task.path.startsWith("journal/")) by.set(task.path, [...(by.get(task.path) ?? []), task]);
+    return by;
+  }, [listed]);
+
   const row = (day: string, index: number, list: readonly string[]) => {
     const month = day.slice(0, 7);
     const newMonth = index > 0 && list[index - 1]!.slice(0, 7) !== month;
     return (
       <div key={day} role="listitem">
         {newMonth && <p className="kasten-journal-month">{date(day, { month: "long", year: "numeric" })}</p>}
-        <DayRow day={day} note={pages.get(day)} current={day === current} relative={relativeDay(day, today, yesterday, tomorrow)} onPick={onPick} />
+        <DayRow day={day} note={pages.get(day)} todos={todos.get(pages.get(day)?.path ?? "") ?? NONE} current={day === current} relative={relativeDay(day, today, yesterday, tomorrow)} onPick={onPick} />
       </div>
     );
   };
@@ -133,16 +142,20 @@ export function DayList({ today, current, pages, marks, onPick, onClose }: DayLi
   );
 }
 
+const NONE: readonly ListedTask[] = [];
+
 interface DayRowProps {
   day: string;
   note: NoteMeta | undefined;
+  /** The to-dos of its page, in its order. */
+  todos: readonly ListedTask[];
   current: boolean;
   relative: string | null;
   onPick: (day: string, how?: OpenHow) => void;
 }
 
-function DayRow({ day, note, current, relative, onPick }: DayRowProps) {
-  const text = note?.excerpt.trim();
+function DayRow({ day, note, todos, current, relative, onPick }: DayRowProps) {
+  const text = note && dayLine(note.excerpt, todos);
   // An event of a subscribed calendar dropped on the day makes a note for it.
   const drop = useEventDrop(day);
   return (

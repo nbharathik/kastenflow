@@ -2,10 +2,12 @@
 
 import { Fragment, type Mark, type Node } from "@milkdown/kit/prose/model";
 
-/** Attributes that say how something is written, or are worked out from the rest of the page. */
-export const SPELLING = new Set(["spread", "label", "listType", "id", "marker", "dollars"]);
+import { holdsOnlyName } from "./blocks/block-name";
 
-const isBlankLine = (node: Node) => node.type.name === "paragraph" && node.childCount === 0;
+/** Attributes that say how something is written, or are worked out from the rest of the page. */
+export const SPELLING = new Set(["spread", "label", "listType", "id", "marker", "dollars", "before"]);
+
+const isBlankLine = (node: Node) => node.type.name === "paragraph" && (node.childCount === 0 || holdsOnlyName(node));
 
 const attrsOf = (of: Node | Mark) => JSON.stringify(Object.entries(of.attrs).filter(([name]) => !SPELLING.has(name)));
 
@@ -65,6 +67,8 @@ function withoutLastBreaks(line: Node): Node {
 /** `node` without the empty lines in it, which Markdown has no way to say; one stays where a block holds nothing
  * else, and as the first line of an item, which is the item's own. */
 export function withoutBlankLines(node: Node): Node {
+  // A name whose words are gone would be written as a line alone, and name the block above.
+  if (holdsOnlyName(node)) return node.copy(Fragment.empty);
   if (node.isTextblock) return withoutLastBreaks(node);
   // A cell can end in a break: `a<br>`.
   if (node.isLeaf || node.type.spec.tableRole === "cell" || node.type.spec.tableRole === "header_cell") return node;
@@ -75,7 +79,7 @@ export function withoutBlankLines(node: Node): Node {
       changed = true;
       return;
     }
-    const next = withoutBlankLines(kid);
+    const next = node.type.name === "list_item" && index === 0 && holdsOnlyName(kid) ? kid : withoutBlankLines(kid);
     if (next !== kid) changed = true;
     kids.push(next);
   });

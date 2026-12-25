@@ -33,6 +33,10 @@ export const DEFAULT_KEYS: Keymap = {
   // Text, a whiteboard and a deck have an undo of their own, which sees the key first.
   undo: ["Mod+Z"],
   redo: ["Mod+Shift+Z", "Mod+Y"],
+  "comment-here": ["Mod+Alt+M"],
+  // In a LaTeX file F8 goes to the next message of the build, which sees the key first.
+  "next-comment": ["F8"],
+  "prev-comment": ["Shift+F8"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
   // A function key writes nothing, so it works in a text too; on a Mac those keys do other things unless Fn is held.
