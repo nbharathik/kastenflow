@@ -228,7 +228,7 @@
   .sh-panel {
     position: absolute;
     inset: 0 0 0 auto;
-    z-index: 20;
+    z-index: var(--z-sticky);
     display: flex;
     width: min(100%, max(56%, 560px));
     flex-direction: column;
