@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Activity, useEffect, useRef } from "react";
 
 import { PaneContext } from "../features/workspace/pane-context";
 import { usePrefs } from "../features/workspace/prefs";
@@ -18,7 +18,9 @@ import { TabStrip, useTabsHidden } from "./TabStrip";
 import { TopBar } from "./TopBar";
 
 /** The main area: up to three panes side by side, each with its tabs,
- * with one thin line between them that moves. */
+ * with one thin line between them that moves. In focus mode the others stay
+ * where they are, hidden, so they come back as they were: their tabs, their
+ * place in a page and what can be undone in it. */
 export function Panes() {
   const panes = useWorkspace((s) => s.layout.panes);
   const focus = useWorkspace((s) => s.layout.focus);
@@ -29,12 +31,17 @@ export function Panes() {
   useFocusAfterPane(row, panes.map((p) => p.id).join(" "), focus);
   return (
     <div ref={row} className="kasten-panes flex min-h-0 min-w-0 flex-1 overflow-clip">
-      {shown.map((pane, i) => (
-        <Fragment key={pane.id}>
-          {i > 0 && <PaneDivider left={shown[i - 1]!} right={pane} />}
-          <Pane pane={pane} first={i === 0} last={i === shown.length - 1} focused={pane.id === focus && panes.length > 1} bare={focusMode} />
-        </Fragment>
-      ))}
+      {panes.map((pane, i) => {
+        const here = !focusMode || pane.id === focus;
+        // A browser tab is a native window over the app: it goes with its pane, as it does with its tab.
+        if (!here && !canKeep(activeTab(pane))) return null;
+        return (
+          <Activity key={pane.id} mode={here ? "visible" : "hidden"}>
+            {i > 0 && !focusMode && <PaneDivider left={panes[i - 1]!} right={pane} />}
+            <Pane pane={pane} first={i === 0} last={i === panes.length - 1} focused={pane.id === focus && panes.length > 1} bare={focusMode && here} />
+          </Activity>
+        );
+      })}
     </div>
   );
 }

@@ -69,7 +69,7 @@ export function NoteScreen({ id, heading, shown }: { id: string; heading: string
               </div>
             </div>
           )}
-          <PageView page={drawn.page} path={id} />
+          <PageView page={drawn.page} path={id} language={drawn.language} />
           <Under note={drawn.info} />
           <Backlinks drawn={drawn} />
         </article>

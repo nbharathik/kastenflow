@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { inTauri } from "../../lib/api";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button, IconButton } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { SmartFrame } from "../smart/SmartFrame";
 import { onVaultChange } from "../smart/vault-changes";
 import { studioAllowRun, studioBackend, studioFrameLoaded, studioInfo, studioRunAnyway, type StudioPageInfo } from "./studio-backend";
@@ -132,20 +134,11 @@ function StudioPage({ project }: { project: NoteMeta }) {
     if (!desktop) return <p className="kasten-smart-note">Studios open in the KastenFlow app.</p>;
     if (failed) {
       return (
-        <div className="kasten-smart-note kasten-studio-note" role="alert">
-          <p>“{project.title}” could not be opened as a Studio: {failed}</p>
-          <Button size="sm" onClick={again}>
-            Try again
-          </Button>
-        </div>
+        <ErrorLine className="kasten-smart-note kasten-studio-note" message={`“${project.title}” could not be opened as a Studio: ${failed}`} safe="Its files are unchanged." onRetry={again} />
       );
     }
     if (info === null) {
-      return (
-        <p className="kasten-smart-wait" role="status">
-          Loading this Studio…
-        </p>
-      );
+      return <Wait className="kasten-smart-wait" label="Loading this Studio" />;
     }
     if (!info.ready) {
       return (

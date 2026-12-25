@@ -7,6 +7,7 @@ import type { SecondCopy } from "../../lib/vault/health-types";
 import { isPagePath } from "../../lib/vault/note-name";
 import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
+import { Wait } from "../../ui/Wait";
 import { noteDiff } from "../review/change-words";
 import { DiffStats, DiffView } from "../review/DiffView";
 import { reloadLists } from "../workspace/reload";
@@ -77,7 +78,7 @@ export function KeepOne({ copy, onClose }: { copy: SecondCopy; onClose(): void }
           {copy.by} left a second version of <span className="break-all text-ink">{original}</span>. The one you do not keep goes to the trash.
         </p>
         {pages && texts && <Compared path={original} texts={texts} />}
-        {pages && !texts && !problem && <p role="status">Reading both versions…</p>}
+        {pages && !texts && !problem && <Wait label="Reading both versions" />}
         {!pages && <p>Open each of them to see how they differ.</p>}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" tone="quiet" icon="open" onClick={() => original !== null && look(original)}>

@@ -109,7 +109,7 @@ export interface Found {
   around: string | null;
 }
 
-/** The most a search in a project lists. */
+/** The most a search in a project shows. */
 export const MOST_FOUND = 12;
 
 const KINDS: Record<string, string> = { page: "Page", card: "Card", highlight: "Highlight" };
@@ -135,5 +135,5 @@ export function findIn(parts: ProjectParts, hits: readonly Hit[], folder: string
     known.add(hit.path);
     listed.push({ ...thing, around: hit.snippet || null });
   }
-  return listed.slice(0, MOST_FOUND);
+  return listed;
 }

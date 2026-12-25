@@ -102,7 +102,9 @@ notes stay in the vault.
 `Tab` goes from one thing to the next, and the arrows to the nearest one that way. `Enter`
 writes in it, `Space` opens a card's page beside the whiteboard, and `Alt` with an arrow
 moves it. `K` starts a connection: choose the other end with the arrows and press `Enter`.
-`Esc` lets go, one step at a time.
+`Alt+F10` goes to the bar over what you chose, and `.` opens its menu. `Esc` lets go, one
+step at a time, and `Tab` then goes to the tools. With a shape's tool, `Enter` puts one in
+the middle.
 
 `?` shows every key, and so does [the table of keys](keys.md#on-a-whiteboard).
 
@@ -112,6 +114,7 @@ moves it. `K` starts a connection: choose the other end with the arrows and pres
   arrows go on and back, and `Esc` ends it.
 - **Save as a picture or PDF…** (under **More** at the top right) saves the whole
   whiteboard, a section or what is chosen, light or dark, as a PNG, an SVG or a PDF.
+  The words in the PDF can be selected and searched.
 - **Export as an outline** in the same menu copies everything as a list in Markdown, ready
   to paste into a page.
 - To send somebody to one section, right-click it and choose **Copy link to this

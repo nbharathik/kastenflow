@@ -61,6 +61,20 @@ describe("what the window keeps for each vault", () => {
     expect(seen()).toMatchObject({ tabs: [["library/w.md"]], favourites: ["library/w.md"], recent: ["library/w.md", "library/welcome.md"] });
   });
 
+  it("opens again on a PDF beside a page, and closes only the tab of a PDF that is gone", async () => {
+    const client = vault("/home/notes", HOME);
+    client.addSampleSource("sources/primer.pdf", async () => new Uint8Array());
+    await connect(client);
+    state().go({ view: "highlights", path: "sources/primer.pdf" });
+    state().openPath("library/a.md", "right");
+    state().go({ view: "inbox", path: "triage" }, "tab");
+    state().go({ view: "highlights", path: "sources/gone.pdf" }, "tab");
+    // The window starts again.
+    await connect(vault("/work/notes", WORK));
+    await connect(client);
+    expect(open()).toEqual([["sources/primer.pdf"], ["library/a.md", "triage", "home"]]);
+  });
+
   it("starts with what an earlier version saved for all vaults: the first one opened takes it, another only what is its own", async () => {
     const page = (path: string) => ({ view: "page", path });
     const tab = { id: "t1", place: page("library/a.md"), back: [{ view: "home" }], forward: [], pinned: true };

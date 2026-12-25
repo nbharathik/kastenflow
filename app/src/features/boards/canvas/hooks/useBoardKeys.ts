@@ -17,20 +17,23 @@ import { useRef, type KeyboardEvent } from "react";
 import { usePeek } from "../../../peek/store";
 import { motionMs } from "../../../../lib/motion";
 import { say } from "../../../../lib/say";
+import { isMac } from "../../../shortcuts/keymap";
 import { usePrefs } from "../../../workspace/prefs";
 import { colorForKey } from "../colors";
 import { FIT } from "../fit";
 import { duplicateSelection } from "../state/clipboard";
 import { makeTodos, stickiesOf, turnOver } from "../state/convert";
 import type { Direction } from "../model/by-keys";
-import { addNext, backToThing, chooseNext, chooseToward, cursorOf, dropLink, finishLink, moveByKeys, moveLink, nextConnection, sizeByKeys, startLink, toggleBeside, writeIn } from "../state/by-keys";
+import { addNext, backToThing, chooseNext, chooseToward, cursorOf, dropLink, finishLink, moveByKeys, moveLink, nextConnection, removeByKeys, sizeByKeys, startLink, toggleBeside, writeIn } from "../state/by-keys";
 import type { BoardController } from "../state/controller";
-import { removeSelection, restyleEdges, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
-import { addChild, addSticky, newCard, openFile, placeShape } from "../state/making";
+import { restyleEdges, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
+import { addChild, addShape, addSticky, newCard, openFile } from "../state/making";
 import { select, selectedEdges, selectedNodes } from "../state/store";
 import { present } from "../state/present";
 import { setFocus } from "../state/focus";
 import { setTool, shapeOfTool, type Tool } from "../state/tools";
+import { shapeBox } from "./usePointerTools";
+import { menuFromKeys } from "./useRightClick";
 
 /** What the keys ask of the canvas around the board. */
 export interface CanvasKeys {
@@ -66,6 +69,16 @@ export function editable(target: EventTarget | null): boolean {
 
 const ARROWS: Record<string, [Direction, number, number]> = { ArrowLeft: ["left", -1, 0], ArrowRight: ["right", 1, 0], ArrowUp: ["up", 0, -1], ArrowDown: ["down", 0, 1] };
 
+/** A note's editor may have to be loaded first. */
+const CARD_WITHIN_MS = 4000;
+
+/** Moves the focus into a bar of this board; false when it is not there. */
+function focusIn(root: EventTarget, selector: string): boolean {
+  const target = (root as HTMLElement).querySelector<HTMLElement>(selector);
+  target?.focus({ preventScroll: true });
+  return target !== null;
+}
+
 /** Enter on the selection: write in a card, sticky, shape, section, link or
  * a connection's label, go into a nested board. Several cards open beside. */
 export function enterSelection(board: BoardController): void {
@@ -83,8 +96,16 @@ export function enterSelection(board: BoardController): void {
   const node = chosen[0]!;
   const file = node.data.node.file;
   if (node.type === "card" && file && !node.data.node.missing) {
-    if (node.data.node.size !== "expanded") setCardSize(board, [node.id], "expanded");
-    return board.store.setState({ focusCard: { id: node.id, at: "end" } });
+    // What is typed before the note's text is there goes into it.
+    return void writeIn(
+      board,
+      async () => {
+        if (node.data.node.size !== "expanded") setCardSize(board, [node.id], "expanded");
+        board.store.setState({ focusCard: { id: node.id, at: "end" } });
+        return node.id;
+      },
+      CARD_WITHIN_MS,
+    );
   }
   if (node.type === "board" && file) return board.deps.enter(file);
   if (node.type === "diagram" && file && !node.data.node.missing) return openFile(board, file, "here");
@@ -107,6 +128,14 @@ const TOOL_KEYS: Record<string, Tool> = {
   o: "shape:ellipse",
   l: "connect",
 };
+
+/** A character typed with AltGr, or with Option on a Mac: many keyboards have [ ] and \ only there. */
+function typesWithAlt(event: KeyboardEvent): boolean {
+  return event.key.length === 1 && (event.getModifierState("AltGraph") || (isMac() && event.altKey && !event.ctrlKey && !event.metaKey));
+}
+
+/** The figure of a key. A French keyboard has them with Shift, and signs without. */
+const figureOf = (event: KeyboardEvent, key: string) => (event.shiftKey || typesWithAlt(event) || /^[0-9\-_=+]$/.test(key) ? key : (/^Digit([0-9])$/.exec(event.code)?.[1] ?? key));
 
 /** What a press inside a bar or on a button means there, and never on the board. */
 const OF_A_BUTTON = new Set(["Tab", "Enter", " ", ...Object.keys(ARROWS)]);
@@ -132,7 +161,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
   /** Typed before the field it is meant for is there. */
   const typedAhead = (event: KeyboardEvent): boolean => {
     const { ahead } = board.store.getState();
-    if (ahead === null || event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (ahead === null || (!typesWithAlt(event) && (event.ctrlKey || event.metaKey || event.altKey))) return false;
     if (event.key === "Backspace") board.store.setState({ ahead: ahead.slice(0, -1) });
     else if (event.key.length === 1) board.store.setState({ ahead: ahead + event.key });
     else if (event.key === "Enter") board.store.setState({ ahead: `${ahead}\n` });
@@ -146,7 +175,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
     const chosen = selectedNodes(state);
     const cards = chosen.filter((n) => n.type === "card");
     if (key === "\\" || event.code === "Backslash") setFocus(board, !state.focus);
-    else if (!event.shiftKey && colorForKey(key) !== undefined && colourSelection(board, colorForKey(key) ?? null)) {
+    else if (colorForKey(figureOf(event, key)) !== undefined && colourSelection(board, colorForKey(figureOf(event, key)) ?? null)) {
       // 1 to 9 pick a colour, 0 takes it off: the same as the dot's panel, without opening it.
     } else if (!event.shiftKey && TOOL_KEYS[key]) setTool(board, TOOL_KEYS[key]!);
     else if (event.shiftKey && event.code === "Digit1") void flow.fitView({ ...FIT, duration: motionMs(240) });
@@ -156,7 +185,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
     else if (key === "s" && !event.shiftKey) void writeIn(board, () => addSticky(board, canvas.centre()));
     else if (key === "k" && !event.shiftKey && cursorOf(state)) startLink(board);
     else if (key === "j" && !event.shiftKey && cursorOf(state)) nextConnection(board);
-    else if (key === "g" && !event.shiftKey && chosen.length > 0) void wrapInSection(board, chosen.map((n) => n.id));
+    else if (key === "g" && !event.shiftKey && chosen.length > 0) void writeIn(board, () => wrapInSection(board, chosen.map((n) => n.id)));
     else if ((key === "]" || key === "[") && chosen.length > 0) stackNodes(board, chosen.map((n) => n.id), key === "]" ? "front" : "back");
     else if (key === "n" && !event.shiftKey && turnOver(board)) {
       // Stickies are notes now, or notes stickies.
@@ -167,6 +196,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
     else if (key === "m" && !event.shiftKey) canvas.toggleMinimap();
     else if (key === "p" && !event.shiftKey) present(board);
     else if (key === "?") canvas.help();
+    else if (key === "." && !state.menu) board.store.setState({ menu: menuFromKeys(board, event.currentTarget as HTMLElement, flow.screenToFlowPosition) });
     else return false;
     return true;
   };
@@ -204,24 +234,35 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
   const one = <T,>(list: readonly T[]) => list.length === 1;
   const next = (id: string) => void writeIn(board, () => addNext(board, id));
 
+  /** The arrows and Enter are the pointer's where a shape is to be placed: it goes in the middle of the view. */
+  const placeShape = (on: BoardController, at: XYPosition) => {
+    const kind = shapeOfTool(on.store.getState().tool)!;
+    setTool(on, "select");
+    const box = shapeBox(kind, at, at);
+    void addShape(on, kind, { ...box, x: Math.round(at.x - box.width / 2), y: Math.round(at.y - box.height / 2) });
+  };
+
   const press = (event: KeyboardEvent, key: string, leave: boolean): boolean => {
     const state = board.store.getState();
     const chosen = selectedNodes(state);
     const any = chosen.length > 0 || state.edges.some((e) => e.selected);
+    const typed = typesWithAlt(event);
     if (state.link && !event.ctrlKey && !event.metaKey && !event.altKey && linkKey(key, event.shiftKey)) return true;
-    if (event.ctrlKey || event.metaKey) return modKey(event, key);
+    if (!typed && (event.ctrlKey || event.metaKey)) return modKey(event, key);
     const arrow = ARROWS[key];
-    if (event.altKey) {
+    // As in other apps with a bar over what is chosen.
+    if (event.altKey && key === "F10") return focusIn(event.currentTarget, ".kasten-selbar button");
+    if (event.altKey && !typed) {
       // With nothing chosen, Alt and an arrow go back and forward in the app.
       if (!arrow || chosen.length === 0) return false;
       moveByKeys(board, arrow[0], event.shiftKey);
-    } else if (key === "Tab") return !leave && chooseNext(board, event.shiftKey ? -1 : 1);
+    } else if (key === "Tab") return leave ? !event.shiftKey && focusIn(event.currentTarget, ".kasten-tools button") : chooseNext(board, event.shiftKey ? -1 : 1);
     else if (arrow) {
       if (state.doc.nodes.length === 0) return false;
       chooseToward(board, arrow[0], canvas.centre(), event.shiftKey);
-    } else if ((key === "Delete" || key === "Backspace") && any) removeSelection(board);
+    } else if ((key === "Delete" || key === "Backspace") && any) removeByKeys(board);
+    else if (key === "Enter" && shapeOfTool(state.tool)) placeShape(board, canvas.centre());
     else if (key === "Enter" && event.shiftKey && one(chosen)) next(chosen[0]!.id);
-    else if (key === "Enter" && shapeOfTool(state.tool)) void writeIn(board, () => placeShape(board, canvas.centre()));
     else if (key === "Enter" && any) enterSelection(board);
     else if (key === "Escape") {
       // A page open beside the board closes first.

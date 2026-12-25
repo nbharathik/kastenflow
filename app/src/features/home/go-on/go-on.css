@@ -120,3 +120,7 @@
     opacity: 1;
   }
 }
+.kasten-goon-when {
+  flex: none;
+  font-size: var(--text-12);
+}

@@ -183,7 +183,8 @@ export const citePlugin = $prose(
           if (groups.length > 0) ensureBook();
           const { selection } = state;
           const inside = selection.empty ? groups.find((g) => selection.from > g.from && selection.from < g.to) : undefined;
-          if (before && before.doc !== state.doc && cardOwner() === caret) hideCard();
+          // Who types in the page is not reading a card, also when the pointer rests on its chip.
+          if (before && before.doc !== state.doc && (cardOwner() === caret || view.hasFocus())) hideCard();
           if (inside) {
             watching = inside;
             scheduleCard(caret, () => anchorAt(view, inside.from), inside.items.map((i) => i.key), 700);

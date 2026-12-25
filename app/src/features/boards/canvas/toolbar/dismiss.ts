@@ -61,3 +61,18 @@ export function handBack(part: HTMLElement | null) {
     if (part.contains(document.activeElement)) focusBoard(part);
   };
 }
+
+/** The keys in a bar over something chosen: the arrows go along it, Escape goes back to the board. */
+export function inBar(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Escape") return moveAlong(event);
+  event.preventDefault();
+  event.stopPropagation();
+  focusBoard(event.currentTarget);
+}
+
+/** Closes a panel and gives the focus back to the button that opened it. */
+export function backToButton(root: HTMLElement | null, close: () => void): void {
+  const button = root?.querySelector<HTMLElement>("[aria-expanded='true']");
+  close();
+  button?.focus({ preventScroll: true });
+}

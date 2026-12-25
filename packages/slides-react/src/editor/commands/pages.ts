@@ -26,13 +26,6 @@ export const pageCommands: Command[] = [
     run: ({ ui }) => ui.openDialog("insert-page"),
   },
   {
-    id: "insert.slides",
-    label: "Slides from another deck…",
-    icon: "copy",
-    enabled: (_state, _ui, host) => host.insertSlides !== undefined,
-    run: ({ session }) => session.host.insertSlides?.(session.state.slideId),
-  },
-  {
     id: "page.update",
     label: "Update from page",
     icon: "refresh-cw",

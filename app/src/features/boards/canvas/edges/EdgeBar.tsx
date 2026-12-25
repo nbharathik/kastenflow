@@ -10,7 +10,8 @@ import { Icon } from "../../../../ui/Icon";
 import { useBoard, useBoardState } from "../context";
 import { removeFromBoard, restyleEdge, restyleLine } from "../state/gestures";
 import { ColorDot } from "../toolbar/ColorDot";
-import { handBack } from "../toolbar/dismiss";
+import { focusBoard, handBack, inBar } from "../toolbar/dismiss";
+import { LINES } from "../toolbar/lines";
 
 export function EdgeBar({ id, edge, x, y }: { id: string; edge: BoardEdge; x: number; y: number }) {
   const board = useBoard();
@@ -21,7 +22,7 @@ export function EdgeBar({ id, edge, x, y }: { id: string; edge: BoardEdge; x: nu
   const next = LINES[(LINES.indexOf(line) + 1) % LINES.length]!;
   return (
     <EdgeToolbar edgeId={id} x={x} y={y - 22} alignY="bottom" isVisible style={{ zIndex: 20 }}>
-      <div ref={handBack} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Connection">
+      <div ref={handBack} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Connection" onKeyDown={inBar}>
         <ColorDot value={edge.color ?? null} onPick={(color) => restyleEdge(board, id, { color: color ?? "" })} />
         <button type="button" aria-pressed={endArrow} title="Arrow at the end" aria-label="Arrow at the end" onClick={() => restyleEdge(board, id, { toEnd: endArrow ? "none" : "" })}>
           <ArrowIcon />
@@ -35,21 +36,16 @@ export function EdgeBar({ id, edge, x, y }: { id: string; edge: BoardEdge; x: nu
         <button type="button" title="Label (double-click the connection)" aria-label="Edit label" onClick={() => board.store.setState({ editing: id })}>
           <span className="text-12 font-semibold">Aa</span>
         </button>
-        <button type="button" title="Delete connection" aria-label="Delete connection" onClick={() => removeFromBoard(board, [], [id])}>
+        <button type="button" title="Delete connection" aria-label="Delete connection" onClick={(event) => {
+            focusBoard(event.currentTarget);
+            removeFromBoard(board, [], [id]);
+          }}>
           <Icon name="trash" className="size-4" />
         </button>
       </div>
     </EdgeToolbar>
   );
 }
-
-/** The connection's line: the board's curve, straight, or elbowed as in a
- * flowchart. */
-const LINES = [
-  { line: "curve", name: "Curved line", d: "M4 18C10 18 14 6 20 6" },
-  { line: "straight", name: "Straight line", d: "M4 18L20 6" },
-  { line: "elbow", name: "Elbow line", d: "M4 18H12V6H20" },
-] as const;
 
 function LineIcon({ d, dashed = false }: { d: string; dashed?: boolean }) {
   return (

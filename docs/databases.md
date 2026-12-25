@@ -26,7 +26,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 
 ## Make a database
 
-1. Open **Tag Database** (`G` and then `D`, or **All views** at the foot of the sidebar), press
+1. Open **Tags** (`G` and then `D`, or **All views** at the foot of the sidebar), press
    **New tag** and type a name, such as *books*.
 2. Press the **+** after the last column to add a property: a number, a date, a choice and so on.
 3. Press **New** to make a page with the tag. It opens beside the view, ready for its title.
@@ -104,8 +104,9 @@ rename, reorder or remove them.
 - **Gallery:** **More** has **Card preview** (the cover, the first lines or nothing) and **Card
   size**.
 - **Board:** drag a card to another column, or press **Alt+←/→**. **Alt+↑/↓** moves it within the
-  column when the view has no sort. Picked cards move together. A column's menu has **Hide empty
-  columns**, **Group by** and **Colour by**.
+  column when the view has no sort. Picked cards move together. **New column**,
+  after the last one, adds an option to the property. A column's menu has **Hide empty columns**,
+  **Group by** and **Colour by**.
 - When the tag has nothing to make columns from, **Add a Status** makes a property with Todo, Doing
   and Done.
 
@@ -253,7 +254,9 @@ list of links**, in the block's menu, makes the view an ordinary list again.
 On a page of a project, type `/` and choose **Project tasks**, **Project board**, **Project
 timeline**, **Project pages** or one of the project's own views. What you change in it is changed
 in the project. The arrow in its corner opens it there. In the text it is one line,
-`![[Trip#view:Board]]`, which you can also write in a page of another project.
+`![[Trip#view:Board]]`, which you can also write in a page of another project. When a view is renamed
+in its project, these lines are changed with it. **Project pages** has its filter and sort above it;
+they are kept for the project, so every page that shows it shows the same.
 
 **Change project layout** in the command palette arranges a project's page: **Board + notes**,
 **Timeline + tasks** or **Sub-pages in two columns**. Your text is kept, and one **Undo** takes the
