@@ -1,6 +1,7 @@
 // A tag's notes as a list: icon, title, first line and the values of its
 // first few properties. Click opens (Ctrl for a tab, Shift for the side stack).
 
+import { useMemo } from "react";
 import { useShallow } from "zustand/shallow";
 
 import { readableDate } from "../../../lib/dates";
@@ -11,6 +12,7 @@ import { useCellProblem } from "../formula/use-formula-rows";
 import { relatedNote } from "../../panel/links/related";
 import { asList } from "../../panel/properties/values";
 import { chipStyle, optionSwatch } from "../../panel/properties/schemas";
+import { usePeekOrder } from "../../peek/order";
 import { iconOf, titleOf } from "../../workspace/names";
 import { usePlaceState } from "../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../workspace/store";
@@ -79,6 +81,7 @@ export function ListView({ schema, notes }: ViewProps) {
   const defs = rowDefs(schema);
   const open = useWorkspace.getState().openPath;
   const [limit, setLimit] = usePlaceState("list limit", LIST_PAGE);
+  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
   if (notes.length === 0) return <p className="kasten-tag-empty">No notes here yet.</p>;
   const more = notes.length - limit;
   return (
@@ -86,7 +89,7 @@ export function ListView({ schema, notes }: ViewProps) {
       <ul className="kasten-tag-list" aria-label="Notes">
         {notes.slice(0, limit).map((note) => (
           <li key={note.path}>
-            <button type="button" onClick={(e) => open(note.path, howFromView(e))} onAuxClick={(e) => e.button === 1 && open(note.path, "tab")}>
+            <button type="button" data-opens={note.path} onClick={(e) => open(note.path, howFromView(e))} onAuxClick={(e) => e.button === 1 && open(note.path, "tab")}>
               <span aria-hidden="true" className="kasten-tag-icon">
                 <IconOrEmoji icon={iconOf(note)} />
               </span>

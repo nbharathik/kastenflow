@@ -14,10 +14,12 @@ import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
+import { carriedView } from "./carry";
 import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt, leftIn } from "./left-at";
-import { flushOpenPage, heldOpen, pageView, passTyping, registerPage, shareSaved, type PageView } from "./open-page";
+import { flushOpenPage, heldOpen, pageView, passTyping, registerPage, reloadOpenPage, shareSaved, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
+import { takeAhead } from "./read-ahead";
 import { saveStates, type SaveStates } from "./save-state";
 import { forgetLegacy, keepUnsaved, legacyUnsavedFor, setAside, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
 import { rememberTitle } from "./value-steps";
@@ -274,10 +276,15 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       if (stale()) return;
       mark("open:read", path);
       const closed = closing.get(path);
-      (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
+      const read = () => client.read(path);
+      // A page read a moment ago, as the pointer rested on it, shows at once; its file is looked at again when it is open.
+      const ahead = closed ? null : takeAhead(client, path);
+      (closed ? closed.then(read) : ahead ? ahead.then((note) => note ?? read()) : read()).then(
         (note) => {
           mark("open:read-done", path);
-          if (!stale()) start(note, leftAt(tab, path));
+          if (stale()) return;
+          start(note, carriedView(path) ?? leftAt(tab, path));
+          if (ahead) reloadOpenPage(path);
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
       );

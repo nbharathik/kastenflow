@@ -42,6 +42,7 @@ export const Card = memo(function Card({ note, defs, colorBy, today }: CardProps
         role="button"
         tabIndex={0}
         data-card={note.path}
+        data-opens={note.path}
         aria-label={title}
         aria-describedby={board.hint}
         className={`kasten-kanban-card${tint ? " is-tinted" : ""}`}

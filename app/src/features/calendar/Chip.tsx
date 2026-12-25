@@ -76,6 +76,7 @@ export const NoteChip = memo(function NoteChip({ item, tone, dragging, large }: 
       title={`${title}\n${meta}: ${fullDay(item.day)}${done ? " (done)" : ""}\n${MOVE_HINT}`}
       className={`kasten-cal-chip${large ? " is-large" : ""}${done ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
       style={toneStyle(tone)}
+      data-opens={item.path}
       onClick={(event) => actions.open(item.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(item.path, "tab")}
@@ -107,6 +108,7 @@ export const RangeChip = memo(function RangeChip({ range, day, tone, dragging }:
       title={rangeTitle(range)}
       className={`kasten-cal-chip is-range${isDone(range.note) ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
       style={toneStyle(tone)}
+      data-opens={range.path}
       onClick={(event) => actions.open(range.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(range.path, "tab")}
@@ -145,6 +147,7 @@ export const TaskChip = memo(function TaskChip({ task, large }: ChipProps & { ta
       aria-label={`${atLabel(task.at)}${taskText(task)}`}
       title={`${atLabel(task.at)}To-do in “${task.title}”: ${task.text}\nOpen the page to change its day; to-dos can’t be dragged.`}
       className={`kasten-cal-chip is-task${large ? " is-large" : ""}`}
+      data-opens={task.path}
       onClick={(event) => actions.open(task.path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(task.path, "tab")}
@@ -183,6 +186,7 @@ const LinkChip = memo(function LinkChip({ path, icon, title, why, kind, large, a
       aria-label={`${atLabel(at)}${title}, ${meta.toLowerCase()}`}
       title={`${atLabel(at)}${title}\n${why}`}
       className={`kasten-cal-chip is-${kind}${large ? " is-large" : ""}`}
+      data-opens={path}
       onClick={(event) => actions.open(path, event)}
       onMouseDown={noAutoScroll}
       onAuxClick={(event) => event.button === 1 && actions.open(path, "tab")}

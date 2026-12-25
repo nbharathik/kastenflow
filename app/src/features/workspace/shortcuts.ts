@@ -34,6 +34,9 @@ const KEY_ACTIONS: Record<string, () => void> = {
   redo: () => void redoNewest(),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
+  // With no peek open there is no list to go along.
+  "peek-next": () => void import("../peek/order").then((m) => m.peekStep(1)),
+  "peek-prev": () => void import("../peek/order").then((m) => m.peekStep(-1)),
 };
 
 /** Text being typed in. A checkbox or a slider is an input too, but holds none. */
@@ -125,7 +128,7 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   if (!binding || !id) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
-  if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
+  if (isStep(id) || id.startsWith("peek-") ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
   if ((id === "undo" || id === "redo") && undoesItself(event.target)) return null;
   // On macOS Option types characters and Option+arrow moves by word. A function key types nothing.
   if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding) && !/F\d+$/.test(binding)) return null;

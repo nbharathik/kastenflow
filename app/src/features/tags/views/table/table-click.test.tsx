@@ -107,7 +107,7 @@ describe("the title cell", () => {
       fireEvent.keyDown(grid, { key: "Enter", shiftKey: true });
       expect(openPath.mock.calls).toEqual([
         [FLIGHTS, "peek"],
-        [FLIGHTS, "here"],
+        [FLIGHTS, "full"],
       ]);
     } finally {
       useWorkspace.setState({ openPath: real });

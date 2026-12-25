@@ -31,6 +31,9 @@ export const DEFAULT_KEYS: Keymap = {
   redo: ["Mod+Shift+Z", "Mod+Y"],
   "next-part": ["F6"],
   "prev-part": ["Shift+F6"],
+  // Along the list beside a side peek.
+  "peek-next": ["Mod+Shift+J"],
+  "peek-prev": ["Mod+Shift+K"],
   shortcuts: ["Mod+Shift+/"],
   // In a text of a deck this is subscript, which sees the key first.
   settings: ["Mod+,"],

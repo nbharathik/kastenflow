@@ -55,6 +55,7 @@ export const Bar = memo(
         role="button"
         tabIndex={active ? 0 : -1}
         data-bar={item.id}
+        data-opens={item.id}
         data-kind={point ? "point" : "bar"}
         data-start={shown.start}
         data-end={shown.end ?? undefined}

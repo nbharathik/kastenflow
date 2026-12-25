@@ -1,0 +1,37 @@
+// The row of the list that is open in the peek: one thin outline, kept in
+// view. The outline is one rule in a style sheet of its own that names the
+// page, so it holds in every list, for rows drawn later too, and no list is
+// drawn again for it.
+
+import { useEffect } from "react";
+
+import { isShown } from "../visible-dom";
+
+const rowsOf = (path: string) => `:is(.kasten-pane, .side) [data-opens="${CSS.escape(path)}"]`;
+
+/** The row's element in the pane it is on show in, if it is drawn. */
+export const openRowOf = (path: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(`.kasten-pane [data-opens="${CSS.escape(path)}"]`)].find(isShown) ?? null;
+
+export function useOpenRow(path: string | null): void {
+  useEffect(() => {
+    if (path === null || typeof CSSStyleSheet !== "function" || !("adoptedStyleSheets" in document)) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`${rowsOf(path)} { outline: 1px solid var(--color-accent); outline-offset: -1px; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    // After the list has made room for the peek.
+    const frame = requestAnimationFrame(() => openRowOf(path)?.scrollIntoView({ block: "nearest" }));
+    return () => {
+      cancelAnimationFrame(frame);
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet);
+    };
+  }, [path]);
+}
+
+/** Gives the keyboard back to the list a peek was opened from, when what had it went with the peek. */
+export function backToRow(path: string | null): void {
+  const { activeElement } = document;
+  if (path === null || (activeElement && activeElement !== document.body)) return;
+  const row = openRowOf(path);
+  const list = row?.closest<HTMLElement>("[data-list-keys]");
+  (list ?? row)?.focus({ preventScroll: true });
+}

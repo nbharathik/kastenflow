@@ -110,7 +110,7 @@ export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
       </span>
       {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
       {showPage && (
-        <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
+        <button type="button" className="kasten-todo-page" data-opens={row.path} title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}

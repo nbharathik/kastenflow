@@ -98,7 +98,7 @@ function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) 
       <span className="kasten-tasks-text">{row.due ? withoutDay(row.text) : row.text}</span>
       <TaskDay row={row} today={today} className="kasten-tasks-due" />
       {by !== "page" && (
-        <button type="button" onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
+        <button type="button" data-opens={row.path} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}

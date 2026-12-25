@@ -343,7 +343,7 @@ describe("opening a row", () => {
       press(grid, "Enter");
       expect(openPath.mock.calls).toEqual([
         ["library/flights.md", "peek-side"],
-        ["library/flights.md", "here"],
+        ["library/flights.md", "full"],
         ["library/flights.md", "peek"],
       ]);
     } finally {

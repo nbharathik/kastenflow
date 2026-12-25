@@ -10,7 +10,7 @@ import { usePeek } from "../features/peek/store";
 import { keyTitle } from "../features/shortcuts/store";
 import { useDecks } from "../features/slides/store";
 import { useSources } from "../features/sources/store";
-import { goSteps, stepBack, type Way } from "../features/workspace/step";
+import { goSteps, spotOf, stepBack, stepForward, type Way } from "../features/workspace/step";
 import { useWorkspace } from "../features/workspace/store";
 import { activeTab, canGoBack, canGoForward, goBack, goForward, samePlace, trail, type Pane, type Place } from "../features/workspace/tabs";
 import { longDay } from "../lib/dates";
@@ -29,8 +29,9 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
   const label = way === "back" ? "Back" : "Forward";
   const tab = activeTab(pane);
   const goes = useWorkspace((s) => (way === "back" ? canGoBack : canGoForward)(s.layout, tab));
-  // Back closes an open peek, wherever the tab has been.
-  const closes = usePeek((s) => way === "back" && s.peek !== null);
+  // Back goes through an open peek and closes it, wherever the tab has been; Forward opens it again.
+  const spot = useWorkspace((s) => (way === "forward" ? spotOf(s.layout) : ""));
+  const closes = usePeek((s) => (way === "back" ? s.peek !== null : s.peek ? s.forward.length > 0 : s.closed?.at === spot));
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -47,7 +48,7 @@ export function StepButton({ pane, way }: { pane: Pane; way: Way }) {
     useWorkspace.getState().focusPane(pane.id);
     if (steps) goSteps(way, steps);
     else if (way === "back") stepBack();
-    else goSteps("forward");
+    else stepForward();
   };
 
   return (

@@ -70,6 +70,30 @@ describe("page peeks", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "library/plan.md" });
   });
 
+  it("stays while rows and buttons beside it are pressed, and closes when the view beside goes elsewhere", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const peek = await screen.findByRole("dialog", { name: "Page peek" });
+    const pane = screen.getAllByRole("region", { name: "Pane" })[0]!;
+    // Beside the panes, not over them.
+    expect(peek.parentElement?.contains(pane)).toBe(true);
+    await act(async () => fireEvent.pointerDown(within(pane).getAllByRole("button")[0]!));
+    await act(async () => fireEvent.pointerDown(within(screen.getByRole("navigation", { name: "Sidebar" })).getAllByRole("button")[0]!));
+    expect(usePeek.getState().peek?.path).toBe("library/plan.md");
+    await act(async () => useWorkspace.getState().openPath("library/other.md", "full"));
+    expect(usePeek.getState().peek).toBeNull();
+  });
+
+  it("is made wider from its edge with the keys, and keeps that", async () => {
+    await shell();
+    await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek-side"));
+    const edge = await screen.findByRole("separator", { name: "Resize the peek" });
+    const was = Number(edge.getAttribute("aria-valuenow"));
+    await act(async () => fireEvent.keyDown(edge, { key: "ArrowLeft" }));
+    expect(Number(edge.getAttribute("aria-valuenow"))).toBe(was + 16);
+    expect(localStorage.getItem("kasten.peek.width")).toBe(String(was + 16));
+  });
+
   it("opens the page in place when Settings asks for full pages", async () => {
     usePrefs.getState().set({ peekMode: "full" });
     await shell();

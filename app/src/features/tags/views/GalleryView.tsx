@@ -4,8 +4,11 @@
 
 import "../../dashboard/dashboard.css";
 
+import { useMemo } from "react";
+
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { NoteTile } from "../../dashboard/NoteTiles";
+import { usePeekOrder } from "../../peek/order";
 import { usePlaceState } from "../../workspace/place-state";
 import { addNote } from "../actions";
 import { useNoteHome } from "../home";
@@ -39,6 +42,7 @@ export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
   const home = useNoteHome();
   const defs = rowDefs(schema);
   const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
+  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
   const more = notes.length - limit;
   return (
     <div className="kasten-tag-gallery">

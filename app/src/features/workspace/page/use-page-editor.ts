@@ -9,6 +9,7 @@ import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
 import { presentingIn } from "../../pages/editor/sections/presenting";
 import { useWorkspace } from "../store";
+import { takeCarriedUndo } from "./carry";
 import { usePageJump, usePageJumps } from "./jump";
 import { leave } from "./left-at";
 import { setPageHistory, setPageView } from "./open-page";
@@ -113,6 +114,9 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       setEditorReady((n) => n + 1);
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
+      // A peek that became the full page goes on with its undo.
+      const undo = takeCarriedUndo(session.path);
+      if (undo) handle.history.take(undo);
       hold.current?.filled();
       const { keep } = loaded;
       if (keep && keep.caret !== null) {
@@ -120,8 +124,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         const focus = Boolean(keep.focused) && focusIsFree() && useWorkspace.getState().layout.focus === paneId;
         if (!jumping(session.path)) handle.placeCaret(keep.caret, focus);
       } else if (journal && !compact && !headless && !loaded.body.trim()) {
-        // An empty journal day is there to be written in.
-        handle.focusStart();
+        // An empty journal day is there to be written in, unless the person went on elsewhere while it loaded.
+        if (focusIsFree() && useWorkspace.getState().layout.focus === paneId) handle.focusStart();
       }
     },
     [loaded, session, journal, compact, headless, tab, paneId],

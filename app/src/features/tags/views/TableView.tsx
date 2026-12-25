@@ -28,6 +28,7 @@ import { groupId, inheritedIds } from "./table/group";
 import type { CellAt, Span } from "./table/grid";
 import { GroupRow } from "./table/GroupRow";
 import { Header } from "./table/Header";
+import { usePeekOrder } from "../../peek/order";
 import { canOrder } from "./table/manual-order";
 import { NewRow, useFresh } from "./table/NewRow";
 import { ORDER_TYPE, RowToolsContext, type RowTools } from "./table/row-tools";
@@ -63,6 +64,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
   // Grouped, the rows come group by group with a header row before each.
   const grouped = useGroups(tag, view, schema, columns, listed, pool, sub);
   const notes = grouped ? grouped.rows : sub.rows;
+  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
   const meta = grouped ? grouped.meta : sub.meta;
   const items = grouped ? grouped.items : null;
   const itemCount = items ? items.length : notes.length;
