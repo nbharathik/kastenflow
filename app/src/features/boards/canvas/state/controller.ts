@@ -20,6 +20,7 @@ import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
 import { createBoardStore, nodesChanged, select, showDoc, startDrag, type BoardStore, type Drag } from "./store";
 import { Snapping, createGuides, type View } from "./snapping";
+import type { WindowStep } from "./window-step";
 import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
@@ -34,8 +35,8 @@ export interface BoardDeps {
   moved?(path: string): void;
   /** Reads the lists of notes again, after notes were made or put away. */
   refresh?(): Promise<void>;
-  /** Moves a note to the trash (with the app's own undo toast). */
-  trash(path: string): Promise<void>;
+  /** Moves a note to the trash (with the app's own undo toast), as a step the board's undo takes back too. */
+  trash(path: string): Promise<WindowStep | null | void>;
   /** What is done with the note of a new card while nothing is written in it. */
   fresh?: FreshNotes;
   /** Goes to another board in this tab (a nested one, or back up). */
@@ -189,6 +190,13 @@ export class BoardController {
   /** Whether something done or typed on the board is not in its file. */
   get unsaved(): boolean {
     return this.queue.busy || this.going.size > 0 || this.words.any;
+  }
+
+  /** Moves a card's note to the trash; the card stays, marked missing. */
+  async trashNote(path: string): Promise<void> {
+    const step = await this.deps.trash(path);
+    if (step) this.history.alongside(step);
+    await this.refresh();
   }
 
   async undo(): Promise<void> {
