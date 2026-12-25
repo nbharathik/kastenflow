@@ -14,9 +14,9 @@ at?: number | null,
  */
 steps?: Array<number>, 
 /**
- * Begins again when it has come to its end.
+ * Begins again when it has come to its end; as the file says when left out.
  */
-loop?: boolean, 
+loop?: boolean | null, 
 /**
  * Values that differ from the file's, by the name of the input.
  */
