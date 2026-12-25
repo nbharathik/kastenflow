@@ -285,6 +285,12 @@ describe("keeping progress", () => {
     expect(JSON.stringify(useBackupWizard.getState())).not.toContain("secret");
   });
 
+  it("says when no keychain can keep the sign-in", async () => {
+    bk.handlers.github_account = () => ({ login: null, signedIn: false, sessionOnly: true, canSignIn: true, suggested: "my-notes" });
+    await signedIn();
+    expect(await screen.findByText(/lasts until KastenFlow quits/)).toBeTruthy();
+  });
+
   it("closes from the first step with Later", async () => {
     show();
     await heading("Where should your backup go?");

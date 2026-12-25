@@ -9,7 +9,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { runBackUpNow } from "./back-up-now";
 import { githubCreateBackup, githubSignOut } from "./api";
-import { BUTTON, FIELD, message, type RowComponent } from "./parts";
+import { BUTTON, FIELD, message, NO_KEYCHAIN, type RowComponent } from "./parts";
 import { SignInDialog } from "./SignInDialog";
 import { useGitHubAccount } from "./use-github-account";
 
@@ -62,7 +62,7 @@ export function GitHubRow({ Row, below = false }: { Row: RowComponent; below?: b
           </button>
         </Row>
       ) : onGitHub ? (
-        <Row label="GitHub" detail={`Signed in as ${account.login ?? "you"}`} help={`This vault backs up to ${remote?.replace("https://github.com/", "").replace(/\.git$/, "")}.`}>
+        <Row label="GitHub" detail={`Signed in as ${account.login ?? "you"}${account.sessionOnly ? `. ${NO_KEYCHAIN}` : ""}`} help={`This vault backs up to ${remote?.replace("https://github.com/", "").replace(/\.git$/, "")}.`}>
           <button type="button" className={BUTTON} onClick={() => void signOut()}>
             Sign out
           </button>
