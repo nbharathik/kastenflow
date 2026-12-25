@@ -17,7 +17,7 @@ interface Part {
 const SIDEBAR: Part = { root: 'nav[aria-label="Sidebar"]', first: '[data-nav-main][aria-current="page"], [role="tree"], [data-nav-main]' };
 /** In each pane. */
 const TABS: Part = { root: ".kasten-tabs", first: '[role="tab"][aria-selected="true"], [role="tab"]' };
-const PAGE: Part = { root: "[data-scroll-root]", first: ".ks-stage, .kasten-board, [data-list-keys][tabindex='0']" };
+const PAGE: Part = { root: "[data-scroll-root]", first: ".ks-stage, .kasten-board, .xterm-helper-textarea, [data-list-keys][tabindex='0']" };
 const PANEL: Part = { root: "aside.kasten-side-panel", first: '[role="tab"][aria-selected="true"], button:not([disabled])' };
 const BESIDE: Part[] = [
   { root: "aside.kasten-stack", first: "button:not([disabled])" },

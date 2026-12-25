@@ -1,10 +1,10 @@
-// A table view's columns: the title first, then
-// the view's `columns` (unknown keys skipped) or every property of the tag.
-// Hiding, showing, moving and sorting write the view; widths live in its
-// `widths`. Pure functions, unit tested.
+// A table view's columns: the title first, then what the view shows
+// (../shown.ts, as for every kind of view). Hiding, showing, moving and
+// sorting write the view; widths live in its `widths`. Pure functions, unit
+// tested.
 
 import type { PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
-import { BUILT_IN, ROW_FIELDS, ROW_LABELS, spans } from "../../model";
+import { offered, shownDefs, shownKeys, withShown, withShownOrder, type ShownDef } from "../shown";
 import { own } from "./format";
 
 export type ColumnKind = "title" | "prop" | "builtin";
@@ -22,86 +22,34 @@ export interface Column {
 
 export const TITLE: Column = { key: "title", label: "Title", kind: "title", type: "title", def: null };
 
-/** Fields every note has that a table can show, read-only. */
-const FIELDS = ["created", "updated", "modified"] as const;
-
-
-function propColumn(def: PropDef): Column {
-  return { key: def.key, label: def.key, kind: "prop", type: def.type, def };
-}
-
-function fieldColumn(key: string): Column {
-  return { key, label: BUILT_IN[key] ?? ROW_LABELS[key] ?? key, kind: "builtin", type: key, def: null };
-}
-
-/** The schema's properties a table can show: one called "title" would
- * stand beside the note's own title, under the same key. */
-const propsOf = (schema: TagSchema | null) => (schema?.properties ?? []).filter((p) => p.key !== TITLE.key);
-
-/** The column for `key`, or null when neither the schema nor the note has it. */
-function columnFor(key: string, schema: TagSchema | null, view: TagView): Column | null {
-  if (key === TITLE.key) return null;
-  const def = schema?.properties.find((p) => p.key === key);
-  if (def) return propColumn(def);
-  if ((FIELDS as readonly string[]).includes(key)) return fieldColumn(key);
-  return spans(view) && (ROW_FIELDS as readonly string[]).includes(key) ? fieldColumn(key) : null;
-}
-
-/** The columns after the title, as the view shows them. */
-function shown(view: TagView, schema: TagSchema | null): Column[] {
-  if (!Array.isArray(view.columns)) return propsOf(schema).map(propColumn);
-  const out: Column[] = [];
-  for (const key of view.columns) {
-    if (typeof key !== "string" || key === TITLE.key || out.some((c) => c.key === key)) continue;
-    const column = columnFor(key, schema, view);
-    if (column) out.push(column);
-  }
-  return out;
-}
+/** The column of a property, or of a field every note has (read-only). */
+const columnOf = ({ key, label, def }: ShownDef): Column => (def ? { key, label, kind: "prop", type: def.type, def } : { key, label, kind: "builtin", type: key, def: null });
 
 /** Every column the table shows, the title first. */
 export function tableColumns(view: TagView, schema: TagSchema | null): Column[] {
-  return [TITLE, ...shown(view, schema)];
+  return [TITLE, ...shownDefs(view, schema).map(columnOf)];
 }
 
 /** What the "+" menu offers: hidden properties, then built-in fields. */
 export function hiddenColumns(view: TagView, schema: TagSchema | null): Column[] {
-  const showing = new Set(shown(view, schema).map((c) => c.key));
-  const props = propsOf(schema)
-    .filter((p) => !showing.has(p.key))
-    .map(propColumn);
-  const own = new Set((schema?.properties ?? []).map((p) => p.key));
-  const offered: readonly string[] = spans(view) ? [...FIELDS, ...ROW_FIELDS] : FIELDS;
-  const fields = offered.filter((key) => !showing.has(key) && !own.has(key)).map(fieldColumn);
-  return [...props, ...fields];
+  const showing = new Set(shownKeys(view, schema));
+  return offered(view, schema)
+    .filter((d) => !showing.has(d.key))
+    .map(columnOf);
 }
 
-const withColumns = (view: TagView, keys: string[]): TagView => ({ ...view, columns: keys });
+export const hideColumn = (view: TagView, schema: TagSchema | null, key: string): TagView => withShown(view, schema, key, false);
 
-export function hideColumn(view: TagView, schema: TagSchema | null, key: string): TagView {
-  const keys = shown(view, schema).map((c) => c.key);
-  if (!keys.includes(key)) return view;
-  return withColumns(
-    view,
-    keys.filter((k) => k !== key),
-  );
-}
-
-export function showColumn(view: TagView, schema: TagSchema | null, key: string): TagView {
-  const keys = shown(view, schema).map((c) => c.key);
-  if (keys.includes(key) || !columnFor(key, schema, view)) return view;
-  return withColumns(view, [...keys, key]);
-}
+export const showColumn = (view: TagView, schema: TagSchema | null, key: string): TagView =>
+  offered(view, schema).some((d) => d.key === key) ? withShown(view, schema, key, true) : view;
 
 /** Moves a column one place left (-1) or right (1) among the columns shown. */
 export function moveColumn(view: TagView, schema: TagSchema | null, key: string, by: -1 | 1): TagView {
-  const keys = shown(view, schema).map((c) => c.key);
+  const keys = shownDefs(view, schema).map((d) => d.key);
   const from = keys.indexOf(key);
   const to = from + by;
   if (from < 0 || to < 0 || to >= keys.length) return view;
-  const next = keys.slice();
-  [next[from], next[to]] = [next[to]!, next[from]!];
-  return withColumns(view, next);
+  return withShownOrder(view, schema, key, by < 0 ? keys[to]! : (keys[to + 1] ?? null));
 }
 
 /** The direction the view sorts by `key` first, or null. */
@@ -118,7 +66,7 @@ export function sortColumn(view: TagView, key: string, dir: "asc" | "desc"): Tag
 
 /** Widths a column starts at, by type. */
 const DEFAULT_WIDTHS: Record<string, number> = {
-  title: 300,
+  title: 320,
   text: 220,
   number: 120,
   select: 150,

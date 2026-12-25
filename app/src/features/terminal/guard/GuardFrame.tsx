@@ -1,0 +1,63 @@
+// A terminal with its guardrails around it: the bar on top, and what the
+// session changed beside it, or over it where the pane is narrow.
+
+import "./guard.css";
+
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+
+import { say } from "../../../lib/say";
+import { useNarrow } from "../../../lib/use-narrow";
+import { setPanel, usePanel, useReport } from "./report";
+import { SessionBar } from "./SessionBar";
+import { copyWaits } from "./words";
+
+const ChangesPanel = lazy(() => import("./ChangesPanel").then((m) => ({ default: m.ChangesPanel })));
+const CopyReview = lazy(() => import("./CopyReview").then((m) => ({ default: m.CopyReview })));
+
+/** From this width on the changes stand beside the terminal. */
+const BESIDE = 900;
+
+interface Props {
+  /** The watched session; null where nothing is watched (a vault without history). */
+  session: string | null;
+  label: string;
+  running: boolean;
+  /** The terminal. */
+  children: ReactNode;
+}
+
+export function GuardFrame({ session, label, running, children }: Props) {
+  const frame = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(frame, BESIDE);
+  const { open, asked } = usePanel(session);
+  const { report } = useReport(session);
+  const waits = report !== null && copyWaits(report.session);
+
+  // A session in a copy that ends leaves a question: what of it comes into the vault.
+  const ran = useRef(false);
+  useEffect(() => {
+    if (running) ran.current = true;
+    else if (ran.current && waits && session !== null) {
+      ran.current = false;
+      setPanel(session, { open: "copy", asked: false });
+      say(`${label} ended. Its changes wait for you to bring them in.`);
+    }
+  }, [running, waits, session, label]);
+
+  const Panel = open === "copy" ? CopyReview : ChangesPanel;
+  return (
+    <div ref={frame} className="kg-frame" data-over={narrow || undefined}>
+      {session !== null && <SessionBar session={session} label={label} running={running} />}
+      <div className="kg-body">
+        <div className="kg-main" inert={narrow && open !== null}>
+          {children}
+        </div>
+        {session !== null && open !== null && (
+          <Suspense fallback={<div className="kg-panel" />}>
+            <Panel session={session} label={label} running={running} takeFocus={asked} onClose={() => setPanel(session, { open: null })} />
+          </Suspense>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -2,9 +2,10 @@
 // the note through the workspace (the core's rename), Escape and an empty
 // or unchanged title leave it as it was.
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useWorkspace } from "../../../workspace/store";
+import { useLatest } from "./context";
 
 interface TitleRenameProps {
   path: string;
@@ -25,13 +26,25 @@ export function TitleRename({ path, title, done }: TitleRenameProps) {
     el.select();
   }, []);
 
+  const rename = (to: string) => {
+    const next = to.trim();
+    if (next && next !== title) void useWorkspace.getState().rename(path, next);
+  };
+  // A name half typed when its row scrolls out of view is kept.
+  const latest = useLatest({ draft, rename });
+  useEffect(
+    () => () => {
+      if (!closed.current) latest.current.rename(latest.current.draft);
+    },
+    [latest],
+  );
+
   const close = (commit: boolean, refocus: boolean) => {
     if (closed.current) return;
     closed.current = true;
-    const next = draft.trim();
     // The grid takes the keys back first, so the field going away does not lose them.
     if (refocus) input.current?.closest<HTMLElement>(".kasten-table-scroll")?.focus({ preventScroll: true });
-    if (commit && next && next !== title) void useWorkspace.getState().rename(path, next);
+    if (commit) rename(draft);
     done(refocus);
   };
 
@@ -45,7 +58,6 @@ export function TitleRename({ path, title, done }: TitleRenameProps) {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => close(true, false)}
       onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;

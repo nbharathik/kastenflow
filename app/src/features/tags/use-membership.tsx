@@ -14,7 +14,8 @@ import { addPagesToTag, hiddenBy } from "./membership";
 import { titlesOf } from "./titles";
 
 /** Told the path of each note a view makes, so the database can keep it in sight. */
-export const MadeContext = createContext<(path: string) => void>(() => {});
+export const NOT_KEPT = (_path: string): void => {};
+export const MadeContext = createContext<(path: string) => void>(NOT_KEPT);
 
 export interface Membership {
   /** Adds the tag to these pages (a drop's, or the picker's). */

@@ -4,14 +4,14 @@
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { inTauri } from "./api";
+import { inWindow } from "./api";
 
 /** Fills the screen if it can. Resolves to what gives the screen back
  * (a no-op if this did not take it), and calls `onLeft` when the person
  * leaves full screen another way, as Esc does in a browser. */
 export async function fillScreen(onLeft: () => void): Promise<() => void> {
   const none = () => {};
-  if (inTauri()) {
+  if (inWindow()) {
     try {
       const win = getCurrentWindow();
       if (await win.isFullscreen()) return none;

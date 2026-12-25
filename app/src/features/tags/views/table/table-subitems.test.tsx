@@ -27,7 +27,7 @@ afterEach(cleanup);
 
 const press = (grid: HTMLElement, key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(grid, { key, ...init });
 const toggle = (title: string, open: boolean) => screen.getByRole("button", { name: `${open ? "Collapse" : "Expand"} the sub-items of ${title}` });
-const levels = (grid: HTMLElement) => within(grid).getAllByRole("row").slice(1).map((r) => Number(r.getAttribute("aria-level")));
+const levels = (grid: HTMLElement) => within(grid).getAllByRole("row").slice(1, -1).map((r) => Number(r.getAttribute("aria-level")));
 
 describe("a table with sub-items", () => {
   it("is flat, with no toggles, until the view turns sub-items on", async () => {
@@ -131,7 +131,8 @@ describe("a table with sub-items", () => {
 
 describe("the Sub-items menu", () => {
   const menu = async (name: RegExp, role: "menuitem" | "menuitemcheckbox" = "menuitem") => {
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sub-items options" })));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Sub-items" })));
     return screen.getByRole(role, { name });
   };
 
@@ -272,24 +273,26 @@ async function openList(files: Record<string, string>) {
   render(<TagDatabase tag="task" />);
   await waitFor(() => expect(useTags.getState().schemas).not.toBeNull());
   await act(async () => {});
-  await screen.findByRole("list", { name: "Notes" });
+  await screen.findByRole("grid", { name: "Notes tagged #task" });
   return { vault };
 }
 
 describe("the other views", () => {
   it("show a ↳ Parent chip on a sub-item, and a switch leaves sub-items out", async () => {
     const { vault } = await openList({ "tags/task.yaml": taskYaml("{name: Notes, type: list}"), ...STORIES });
-    const list = screen.getByRole("list", { name: "Notes" });
+    const list = screen.getByRole("grid", { name: "Notes tagged #task" });
     expect(within(list).getAllByText(/Epic/).length).toBeGreaterThan(1);
     expect(within(list).getAllByText("Sub-item of").length).toBe(3);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sub-items options" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "More" })));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Hide sub-items/ }));
     await waitFor(async () => expect((await savedView(vault)).hide_sub_items).toBe(true));
-    await waitFor(() => expect(within(screen.getByRole("list", { name: "Notes" })).getAllByRole("listitem").length).toBe(2));
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Notes tagged #task" })).getAllByRole("checkbox").length).toBe(2));
   });
 
   it("have no Sub-items menu in a list that has none", async () => {
     await openList({ "tags/task.yaml": taskYaml("{name: Notes, type: list}"), "library/solo.md": STORIES["library/solo.md"] });
-    expect(screen.queryByRole("button", { name: "Sub-items options" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("menuitem", { name: "Sort by" })).toBeTruthy();
+    expect(screen.queryByText(/sub-items/i)).toBeNull();
   });
 });
