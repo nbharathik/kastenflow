@@ -34,6 +34,8 @@ fn create(title: &str, project: Option<&str>) -> AgentOp {
             content: "<h1>Hi</h1>".into(),
         }],
         reason: Some("test".into()),
+        into: None,
+        after: None,
     }
 }
 

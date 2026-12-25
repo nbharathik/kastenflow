@@ -16,7 +16,7 @@ mod code_window;
 pub mod context;
 mod from_note;
 #[cfg(feature = "render")]
-mod gate;
+pub(crate) mod gate;
 mod instructions;
 mod marks;
 mod pptx;

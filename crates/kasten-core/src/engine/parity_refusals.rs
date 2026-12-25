@@ -17,7 +17,7 @@ use crate::slug::slugify;
 
 /// The page header keys an agent may set; the title is `rename_note`, the
 /// lock is the person's.
-const META_KEYS: [&str; 8] = [
+const META_KEYS: [&str; 9] = [
     "icon",
     "cover",
     "font",
@@ -26,6 +26,7 @@ const META_KEYS: [&str; 8] = [
     "opens",
     "layout",
     "slides-theme",
+    "language",
 ];
 
 /// The longest value of a page header setting an agent may write: an icon,

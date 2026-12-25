@@ -14,6 +14,7 @@ import { useWorkspace } from "../workspace/store";
 import { projects, tagCounts } from "../workspace/tree";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { IconButton } from "../../ui/Button";
+import { Said } from "../../ui/Said";
 
 type Menu = "tag" | "project" | "board";
 
@@ -83,9 +84,9 @@ export function PickedBar({ picked, onClear }: { picked: readonly string[]; onCl
 
   return (
     <div ref={bar} role="toolbar" aria-label="Picked notes" className="sticky top-2 z-10 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
-      <span className="min-w-0 flex-1 truncate px-2 text-13 font-medium" aria-live="polite">
+      <Said about="picked" first className="min-w-0 flex-1 truncate px-2 text-13 font-medium">
         {busy ?? `${cards(chosen.length)} picked`}
-      </span>
+      </Said>
       <IconButton icon="tag" size="sm" label="Add a tag" active={menu === "tag"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "tag" ? null : "tag")} />
       <IconButton icon="move-to" size="sm" label="Move to a project" active={menu === "project"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "project" ? null : "project")} />
       <IconButton icon="board" size="sm" label="Add to a whiteboard" active={menu === "board"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "board" ? null : "board")} />
