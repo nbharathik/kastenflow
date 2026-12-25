@@ -110,6 +110,23 @@ fn one_call_adds_a_counter_and_undo_puts_the_page_back_byte_for_byte() {
 }
 
 #[test]
+fn a_page_with_windows_line_ends_keeps_them_alone() {
+    let page = TEXT.replace('\n', "\r\n");
+    let (v, k, s) = open_with(&page);
+    for args in [
+        json!({ "action": "add", "note": PAGE, "widget": WATER }),
+        json!({ "action": "add", "note": PAGE, "widget": "clock", "under": "Today" }),
+        json!({ "action": "change", "note": PAGE, "block": "Loan", "set": { "version": 1 } }),
+    ] {
+        run(&k, &s, args).unwrap();
+        let now = text(&v);
+        assert_eq!(now.matches('\n').count(), now.matches("\r\n").count());
+    }
+    call(&k, &s, "undo_session", json!({ "session": s.id })).unwrap();
+    assert_eq!(text(&v), page);
+}
+
+#[test]
 fn it_goes_under_a_heading_or_after_a_block_and_a_fence_round_it_is_fine() {
     let (v, k, s) = open_with(TEXT);
     let fenced = format!("```widget\n{WATER}\n```");

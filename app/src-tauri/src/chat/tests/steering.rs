@@ -319,9 +319,6 @@ fn the_prompt_says_whether_an_answer_may_hold_a_live_block() {
         assert!(!system.contains(kasten_core::widget::HELP));
     }
     // A chat that goes on keeps the choice.
-    let kasten = kasten_core::Kasten::open(&v.0).unwrap();
-    assert_eq!(
-        chats.resume_facts("c1", &kasten).unwrap().blocks,
-        Blocks::Fewer
-    );
+    let facts = chats.resume_facts("c1", &v.kasten).unwrap();
+    assert_eq!(facts.blocks, Blocks::Fewer);
 }

@@ -167,6 +167,11 @@ fn added(body: &str, a: &WidgetArgs) -> Result<Added> {
         (None, None) => {
             // Added as text, so that several of one batch keep their order; as a step when the
             // page's end would swallow it (a fence left open), which the step refuses in words.
+            // With the line ends of the page, which a step sees to by itself.
+            let markdown = match body.contains("\r\n") {
+                true => markdown.replace("\r\n", "\n").replace('\n', "\r\n"),
+                false => markdown.clone(),
+            };
             let grown = append_under(body, &markdown, None)?;
             let last = page.blocks.iter().rfind(|b| b.depth == 0);
             match last {
