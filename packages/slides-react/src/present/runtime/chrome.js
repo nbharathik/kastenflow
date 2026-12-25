@@ -184,7 +184,7 @@ export function attachChrome(reveal, host, options = {}) {
   // The list of keys.
   const hints = (on = hintsBox === null) => {
     if (on && hintsBox === null) {
-      const rows = [...SHOW_KEYS, ...(extras.keys ? INK_KEYS : []), ...(options.onPresenter ? [PRESENTER_KEY] : []), ...(options.onExit ? [LEAVE_KEY] : [])];
+      const rows = [...SHOW_KEYS, ...(extras.keys ? INK_KEYS : []), ...(extras.rows ?? []), ...(options.onPresenter ? [PRESENTER_KEY] : []), ...(options.onExit ? [LEAVE_KEY] : [])];
       hintsBox = make(doc, "div", "ks-show-hints");
       hintsBox.setAttribute("role", "dialog");
       hintsBox.setAttribute("aria-label", "Keyboard shortcuts");

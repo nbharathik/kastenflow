@@ -29,11 +29,12 @@ const HEIGHT: f64 = 780.0;
 /// change screens, and a window closing. Also an edit of the deck while the show runs (what changed, not the whole deck), a video
 /// that played, paused or sought, the laser's place on the slide, ink drawn, taken back or cleared, the presenter's mouse over the
 /// slide and a click there, a picture shown large or put away, and the presenter's toolbar changing how the show looks (white
-/// screen, hidden cursor, slide numbers, loop, auto-advance), and a note for the person presenting. The last is this file's own word
-/// that a message was too large.
-const KINDS: [&str; 18] = [
+/// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, and what a living animation does.
+/// `toolarge` is this file's own word that a message was too large.
+const KINDS: [&str; 19] = [
     "hello", "deck", "state", "rehearse", "beat", "end", "screen", "bye", "edit", "media",
     "pointer", "ink", "cursor", "click", "zoom", "look", "note", "toolarge",
+    "animation",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.

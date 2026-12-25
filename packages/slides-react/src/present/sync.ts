@@ -6,6 +6,7 @@
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 
+import { type AnimationWord, readAnimationWord } from "./animation/channel.ts";
 import type { DeckPatch } from "./deck-patch.ts";
 import { type InkEvent, type LaserAt, readInk, readPointer } from "./ink/model.ts";
 import { type MediaEvent, readMedia } from "./media.ts";
@@ -25,6 +26,8 @@ export type PresentMessage =
   | { type: "click"; at: LaserAt }
   /** A picture of the slide is shown large (its element's id), or was put away (null): the other window does the same. */
   | { type: "zoom"; element: string | null }
+  /** A living animation: what was done in it, where it stands, or a file of one that the presenter's window asks for. */
+  | { type: "animation"; word: AnimationWord }
   /** Something was drawn, taken back or cleared. */
   | { type: "ink"; ink: InkEvent }
   /** The presenter's window has opened and wants the deck. */
@@ -86,6 +89,10 @@ export function readMessage(data: unknown): PresentMessage | null {
     case "media": {
       const media = readMedia(message.media);
       return media ? { type: "media", media } : null;
+    }
+    case "animation": {
+      const word = readAnimationWord(message.word);
+      return word ? { type: "animation", word } : null;
     }
     case "ink": {
       const ink = readInk(message.ink);

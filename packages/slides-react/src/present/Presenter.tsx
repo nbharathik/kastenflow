@@ -9,6 +9,8 @@ import { type JSX, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useM
 import { SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { LaterPart, SlideBoundary } from "../render/Boundary.tsx";
+import type { AnimationLink } from "./animation/channel.ts";
+import { SlideAnimations, playsAgain } from "./animation/SlideAnimations.tsx";
 import type { InkStore } from "./ink/store.ts";
 import type { KeptTalk } from "./kept-talk.ts";
 import { LazyLiveLayer } from "./LazyLiveLayer.tsx";
@@ -81,6 +83,8 @@ export interface PresenterProps {
   ink?: InkStore;
   /** The videos' link to the audience's window: with it the slide's embeds and videos are live here (muted) and play together with that window's. */
   media?: MediaChannel;
+  /** The animations' link to the audience's window: with it they live here too, and do what they do there. */
+  animations?: AnimationLink;
 }
 
 const NOTES_SIZES = [12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48];
@@ -103,7 +107,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(steps));
 }
 
-export function Presenter({ deck, imageUrl, position, paused, white = false, silent = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
+export function Presenter({ deck, imageUrl, position, paused, white = false, silent = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media, animations }: PresenterProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -180,7 +184,8 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sil
     root.current?.focus({ preventScroll: true });
   }, []);
   const lookable = onLook ? { onWhite: (on: boolean) => onLook({ white: on }), onFullscreen: () => onLook({ fullscreen: true }) } : {};
-  const { typed, endArmed } = usePresenterKeys({ plan, position, paused, white, onGo, onEnd, onResize: resize, onToggleTimer: toggleTimer, onResetTimer: resetTimer, onEscape: putDown, onOverview: toggleOverview, onKeys: toggleKeys, open: over !== null, ...lookable });
+  const again = useMemo(() => animations !== undefined && playsAgain(deck.slides), [animations, deck]);
+  const { typed, endArmed } = usePresenterKeys({ plan, position, paused, white, onGo, onEnd, onResize: resize, onToggleTimer: toggleTimer, onResetTimer: resetTimer, onEscape: putDown, onOverview: toggleOverview, onKeys: toggleKeys, open: over !== null, ...lookable, ...(again ? { onAgain: () => slideId !== null && animations?.again(slideId) } : {}) });
 
   // While the audience looks at a black or a white screen, Back and Next bring the slide back first, as their keys do. A slide that is
   // picked is shown.
@@ -215,7 +220,9 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sil
         {spot ? (
           <SlideBoundary size={deck.size} on={[spot.slide, spot.step]}>
             <div className="ks-show-slide" style={{ width: deck.size.w, height: deck.size.h }} {...mouse}>
-              <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
+              <SlideAnimations slide={spot.slide} step={spot.step} live channel={animations?.channel}>
+                <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
+              </SlideAnimations>
               {media ? <LazyLiveLayer deck={deck} slide={spot.slide} step={spot.step} imageUrl={imageUrl} media={media} /> : null}
               {ink ? (
                 <LaterPart on={[slideId]}>
@@ -385,7 +392,7 @@ export function Presenter({ deck, imageUrl, position, paused, white = false, sil
       <LaterPart on={[slideId]}>{ink ? <InkKeys store={ink} /> : null}</LaterPart>
       {over !== null ? (
         <LaterPart on={[slideId]}>
-          {over === "slides" ? <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={pick} onClose={() => setOver(null)} /> : <KeyList ink={ink !== undefined} show={onLook !== undefined} onClose={() => setOver(null)} />}
+          {over === "slides" ? <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={pick} onClose={() => setOver(null)} /> : <KeyList ink={ink !== undefined} show={onLook !== undefined} again={again} onClose={() => setOver(null)} />}
         </LaterPart>
       ) : null}
       {rehearsing?.finished ? (

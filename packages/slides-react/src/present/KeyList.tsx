@@ -2,7 +2,7 @@
 
 import { type JSX, useEffect, useRef } from "react";
 
-import { INK_KEYS, type KeyRow, LEAVE_KEY, SHOW_KEYS, TIMER_KEYS } from "./runtime/keys.js";
+import { AGAIN_KEY_PRESENTER, INK_KEYS, type KeyRow, LEAVE_KEY, SHOW_KEYS, TIMER_KEYS } from "./runtime/keys.js";
 import "./slide-picker.css";
 
 /** The size of the notes is the presenter's own. */
@@ -15,13 +15,15 @@ export interface KeyListProps {
   ink: boolean;
   /** The view can ask the show for its white screen and its full screen. */
   show: boolean;
+  /** The deck has animations that can be played again. */
+  again?: boolean;
   onClose(): void;
 }
 
-export function KeyList({ ink, show, onClose }: KeyListProps): JSX.Element {
+export function KeyList({ ink, show, again = false, onClose }: KeyListProps): JSX.Element {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus({ preventScroll: true }), []);
-  const rows = [...SHOW_KEYS.filter(([, what]) => show || !OF_THE_SHOW.has(what)), ...(ink ? INK_KEYS : []), ...TIMER_KEYS, ...NOTES_KEYS, LEAVE_KEY];
+  const rows = [...SHOW_KEYS.filter(([, what]) => show || !OF_THE_SHOW.has(what)), ...(ink ? INK_KEYS : []), ...(again ? [AGAIN_KEY_PRESENTER] : []), ...TIMER_KEYS, ...NOTES_KEYS, LEAVE_KEY];
   return (
     <div className="ks-pv-overview" role="dialog" aria-label="Keyboard shortcuts">
       <div className="ks-pv-overview-head">

@@ -44,6 +44,8 @@ export interface PresenterKeys {
   onResize(by: number | "reset"): void;
   onToggleTimer(): void;
   onResetTimer(): void;
+  /** Shift R: the slide's animations begin again, in both windows. Left out in a deck that has none. */
+  onAgain?: (() => void) | undefined;
   /** Escape, before it arms the end of the show: returns true when it put something away (a pen that was in hand). */
   onEscape?: (() => boolean) | undefined;
   /**
@@ -148,6 +150,9 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
           return called(ask.onToggleTimer);
         case "restart":
           return called(ask.onResetTimer);
+        // Without animations it is the R it always was.
+        case "again":
+          return called(ask.onAgain ?? ask.onResetTimer);
         case "go": {
           if (typedNow.current === "") return false;
           // A slide asked for by its number is shown, also from under a black or a white screen.

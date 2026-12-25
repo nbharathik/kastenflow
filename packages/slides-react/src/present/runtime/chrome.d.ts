@@ -1,6 +1,6 @@
 import type { RevealApi } from "reveal.js";
 
-import type { KeyAction } from "./keys.js";
+import type { KeyAction, KeyRow } from "./keys.js";
 
 export interface ChromeOptions {
   /** The column and row of a slide by its number, counted from 1; null when there is no such slide. */
@@ -31,6 +31,8 @@ export type ChromeTool = readonly [id: string, glyph: string, label: string, key
 export interface ChromeExtras {
   /** What more keys do, by the action the table of keys gives them. */
   keys?: Partial<Record<KeyAction, () => void>>;
+  /** The rows these keys have in the list of keys, besides the pen's own. */
+  rows?: readonly KeyRow[];
   tools?: readonly ChromeTool[];
   /** Esc: returns true when it put something away (a pen that was up). */
   escape?: () => boolean;

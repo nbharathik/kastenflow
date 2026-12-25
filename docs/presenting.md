@@ -7,6 +7,7 @@ in [Slides](guide.md#slides).
 - [Start a show](#start-a-show)
 - [Full screen and your displays](#full-screen-and-your-displays)
 - [Keys during the show](#keys-during-the-show)
+- [Living animations](#living-animations)
 - [Pen, highlighter and laser](#pen-highlighter-and-laser)
 - [Links and web pages](#links-and-web-pages)
 - [The presenter view](#the-presenter-view)
@@ -77,6 +78,7 @@ which window is in front.
 | B or . | Black screen |
 | W or , | White screen |
 | L | Laser pointer |
+| R | Play the slide's animations again (Shift+R in the presenter view) |
 | P | Pen |
 | H | Highlighter |
 | E | Clear the ink on this slide |
@@ -91,6 +93,15 @@ which window is in front.
   Space, Enter, Page Up, Page Down, Esc) or a click only brings the slide back. The
   one after it moves on, so nothing changes while nobody can see it.
 - F5 never reloads the page during a show.
+
+## Living animations
+
+An animation on a slide is ready before its slide comes. **Next** plays its next step and **Back** goes back one, together with
+the slide's own steps, and a slide you come back to is as you left it. Use it with the mouse, a finger or a pen while you talk:
+drag what can be dragged, move its sliders. The keys stay the show's, and the drawing pen and the laser work over it.
+
+The presenter view shows the same animation at the same moment, and what you do in either window happens in both. One that cannot
+run shows its picture, and only the presenter view says so.
 
 ## Pen, highlighter and laser
 
