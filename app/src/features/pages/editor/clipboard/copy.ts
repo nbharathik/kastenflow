@@ -7,6 +7,7 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Schema } from "@milkdown/kit/prose/model";
 
 import { withoutBlankLines } from "../content";
+import { COMMENT } from "../talk/model";
 import { withoutTaskSpace } from "../task-space";
 
 function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {
@@ -24,6 +25,8 @@ function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {
     const marks = "$".repeat(Number(math.dataset.dollars) || 1);
     math.textContent = marks + math.dataset.math! + marks;
   }
+  // A talk's comments come back when pasted here, and are no words anywhere else.
+  for (const html of root.querySelectorAll<HTMLElement>('span[data-type="html"]')) if (COMMENT.test(html.dataset.value?.trim() ?? "")) html.textContent = "";
   for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) heading.removeAttribute("id");
 }
 

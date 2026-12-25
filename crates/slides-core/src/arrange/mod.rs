@@ -8,6 +8,6 @@ mod looks;
 mod pick;
 mod words;
 
-pub use looks::{Idea, Look, arrange, ideas};
+pub use looks::{Idea, Look, arrange, ideas, ideas_of};
 pub use pick::{Pick, Piece, as_lead, pick};
-pub use words::{entries, figure, quotation, repeats};
+pub use words::{are_explained, are_short, entries, figure, is_figure, quotation, repeats};
