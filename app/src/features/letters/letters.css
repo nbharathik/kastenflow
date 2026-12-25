@@ -1,0 +1,40 @@
+/* The letters on everything that can be pressed (letters.ts). */
+.kasten-letters {
+  position: fixed;
+  inset: 0;
+  /* Over everything there is: the slide editor, which can be in another page, has its menus near the top of all numbers. */
+  z-index: 2147483647;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kasten-letter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 3px;
+  border: 1px solid var(--color-canvas);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-size: var(--text-12);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.kasten-letter > b {
+  font-weight: 600;
+}
+.kasten-letter > [data-typed] {
+  opacity: 0.6;
+}
+/* What shows only under the pointer shows while it has letters. */
+[data-lettered] {
+  opacity: 1 !important;
+}
+@media (forced-colors: active) {
+  .kasten-letter {
+    forced-color-adjust: none;
+    border-color: Canvas;
+    background: CanvasText;
+    color: Canvas;
+  }
+}
