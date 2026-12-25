@@ -36,7 +36,7 @@ import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
 import { showNotices } from "../notices";
-import { redoLast, undoLast, useUndo } from "../undo";
+import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
@@ -171,12 +171,10 @@ export const COMMANDS: Command[] = [
 
 /** Undo and redo by name, while there is something to take back or do again. */
 function undoCommands(): Command[] {
-  const { done, undone } = useUndo.getState();
-  const last = done.at(-1);
-  const next = undone.at(-1);
+  const { undo, redo } = nextSteps();
   return [
-    ...(last ? [{ id: "undo", label: `Undo: ${last.text}`, words: "take back revert last", run: () => void undoLast() }] : []),
-    ...(next ? [{ id: "redo", label: `Redo: ${next.text}`, words: "do again repeat undone", run: () => void redoLast() }] : []),
+    ...(undo ? [{ id: "undo", label: `Undo: ${undo.text}`, words: "take back revert last", run: () => void undoStep(undo.id) }] : []),
+    ...(redo ? [{ id: "redo", label: `Redo: ${redo.text}`, words: "do again repeat undone", run: () => void redoStep(redo.id) }] : []),
   ];
 }
 

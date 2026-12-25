@@ -24,7 +24,7 @@ import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
-import { forgetSteps, offered } from "./undo";
+import { forgetSteps, offered, type Say } from "./undo";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
 import { withSaves } from "./with-saves";
@@ -43,14 +43,15 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 let nextToast = 1;
 
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
-  /** Runs a vault call, showing its error instead of throwing. */
-  async function attempt<T>(run: (client: VaultClient) => Promise<T>): Promise<T | null> {
+  /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
+   * offered beside it. */
+  async function attempt<T>(run: (client: VaultClient) => Promise<T>, say: Say = get().toast, again?: () => unknown): Promise<T | null> {
     const { client } = get();
     if (!client) return null;
     try {
       return await run(client);
     } catch (err) {
-      get().toast(message(err), "failed");
+      say(message(err), { failed: true, again });
       return null;
     }
   }
@@ -248,7 +249,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       const notice = noticeOf(nextToast++, text, how, Date.now());
       const asked = notice.action;
       // Its Undo is also what Ctrl+Z takes back (undo.ts).
-      if (asked?.label === "Undo" && notice.step === undefined) Object.assign(notice, offered(text, asked));
+      if (asked) Object.assign(notice, offered(text, asked));
       keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
       const { shown, pushedOut } = withNotice(get().toasts, notice);

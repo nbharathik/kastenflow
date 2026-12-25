@@ -13,7 +13,7 @@ import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./
 import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
 import { useWorkspace } from "./store";
-import { redoLast, undoLast } from "./undo";
+import { redoNewest, undoNewest } from "./undo";
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -29,8 +29,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "next-tab": () => useWorkspace.getState().cycleTab(1),
   "prev-tab": () => useWorkspace.getState().cycleTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
-  undo: () => void undoLast(),
-  redo: () => void redoLast(),
+  undo: () => void undoNewest(),
+  redo: () => void redoNewest(),
   "next-part": () => goToPart(1),
   "prev-part": () => goToPart(-1),
 };

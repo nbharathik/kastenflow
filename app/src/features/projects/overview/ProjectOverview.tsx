@@ -135,7 +135,7 @@ function Loaded({ path }: { path: string }) {
     const before = overview;
     changeTables(removeTable(overview, name));
     select("all");
-    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: () => save(before), fits: () => sameTables(removeTable(before, name)) });
+    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: (say) => save(before, say), fits: () => sameTables(removeTable(before, name)) });
   };
 
   const newItems: MenuEntry[] = [

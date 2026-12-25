@@ -9,7 +9,7 @@ import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { setTaskText, tasksIn } from "../workspace/tasks";
-import { remember } from "../workspace/undo";
+import { remember, type Say } from "../workspace/undo";
 import { useTaskRows } from "./task-rows";
 
 /** The heading a project page keeps its own to-dos under. */
@@ -33,15 +33,15 @@ export async function tickTask(row: TaskRow): Promise<void> {
   if (told === null) return;
   const { words, next } = told;
   const ticked = { ...row, done: !row.done };
-  remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: () => flip(ticked, words), again: () => flip(row, words) });
+  remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: (say) => flip(ticked, words, say), again: (say) => flip(row, words, say) });
   // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
   if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
 
 /** Writes the other state of a to-do where it still stands as `row` has it, and gives back its words as they are in the
  * text, with the day of the next one when ticking wrote it; null when it changed meanwhile, or no longer says `words`. */
-async function flip(row: TaskRow, words?: string): Promise<{ words: string; next: string | null } | null> {
-  const { client, toast } = useWorkspace.getState();
+async function flip(row: TaskRow, words?: string, say: Say = useWorkspace.getState().toast): Promise<{ words: string; next: string | null } | null> {
+  const { client } = useWorkspace.getState();
   if (!client) return null;
   try {
     await flushPath(row.path);
@@ -49,7 +49,7 @@ async function flip(row: TaskRow, words?: string): Promise<{ words: string; next
     const body = splitFrontmatter(fresh.text).body;
     const task = tasksIn(body).find((t) => t.line === row.line && t.done === row.done && (words === undefined || t.text === words));
     if (!task) {
-      toast(CHANGED, "failed");
+      say(CHANGED, "failed");
       return null;
     }
     useTaskRows.getState().patch(row, !row.done);
@@ -57,7 +57,7 @@ async function flip(row: TaskRow, words?: string): Promise<{ words: string; next
     landed(note);
     return { words: task.text, next: next?.due ?? null };
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     void useTaskRows.getState().load();
     return null;
   }
@@ -70,14 +70,14 @@ export async function setTaskDay(row: TaskRow, day: string | null): Promise<void
   const [before, after] = words;
   if (before === after) return;
   remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, {
-    run: () => rewrite(row.path, row.line, after, () => before),
-    again: () => rewrite(row.path, row.line, before, () => after),
+    run: (say) => rewrite(row.path, row.line, after, () => before, say),
+    again: (say) => rewrite(row.path, row.line, before, () => after, say),
   });
 }
 
 /** Changes the text of the to-do on `line`, if it still says `words` (null for whatever it says). Gives back the text before and after, null when it moved. */
-async function rewrite(path: string, line: number, words: string | null, change: (text: string) => string | null): Promise<[string, string] | null> {
-  const { client, toast } = useWorkspace.getState();
+async function rewrite(path: string, line: number, words: string | null, change: (text: string) => string | null, say: Say = useWorkspace.getState().toast): Promise<[string, string] | null> {
+  const { client } = useWorkspace.getState();
   if (!client) return null;
   try {
     await flushPath(path);
@@ -87,18 +87,18 @@ async function rewrite(path: string, line: number, words: string | null, change:
     const next = task ? change(task.text) : null;
     const saved = task && next !== null ? setTaskText(body, task, next) : null;
     if (!task || next === null || saved === null) {
-      toast(MOVED, "failed");
+      say(MOVED, "failed");
       return null;
     }
     const { status, note } = await client.saveBody(fresh.meta.path, saved, fresh.hash);
     landed(note);
     if (status === "conflict") {
-      toast(MOVED, "failed");
+      say(MOVED, "failed");
       return null;
     }
     return [task.text, next];
   } catch (err) {
-    toast(message(err), "failed");
+    say(message(err), "failed");
     return null;
   }
 }

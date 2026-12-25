@@ -13,6 +13,7 @@ import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Menu } from "../../shell/Menu";
 import { howFrom, useWorkspace } from "../workspace/store";
+import { inTrash } from "../workspace/undo";
 import { addToAiContext, peekNote } from "./actions";
 import { BoardDialog } from "./BoardDialog";
 import { describeDisplay, describeWhen } from "./describe";
@@ -104,7 +105,11 @@ export function CollectionPane({ collection }: { collection: Collection }) {
       useWorkspace.getState().go({ view: "collections" });
       toast(`Moved the collection “${collection.name}” to the trash`, {
         label: "Undo",
-        run: async () => openCollection((await client.restoreCollection(trashed)).path),
+        run: async () => {
+          openCollection((await client.restoreCollection(trashed)).path);
+          return true;
+        },
+        fits: () => inTrash(trashed),
       });
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "failed");

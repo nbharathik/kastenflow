@@ -8,7 +8,7 @@ import { flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
 import { noteAt, treeOf } from "./tree";
 import { movedIds, steppedIds } from "./tree-order";
-import { still } from "./undo";
+import { still, type Say } from "./undo";
 
 /** The page `note` is a sub-page of and the sub-pages beside it in the order
  * shown (itself included), or null when it is not inside a page. */
@@ -22,7 +22,7 @@ export function siblingsOf(notes: readonly NoteMeta[], note: NoteMeta): { holder
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function store(holder: string, ids: string[]): Promise<NoteMeta | null> {
+async function store(holder: string, ids: string[], say: Say = useWorkspace.getState().toast): Promise<NoteMeta | null> {
   const ws = useWorkspace.getState();
   if (!ws.client) return null;
   await flushOpenPage();
@@ -32,23 +32,23 @@ async function store(holder: string, ids: string[]): Promise<NoteMeta | null> {
     reloadOpenPage(holder);
     return file.meta;
   } catch (err) {
-    ws.toast(message(err), "failed");
+    say(message(err), "failed");
     return null;
   }
 }
 
 /** Stores `ids` as the order under `holder` and says so, with Undo back to the
  * order it had. */
-async function reorder(holder: NoteMeta, ids: string[], text: string): Promise<boolean> {
+async function reorder(holder: NoteMeta, ids: string[], text: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
   const before = holder.childrenOrder ?? [];
-  const saved = await store(holder.path, ids);
+  const saved = await store(holder.path, ids, say);
   if (!saved) return false;
   const order = (n: NoteMeta) => n.childrenOrder ?? [];
-  useWorkspace.getState().toast(text, {
+  say(text, {
     label: "Undo",
-    run: async () => (await store(holder.path, before)) !== null,
+    run: async (say) => (await store(holder.path, before, say)) !== null,
     fits: () => still(saved, order),
-    again: () => reorder({ ...holder, childrenOrder: before }, ids, text),
+    again: (say) => reorder({ ...holder, childrenOrder: before }, ids, text, say),
     fitsAgain: () => still({ ...saved, childrenOrder: before }, order),
   });
   return true;

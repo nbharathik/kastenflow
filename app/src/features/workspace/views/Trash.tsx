@@ -7,6 +7,7 @@ import { useBoards } from "../../boards/store";
 import { contentsWords } from "../../projects/trash/contents";
 import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
+import { restoreFrom } from "../restore-from";
 import { useWorkspace } from "../store";
 import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
@@ -122,17 +123,7 @@ export function Trash() {
     let back = 0;
     for (const trashed of chosen) {
       try {
-        await (trashed.endsWith(".canvas")
-          ? vault.restoreBoard(trashed)
-          : trashed.endsWith(".deck")
-            ? vault.restoreDeck(trashed)
-            : trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")
-              ? vault.restoreDiagram(trashed)
-              : trashed.endsWith(".animation.svg")
-                ? vault.restoreAnimation(trashed)
-                : trashed.endsWith(".yaml")
-                  ? vault.restoreCollection(trashed)
-                  : vault.restore(trashed));
+        await restoreFrom(vault, trashed);
         back += 1;
       } catch (err) {
         toast(err instanceof Error ? err.message : String(err), "failed");

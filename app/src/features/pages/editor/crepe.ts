@@ -62,6 +62,7 @@ import { repeatTodo } from "./repeat-todo";
 import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
+import { configurePageHistory } from "./page-history";
 import { linkPictures, onPicturesKept, pastePictures, picturesBusy } from "./paste-pictures";
 import { templatePickerCtx } from "./template-pick";
 import { addresses } from "./menus/addresses";
@@ -157,6 +158,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configureCellBreaks)
     .config(configureInputRules)
     .config(configureUndoSteps)
+    .config(configurePageHistory)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
     .config((ctx) => {
