@@ -1,6 +1,6 @@
 // Stand-ins for the browser and for Kasten, for testing the browser extension's
-// own code (`browser-extension/src`): its storage, a Kasten that answers the
-// three routes, and the page a tab shows.
+// own code (`browser-extension/src`): its storage, a Kasten that answers its
+// routes, and the page a tab shows.
 
 import type { BackgroundEnv, Mark } from "../../../../../browser-extension/src/background";
 import type { Fetch, PageRead, StorageArea, Tab } from "../../../../../browser-extension/src/env";
@@ -50,7 +50,7 @@ export const PLACES: Targets = {
   pages: [{ path: "library/reading.md", title: "Reading list" }],
 };
 
-/** A Kasten on 127.0.0.1 that answers the three routes as it should, unless `answer` says otherwise. */
+/** A Kasten on 127.0.0.1 that answers its routes as it should, unless `answer` says otherwise. */
 export function kasten(answer: (call: Call) => Answer | undefined = () => undefined) {
   const calls: Call[] = [];
   const send: Fetch = (url, init) => {
@@ -70,6 +70,9 @@ function usual(call: Call): Answer {
       return { body: { token: "tok-43-characters-long-0123456789abcdefghi", id: "a1b2c3d4", vault: "Notes" } };
     case "/v1/targets":
       return { body: PLACES };
+    case "/v1/pdf":
+      return { body: { ok: true, path: "sources/a.pdf", title: (call.body as { title?: string }).title || "a.pdf", place: "Sources", already: false } };
+    case "/v1/picture":
     case "/v1/capture": {
       const request = call.body as { title?: string; target?: { kind: string; project?: string } };
       const place = request.target?.kind === "project" ? (request.target.project ?? "") : request.target?.kind === "page" ? "Reading list" : "Captures";
@@ -96,6 +99,9 @@ export function browser(storage: Memory, send: Fetch, page: PageRead | null = RE
   const timers: { then: () => void; ms: number }[] = [];
   const menus: { id: string; title: string; contexts: readonly string[] }[] = [];
   const cleared: number[] = [];
+  /** The tabs a box was asked for in, and the windows a picture was taken of. */
+  const asked: number[] = [];
+  const shots: (number | undefined)[] = [];
   const env: BackgroundEnv = {
     storage,
     read: () => Promise.resolve(page),
@@ -107,9 +113,12 @@ export function browser(storage: Memory, send: Fetch, page: PageRead | null = RE
       menus.length = 0;
       return Promise.resolve();
     },
+    pickArea: (tabId) => Promise.resolve(asked.push(tabId) > 0),
+    shoot: (windowId) => Promise.resolve(`shot ${shots.push(windowId)}`),
+    crop: (shot, area) => Promise.resolve(btoa(`${shot} ${area.width}x${area.height}`)),
     later: (then, ms) => void timers.push({ then, ms }),
   };
-  return { env, badges, timers, menus, cleared };
+  return { env, badges, timers, menus, cleared, asked, shots };
 }
 
 /** What is kept under keys that begin with `start`: the clips that wait (`clip:`), or how clips went (`said:`). */

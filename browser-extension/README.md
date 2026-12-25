@@ -1,7 +1,7 @@
 # Send to KastenFlow: the browser extension
 
-Sends the page you are on, a selection, a link or a picture from Chrome or Edge to
-KastenFlow, the notes app on your computer. A capture becomes a card tagged `capture` (the
+Sends the page you are on, a selection, a link, a picture, an area of the page or a PDF
+from Chrome or Edge to KastenFlow, the notes app on your computer. A capture becomes a card tagged `capture` (the
 **Captures** table lists them), in your inbox or a project, or a quote added to a page.
 
 It talks to KastenFlow and nothing else: every request goes to `http://127.0.0.1` (this
@@ -50,6 +50,19 @@ Settings; to forget it on this side, press **Unpair this browser** in the popup.
 - **Right-click** a page, a selection, a link or a picture, and choose **Send ... to
   KastenFlow**. It goes to where the last send from the popup went, and the toolbar button
   shows a tick, or a mark when something went wrong (the popup then says what).
+- **Send picture** (right-click a picture) makes a card that shows it. KastenFlow fetches the
+  picture into your `assets/` folder just after, as it does the pictures of a page you send;
+  one the site does not give out keeps its web address.
+- **Picture of an area** (a button in the popup, and in the right-click menu): the page goes
+  dim, and you drag a box over the part you want. **Escape** cancels. Only then is a picture
+  taken, of that box alone. It becomes a card in your inbox, or in the project your last
+  capture went to, with the page's title and address and the day; the picture is in
+  `assets/`. A very big one is made smaller so that it fits the room the browser gives.
+- **Keep this PDF** (the popup's main button when the tab shows a PDF): KastenFlow fetches the
+  PDF from its address into your sources, and says when it is there already. The browser
+  hands nothing over, no cookies either, so a PDF behind a sign-in cannot be fetched: the
+  popup then says "The site did not hand over the PDF", and you download it and drop it
+  into KastenFlow.
 - **Save as paper** (a button in the popup, shown when the page has tags to send): on a page of a paper or an
   article, it sends the page's own citation tags (`citation_title`, `citation_author`, Dublin Core, JSON-LD) and
   nothing of its text. KastenFlow opens a form with them to check; the paper is added to your references only when you
@@ -70,8 +83,8 @@ Each capture is one change in KastenFlow's history, and **Undo** takes it back.
 
 | Permission | Why |
 | --- | --- |
-| `activeTab` | Read the page you are on when you press the button or use the menu, and no other. |
-| `scripting` | Run the small reader (`src/page.ts`) in that page: its selection, and the page without scripts and styles. |
+| `activeTab` | Read the page you are on when you press the button or use the menu, and no other; and take the picture of an area once you have drawn its box. |
+| `scripting` | Run the small reader (`src/page.ts`) in that page: its selection, and the page without scripts and styles; and lay the overlay for a box over it (`src/area-pick.ts`). |
 | `contextMenus` | The right-click entries. |
 | `storage` | Keep the token KastenFlow gave, the port, where the last capture went, and the captures that wait to be sent. |
 | `http://127.0.0.1/*` | Reach KastenFlow on this computer. No other address is ever contacted. |
@@ -95,14 +108,17 @@ the popup lists them with the reason, and **Remove** takes one out. Up to 20 cap
 - **The popup says "Failed to fetch" style trouble even with KastenFlow open**: check that
   the extension was loaded from this folder, and that its host permission shows
   `127.0.0.1` on its details page.
+- **"This KastenFlow is too old for that"**: update KastenFlow; the extension is newer than it.
 - Pages the browser keeps to itself (`chrome://`, `edge://`, the web store) cannot be
-  read by any extension: only their link can be sent, and only if it is a web address.
+  read by any extension: only their link can be sent, and only if it is a web address. No
+  picture of an area can be taken there, and often not in the browser's PDF viewer.
 
 ## The code
 
 Plain TypeScript, no packages, compiled by `tsc` into `dist/`. `src/client.ts` is the
-three requests; `src/capture.ts` shapes a capture under KastenFlow's 2 MB limit;
+requests; `src/capture.ts` shapes a capture under KastenFlow's 2 MB limit; `src/area.ts`,
+`src/area-pick.ts` and `src/crop.ts` are the picture of an area;
 `src/waiting.ts` keeps the captures in the browser and `src/deliver.ts` sends them;
 `src/background.ts` and `src/popup*.ts` are the right-click menu and the popup. Only
-`src/browser.ts` and the two `*-main.ts` entries touch the browser's own `chrome`
+`src/browser.ts`, the two `*-main.ts` entries and the overlay touch the browser's own `chrome`
 object, so the rest runs under test with a stand-in for it.
