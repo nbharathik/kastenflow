@@ -44,7 +44,7 @@
 @keyframes ks-show-panel-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(calc(4 * var(--ks-rise, 4px)));
   }
 
   to {
@@ -53,6 +53,11 @@
   }
 }
 
-:root[data-motion="off"] .ks-show .ks-show-panel {
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show .ks-show-panel {
   animation: none;
+}
+
+/* The computer asks for less motion: it only fades. */
+:root[data-motion-reduced] .ks-show {
+  --ks-rise: 0px;
 }

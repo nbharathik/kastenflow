@@ -8,7 +8,7 @@ import { daySpan, readableDate } from "../../../lib/dates";
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { RANGE_KEYS } from "../../calendar/ranges";
-import { foldHome, useFoldedHome } from "../../projects/home-fold";
+import { pressFoldHome, useFoldedHome } from "../../projects/home-fold";
 import { optionSwatch } from "../../panel/properties/schemas";
 import { asText, dayOf } from "../../panel/properties/values";
 import { tagPlace } from "../../tags/place";
@@ -104,7 +104,7 @@ export function FoldBar({ note, defs, folded, none, toggle }: FoldBarProps) {
           </button>
         ))}
       {home && (
-        <button type="button" className="kasten-props-fold-toggle" aria-expanded="false" onClick={() => foldHome(home, false)}>
+        <button type="button" className="kasten-props-fold-toggle" aria-expanded="false" onClick={(event) => pressFoldHome(home, false, event.currentTarget)}>
           Project home
           <Icon name="chevron" className="kasten-props-fold-chevron size-3.5" />
         </button>

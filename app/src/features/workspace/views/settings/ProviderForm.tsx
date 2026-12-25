@@ -22,6 +22,7 @@ import { More } from "./providers/More";
 import { freeName, presetById, presetOf, type PresetId } from "./providers/presets";
 import { problemOf } from "./providers/problem";
 import { ServicePicker } from "./providers/ServicePicker";
+import { Words } from "../../../../ui/Words";
 import { useModels } from "./providers/use-models";
 import { hostOf, isUrl, sameServer, whereLine } from "./providers/where";
 
@@ -271,7 +272,7 @@ export function ProviderForm({ provider, taken, onDone }: Props) {
       {check?.asked === asked && <CheckResult check={check.result} className="text-13" />}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="ui-btn mr-auto" disabled={busy || checking || !isUrl(baseUrl) || !model.trim()} onClick={() => void test()}>
-          {checking ? "Testing…" : "Test"}
+          <Words room="Testing…">{checking ? "Testing…" : "Test"}</Words>
         </button>
         <button type="button" className="ui-btn" onClick={onDone}>
           Cancel

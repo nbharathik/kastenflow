@@ -27,6 +27,13 @@
   }
 }
 
+/* A copy left behind (the project's side panel) starts from being open. */
+.kasten-peek-side[data-ghost] {
+  opacity: 1;
+  translate: none;
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */
 .kasten-peek-side[data-state="closing"] {
   opacity: 0;
@@ -35,23 +42,21 @@
   pointer-events: none;
 }
 
-/* The peek beside a view: a column the view makes room for. Its page comes at
-   once and slides in a little; leaving, it lies over the view, which has its
-   room back already, and slides out. */
+/* The peek beside a view: a column the view makes room for. It slides in from
+   the edge while the view glides aside (lib/room-glide.ts); leaving, it lies
+   over the view, which has its room back already, and slides out. */
 .kasten-peek-side.is-beside {
   position: relative;
   z-index: 20;
   flex: none;
   box-shadow: var(--shadow-side);
-  animation-duration: var(--motion-fast);
+  opacity: 1;
+  translate: none;
+  transition: none;
 }
 
 .kasten-peek-side.is-beside:is([data-state="closing"], [data-over], [data-growing]) {
   position: absolute;
-}
-
-.kasten-peek-side.is-beside[data-state="closing"] {
-  animation-duration: var(--motion-base);
 }
 
 /* Too little room for both: it lies over the view. */

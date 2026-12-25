@@ -37,7 +37,7 @@ function asksForSomething(event: KeyboardEvent): boolean {
 function engaged(root: HTMLElement | null, isActive: () => boolean): HTMLElement | null {
   if (!root?.isConnected || root.closest("[inert]")) return null;
   if (!focusIsLost()) return null;
-  if (document.querySelector(".ks-show-root, .ks-dialog")) return null;
+  if (document.querySelector(".ks-show-root:not([data-ghost]), .ks-dialog:not([data-ghost] *)")) return null;
   return isActive() ? root : null;
 }
 

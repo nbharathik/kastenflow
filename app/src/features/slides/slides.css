@@ -27,6 +27,8 @@
   --ks-base: var(--motion-base);
   --ks-slow: var(--motion-slow);
   --ks-ease: var(--ease-standard);
+  --ks-rise: var(--motion-nudge);
+  --ks-pop-from: var(--motion-pop-from);
   color-scheme: inherit;
 }
 

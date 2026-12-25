@@ -1,0 +1,6 @@
+format: 1
+name: Open samples
+query: "#specimen"
+filter:
+  - {key: status, op: is, value: Seen}
+display: {type: gallery}

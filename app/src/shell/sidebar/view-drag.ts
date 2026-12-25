@@ -4,6 +4,7 @@
 import type { DragEvent } from "react";
 
 import { usePrefs } from "../../features/workspace/prefs";
+import { droppedAt } from "../../lib/drop";
 import { pinnedIds, placeNav } from "../nav";
 
 /** The data type a view's id travels as. */
@@ -63,6 +64,8 @@ export function takesViews(line: () => HTMLElement | null) {
       // By name: a pinned view that is not there now (a plugin that is off) has no row, but keeps its place.
       const pinned: string[] = pinnedIds(usePrefs.getState().navPinned);
       const at = before === undefined ? pinned.length : pinned.indexOf(before);
+      // From the middle of the pointer's row to its place.
+      droppedAt(id, { y: event.clientY - (rows[0]?.getBoundingClientRect().height ?? 0) / 2 });
       usePrefs.getState().set({ navPinned: placeNav(pinned, id, at) });
     },
     onDragEnd: hide,
