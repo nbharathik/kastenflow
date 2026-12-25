@@ -20,6 +20,7 @@ import { useListField, useListKeys } from "../../../ui/useListKeys";
 import { saveChat } from "../actions";
 import { deleteChat, renameChat } from "../delete-chat";
 import { usePins } from "../pins";
+import { plainLine } from "../said-line";
 import { useChat } from "../store";
 import type { ThreadStatus } from "../thread";
 import { STATUS_WORDS, useUnread } from "../unread";
@@ -205,7 +206,7 @@ const ChatLine = memo(function ChatLine({ id, title, status, streaming, empty, o
           <Icon name="chat" className="size-3.5" />
         )
       }
-      detail={line || undefined}
+      detail={line ? plainLine(line) : undefined}
       facts={
         word ? (
           <span className="kasten-chat-thread-status" data-status={status}>

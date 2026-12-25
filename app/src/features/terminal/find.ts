@@ -29,11 +29,12 @@ export interface Match {
 /** More than this is not counted: a letter found everywhere would hold up the window. */
 export const MOST = 2000;
 
-/** The rows of the line that starts at `from`, and its text. A row that goes on in the next one is taken with its spaces. */
-export function lineAt(rows: Rows, from: number): { text: string; rows: Row[] } {
+/** The rows of the line that starts at `from`, and its text. A row that goes on in the next one is taken with its spaces.
+ * It stops one row after `most`, so that a longer line can be told. */
+export function lineAt(rows: Rows, from: number, most = Infinity): { text: string; rows: Row[] } {
   const own: Row[] = [];
   let text = "";
-  for (let y = from; ; y++) {
+  for (let y = from; y <= from + most; y++) {
     const row = rows.getLine(y);
     if (!row || (y > from && !row.isWrapped)) break;
     own.push(row);
@@ -42,10 +43,10 @@ export function lineAt(rows: Rows, from: number): { text: string; rows: Row[] } 
   return { text, rows: own };
 }
 
-/** The row on which the line that row `y` belongs to starts. */
-export function startOf(rows: Rows, y: number): number {
+/** The row on which the line that row `y` belongs to starts; null when that is more than `most` rows up. */
+export function startOf(rows: Rows, y: number, most: number): number | null {
   let at = y;
-  while (at > 0 && rows.getLine(at)?.isWrapped) at--;
+  while (at > 0 && rows.getLine(at)?.isWrapped) if (y - --at > most) return null;
   return at;
 }
 

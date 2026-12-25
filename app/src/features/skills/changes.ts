@@ -3,7 +3,7 @@
 
 import type { SkillChoice, SkillDraft } from "../../lib/vault/project-types";
 import type { NoteFile, NoteMeta } from "../../lib/vault/types";
-import { useShell } from "../../lib/store";
+import { openChat } from "../chat/frame";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -138,5 +138,5 @@ export async function trySkill(path: string): Promise<void> {
   const [{ useChat }, { prefillMessage }] = await Promise.all([import("../chat/store"), import("../chat/message-drafts")]);
   const chat = useChat.getState().start({ open: true, follow: false });
   prefillMessage(chat, askWith({ title: titleOf(note) }));
-  useShell.getState().toggleChat(true);
+  openChat();
 }
