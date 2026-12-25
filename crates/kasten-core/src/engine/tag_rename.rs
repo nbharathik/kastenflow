@@ -48,6 +48,9 @@ pub struct TagRename {
     pub differs: Vec<String>,
     /// The one commit, for Undo; none for a plan or without history.
     pub commit: Option<String>,
+    /// What `undo_kept_change` takes it back by, in a vault without history.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
 }
 
 /// What happens to the tag's own file besides the edits.
@@ -95,14 +98,17 @@ impl Kasten {
         self.rescan(now.millis)?;
         let (mut report, commit) =
             self.apply_committing(actor, "rename_tag", false, now.millis, &[], |vault| {
-                let worked = self.work_out_tag_rename(from, to)?;
+                let mut worked = self.work_out_tag_rename(from, to)?;
                 let mut done = Rollback::default();
                 match self.make_tag_rename(vault, &worked, now, &mut done) {
-                    Ok(paths) => Ok(Change {
-                        message: message(&worked.report),
-                        paths,
-                        value: worked.report,
-                    }),
+                    Ok(paths) => {
+                        worked.report.undo = self.keep_change(actor, done, &paths, now);
+                        Ok(Change {
+                            message: message(&worked.report),
+                            paths,
+                            value: worked.report,
+                        })
+                    }
                     Err(err) => {
                         done.put_back();
                         Err(err)

@@ -79,6 +79,7 @@ mod init;
 mod journals;
 mod keep_one;
 mod keep_pictures;
+mod kept_change;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -324,6 +325,8 @@ pub struct Kasten {
     /// What the index said about the projects at the last summaries, while
     /// the index and the day are as they were (engine/project_summaries.rs).
     kept_project_rows: Mutex<Option<project_summaries::KeptRows>>,
+    /// The last change of a tag in a vault without history (engine/kept_change.rs).
+    kept_change: Mutex<Option<kept_change::KeptChange>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -423,6 +426,7 @@ impl Kasten {
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
+            kept_change: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();

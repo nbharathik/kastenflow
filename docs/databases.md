@@ -32,6 +32,8 @@ One bar holds the views as tabs and, at its right, **Filter**, **Search in this 
   opens the full editor (*Edit properties…*). Each view keeps its own choice.
 - **More** has the settings that fit the kind of view: sorting, grouping, the look of the
   cards, the layout of the table, the dates of a calendar or a timeline.
+- **Search in this view** finds a page by its title or any value, as the file has it or as
+  the view shows it (`2026-10-02` or `Oct 2`).
 - **Chips** under the bar show the filters, sorts and grouping that are on. Click one to
   change it; **Clear** takes them all off and has **Undo**.
 - **New** makes a page with the tag and the values the filters ask for, and opens it
@@ -209,7 +211,8 @@ Changing a column's alignment rewrites only the line under the header.
 - **Rename or merge a tag:** **More** in the bar of its database, or *Rename or merge a tag* in
   **Ctrl+K**. The window lists what follows: the notes, the database with its views,
   collections, databases in pages, projects' tables and smart pages. Give it the name of
-  another tag and the two become one. One **Undo** takes all of it back. An agent can
+  another tag and the two become one. One **Undo** takes all of it back; in a vault without
+  history only the last such change, until you close the vault or edit one of the pages. An agent can
   propose it, and it waits for your review. `#task`, `#skill` and `#capture` belong to
   the app and keep their names.
 

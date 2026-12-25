@@ -229,6 +229,7 @@ impl Kasten {
             smart_pages: followed.smart,
             schema,
             commit: None,
+            undo: None,
         })
     }
 

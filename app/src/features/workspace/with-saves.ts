@@ -31,7 +31,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes",
+  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "undoTagChange", "renameSource", "sourceNotes",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
