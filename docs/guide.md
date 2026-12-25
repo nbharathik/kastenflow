@@ -126,6 +126,7 @@ again on the new computer. More ways to back up are under
 
 **Think visually.**
 - Whiteboards hold cards, stickies, sections, images and labelled arrows.
+- Paste on a whiteboard (Ctrl+V, or **Paste here** in its menu) takes what you copied: pictures and files become cards, a web address a link, a link to a note its card, and other text a sticky, which **Split** in the notice makes one sticky for each part. It lands at the pointer, in a free place, and one Ctrl+Z takes it back. **Copy as an outline** gives the whole board as a list: every line, picture, file and connection, with the drawings it cannot carry counted in the notice.
 - Sketch and diagram on them: a pen, an eraser and flowchart shapes, with straight, curved or elbowed arrows.
 - Present a board: each section is a slide, shown full screen.
 - Keys make things, the right button pans, and a mind-map mode grows ideas as a tree.
