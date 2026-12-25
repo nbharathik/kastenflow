@@ -118,6 +118,12 @@ export function opWords(op: AgentOp): string {
       const n = Array.isArray(op.steps) ? op.steps.length : 0;
       return n ? `Edit the page in ${count(n, "step")}` : "Edit the page";
     }
+    case "merge_notes":
+      return `Merge ${count(strings(op.from).length, "note")} into this one`;
+    case "split_page": {
+      const headings = strings(op.headings);
+      return headings.length ? `Split off ${joinAnd(headings.map(quote))} as sub-pages` : "Split into sub-pages at its headings";
+    }
     case "duplicate_note":
       return "Make a copy";
     case "restore_note":

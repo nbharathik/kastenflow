@@ -31,6 +31,8 @@ const PLAIN: Record<string, [string, IconName]> = {
   journal: ["Wrote in the journal", "journal"],
   append: ["Added text", "list-plus"],
   duplicate: ["Duplicated", "copy"],
+  merge: ["Merged notes", "list-plus"],
+  split: ["Split a page", "copy"],
   clip: ["Clipped from the web", "globe"],
   asset: ["Added a file", "attach"],
   source: ["Added a PDF", "book"],

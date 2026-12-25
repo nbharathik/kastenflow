@@ -197,6 +197,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::mcp_build_warning,
         mcp_setup::mcp_setup_status,
         mcp_setup::mcp_setup_connect,
+        mcp_setup::mcp_setup_disconnect,
         commands::agents::list_proposals,
         commands::agents::accept_proposal,
         commands::agents::accept_proposal_hunks,

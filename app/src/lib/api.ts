@@ -131,6 +131,11 @@ export async function mcpSetupConnect(id: string): Promise<string> {
   return invoke<string>("mcp_setup_connect", { id });
 }
 
+/** Takes KastenFlow out of one app's settings again; says what was done. */
+export async function mcpSetupDisconnect(id: string): Promise<string> {
+  return invoke<string>("mcp_setup_disconnect", { id });
+}
+
 /** Shows a vault file in the system's file manager, or with no path the
  * vault's folder. Nothing in the browser preview, which has no folder. */
 export async function revealInFolder(path?: string): Promise<void> {
