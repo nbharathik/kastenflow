@@ -61,10 +61,11 @@ kasten tools merge two notes       # the tools for a task, with their arguments
 kasten tool append note="Trip plan" markdown="- [ ] Book the ferry"
 ```
 
-KastenFlow knows an agent by `KASTEN_AGENT` or `--agent NAME`, and knows coding agents such as
-Claude Code, Codex, Cursor, Gemini and OpenCode without it. Your own commands (`capture`, `restore`,
-`accept`…) then follow the agent's rules too, and the ones that decide for you, such as `accept` and
-`trust`, are refused. What one agent does in a terminal is one session until it has been quiet for
+KastenFlow knows coding agents such as Claude Code, Codex, Cursor, Gemini and OpenCode by
+themselves, and any other by `KASTEN_AGENT` or `--agent NAME`. One that is known cannot call itself
+another. Your own commands (`capture`, `restore`, `accept`…) then follow the agent's rules too, and
+the ones that decide for you, such as `accept` and `trust`, are refused. It can make a new vault
+only outside of yours. What one agent does in a terminal is one session until it has been quiet for
 30 minutes. For you nothing changes. An agent that hides who it is, or changes the files itself, is
 not held by this: keep a backup, and set your agent's own permissions with care.
 
@@ -75,11 +76,13 @@ through these tools and never by editing your files on its own. What to expect:
 
 - **One visit is one session.** Everything it changes in a visit is one session in
   History, and one **Undo** takes the whole session back, keeping edits you made since. A
-  coding agent in KastenFlow's chat stays in the chat's own session, message after message and
-  after a restart.
+  coding agent in KastenFlow's chat stays in one session for that chat, message after message and
+  after a restart. Undo in the chat takes back all of the chat, also when another model answered
+  in it before.
 - **It hears what its change did.** After a change to a page it gets back the blocks that are
   new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
-  very long paragraph. A block you changed since it read the page is refused, with what it holds now.
+  very long paragraph. A block you changed since it read the page is refused, with
+  what it holds now, and an edit never lands on another block with the same words.
 - **You decide how much it may do alone.** Review everything holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
@@ -188,7 +191,7 @@ have selected in the app right now.
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
 | `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
-| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. |
+| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. Comments come along. A link to a heading both pages have goes to the merged page's own section, and a footnote whose number is taken gets the next one; the agent is told of both. |
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
 | `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
@@ -210,8 +213,8 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
-| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
-| `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
+| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
+| `project_outline` | no | A whole project in one call: its state, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |

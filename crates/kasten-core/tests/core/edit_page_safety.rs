@@ -263,3 +263,32 @@ fn a_batch_whose_first_page_edit_moves_the_ids_for_the_second_makes_both() {
     assert!(!after.contains("Closing words."), "{after}");
     assert_eq!(commits(&k), n + 1);
 }
+
+#[test]
+fn a_step_on_words_the_person_replaced_never_lands_on_the_same_words_elsewhere() {
+    let (t, k, s) = open();
+    let twice = "## Monday\n\nTo be decided.\n\n## Tuesday\n\nTo be decided.\n";
+    let save = |body: &str| {
+        let hash = k.read(PAGE).unwrap().hash;
+        k.save_body(&Actor::Human, PAGE, body, &hash, common::NOW)
+            .unwrap();
+    };
+    save(twice);
+    let read = k.read_page_blocks(PAGE, 1, 100).unwrap().blocks;
+    let theirs = twice.replacen("To be decided.", "Dentist at 9, my own words.", 1);
+    save(&theirs);
+    for step in [
+        replace(&read[1], "Call the bank first."),
+        PageStep::Delete { block: r(&read[1]) },
+    ] {
+        let err = k.agent_run(&s, &edit(vec![step]), common::NOW).unwrap_err();
+        assert!(err.to_string().contains("Dentist at 9"), "{err}");
+        assert!(text(&t).ends_with(&theirs));
+    }
+    // The one that is as it was read can still be changed.
+    done(
+        k.agent_run(&s, &edit(vec![replace(&read[3], "Bank.")]), common::NOW)
+            .unwrap(),
+    );
+    assert!(text(&t).ends_with("## Tuesday\n\nBank.\n"));
+}
