@@ -12,4 +12,4 @@ Optional properties:
 - `end`: makes it a range from `date` to `end`
 - `announced`: `false` marks the date as an estimate
 
-To follow another tag, change `TAG` at the top of `app.js`.
+The tag, the title and the colour are in the block's settings.

@@ -147,6 +147,19 @@
 
   const emptyView = (text) => h("p.kit-empty", { role: "status" }, text || "Nothing to show yet.");
 
+  /** Redraw a component whose drawing depends on its width (`api._width`, as last drawn) when that changes. */
+  function onWidth(api) {
+    if (api._sizes || !root.ResizeObserver) return;
+    api._sizes = new root.ResizeObserver(() => {
+      if (Math.abs(api.el.clientWidth - (api._width || 0)) > 8) api.redraw();
+    });
+    api._sizes.observe(api.el);
+  }
+
+  /** The foot of a list cut at `shown` of `total`: a button that shows the rest, or nothing. */
+  const moreView = (shown, total, onMore) =>
+    shown < total ? h("div.kit-more", { key: "more" }, h("button.kit-btn", { type: "button", "data-kind": "quiet", onClick: onMore }, "Show all " + total)) : null;
+
   /**
    * Define a component. `def.view(data, options, api)` returns what to draw for
    * ready data. `kit.components[name](target, options)` mounts it and returns
@@ -240,5 +253,7 @@
   kit.mount = mount;
   kit.defineComponent = defineComponent;
   kit.emptyView = emptyView;
+  kit.moreView = moreView;
+  kit.onWidth = onWidth;
   kit.reducedMotion = reducedMotion;
 })(window);
