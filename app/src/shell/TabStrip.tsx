@@ -198,8 +198,8 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
   const { layout } = ws;
   const { tab } = at;
   const items: MenuEntry[] = [
-    { label: tab.pinned ? "Unpin tab" : "Pin tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
-    { label: "Open in split view", onSelect: () => ws.splitRight(tab.place) },
+    { label: tab.pinned ? "Unpin tab" : "Pin tab", command: "pin-tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
+    { label: "Open in split view", command: "split", onSelect: () => ws.splitRight(tab.place) },
     ...(tab.place.view === "page" && tab.place.path ? [{ label: "Open in side stack", onSelect: () => ws.openInStack(tab.place.path!) }] : []),
     "divider",
     { label: "Move tab left", command: "tab-left", disabled: stepOf(pane, tab.id, -1) === null, onSelect: () => moveTabBy(pane, tab.id, -1) },
@@ -209,7 +209,7 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
     { label: "Close tab", command: "close-tab", disabled: tab.pinned, onSelect: () => ws.closeTab(pane.id, tab.id) },
     { label: "Close other tabs", disabled: !pane.tabs.some((t) => t.id !== tab.id && !t.pinned), onSelect: () => pane.tabs.filter((t) => t.id !== tab.id && !t.pinned).forEach((t) => ws.closeTab(pane.id, t.id)) },
     ...(pane.tabs.findIndex((t) => t.id === tab.id) < pane.tabs.length - 1 ? [{ label: "Close tabs to the right", onSelect: () => ws.closeRight(pane.id, tab.id) }] : []),
-    ...(layout.panes.length > 1 ? [{ label: "Close pane", onSelect: () => ws.closePane(pane.id) }] : []),
+    ...(layout.panes.length > 1 ? [{ label: "Close pane", command: "close-pane", onSelect: () => ws.closePane(pane.id) }] : []),
   ];
   return <PointMenu x={at.x} y={at.y} label="Tab options" items={items} onClose={onClose} />;
 }

@@ -298,7 +298,8 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("shortcuts", [
     ["sheet", "All shortcuts on one sheet", "Every key on one page, to read.", "list cheat sheet help"],
-    ["letters", "Single-letter keys in lists", "In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental"],
+    ["letters", "Single-letter keys", "G and then a letter goes to a view, and ? lists every key. In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental go to view"],
+    ["tips", "Name the key of what I click", "After the fifth time you do something with the mouse that has a key, one line names it: once for each, one a day at most. The counts stay on this computer.", "hint tip learn teach mouse key shortcut"],
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [
