@@ -107,7 +107,7 @@ describe("Home's recent list", () => {
     setup();
     fireEvent.contextMenu(rows()[0]!);
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels.slice(0, 3)).toEqual(["Open", "Open in new tab", "Open to the right"]);
+    expect(labels.slice(0, 3)).toEqual(["Full page", "Side peek", "Center peek"]);
   });
 });
 

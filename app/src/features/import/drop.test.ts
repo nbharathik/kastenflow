@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { carriesNotes, copyDrop, readDrop } from "./drop";
+import { carriesNotes } from "./carries";
+import { copyDrop, readDrop } from "./drop";
 
 /** A dropped file or folder, as the webview hands it over. */
 function fileEntry(name: string): FileSystemEntry {

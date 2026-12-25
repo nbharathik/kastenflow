@@ -8,6 +8,7 @@ import { NodeSelection, TextSelection, type Command, type EditorState, type Tran
 import { carryFolds } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
 import { pastNext } from "../talk/riders";
+import { glideBlocks } from "./block-glide";
 import { extendedBlocks, pickedBlocks } from "./block-range";
 import { blockBeside, isLoneLink } from "./block-walk";
 import { moveBlocksTo } from "./move-blocks";
@@ -124,7 +125,10 @@ export function moveBlock(dir: -1 | 1): Command {
     if (!tr || !dispatch) return true;
     // An open toggle stays open as it moves.
     if (view) carryFolds(view, range.from, range.to);
-    dispatch(keepSelection(state, tr, range.from, range.to).scrollIntoView());
+    const landed = tr.selection.from;
+    const change = () => dispatch(keepSelection(state, tr, range.from, range.to).scrollIntoView());
+    if (view) glideBlocks(view, range.from, target!, change, () => landed);
+    else change();
     return true;
   };
 }

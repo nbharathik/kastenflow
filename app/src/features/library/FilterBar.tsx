@@ -37,7 +37,15 @@ export function FilterBar({ filters, onFilters, projects, tags, counted }: Filte
         choices={KINDS.map((kind) => ({ value: kind.id, label: kind.label }))}
         onChange={(kind) => onFilters({ kind })}
       />
+      {filters.kind !== "animation" && <NoteFilters filters={filters} onFilters={onFilters} projects={projects} tags={tags} counted={counted} placeKnown={placeKnown} tagKnown={tagKnown} />}
+    </div>
+  );
+}
 
+/** What only notes have: a place, tags, dates and links. */
+function NoteFilters({ filters, onFilters, projects, tags, counted, placeKnown, tagKnown }: FilterBarProps & { placeKnown: boolean; tagKnown: boolean }) {
+  return (
+    <>
       <Dropdown
         label="Project"
         value={filters.place ?? ""}
@@ -71,7 +79,7 @@ export function FilterBar({ filters, onFilters, projects, tags, counted }: Filte
         On no board
       </Toggle>
       <Toggle on={filters.orphans} waiting={!counted} onClick={() => onFilters({ orphans: !filters.orphans })} hint="No links in or out, and on no board">
-        Orphans
+        Not linked
       </Toggle>
 
       {hasFilters(filters) && (
@@ -83,7 +91,7 @@ export function FilterBar({ filters, onFilters, projects, tags, counted }: Filte
           Clear
         </button>
       )}
-    </div>
+    </>
   );
 }
 

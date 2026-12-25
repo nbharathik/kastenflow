@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 
-import { NOTE_TYPES, carriesNotes, importDrop } from "../features/import/drop";
+import { NOTE_TYPES, carriesNotes, importDrop } from "../features/import/carries";
 import { carriesPdf, importPdfs, isPdfFile } from "../features/sources/import";
 
 const carriesFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes("Files"));

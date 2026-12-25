@@ -18,7 +18,12 @@ use crate::error::Result;
 pub struct LeftOut {
     pub path: String,
     pub why: String,
+    /// Whether somebody arranged it so: a submodule, or a link to a folder.
+    pub chosen: bool,
 }
+
+pub(super) const SUBMODULE: &str = "it is a Git submodule, with a history of its own";
+const LINKED: &str = "it is a link to another folder";
 
 /// The mode of an entry that stands for another repository, not for a file.
 pub(super) const GITLINK: u32 = 0o160_000;
@@ -61,7 +66,7 @@ fn take(root: &Path, index: &mut Index, path: &str) -> Result<Option<String>> {
         // Not a file that went: only its folder is closed to this account.
         Err(err) => return Ok(Some(in_words(&err))),
         Ok(_) if fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_symlink()) => {
-            return Ok(Some("it is a link to another folder".to_owned()));
+            return Ok(Some(LINKED.to_owned()));
         }
         // A folder took its place: the files in it have paths of their own.
         Ok(_) => return gone(index),
@@ -81,6 +86,10 @@ fn take(root: &Path, index: &mut Index, path: &str) -> Result<Option<String>> {
     };
     if let Some(why) = unreadable(&file) {
         return Ok(Some(in_words(&why)));
+    }
+    // Damage in the history says nothing about this file (history/heal.rs).
+    if err.message().contains("invalid object") {
+        return Err(err.into());
     }
     match err.class() {
         ErrorClass::Os | ErrorClass::Odb | ErrorClass::Zlib | ErrorClass::NoMemory => {
@@ -125,6 +134,7 @@ impl History {
             .map(|(path, why)| LeftOut {
                 path: path.clone(),
                 why: why.clone(),
+                chosen: why == SUBMODULE || why == LINKED,
             })
             .collect()
     }

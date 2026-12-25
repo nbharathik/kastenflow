@@ -38,6 +38,7 @@ import { HEAD_HEIGHT, useLatest } from "./table/context";
 import { displayClasses, rowHeightOf } from "./table/display";
 import { groupId, groupValues, inheritedIds } from "./table/group";
 import { Header } from "./table/Header";
+import { usePeekOrder } from "../../peek/order";
 import { canOrder } from "./table/manual-order";
 import { NewRow, useFresh } from "./table/NewRow";
 import { fillOf } from "./table/prefill";
@@ -80,6 +81,7 @@ function Table(props: ViewProps) {
   // Grouped, the rows come group by group with a header row before each.
   const grouped = useGroups(tag, view, schema, columns, listed, pool, sub);
   const notes = grouped ? grouped.rows : sub.rows;
+  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
   const meta = grouped ? grouped.meta : sub.meta;
   const items = grouped ? grouped.items : null;
   const itemCount = items ? items.length : notes.length;

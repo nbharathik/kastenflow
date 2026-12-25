@@ -7,11 +7,9 @@ use serde::Serialize;
 use super::lines::{eol_of, split_lines};
 use super::scan::{Raw, RawKind, scan};
 use super::scan_rules::{atx_level, atx_text, callout_header, quote_inner_once};
-use super::steps::BlockRef;
 use super::table::split_row;
 use super::todo::{Todo, tasks};
 use super::tree::{Item, build};
-use crate::error::{Error, Result};
 use crate::note::content_hash;
 
 /// The longest glimpse of a block's text.
@@ -65,6 +63,8 @@ pub struct Block {
     /// The block's text, cut to 400 characters.
     pub text: String,
     /// What makes a step on this block safe: it changes when the block does.
+    /// For words that stand once on the page it is the hash of the block's
+    /// bytes; for a block that has twins it also says which of them it is.
     pub hash: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub level: Option<u8>,
@@ -81,6 +81,9 @@ pub struct Block {
     pub table: Option<TableSize>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub todos: Vec<Todo>,
+    /// The hash of the block's bytes alone.
+    #[serde(skip)]
+    pub(crate) bytes: String,
     #[serde(skip)]
     pub(crate) at: At,
     #[serde(skip)]
@@ -137,6 +140,7 @@ impl<'a> Page<'a> {
         };
         let mut path = Vec::new();
         page.roots = page.push_items(items, 0, None, &mut path);
+        page.tell_twins_apart();
         page
     }
 
@@ -167,38 +171,6 @@ impl<'a> Page<'a> {
         &self.body[block.at.start..block.at.end]
     }
 
-    /// The block a step names, if the page still has it as it was read. A block
-    /// that only stands elsewhere now (one was added above it) is known by its
-    /// hash, as long as no other block has the same words. A block that is not
-    /// as it was refuses the step, saying what is there now.
-    pub(crate) fn find(&self, reference: &BlockRef) -> Result<&Block> {
-        let id = reference.block.trim();
-        let hash = reference.hash.trim();
-        let named = id
-            .strip_prefix('b')
-            .and_then(|n| n.parse::<usize>().ok())
-            .and_then(|n| n.checked_sub(1))
-            .and_then(|at| self.blocks.get(at));
-        let same = |block: &&Block| block.hash.eq_ignore_ascii_case(hash);
-        if let Some(block) = named.filter(same) {
-            return Ok(block);
-        }
-        let mut elsewhere = self.blocks.iter().filter(same);
-        if let (Some(block), None) = (elsewhere.next(), elsewhere.next()) {
-            return Ok(block);
-        }
-        let Some(now) = named else {
-            return Err(Error::Invalid(format!(
-                "There is no block “{id}” on this page, which has {} blocks. Nothing was written. Read the page again with read_page_blocks",
-                self.blocks.len()
-            )));
-        };
-        Err(Error::Invalid(format!(
-            "Block {id} changed since you read it, so nothing was written. It now has the hash {} and reads: “{}”. If your change still fits, send it again with that hash; else read the page again with read_page_blocks",
-            now.hash, now.text
-        )))
-    }
-
     fn push_items(
         &mut self,
         items: Vec<Item>,
@@ -223,13 +195,15 @@ impl<'a> Page<'a> {
         let body: &'a str = self.body;
         let source = &body[at.start..at.end];
         let index = self.blocks.len();
+        let bytes = short_hash(source);
         self.blocks.push(Block {
             id: format!("b{}", index + 1),
             kind,
             depth,
             heading_path: path.iter().map(|(_, text)| text.clone()).collect(),
             text: glimpse(source),
-            hash: short_hash(source),
+            hash: bytes.clone(),
+            bytes,
             level: None,
             title: None,
             callout: None,

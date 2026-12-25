@@ -3,6 +3,7 @@
 // capture window's place picker to change that. Save writes it; Discard lets go.
 
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { TargetPicker } from "../../capture/TargetPicker";
 import { placeName } from "../../capture/targets";
 import type { CapturedBefore } from "../../lib/vault/collection-types";
@@ -79,7 +80,7 @@ export function CapturePanel({ capture, picking, onPicking }: Props) {
         </Button>
         {preview && already.length === 0 && (
           <Button size="sm" tone="primary" disabled={phase === "saving"} onClick={() => void capture.save()}>
-            {phase === "saving" ? "Saving…" : "Save"}
+            <Words room="Saving…">{phase === "saving" ? "Saving…" : "Save"}</Words>
           </Button>
         )}
         <Button

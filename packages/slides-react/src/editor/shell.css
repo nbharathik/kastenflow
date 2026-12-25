@@ -52,7 +52,22 @@
   display: flex;
   min-height: 0;
 }
+/* The strip and the drawer, each in its place beside the slide; on its way out it lies over the slide, which has its room already. */
+.ks-beside {
+  flex: none;
+  display: flex;
+  min-height: 0;
+}
+.ks-beside.is-going {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+}
 .ks-center {
+  position: relative;
+  /* What comes up from under its foot (the notes) is not seen before. */
+  overflow: hidden;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -65,7 +80,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  width: var(--ks-filmstrip-w, 208px);
+  width: var(--ks-filmstrip-w, 176px);
 }
 .ks-filmstrip {
   flex: 1;

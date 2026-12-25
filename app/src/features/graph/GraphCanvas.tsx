@@ -10,6 +10,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, type RefObject } fr
 import type { Camera } from "./camera";
 import { GraphController, type Handlers, type Settings } from "./controller";
 import type { Model } from "./graph-model";
+import { usePlaceRef } from "../workspace/place-state";
 
 export interface GraphCanvasHandle {
   /** The layout moved the nodes: the canvas follows the picture. */
@@ -28,13 +29,15 @@ interface Props extends Settings {
   handlers: Handlers;
   /** What the canvas is, for people who cannot see it. */
   label: string;
+  /** What the graph is of: Back finds each as it was panned and zoomed. */
+  scope?: string;
 }
 
-export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCanvas({ model, places, handlers, label, colourBy, selected, nameAll, editable }, ref) {
+export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCanvas({ model, places, handlers, label, colourBy, selected, nameAll, editable, scope = "" }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const control = useRef<GraphController | null>(null);
-  /** Where the person had the view as the tab was hidden: the controller made when it is shown again starts from there. */
-  const left = useRef<Camera | null>(null);
+  /** Where the person had the view as the tab was hidden or left: the controller made when it is shown again starts from there. */
+  const left = usePlaceRef<Camera | null>(`graph view ${scope}`, null);
   // The controller is made once; it reads the latest handlers through this.
   const latest = useRef(handlers);
   useEffect(() => {

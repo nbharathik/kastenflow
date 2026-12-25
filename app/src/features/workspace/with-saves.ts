@@ -10,6 +10,7 @@
 // none of them when the client grows.
 
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
+import { deckNow, deckWent } from "./deck-went";
 import { nowAt } from "./drafts";
 import { pathsOf, tellOtherWindows } from "./own-window";
 import { forgetAhead } from "./page/ahead";
@@ -26,7 +27,7 @@ const PAGE = [
 ] as const satisfies readonly MethodName[];
 
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
-const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard"] as const satisfies readonly MethodName[];
+const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard", "moveDeck"] as const satisfies readonly MethodName[];
 
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
@@ -59,7 +60,7 @@ type Left = Names<
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
   | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
-  | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
+  | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
@@ -67,7 +68,7 @@ type Left = Names<
   | "agentsNow" | "untrustSession" | "testAgentServer"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
-  | "animations" | "animation" | "animationKnown" | "allowAnimation"
+  | "animations" | "animation" | "animationKnown" | "allowAnimation" | "animationsToDraw"
   | "findNotes" | "findPassages" | "searchOldText" | "oldTextState" | "setOldText" | "findWithin"
 >;
 
@@ -95,9 +96,9 @@ const WAITED = new Set<string>([...FIRST.keys(), ...SAVES]);
 /** The calls that write only the file they name. Any other one here can reach more (links to a page, a batch), so nothing read ahead is trusted after it. */
 const ONE_FILE = new Set<string>([...PAGE, "saveBody", "setMeta"] satisfies MethodName[]);
 /** The calls that can put a page's file somewhere else. */
-const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert"] satisfies MethodName[]);
-/** What an open page saves itself with. */
-const OWN_SAVE = new Set<string>(["saveBody", "setMeta"] satisfies MethodName[]);
+const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert", "moveDeck"] satisfies MethodName[]);
+/** What an open page or deck saves itself with. */
+const OWN_SAVE = new Set<string>(["saveBody", "setMeta", "saveDeck"] satisfies MethodName[]);
 
 const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
 const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
@@ -128,7 +129,9 @@ export function withSaves(client: VaultClient): VaultClient {
       if (moving === both) moving = null;
     });
     const answer = await work;
-    pagesMoved(await landed);
+    const moves = await landed;
+    for (const [from, to] of moves) if (from.endsWith(".deck")) deckWent(from, to);
+    pagesMoved(moves);
     return answer;
   };
 
@@ -138,6 +141,19 @@ export function withSaves(client: VaultClient): VaultClient {
     const path = args[0] as string;
     return value(moves.get(nowAt(path)) ?? path, ...args.slice(1));
   };
+
+  // The editor of a deck that was moved writes its last words as it closes, under the path it had. No deck is there any more.
+  const { saveDeck } = client;
+  if (saveDeck)
+    client = {
+      ...client,
+      saveDeck: (path, text, baseHash) =>
+        saveDeck(path, text, baseHash).catch((error: unknown) => {
+          const now = deckNow(path);
+          if (now === path) throw error;
+          return saveDeck(now, text, baseHash);
+        }),
+    };
 
   const out: Record<string, unknown> = { ...client };
   for (const [name, value] of Object.entries(client) as [string, Call][]) {

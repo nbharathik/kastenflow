@@ -15,6 +15,7 @@ import {
   type ChatGptAccount,
 } from "../../../chat/chatgpt";
 import { Button } from "../../../../ui/Button";
+import { Words } from "../../../../ui/Words";
 import { useChat } from "../../../chat/store";
 import type { ChatProvider } from "../../../chat/types";
 import { useWorkspace } from "../../store";
@@ -236,7 +237,7 @@ export function ChatGptModelForm({ provider, onDone }: { provider: ChatProvider;
           Cancel
         </button>
         <button type="submit" className={PRIMARY} disabled={busy || !model.trim()}>
-          {busy ? "Saving…" : "Save"}
+          <Words room="Saving…">{busy ? "Saving…" : "Save"}</Words>
         </button>
       </div>
     </form>

@@ -18,6 +18,7 @@ import { readWords } from "../../pdf/words";
 import { firstMatch, fold, knownText, matchBoxes, matchesIn, needlesOf, placeOf, search, stepFrom, type At, type Findings } from "./engine";
 
 import "./find.css";
+import { Said } from "../../../../ui/Said";
 
 /** What the pages show of a search. */
 export interface FindShown {
@@ -294,7 +295,9 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
           }
         }}
       />
-      <span className="kasten-pdf-find-count">{status(query, now)}</span>
+      <Said about="find" className="kasten-pdf-find-count">
+        {status(query, now)}
+      </Said>
       <OptionButtons options={options} onChoose={choose} />
       <IconButton icon="chevron-up" size="sm" label="Previous match" title="Previous match (Shift+Enter)" disabled={none} onClick={() => step(-1)} />
       <IconButton icon="chevron-down" size="sm" label="Next match" title="Next match (Enter)" disabled={none} onClick={() => step(1)} />

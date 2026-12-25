@@ -16,7 +16,7 @@ const SHOWN: usize = 25;
 const BUDGET: usize = 16_000;
 
 /// The tag's notes as the query asks for them, and the tag's schema if it has one.
-pub(super) fn rows(k: &Kasten, spec: &QuerySpec) -> Result<(Option<TagSchema>, Vec<NoteMeta>)> {
+pub(crate) fn rows(k: &Kasten, spec: &QuerySpec) -> Result<(Option<TagSchema>, Vec<NoteMeta>)> {
     let tag = spec.tag.trim().trim_start_matches('#').to_owned();
     let schema = k
         .tag_schemas()?

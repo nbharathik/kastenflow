@@ -252,16 +252,22 @@ pub fn codex_found(text: Option<&str>, launch: &Launch) -> Found {
     }
 }
 
+/// How the file ends its lines: what is added ends the same way.
+fn eol_of(text: &str) -> &'static str {
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
+}
+
 /// Codex's file with KastenFlow's server replaced by `codex_block`, at the end; every other line as it was. A file that
 /// writes `mcp_servers` in a form that cannot be changed safely is refused, with the reason.
 pub fn codex_merge(text: Option<&str>, launch: &Launch) -> Result<String, String> {
     let (rest, _) = split(text.unwrap_or(""))?;
+    let eol = eol_of(text.unwrap_or(""));
     let rest = rest.trim_end();
-    let block = codex_block(launch);
+    let block = codex_block(launch).replace('\n', eol);
     Ok(if rest.is_empty() {
         block
     } else {
-        format!("{rest}\n\n{block}")
+        format!("{rest}{eol}{eol}{block}")
     })
 }
 
@@ -274,6 +280,6 @@ pub fn codex_without(text: &str) -> Result<String, String> {
     // The blank line that parted our tables from the rest goes with them.
     Ok(match rest.trim_end() {
         "" => String::new(),
-        rest => format!("{rest}\n"),
+        rest => format!("{rest}{}", eol_of(text)),
     })
 }

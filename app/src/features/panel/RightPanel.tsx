@@ -6,8 +6,9 @@
 
 import "./panel.css";
 
-import { lazy, Suspense, useId, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useId, useMemo, useRef, type KeyboardEvent, type RefObject } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { useShell } from "../../lib/store";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import type { PageSession } from "../workspace/page/page-session";
@@ -28,7 +29,7 @@ import { PropertiesTab } from "./properties/PropertiesTab";
 import { ResizeHandle } from "./ResizeHandle";
 import { Icon } from "../../ui/Icon";
 
-const ProjectPanel = lazy(() => import("../projects/panel/ProjectPanel"));
+const ProjectPanel = lazyNow(() => import("../projects/panel/ProjectPanel").then((m) => m.default));
 
 export interface RightPanelProps {
   /** The note as the workspace lists it now. */
@@ -82,9 +83,7 @@ export function RightPanel({ note, body, root, client, session, onReload, editor
         {tab === "history" && <HistoryTab note={note} body={body} page={page} />}
         {tab === "comments" && editor && <CommentsTab client={client} path={session.path} editor={editor} ready={ready} body={body} />}
         {tab === "project" && project && (
-          <Suspense fallback={null}>
-            <ProjectPanel project={project} page={note.path} />
-          </Suspense>
+          <ProjectPanel project={project} page={note.path} />
         )}
       </div>
     </aside>

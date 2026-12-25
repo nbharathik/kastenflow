@@ -36,6 +36,7 @@ import { usePopup } from "./use-popup";
 import { useSelectionContext } from "./selection/use-selection";
 import { useChat } from "./store";
 import { following } from "./thread";
+import { useSideDock } from "./use-side";
 import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
 import { useWebInView } from "../browser/web-in-view";
@@ -94,6 +95,7 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
     useFrame.setState({ form });
   }, [form]);
   const popup = usePopup(dock, { on: form === "popup" && mounted, closing, button });
+  useSideDock(dock, form, mounted && !closing);
 
   // There is always a thread to write in.
   useLayoutEffect(() => {
@@ -183,7 +185,8 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
           min={DOCK_WIDTH.min}
           max={clampWidth(DOCK_WIDTH.max, space)}
           initial={DOCK_WIDTH.initial}
-          onChange={setWanted}
+          // Straight to the page: the chat is not drawn again while the edge is dragged.
+          onChange={(next) => dock.current?.style.setProperty("--chat-dock-width", `${next}px`)}
           onCommit={(next) => {
             setWanted(next);
             keepWidth(next);

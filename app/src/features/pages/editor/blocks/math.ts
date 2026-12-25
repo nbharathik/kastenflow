@@ -82,7 +82,7 @@ export const mathBlockSchema = $nodeSchema("math_block", () => ({
 /** `$…$` just closed with a dollar: the span becomes math, under Pandoc's rule. */
 export const mathInlineInputRule = $inputRule(
   (ctx) =>
-    new InputRule(/(^|[^\\$])\$([^\s$](?:[^$]*[^\s$])?)\$$/, (state, match, start, end) => {
+    new InputRule(/(^|[^\\$])\$([^\s$\ufffc](?:[^$\ufffc]*[^\s$\ufffc])?)\$$/, (state, match, start, end) => {
       const [, before = "", tex = ""] = match;
       const from = start + before.length;
       const $from = state.doc.resolve(from);

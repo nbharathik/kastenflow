@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { EmptyState } from "../../ui/States";
@@ -7,6 +7,7 @@ import { Segmented, type Choice } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { savedSearch } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
+import { openAnimationGallery } from "../animations/open";
 import { useAgentMarked } from "../review/agent-marked";
 import { titleOf } from "../workspace/names";
 import { captureCard } from "../workspace/capture-card";
@@ -22,14 +23,18 @@ import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { FilterBar, GroupControl, SortControl } from "./FilterBar";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
+import { usePeekOrder } from "../peek/order";
 import { groupRows, limitGroups, shownRows } from "./groups";
 import { isMac } from "../shortcuts/keymap";
 import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
+
+const AnimationShelf = lazy(() => import("../animations/place/AnimationShelf").then((m) => ({ default: m.AnimationShelf })));
 
 /** Cards drawn at once; "Show more" adds as many again. */
 const PAGE = 200;
@@ -54,6 +59,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const search = useRef<HTMLInputElement>(null);
   const content = useRef<HTMLElement>(null);
   const { filters, sort, mode, group } = prefs;
+  // Animations are files and not notes: they have a list of their own under the same search.
+  const animations = filters.kind === "animation";
   // "This week" and the week groups start on the day Settings → Calendar says.
   const weekStart = usePrefs((s) => s.weekStart);
   // Groups folded away, by key; they keep their heading and count.
@@ -78,6 +85,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
   const shown = useMemo(() => shownRows(groups), [groups]);
+  usePeekOrder(useMemo(() => shown.map((row) => row.path), [shown]));
   const tags = useMemo(() => tagCounts(rows), [rows]);
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
 
@@ -139,8 +147,11 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   };
 
   // Ctrl+Shift+F, tags and the palette open the Library on a query.
-  useLibraryRequests((text) => {
+  useLibraryRequests((text, kind) => {
     setQuery(text);
+    // A search for a tag or for everything is one for notes.
+    const wanted = kind ?? (animations ? "all" : filters.kind);
+    if (wanted !== filters.kind) setPrefs({ filters: { ...filters, kind: wanted } });
     search.current?.focus();
   });
 
@@ -174,7 +185,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={animations ? undefined : rows.length} middle={animations ? undefined : modes} actions={animations ? NEW_ANIMATION : undefined}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         <div className="space-y-3">
@@ -198,8 +209,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
                   content.current?.querySelector<HTMLElement>("[data-library-item]")?.focus();
                 } else if (event.key === "Enter" && visible[0]) open(visible[0].path, event);
               }}
-              placeholder="Find a card…"
-              aria-label="Find a card"
+              placeholder={animations ? "Find an animation…" : "Find a card…"}
+              aria-label={animations ? "Find an animation" : "Find a card"}
               aria-keyshortcuts="Control+F"
               className="h-full min-w-0 flex-1 bg-transparent text-14 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
             />
@@ -211,20 +222,20 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
               <kbd className="rounded-md border border-line px-1.5 py-0.5 font-sans text-11 text-muted">{isMac() ? "⌘F" : "Ctrl F"}</kbd>
             )}
           </label>
-          <SortControl sort={sort} onSort={(s) => setPrefs({ sort: s })} />
-          <GroupControl group={group} onGroup={(next) => setPrefs({ group: next })} />
+          {!animations && <SortControl sort={sort} onSort={(s) => setPrefs({ sort: s })} />}
+          {!animations && <GroupControl group={group} onGroup={(next) => setPrefs({ group: next })} />}
           </div>
           <FilterBar filters={filters} onFilters={(patch) => setPrefs({ filters: { ...filters, ...patch } })} projects={places} tags={tags} counted={stats !== null} />
         </div>
       </div>
 
       <section ref={content} aria-label="Results" className="flex-1 pb-12 pt-1">
-        {filtering && (
+        {filtering && !animations && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
-              <p className="text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-13 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <button
               type="button"
@@ -235,7 +246,11 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
             </button>
           </div>
         )}
-        {rows.length === 0 ? (
+        {animations ? (
+          <Suspense fallback={null}>
+            <AnimationShelf query={typed} onClear={() => setQuery("")} />
+          </Suspense>
+        ) : rows.length === 0 ? (
           <EmptyVault />
         ) : matched.length === 0 && searching ? (
           <p className="mt-16 text-center text-14 text-muted">Searching the full text…</p>
@@ -296,6 +311,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
     </ViewFrame>
   );
 }
+
+const NEW_ANIMATION = [{ id: "new-animation", label: "New animation", icon: "plus" as const, text: true, onSelect: () => openAnimationGallery() }];
 
 const MODES: Choice<Mode>[] = [
   { value: "grid", label: "Grid", icon: "gallery" },
