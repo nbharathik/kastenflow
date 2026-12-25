@@ -5,6 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { movePageToTrash } from "../../features/projects/trash/request";
+import { usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
 import { useShell } from "../../lib/store";
 import { IconButton } from "../../ui/Button";
@@ -31,7 +32,8 @@ import { howFromPage } from "../../features/workspace/open-how";
 /** The new-Studio dialog loads when it is first opened. */
 const NewStudioDialog = lazy(() => import("../../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
 
-const ROW = 28;
+/** The rows' height, as `--row-nav` has it (styles.css). */
+const ROW = { comfortable: 28, compact: 24 } as const;
 
 /** The field that narrows the tree to the titles that have what is typed. Escape clears it, and then closes it. */
 function TreeFilter({ keys, value, none }: { keys: ListKeys; value: string; none: boolean }) {
@@ -234,12 +236,13 @@ export function SideTree({ onAbove, after }: Props) {
 
 /** A section: its header, and those of its rows that are in view. */
 function SectionRows({ section, first, menu }: { section: SideSection; first: boolean; menu: string | null }) {
+  const height = usePrefs((p) => ROW[p.sidebarDensity]);
   const byId = useMemo(() => new Map(section.rows.map((r) => [r.id, r])), [section.rows]);
   const ids = useMemo(() => (section.folded ? [] : section.rows.map((r) => r.id)), [section]);
   return (
     <div role="group" aria-label={section.id} data-section={section.id} className="side-section">
       <SectionHead id={section.id} head={section.head} folded={section.folded} first={first} />
-      <RowWindow ids={ids} height={ROW}>
+      <RowWindow ids={ids} height={height}>
         {(id) => <SideRow row={byId.get(id)!} menuOpen={menu === id} />}
       </RowWindow>
     </div>

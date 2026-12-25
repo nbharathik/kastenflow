@@ -60,10 +60,10 @@ describe("the sidebar's settings", () => {
     fireEvent.keyDown(inbox, { key: "ArrowUp", altKey: true });
     expect(usePrefs.getState().navPinned).toBeNull();
     fireEvent.keyDown(inbox, { key: "ArrowDown", altKey: true });
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar"]);
+    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "slides"]);
     fireEvent.click(within(views).getByRole("switch", { name: "Trash" }));
     fireEvent.click(within(views).getByRole("switch", { name: "Tasks" }));
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "calendar", "trash"]);
+    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "calendar", "slides", "trash"]);
     fireEvent.click(within(screen.getByRole("list", { name: "Sections in the sidebar" })).getByRole("switch", { name: "Folders" }));
     expect(usePrefs.getState().sidebarOff).toEqual(["Recent", "Folders"]);
   });

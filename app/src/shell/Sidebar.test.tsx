@@ -304,7 +304,7 @@ describe("the views list", () => {
     const labels = within(menu).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels).toEqual(["Open", "Open in new tab", "Open to the right", "Unpin from the sidebar", "Move up", "Move down"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Move up" }));
-    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar"]);
+    expect(usePrefs.getState().navPinned).toEqual(["journal", "inbox", "tasks", "calendar", "slides"]);
     fireEvent.contextMenu(view("Journal"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Unpin from the sidebar" }));
     expect(names()).toEqual(["Home", "Inbox", "Tasks", "Calendar"]);

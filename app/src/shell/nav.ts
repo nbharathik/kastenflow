@@ -1,7 +1,6 @@
 // The views the sidebar can list, in one registry. A view that arrives later
 // (Diagrams, Graph, Browser) needs one line here: an id, a label, an icon, a
-// group, whether it is pinned until the person says otherwise, and, while its
-// view is not there yet, an `available` that says no.
+// group and, while its view is not there yet, an `available` that says no.
 //
 // The sidebar shows the pinned views (the person's choice: "All views",
 // "Customize sidebar" and Settings change it) and keeps a view that is not
@@ -31,16 +30,14 @@ export interface NavItem {
   label: string;
   icon: IconName;
   group: NavGroup;
-  /** Pinned to the sidebar until the person unpins it. */
-  pinned?: boolean;
   /** Whether the view is there to open; absent means it is. */
   available?: () => boolean;
 }
 
 /** Every view the sidebar can list, grouped as "All views" shows them. */
 export const NAV: readonly NavItem[] = [
-  { id: "inbox", label: "Inbox", icon: "inbox", group: "capture", pinned: true },
-  { id: "journal", label: "Journal", icon: "journal", group: "capture", pinned: true },
+  { id: "inbox", label: "Inbox", icon: "inbox", group: "capture" },
+  { id: "journal", label: "Journal", icon: "journal", group: "capture" },
   { id: "boards", label: "Whiteboards", icon: "board", group: "think" },
   { id: "slides", label: "Slides", icon: "present", group: "think" },
   { id: "graph", label: "Graph", icon: "graph", group: "think" },
@@ -48,8 +45,8 @@ export const NAV: readonly NavItem[] = [
   { id: "library", label: "Card Library", icon: "library", group: "organise" },
   { id: "tags", label: "Tag Database", icon: "tag", group: "organise" },
   { id: "collections", label: "Collections", icon: "filter", group: "organise" },
-  { id: "tasks", label: "Tasks", icon: "tasks", group: "organise", pinned: true },
-  { id: "calendar", label: "Calendar", icon: "calendar", group: "organise", pinned: true },
+  { id: "tasks", label: "Tasks", icon: "tasks", group: "organise" },
+  { id: "calendar", label: "Calendar", icon: "calendar", group: "organise" },
   { id: "reviews", label: "Reviews", icon: "calendar-check", group: "organise" },
   { id: "highlights", label: "Highlights", icon: "highlight", group: "organise" },
   { id: "references", label: "References", icon: "book", group: "organise" },
@@ -96,8 +93,8 @@ export function findNav(id: ViewId): NavItem | undefined {
   return view ? { id: view.id, label: view.title, icon: view.icon, group: "tools" } : undefined;
 }
 
-/** The ids pinned until the person chooses, in the registry's order. */
-export const defaultPinned = (): NavId[] => NAV.filter((n) => n.pinned).map((n) => n.id);
+/** The ids pinned until the person chooses, in their order. */
+export const defaultPinned = (): NavId[] => ["inbox", "journal", "tasks", "calendar", "slides"];
 
 /** The pinned ids for a saved list: the usual ones when none was saved,
  * else what was saved, less ids no view has (a view that went away) and repeats. */

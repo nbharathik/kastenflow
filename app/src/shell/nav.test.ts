@@ -40,7 +40,7 @@ describe("the registry of views", () => {
   });
 
   it("pins the daily drivers until the person chooses", () => {
-    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar"]);
+    expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
   });
 
   it("has no Captures row: its database is the Tag Database's, so that row shows it open", () => {
