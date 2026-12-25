@@ -18,7 +18,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.webp">
-  <img alt="KastenFlow's Home, with what you worked on last" src="docs/screenshots/home.webp">
+  <img alt="KastenFlow's Home, with what to go on with, what needs an answer and the projects" src="docs/screenshots/home.webp">
 </picture>
 
 KastenFlow is for people who read, think and then have to explain it. It runs on Windows, macOS and Linux, works offline and needs no account.

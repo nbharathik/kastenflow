@@ -8,6 +8,8 @@ your text. Everything stays plain files: a LaTeX document is a folder of `.tex`,
 - [Start a document](#start-a-document)
 - [Write, build and preview](#write-build-and-preview)
 - [Errors](#errors)
+- [Fix problems with the assistant](#fix-problems-with-the-assistant)
+- [Ask AI in the editor](#ask-ai-in-the-editor)
 - [Jump between the text and the PDF](#jump-between-the-text-and-the-pdf)
 - [Citations and the bibliography](#citations-and-the-bibliography)
 - [Your own maths commands](#your-own-maths-commands)
@@ -24,18 +26,18 @@ Plugins**. Turning it off later never hides or deletes your files.
 
 ## Start a document
 
-- **+ New → New LaTeX document** on Home, the **+** menu of a tab, or **New LaTeX
+- **New → New LaTeX document** on Home, the arrow beside the **+** of the tabs, or **New LaTeX
   document** in the command palette. Two more starting points are listed beside
   it: **New LaTeX report** (with chapters and a table of contents) and **New LaTeX
   slides** (a Beamer presentation).
 - The document opens at once as "Untitled document" with a small article to start
   from, and its first PDF builds by itself. If you are in a project, the document
-  goes into that project's `latex` folder; otherwise into the library's.
+  goes into that project's `latex` folder; otherwise into `library/latex` in your vault.
 - Open an existing LaTeX folder by opening its `.tex` file. A folder counts as a
   document when it holds a main file: one with `\documentclass`, one named in a
   `% !TEX root = ...` line of another file, or the `main` named in
   `kasten-latex.yaml`.
-- **Go to LaTeX documents** in the palette lists them all.
+- **LaTeX** in **All views**, at the foot of the sidebar, lists them all.
 
 ## Write, build and preview
 
@@ -141,7 +143,7 @@ without moving your cursor.
 
 ## Citations and the bibliography
 
-Your references (see [References and papers](guide.md#references-and-papers)) can
+Your references (see [Papers and references](papers.md#keep-a-list-of-your-papers)) can
 be cited in a LaTeX document.
 
 - **Insert a citation:** the **Cite** button in the toolbar, or *LaTeX: insert a
