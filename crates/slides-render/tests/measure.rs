@@ -178,7 +178,7 @@ fn a_word_cut_by_its_column_is_found_from_what_the_browser_measured() {
     };
     let cell = |words: &str| json!({ "text": { "paragraphs": [{ "runs": [{ "t": words }] }] } });
     let table = |id: &str, y: f64, columns: [f64; 2]| {
-        json!({ "type": "table", "id": id, "x": 64, "y": y, "w": 600, "h": 190, "columns": columns, "headerRow": true,
+        json!({ "type": "table", "id": id, "x": 64, "y": y, "w": 600, "h": 150, "columns": columns, "headerRow": true,
             "rows": [
                 { "cells": [cell("Infrastructure"), cell("What it is")] },
                 { "cells": [cell("Roads"), cell("Laid by hand")] }
