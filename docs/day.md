@@ -18,19 +18,32 @@ Inbox, the journal, tasks, the calendar and reviews.
 
 ## Start at Home
 
-Home has one line to write in, and below it what matters today: what is due and overdue,
-what waits in the Inbox, what you worked on last, the next dates, your to-dos and the
-journal.
+Home has one line to write, find or ask in, and below it the way back into your work.
 
-![Home with the line to write in, recent pages, the next dates, to-dos and the journal](screenshots/home.webp)
+![Home with the line to write in, the things to go on with, today, what needs an answer and the projects](screenshots/home.webp)
 
-- Write in the line at the top and press `Enter`: it is kept in the Inbox. `Ctrl+Enter`
-  keeps it and opens it. Type `/` first for a list of actions.
-- **From earlier** shows one old page or highlight a day, first those of this day in past
-  years. **Another** shows the next.
-- **Customize home**, beside **New**, turns sections on and off and puts them in order.
-  Projects, the Inbox, the week, whiteboards and decks are there to add. **Reset to the
-  simple layout** brings the first set back.
+- **Write in the line** at the top and press `Enter`: it is kept in the Inbox.
+  `Ctrl+Shift+Enter` keeps it and opens it. Type `/` first for a list of actions.
+- **Find** something by typing its name in the same line: pages, whiteboards, decks and PDFs show
+  below, and `↓` and `Enter` open one. The right end of the line says what `Enter` will do.
+- **Ask** the assistant with `Ctrl+Enter`: what you typed goes to it as a question.
+- **Go on with** shows what you last worked on, and a press opens it at the place you left it.
+  **Not now** puts one away until you work on it again, and the pin keeps one in front.
+- **Today** has the day's events and to-dos. **Move to today** takes along what is left from
+  before. An empty day offers up to three to-dos to take up, and the evening shows tomorrow.
+- **Needs you** has a line for each thing that waits for your answer, such as changes by agents
+  or the Inbox.
+- **Projects** shows up to five, each with its next step. You can tick it there.
+- **From earlier** shows one old page or highlight a day.
+- **Pinned** appears with the first thing you put there: **Show on Home** in the menu of a page,
+  a whiteboard or a deck. `Alt+↑` and `Alt+↓` change the order.
+
+The arrow keys go through all of it, `Space` opens something beside Home, and `C` goes back to
+the line.
+
+**Customize home**, beside **New**, turns parts on and off and puts them in order. The week (with
+what you worked on each day), recent pages, the journal, whiteboards and decks are there to add. **Reset to the usual layout** brings
+the first set back.
 
 ## Catch a thought
 
@@ -72,7 +85,7 @@ other app. A web address alone is saved with the page's text, if the page can be
   command to bind in your desktop's own keyboard settings.
 - KastenFlow stays in the tray (on a Mac, in the Dock) when you close its window, so the
   shortcut and the backup go on. The tray's menu also has **Back up now**, **Get latest**
-  and **Quit KastenFlow**. To quit with the window, turn off **Keep running when the window
+  and **Quit KastenFlow**, and `Ctrl+Q` quits as well. To quit with the window, turn off **Keep running when the window
   closes** in the same settings.
 
 You can also catch things [on your phone](on-your-phone.md) and

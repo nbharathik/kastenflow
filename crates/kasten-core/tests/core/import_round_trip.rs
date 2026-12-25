@@ -229,11 +229,15 @@ const SOURCES: [Source; 11] = [
     source("obsidian", ImportKind::Obsidian, ""),
     // The name of a block, which links to it do without.
     source("obsidian-rich", ImportKind::Obsidian, "lime"),
-    source("notion", ImportKind::Notion, "aside csv pvs yes september"),
+    source(
+        "notion",
+        ImportKind::Notion,
+        "aside csv pvs yes september august",
+    ),
     source(
         "notion-rich",
         ImportKind::Notion,
-        "aside csv september october",
+        "aside csv may september october",
     ),
     source(
         "logseq",

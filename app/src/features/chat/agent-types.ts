@@ -2,7 +2,7 @@
 // the plan, pauses, saved threads and their state, the budgets, and the
 // connection report. Names are camelCase, as serde sends them.
 
-import type { ChatEvent } from "./types";
+import type { ChangesInfo, ChatEvent } from "./types";
 
 /** What an attachment is to the model: text it reads, or a picture it sees. */
 export type AttachKind = "text" | "image";
@@ -92,6 +92,8 @@ export interface LoadedThread {
   queued: string[];
   archived?: boolean;
   bound?: Binding | null;
+  /** What waits to be reviewed now: the saved copy may be older than it. */
+  changes?: ChangesInfo;
   /** Events after the saved screen that `chat_state` can no longer replay. */
   gap?: { from: number; to: number } | null;
 }

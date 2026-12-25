@@ -39,9 +39,12 @@ export function useButtonSpot(on: boolean): number {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const area = document.querySelector(".kasten-ai-corner")?.parentElement?.getBoundingClientRect();
-      if (!area) return;
-      setUp(liftOver([...document.querySelectorAll(IN_THE_CORNER)].map((el) => el.getBoundingClientRect()), area.right, area.bottom));
+      const corner = document.querySelector(".kasten-ai-corner");
+      const area = corner?.parentElement?.getBoundingClientRect();
+      if (!corner || !area) return;
+      // Beside the AI panels the button is not at the area's edge.
+      const right = corner.getBoundingClientRect().right + EDGE;
+      setUp(liftOver([...document.querySelectorAll(IN_THE_CORNER)].map((el) => el.getBoundingClientRect()), right, area.bottom));
     };
     const soon = () => (frame ||= requestAnimationFrame(measure));
     soon();

@@ -50,7 +50,7 @@ function marksOf(deck: Deck): string {
  */
 export function PageNewsLine({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
   const { dialog } = useUiState(ui);
-  const reviewing = dialog === "review-sources";
+  const reviewing = dialog === "review-sources" || dialog === "chart-changes";
   const made = useEditorValue(session, (state) => marksOf(state.deck));
   const [news, setNews] = useState<PageNews | null>(null);
   const box = useRef<HTMLSpanElement>(null);
@@ -73,6 +73,13 @@ export function PageNewsLine({ session, ui }: { session: EditorSession; ui: Edit
     };
   }, [session, reviewing, made]);
 
+  const review = ({ chart }: PageNews): void => {
+    if (!chart) return ui.openDialog("review-sources");
+    session.goTo(chart.slide);
+    session.select([chart.id]);
+    ui.openDialog("chart-changes");
+  };
+
   const close = async (): Promise<void> => {
     if (!news) return;
     focusHome(editorOf(box.current));
@@ -91,12 +98,12 @@ export function PageNewsLine({ session, ui }: { session: EditorSession; ui: Edit
             {news.text}
           </span>
           <span className="ks-page-news-brief" aria-hidden="true">
-            Page changed
+            {news.chart ? "Numbers changed" : "Page changed"}
           </span>
-          <button type="button" className="ks-btn ks-page-news-review" aria-label={`${news.text}. Review`} onClick={() => ui.openDialog("review-sources")}>
+          <button type="button" className="ks-btn ks-page-news-review" aria-label={`${news.text}. Review`} onClick={() => review(news)}>
             Review
           </button>
-          <IconButton icon="x" label="Close until the page changes again" onClick={() => void close()} />
+          <IconButton icon="x" label={news.chart ? "Close until the numbers change again" : "Close until the page changes again"} onClick={() => void close()} />
         </span>
       ) : null}
     </>

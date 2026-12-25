@@ -5,12 +5,26 @@
 
 import { useState } from "react";
 
-export function NumberBox({ value, min, max, step, disabled, label, onSave }: { value: number; min: number; max: number; step?: number; disabled?: boolean; label: string; onSave(next: number): void }) {
+import { FIELD } from "../../../backup/parts";
+
+interface Props {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  label: string;
+  /** While the saved number is not known yet. */
+  disabled?: boolean;
+  className?: string;
+  onSave(next: number): void;
+}
+
+export function NumberBox({ value, min, max, step, label, disabled = false, className = `${FIELD} w-[72px]`, onSave }: Props) {
   const [draft, setDraft] = useState(String(value));
-  // A saved value that changed from elsewhere shows in the same draw, so the old one never flashes by.
-  const [shown, setShown] = useState(value);
-  if (shown !== value) {
-    setShown(value);
+  // A saved value that was read or changed from elsewhere shows, with no moment of the old one.
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
     setDraft(String(value));
   }
 
@@ -36,7 +50,7 @@ export function NumberBox({ value, min, max, step, disabled, label, onSave }: { 
       onKeyDown={(e) => {
         if (e.key === "Enter") commit();
       }}
-      className="ui-field kasten-set-number"
+      className={className}
     />
   );
 }

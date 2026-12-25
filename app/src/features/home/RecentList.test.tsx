@@ -137,13 +137,13 @@ describe("the filters", () => {
     const first = setup();
     expect(on()).toEqual([]);
     expect(screen.queryByRole("combobox")).toBeNull();
-    choose(/^Kind/, /^Boards/);
+    choose(/^Kind/, /^Whiteboards/);
     expect(titles()).toEqual(["Launch plan"]);
-    expect(on()).toEqual(["Kind: Boards"]);
+    expect(on()).toEqual(["Kind: Whiteboards"]);
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).homeFilter).toBe("board");
     first.unmount();
     setup();
-    expect(on()).toEqual(["Kind: Boards"]);
+    expect(on()).toEqual(["Kind: Whiteboards"]);
     expect(titles()).toEqual(["Launch plan"]);
     fireEvent.click(screen.getByRole("button", { name: "Remove filter: Kind" }));
     expect(titles()).toHaveLength(6);
@@ -153,10 +153,10 @@ describe("the filters", () => {
   it("leave out a kind there is none of, until there is one", () => {
     const words = () => choices(/^Kind/).map((o) => o.textContent?.replace(/\d+$/, ""));
     const first = setup();
-    expect(words()).toEqual(["Pages", "Cards", "Boards", "Decks"]);
+    expect(words()).toEqual(["Pages", "Cards", "Whiteboards", "Decks"]);
     first.unmount();
     setup({ diagrams: [diagram("library/flow.drawio", "Flow", 3)], notes: [...NOTES, note("inbox/clip.md", "A clip", { kind: "card", tags: ["capture"] })] });
-    expect(words()).toEqual(["Pages", "Cards", "Boards", "Decks", "Diagrams", "Captures"]);
+    expect(words()).toEqual(["Pages", "Cards", "Whiteboards", "Decks", "Diagrams", "Captures"]);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("option", { name: /Captures/ }));
     expect(titles()).toEqual(["A clip"]);
   });

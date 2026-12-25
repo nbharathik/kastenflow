@@ -67,8 +67,10 @@ export function ChatPanelSettings() {
     };
   }, []);
 
+  /** `value` is within its range already: the box sees to that. */
   const save = async (key: Key, value: number) => {
-    if (!limits || value === limits[key]) return;
+    if (!limits) return;
+    if (value === limits[key]) return;
     try {
       // As they are now: another one may have changed since this was drawn.
       const chat = useChat.getState().ensure();
@@ -123,7 +125,7 @@ export function ChatPanelSettings() {
             {...(limits ? resetOf(shown, DEFAULT_CHAT_LIMITS[key], (usual) => save(key, usual)) : {})}
           >
             <label className="flex items-center gap-1.5 text-13 text-muted">
-              <NumberBox label={label} value={shown} min={CHAT_LIMIT_RANGES[key].min} max={CHAT_LIMIT_RANGES[key].max} disabled={!limits} onSave={(next) => void save(key, next)} />
+              <NumberBox label={label} value={shown} {...CHAT_LIMIT_RANGES[key]} disabled={!limits} className="ui-field kasten-set-number" onSave={(next) => void save(key, next)} />
               {unit}
             </label>
           </Row>

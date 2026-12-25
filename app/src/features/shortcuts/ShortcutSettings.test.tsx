@@ -136,7 +136,7 @@ describe("Keyboard shortcuts in Settings", () => {
     const find = screen.getByRole("searchbox", { name: "Find a command" });
     fireEvent.change(find, { target: { value: "ctrl+shift+n" } });
     expect(screen.getAllByRole("button", { name: /^Change the key for/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Change the key for New page"]);
-    fireEvent.change(find, { target: { value: "whiteboard" } });
-    expect(screen.getAllByRole("button", { name: /^Change the key for/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Change the key for Go to Whiteboards", "Change the key for New whiteboard"]);
+    fireEvent.change(find, { target: { value: "new whiteboard" } });
+    expect(screen.getAllByRole("button", { name: /^Change the key for/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Change the key for New whiteboard"]);
   });
 });

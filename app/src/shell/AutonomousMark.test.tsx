@@ -161,7 +161,7 @@ describe("the autonomous mark in the top bar", () => {
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Could not write the settings");
   });
 
-  it("goes when the time box ends, without being asked", async () => {
+  it("goes when the time box ends, without being asked, and says so once", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await open({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
     expect(mark()).toBeTruthy();
@@ -169,5 +169,6 @@ describe("the autonomous mark in the top bar", () => {
       vi.advanceTimersByTime(61 * 60_000);
     });
     expect(mark()).toBeNull();
+    expect(useWorkspace.getState().toasts.filter((t) => t.text.includes("Balanced again"))).toHaveLength(1);
   });
 });

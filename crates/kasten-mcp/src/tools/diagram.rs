@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::as_json;
 use super::lookup::Lookup;
+use super::structure::project_folder;
 use crate::params::*;
 
 pub(crate) fn list_diagrams(k: &Kasten) -> Result<Value> {
@@ -27,10 +28,10 @@ pub(crate) fn diagram_json(path: &str, file: &DiagramFile) -> Result<Value> {
     Ok(diagram)
 }
 
-pub(crate) fn create_diagram(_: &dyn Lookup, a: CreateDiagramArgs) -> Result<AgentOp> {
+pub(crate) fn create_diagram(k: &dyn Lookup, a: CreateDiagramArgs) -> Result<AgentOp> {
     Ok(AgentOp::CreateDiagram {
         title: a.title,
-        project: a.project,
+        project: project_folder(k, a.project)?,
         xml: a.xml.unwrap_or_default(),
     })
 }

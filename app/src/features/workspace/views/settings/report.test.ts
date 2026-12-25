@@ -20,6 +20,7 @@ describe("the connection report's words", () => {
     expect(resultOf(worked)).toBe("Worked");
     expect(resultOf(failed)).toBe("Failed: connection (503, closed)");
     expect(resultOf({ ...failed, kind: "rateLimited", status: 429, reason: "rate_limit_exceeded" })).toBe("Failed: rate limit (429, rate_limit_exceeded)");
+    expect(resultOf({ ...failed, kind: "notRunning", status: null, reason: "refused" })).toBe("Failed: not running (refused)");
     expect(resultOf({ ...failed, kind: null, status: null, reason: "" })).toBe("Failed");
     expect(resultOf({ ...failed, kind: "other", status: null, reason: "timeout" })).toBe("Failed: error (timeout)");
   });

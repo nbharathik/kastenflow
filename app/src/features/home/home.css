@@ -111,6 +111,12 @@
   font-size: var(--text-13);
   cursor: pointer;
 }
+.kasten-home-instead {
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-home-slash-item:hover,
 .kasten-home-slash-item[aria-selected="true"] {
   background: var(--color-hover);
 }
@@ -384,9 +390,16 @@
 }
 
 /* The week, when it is turned on. */
+.kasten-week-count.is-work {
+  color: var(--color-ink);
+}
+.kasten-week-day[aria-pressed="true"] {
+  background: var(--color-selected);
+}
 .kasten-week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: auto repeat(7, minmax(0, 1fr)) auto;
+  align-items: center;
   gap: 2px;
 }
 .kasten-week-day {
@@ -563,5 +576,29 @@
   & > button:first-child {
     border-radius: var(--radius-sm);
     color: var(--color-danger);
+  }
+}
+.kasten-today-tomorrow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+/* A row with small buttons of its own at the end. */
+.kasten-part-line {
+  position: relative;
+}
+.kasten-part-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.kasten-part-line:is(:hover, :focus-within) > .kasten-part-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kasten-part-tools {
+    opacity: 1;
   }
 }

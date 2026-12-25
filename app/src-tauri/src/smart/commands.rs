@@ -122,12 +122,17 @@ pub fn smart_allow_run(
     trust::allow_run(&kasten, &note, &dir, stamp.as_deref())
 }
 
-/// Keeps that a person turned smart pages on in this vault here: the switch is vault data and a
-/// vault that is copied or cloned brings it, so only a person's own act in the app counts as
-/// this computer's say. A failure to keep it only means one more click on the page.
-fn allowed_here(app: &AppHandle) {
+/// Keeps that a person turned smart pages on or off here, for the vault or for `project`: the switch is
+/// vault data and a vault that is copied, cloned or synced brings it, so only a person's own act in
+/// the app counts as this computer's say. A failure to keep it only means one more click on the page.
+pub fn switched_here(
+    app: &AppHandle,
+    kasten: &kasten_core::Kasten,
+    project: Option<&str>,
+    on: Option<bool>,
+) {
     if let Some(dir) = data_dir(app) {
-        let _ = settings::set_vault_allowed(&dir);
+        let _ = settings::person_switched(&dir, kasten, project, on);
     }
 }
 
@@ -171,9 +176,8 @@ pub fn smart_set_run_enabled(
     kasten
         .set_plugin_enabled(&Actor::Human, kasten_core::SMART_PLUGIN, on, Instant::now())
         .map_err(|e| e.to_string())?;
-    if on {
-        allowed_here(&app);
-    } else {
+    switched_here(&app, &kasten, None, Some(on));
+    if !on {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())
@@ -211,9 +215,13 @@ pub fn smart_set_project_setting(
             Instant::now(),
         )
         .map_err(|e| e.to_string())?;
-    if setting == kasten_core::ProjectSmart::On {
-        allowed_here(&app);
-    } else {
+    let on = match setting {
+        kasten_core::ProjectSmart::On => Some(true),
+        kasten_core::ProjectSmart::Off => Some(false),
+        kasten_core::ProjectSmart::Vault => None,
+    };
+    switched_here(&app, &kasten, Some(&project), on);
+    if on != Some(true) {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())

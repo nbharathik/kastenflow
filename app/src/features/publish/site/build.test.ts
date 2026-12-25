@@ -255,3 +255,12 @@ describe("the preview of a page", () => {
     expect(() => site.preview("nowhere/")).toThrow();
   });
 });
+
+it("shows a chart that stands in a page as a picture with its numbers, and says which other view stays out", async () => {
+  const chart: Around["chart"] = async (tag, view) => (view === "Costs" ? { name: `Costs of #${tag}`, svg: "<svg ></svg>", numbers: { columns: ["kind", "Sum"], rows: [["Food", "7.5"]] } } : null);
+  const site = await buildSite(one("![[tags/expense.yaml#Costs]]\n\n![[tags/expense.yaml#Table]]\n"), around({ chart }));
+  const html = textOf(site, "trip-plan/index.html");
+  expect(html).toContain('alt="Chart: Costs of #expense"');
+  expect(html).toMatch(/<summary>The numbers<\/summary>[\s\S]*<td[^>]*>7\.5/);
+  expect(site.dropped).toEqual([{ page: "Trip plan", what: "The table “expense”" }]);
+});

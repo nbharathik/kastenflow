@@ -3,7 +3,7 @@ import "./auto-mark.css";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useInterval } from "../lib/use-interval";
-import { autonomousOn, scopeWords, untilWords } from "../features/agents/policy";
+import { autonomousOn, ended, scopeWords, untilWords } from "../features/agents/policy";
 import { useAgentMode } from "../features/agents/store";
 import { openSettingsAt } from "../features/workspace/views/settings/jump";
 import { useWorkspace } from "../features/workspace/store";
@@ -49,6 +49,12 @@ export function AutonomousMark() {
   // The clock is watched only while there is an end to wait for.
   const shown = view !== null && autonomousOn(view, now);
   useInterval(() => setNow(Date.now()), TICK_MS, shown);
+  // The time ran out while the mark stood here: said once, since what agents may do changed by itself.
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (wasShown.current && !shown && view && ended(view.until, now)) useWorkspace.getState().toast("The time for autonomous agents is up. They are on Balanced again.");
+    wasShown.current = shown;
+  }, [shown, view, now]);
   // What was just read is held against the time now, not against the last tick.
   useEffect(() => {
     setNow(Date.now());

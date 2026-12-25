@@ -39,9 +39,11 @@ export function AgentLimits() {
     };
   }, []);
 
+  /** `value` is within its range already: the box sees to that. */
   const save = async (key: Key, value: number) => {
-    if (!budgets || value === budgets[key]) return;
+    if (!budgets) return;
     const chat = useChat.getState().ensure();
+    if (value === budgets[key]) return;
     try {
       // As they are now: another one may have changed since this was drawn.
       const next = { ...(await chat.budgets()), [key]: value };
@@ -60,7 +62,7 @@ export function AgentLimits() {
         return (
           <Row key={key} id={id} {...(budgets ? resetOf(shown, DEFAULT_BUDGETS[key], (usual) => save(key, usual)) : {})}>
             <label className="flex items-center gap-1.5 text-13 text-muted">
-              <NumberBox label={ROW_LABELS[key]} value={shown} min={BUDGET_LIMITS[key].min} max={BUDGET_LIMITS[key].max} disabled={!budgets} onSave={(next) => void save(key, next)} />
+              <NumberBox label={ROW_LABELS[key]} value={shown} {...BUDGET_LIMITS[key]} disabled={!budgets} className="ui-field kasten-set-number" onSave={(next) => void save(key, next)} />
               {unit}
             </label>
           </Row>

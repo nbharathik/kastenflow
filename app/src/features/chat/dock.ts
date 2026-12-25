@@ -44,3 +44,9 @@ export type DockLayout = "docked" | "expanded";
 export function dockLayout(space: number, width: number, paneMin = PANE_MIN): DockLayout {
   return space - width >= paneMin ? "docked" : "expanded";
 }
+
+/** Whether `space` pixels hold the pages' AI panels too, beside the chat at its narrowest and the panes. The panels are as wide as ai-panels.css says. */
+export function roomForPanels(space: number): boolean {
+  const panels = Math.max(280, Math.min(360, space * 0.4));
+  return dockLayout(space - panels, DOCK_WIDTH.min) === "docked";
+}
