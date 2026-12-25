@@ -15,6 +15,20 @@ pub(super) struct State {
     /// What automations wrote and no look at the notes has passed over yet.
     #[serde(default)]
     pub wrote: Vec<String>,
+    /// Writes that were about to be made. One that is still here when the
+    /// notes are looked at is looked up in the history: the app may have been
+    /// cut short between the write and the note of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub writing: Vec<Writing>,
+}
+
+/// A write an automation set out to make.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Writing {
+    /// The run's session, which its commit names.
+    pub session: String,
+    /// When, in milliseconds since the Unix epoch.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -23,6 +37,10 @@ pub(super) struct Entry {
     pub on: bool,
     /// The file it was turned on for. Another one does not run.
     pub hash: String,
+    /// The same file after a tag in it got another name through KastenFlow:
+    /// what the person looked at, following their own change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub followed: Vec<String>,
     pub on_since: u64,
     /// The newest time that started it, and the day it stood for: on a
     /// journey west the same time of the same day comes round twice.
@@ -43,6 +61,11 @@ impl State {
 }
 
 impl Entry {
+    /// Whether it was turned on for the file with this hash.
+    pub fn is_for(&self, hash: &str) -> bool {
+        self.hash == hash || self.followed.iter().any(|h| h == hash)
+    }
+
     pub fn has_seen(&self, note: &NoteMeta) -> bool {
         note.id.as_ref().is_some_and(|id| self.seen.contains(id)) || self.seen.contains(&note.path)
     }
