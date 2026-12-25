@@ -130,6 +130,8 @@ pub fn start(app: &AppHandle) {
 pub struct CaptureShortcut {
     pub shortcut: String,
     pub label: String,
+    /// Another app or the system has it, so pressing it does nothing here.
+    pub taken: bool,
     /// This desktop takes no shortcut for every app: bind the command in
     /// its own settings instead.
     pub wayland: bool,
@@ -143,7 +145,9 @@ pub fn capture_shortcut(app: AppHandle) -> CaptureShortcut {
     let exe = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "kasten-app".to_owned());
+    let ours = parse(&shortcut).is_ok_and(|s| app.global_shortcut().is_registered(s));
     CaptureShortcut {
+        taken: !wayland() && !ours,
         label: label(&shortcut, cfg!(target_os = "macos")),
         shortcut,
         wayland: wayland(),

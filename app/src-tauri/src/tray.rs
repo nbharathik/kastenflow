@@ -27,8 +27,10 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .ok()
         .and_then(|dir| AppSettings::load(&dir).capture_shortcut)
         .unwrap_or_else(|| crate::shortcut::DEFAULT.to_owned());
+    // Where the desktop gives no app a key for everywhere, the menu names none.
+    let shown = (!crate::shortcut::wayland()).then_some(shortcut.as_str());
     let open = MenuItem::with_id(app, "open", "Open KastenFlow", true, None::<&str>)?;
-    let capture = MenuItem::with_id(app, "capture", "Quick note", true, Some(shortcut.as_str()))?;
+    let capture = MenuItem::with_id(app, "capture", "Quick note", true, shown)?;
     let backup = MenuItem::with_id(app, "backup", "Back up now", true, None::<&str>)?;
     let latest = MenuItem::with_id(app, "latest", "Get latest", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit KastenFlow", true, None::<&str>)?;
@@ -84,6 +86,9 @@ fn chosen(app: &AppHandle, id: &str) {
         "backup" => {
             if let Some(kasten) = app.state::<OpenVault>().kasten() {
                 crate::backup::from_tray::back_up(app, kasten);
+            } else {
+                // No vault is open: the window says why, or asks for one.
+                crate::main_window::show_main(app);
             }
         }
         "latest" => {

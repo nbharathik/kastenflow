@@ -13,6 +13,8 @@ export interface DesktopPrefs {
 export interface CaptureShortcut {
   shortcut: string;
   label: string;
+  /** Another app or the system has it, so pressing it does nothing here. */
+  taken: boolean;
   /** This desktop takes no shortcut for every app. */
   wayland: boolean;
   /** What to bind in the desktop's own keyboard settings there. */
