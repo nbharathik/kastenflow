@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
+use super::paths::{Files, Follow};
 use super::{Directory, Place, Resolution, scan, title_key};
 use crate::error::Result;
 use crate::frontmatter::{join, split};
@@ -99,8 +100,8 @@ pub(super) fn split_rest(rest: &str) -> (Option<&str>, Option<&str>) {
     }
 }
 
-/// Runs `keep_links` over the notes at `paths` (as they are after the op),
-/// writing each that changes. `before` and `after` are every note's
+/// Runs `keep_links`, and the same for links by path, over the notes at
+/// `paths` (as they are after the op), writing each that changes. `before` and `after` are every note's
 /// metadata on either side of the op; `moved` maps old paths to new ones.
 /// Returns the paths written.
 pub fn keep_in_vault(
@@ -153,6 +154,22 @@ pub(crate) fn keep_in_vault_report(
         .collect();
     let was_at: HashMap<&str, &NoteMeta> = before.iter().map(|n| (n.path.as_str(), n)).collect();
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
+    // Links by path break only when a file moved.
+    let there = |path: &str| vault.root().join(path).exists();
+    let was_there = |path: &str| there(path) && !back.contains_key(path);
+    let (was_files, now_files) = if moved.is_empty() {
+        (Files::new([], &was_there), Files::new([], &there))
+    } else {
+        (
+            Files::new(before.iter().map(|n| n.path.as_str()), &was_there),
+            Files::new(after.iter().map(|n| n.path.as_str()), &there),
+        )
+    };
+    let follow = Follow {
+        before: &was_files,
+        after: &now_files,
+        moved,
+    };
     let mut seen = HashSet::new();
     let mut kept = Kept::default();
     for path in paths {
@@ -178,14 +195,21 @@ pub(crate) fn keep_in_vault_report(
             continue;
         };
         let parts = split(&text);
-        let Some(body) = keep_links(
+        let named = keep_links(
             parts.body,
             &was_dir,
             &now_dir,
             moved,
             Place::of(was),
             Place::of(now),
-        ) else {
+        );
+        let by_path = if moved.is_empty() {
+            None
+        } else {
+            let body = named.as_deref().unwrap_or(parts.body);
+            follow.body(body, &was.path, path)
+        };
+        let Some(body) = by_path.or(named) else {
             continue;
         };
         let text_now = join(parts.prefix, &body, eol_of(&text));

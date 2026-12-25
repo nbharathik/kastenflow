@@ -87,7 +87,7 @@ pub(crate) fn lines(body: &str) -> Vec<(&str, bool)> {
 }
 
 /// Byte ranges of the line's inline code spans, backticks included.
-pub(super) fn code_spans(line: &str) -> Vec<(usize, usize)> {
+pub(crate) fn code_spans(line: &str) -> Vec<(usize, usize)> {
     let bytes = line.as_bytes();
     let mut spans = Vec::new();
     let mut i = 0;

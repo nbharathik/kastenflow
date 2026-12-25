@@ -24,6 +24,11 @@ impl Kasten {
             AgentOp::Rename { path, .. } => {
                 let title = self.vault.read(path)?.meta.title;
                 let mut paths = self.index().linking(&title)?;
+                for by_path in self.index().linking_by_path(&[path])? {
+                    if by_path != *path && !paths.contains(&by_path) {
+                        paths.push(by_path);
+                    }
+                }
                 paths.push(path.clone());
                 (paths, 1)
             }

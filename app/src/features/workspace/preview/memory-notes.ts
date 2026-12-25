@@ -297,9 +297,15 @@ export class MemoryNotes {
     return { note: this.get(target), relinked };
   }
 
+  /** Whether a file that is not a note is at `path`; the preview keeps pictures and PDFs apart, and takes a link to one as good. */
+  private holds(path: string): boolean {
+    const { boards, decks, diagrams, drawings } = this.data;
+    return [boards, decks, diagrams, drawings].some((files) => files !== undefined && path in files) || /^(?:assets|sources)\//.test(path);
+  }
+
   /** Keeps links going where they went across an op; the paths written. */
   protected keep(before: readonly NoteMeta[], after: readonly NoteMeta[], moved?: ReadonlyMap<string, string>): string[] {
-    return keepInFiles((p) => this.data.files[p]?.text, (p, text) => void this.put(p, text), before, after, moved);
+    return keepInFiles((p) => this.data.files[p]?.text, (p, text) => void this.put(p, text), before, after, moved, (p) => this.holds(p));
   }
 
   /** Called as a note's file moves from `from` to `to`, before anything is
