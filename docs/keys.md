@@ -320,6 +320,7 @@ This list is made from the app's own.
 | `Ctrl+Alt+Shift+Down` | Move slide to end |
 | `PageUp` | Previous slide |
 | `PageDown` | Next slide |
+| `Ctrl+Shift+K` | Keep for use again |
 
 ### Steps
 
@@ -375,6 +376,7 @@ This list is made from the app's own.
 | `Ctrl+Alt+Enter or Alt+F5` | Presenter view |
 | `F6` | Go to the next part of the editor |
 | `Shift+F6` | Go to the previous part of the editor |
+| `Alt+F10` | Go to the bar at what is picked |
 
 ### Embedded page
 

@@ -88,6 +88,8 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
         inPage={inPage}
         tabs={<ViewTabs views={views} active={index} schema={schema} onSelect={(i) => select(views[i]!.name)} onSave={save} />}
         onNew={homeless ? undefined : () => void newPage()}
+        onNewForm={() => void import("../forms/open").then((m) => m.newWithForm(tag, folder))}
+        onForms={() => void import("../forms/open").then((m) => m.chooseForm(tag, folder))}
         onAddExisting={() => membership.setPicking(true)}
         onSaveProperties={(properties) => useTags.getState().saveProperties(tag, properties)}
         onEditProperties={() => setEditing(true)}

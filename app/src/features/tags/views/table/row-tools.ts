@@ -7,7 +7,7 @@ import { createContext, type DragEvent } from "react";
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 
-/** The drag type of a row being put in order, so other drags are left alone. */
+/** The drag type of rows being put in order, one path a line, so other drags are left alone. */
 export const ORDER_TYPE = "application/x-kasten-row-order";
 
 export interface RowTools {
@@ -17,8 +17,8 @@ export interface RowTools {
   ordering: boolean;
   /** A row's grip starts a drag. */
   startDrag(event: DragEvent<HTMLElement>, note: NoteMeta): void;
-  /** A dragged row was dropped before or after `over`. */
-  dropRow(dragged: string, over: NoteMeta, after: boolean): void;
+  /** The dragged rows were dropped before or after `over`. */
+  dropRows(dragged: readonly string[], over: string, after: boolean): void;
   /** Opens the row beside the table. */
   openSide(path: string): void;
   /** The row's menu, at a point on the screen. */
@@ -27,6 +27,6 @@ export interface RowTools {
 
 const NOTHING = () => {};
 
-export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRow: NOTHING, openSide: NOTHING, menu: NOTHING };
+export const NO_TOOLS: RowTools = { pick: NOTHING, ordering: false, startDrag: NOTHING, dropRows: NOTHING, openSide: NOTHING, menu: NOTHING };
 
 export const RowToolsContext = createContext<RowTools>(NO_TOOLS);
