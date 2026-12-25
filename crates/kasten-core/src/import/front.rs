@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 
 use super::pages::joined;
 use super::warnings::{Warn, Warnings};
-use crate::frontmatter::{Front, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok};
+use crate::frontmatter::{
+    Front, read_map, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok,
+};
 use crate::props::set_props;
 
 /// The kinds of note Kasten knows by `type`.
@@ -53,6 +55,27 @@ pub(crate) fn own_id(prefix: &str) -> Option<String> {
 /// The note's own title, if it has one.
 pub(crate) fn own_title(prefix: &str) -> Option<String> {
     Front::text(&Front::read(prefix).title).filter(|t| !t.trim().is_empty())
+}
+
+/// The other names a note gives itself (`aliases: [PM, Plan]`, `alias: PM, Plan`).
+pub(crate) fn own_aliases(prefix: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (key, value) in read_map(prefix).unwrap_or_default() {
+        if !matches!(key.to_lowercase().as_str(), "aliases" | "alias") {
+            continue;
+        }
+        match value {
+            Value::String(names) => out.extend(names.split(',').map(str::to_owned)),
+            Value::Array(names) => out.extend(names.into_iter().filter_map(|name| match name {
+                Value::String(name) => Some(name),
+                Value::Number(name) => Some(name.to_string()),
+                _ => None,
+            })),
+            _ => {}
+        }
+    }
+    out.retain(|name| !name.trim().is_empty());
+    out
 }
 
 /// Tags as written, split into single tags without `#`.

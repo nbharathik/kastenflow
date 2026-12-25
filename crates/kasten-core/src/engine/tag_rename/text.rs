@@ -160,6 +160,11 @@ pub(super) fn in_links(body: &str, moved: &Moved) -> Option<String> {
             Some((head, alias)) => (head, Some(alias)),
             None => (inner, None),
         };
+        // In a table the bar before the alias is written `\|`.
+        let (head, bar) = match head.strip_suffix('\\').filter(|_| alias.is_some()) {
+            Some(head) => (head, "\\|"),
+            None => (head, "|"),
+        };
         let (target, view) = match head.split_once('#') {
             Some((target, view)) => (target, Some(view)),
             None => (head, None),
@@ -184,7 +189,7 @@ pub(super) fn in_links(body: &str, moved: &Moved) -> Option<String> {
             out.push_str(now.map_or(view, |(_, new)| new));
         }
         if let Some(alias) = alias {
-            out.push('|');
+            out.push_str(bar);
             if alias.trim().starts_with('#') && same(alias, moved.tag_from) {
                 out.push('#');
                 out.push_str(moved.tag_to);
@@ -265,6 +270,10 @@ mod tests {
         assert_eq!(
             in_links("![[tags/film.yaml#board]] [[tags/film|#film]] `[[tags/film.yaml]]` [[film]] [[tags/film.yaml|My films]]", &moved).unwrap(),
             "![[tags/movie.yaml#Board 2]] [[tags/movie|#movie]] `[[tags/film.yaml]]` [[film]] [[tags/movie.yaml|My films]]"
+        );
+        assert_eq!(
+            in_links("| [[tags/film.yaml\\|My films]] |", &moved).unwrap(),
+            "| [[tags/movie.yaml\\|My films]] |"
         );
         assert_eq!(in_links("[[film]]", &moved), None);
     }

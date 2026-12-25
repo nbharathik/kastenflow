@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::compose::composed;
 use super::markdown::{Link, link_path, percent_decode, relative, rewrite_links, wiki_link};
 use super::plan::Note;
 
@@ -49,6 +50,11 @@ fn without_md(path: &str) -> &str {
     }
 }
 
+/// Names are the same in any case, and however their accents are written.
+fn lowered(name: &str) -> String {
+    composed(name).to_lowercase()
+}
+
 fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -74,7 +80,7 @@ fn join(folder: &str, rel: &str) -> Option<String> {
 
 impl Resolver {
     fn add(&mut self, key: &str, target: Target) {
-        let key = key.to_lowercase();
+        let key = lowered(key);
         self.by_name
             .entry(name_of(&key).to_owned())
             .or_default()
@@ -149,7 +155,7 @@ impl Resolver {
     /// Another name for a note; a note really called that goes first.
     pub fn add_alias(&mut self, alias: &str, title: &str) {
         self.by_alias
-            .entry(alias.trim().to_lowercase())
+            .entry(lowered(alias.trim()))
             .or_insert_with(|| Target::Note(title.to_owned()));
     }
 
@@ -201,7 +207,7 @@ impl Resolver {
         if target.is_empty() {
             return None;
         }
-        let key = without_md(target).to_lowercase();
+        let key = lowered(without_md(target));
         if key.contains('/') {
             return self
                 .by_path
@@ -217,7 +223,7 @@ impl Resolver {
     /// destination without its `#fragment`.
     pub fn markdown(&self, destination: &str, folder: &str) -> Option<&Target> {
         let decoded = percent_decode(destination.trim());
-        let key = without_md(&decoded).to_lowercase();
+        let key = lowered(without_md(&decoded));
         if let Some(absolute) = key.strip_prefix('/') {
             return self.by_path.get(absolute);
         }
