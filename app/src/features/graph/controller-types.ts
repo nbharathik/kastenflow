@@ -24,6 +24,8 @@ export interface Handlers {
   createAt(x: number, y: number): void;
   /** A link dragged from a node and dropped on empty space, at this place in the graph. */
   linkTo(from: number, x: number, y: number): void;
+  /** A link dragged from a node and dropped on another. */
+  linkOnto(from: number, to: number): void;
 }
 
 export interface Settings {

@@ -356,6 +356,52 @@ fn a_stopped_get_latest_is_finished_safely_on_the_next_open() {
     );
 }
 
+/// Finishing one that was stopped is no "already up to date": what it brought
+/// is news to the person who asks again.
+#[test]
+fn asking_again_after_a_stop_says_what_came_in() {
+    let two = two_computers();
+    let made = two
+        .b
+        .create(&Actor::Human, &page("Written on the laptop"), NOW)
+        .unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.stop_get_latest_before_the_branch_moves();
+    assert!(two.a.get_latest(at(1)).is_err());
+
+    let latest = two.a.get_latest(at(2)).unwrap();
+    assert_eq!(latest.outcome, LatestOutcome::FastForward);
+    assert!(latest.changed.contains(&made.meta.path), "{latest:?}");
+    assert_eq!(latest.head, Some(head(&two.b)));
+    assert_eq!(
+        two.a.get_latest(at(3)).unwrap().outcome,
+        LatestOutcome::UpToDate
+    );
+}
+
+/// One computer made a file, the other a folder of that name: both are there
+/// after the join, whichever computer makes it.
+#[test]
+fn a_file_and_a_folder_of_one_name_both_stay() {
+    for file_here in [true, false] {
+        let two = two_computers();
+        let (a, b) = (&two.a, &two.b);
+        let (file, folder) = if file_here { (a, b) } else { (b, a) };
+        fs::write(file.root().join("library/Recipes"), "soup\n").unwrap();
+        fs::create_dir(folder.root().join("library/Recipes")).unwrap();
+        fs::write(folder.root().join("library/Recipes/Bread.md"), "flour\n").unwrap();
+        a.commit_external().unwrap();
+        b.commit_external().unwrap();
+        b.push(NOW.millis).unwrap();
+
+        let latest = a.get_latest(at(1)).unwrap();
+        assert_eq!(latest.outcome, LatestOutcome::Merged);
+        let read = |rel: &str| fs::read_to_string(a.root().join(rel)).unwrap_or_default();
+        assert_eq!(read("library/Recipes/Bread.md"), "flour\n", "{latest:?}");
+        assert_eq!(read("library/Recipes 2"), "soup\n", "{latest:?}");
+    }
+}
+
 #[test]
 fn says_when_the_backup_has_changes_this_computer_lacks() {
     let two = two_computers();

@@ -3,13 +3,14 @@
 import { Fragment, type Mark, type Node } from "@milkdown/kit/prose/model";
 
 /** Attributes that say how something is written, or are worked out from the rest of the page. */
-const SPELLING = new Set(["spread", "label", "listType", "id", "marker", "dollars"]);
+export const SPELLING = new Set(["spread", "label", "listType", "id", "marker", "dollars"]);
 
 const isBlankLine = (node: Node) => node.type.name === "paragraph" && node.childCount === 0;
 
 const attrsOf = (of: Node | Mark) => JSON.stringify(Object.entries(of.attrs).filter(([name]) => !SPELLING.has(name)));
 
-function outline(node: Node): string {
+/** What a block says, as text to compare: spacing of lists, ids and empty lines aside. */
+export function outline(node: Node): string {
   if (node.isText) return JSON.stringify([node.marks.map((m) => m.type.name + attrsOf(m)).sort(), node.text]);
   return `${node.type.name}${attrsOf(node)}${node.marks.map((m) => m.type.name + attrsOf(m)).sort().join()}(${childrenOf(node).map(outline).join()})`;
 }

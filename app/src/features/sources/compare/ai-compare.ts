@@ -8,6 +8,7 @@
 // passage supports each claim.
 
 import { citationGroups } from "../../pages/editor/cite/scan";
+import { escapeMarkdown } from "./pages";
 import type { ComparePaper } from "./papers";
 
 /** The most of the passages the AI reads at once (what the writing request keeps). */
@@ -76,8 +77,9 @@ export function checkAnswer(answer: string, sent: string, bibliography: Readonly
     const keys = citationGroups(text).flatMap((g) => g.items.map((i) => i.key));
     const problems: string[] = [];
     if (quote) {
-      const wanted = plain(text);
-      if (wanted !== "" && !haystack.includes(wanted)) problems.push("Not found in the passages sent");
+      // A key after a quotation is no part of it.
+      const wanted = [text, text.replace(/\[[^\]]*@[^\]]*\]/g, " ")].map(plain);
+      if (!wanted.some((words) => haystack.includes(words))) problems.push("Not found in the passages sent");
     }
     for (const key of keys) {
       if (!bibliography.has(key)) problems.push(`“${key}” is not in your references`);
@@ -85,4 +87,15 @@ export function checkAnswer(answer: string, sent: string, bibliography: Readonly
     }
     return { kind: quote ? "quote" : "generated", text, keys, problems };
   });
+}
+
+/** The most characters of a line named in the list of what to check. */
+const NAMED = 100;
+
+/** The answer as it goes into the page: with what did not check out listed under it, since the page itself cannot show it. */
+export function draftOf(answer: string, lines: readonly AnswerLine[]): string {
+  const wrong = lines.filter((l) => l.problems.length > 0);
+  if (wrong.length === 0) return answer;
+  const named = (text: string) => escapeMarkdown(text.trim().length > NAMED ? `${text.trim().slice(0, NAMED).trimEnd()}…` : text);
+  return `${answer.trimEnd()}\n\n**To check first**\n\n${wrong.map((l) => `- “${named(l.text)}”: ${l.problems.map(escapeMarkdown).join("; ")}`).join("\n")}\n`;
 }

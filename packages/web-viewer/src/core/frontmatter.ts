@@ -2,9 +2,11 @@
 
 import { isMap, parseYaml, type YamlMap } from "./yaml";
 
+/** A block longer than this (in characters) holds no properties a person wrote. It is not read, so that no note holds up the others. */
+const LONGEST = 500_000;
 const MARK = /^---[ \t]*$/;
 
-/** A note's properties and its text. A block that never closes is part of the text; one that is not YAML reads as no properties. */
+/** A note's properties and its text. A block that never closes is part of the text; one that is not YAML, or far too long, reads as no properties. */
 export function splitNote(source: string): { front: YamlMap; body: string } {
   const text = source.startsWith("\ufeff") ? source.slice(1) : source;
   const first = lineAt(text, 0);
@@ -24,6 +26,7 @@ function lineAt(text: string, from: number): { line: string; next: number } {
 }
 
 function read(source: string): YamlMap {
+  if (source.length > LONGEST) return {};
   try {
     const value = parseYaml(source);
     return isMap(value) ? value : {};

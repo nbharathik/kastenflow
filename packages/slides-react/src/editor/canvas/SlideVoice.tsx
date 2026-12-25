@@ -1,4 +1,4 @@
-// What the slide says to a person who cannot see it: which slide is shown now, and where the arrow keys have put a thing. Both are said
+// What the slide says to a person who cannot see it: which slide is shown now, what came or went on it, and where the arrow keys have put a thing. Each is said
 // once, after the keys pause, so paging through the deck or holding an arrow is not a stream of words.
 
 import { type JSX, useEffect, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { slideName } from "../filmstrip/slide-name.ts";
 import type { EditorSession } from "../session/session.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useNews } from "../../use-kept.ts";
-import { movedLine } from "./announce.ts";
+import { changedLine, movedLine } from "./announce.ts";
 
 /** How long the keys rest before the slide shown is said, and before the place of a thing is. */
 export const SLIDE_PAUSE = 200;
@@ -39,6 +39,19 @@ export function SlideVoice({ session }: { session: EditorSession }): JSX.Element
     }, SLIDE_PAUSE);
     return () => clearTimeout(timer);
   }, [session, shown, news]);
+
+  const slide = useEditorValue(session, (state) => state.deck.slides.find(({ id }) => id === state.slideId));
+  const drawn = useRef(slide);
+  useEffect(() => {
+    const before = drawn.current;
+    drawn.current = slide;
+    if (!before || !slide || before.id !== slide.id) return;
+    const line = changedLine(before.elements, slide.elements);
+    if (line === "") return;
+    setSaid("");
+    const timer = setTimeout(() => setSaid(line), SLIDE_PAUSE);
+    return () => clearTimeout(timer);
+  }, [slide]);
 
   useEffect(() => {
     const stage = root.current?.closest<HTMLElement>(".ks-stage");

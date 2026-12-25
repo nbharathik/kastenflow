@@ -15,6 +15,7 @@ import { marksIn } from "./marks";
 import { dayRow, moreRows } from "./more";
 import { tagRows } from "./prefixes";
 import { settingsRows } from "./settings";
+import { slideRows } from "./slides";
 import { taskRows } from "./tasks";
 import { textRows } from "./text";
 import { thingRows } from "./things";
@@ -89,6 +90,7 @@ export function typedGroups(input: PaletteInput, q: string): PaletteGroup[] {
     { id: "settings", name: "Settings", rows: settingsRows(q) },
     { id: "shortcuts", name: "Shortcuts", rows: shortcutRows(q) },
     { id: "text", name: "Text", rows: textRows(input, q, shown) },
+    { id: "slides", name: "Slides", rows: slideRows(input.slides) },
     { id: "things", name: "On whiteboards and in diagrams", rows: thingRows(input.things ?? [], q) },
     { id: "loose", name: "Commands", rows: loose.slice(0, LOOSE).map((x) => commandRow(x.command, q)) },
     { id: "more", name: null, rows: moreRows(input, q) },

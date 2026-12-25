@@ -5,11 +5,16 @@
 //! produces; `UNTIL` is the caller's to check, since it may be in universal
 //! time. A series that has to be iterated a very long way is cut off.
 
+use super::budget::Budget;
 use super::civil::{
     Local, civil_from_days, days_from_civil, days_in_month, days_in_year, first_week, week_of,
     week_start, weekday, weeks_in_year,
 };
 use super::rule::{Freq, Rule};
+
+/// The most moments one period may hold: every minute of a year's days would
+/// fill the memory before the first of them is shown.
+const MAX_IN_PERIOD: usize = 100_000;
 
 /// The most periods one series is iterated through.
 const MAX_PERIODS: u64 = 400_000;
@@ -261,13 +266,23 @@ impl<'a> Plan<'a> {
             _ => {
                 let (from, to) = self.days_of(period)?;
                 for day in from..to {
-                    if self.day_ok(day) {
+                    if self.day_ok(day) && found.len() < MAX_IN_PERIOD {
                         found.extend(self.times.iter().map(|&sec| Local { day, sec }));
                     }
                 }
             }
         }
         Some(pick(found, &self.rule.by_set_pos))
+    }
+
+    /// How many steps the days of one period take.
+    fn cost(&self) -> usize {
+        match self.rule.freq {
+            Freq::Yearly => 366,
+            Freq::Monthly => 31,
+            Freq::Weekly => 7,
+            _ => 1,
+        }
     }
 
     /// How many periods can be skipped without missing anything at or after
@@ -318,8 +333,14 @@ fn pick(list: Vec<Local>, positions: &[i32]) -> Vec<Local> {
 /// Calls `visit` with each moment the rule gives from `start` on, in order,
 /// until it returns false or the rule ends by `COUNT`. With a `floor`, a
 /// series without `COUNT` may skip ahead, so moments well before it are not
-/// visited.
-pub fn each(rule: &Rule, start: Local, floor: Option<Local>, mut visit: impl FnMut(Local) -> bool) {
+/// visited. It also ends when `budget` is spent.
+pub fn each(
+    rule: &Rule,
+    start: Local,
+    floor: Option<Local>,
+    budget: &Budget,
+    mut visit: impl FnMut(Local) -> bool,
+) {
     if civil_from_days(start.day).0 > LAST_YEAR {
         return;
     }
@@ -329,10 +350,17 @@ pub fn each(rule: &Rule, start: Local, floor: Option<Local>, mut visit: impl FnM
         _ => 0,
     };
     let mut produced = 0u32;
+    let cost = plan.cost();
     for step in 0..MAX_PERIODS {
+        if !budget.spend(cost) {
+            return;
+        }
         let Some(candidates) = plan.period(skip + step as i64) else {
             return;
         };
+        if !budget.spend(candidates.len()) {
+            return;
+        }
         for moment in candidates {
             if moment < start {
                 continue;
@@ -358,7 +386,7 @@ mod tests {
     fn all(rule: &str, start: Local, limit: usize) -> Vec<String> {
         let rule = Rule::parse(rule).unwrap();
         let mut out = Vec::new();
-        each(&rule, start, None, |m| {
+        each(&rule, start, None, &Budget::new(), |m| {
             out.push(m.compact());
             out.len() < limit
         });
@@ -415,13 +443,13 @@ mod tests {
         let rule = Rule::parse("FREQ=WEEKLY;INTERVAL=3;BYDAY=TU,TH").unwrap();
         let start = at(2020, 1, 7, 9);
         let mut full = Vec::new();
-        each(&rule, start, None, |m| {
+        each(&rule, start, None, &Budget::new(), |m| {
             full.push(m);
             m.day < days_from_civil(2027, 1, 1)
         });
         let floor = at(2026, 6, 1, 0);
         let mut skipped = Vec::new();
-        each(&rule, start, Some(floor), |m| {
+        each(&rule, start, Some(floor), &Budget::new(), |m| {
             skipped.push(m);
             m.day < days_from_civil(2027, 1, 1)
         });

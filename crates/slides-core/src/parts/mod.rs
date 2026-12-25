@@ -9,6 +9,7 @@
 mod draw;
 pub mod grow;
 mod kinds;
+mod points;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ use ts_rs::TS;
 use crate::model::{Base, Element, Extra, GroupEl, Theme};
 use crate::resolve::Rect;
 use draw::Pen;
+pub use points::{Points, points};
 
 model! {
     /// Which ready-made part.

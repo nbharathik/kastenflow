@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import { applyView } from "../../model";
-import { canOrder, dropIndex, reorderIds } from "./manual-order";
+import { canOrder, gatheredAt, idsAfter, movedBy } from "./manual-order";
 
 function note(id: string | null, title = id ?? "none"): NoteMeta {
   return {
@@ -34,6 +34,12 @@ describe("when rows can be put in order by hand", () => {
     expect(canOrder(view(), { ...plain, custom: true })).toBe(false);
   });
 });
+
+/** The pool's ids once the row at `from` of those shown stands at `to`. */
+function reorderIds(pool: NoteMeta[], shown: NoteMeta[], from: number, to: number) {
+  const next = gatheredAt(shown, new Set([shown[from]?.path ?? ""]), shown[to]?.path ?? "", to > from);
+  return next && idsAfter(pool, shown, next);
+}
 
 describe("moving one row", () => {
   it("puts the row at its new place among the rows shown", () => {
@@ -76,13 +82,34 @@ describe("moving one row", () => {
   });
 });
 
+describe("moving several rows", () => {
+  const ids = (rows: NoteMeta[] | null) => rows?.map((n) => n.id).join("") ?? null;
+  const some = (...rows: NoteMeta[]) => new Set(rows.map((n) => n.path));
+
+  it("gathers them, in their order, where they are dropped", () => {
+    expect(ids(gatheredAt(POOL, some(D, A), "library/c.md", true))).toBe("bcade");
+    expect(ids(gatheredAt(POOL, some(B, E), "library/a.md", false))).toBe("beacd");
+    expect(gatheredAt(POOL, some(A, B), "library/b.md", true)).toBeNull();
+    expect(gatheredAt(POOL, some(A, B), "library/c.md", false)).toBeNull();
+  });
+
+  it("moves them one place, and at the end of the list not at all", () => {
+    expect(ids(movedBy(POOL, some(B, C), 1))).toBe("adbce");
+    expect(ids(movedBy(POOL, some(B, C), -1))).toBe("bcade");
+    expect(ids(movedBy(POOL, some(B, D), -1))).toBe("bdace");
+    expect(movedBy(POOL, some(A, B), -1)).toBeNull();
+    expect(movedBy(POOL, some(E), 1)).toBeNull();
+  });
+});
+
 describe("where a drop lands", () => {
+  const at = (from: number, target: number, after: boolean) => gatheredAt(POOL, new Set([POOL[from]!.path]), POOL[target]!.path, after)?.indexOf(POOL[from]!) ?? null;
   it("is the target's place, before or after it, as the row will be once it has left", () => {
-    expect(dropIndex(0, 3, false)).toBe(2);
-    expect(dropIndex(0, 3, true)).toBe(3);
-    expect(dropIndex(4, 1, false)).toBe(1);
-    expect(dropIndex(4, 1, true)).toBe(2);
-    expect(dropIndex(2, 2, true)).toBe(2);
+    expect(at(0, 3, false)).toBe(2);
+    expect(at(0, 3, true)).toBe(3);
+    expect(at(4, 1, false)).toBe(1);
+    expect(at(4, 1, true)).toBe(2);
+    expect(at(2, 2, true)).toBeNull();
   });
 });
 

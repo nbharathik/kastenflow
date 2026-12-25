@@ -146,3 +146,41 @@ fn strips_a_first_heading_that_repeats_the_title() {
     );
     assert_eq!(without_title("# Welcome", "Welcome"), "");
 }
+
+#[test]
+fn a_long_line_is_read_once_and_not_once_for_each_sign_in_it() {
+    let marks = [
+        "[",
+        "![",
+        "[[",
+        "[[a",
+        "[a](",
+        "[a](<b",
+        "[a](b (",
+        "[a](b[a](b",
+        "](",
+        "a+b+",
+        "`a` #b ",
+        "x ``",
+    ];
+    for mark in marks {
+        let line = mark.repeat(200_000 / mark.len());
+        let started = std::time::Instant::now();
+        assert_eq!(rewrite_links(&line, |_| None), line);
+        inline_tags(&line);
+        super::super::prose::kept_whole(&line);
+        let took = started.elapsed();
+        assert!(took.as_secs() < 8, "{mark:?} took {took:?}");
+    }
+    // Links inside links, ticks that never close, and a great many tags.
+    let nested = format!("{}{}", "[a".repeat(30_000), "](b)".repeat(30_000));
+    let ticks: String = (1..900).map(|n| format!("{} ", "`".repeat(n))).collect();
+    let tags: String = (0..30_000).map(|n| format!("#a{n} ")).collect();
+    for line in [nested, ticks, tags] {
+        let started = std::time::Instant::now();
+        assert_eq!(rewrite_links(&line, |_| None), line);
+        inline_tags(&line);
+        let took = started.elapsed();
+        assert!(took.as_secs() < 8, "{} took {took:?}", &line[..8]);
+    }
+}

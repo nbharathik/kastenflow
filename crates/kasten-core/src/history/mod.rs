@@ -20,6 +20,7 @@ mod locks;
 mod log;
 mod log_walk;
 mod loose;
+mod made_here;
 mod mend;
 pub(crate) mod merging;
 mod moved;
@@ -263,6 +264,7 @@ impl History {
             }
             drop(was);
             self.folders_were_read()?;
+            paths.retain(|path| !Self::kept_out(&repo, &index, path));
             self.take_in(&mut index, &paths)?;
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
@@ -283,7 +285,7 @@ impl History {
         }
         let went: Vec<String> = asked
             .iter()
-            .filter(|path| !self.is_left_out(path))
+            .filter(|path| paths.contains(path) && !self.is_left_out(path))
             .cloned()
             .collect();
         self.commit_index(&message(&went), actor, op, trailers)

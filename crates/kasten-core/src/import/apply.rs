@@ -10,6 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::again::ledger_text;
+use super::pages::joined;
 use super::plan::{Bytes, Day, Plan};
 use super::unfinished::{self, Coming, Mark};
 use super::watch::{ImportStage, Watch};
@@ -206,17 +207,16 @@ fn write_all(steps: &[Step], watch: &Watch, done: &mut Rollback) -> Result<Vec<S
 }
 
 /// A day already here, with the imported day's text added under a heading
-/// and its tags joined to the day's.
+/// and its tags joined to the day's. A skill's tag is not: the day is the
+/// person's own, and words from outside never make it instruct an assistant.
 fn added(text: &str, tags: &[String], day: &Day, project: &str, now: Instant) -> String {
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let parts = split(text);
     let mut prefix = parts.prefix.to_owned();
     let mut all: Vec<String> = tags.to_vec();
-    for tag in &day.tags {
-        if !all.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
-            all.push(tag.clone());
-        }
-    }
+    let from_outside = |tag: &&String| !crate::skills::is_under_skill(tag);
+    let more: Vec<String> = day.tags.iter().filter(from_outside).cloned().collect();
+    all = joined(all, &more);
     if all.len() > tags.len() {
         prefix = set_key_raw(&prefix, "tags", Some(&yaml_list(&all)), eol);
     }

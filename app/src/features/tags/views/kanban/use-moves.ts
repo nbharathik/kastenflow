@@ -7,9 +7,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useWorkspace } from "../../../workspace/store";
-import type { Say } from "../../../workspace/undo";
+import { undoCommitted, type Say } from "../../../workspace/undo";
 import { propOf } from "../../../panel/properties/values";
 import { setValue } from "../../actions";
+import { setInOneCommit, wordsOf } from "../../save-value";
 import { columnKey, type Pending, type PendingMove } from "./model";
 
 /** How long keyboard moves wait for the next key before writing. */
@@ -25,6 +26,8 @@ export interface MoveTarget {
   from: string | null;
   /** The column it came from, as headed. */
   fromLabel: string;
+  /** Its value as written, when the core would not take it again (an option that is gone): only the commit can go back. */
+  stray?: unknown;
 }
 
 /** The column a move goes to: its value (null clears it) and heading. */
@@ -93,14 +96,19 @@ export function useMoves(): Moves {
     });
   }, []);
 
-  /** Writes one value after any write to the note still on its way. */
+  /** Writes one value after any write to the note still on its way. With `committed` it is tried as one commit, which that is given. */
   const write = useCallback(
-    (path: string, move: PendingMove, say: Say = useWorkspace.getState().toast): Promise<Written> => {
+    (path: string, move: PendingMove, say: Say = useWorkspace.getState().toast, committed?: (commit: string) => void): Promise<Written> => {
       const queue = queues.current.get(path) ?? { last: Promise.resolve(), count: 0 };
       const run = async (): Promise<Written> => {
         try {
           const now = useWorkspace.getState().notes.find((note) => note.path === path);
           if (now && holds(propOf(now.props, move.key), move.value)) return "same";
+          const commit = committed && (await setInOneCommit(path, move.key, move.value));
+          if (commit) {
+            committed(commit);
+            return "written";
+          }
           return (await setValue(path, move.key, move.value, say)) ? "written" : "refused";
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
@@ -119,9 +127,18 @@ export function useMoves(): Moves {
 
   const commit = useCallback(
     async ({ target, to }: Waiting) => {
-      const { path, key, title, from, fromLabel } = target;
-      if ((await write(path, { key, value: to.value })) !== "written") return;
-      useWorkspace.getState().toast(`Moved “${title}” to ${to.label}`, {
+      const { path, key, title, from, fromLabel, stray } = target;
+      let commit: string | null = null;
+      const one = stray === undefined ? undefined : (made: string) => void (commit = made);
+      if ((await write(path, { key, value: to.value }, undefined, one)) !== "written") return;
+      const { toast } = useWorkspace.getState();
+      const did = `Moved “${title}” to ${to.label}`;
+      if (stray !== undefined) {
+        // Without history nothing can write it again, so the notice says what it was.
+        const undo = undoCommitted(commit, { said: `Moved “${title}” back to ${fromLabel}` });
+        return undo ? toast(did, undo) : toast(`${did}. It was “${wordsOf(stray)}”`);
+      }
+      toast(did, {
         label: "Undo",
         fits: () => holdsNow(path, key, to.value),
         run: async (say) => {

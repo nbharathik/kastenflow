@@ -200,6 +200,7 @@ impl Kasten {
                         .unwrap_or_else(|| f.title.clone()),
                     project: super::super::boards::project_of(&f.provisional),
                     slides: head.as_ref().map_or(0, |h| h.slides),
+                    kept: head.as_ref().is_some_and(|h| h.kept),
                     modified: set.created,
                     size: f.text.len() as u64,
                     problem: None,

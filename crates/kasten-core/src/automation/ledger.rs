@@ -9,7 +9,7 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 
 use super::file::AutomationFile;
-use super::state::{Entry, State, fingerprint};
+use super::state::{Entry, State, Writing, fingerprint};
 use super::{Run, RunState};
 use crate::atomic::{read_if_there, write_atomic};
 use crate::{Error, Instant, Kasten, Result};
@@ -18,6 +18,10 @@ use crate::{Error, Instant, Kasten, Result};
 const LOST_AFTER: u64 = 2 * 60 * 1000;
 /// Runs looked through for lost ones: an older one is long settled.
 const RECENT: usize = 200;
+/// Runs kept of each automation, besides the ones that still wait.
+const KEPT_RUNS: usize = 100;
+/// Files an automation that is on may have become by following renamed tags.
+const MOST_FOLLOWED: usize = 20;
 /// Paths of what automations wrote kept until they are found in the vault.
 const MOST_WROTE: usize = 1_000;
 
@@ -74,7 +78,7 @@ impl Ledger {
             }
             let draft = file.draft.map_err(Error::Invalid)?;
             let old = state.automations.get(path);
-            if old.is_some_and(|entry| entry.on && entry.hash == hash) {
+            if old.is_some_and(|entry| entry.on && entry.is_for(hash)) {
                 return Ok(());
             }
             // The day's count goes on: off and on again is no way round it.
@@ -82,6 +86,7 @@ impl Ledger {
             let entry = Entry {
                 on: true,
                 hash: hash.to_owned(),
+                followed: Vec::new(),
                 on_since: now.millis,
                 last_slot: None,
                 last_day: None,
@@ -101,7 +106,7 @@ impl Ledger {
         let Some(entry) = state.automations.get(&file.path).filter(|entry| entry.on) else {
             return Switch::default();
         };
-        let same = entry.hash == file.hash;
+        let same = entry.is_for(&file.hash);
         Switch {
             on: same,
             changed: !same,
@@ -115,7 +120,7 @@ impl Ledger {
         let state = self.look();
         let entry = state.automations.get(&file.path)?;
         let draft = file.draft.as_ref().ok()?;
-        if !entry.on || entry.hash != file.hash {
+        if !entry.on || !entry.is_for(&file.hash) {
             return None;
         }
         // A clock that was set back does not make what ran run again.
@@ -126,12 +131,56 @@ impl Ledger {
         super::schedule::next_after(&draft.when, after)
     }
 
-    /// Notes what automations wrote, so that it starts none.
-    pub fn wrote(&self, paths: &[String]) -> Result<()> {
-        if paths.is_empty() || !self.look().any_on() {
+    /// Keeps on what was on when KastenFlow itself wrote a tag's new name in
+    /// its file. Notes that have the new tag already do not start it.
+    pub fn follow(&self, kasten: &Kasten) -> Result<()> {
+        let followed = kasten.take_followed();
+        if followed.is_empty() {
             return Ok(());
         }
         self.change(|state| {
+            for one in &followed {
+                let Some(entry) = state.automations.get_mut(&one.path) else {
+                    continue;
+                };
+                if !entry.on || !entry.is_for(&one.before) {
+                    continue;
+                }
+                entry.seen.extend(super::due::there_now(kasten, &one.when)?);
+                if !entry.is_for(&one.after) {
+                    entry.followed.push(one.after.clone());
+                    let over = entry.followed.len().saturating_sub(MOST_FOLLOWED);
+                    entry.followed.drain(..over);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Notes that the run of `session` is about to write. Refused when that
+    /// cannot be noted, and then nothing is to be written.
+    pub fn will_write(&self, session: &str, now: Instant) -> Result<()> {
+        if !self.look().any_on() {
+            return Ok(());
+        }
+        self.change(|state| {
+            state.writing.push(Writing {
+                session: session.to_owned(),
+                at: now.millis,
+            });
+            Ok(())
+        })
+    }
+
+    /// Notes what the run of `session` wrote, so that it starts none; nothing
+    /// when it came to no write.
+    pub fn wrote(&self, session: &str, paths: &[String]) -> Result<()> {
+        let kept = self.look();
+        if !kept.any_on() && kept.writing.is_empty() {
+            return Ok(());
+        }
+        self.change(|state| {
+            state.writing.retain(|one| one.session != session);
             for path in paths.iter().filter(|path| crate::note_name::is_note(path)) {
                 if !state.wrote.contains(path) {
                     state.wrote.push(path.clone());
@@ -154,6 +203,22 @@ impl Ledger {
                 return Err(Error::Invalid(over(&kept)));
             }
             self.put_run(run)
+        })
+    }
+
+    /// Lets go of the oldest runs of an automation. One that still waits for
+    /// the person, or is at work, is never among them.
+    pub(super) fn thin_out(&self, path: &str) -> Result<()> {
+        self.locked(|| {
+            let over = self
+                .runs(Some(path), usize::MAX)?
+                .into_iter()
+                .filter(|run| !matches!(run.state, RunState::Waiting | RunState::Running))
+                .skip(KEPT_RUNS);
+            for run in over {
+                fs::remove_file(self.run_file(&run.id)?)?;
+            }
+            Ok(())
         })
     }
 

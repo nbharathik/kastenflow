@@ -228,6 +228,15 @@
   min-width: 0;
 }
 
+/* With the line about two versions above it, the page takes the height that is left. */
+.kasten-page.is-smart-view:has(> .is-clash) {
+  flex-direction: column;
+
+  & > .kasten-smart-page {
+    min-height: 0;
+  }
+}
+
 .kasten-smart-notes-bar {
   display: flex;
   justify-content: flex-end;

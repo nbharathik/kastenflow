@@ -75,7 +75,7 @@ describe("clips made while Kasten is closed", () => {
     for (let i = 0; i < MOST_CLIPS; i++) await onMenuClick(env, words(`Words ${i}`), tab(i));
     await onMenuClick(env, words("One too many"), tab("more"));
     expect(clips(storage)).toHaveLength(MOST_CLIPS);
-    expect(said(storage)).toEqual([FULL]);
+    expect(said(storage)).toEqual([`“Page more” was not kept. ${FULL}`]);
     expect(badges.at(-1)).toEqual(["!", "bad"]);
     // With Kasten open a full browser is no matter.
     closed = false;
@@ -90,7 +90,7 @@ describe("clips made while Kasten is closed", () => {
     const set = storage.set;
     storage.set = (items) => (Object.keys(items)[0]!.startsWith("clip:") ? Promise.reject(new Error("QUOTA_BYTES quota exceeded")) : set(items));
     await onMenuClick(env, words("One"), tab(1));
-    expect(said(storage)).toEqual([FULL]);
+    expect(said(storage)).toEqual([`“Page 1” was not kept. ${FULL}`]);
   });
 });
 

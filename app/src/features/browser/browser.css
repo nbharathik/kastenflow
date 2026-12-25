@@ -22,7 +22,7 @@
 }
 
 .kasten-browser-address {
-  min-width: 12rem;
+  min-width: 6rem;
   flex: 1;
   height: 30px;
   padding: 0 12px;
@@ -251,4 +251,9 @@
   padding: 0 4px;
   color: var(--color-muted);
   font-size: var(--text-12);
+}
+
+/* The star of a site that is a favourite is filled. */
+.kasten-browser-bar [aria-pressed="true"] > .is-star {
+  fill: currentColor;
 }

@@ -70,6 +70,50 @@ fn keeps_an_articles_text_as_markdown() {
 }
 
 #[test]
+fn words_of_different_paragraphs_never_run_together() {
+    let md = |body: &str| {
+        clip(
+            "https://example.com/",
+            &format!("<article>{body}</article>"),
+        )
+        .markdown
+    };
+    assert_eq!(
+        md(
+            "<ol start=3><li><p>One.</p><p>Two.</p></li><li><div><p>Run:</p><pre>a\n  b</pre></div>then<ul><li><p>x</p></li></ul></li></ol>"
+        ),
+        "3. One.  \n   Two.\n4. Run:\n\n   ```\n   a\n     b\n   ```\n\n   then\n   - x\n"
+    );
+    assert_eq!(
+        md(
+            "<table><caption>Prices</caption><tr><th colspan=2>Both</th><th>C</th></tr><tr><td><p>a</p><p>b</p></td><td><ul><li>c</li><li>d</li></ul></td><td>e|f</td></tr></table>"
+        ),
+        "*Prices*\n\n| Both |  | C |\n| --- | --- | --- |\n| a b | c d | e\\|f |\n"
+    );
+    assert_eq!(
+        md(
+            "<my-text><h2>Head</h2><p>One</p><p>Two</p></my-text><a href=/x><h3>Title</h3><p>More</p></a>"
+        ),
+        "## Head\n\nOne\n\nTwo\n\n[Title More](https://example.com/x)\n"
+    );
+    assert_eq!(
+        md(
+            "<table><tr><td><h2>Old page</h2><p>Words</p><table><tr><td>1</td></tr></table></td></tr></table>"
+        ),
+        "## Old page\n\nWords\n\n| 1 |\n| --- |\n"
+    );
+    assert_eq!(
+        md("<b><p>Bold</p></b><p>x<b><br>y</b></p>"),
+        "Bold\n\nx  \n**y**\n"
+    );
+    // Many sites end the lines of code with <br>.
+    assert_eq!(
+        md("<pre><code>a<br><span>b</span><br></code></pre>"),
+        "```\na\nb\n```\n"
+    );
+}
+
+#[test]
 fn takes_the_main_part_or_else_the_body() {
     let page = "<html><head><title>Plain</title></head><body><nav>Menu</nav><div><p>Only text.</p></div><script>x()</script></body></html>";
     let clipped = clip("https://example.com/", page);

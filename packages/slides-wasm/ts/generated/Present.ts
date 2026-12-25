@@ -4,6 +4,7 @@ import type { DeckFont } from "./DeckFont";
 import type { Effect } from "./Effect";
 import type { Guides } from "./Guides";
 import type { HeaderFooter } from "./HeaderFooter";
+import type { TalkDay } from "./TalkDay";
 import type { Transition } from "./Transition";
 
 /**
@@ -53,4 +54,8 @@ fonts?: Array<DeckFont>,
 /**
  * The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.
  */
-language?: string | null, };
+language?: string | null, 
+/**
+ * The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.
+ */
+talkDay?: TalkDay | null, };

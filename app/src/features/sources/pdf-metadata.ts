@@ -22,7 +22,7 @@ export interface PdfFacts {
 const HEAD = 6000;
 
 const JUNK_TITLE = /^(untitled|microsoft word|document\d*$|slide \d)|\.(pdf|docx?|tex|pptx?)$/i;
-const JUNK_AUTHOR = /^(admin|administrator|user|owner|author|unknown|microsoft|adobe|www\.)/i;
+const JUNK_AUTHOR = /^\(?(anonymous|admin|administrator|user|owner|author|unknown|microsoft|adobe|www\.)/i;
 
 /** The information dictionary and the first page of an open PDF; what cannot be read is left empty. */
 export async function readPdfFacts(doc: PDFDocumentProxy): Promise<PdfFacts> {

@@ -30,6 +30,7 @@ const WIDGETS: readonly WidgetChoice[] = [
   { key: "page-list", label: "List of pages", icon: "icon:page", description: "Pages that fit, always up to date.", keywords: ["pages", "query", "recent", "notes", "list"], source: () => "list: Changed lately\nshow: pages\nwhen: last 7 days", asks: true },
   { key: "live-number", label: "Number", icon: "icon:sigma", description: "One number from your to-dos or pages.", keywords: ["number", "count", "sum", "average", "stat", "query"], source: () => "number: Open to-dos\nshow: tasks", asks: true },
   { key: "chart", label: "Chart", icon: "icon:graph", description: "Bars, a line or a pie from a few numbers.", keywords: ["chart", "graph", "bars", "line", "pie", "plot"], source: () => "chart: Hours\ncolumns: Day | Hours\nrow: Monday | 3\nrow: Tuesday | 5\nrow: Wednesday | 4", asks: true },
+  { key: "form", label: "Form", icon: "icon:list-plus", description: "Asks for a tag's properties and makes a page of each answer.", keywords: ["form", "entry", "log", "survey", "input", "fill", "database"], source: () => "form", asks: true },
   {
     key: "calculator",
     label: "Calculator",

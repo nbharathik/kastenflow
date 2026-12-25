@@ -117,6 +117,25 @@ describe("finding, picking and reading in the trash", () => {
     expect(screen.queryByRole("button", { name: /^Restore \d/ })).toBeNull();
   });
 
+  it("keeps what could not come back picked, and says so once", async () => {
+    const vault = new MemoryVault(files);
+    await useWorkspace.getState().connect({ client: vault });
+    for (const path of Object.keys(files)) await useWorkspace.getState().trash(path);
+    const restore = vault.restore.bind(vault);
+    vault.restore = async (trashed) => {
+      if (trashed.endsWith("garden.md")) throw new Error("garden.md is open in another program");
+      return restore(trashed);
+    };
+    render(<Trash />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Pick Trip plans" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick all 3" }));
+    useWorkspace.setState({ toasts: [] });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restore 3 items" })));
+    await waitFor(() => expect(screen.queryByText("Trip plans")).toBeNull());
+    expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Restored 2 of 3 items: garden.md is open in another program"]);
+    expect(await screen.findByRole("button", { name: "Restore 1 item" })).toBeTruthy();
+  });
+
   it("shows a project as one row with what it holds, and brings all of it back", async () => {
     const vault = new MemoryVault({
       "projects/trip/_project.md": "---\nid: 01TRIP\ntitle: Seaside trip\ntype: project\n---\n",
