@@ -309,7 +309,9 @@ describe("the insert gallery", () => {
     key("Enter");
     await waitFor(() => expect(onSlide(kit)).toHaveLength(1));
     const [made] = onSlide(kit);
-    expect(made).toMatchObject({ type: "image", src: "assets/chart.png", alt: "chart" });
+    expect(made).toMatchObject({ type: "image", src: "assets/chart.png" });
+    // The name of a file is no description of the picture.
+    expect(made).not.toHaveProperty("alt");
     expect(kit.session.state.selection).toEqual([made?.id]);
     // At the picture's shape, not stretched to the slide.
     expect((made?.w ?? 1) / (made?.h ?? 1)).toBeCloseTo(2, 1);
