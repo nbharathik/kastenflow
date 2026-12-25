@@ -221,7 +221,7 @@ impl Kasten {
         for planned in &plan.pages {
             let path = &planned.page.path;
             let file = vault.path_of(path)?;
-            let text = fs::read_to_string(&file)?;
+            let text = crate::note_text::read(&file)?;
             if content_hash(&text) != planned.hash {
                 return Err(changed_since());
             }

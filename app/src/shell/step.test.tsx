@@ -68,6 +68,23 @@ describe("one step back", () => {
     expect(here()).toBe("library/two.md");
   });
 
+  it("goes through the pages seen in a peek first, closes it, and forward is the same way round", async () => {
+    const [, , , mouseBack] = WAYS;
+    await act(async () => usePeek.getState().open("library/one.md", "side"));
+    await act(async () => usePeek.getState().open("library/two.md"));
+    await screen.findByRole("dialog", { name: "Page peek" });
+    await act(async () => mouseBack![1]());
+    expect(peek()?.path).toBe("library/one.md");
+    await act(async () => mouseBack![1]());
+    expect(peek()).toBeNull();
+    const forward = () => act(async () => click(screen.getByRole("button", { name: "Forward" })));
+    await forward();
+    expect(peek()).toEqual({ path: "library/one.md", mode: "side" });
+    await forward();
+    expect(peek()?.path).toBe("library/two.md");
+    expect(here()).toBe("library/three.md");
+  });
+
   it("closes a center peek from the keyboard and the mouse too, and leaves any other dialog alone", async () => {
     for (const press of [WAYS[1]![1], WAYS[2]![1]]) {
       await act(async () => usePeek.getState().open("library/one.md", "center"));

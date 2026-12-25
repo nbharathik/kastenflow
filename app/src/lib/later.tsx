@@ -25,7 +25,8 @@ const all: Later<unknown>[] = [];
 /** Fetches everything that was put off, for a quiet moment (and for tests that press at once). */
 export const fetchPutOff = (): Promise<unknown> => Promise.all(all.map((one) => one.fetch()));
 
-export function later<T>(load: () => Promise<T>): Later<T> {
+/** `ahead: false`: not fetched in a quiet moment, only when it is needed (large, or seldom opened). */
+export function later<T>(load: () => Promise<T>, { ahead = true }: { ahead?: boolean } = {}): Later<T> {
   let there: T | null = null;
   let coming: Promise<T> | null = null;
   const waiting = new Set<() => void>();
@@ -60,15 +61,22 @@ export function later<T>(load: () => Promise<T>): Later<T> {
       return code;
     },
   };
-  all.push(one);
+  if (ahead) all.push(one);
   return one;
 }
 
+export interface LaterPart<P> {
+  (props: P & { waiting?: ReactNode }): ReactNode;
+  /** Fetches its code; many calls are one. */
+  fetch(): Promise<ComponentType<P>>;
+}
+
 /** A component that loads later; until it is there, `waiting` stands in its place. */
-export function laterPart<P extends object>(load: () => Promise<ComponentType<P>>): (props: P & { waiting?: ReactNode }) => ReactNode {
-  const code = later(load);
-  return function Part({ waiting = null, ...props }) {
+export function laterPart<P extends object>(load: () => Promise<ComponentType<P>>, when?: { ahead?: boolean }): LaterPart<P> {
+  const code = later(load, when);
+  function Part({ waiting = null, ...props }: P & { waiting?: ReactNode }) {
     const Now = code.useCode();
     return Now ? <Now {...(props as unknown as P)} /> : waiting;
-  };
+  }
+  return Object.assign(Part, { fetch: code.fetch });
 }

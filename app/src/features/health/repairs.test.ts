@@ -108,6 +108,10 @@ describe("applying a repair", () => {
     const ctx = { editorInstalled: true };
     const again = planRepair({ kind: "start-history" }, ctx);
     expect(again.leaves).toContain("nothing is deleted");
+    expect(again.leaves).toContain("Versions from before are not in the new history");
+    const backedUp = planRepair({ kind: "start-history", backedUp: true }, ctx);
+    expect(backedUp.will.join(" ")).toContain("Join it with your backup");
+    expect(backedUp.leaves).toContain("Bring the history back from your backup");
     expect(await again.apply()).toContain(".git-damaged-20261224-1405");
     expect(start).toHaveBeenCalledOnce();
     await planRepair({ kind: "history-from-backup" }, ctx).apply();

@@ -6,7 +6,6 @@
 //! alive. What it does (an address, a title, loading) is told to the main
 //! window like a tab's, under that id.
 
-
 use tauri::{AppHandle, Manager, State, Url, Webview};
 
 use super::policy::{PREVIEW, PREVIEW_LABEL};

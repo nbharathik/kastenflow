@@ -2,8 +2,10 @@
 // Folded, its toggle stands in the line of the page's properties, so the top
 // of the page is one line and not two.
 
+import { flushSync } from "react-dom";
 import { create } from "zustand";
 
+import { glideFold } from "../../lib/fold-glide";
 import type { NoteMeta } from "../../lib/vault/types";
 import { projectHome } from "./home";
 
@@ -30,6 +32,15 @@ export function foldHome(folder: string, folded: boolean): void {
   } catch {
     // Unfolded next time.
   }
+}
+
+/** The same from the button that does it: the button goes to another line, so the page's title is what stays, and all under it slides. */
+export function pressFoldHome(folder: string, folded: boolean, button: HTMLElement): void {
+  const page = button.closest(".kasten-page-main");
+  const title = page?.querySelector<HTMLElement>(".kasten-page-heading");
+  const change = () => flushSync(() => foldHome(folder, folded));
+  if (title) glideFold(title, !folded, change, { head: title, body: () => page!.querySelectorAll(".kasten-project-home") });
+  else change();
 }
 
 export const useHomeFolded = (folder: string): boolean => useFolds((s) => (s.folded ?? saved()).includes(folder));

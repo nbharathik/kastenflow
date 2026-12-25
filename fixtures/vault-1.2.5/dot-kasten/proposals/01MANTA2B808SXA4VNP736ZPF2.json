@@ -1,0 +1,25 @@
+{
+  "id": "01MANTA2B808SXA4VNP736ZPF2",
+  "created": "2026-12-25T05:20:49Z",
+  "session": "01MANTA2B7ZJMYQGRQ70VZZXXJ",
+  "client": "codex",
+  "status": "pending",
+  "op": {
+    "kind": "edit",
+    "path": "projects/ridge-walk/pages/ridge.md",
+    "body": "# Ridge\n\nShort.\n",
+    "base": "# Ridge\n\nHigh ground above the lake.\n\n## Path\n\nStart at the car park.\n\n- [ ] Mark the cairn @2026-10-10\n- [ ] Ask about the gate\n",
+    "reason": "shorter"
+  },
+  "target": {
+    "path": "projects/ridge-walk/pages/ridge.md",
+    "title": "Ridge"
+  },
+  "reason": "A full rewrite always waits for review",
+  "note": "shorter",
+  "diff": "--- a/projects/ridge-walk/pages/ridge.md\n+++ b/projects/ridge-walk/pages/ridge.md\n@@ -1,10 +1,3 @@\n # Ridge\n \n-High ground above the lake.\n-\n-## Path\n-\n-Start at the car park.\n-\n-- [ ] Mark the cairn @2026-10-10\n-- [ ] Ask about the gate\n+Short.\n",
+  "before": "# Ridge\n\nHigh ground above the lake.\n\n## Path\n\nStart at the car park.\n\n- [ ] Mark the cairn @2026-10-10\n- [ ] Ask about the gate\n",
+  "after": "# Ridge\n\nShort.\n",
+  "decided": null,
+  "decidedBy": null
+}

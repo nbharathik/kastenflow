@@ -116,7 +116,7 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
     // Its requests go to OpenAI and nowhere else, so there is no address to
     // set (and none a vault's settings could redirect the sign-in to).
     if kind == Kind::ChatGpt && !base_url.is_empty() {
-        return Err("A ChatGPT sign-in has a fixed address; leave the base URL empty".to_owned());
+        return Err("A ChatGPT sign-in has a fixed address; leave the address empty".to_owned());
     }
     Ok(Provider {
         name: name.to_owned(),

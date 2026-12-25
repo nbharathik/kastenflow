@@ -13,8 +13,11 @@ import "../chips.css";
 import "../menus.css";
 import "./ai-panels.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useFoldGlide } from "../../../lib/fold-glide";
+import { useLeaveGhost } from "../../../lib/presence";
+import { useTakesRoom } from "../../../lib/room-glide";
 import { Icon } from "../../../ui/Icon";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
@@ -82,6 +85,19 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
   const composer = useRef<ComposerHandle>(null);
   const section = useRef<HTMLElement>(null);
   const asked = useRef(0);
+  // An answer that no longer fits can ask its question in a new chat of this page, shown here.
+  const links = useMemo(
+    () => ({
+      ...LINKS,
+      newChat: async (from: string) => {
+        const next = await newThreadOfPage(entry, from);
+        setResolved(next);
+        return next;
+      },
+    }),
+    // The page is all it reads of the panel.
+    [entry.key, entry.path],
+  );
   const folded = entry.collapsed;
 
   // The page's thread: the one this window has, or the chat kept for it from an earlier run.
@@ -121,6 +137,8 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
     return () => cancelAnimationFrame(frame);
   }, [entry.again]);
 
+  // The panels under this one slide.
+  useFoldGlide(section, !folded);
   // While the panel shows the thread, what it finished or stopped for is seen. Esc stops the answer that runs here.
   useViewing(folded ? null : id);
   useStopWithEscape(id ?? "", section);
@@ -179,7 +197,9 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
         ) : (
           thread && (
             <>
-              <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              <LinksContext.Provider value={links}>
+                <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} thread={thread.id} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              </LinksContext.Provider>
               <div className="kasten-chat-foot">
                 <WaitingNotice thread={thread} />
                 <PartBoundary of={thread} name="undo bar">
@@ -202,11 +222,20 @@ export default function AiPanels() {
   if (list.length === 0) return null;
   return (
     <LinksContext.Provider value={LINKS}>
-      <aside className="kasten-ai-panels" aria-label="AI panels">
-        {list.map((entry) => (
-          <AiPanel key={entry.key} entry={entry} />
-        ))}
-      </aside>
+      <Column list={list} />
     </LinksContext.Provider>
+  );
+}
+
+function Column({ list }: { list: PanelEntry[] }) {
+  const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
+  return (
+    <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
+      {list.map((entry) => (
+        <AiPanel key={entry.key} entry={entry} />
+      ))}
+    </aside>
   );
 }

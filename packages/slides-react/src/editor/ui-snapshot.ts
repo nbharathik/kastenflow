@@ -3,11 +3,11 @@
 // that was closed) and hand it back as `initialUi`. Nothing in it is about the deck's content.
 
 import type { EditorSession } from "./session/session.ts";
-import { type DockName, type EditorUi, type PanelName, type ViewMode } from "./ui-state.ts";
+import { type DockName, type EditorUi, PANEL_NAMES, type PanelName, type ViewMode } from "./ui-state.ts";
 
 export interface UiSnapshot {
   panel: PanelName | null;
-  /** The tall column at the right: the assistant or the deck notes. */
+  /** The column that takes turns with the panel: the assistant or the deck notes. Of two that were kept, the column is shown. */
   dock?: DockName | null;
   view: ViewMode;
   /** The slide shown, and the slides picked in the filmstrip (it is among them). */
@@ -23,7 +23,6 @@ export interface UiSnapshot {
 }
 
 const VIEWS: readonly ViewMode[] = ["edit", "outline", "grid"];
-const PANELS: readonly PanelName[] = ["format", "themes", "transitions", "steps", "comments", "access", "ideas", "history"];
 const DOCKS: readonly DockName[] = ["ai", "notes"];
 
 /** What the editor shows now. */
@@ -43,7 +42,7 @@ export function readSnapshot(value: unknown): Partial<UiSnapshot> {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
   const out: Partial<UiSnapshot> = {};
-  if (raw.panel === null || PANELS.includes(raw.panel as PanelName)) out.panel = raw.panel as PanelName | null;
+  if (raw.panel === null || PANEL_NAMES.includes(raw.panel as PanelName)) out.panel = raw.panel as PanelName | null;
   // Kept before the column existed, the assistant was a panel: it opens in the column now.
   else if (raw.panel === "ai" || raw.panel === "notes") out.dock = raw.panel;
   if (raw.dock === null || DOCKS.includes(raw.dock as DockName)) out.dock = raw.dock as DockName | null;

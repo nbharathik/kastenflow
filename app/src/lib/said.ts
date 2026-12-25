@@ -30,7 +30,7 @@ export async function copyOrSay(text: string, what = "that"): Promise<boolean> {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    useWorkspace.getState().toast(`Could not copy ${what}`);
+    useWorkspace.getState().toast(`Could not copy ${what}`, "failed");
     return false;
   }
 }

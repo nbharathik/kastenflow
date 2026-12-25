@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { mark } from "../../../lib/trace";
 import { useGone } from "../../../lib/use-kept";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
+import { historyHas } from "../../health/history-has";
 import { editorSoon } from "../../pages/editor/ready";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
@@ -19,6 +20,7 @@ import { whereChanged } from "../own-window";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { takeAhead } from "./ahead";
+import { carriedView } from "./carry";
 import { keepsTyping, leaveWords } from "./kept-typing";
 import { leftAt } from "./left-at";
 import { flushOpenPage, heldOpen, leftOn, pageView, passTyping, registerPage, shareSaved, showInPage, type PageView } from "./open-page";
@@ -187,7 +189,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           workspace.noteChanged(saved.meta);
           shareSaved(next, saved);
           if (other && !saved.encoding) {
-            useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page. The file as it was is in the history`);
+            useWorkspace.getState().toast(`“${saved.meta.title}” was in ${other} and is saved as UTF-8 now, like every page${historyHas(note.meta.path) ? ". The file as it was is in the history" : ""}`);
             other = null;
           }
         },
@@ -234,7 +236,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
             .then(() => client.read(now.path))
             .then((fresh) => session.current === now && start(fresh, pageView(now)), () => {});
         },
-        onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
+        onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`, "failed"),
         onRecheck: () => {
           const said = !quiet;
           quiet = false;
@@ -327,7 +329,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     const closed = closing.get(path);
     const ahead = closed || leftOn(path) || editorSoon() ? null : takeAhead(client, path);
     if (ahead) {
-      start(ahead, leftAt(tab, path), null, true);
+      start(ahead, carriedView(path) ?? leftAt(tab, path), null, true);
       return () => void (cancelled = true);
     }
     const openNow = () => {
@@ -341,7 +343,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           // The page that is open stays until an editor is ready for the new one, so that nothing empty is ever between them.
           const soon = editorSoon();
           if (soon) await soon.catch(() => {}); // The page's own editor tries again, and says what is wrong.
-          if (!stale()) start(note, leftAt(tab, path));
+          if (!stale()) start(note, carriedView(path) ?? leftAt(tab, path));
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
       );

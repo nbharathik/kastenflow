@@ -64,6 +64,14 @@ export function ExportStatus({ ui }: { ui: EditorUi }): JSX.Element {
   if (running) last.current = running;
   const now = phase === "none" ? null : (running ?? last.current);
   const box = useRef<HTMLSpanElement>(null);
+  const spare = useRef<HTMLSpanElement>(null);
+  const shown = now !== null;
+  // The search makes room for the button by this mark on the bar.
+  useLayoutEffect(() => {
+    const bar = shown ? spare.current?.closest(".ks-titlebar") : null;
+    bar?.setAttribute("data-exporting", "");
+    return () => bar?.removeAttribute("data-exporting");
+  }, [shown]);
   const cancel = phase === "shown" ? now?.cancel : null;
   const stoppable = Boolean(cancel);
   // The keys do not stay on a button that is going, or that cannot be pressed any more.
@@ -74,7 +82,7 @@ export function ExportStatus({ ui }: { ui: EditorUi }): JSX.Element {
   const leaving = phase === "leaving" ? " is-leaving" : "";
   return (
     <>
-      <span className="ks-title-spacer">
+      <span ref={spare} className="ks-title-spacer">
         {now ? (
           <span className={`ks-export-words${leaving}`} aria-hidden="true">
             <span className="ks-export-doing">{now.doing}</span>
