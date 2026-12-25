@@ -16,6 +16,8 @@ use kasten_core::{Instant, Kasten, Outcome, frontmatter};
 mod diagrams;
 #[path = "core/files.rs"]
 mod files;
+#[path = "core/finding.rs"]
+mod finding;
 #[path = "core/saves.rs"]
 mod saves;
 
@@ -342,6 +344,7 @@ criterion_group!(
     files::facts,
     diagrams::group,
     saves::group,
+    finding::group,
     rebuild,
     marks,
     long_history
