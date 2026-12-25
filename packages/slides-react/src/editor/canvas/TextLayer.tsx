@@ -8,6 +8,8 @@ import { DEFAULT_INSETS } from "../../text/metrics.ts";
 import { type FormatState, TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf, placeholderOf } from "../../theme/index.ts";
 import { tooLong } from "../clipboard/too-long.ts";
+import { insertImageFiles } from "../commands/insert.ts";
+import { pictureFiles } from "../gallery/drag.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -124,7 +126,11 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
       onMouseUp={slash.look}
       // Before the box takes it.
       onPasteCapture={(event) => {
-        if (!tooLong(session, event.clipboardData.getData("text/plain"))) return;
+        const said = event.clipboardData.getData("text/plain");
+        // A picture with no words has no place among the words: it goes on the slide, as when no box is open.
+        const pictures = said === "" ? pictureFiles(Array.from(event.clipboardData.files)) : [];
+        if (pictures.length > 0) void insertImageFiles({ session }, pictures, { source: "pasted" }).catch((error: unknown) => session.host.notify?.(error instanceof Error ? error.message : String(error), "failed"));
+        else if (!tooLong(session, said)) return;
         event.preventDefault();
         event.stopPropagation();
       }}
