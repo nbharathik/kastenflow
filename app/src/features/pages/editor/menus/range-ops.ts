@@ -11,6 +11,7 @@ import { isTalkComment } from "../talk/model";
 import { ridersOf } from "../talk/riders";
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import { colorBlocks } from "./block-ops";
+import { joinListsAt } from "./join-lists";
 import { chain, toggleOf } from "./transform";
 
 /** Removes the blocks from the note (undo brings them back). Parents left
@@ -31,7 +32,10 @@ export function deleteBlocks(range: BlocksAt): Command {
     ({ from, to } = ridersOf(doc, from, to));
     const tr = state.tr;
     if (from === 0 && to === doc.content.size) tr.replaceWith(from, to, state.schema.nodes.paragraph!.create());
-    else tr.deleteRange(from, to);
+    else {
+      tr.deleteRange(from, to);
+      joinListsAt(tr, tr.mapping.map(from));
+    }
     tr.setSelection(Selection.near(tr.doc.resolve(Math.min(from, tr.doc.content.size))));
     dispatch?.(tr.scrollIntoView());
     return true;

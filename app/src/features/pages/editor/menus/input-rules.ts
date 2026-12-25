@@ -9,6 +9,8 @@ import type { InputRule } from "@milkdown/kit/prose/inputrules";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { inList, joinListAround } from "./join-lists";
+
 /** What a rule keeps to itself in ProseMirror's types. */
 interface RuleParts {
   match: RegExp;
@@ -50,6 +52,8 @@ function run(view: EditorView, from: number, to: number, text: string, rules: re
     const tr = rule.handler(view.state, match, start, from + typed + (typed === 0 ? to - from : 0));
     // The rule passed with the text about to be typed; should it not with the text there, that text simply stays.
     if (!tr) return true;
+    // A line that became an item goes on with the lists beside it.
+    if (inList(tr.selection.$from) && !inList($from)) joinListAround(tr);
     const $now = tr.selection.$from;
     const inline = $now.depth === $from.depth && $now.parent.hasMarkup($from.parent.type, $from.parent.attrs, $from.parent.marks);
     view.dispatch(closeHistory(tr).setMeta(key, tr.getMeta(DIVIDER_META) ? "divider" : inline ? "inline" : null));

@@ -9,6 +9,7 @@ import { EditorState, Selection, TextSelection, type Command, type Transaction }
 
 import { isBlankBody, titleIn } from "../blocks/titles";
 import type { BlockKind } from "./catalog";
+import { joinListAround } from "./join-lists";
 import { sourceText } from "./source-text";
 
 /** Runs commands one after another into a single transaction; null if one fails. */
@@ -135,6 +136,12 @@ const breaksToSpaces: Command = (state, dispatch) => {
   return true;
 };
 
+/** A line that became an item goes on with the lists beside it. */
+const withListsBeside: Command = (state, dispatch) => {
+  dispatch?.(joinListAround(state.tr));
+  return true;
+};
+
 /** What kind of block the text block at the selection belongs to, if it is one "Turn into" knows. */
 export function blockKindAt(state: EditorState): BlockKind | null {
   const nodes = state.schema.nodes;
@@ -206,6 +213,7 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
       commands.push(replaceWithToggle);
       break;
   }
+  if (isList) commands.push(withListsBeside);
   return commands;
 }
 

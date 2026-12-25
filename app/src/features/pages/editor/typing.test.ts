@@ -221,3 +221,34 @@ describe("Enter in a list", () => {
     expect(editor.save()).toBe("- one\n- two\n- three\n- four\n");
   });
 });
+
+describe("lists that meet", () => {
+  const between = (page: string) => editor.open(`${page}\n`).caret("mid");
+
+  it("are one again, and the items below keep their marks", () => {
+    between("- a\n\nmid\n\n- c").press("Backspace");
+    expect(editor.save()).toBe("- amid\n- c\n");
+    between("1. a\n\nmid\n\n2. c").press("6", ctrlAlt);
+    expect(editor.save()).toBe("1. a\n2. mid\n3. c\n");
+    between("- a\n\n# mid\n\n- c").press("5", ctrlAlt);
+    expect(editor.save()).toBe("- a\n- mid\n- c\n");
+    between("- [x] a\n\nmid\n\n- [ ] c").type("[] ");
+    expect(editor.save()).toBe("- [x] a\n- [ ] mid\n- [ ] c\n");
+    between("- a\n\nmid\n\n- c").type("- ");
+    expect(editor.save()).toBe("- a\n- mid\n- c\n");
+    between("- a\n\nmid\n\n- c").press("Escape").press("Delete");
+    expect(editor.save()).toBe("- a\n- c\n");
+  });
+
+  it("come apart again with one undo", () => {
+    between("- a\n\nmid\n\n- c").press("Backspace").press("z", { ctrlKey: true });
+    expect(editor.save()).toBe("- a\n\nmid\n\n- c\n");
+  });
+
+  it("stay two where the page was written with two", () => {
+    editor.open("- a\n\n* b\n\nmid\n").caret("mid").type("- ");
+    expect(editor.save()).toBe("- a\n\n* b\n* mid\n");
+    editor.open("- a\n\n* b\n").caret("b").type("**x** ");
+    expect(editor.save()).toBe("- a\n\n* **x** b\n");
+  });
+});
