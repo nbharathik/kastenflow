@@ -9,6 +9,7 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import { DOMSerializer, Fragment, type Node as DocNode } from "@milkdown/kit/prose/model";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { isDay, linkWords } from "../../../../lib/dates";
 import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
@@ -51,10 +52,18 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view
   // Links inside read as page names, not as `[[brackets]]`.
   for (const link of dom.querySelectorAll<HTMLElement>("[data-wiki-link]")) {
     const target = parseWikiTarget(link.dataset.wikiLink ?? "");
-    link.textContent = target.alias || target.title;
+    link.textContent = linkWords(target.title, target.alias);
     link.className = "kasten-embed-link";
   }
   return dom;
+}
+
+/** Writes the days an embedded page links again, as another day has begun. */
+export function redrawDays(embed: HTMLElement): void {
+  for (const link of embed.querySelectorAll<HTMLElement>(".kasten-embed-link")) {
+    const target = parseWikiTarget(link.dataset.wikiLink ?? "");
+    if (isDay(target.title)) link.textContent = linkWords(target.title, target.alias);
+  }
 }
 
 /** Draws an embed into `dom`, which the link's node view owns. */

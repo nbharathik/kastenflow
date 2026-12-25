@@ -34,7 +34,7 @@ const OBJECT = "￼";
 const MASKED_MARKS = new Set(["inlineCode", "link", "code_inline", "inline_code"]);
 
 /** The words of a text block and where each of its characters is in the document. */
-function wordsOf(block: Node, pos: number): { text: string; at: number[] } {
+export function wordsOf(block: Node, pos: number): { text: string; at: number[] } {
   let text = "";
   const at: number[] = [];
   block.forEach((child, offset) => {

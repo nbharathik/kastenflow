@@ -89,6 +89,17 @@ export function nearDay(day: string, today: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const SHORT_DAY_YEAR = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+/** A day as it reads in a sentence: "Today", "Tomorrow", "Yesterday", else "Wed, Sep 23", with the year when it is not `today`'s. */
+export function mentionDay(day: string, today = dayFrom()): string {
+  if (Math.abs(daysBetween(today, day)) <= 1) return nearDay(day, today);
+  return (day.slice(0, 4) === today.slice(0, 4) ? SHORT_DAY : SHORT_DAY_YEAR).format(dateOf(day));
+}
+
+/** What a `[[title|alias]]` reads as: its own words, else the day it names, else the title. */
+export const linkWords = (title: string, alias = "", today?: string): string => alias.trim() || (isDay(title.trim()) ? mentionDay(title.trim(), today) : title.trim());
+
 /** "Sep 23 to Nov 28", with the years when they are not both `today`'s. */
 export function daySpan(from: string, to: string, today = isoDay(new Date())): string {
   const near = [from, to].every((day) => day.slice(0, 4) === today.slice(0, 4));

@@ -1,4 +1,4 @@
-# Pages: columns, width, folded properties and order
+# Pages: columns, width, folded properties, dates and order
 
 A few ways to shape a page and its place in the sidebar. The basics of writing are in
 [A tour of the app](guide.md#a-tour-of-the-app), and what each key does in
@@ -7,6 +7,7 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 - [Columns](#columns)
 - [Page width](#page-width)
 - [Fold a page's properties](#fold-a-pages-properties)
+- [Dates in the text](#dates-in-the-text)
 - [Order of sub-pages](#order-of-sub-pages)
 - [Pictures from the web](#pictures-from-the-web)
 - [The page menu](#the-page-menu)
@@ -88,6 +89,25 @@ A page with a lot of tags and properties can fold them into one line.
 
 Folding only changes how the page looks. The file is not touched, so nothing is
 written and Undo has nothing to take back.
+
+## Dates in the text
+
+A link to a day, such as `[[2027-01-01]]`, reads as a date: **Today**, **Tomorrow** or
+**Yesterday**, else the weekday and the day, with the year when it is another one. The day needs
+no page of its own. Point at it for the full date. A link with its own words
+(`[[2027-01-01|the launch]]`) keeps them.
+
+- **Write one:** type `@` and a day (`@tomorrow`, `@next fri 3pm`), or `@2027-01-01` and a space.
+- **Change it:** click it, or pick it with the arrow keys and press **Enter**. A small calendar
+  opens on it. Click a day, move with the arrow keys and **Page Up** or **Page Down** and press
+  **Enter**, or type a day in words ("in 3 weeks"). **Escape** leaves it as it was. One Undo
+  takes the change back.
+- **Open the day:** choose *Open the day* in the calendar, or **Ctrl+click** the date for a new
+  tab. A journal page is made when you write in it, not when you look.
+
+The file keeps the plain date, so it means the same in every app and on every day. `@2027-01-01`
+in a file from elsewhere is shown the same way and stays as it is written; put the cursor beside
+it to edit it by hand.
 
 ## Order of sub-pages
 

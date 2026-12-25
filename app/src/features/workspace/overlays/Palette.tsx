@@ -239,7 +239,7 @@ function meaningRows({ query, found, error }: ByMeaning): Row[] {
     key: `meaning:${n.path}`,
     icon: n.icon || lineIcon("page"),
     label: n.title,
-    detail: `${Math.round(n.score * 100)}% alike${n.excerpt ? ` · ${readable(n.excerpt)}` : ""}`,
+    detail: `${Math.round(n.score * 100)}% alike${n.excerpt ? ` · ${readable(n.excerpt, true)}` : ""}`,
     run: (how) => openPath(n.path, how),
   }));
 }
@@ -324,7 +324,7 @@ function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: stri
         key: `text:${h.path}`,
         icon: note ? iconOf(note) : lineIcon("page"),
         label: note ? titleOf(note) : h.title,
-        detail: readable(h.snippet),
+        detail: readable(h.snippet, true),
         run: (how) => openAt(h.path, { find: searchedWords(query) }, how),
       };
     });

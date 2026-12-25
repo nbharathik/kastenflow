@@ -38,6 +38,7 @@ import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
+import { atDateInputRule, atDatesPlugin } from "./blocks/at-dates";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
@@ -196,7 +197,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([keepFocus, typeAfterPicked])
     .use(clipboardPlugin)
     .use(fileLinks)
-    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
+    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
     .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, repeatTodo].flat())
@@ -211,7 +212,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
-    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
   // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
   // written after each step: it is written once, when all is in.

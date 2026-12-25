@@ -3,7 +3,7 @@
 import { iconGlyph } from "../pages/page/emoji";
 import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
-import { isDay, longDay } from "../../lib/dates";
+import { isDay, linkWords, longDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 
 const UNTITLED = /^untitled(-\d+)?$/;
@@ -44,12 +44,14 @@ export const templateIcon = (name: string) => lineIcon(TEMPLATE_ICONS[name] ?? "
 export const templateLabel = (name: string) => (name.charAt(0).toUpperCase() + name.slice(1)).replace(/[-_]/g, " ");
 
 /** Markdown as a reader sees it: no heading or list marks, link brackets,
- * emphasis marks or tags. For snippets in lists and search. */
-export function readable(markdown: string): string {
+ * emphasis marks or tags. For snippets in lists and search. With `days`,
+ * links to days read "Today" or "Fri, Jan 1": for what is only shown, never
+ * for what is kept. */
+export function readable(markdown: string, days = false): string {
   // Code spans keep their text as is; everything else loses its marks.
   const parts = markdown.split(/(`[^`\n]*`)/);
   return parts
-    .map((part, i) => (i % 2 === 1 ? part.slice(1, -1) : tableText(plainPart(part, i === 0))))
+    .map((part, i) => (i % 2 === 1 ? part.slice(1, -1) : tableText(plainPart(part, i === 0, days))))
     .join("")
     .replace(/\s+/g, " ")
     .trim();
@@ -65,10 +67,10 @@ function tableText(text: string): string {
     .replace(/(?:\s*·\s*){2,}/g, " · ");
 }
 
-function plainPart(text: string, first: boolean): string {
+function plainPart(text: string, first: boolean, days: boolean): string {
   const marks = /(^|\s)(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+|>\s*(?:\[![a-z]+\]\s*)?)/g;
   return (first ? text.replace(marks, "$1") : text.replace(/(\n\s*)(?:#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+|>\s*)/g, "$1"))
-    .replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, title: string, alias?: string) => alias ?? title)
+    .replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, title: string, alias?: string) => alias ?? (days ? linkWords(title) : title))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\*\*|__|~~|\\(?=[[\]*_#$])/g, "")
     .replace(/(?<![\p{L}\p{N}])[*_](?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])[*_](?![\p{L}\p{N}])/gu, "")

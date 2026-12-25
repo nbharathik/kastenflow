@@ -28,6 +28,7 @@ text), and only then joins it to the block above.
 | **Enter** with a block picked | Puts the cursor in it |
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down** | Move the block up or down |
 | **Ctrl+/** | Opens the menu of the block |
+| **Ctrl+Shift+H** | Gives the selected words the last colour you picked, or **Highlight** (`==words==`), from the colour button over them |
 | **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
 
@@ -70,7 +71,8 @@ and formulas.
 | **Backspace** at the start of the first line inside | Joins it to the title. Without a title, or in a quote, it takes the box off |
 
 A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
-its title, as in Obsidian. The icon of a callout opens a menu that lets it fold, or adds a title.
+its title, as in Obsidian, or with **Ctrl+Enter** inside it. Folding only changes how it looks: `+` and `-`
+say how it starts. The icon of a callout opens a menu that lets it fold, or adds a title.
 
 ## Tables
 
@@ -128,6 +130,7 @@ A formula on its own line:
 | ```` ``` ```` and a language, then Space or Enter | A block of code |
 | `$$ ` | A formula on its own line |
 | `**bold**`, `*slanted*`, `~~struck out~~`, `==highlighted==`, `` `code` ``, `$x^2$` | What they say |
+| `@2027-01-01 ` | A link to that day |
 | `->`, `<-`, `<->`, `=>` | Arrows |
 | An address, or `[words](address)` | A link |
 
