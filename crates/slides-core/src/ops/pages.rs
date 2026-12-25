@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_keys;
 use super::composites::follow_content;
 use super::geometry::{rect_of, refit, set_rect};
 use super::storyboard::TITLE_SLOTS;
@@ -253,6 +254,7 @@ impl Op for AddPageContents {
             .as_ref()
             .map_or_else(|| "Page contents".to_owned(), name_of);
         let mut top = vec![assemble(made, source, name)];
+        let cited = page::lift_citations(&mut top[0]);
         let mut taken = ids_on(slide);
         assign_ids(&mut top, &mut taken, cx.ids, true);
         let element = top.remove(0);
@@ -265,6 +267,7 @@ impl Op for AddPageContents {
             .min(slide.elements.len());
         slide.elements.insert(at, element);
         follow_content(slide);
+        cite_keys(size, theme, slide, cited, cx.ids);
         Ok(AddedPageContents { id, parts })
     }
 }
@@ -394,6 +397,7 @@ impl Op for UpdatePageContents {
             Some(form) => gather(made, form, area, Some(source), name),
             None => assemble(made, Some(source), name),
         }];
+        let cited = page::lift_citations(&mut top[0]);
         // What the person set on the element stays: its id, steps, link, words for those who cannot see it, lock, and a name they gave.
         let before = old.base();
         {
@@ -435,6 +439,7 @@ impl Op for UpdatePageContents {
             .ok_or_else(|| Error::no_element(&self.slide, &self.id))?;
         list[index] = top.remove(0);
         follow_content(slide);
+        cite_keys(size, theme, slide, cited, cx.ids);
         Ok(UpdatedPageContents {
             changed,
             edited: false,

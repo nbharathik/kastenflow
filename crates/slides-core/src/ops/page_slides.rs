@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_from_words;
 use super::composites::follow_content;
 use super::geometry::set_rect;
 use super::layout::placeholder_element;
@@ -226,6 +227,7 @@ impl Op for AddPageSlides {
                 None => suited(cx, id.clone(), &part, at, &self.sizes)?,
             };
             follow_content(&mut slide);
+            cite_from_words(&cx.deck.size, &cx.deck.theme, &mut slide, cx.ids);
             cx.deck.slides.insert(at, slide);
             at += 1;
             made.push(id);

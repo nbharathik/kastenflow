@@ -68,6 +68,7 @@ mod validate;
 mod tests;
 
 pub use changes::{Changes, Meta, Scope, Snapshot};
+pub(crate) use citations::cite_from_words;
 pub use collapse::similar_runs;
 pub use create::NewDeck;
 pub(crate) use diagram::DiagramBox;
