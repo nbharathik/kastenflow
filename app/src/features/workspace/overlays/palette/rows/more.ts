@@ -42,7 +42,7 @@ export function meaningGroup({ query, found, error }: ByMeaning): PaletteGroup {
     key: `file:${n.path}`,
     icon: n.icon || lineIcon("page"),
     label: n.title,
-    detail: `${Math.round(n.score * 100)}% alike${n.excerpt ? ` · ${readable(n.excerpt)}` : ""}`,
+    detail: `${Math.round(n.score * 100)}% alike${n.excerpt ? ` · ${readable(n.excerpt, true)}` : ""}`,
     path: n.path,
     run: (how) => openPath(n.path, how),
   }));

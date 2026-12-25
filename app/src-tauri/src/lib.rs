@@ -57,6 +57,7 @@ mod updates;
 mod vault_files;
 mod vault_path;
 mod web;
+mod web_picture;
 
 use tauri::{Manager, RunEvent};
 
