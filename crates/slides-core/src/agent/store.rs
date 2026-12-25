@@ -162,6 +162,12 @@ pub trait Store {
     /// The decks, most recently changed first.
     fn decks(&mut self) -> StoreResult<Vec<DeckInfo>>;
 
+    /// The deck's own name, for a store that also takes a title: an answer then names a file that is there, and a deck
+    /// asked for by its title and by its file is one deck. A name the store does not know comes back as it is.
+    fn own_name(&mut self, name: &str) -> String {
+        name.to_owned()
+    }
+
     fn read(&mut self, name: &str) -> StoreResult<DeckText>;
 
     /// Writes `text` as the deck `name` if the deck is still at the version

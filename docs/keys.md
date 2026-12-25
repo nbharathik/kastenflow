@@ -86,6 +86,9 @@ This list is made from the app's own.
 | --- | --- |
 | `Ctrl+O` | Import a PDF… |
 | `Ctrl+Alt+P` | Fold or unfold this page's properties |
+| `Ctrl+Alt+M` | Comment on this |
+| `F8` | Next comment |
+| `Shift+F8` | Previous comment |
 
 ### Agents
 
@@ -131,6 +134,7 @@ This list is made from the app's own.
 | `Esc, then Shift+↑ / ↓` | Select several blocks |
 | `Ctrl+Alt+T` | Group blocks into a toggle |
 | `Ctrl+Shift+M` | In a talk: say the block, or show it |
+| `Ctrl+Alt+K` | Copy link to the block |
 | `Alt+Shift+← / →` | Put the block into the column on the left / right, or beside the block above |
 | `Ctrl+/` | Turn into, colour, delete |
 

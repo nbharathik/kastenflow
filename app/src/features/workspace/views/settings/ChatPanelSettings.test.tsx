@@ -48,6 +48,15 @@ describe("Chat", () => {
     expect(words("ai.maxConcurrent")).toContain("waiting");
   });
 
+  it("shows the number in force when the one typed is out of range, also at the end of the range already", async () => {
+    render(<ChatPanelSettings />);
+    const box = await loaded("Agents working at once");
+    for (const typed of ["50", "60"]) {
+      await act(async () => typeInto(box, typed));
+      expect(number("Agents working at once").value).toBe("8");
+    }
+  });
+
   it("starts at the usual choices", async () => {
     render(<ChatPanelSettings />);
     expect((screen.getByRole("combobox", { name: "Selected text" }) as HTMLSelectElement).value).toBe("auto");

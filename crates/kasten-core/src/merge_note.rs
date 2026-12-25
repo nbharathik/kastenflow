@@ -21,7 +21,7 @@ use crate::ops::eol_of;
 use keys::{Stop, stamp};
 
 /// The value of a note's `updated` key, if it has one.
-fn updated(text: &str) -> Option<String> {
+pub(crate) fn updated(text: &str) -> Option<String> {
     key_blocks(split(text).prefix)
         .into_iter()
         .find(|(key, _)| key == "updated")
@@ -29,7 +29,7 @@ fn updated(text: &str) -> Option<String> {
 }
 
 /// `text` with its `updated` set to `when`.
-fn with_updated(text: &str, when: &str) -> String {
+pub(crate) fn with_updated(text: &str, when: &str) -> String {
     let parts = split(text);
     let eol = eol_of(text);
     join(

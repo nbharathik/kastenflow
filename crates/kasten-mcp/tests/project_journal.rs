@@ -199,3 +199,75 @@ fn a_batch_can_add_to_a_project_journal() {
         "one undo takes the batch back"
     );
 }
+
+#[test]
+fn a_project_is_found_by_its_name_and_a_wrong_one_makes_no_folder() {
+    let (v, k, s) = open();
+    let note = |title: &str, project: &str| {
+        call(
+            &k,
+            &s,
+            "create_note",
+            json!({"type": "page", "title": title, "project": project}),
+        )
+    };
+    for (n, name) in ["Photo organiser", "projects/photo-organiser", PROJECT]
+        .into_iter()
+        .enumerate()
+    {
+        let made = note(&format!("Page {n}"), name).unwrap();
+        assert_eq!(
+            made["result"]["path"],
+            format!("projects/photo-organiser/pages/page-{n}.md")
+        );
+    }
+    let err = note("Lost", "Photo organizer").unwrap_err();
+    assert!(err.contains("No project called Photo organizer"), "{err}");
+    let wrong = json!({"title": "Lost", "project": "Photo organizer"});
+    for tool in ["create_board", "create_diagram"] {
+        let err = call(&k, &s, tool, wrong.clone()).unwrap_err();
+        assert!(err.contains("No project called"), "{tool}: {err}");
+    }
+    assert!(!v.0.join("projects/photo-organizer").exists());
+    // Lists find a project the same way, and do not answer that it is empty.
+    let named = call(&k, &s, "list_notes", json!({"project": "Photo organiser"})).unwrap();
+    let slug = call(&k, &s, "list_notes", json!({"project": PROJECT})).unwrap();
+    assert_eq!(named, slug);
+    for (tool, args) in [
+        ("list_notes", json!({"project": "nope"})),
+        ("search", json!({"query": "photo", "project": "nope"})),
+    ] {
+        let err = call(&k, &s, tool, args).unwrap_err();
+        assert!(err.contains("No project called nope"), "{tool}: {err}");
+    }
+}
+
+#[test]
+fn nothing_is_written_for_a_day_no_calendar_has_or_for_no_text() {
+    let (v, k, s) = open();
+    let before = k.log(None, 50).unwrap().len();
+    for (tool, args, want) in [
+        (
+            "journal_append",
+            json!({"date": "2026-02-31", "markdown": "x"}),
+            "Not a day",
+        ),
+        ("get_journal", json!({"date": "2026-13-01"}), "Not a day"),
+        (
+            "journal_append",
+            json!({"markdown": " \n"}),
+            "nothing to add",
+        ),
+        ("capture", json!({"markdown": ""}), "nothing to add"),
+        (
+            "append",
+            json!({"note": "Photo organiser", "markdown": ""}),
+            "nothing to add",
+        ),
+    ] {
+        let err = call(&k, &s, tool, args).unwrap_err();
+        assert!(err.contains(want), "{tool}: {err}");
+    }
+    assert!(!v.0.join("journal/2026/2026-02-31.md").exists());
+    assert_eq!(k.log(None, 50).unwrap().len(), before);
+}
