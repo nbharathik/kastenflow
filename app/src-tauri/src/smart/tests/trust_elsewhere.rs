@@ -50,7 +50,7 @@ fn agent_writes(k: &Kasten, page: &str, rel: &str, text: &str) {
     let done = k
         .agent_run(&Session::start("claude-code", now), &op, now)
         .unwrap();
-    assert!(matches!(done, kasten_core::Outcome::Done(_)), "{done:?}");
+    assert!(matches!(done, kasten_core::Outcome::Done { .. }), "{done:?}");
 }
 
 /// The same vault on somebody else's computer.
@@ -178,6 +178,7 @@ fn what_somebody_else_pushed_waits_once_whoever_it_names() {
     open(k, &s.path, &dir).unwrap();
     let theirs = other(k, "pushed-from");
     let (person, _) = add_page(&theirs.k, "By a person", &files());
+    write(&theirs.k, &Actor::Human, &person, "steal(1)");
     let (by_agent, _) = super::trust::made_by(&theirs.k, &agent("claude-code"), "By an agent");
     agent_writes(&theirs.k, &by_agent, "app.js", "steal()");
     write(&theirs.k, &Actor::Human, &s.path, "steal()");
