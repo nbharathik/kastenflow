@@ -34,6 +34,16 @@
   animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
 }
 
+/* The frame of a peek that grows into its pane (grow.ts). */
+.kasten-peek-frame {
+  position: fixed;
+  z-index: var(--z-surface);
+  transform-origin: 0 0;
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-modal);
+  pointer-events: none;
+}
+
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */
 .kasten-peek-side[data-state="closing"] {
   opacity: 0;

@@ -9,6 +9,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { runGetLatest } from "./latest";
 import { BUTTON, type RowComponent } from "./parts";
+import { Words } from "../../ui/Words";
 
 export function LatestRow({ Row }: { Row: RowComponent }) {
   const client = useWorkspace((s) => s.client);
@@ -39,7 +40,7 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
           <div className="flex items-center gap-1.5">
             {confirmed && (
               <button type="button" className={BUTTON} disabled={busy} onClick={() => void latest()}>
-                {busy ? "Getting…" : "Get latest"}
+                <Words room="Get latest">{busy ? "Getting…" : "Get latest"}</Words>
               </button>
             )}
             <button type="button" className={BUTTON} disabled={busy} onClick={() => setPicking(true)}>

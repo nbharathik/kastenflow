@@ -4,6 +4,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { copyToClipboard } from "../copy";
 
 /** How long the copy button says how it went. */
@@ -31,7 +32,7 @@ export function Details({ text }: { text: string }) {
             {text}
           </pre>
           <Button tone="quiet" size="sm" className="-ml-2" onClick={() => void copyToClipboard(text).then((went) => setCopied(went ? "yes" : "no"))}>
-            <span aria-live="polite">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy" : "Copy"}</span>
+            <span aria-live="polite"><Words room="Copied">{copied === "yes" ? "Copied" : copied === "no" ? "Could not copy" : "Copy"}</Words></span>
           </Button>
         </div>
       )}
