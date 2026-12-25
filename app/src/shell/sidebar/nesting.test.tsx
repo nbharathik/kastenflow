@@ -93,7 +93,7 @@ describe("pages inside pages in the sidebar", () => {
     await act(async () => void dragAt("drop", row("Beta"), drag, 0));
     await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Moved 2 pages to Beta"]));
     expect((await pathOf("Route"))?.path).toBe("projects/beta/pages/route.md");
-    await act(async () => useWorkspace.getState().toasts[0]!.action!.run(useWorkspace.getState().toast));
+    await act(async () => useWorkspace.getState().toasts[0]!.action!.run());
     expect((await pathOf("Route"))?.path).toBe("library/route.md");
     expect((await pathOf("Stops"))?.path).toBe("library/stops.md");
   });
