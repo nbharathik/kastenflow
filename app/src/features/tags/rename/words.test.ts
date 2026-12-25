@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { TagRename } from "../../../lib/vault/types";
 import { doneWords, planLines } from "./words";
 
-const plan = (over: Partial<TagRename> = {}): TagRename => ({ from: "film", to: "cinema", merging: false, notes: 1, templates: 0, pages: 0, boards: [], collections: [], projects: [], smartPages: [], database: null, properties: [], views: [], differs: [], commit: null, ...over });
+const plan = (over: Partial<TagRename> = {}): TagRename => ({ from: "film", to: "cinema", merging: false, notes: 1, templates: 0, pages: 0, boards: [], collections: [], projects: [], smartPages: [], automations: [], database: null, properties: [], views: [], differs: [], commit: null, ...over });
 
 it("says what follows a tag's new name, and only what does", () => {
   expect(planLines(plan())).toEqual(["1 note carries the tag"]);
