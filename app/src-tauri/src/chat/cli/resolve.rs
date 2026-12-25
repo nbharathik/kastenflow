@@ -101,6 +101,29 @@ pub fn folders(places: &Places) -> Vec<PathBuf> {
     out
 }
 
+/// A program that is no agent: the first of `names` in `PATH`, in the usual
+/// folders, then in the package managers' own and `extra`.
+pub fn find(
+    names: &[&str],
+    extra: &[PathBuf],
+    places: &Places,
+    exists: &dyn Fn(&Path) -> bool,
+) -> Option<Found> {
+    // A windowed app on a Mac is not given the PATH the person's shell has.
+    let usual = ["/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from);
+    let mut all = folders(places);
+    all.extend(usual.into_iter().filter(|_| !places.windows));
+    all.extend(extra.iter().cloned());
+    all.into_iter()
+        .filter(|dir| dir.is_absolute())
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+        .find(|path| exists(path))
+        .map(|path| Found {
+            shim: places.windows && is_shim(&path),
+            path,
+        })
+}
+
 /// Every path the program may be at, best first.
 pub fn candidates(agent: Agent, places: &Places) -> Vec<PathBuf> {
     let names = agent.programs(places.windows);

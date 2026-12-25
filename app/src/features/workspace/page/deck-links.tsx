@@ -3,9 +3,9 @@
 // one inside the page (slide by slide, loaded when the first is shown), and
 // opening one.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { UpdatedBadge } from "../../health/UpdatedBadge";
@@ -17,7 +17,7 @@ import { projectTitle } from "../../boards/store";
 type DeckLinks = Required<Pick<LinkProvider, "decks" | "createDeck" | "mountDeck" | "openDeck">>;
 
 /** The deck view and the slide engine load when the first deck is shown. */
-const LazyDeckEmbed = lazy(() => import("../../slides/DeckEmbedView").then((m) => ({ default: m.DeckEmbedView })));
+const LazyDeckEmbed = lazyNow(() => import("../../slides/DeckEmbedView").then((m) => m.DeckEmbedView));
 
 export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined): DeckLinks {
   return {
@@ -48,9 +48,7 @@ export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined)
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <Suspense fallback={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>}>
-            <LazyDeckEmbed path={path} />
-          </Suspense>
+          <LazyDeckEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>} path={path} />
           <UpdatedBadge kind="deck" path={path} />
         </ViewBoundary>,
       );

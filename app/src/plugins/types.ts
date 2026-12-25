@@ -3,7 +3,7 @@
 // plugin gives only what it has, and with none turned on the window is the one
 // it always was.
 
-import type { ComponentType, LazyExoticComponent } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 import type { IconName } from "../ui/Icon";
 import type { Choice } from "../features/pages/editor/menus/catalog";
@@ -52,8 +52,8 @@ export interface PluginView {
   id: PluginViewId;
   title: string;
   icon: IconName;
-  /** Made with `React.lazy`, so the view's code loads when it is first opened. */
-  lazy: LazyExoticComponent<ComponentType<PluginViewProps>>;
+  /** Made with `lazyNow` (lib/lazy-now.tsx), so the view's code loads when it is first opened; `waiting` stands there until then. */
+  lazy: ComponentType<PluginViewProps & { waiting?: ReactNode }>;
   /** What a tab at this view is called and drawn with, when the place names a file; null for the view's own face. */
   face?: (place: Place) => { icon: IconName; title: string } | null;
   /** A small mark after a tab's name for how things stand there; it follows that by itself. */

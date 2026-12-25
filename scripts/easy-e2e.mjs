@@ -34,7 +34,7 @@ const KINDS = {
   "looks like the rest": "with the system's colours, what is chosen cannot be told from the rest",
   "far to the text": "Tab presses from the top of the window to the page's text",
 };
-const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to Card Library", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
+const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
 
 const args = process.argv.slice(2);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);

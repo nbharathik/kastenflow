@@ -121,6 +121,8 @@ impl Kasten {
         })?;
         let token = self.git_token();
         self.finish_get_latest(now)?;
+        self.join_after_new_start(&url, token.as_ref())
+            .map_err(|err| redacted(err, token.as_ref()))?;
         // The network, outside the write lock: typing goes on meanwhile.
         let fetched = history
             .fetch_latest(&url, token.as_ref())

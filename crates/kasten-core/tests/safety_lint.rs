@@ -86,6 +86,11 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-mcp/src/smart_draw/browser.rs",
+                1,
+                "the folder in the temporary place that this one picture of a smart page was drawn in, which it made itself",
+            ),
+            (
                 "crates/kasten-core/src/engine/guard/copy.rs",
                 2,
                 "the copy of the vault Kasten made for an agent to work in, in a folder outside the vault: a half-made one, or one whose changes the person took over or let go; only a folder with the marker file Kasten put there",
@@ -227,6 +232,11 @@ const RULES: &[Rule] = &[
                 "a trashed file whose bytes history holds at HEAD, when a person empties the trash",
             ),
             (
+                "crates/kasten-core/src/engine/voice.rs",
+                1,
+                "the sound of a slide the person recorded again or took away, only while history holds its very bytes at HEAD",
+            ),
+            (
                 "crates/kasten-core/src/engine/latest.rs",
                 1,
                 "Get latest's own journal in the cache",
@@ -240,6 +250,11 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/engine/undo_steps.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
+            ),
+            (
+                "crates/kasten-core/src/old_text/mod.rs",
+                2,
+                "the search in old versions' own files in the cache (never committed): what it found in history, once a person turns it off, and the mark that it is off, once it is on again; history itself is not touched",
             ),
             (
                 "crates/kasten-core/src/hard_links.rs",

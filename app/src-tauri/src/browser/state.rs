@@ -134,6 +134,15 @@ impl Registry {
             .collect()
     }
 
+    /// Since when the view hidden longest has been, if any is.
+    pub fn hidden_longest(&self) -> Option<Instant> {
+        self.live
+            .iter()
+            .filter(|e| !e.shown)
+            .filter_map(|e| e.hidden_at)
+            .min()
+    }
+
     /// The tab went to `url`.
     pub fn went(&mut self, id: &str, url: &str) {
         if let Some(entry) = self.live.iter_mut().find(|e| e.id == id) {
@@ -221,9 +230,11 @@ mod tests {
         r.add("a", "https://a.example/");
         r.add("b", "https://b.example/");
         r.went("a", "https://a.example/deep");
+        assert_eq!(r.hidden_longest(), None);
         // Nothing is stale while every view is shown, however long ago it was made.
         assert!(r.stale(start + TEN_MINUTES * 5, TEN_MINUTES).is_empty());
         r.hidden("a", start);
+        assert_eq!(r.hidden_longest(), Some(start));
         // Hidden, but not for long enough.
         assert!(
             r.stale(start + TEN_MINUTES - Duration::from_secs(1), TEN_MINUTES)

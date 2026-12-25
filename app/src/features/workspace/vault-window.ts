@@ -59,6 +59,21 @@ function anyRecord(): boolean {
 /** What is kept for the open vault. */
 export const kept = (): Saved | null => (open ? readSaved(open) : null);
 
+/** Whether a vault is open to keep things for. */
+export const keeps = (): boolean => open !== null;
+
+/** Which vault's record is open, to tell one vault's things in memory from another's. */
+export const openRecord = (): string | null => open;
+
+/** Whether some vault keeps something under `name`. */
+export function keptSomewhere(name: string): boolean {
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith(PREFIX) && readSaved(key)?.[name] !== undefined);
+  } catch {
+    return false;
+  }
+}
+
 /** Keeps `patch` for the open vault; without one there is nothing to keep it for. */
 export function keep(patch: Saved): void {
   if (!open) return;

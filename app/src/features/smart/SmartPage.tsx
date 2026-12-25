@@ -1,8 +1,9 @@
 import "./smart.css";
 import "./author/print.css";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { inTauri } from "../../lib/api";
 import { usePaneBars } from "../../shell/pane-bar";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -24,7 +25,7 @@ import { useVaultQuiet } from "./vault-changes";
 import { failureWords, NEEDS_APP_LINE, NO_VIEW_LINE, PICTURES_WARNING, UNFINISHED_LINE, UNFINISHED_NOTE } from "./words";
 
 /** The code editor loads when "Edit code" is first used. */
-const AuthorPane = lazy(() => import("./author/AuthorPane").then((m) => ({ default: m.AuthorPane })));
+const AuthorPane = lazyNow(() => import("./author/AuthorPane").then((m) => m.AuthorPane));
 
 interface Props {
   pagePath: string;
@@ -151,9 +152,7 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
       {side === "history" ? (
         <HistoryTab pagePath={pagePath} backend={asked} onRestored={again} />
       ) : side === "code" ? (
-        <Suspense fallback={<Wait label="Opening the editor" />}>
-          <AuthorPane pagePath={pagePath} pageId={pageId} title={title} backend={backend} author={author} />
-        </Suspense>
+          <AuthorPane waiting={<Wait label="Opening the editor" />} pagePath={pagePath} pageId={pageId} title={title} backend={backend} author={author} />
       ) : (
         smart()
       )}

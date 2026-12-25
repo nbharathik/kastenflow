@@ -258,8 +258,8 @@
     opacity: 1;
   }
   /* By its class: with `span` here, every letter typed in a page had the browser look at all the spans of the window again. */
-  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot:has(.ui-panebar-beside) > .ui-panebar-stroke,
-  .ui-panebar-slot:has([aria-expanded="true"]) > .ui-panebar-stroke {
+  .ui-panebar-crumb:is(:hover, :has(:focus-visible)) .ui-panebar-slot[data-beside] > .ui-panebar-stroke,
+  .ui-panebar-slot[data-open] > .ui-panebar-stroke {
     opacity: 0;
     transition: none;
   }

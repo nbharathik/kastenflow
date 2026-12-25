@@ -20,6 +20,22 @@ const LIST: &str = "mcpServers";
 /// The same in Codex' settings.
 const CODEX_LIST: &str = "mcp_servers";
 
+/// What an entry says when the app reaches KastenFlow over HTTP. An entry that starts a program has none of it: with
+/// both, an app refuses the entry or takes the wrong half.
+const OF_HTTP: [&str; 11] = [
+    "url",
+    "serverUrl",
+    "httpUrl",
+    "type",
+    "transport",
+    "headers",
+    "http_headers",
+    "env_http_headers",
+    "bearer_token",
+    "bearer_token_env_var",
+    "auth",
+];
+
 /// What is to be done with the entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Doing {
@@ -108,6 +124,11 @@ pub fn json_with(text: &str, list: &str, entry: Option<&Value>) -> Result<Option
         .filter(|old| old.is_object())
         .cloned()
         .unwrap_or(json!({}));
+    if entry.get("command").is_some()
+        && let Some(wanted) = wanted.as_object_mut()
+    {
+        wanted.retain(|key, value| value == "stdio" || !OF_HTTP.contains(&key.as_str()));
+    }
     for (key, value) in entry.as_object().into_iter().flatten() {
         wanted[key] = value.clone();
     }
@@ -122,47 +143,94 @@ pub fn json_with(text: &str, list: &str, entry: Option<&Value>) -> Result<Option
     json_entry::edit(text, list, NAME, Entry::Set(&wanted)).map(Some)
 }
 
+/// `written` with the line ends its lines had in `text`; a new line ends as the first one there does. (The parser writes
+/// every line end as `\n`.)
+fn with_line_ends(written: &str, text: &str) -> String {
+    let parts = |line: &'_ str| {
+        let bare = line.trim_end_matches(['\r', '\n']).len();
+        (line[..bare].to_owned(), line[bare..].to_owned())
+    };
+    let old: Vec<(String, String)> = text.split_inclusive('\n').map(parts).collect();
+    let usual = old.first().map_or("\n", |(_, end)| end.as_str());
+    let usual = if usual.is_empty() { "\n" } else { usual };
+    let mut at = 0;
+    let mut out = String::with_capacity(written.len() + 64);
+    for line in written.split_inclusive('\n') {
+        let (bare, end) = parts(line);
+        out.push_str(&bare);
+        if end.is_empty() {
+            continue;
+        }
+        match old[at..].iter().position(|(known, _)| *known == bare) {
+            Some(skipped) => {
+                at += skipped + 1;
+                let end = old[at - 1].1.as_str();
+                out.push_str(if end.is_empty() { usual } else { end });
+            }
+            None => out.push_str(usual),
+        }
+    }
+    out
+}
+
+/// What `edit` makes of a TOML file; none when that is what it says already.
+fn toml_edited(
+    text: &str,
+    edit: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
+) -> Result<Option<String>, String> {
+    let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
+    edit(&mut doc)?;
+    let written = with_line_ends(&doc.to_string(), text);
+    Ok((written != text).then_some(written))
+}
+
 /// Codex' settings with our entry in; none when it is there already.
 fn toml_set(text: &str, server: &Server, vault: &str) -> Result<Option<String>, String> {
-    let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
-    let list = doc.entry(CODEX_LIST).or_insert_with(|| {
-        // Only its entries have a heading: `[mcp_servers.kasten]`.
-        let mut table = Table::new();
-        table.set_implicit(true);
-        Item::Table(table)
-    });
-    let not_a_list = || format!("“{CODEX_LIST}” in it is not a list of servers");
-    let list = list.as_table_like_mut().ok_or_else(not_a_list)?;
-    let ours = list
-        .entry(NAME)
-        .or_insert_with(|| Item::Table(Table::new()))
-        .as_table_like_mut()
-        .ok_or_else(not_a_list)?;
-    let mut args = Array::new();
-    for arg in &server.args {
-        args.push(arg.as_str());
-    }
-    ours.insert("command", value(server.command.as_str()));
-    ours.insert("args", value(args));
-    let env = ours
-        .entry("env")
-        .or_insert_with(|| Item::Table(Table::new()))
-        .as_table_like_mut()
-        .ok_or_else(not_a_list)?;
-    env.insert("KASTEN_VAULT", value(vault));
-    let written = doc.to_string();
-    Ok((written != text).then_some(written))
+    toml_edited(text, |doc| {
+        let list = doc.entry(CODEX_LIST).or_insert_with(|| {
+            // Only its entries have a heading: `[mcp_servers.kasten]`.
+            let mut table = Table::new();
+            table.set_implicit(true);
+            Item::Table(table)
+        });
+        let not_a_list = || format!("“{CODEX_LIST}” in it is not a list of servers");
+        let list = list.as_table_like_mut().ok_or_else(not_a_list)?;
+        let ours = list
+            .entry(NAME)
+            .or_insert_with(|| Item::Table(Table::new()))
+            .as_table_like_mut()
+            .ok_or_else(not_a_list)?;
+        for key in OF_HTTP {
+            ours.remove(key);
+        }
+        let mut args = Array::new();
+        for arg in &server.args {
+            args.push(arg.as_str());
+        }
+        ours.insert("command", value(server.command.as_str()));
+        ours.insert("args", value(args));
+        let env = ours
+            .entry("env")
+            .or_insert_with(|| Item::Table(Table::new()))
+            .as_table_like_mut()
+            .ok_or_else(not_a_list)?;
+        env.insert("KASTEN_VAULT", value(vault));
+        Ok(())
+    })
 }
 
 /// Codex' settings without our entry; none when it is not there.
 fn toml_removed(text: &str) -> Result<Option<String>, String> {
-    let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
-    let removed = doc
-        .get_mut(CODEX_LIST)
-        .and_then(Item::as_table_like_mut)
-        .and_then(|list| list.remove(NAME))
-        .is_some();
-    Ok(removed.then(|| doc.to_string()))
+    let mut there = false;
+    let without = toml_edited(text, |doc| {
+        there = doc
+            .get_mut(CODEX_LIST)
+            .and_then(Item::as_table_like_mut)
+            .and_then(|list| list.remove(NAME))
+            .is_some();
+        Ok(())
+    })?;
+    Ok(without.filter(|_| there))
 }
 
 /// The settings with the entry written or removed; none when nothing is to be changed.
