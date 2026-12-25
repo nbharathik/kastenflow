@@ -17,6 +17,7 @@ const NAMES: Readonly<Record<string, string>> = {
   split_slide: "Split slide",
   rearrange_slide: "Change the slide’s look",
   add_part: "Add ready-made part",
+  update_talk_slides: "Update from the page",
   add_elements: "Add elements",
   patch_elements: "Change elements",
   transform_elements: "Move elements",

@@ -1,12 +1,11 @@
-import { DIALOG_OF, type ExportFormat } from "../exporting/choices.ts";
+import { type ExportKind, openExport } from "../export-dialog/choices.ts";
 import type { Command } from "./types.ts";
 
-const download = (format: ExportFormat, label: string): Command => ({
-  id: `file.export-${format}`,
+const exporting = (kind: ExportKind, label: string): Command => ({
+  id: `file.export-${kind}`,
   label,
   icon: "file-down",
-  // One dialog for all of them, opened on this one: it shows what the file will be and has its few choices.
-  run: ({ ui }) => ui.openDialog(DIALOG_OF[format]),
+  run: ({ ui }) => openExport(ui, kind),
 });
 
 /** File: what leaves the editor. */
@@ -17,17 +16,20 @@ export const fileCommands: Command[] = [
     icon: "rectangle-horizontal",
     run: ({ ui }) => ui.openDialog("page"),
   },
-  download("pptx", "Microsoft PowerPoint (.pptx)"),
-  download("pdf", "PDF document (.pdf)"),
-  download("png", "PNG images (.png)"),
-  download("markdown", "Markdown outline (.md)"),
-  download("html", "Web page (.html)"),
+  { id: "file.export", label: "Export…", icon: "download", run: ({ ui }) => openExport(ui) },
+  // Each kind by its own name, for the command palette.
+  exporting("pptx", "Export as PowerPoint…"),
+  exporting("pdf", "Export as PDF…"),
+  exporting("handout", "Export as handout…"),
+  exporting("png", "Export as pictures…"),
+  exporting("html", "Export as web page…"),
+  exporting("markdown", "Export as outline…"),
   {
     id: "file.print",
     label: "Print…",
     icon: "printer",
     keys: ["Mod+P"],
     scope: "global",
-    run: ({ ui }) => ui.openDialog("export"),
+    run: ({ ui }) => openExport(ui, "print"),
   },
 ];

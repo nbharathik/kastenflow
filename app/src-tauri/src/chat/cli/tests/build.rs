@@ -296,12 +296,20 @@ fn opencode_gets_the_mcp_server_and_asks_for_everything_but_reading_and_the_vaul
     let server = server_for(
         Path::new("C:\\Apps\\KastenFlow.exe"),
         Path::new("C:\\Notes"),
+        "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D",
     );
     let config = opencode_config(&server);
     assert_eq!(config["mcp"]["kasten"]["type"], "local");
     assert_eq!(
         config["mcp"]["kasten"]["command"],
-        serde_json::json!(["C:\\Apps\\KastenFlow.exe", "--mcp", "--vault", "C:\\Notes"])
+        serde_json::json!([
+            "C:\\Apps\\KastenFlow.exe",
+            "--mcp",
+            "--vault",
+            "C:\\Notes",
+            "--session",
+            "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D"
+        ])
     );
     assert_eq!(config["permission"], opencode_permission());
     let rules = opencode_permission();
@@ -342,6 +350,7 @@ fn the_mcp_config_is_written_to_the_cache_and_never_into_the_vault() {
     let server = server_for(
         Path::new("C:\\Apps\\KastenFlow.exe"),
         Path::new("C:\\Notes"),
+        "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D",
     );
     let cache = dir("cache");
     let vault = dir("vault");
@@ -356,7 +365,13 @@ fn the_mcp_config_is_written_to_the_cache_and_never_into_the_vault() {
     assert_eq!(written, claude_config(&server));
     assert_eq!(
         written["mcpServers"]["kasten"]["args"],
-        serde_json::json!(["--mcp", "--vault", "C:\\Notes"])
+        serde_json::json!([
+            "--mcp",
+            "--vault",
+            "C:\\Notes",
+            "--session",
+            "01K8ZQ5T3V9W2X4Y6Z8A0B1C2D"
+        ])
     );
     // A cache folder inside the vault is refused.
     let inside = vault.join(".agents");
@@ -494,4 +509,25 @@ fn the_names_a_thread_picks_an_agent_by_are_reserved_and_round_trip() {
         Agent::ClaudeCode.is_kasten_tool("mcp__kasten__append")
             && !Agent::ClaudeCode.is_kasten_tool("Bash")
     );
+}
+
+#[test]
+fn what_is_said_of_live_blocks_goes_on_the_same_plain_line() {
+    use crate::chat::cli::args::told_too;
+    use crate::chat::prompt::Blocks;
+    let plain = claude_args("c.json", None);
+    for blocks in [Blocks::Automatic, Blocks::Fewer, Blocks::Off] {
+        let args = told_too(plain.clone(), blocks.line());
+        let at = args
+            .iter()
+            .position(|a| a == "--append-system-prompt")
+            .unwrap();
+        assert_eq!(args.len(), plain.len());
+        assert_eq!(args[at + 1], format!("{} {}", plain[at + 1], blocks.line()));
+        assert!(
+            !args[at + 1].contains(['\n', '"', '%', '&', '|', '<', '>', '^']),
+            "{}",
+            args[at + 1]
+        );
+    }
 }

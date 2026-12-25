@@ -5,12 +5,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { readDateFilter } from "../../library/date-filter";
+import { ASKED, KEY } from "./overview-tab";
 import { DEFAULT_SORT, NO_FILTERS, type ItemFilters, type Sort, type SortKey } from "./items";
 
 export type Mode = "table" | "gallery";
 
 export interface OverviewPrefs {
-  /** `all`, `captures`, `tasks`, `graph`, or `table:<name>`. */
+  /** `all` (called Pages), `tasks`, `board`, `timeline`, `captures`, `graph`, or `table:<name>`. */
   tab: string;
   mode: Mode;
   sort: Sort;
@@ -19,9 +20,8 @@ export interface OverviewPrefs {
 
 export const DEFAULT_PREFS: OverviewPrefs = { tab: "all", mode: "table", sort: DEFAULT_SORT, filters: NO_FILTERS };
 
-const KEY = (folder: string) => `kasten.overview:${folder}`;
 const SORT_KEYS: readonly SortKey[] = ["updated", "created", "title", "type"];
-const KINDS = ["all", "page", "card", "board", "deck"] as const;
+const KINDS = ["all", "page", "card", "board", "deck", "diagram"] as const;
 
 /** Reads saved preferences, taking only what is valid. */
 export function readPrefs(raw: unknown): OverviewPrefs {
@@ -49,19 +49,6 @@ function load(folder: string): OverviewPrefs {
   }
 }
 
-/** What a tab is asked to be shown on, from outside the overview: `showOverviewTab`. */
-const ASKED = "kasten-overview-tab";
-
-/** Makes the overview of the project in `folder` show `tab`, whether it is open already or opens next. */
-export function showOverviewTab(folder: string, tab: string): void {
-  try {
-    localStorage.setItem(KEY(folder), JSON.stringify({ ...load(folder), tab }));
-  } catch {
-    // An overview that is open hears it below.
-  }
-  window.dispatchEvent(new CustomEvent(ASKED, { detail: { folder, tab } }));
-}
-
 /** The project's overview preferences and a way to change some of them. */
 export function useOverviewPrefs(folder: string): [OverviewPrefs, (patch: Partial<OverviewPrefs>) => void] {
   const [prefs, setPrefs] = useState<OverviewPrefs>(() => load(folder));
@@ -71,6 +58,9 @@ export function useOverviewPrefs(folder: string): [OverviewPrefs, (patch: Partia
       if (asked.folder === folder) setPrefs((current) => ({ ...current, tab: asked.tab }));
     };
     window.addEventListener(ASKED, hear);
+    // Asked for while this one was hidden behind another tab: it hears of it as it is shown again.
+    const kept = load(folder);
+    setPrefs((current) => (current.tab === kept.tab ? current : { ...current, tab: kept.tab }));
     return () => window.removeEventListener(ASKED, hear);
   }, [folder]);
   const patch = useCallback(

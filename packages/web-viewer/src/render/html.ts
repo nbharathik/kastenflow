@@ -17,10 +17,6 @@ export interface HtmlOptions {
   math?(tex: string, display: boolean): string;
   /** Code with its colours, as HTML the caller made from escaped text; null leaves it plain. */
   code?(lang: string, text: string): string | null;
-  /** A picture's size in CSS pixels at the width of the text, written as its `width` and `height`; `scale` is the page's own choice of size. */
-  size?(picture: Picture, scale: number): { width: number; height: number } | null;
-  /** Put in front of every `id`, so that several pages can stand in one document. */
-  ids?: string;
   /** Every toggle and folded callout stands open, for paper. */
   unfolded?: boolean;
   /** Read pictures at once instead of when they come into view, for paper. */
@@ -29,6 +25,10 @@ export interface HtmlOptions {
   styled?: boolean;
   /** Leave out HTML comments and tags the app does not draw. They are shown as text otherwise. */
   dropRaw?: boolean;
+  /** Put in front of every id, so that a page shown inside another shares none with it. */
+  ids?: string;
+  /** How large a picture is shown, in CSS pixels; `scale` is what its page says. The browser keeps the room free until it is there. */
+  size?(picture: Picture, scale: number): { w: number; h: number } | null;
 }
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -51,13 +51,19 @@ const attribute = (name: string, value: string | null | undefined): string => (v
 
 const webHref = (target: Target) => (target.to === "web" ? target.href : null);
 
+/** A column's share as a class, in steps of 5 percent: no style may be written into the page. */
+const share = (width: number | undefined): string => (width === undefined ? "" : ` share-${Math.min(95, Math.max(5, Math.round(width / 5) * 5))}`);
+
 export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
-  const headings = new Map<string, string>();
   const ids = escapeHtml(options.ids ?? "");
+  /** Footnotes named so far: the way back goes to the first place that names one. */
+  const named = new Set<number>();
+  const headings = new Map<string, string>();
   const lazy = options.eager ? "" : ' loading="lazy"';
   gather(page.blocks);
+  const body = blocks(page.blocks);
   const notes = page.footnotes.length > 0 ? `<section class="footnotes"><ol>${page.footnotes.map(footnote).join("")}</ol></section>` : "";
-  return blocks(page.blocks) + notes;
+  return body + notes;
 
   /** Headings by their text, for links to one on this page. */
   function gather(list: readonly Block[]): void {
@@ -85,11 +91,9 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
 
   function image(picture: Picture, alt: string, title?: string, scale = 1): string {
     const src = pictureAddress(options.src?.(picture));
-    if (src) {
-      const size = options.size?.(picture, scale);
-      const sized = size ? ` width="${Math.round(size.width)}" height="${Math.round(size.height)}"` : "";
-      return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)}${sized}${lazy}>`;
-    }
+    const size = src ? options.size?.(picture, scale) : null;
+    const room = size ? ` width="${Math.round(size.w)}" height="${Math.round(size.h)}"` : "";
+    if (src) return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${attribute("title", title)}${room}${lazy}>`;
     const label = escapeHtml(alt || title || "Picture");
     return picture.from === "web" ? anchor({ to: "web", href: picture.href }, label, "picture") : `<span class="picture">${label}</span>`;
   }
@@ -121,8 +125,11 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
         return anchor(node.target, escapeHtml(node.label), "mention");
       case "picture":
         return image(node.picture, node.alt, node.title);
-      case "footnote":
-        return `<sup class="footnote"><a href="#${ids}fn-${node.n}">${node.n}</a></sup>`;
+      case "footnote": {
+        const from = named.has(node.n) ? "" : ` id="${ids}fnref-${node.n}"`;
+        named.add(node.n);
+        return `<sup class="footnote"${from}><a href="#${ids}fn-${node.n}">${node.n}</a></sup>`;
+      }
       case "cite":
         return `<span class="cite"${attribute("title", node.works.map((w) => w.title ?? w.key).join("; "))}>${escapeHtml(node.label)}</span>`;
       case "raw":
@@ -169,7 +176,7 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
       case "toggle":
         return `<details class="toggle"${node.open || options.unfolded ? " open" : ""}><summary>${text(node.summary)}</summary>${blocks(node.children)}</details>`;
       case "columns":
-        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column, i) => `<div class="column"${options.styled && node.widths[i] ? ` style="flex-grow:${Number(node.widths[i].toFixed(2))}"` : ""}>${blocks(column)}</div>`).join("")}</div>`;
+        return `<div class="columns columns-${node.columns.length}">${node.columns.map((column, i) => `<div class="column${share(node.widths[i])}"${options.styled && node.widths[i] ? ` style="flex-grow:${Number(node.widths[i].toFixed(2))}"` : ""}>${blocks(column)}</div>`).join("")}</div>`;
       case "code":
         return `<pre${attribute("data-lang", node.lang)}><code>${options.code?.(node.lang, node.text) ?? escapeHtml(node.text)}</code></pre>`;
       case "math":
@@ -196,6 +203,10 @@ export function pageToHtml(page: Page, options: HtmlOptions = {}): string {
   }
 
   function footnote(note: Footnote): string {
-    return `<li id="${ids}fn-${note.n}" value="${note.n}">${blocks(note.children)}</li>`;
+    // The way back stands at the end of the note's last line; paper has none to press.
+    const back = named.has(note.n) && !options.unfolded ? ` <a class="footnote-back" href="#${ids}fnref-${note.n}" title="Back to the text">↩</a>` : "";
+    const inner = blocks(note.children);
+    const body = inner.endsWith("</p>") ? `${inner.slice(0, -4)}${back}</p>` : inner + back;
+    return `<li id="${ids}fn-${note.n}" value="${note.n}">${body}</li>`;
   }
 }

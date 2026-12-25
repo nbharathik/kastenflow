@@ -15,8 +15,9 @@ import { startNewBoard } from "../../boards/store";
 import { useSlideNumbers } from "../../slides/slide-numbers-state";
 import { goToSlides } from "../../slides/return-to-slides";
 import { startNewDeck } from "../../slides/store";
+import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
-import { chatShortcut } from "../../chat/focus";
+import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
@@ -28,7 +29,7 @@ import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { showKeptWords } from "../page/kept-words";
-import { notSavedWords } from "../page/not-saved";
+import { notSavedWords, whereWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
@@ -40,7 +41,7 @@ import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject, exportOpenPage, printOpenPage } from "../../projects/export/request";
-import { openCurrentOverview } from "../../projects/overview/open";
+import { openProjectHere } from "../../projects/panel/open";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
@@ -49,6 +50,7 @@ import { openBackupWizard } from "../../backup/wizard";
 import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
+import { renameTagInFront } from "../../tags/rename/request";
 import type { Need } from "./needs";
 import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
@@ -89,6 +91,7 @@ export const COMMANDS: Command[] = [
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
   { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
+  { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
   { id: "collections", label: "Go to Collections", words: "saved searches queries filters smart lists", run: () => workspace().go({ view: "collections" }) },
   { id: "new-collection", label: "New collection…", words: "save search saved filter smart list query create", run: () => newCollection() },
   { id: "calendar", label: "Go to Calendar", words: "month week dates due schedule", run: () => workspace().go({ view: "calendar" }) },
@@ -96,6 +99,7 @@ export const COMMANDS: Command[] = [
   { id: "new-board", label: "New whiteboard", words: "board canvas map brainstorm create", run: () => startNewBoard() },
   { id: "slides", label: "Go to Slides", words: "decks presentation talk powerpoint continue back return", run: () => goToSlides() },
   { id: "new-deck", label: "New deck", words: "slides presentation talk powerpoint create", run: () => startNewDeck() },
+  { id: "write-talk", label: "Write a talk", words: "slides presentation speak deck page new create outline", run: () => void writeTalk() },
   { id: "slide-numbers-off", label: "Turn off slide numbers in every deck…", words: "slides decks presentation page numbers footer remove hide all", run: () => useSlideNumbers.getState().show() },
   { id: "highlights", label: "Go to Highlights", words: "pdf reader sources papers annotations quotes", run: () => workspace().go({ view: "highlights" }) },
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
@@ -112,16 +116,21 @@ export const COMMANDS: Command[] = [
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
   { id: "review-weekly", label: "Weekly review", words: "week routine decisions completed projects reminder look back", run: () => workspace().go({ view: "reviews", path: "weekly" }) },
   { id: "calendar-subscribe", label: "Subscribe to a calendar…", words: "calendar ics ical google outlook icloud webcal feed url add events", run: () => openSettingsAt({ group: "calendar", row: "calendar.subscribe" }) },
-  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openCurrentOverview() },
+  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere() },
+  { id: "project-panel", label: "Open project overview in the panel", words: "project tab right status progress pinned page tree quick add", run: () => openProjectHere("panel") },
+  { id: "project-side", label: "Open project overview in a side peek", words: "project look over beside status progress", run: () => openProjectHere("side") },
+  { id: "project-full", label: "Open project overview full size", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere("full") },
+  { id: "project-layout", label: "Change project layout", words: "project page columns board notes timeline tasks sub-pages arrange", run: () => void import("../../projects/layouts/request").then((m) => m.changeCurrentLayout()) },
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
+  { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
   { id: "export-page", label: "Export this page…", words: "pdf word docx html web page markdown save as download share send file", needs: "page", run: () => exportOpenPage() },
   { id: "export-project", label: "Export a project…", words: "pdf word html markdown bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
-  { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel claude message box focus", run: () => chatShortcut() },
+  { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
   { id: "chat-add-selection", label: "Add selection to chat", words: "ai snippet quote context selected text keep ask", run: () => void import("../../chat/selection/add").then((m) => m.addSelectionToChat()) },
   { id: "chat-copy-answer", label: "Copy the last chat answer", words: "ai assistant reply copy clipboard response", run: () => void import("../../chat/keys").then((m) => m.copyShownAnswer()) },
-  { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: () => void import("../../chat/keys").then((m) => m.focusComposer()) },
+  { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: focusComposer },
   { id: "running-chats", label: "Show running chats", words: "agents working background paused progress chats busy", run: () => useRunningChats.getState().show(true) },
   { id: "chat", label: "Go to Chat", words: "ai assistant ask claude model llm conversation", run: () => workspace().go({ view: "chat" }) },
   { id: "trash", label: "Go to Trash", words: "deleted restore", run: () => workspace().go({ view: "trash" }) },
@@ -188,7 +197,7 @@ export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...
 /** Saves everything open; a page that cannot be saved is named. */
 async function saveNow(): Promise<void> {
   const files = await flushOpenPage();
-  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. What you typed is still in ${files.length > 1 ? "their tabs" : "its tab"}`, { failed: true, again: () => void saveNow() });
+  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. ${whereWords(files)}`, { failed: true, again: () => void saveNow() });
 }
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
@@ -276,7 +285,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then ↑ / ↓", "Select blocks"],
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
-      ["Alt+Shift+← / →", "Move into the column on the left / right"],
+      ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
+      ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],
   },

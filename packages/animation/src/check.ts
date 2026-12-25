@@ -2,7 +2,7 @@
 // picture or over each other, words too small or too pale, a step in which nothing moves. It also makes one sheet of small pictures,
 // the start, the middle and the end of every step, so whoever wrote the program can see what they made.
 
-import type { AnimationFile } from "./file";
+import { type AnimationFile, drawnFrom } from "./file";
 import { bestMoment, faultOf, paint, type Picture, pictureAt, type PictureOptions, stepEnd, stepsFor, toBlob, withPlayer } from "./pictures";
 import type { Fault, Moment, Player, PlayerState, WordsReport } from "./player";
 import { LIGHT } from "./theme";
@@ -29,6 +29,8 @@ export interface CheckResult {
   sheet: Blob | null;
   /** A still for the file, at the moment it has now or the best one. */
   still: Picture | null;
+  /** What the file notes of this run, to keep with the still: what it was drawn from, the steps and the program's own description. */
+  settings: Pick<AnimationFile["settings"], "still" | "steps" | "description"> | null;
 }
 
 /** What is looked for, with where it begins to matter. */
@@ -150,7 +152,7 @@ async function sheetOf(pictures: { label: string; svg: string }[], file: Animati
 
 /** Runs an animation out of sight and tells what is right and wrong with it. Never throws for a fault of the program. */
 export async function checkAnimation(file: AnimationFile, options: PictureOptions = {}): Promise<CheckResult> {
-  const none: CheckResult = { ok: false, error: null, warnings: [], steps: [], seconds: null, controls: [], description: "", logs: [], sheet: null, still: null };
+  const none: CheckResult = { ok: false, error: null, warnings: [], steps: [], seconds: null, controls: [], description: "", logs: [], sheet: null, still: null, settings: null };
   try {
     return await withPlayer(file, options, async (player, state) => {
       const { remarks, pictures } = await look(player, file, state);
@@ -169,6 +171,7 @@ export async function checkAnimation(file: AnimationFile, options: PictureOption
         logs: state.logs,
         sheet: await sheetOf(pictures, file),
         still,
+        settings: { still: { of: await drawnFrom(file), step: still.step, time: Math.round(still.time * 1000) / 1000 }, steps: stepsFor(state), ...(state.about && { description: state.about }) },
       };
     });
   } catch (error) {

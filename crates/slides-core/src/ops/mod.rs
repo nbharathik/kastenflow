@@ -56,6 +56,7 @@ mod step_fx;
 mod steps;
 mod storyboard;
 mod tables;
+mod talk;
 mod templates;
 mod text;
 mod theme;
@@ -68,11 +69,13 @@ mod tests;
 pub use changes::{Changes, Meta, Scope, Snapshot};
 pub use collapse::similar_runs;
 pub use create::NewDeck;
+pub(crate) use diagram::DiagramBox;
 pub use engine::{Applied, Engine};
 pub(crate) use layout::{placeholder_element, put_on};
+pub(crate) use mermaid::AddMermaid;
 pub use steps::{MOST_STEPS, order_of, reading_order, steps_in_use, steps_required};
 pub use templates::template_of;
-pub(crate) use util::{assign_ids, ids_on};
+pub(crate) use util::{assign_ids, ids_on, remap_anchors};
 
 /// What an operation may touch. Its `run` gets the deck and a source of ids.
 pub struct Cx<'a> {
@@ -177,7 +180,7 @@ use layouts::{AddLayout, DeleteLayout, EditLayout, MoveLayout};
 use layouts_design::{ResetSlides, SaveLayout, SetLayoutDesign};
 use layouts_import::ImportLayouts;
 use marks::AcceptMarks;
-use mermaid::{AddMermaid, UpdateMermaid};
+use mermaid::UpdateMermaid;
 use page::SetPageSize;
 use page_slides::AddPageSlides;
 use pages::{AddPageContents, UpdatePageContents};
@@ -198,6 +201,7 @@ use tables::{
     ClearCells, DeleteColumns, DeleteRows, DistributeTable, InsertColumns, InsertRows, MergeCells,
     ResizeColumn, SetCellBorders, SetCellFill, SetCells, SetTableStyle, UnmergeCells,
 };
+use talk::UpdateTalkSlides;
 use templates::ApplyTemplate;
 use text::*;
 use theme::*;
@@ -251,6 +255,7 @@ registry![
     AddPageSlides,
     AddStoryboardSlides,
     AcknowledgeSource,
+    UpdateTalkSlides,
     PatchElements,
     TransformElements,
     DeleteElements,

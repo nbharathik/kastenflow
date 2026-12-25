@@ -144,7 +144,7 @@ export async function articlesOf(set: ExportSet, choices: ExportChoices, how: Ho
         const asset = picture.from === "vault" ? set.assets.get(picture.path) : undefined;
         if (!asset?.width || !asset.height) return null;
         const width = Math.min(asset.width, COLUMN) * scale;
-        return { width, height: Math.max(1, (width * asset.height) / asset.width) };
+        return { w: width, h: Math.max(1, (width * asset.height) / asset.width) };
       },
       ...(math ? { math: math.mathHtml } : {}),
       ...(code ? { code } : {}),

@@ -1,7 +1,7 @@
 //! Working out the setup to save from a project, with every check, writing
 //! nothing: the name and file name, the project, each page named (a page of
 //! this project that can be read and is small enough), the skeleton of each,
-//! the schemas of the project's tags and the manifest that lists them. The
+//! the whiteboards, decks and diagrams named (setup_things.rs), the schemas of the project's tags and the manifest that lists them. The
 //! save and the dialog's checklist are in setup_save.rs.
 
 use std::collections::{BTreeSet, HashMap};
@@ -12,10 +12,11 @@ use serde_json::{Map, Value};
 use super::Kasten;
 use super::setup_save_manifest::{icon_of, manifest_text, summary_of};
 use super::setup_saved::{
-    MAX_FILE_BYTES, MAX_NAME_CHARS, MAX_PAGES, MAX_TOTAL_BYTES, PROJECT_PAGE, folder_path, page_ok,
+    MAX_FILE_BYTES, MAX_NAME_CHARS, MAX_PAGES, MAX_TOTAL_BYTES, PROJECT_PAGE, file_ok, folder_path,
     plain, tag_ok, yaml_path,
 };
 use super::setup_skeleton::skeleton;
+use super::setup_things::{KINDS, Kept, MAX_THINGS, MAX_THINGS_BYTES, held, kind_of};
 use crate::error::{Error, Result};
 use crate::frontmatter::split;
 use crate::note::NoteMeta;
@@ -38,6 +39,8 @@ pub(super) struct SavePlan {
     pub title: String,
     /// The page's `projects/…` paths that are kept.
     pub pages: Vec<String>,
+    /// The whiteboards, decks and diagrams that are kept, the same.
+    pub things: Vec<String>,
     /// Each file by its vault path with its text.
     pub files: Vec<(String, String)>,
 }
@@ -172,6 +175,26 @@ pub(super) fn kept_props(page_text: &str) -> Map<String, Value> {
         .collect()
 }
 
+/// The file name of `path` in the setup, in the folder `folder`: its own, numbered
+/// when another file there has it (`names`, in lower case).
+fn free_rel(path: &str, folder: &str, ext: &str, names: &mut BTreeSet<String>) -> Result<String> {
+    let base = path.rsplit('/').next().unwrap_or_default();
+    let stem = base.strip_suffix(ext).unwrap_or(base);
+    let mut rel = format!("{folder}/{base}");
+    let mut k = 2;
+    while names.contains(&rel.to_lowercase()) {
+        rel = format!("{folder}/{stem}-{k}{ext}");
+        k += 1;
+    }
+    if !file_ok(&rel, folder, ext) {
+        return Err(Error::Invalid(format!(
+            "“{stem}” has a file name a setup cannot keep"
+        )));
+    }
+    names.insert(rel.to_lowercase());
+    Ok(rel)
+}
+
 impl Kasten {
     /// The file stems of the tag schemas the project's notes use.
     pub(super) fn schema_stems(&self, notes: &[NoteMeta], folder: &str) -> Result<Vec<String>> {
@@ -226,6 +249,13 @@ impl Kasten {
         };
         wanted.sort();
         wanted.dedup();
+        let (things, wanted): (Vec<String>, Vec<String>) =
+            wanted.into_iter().partition(|path| kind_of(path).is_some());
+        if things.len() > MAX_THINGS {
+            return Err(Error::Invalid(format!(
+                "A setup keeps at most {MAX_THINGS} whiteboards, decks and diagrams"
+            )));
+        }
         if wanted.len() > MAX_PAGES {
             return Err(Error::Invalid(format!(
                 "A setup keeps at most {MAX_PAGES} pages"
@@ -270,23 +300,31 @@ impl Kasten {
             .collect();
         let mut names: BTreeSet<String> = BTreeSet::new();
         let mut files: Vec<(String, String)> = Vec::new();
+        // Where everything goes comes first: links between them lead there.
+        let mut kept = Kept::default();
         let mut rels: Vec<String> = Vec::new();
         for (n, note) in sources.iter().enumerate() {
-            let base_name = note.meta.path.rsplit('/').next().unwrap_or_default();
-            let mut name = base_name.to_owned();
-            let mut k = 2;
-            while names.contains(&name.to_lowercase()) {
-                name = format!("{}-{k}.md", base_name.trim_end_matches(".md"));
-                k += 1;
+            let rel = free_rel(&note.meta.path, "pages", ".md", &mut names)?;
+            kept.file(&note.meta.path, &rel);
+            if let Some(id) = &note.meta.id {
+                kept.id(id, &format!("p{}", n + 1));
             }
-            let rel = format!("pages/{name}");
-            if !page_ok(&rel) {
-                return Err(Error::Invalid(format!(
-                    "“{}” has a file name a setup cannot keep",
-                    note.meta.title
-                )));
+            rels.push(rel);
+        }
+        let mut thing_rels: Vec<String> = Vec::new();
+        for path in &things {
+            if !path.starts_with(&prefix) || path.contains("..") {
+                return Err(Error::Invalid(format!("“{path}” is not in this project")));
             }
-            names.insert(name.to_lowercase());
+            if agent {
+                self.writable(path)?;
+            }
+            let Some(kind) = kind_of(path) else { continue };
+            let rel = free_rel(path, kind.folder, kind.ext, &mut names)?;
+            kept.file(path, &rel);
+            thing_rels.push(rel);
+        }
+        for (n, (note, rel)) in sources.iter().zip(&rels).enumerate() {
             let parent = note
                 .meta
                 .parent
@@ -300,8 +338,15 @@ impl Kasten {
                 parent,
                 &project_page.title,
             )?;
+            let text = kept.page(&text, &note.meta.path, rel, &folder);
             files.push((format!("{}/{rel}", folder_path(&slug)), text));
-            rels.push(rel);
+        }
+        let mut things_bytes = 0;
+        for (n, (path, rel)) in things.iter().zip(&thing_rels).enumerate() {
+            for (rel, text) in held(&self.vault, path, rel, n + 1, &project_page.title, &kept)? {
+                things_bytes += text.len();
+                files.push((format!("{}/{rel}", folder_path(&slug)), text));
+            }
         }
         let stems = self.schema_stems(&notes, &folder)?;
         for stem in &stems {
@@ -319,18 +364,32 @@ impl Kasten {
         }
         let home = rels.first().map_or(PROJECT_PAGE, String::as_str);
         let props = kept_props(&project_note.text);
+        let of_kind: Vec<Vec<String>> = KINDS
+            .iter()
+            .map(|kind| {
+                let mine = thing_rels.iter().filter(|rel| rel.ends_with(kind.ext));
+                mine.cloned().collect()
+            })
+            .collect();
+        let mut counts = vec![(rels.len(), "page", "pages")];
+        let mut lists: Vec<(&str, &[String])> = vec![("pages", &rels)];
+        for (kind, mine) in KINDS.iter().zip(&of_kind) {
+            counts.push((mine.len(), kind.word, kind.words));
+            lists.push((kind.folder, mine));
+        }
+        counts.push((stems.len(), "tag database", "tag databases"));
+        lists.push(("tags", &stems));
         let manifest = manifest_text(
             &title,
             &icon_of(project_page),
-            &summary_of(rels.len(), stems.len()),
+            &summary_of(&counts),
             home,
             &props,
-            &rels,
-            &stems,
+            &lists,
         )?;
         files.push((yaml_path(&slug), manifest));
         let total: usize = files.iter().map(|(_, text)| text.len()).sum();
-        if total > MAX_TOTAL_BYTES {
+        if total - things_bytes > MAX_TOTAL_BYTES || things_bytes > MAX_THINGS_BYTES {
             return Err(Error::Invalid(
                 "That is too large to keep as a setup".to_owned(),
             ));
@@ -339,6 +398,7 @@ impl Kasten {
             slug,
             title,
             pages: wanted,
+            things,
             files,
         })
     }

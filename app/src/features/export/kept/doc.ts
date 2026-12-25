@@ -3,7 +3,7 @@
 import { DECK_KINDS, DECK_WAYS } from "./deck";
 import { PAGE_KINDS, PAGE_WAYS, type Kept } from "./page";
 
-const WORDS = { itself: "Yes", simpler: "Simpler", picture: "Picture", words: "In words" } as const;
+const WORDS = { itself: "Yes", simpler: "Simpler", picture: "Picture", words: "In words", left: "Left out" } as const;
 
 /** What a cell of the table says: "Simpler: a table of its rows". */
 export function cellWords(kept: Kept): string {

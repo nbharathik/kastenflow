@@ -19,6 +19,21 @@ const NEAR = 3;
 /** What opened each menu, popup and dialog that is open now. */
 const openers = new WeakMap<Element, Place>();
 
+/** Where the caret was in a text, which starts at its beginning again when it is given the focus. */
+const carets = new WeakMap<HTMLElement, Range>();
+
+function keepCaret(el: HTMLElement): void {
+  const selection = document.getSelection();
+  if (el.isContentEditable && selection?.rangeCount && el.contains(selection.anchorNode)) carets.set(el, selection.getRangeAt(0).cloneRange());
+}
+
+function putCaretBack(el: HTMLElement, range: Range | undefined): void {
+  if (!range || !el.contains(range.startContainer) || !el.contains(range.endContainer)) return;
+  const selection = document.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 /** Whether nothing real has the focus: it falls to the page when what had it is taken away. */
 export function focusIsLost(): boolean {
   const now = document.activeElement;
@@ -28,8 +43,12 @@ export function focusIsLost(): boolean {
 /** Gives `el` the focus; false when it cannot take it (gone, hidden, switched off). */
 export function giveFocus(el: HTMLElement | null | undefined): boolean {
   if (!el?.isConnected || el === document.body || el.closest("[inert]")) return false;
+  // Read first: whoever hears of the focus may note this place anew, with the caret at the start.
+  const caret = carets.get(el);
   el.focus({ preventScroll: true });
-  return document.activeElement === el;
+  if (document.activeElement !== el) return false;
+  putCaretBack(el, caret);
+  return true;
 }
 
 /** Up to `NEAR` elements in one direction. */
@@ -42,6 +61,7 @@ function beside(item: Element, step: "nextElementSibling" | "previousElementSibl
 /** The place `el` is in, to go back to later. Taken while it is still there. */
 export function placeOf(el: Element | null | undefined): Place {
   if (!(el instanceof HTMLElement) || el === document.body || el === document.documentElement) return [];
+  keepCaret(el);
   const out: Element[] = [el];
   for (let item = el.closest(ITEM); item; item = item.parentElement?.closest(ITEM) ?? null) {
     out.push(item, ...beside(item, "nextElementSibling"), ...beside(item, "previousElementSibling"));

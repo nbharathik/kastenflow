@@ -314,6 +314,32 @@ fn what_is_not_read_is_named() {
 }
 
 #[test]
+fn a_file_that_cannot_be_read_as_notes_is_kept() {
+    let there = there(&[
+        ("Home.md", "See [[Old note]] and [[Plan.canvas]]\n"),
+        ("Plan.canvas", "{\"nodes\": [broken"),
+    ]);
+    let old = b"Caf\xe9 in an older encoding\n";
+    fs::write(there.source.join("Old note.md"), old).unwrap();
+    let done = there.bring(ImportKind::Obsidian);
+    let told = told(&done);
+    assert!(
+        told.contains("Old note.md") && told.contains("Plan.canvas"),
+        "{told}"
+    );
+    let root = there.t.vault.root();
+    assert_eq!(fs::read(root.join("assets/in/old-note.txt")).unwrap(), old);
+    assert!(root.join("assets/in/plan.canvas").exists());
+    let home = there.page("home.md");
+    assert!(
+        home.contains("old-note.txt") && home.contains("plan.canvas"),
+        "{home}"
+    );
+    assert_eq!(done.summary.notes, 1);
+    assert_eq!(there.bring(ImportKind::Obsidian).commit, None, "all here");
+}
+
+#[test]
 fn links_in_obsidian_properties_lead_where_things_went() {
     let there = there(&[
         (

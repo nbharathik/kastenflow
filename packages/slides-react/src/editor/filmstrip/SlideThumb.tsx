@@ -1,6 +1,7 @@
 import { type Deck, type HeaderFooter, type Slide, type Theme, citationOrder } from "@kasten-slides/wasm";
 import { type JSX, memo, useCallback, useMemo } from "react";
 
+import { undecided } from "../../animation/undecided.ts";
 import { SlideView } from "../../render/index.ts";
 import type { ImageUrl } from "../../render/index.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -25,7 +26,7 @@ function Thumb({ deck, slide, number, count, width, imageUrl }: SlideThumbProps)
     <div className="ks-thumb" style={{ width, height: thumbHeight(deck.size, width) }}>
       <SlideView
         deck={deck}
-        slide={slide}
+        slide={undecided(slide)}
         number={number}
         count={count}
         mode="thumbnail"

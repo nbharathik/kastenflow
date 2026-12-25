@@ -1,7 +1,7 @@
 // The Slides editor's host inside Kasten: a deck is a file in the vault, saved
 // through the core with the hash it was read with; images are vault files.
 
-import type { SaveOutcome, SlidesHost } from "@kasten-slides/react";
+import { type SaveOutcome, type SlidesHost, isAnimationPath, readStillWith } from "@kasten-slides/react";
 import { createElement } from "react";
 
 import { inDemo } from "../../demo/flag";
@@ -16,6 +16,7 @@ import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPic
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
+import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
 import { brandHost } from "./brand-host";
 import { deckHistory } from "./deck-history";
@@ -30,6 +31,7 @@ import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
 import { allowEmbeds, embeddedPages, openTauriPresenter } from "./presenter-link";
 import { rehearsalStore } from "./rehearse/store";
+import { writeQuestions } from "./show-questions";
 import { useDecks } from "./store";
 import { webPreviewHost } from "./web-preview";
 
@@ -89,6 +91,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     diagramRevision: (source) => diagramRevision(client, source),
     drawDiagram: (source) => drawDiagramPicture(client, source),
     watchDiagrams,
+    // Living animations: Insert → Animation…, played in their place, kept in assets/.
+    ...animationHost(client, path, notify),
     // Code pictures: the code is run in the window's sandbox (no network, no vault), and what an agent wrote waits for Allow to run.
     ...(inTauri() ? generatorHost(client, path) : {}),
     // Scripts saved beside the deck (File, Scripts…): run in the same sandbox, applied to the deck as one commit.
@@ -121,13 +125,23 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     // The vault's `.bib` files are the bibliography citations are looked up in; a change to one is told to the editor.
     references: () => client.references(),
     watchReferences: (onChange) => onBibFiles(onChange),
-    imageUrl: (image) => fileUrl(image) ?? undefined,
+    imageUrl(image) {
+      const url = fileUrl(image) ?? undefined;
+      // The window's policy lets a picture's address be shown, not read: the still's text comes through the vault.
+      if (url && isAnimationPath(image)) readStillWith(url, async () => (await client.animation(image)).text);
+      return url;
+    },
     readImage: (image) => client.readAsset(image).catch(() => undefined),
     // The desktop app saves into Downloads under a name that is free; the preview downloads.
     async deliver(file) {
       saySaved(await client.saveDownload(file.name, file.bytes, file.type), file.name);
     },
     notify,
+    // The questions asked during a talk go to a page of the deck's project.
+    async showEnded(report) {
+      const page = await writeQuestions(path, report);
+      notify(`${report.questions.length === 1 ? "The question is" : `The ${report.questions.length} questions are`} on the page “${page}”.`);
+    },
     // Presenting in the desktop app: the presenter's view is a window of its own, the screen is the window's, and the pages the deck embeds
     // may load in their frames for as long as it is presented. A web page, beside a slide or from a link in the show, is the browser's native
     // view (when the browser is on). While a presentation fills the window, a web link must not open a browser tab beneath it. In a browser

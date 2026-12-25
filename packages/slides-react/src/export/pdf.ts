@@ -1,123 +1,214 @@
 // A PDF as PowerPoint makes one: every page is one slide, edge to edge, at the slide's own size, and nothing else. Each page holds a
 // picture of the slide, drawn by the renderer the editor uses, so no print dialog can add a date, an address, margins or page
-// numbers, or leave the colours out. Over the picture lie the slide's words, which are not seen but found, copied and read aloud, and
-// its links; the file has the titles of the slides as bookmarks.
+// numbers, or leave the colours out. Over the picture lie the slide's words, invisible: they can be found, selected, copied and read
+// aloud. Links can be clicked, the slides are listed as bookmarks, and the file knows its title and its language.
 
-import type { Deck } from "@kasten-slides/wasm";
-
-import type { PageLink, PageText, PageWord } from "./page-text.ts";
-import { type Bookmark, PdfDocument } from "./pdf/document.ts";
-import type { LinkTo, PdfPage } from "./pdf/page.ts";
-
-/** One page's picture, as JPEG bytes and its size in pixels. */
-export interface JpegPage {
-  jpeg: Uint8Array;
+/** A place on a page, in points from its top left corner. */
+export interface PdfBox {
+  x: number;
+  y: number;
   w: number;
   h: number;
 }
 
-/** A page of a deck: a slide, or one step of it. */
-export interface SlidePage extends JpegPage {
-  /** The slide's id, where links to it lead. */
-  slide?: string;
-  /** What the bookmark of the slide says. */
-  title?: string;
-  /** Null for a page that is only its picture. */
-  text?: PageText | null;
+export interface PdfWord extends PdfBox {
+  text: string;
+}
+
+/** Something on a page that can be clicked: a web address, or another page of the file (from 0). */
+export interface PdfLink extends PdfBox {
+  to: string | number;
+}
+
+/** One page: its picture, as JPEG bytes and its size in pixels, and what lies over it. */
+export interface PdfPage {
+  jpeg: Uint8Array;
+  w: number;
+  h: number;
+  words?: readonly PdfWord[];
+  links?: readonly PdfLink[];
 }
 
 export interface PdfAbout {
-  title: string;
-  lang?: string | undefined;
-  /** The parts of the deck, each from the slide it starts at: the bookmarks of its slides go under it. */
-  sections?: Deck["sections"];
-  /** Write a file that can be read as text, for tests. */
-  plain?: boolean;
+  title?: string;
+  /** Such as `en` or `de`; left out when it is not known. */
+  language?: string | null;
+  bookmarks?: readonly { title: string; page: number }[];
 }
 
-/** Runs of words that belong together: a paragraph, a cell, a line of code. */
-export function blocksOf(words: readonly PageWord[]): PageWord[][] {
-  const blocks: PageWord[][] = [];
-  let open = false;
-  for (const word of words) {
-    if (open) blocks.at(-1)?.push(word);
-    else blocks.push([word]);
-    open = word.then !== "block";
-  }
-  return blocks;
-}
+const encoder = new TextEncoder();
+const num = (value: number): string => String(Math.round(value * 100) / 100);
+const hex = (value: number, digits: number): string => value.toString(16).toUpperCase().padStart(digits, "0");
+const utf16 = (text: string): string => Array.from({ length: text.length }, (_, i) => hex(text.charCodeAt(i), 4)).join("");
+/** Text for people (a title, a bookmark) in any script. */
+const words = (text: string): string => `<FEFF${utf16(text)}>`;
+/** An address: ASCII, with the characters that would end the string escaped. */
+const address = (url: string): string => `(${encodeURI(decodeSafely(url)).replace(/[\\()]/g, "\\$&")})`;
 
-function targetOf({ href }: PageLink, first: ReadonlyMap<string, PdfPage>): LinkTo | null {
-  if (href.startsWith("slide:")) {
-    const page = first.get(href.slice("slide:".length));
-    return page ? { page, y: 0 } : null;
-  }
-  // A page of the host opens nowhere else.
-  return /^page:/i.test(href) ? null : { url: href };
-}
-
-/** Puts the words, links and pictures of a slide over its drawing. */
-function lay(pdf: PdfDocument, page: PdfPage, { words, links, figures }: PageText, title: string, first: ReadonlyMap<string, PdfPage>): void {
-  const slide = pdf.structure?.add("Sect") ?? null;
-  const heading = title.replace(/\s+/g, "");
-  let titled = false;
-  for (const block of blocksOf(words)) {
-    const isTitle: boolean = !titled && block.map((word) => word.text).join("") === heading;
-    titled ||= isTitle;
-    page.tagged(slide?.add(isTitle ? "H1" : "P") ?? null, () => page.hiddenText(block));
-  }
-  for (const figure of figures) page.tagged(slide?.add("Figure", figure.alt) ?? null, () => undefined);
-  for (const link of links) {
-    const to = targetOf(link, first);
-    if (to) page.link(link, to, { words: "url" in to ? link.href : "Go to the slide", tag: slide?.add("Link") ?? null });
+function decodeSafely(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
   }
 }
 
-/** The bookmarks: one for each slide, under the part of the deck it is in. */
-function bookmarks(pages: readonly SlidePage[], made: readonly PdfPage[], sections: Deck["sections"], order: readonly string[]): Bookmark[] {
-  const top: Bookmark[] = [];
-  const parts = (sections ?? []).map((section) => ({ title: section.title, from: order.indexOf(section.startsAt) })).filter((part) => part.from >= 0).sort((a, b) => a.from - b.from);
-  const open = new Map<number, Bookmark>();
-  const seen = new Set<string>();
-  pages.forEach(({ slide, title }, i) => {
-    const page = made[i];
-    if (!page || !slide || !title || seen.has(slide)) return;
-    seen.add(slide);
-    const mark: Bookmark = { title, page, y: 0 };
-    const at = order.indexOf(slide);
-    const part = parts.filter(({ from }) => from <= at).at(-1);
-    if (!part) return void top.push(mark);
-    let parent = open.get(part.from);
-    if (!parent) {
-      parent = { title: part.title || "Section", page, y: 0, children: [] };
-      open.set(part.from, parent);
-      top.push(parent);
-    }
-    parent.children!.push(mark);
-  });
-  return top;
-}
+/** How many characters one font of the hidden words can have. */
+const CODES = 255;
 
 /**
- * The file for these pages, each `width` x `height` points (a slide of 960 x 540 units is PowerPoint's wide page). `order` is the
- * ids of all the deck's slides, which says where its sections are.
+ * The fonts of the hidden words. Their letters are empty and all as wide as they are high, so nothing is drawn and no font file is needed;
+ * each font says which character each of its codes stands for, which is what a program that searches or copies reads.
  */
-export async function pdfOf(pages: readonly SlidePage[], width: number, height: number, about: PdfAbout, order: readonly string[] = pages.flatMap((page) => page.slide ?? [])): Promise<Uint8Array> {
-  const pdf = new PdfDocument({ title: about.title, lang: about.lang ?? null, plain: about.plain === true });
-  const made = pages.map(() => pdf.addPage(width, height));
-  // A link to a slide goes to the first of its pages.
-  const first = new Map<string, PdfPage>();
-  pages.forEach(({ slide }, i) => {
-    if (slide && !first.has(slide)) first.set(slide, made[i]!);
-  });
-  for (const [i, { jpeg, w, h, text, title = "" }] of pages.entries()) {
-    const page = made[i]!;
-    const dict = `/Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`;
-    const picture = { id: await pdf.objects.stream(dict, jpeg, { pack: false }), width: w, height: h };
-    page.tagged(null, () => page.picture(picture, { x: 0, y: 0, w: width, h: height }));
-    if (text) lay(pdf, page, text, title, first);
-    await pdf.flush(i + 1);
+class HiddenFonts {
+  private readonly codes = new Map<string, number>();
+  private readonly characters: string[] = [];
+
+  private codeOf(character: string): number {
+    const known = this.codes.get(character);
+    if (known !== undefined) return known;
+    const code = this.characters.push(character) - 1;
+    this.codes.set(character, code);
+    return code;
   }
-  pdf.outline(bookmarks(pages, made, about.sections, order));
-  return pdf.finish();
+
+  /** Draws one word in its box: each stretch of it that one font has, side by side. */
+  draw({ text, x, y, w, h }: PdfWord, height: number): string {
+    const all = Array.from(text, (character) => this.codeOf(character));
+    const size = Math.max(h * 0.8, 1);
+    const each = w / all.length;
+    const baseline = num(height - y - h * 0.78);
+    let out = "";
+    for (let start = 0; start < all.length; ) {
+      const font = Math.floor((all[start] as number) / CODES);
+      let end = start + 1;
+      while (end < all.length && Math.floor((all[end] as number) / CODES) === font) end++;
+      const codes = all.slice(start, end).map((code) => hex((code % CODES) + 1, 2));
+      out += `/F${font} ${num(size)} Tf ${num((each / size) * 100)} Tz 1 0 0 1 ${num(x + start * each)} ${baseline} Tm <${codes.join("")}> Tj\n`;
+      start = end;
+    }
+    return out;
+  }
+
+  /** The characters of each font, in the order of their codes. */
+  get fonts(): string[][] {
+    return Array.from({ length: Math.ceil(this.characters.length / CODES) }, (_, i) => this.characters.slice(i * CODES, (i + 1) * CODES));
+  }
+}
+
+/** Which character each code of a font stands for, in the form PDF readers ask for. */
+function meaningOf(characters: readonly string[]): string {
+  const rows = characters.map((character, i) => `<${hex(i + 1, 2)}> <${utf16(character)}>`);
+  const blocks: string[] = [];
+  for (let i = 0; i < rows.length; i += 100) {
+    const part = rows.slice(i, i + 100);
+    blocks.push(`${part.length} beginbfchar\n${part.join("\n")}\nendbfchar`);
+  }
+  return `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n${blocks.join("\n")}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
+}
+
+/** The parts of a file, written one after the other, and where each object of it begins. */
+class Writer {
+  private readonly parts: Uint8Array[] = [];
+  private readonly offsets: number[] = [];
+  private length = 0;
+  private last = 0;
+
+  /** The number of an object that is written later. */
+  next(): number {
+    return ++this.last;
+  }
+
+  put(part: string | Uint8Array): void {
+    const bytes = typeof part === "string" ? encoder.encode(part) : part;
+    this.parts.push(bytes);
+    this.length += bytes.length;
+  }
+
+  object(id: number, body: string): void {
+    this.offsets[id] = this.length;
+    this.put(`${id} 0 obj\n${body}\nendobj\n`);
+  }
+
+  stream(id: number, about: string, content: string | Uint8Array): void {
+    const bytes = typeof content === "string" ? encoder.encode(content) : content;
+    this.offsets[id] = this.length;
+    this.put(`${id} 0 obj\n<< ${about}/Length ${bytes.length} >>\nstream\n`);
+    this.put(bytes);
+    this.put("\nendstream\nendobj\n");
+  }
+
+  end(root: number, info: number): Uint8Array {
+    const table = this.length;
+    this.put(`xref\n0 ${this.last + 1}\n0000000000 65535 f \n`);
+    for (let id = 1; id <= this.last; id++) this.put(`${String(this.offsets[id]).padStart(10, "0")} 00000 n \n`);
+    this.put(`trailer\n<< /Size ${this.last + 1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${table}\n%%EOF\n`);
+    const file = new Uint8Array(this.length);
+    let at = 0;
+    for (const part of this.parts) {
+      file.set(part, at);
+      at += part.length;
+    }
+    return file;
+  }
+}
+
+/** The file for these pages, each `width` x `height` points (a slide of 960 x 540 units is PowerPoint's wide page). */
+export function pdfOf(pages: readonly PdfPage[], width: number, height: number, about: PdfAbout = {}): Uint8Array {
+  const out = new Writer();
+  const hidden = new HiddenFonts();
+  const [root, list, info, fonts] = [out.next(), out.next(), out.next(), out.next()];
+  const ids = pages.map(() => out.next());
+  const marks = (about.bookmarks ?? []).filter((mark) => ids[mark.page] !== undefined);
+
+  // The second line is bytes above 127, which tells programs the file is not plain text.
+  out.put("%PDF-1.4\n");
+  out.put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  const outline = marks.length > 0 ? out.next() : 0;
+  const show = marks.length > 0 ? ` /Outlines ${outline} 0 R /PageMode /UseOutlines` : "";
+  const language = about.language ? ` /Lang (${about.language.replace(/[^A-Za-z0-9-]/g, "")})` : "";
+  out.object(root, `<< /Type /Catalog /Pages ${list} 0 R /ViewerPreferences << /DisplayDocTitle true >>${language}${show} >>`);
+  out.object(list, `<< /Type /Pages /Count ${pages.length} /Kids [${ids.map((id) => `${id} 0 R`).join(" ")}] >>`);
+  out.object(info, `<< /Title ${words(about.title ?? "")} /Creator (KastenFlow) /Producer (KastenFlow) >>`);
+
+  pages.forEach((page, i) => {
+    const [content, picture] = [out.next(), out.next()];
+    const links = (page.links ?? []).flatMap(({ to, x, y, w, h }) => {
+      const goes = typeof to === "string" ? `/A << /S /URI /URI ${address(to)} >>` : ids[to] === undefined ? null : `/Dest [${ids[to]} 0 R /Fit]`;
+      return goes ? [`<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${num(x)} ${num(height - y - h)} ${num(x + w)} ${num(height - y)}] ${goes} >>`] : [];
+    });
+    const annots = links.length > 0 ? ` /Annots [${links.join(" ")}]` : "";
+    out.object(ids[i] as number, `<< /Type /Page /Parent ${list} 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /XObject << /S ${picture} 0 R >> /Font ${fonts} 0 R >> /Contents ${content} 0 R${annots} >>`);
+    const text = (page.words ?? []).filter((word) => word.text !== "" && word.w > 0 && word.h > 0).map((word) => hidden.draw(word, height));
+    out.stream(content, "", `q ${width} 0 0 ${height} 0 0 cm /S Do Q${text.length > 0 ? `\nBT\n3 Tr\n${text.join("")}ET` : ""}`);
+    out.stream(picture, `/Type /XObject /Subtype /Image /Width ${page.w} /Height ${page.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode `, page.jpeg);
+  });
+
+  if (outline > 0) {
+    const entries = marks.map(() => out.next());
+    out.object(outline, `<< /Type /Outlines /First ${entries[0]} 0 R /Last ${entries.at(-1)} 0 R /Count ${entries.length} >>`);
+    marks.forEach((mark, i) => {
+      const beside = `${i > 0 ? ` /Prev ${entries[i - 1]} 0 R` : ""}${i < entries.length - 1 ? ` /Next ${entries[i + 1]} 0 R` : ""}`;
+      out.object(entries[i] as number, `<< /Title ${words(mark.title)} /Parent ${outline} 0 R${beside} /Dest [${ids[mark.page]} 0 R /Fit] >>`);
+    });
+  }
+
+  const sets = hidden.fonts;
+  const letter = sets.length > 0 ? out.next() : 0;
+  if (letter > 0) out.stream(letter, "", "1000 0 d0");
+  const written = sets.map((characters) => {
+    const [font, meaning] = [out.next(), out.next()];
+    const names = characters.map((_, i) => `/c${i + 1}`);
+    const letters = names.map((name) => `${name} ${letter} 0 R`).join(" ");
+    const widths = characters.map(() => 1000).join(" ");
+    out.object(
+      font,
+      `<< /Type /Font /Subtype /Type3 /FontBBox [0 -220 1000 780] /FontMatrix [0.001 0 0 0.001 0 0] /Resources << >> /FirstChar 1 /LastChar ${characters.length} /Widths [${widths}] /Encoding << /Type /Encoding /Differences [1 ${names.join(" ")}] >> /CharProcs << ${letters} >> /ToUnicode ${meaning} 0 R >>`,
+    );
+    out.stream(meaning, "", meaningOf(characters));
+    return font;
+  });
+  out.object(fonts, `<< ${written.map((font, i) => `/F${i} ${font} 0 R`).join(" ")} >>`);
+  return out.end(root, info);
 }

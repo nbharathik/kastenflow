@@ -67,21 +67,6 @@ pub struct BundleProject {
     pub id: Option<String>,
 }
 
-/// A file that seems to be the project's and that nothing in the vault uses.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UnlinkedFile {
-    pub path: String,
-    pub bytes: u64,
-}
-
-/// What a person chose for an export.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ExportOptions {
-    /// Takes the files along that the plan calls `unlinked`, each with its sidecar.
-    pub unlinked: bool,
-}
-
 /// What exporting a project would put in the bundle, worked out without writing anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,9 +80,10 @@ pub struct BundlePlan {
     pub missing_references: Vec<String>,
     /// What the bundle leaves out, in sentences: "3 links lead to notes outside the project".
     pub outside: Vec<String>,
-    /// Files that stay behind though they seem to be the project's, by path; their
-    /// sidecars are not listed but go along with them.
-    pub unlinked: Vec<UnlinkedFile>,
+    /// The project's own files that none of its pages, boards and decks link to:
+    /// what is left in `assets/<folder>/` and `sources/<folder>/`, each with its
+    /// sidecar. Not among `files`; an export takes them along unless it is told not to.
+    pub unlinked: Vec<BundleFile>,
 }
 
 /// What an export wrote.
@@ -128,6 +114,16 @@ pub(crate) struct Planned {
     pub source: Source,
 }
 
+impl Planned {
+    fn listed(&self) -> BundleFile {
+        BundleFile {
+            path: self.path.clone(),
+            bytes: self.bytes,
+            kind: self.kind,
+        }
+    }
+}
+
 /// What a project's bundle holds, before anything is written.
 #[derive(Debug, Clone)]
 pub(crate) struct Collected {
@@ -137,46 +133,20 @@ pub(crate) struct Collected {
     pub references: Vec<String>,
     pub missing_references: Vec<String>,
     pub outside: Vec<String>,
-    /// The project's files that nothing uses and the bundle leaves out, each with the
-    /// sidecar that goes along with it.
-    pub unlinked: Vec<(Planned, Option<Planned>)>,
+    /// The project's files nothing in it links to, when they are not taken along.
+    pub unlinked: Vec<Planned>,
 }
 
 impl Collected {
-    /// Takes the files along that nothing uses.
-    pub fn with_unlinked(mut self) -> Collected {
-        for (file, card) in std::mem::take(&mut self.unlinked) {
-            self.files.push(file);
-            self.files.extend(card);
-        }
-        self.files.sort_by(|a, b| a.path.cmp(&b.path));
-        self
-    }
-
     pub fn plan(&self) -> BundlePlan {
         BundlePlan {
             project: self.project.clone(),
-            files: self
-                .files
-                .iter()
-                .map(|f| BundleFile {
-                    path: f.path.clone(),
-                    bytes: f.bytes,
-                    kind: f.kind,
-                })
-                .collect(),
+            files: self.files.iter().map(Planned::listed).collect(),
             bytes: self.files.iter().map(|f| f.bytes).sum(),
             references: self.references.clone(),
             missing_references: self.missing_references.clone(),
             outside: self.outside.clone(),
-            unlinked: self
-                .unlinked
-                .iter()
-                .map(|(file, _)| UnlinkedFile {
-                    path: file.path.clone(),
-                    bytes: file.bytes,
-                })
-                .collect(),
+            unlinked: self.unlinked.iter().map(Planned::listed).collect(),
         }
     }
 }

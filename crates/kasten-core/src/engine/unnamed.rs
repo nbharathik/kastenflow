@@ -7,9 +7,45 @@ use std::collections::HashSet;
 
 use super::Kasten;
 use crate::error::Result;
+use crate::rollback::Rollback;
+use crate::trash::original_of;
 
 /// A file's path before and after an op moved it.
 type Move = (String, String);
+
+/// The files of a folder that the ignore lists leave out of History, a folder
+/// as one path that ends in `/`.
+pub(super) struct LeftOut(Vec<String>);
+
+impl LeftOut {
+    /// More files that are left out.
+    pub(super) fn add(&mut self, paths: Vec<String>) {
+        self.0.extend(paths);
+    }
+
+    /// Where they are in the trash folder `stamp`.
+    pub(super) fn under(&self, stamp: &str) -> Vec<String> {
+        self.0
+            .iter()
+            .map(|path| format!("{stamp}/{path}"))
+            .collect()
+    }
+
+    /// Where they are once the file or folder at `from` has moved to `to`.
+    pub(super) fn after(&self, from: &str, to: &str) -> Vec<String> {
+        self.0
+            .iter()
+            .filter_map(|path| match path.strip_prefix(from) {
+                Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+                    Some(format!("{to}{rest}"))
+                }
+                // All of a folder that `from` is in.
+                _ if path.ends_with('/') && from.starts_with(path.as_str()) => Some(to.to_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+}
 
 impl Kasten {
     /// What was typed, or changed outside the app, goes into History before a
@@ -37,30 +73,46 @@ impl Kasten {
         Ok(moves.into_iter().partition(|(from, _)| held.contains(from)))
     }
 
-    /// What the vault's ignore lists leave out of the folder `dir`; nothing
-    /// in a vault without history.
-    pub(super) fn left_out_of(&self, dir: &str) -> Result<Vec<String>> {
+    /// What the vault's ignore lists leave out of the project folder `dir`,
+    /// also one in the trash; nothing in a vault without history.
+    pub(super) fn left_out_of(&self, dir: &str) -> Result<LeftOut> {
+        let original = original_of(dir);
+        let was = (original != dir).then_some(original);
+        let paths = match self.history.get() {
+            Some(history) => history.left_out_of(dir, was)?,
+            None => Vec::new(),
+        };
+        Ok(LeftOut(paths))
+    }
+
+    /// Which of `paths` the vault's ignore lists leave out of History.
+    pub(super) fn ignored(&self, paths: &[String]) -> Result<Vec<String>> {
         match self.history.get() {
-            Some(history) => history.left_out_of(dir),
+            Some(history) => history.ignored(paths),
             None => Ok(Vec::new()),
         }
     }
 
-    /// Which of the files at `paths` the vault's ignore lists leave out; none
-    /// in a vault without history.
-    pub(super) fn ignored_of(&self, paths: &[String]) -> Result<Vec<String>> {
+    /// Before files that are left out of History move to `there`: they stay
+    /// out of it.
+    pub(super) fn keep_out(&self, there: &[String], done: &mut Rollback) -> Result<()> {
         match self.history.get() {
-            Some(history) => history.ignored_of(paths),
-            None => Ok(Vec::new()),
-        }
-    }
-
-    /// Keeps files that were left out of History out of it where they are now.
-    pub(super) fn keep_out(&self, paths: &[String]) -> Result<()> {
-        match self.history.get() {
-            Some(history) if !paths.is_empty() => history.keep_out(paths),
+            Some(history) if !there.is_empty() => history.keep_out(there, done),
             _ => Ok(()),
         }
+    }
+
+    /// The same for files that came back from the trash one by one, as the
+    /// pages of a project do that are filed outside its folder: one whose name
+    /// was taken has a new one.
+    pub(super) fn pages_kept_out(&self, moves: &[Move], done: &mut Rollback) -> Result<()> {
+        for (from, to) in moves {
+            let was = original_of(from);
+            if was != to && !self.ignored(&[was.to_owned()])?.is_empty() {
+                self.keep_out(std::slice::from_ref(to), done)?;
+            }
+        }
+        Ok(())
     }
 
     /// The index and the window hear of moved files the change did not name.
@@ -69,5 +121,19 @@ impl Kasten {
             self.refresh_or_later(paths);
             self.revised(paths);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_left_out_is_named_where_it_goes() {
+        let left = LeftOut(vec!["a/p/keys/".into(), "a/p/run.log".into()]);
+        assert_eq!(left.after("a/p", "b/q"), ["b/q/keys/", "b/q/run.log"]);
+        assert_eq!(left.after("a/p/keys/x.txt", "b/x-2.txt"), ["b/x-2.txt"]);
+        assert_eq!(left.after("a/p/run.log", "b/run-2.log"), ["b/run-2.log"]);
+        assert!(left.after("a/p/run", "b/run").is_empty());
     }
 }

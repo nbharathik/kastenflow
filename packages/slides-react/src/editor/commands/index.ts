@@ -4,6 +4,9 @@
 
 import { agentCommands } from "./agent.ts";
 import { aiCommands } from "./ai.ts";
+import { insertAnimationCommands } from "./animation-insert.ts";
+import { panelAnimationCommands } from "./animation-panel.ts";
+import { animateThisCommands } from "./animation-this.ts";
 import { arrangeCommands } from "./arrange.ts";
 import { chromeCommands } from "./chrome.ts";
 import { codePictureCommands } from "./code-picture.ts";
@@ -28,6 +31,7 @@ import { presentCommands } from "./present.ts";
 import { regionCommands } from "./region-commands.ts";
 import { reviewCommands } from "./review.ts";
 import { slideCommands } from "./slides.ts";
+import { seeAsCommands } from "../see-as/commands.ts";
 import { stepsCommands } from "./steps.ts";
 import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
@@ -60,6 +64,9 @@ const ALL: Command[] = [
   ...compositesCommands,
   ...diagramCommands,
   ...codePictureCommands,
+  ...insertAnimationCommands,
+  ...panelAnimationCommands,
+  ...animateThisCommands,
   ...cropCommands,
   ...pageCommands,
   ...stepsCommands,
@@ -74,6 +81,7 @@ const ALL: Command[] = [
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
+  ...seeAsCommands,
 ];
 
 export const COMMANDS: Commands = new Map(ALL.map((command) => [command.id, command]));

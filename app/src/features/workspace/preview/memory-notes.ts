@@ -26,7 +26,7 @@ export type { PreviewStorage, Stored, Version } from "./stored";
 
 export { metaFor };
 
-const HEADER_KEYS = ["title", "icon", "cover"];
+const HEADER_KEYS = ["title", "icon", "cover", "slides-theme"];
 /** Texts kept by hash, as merge bases (the core keeps 64). */
 const MAX_BASES = 64;
 const OWN_KEYS = ["id", "title", "type", "created", "updated", "parent", "icon", "cover"];

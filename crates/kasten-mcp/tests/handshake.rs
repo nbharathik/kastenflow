@@ -57,7 +57,8 @@ fn the_tools_hash_follows_what_is_listed_and_the_router_hash_does_not() {
         before["build"]["router_hash"],
         after["build"]["router_hash"]
     );
-    assert_ne!(
+    // What an agent is told first is the same whatever is on, so its provider can keep it.
+    assert_eq!(
         before["build"]["instructions_hash"],
         after["build"]["instructions_hash"]
     );

@@ -75,7 +75,7 @@ function PageGroup({ group }: { group: Group }) {
     <div role="group" aria-label={title} className="kasten-directory-group">
       <div className="kasten-directory-head">
         {project ? (
-          <button type="button" className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
+          <button type="button" data-ahead={project.path} className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
             <IconOrEmoji icon={iconOf(project)} />
             <span>{title}</span>
           </button>

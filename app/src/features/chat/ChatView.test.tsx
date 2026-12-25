@@ -2,13 +2,14 @@
 // streams an answer whose tool call makes a real card; the answer is pinned,
 // the chat saved to chats/, and the chat's changes undone.
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useSessionRequests } from "../review/session-request";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { currentTab } from "../workspace/tabs";
+import { useSettingsJump } from "../workspace/views/settings/jump";
 import { ChatView } from "./ChatView";
 import { previewChat } from "./preview/fake-chat";
 import { useChat } from "./store";
@@ -48,11 +49,13 @@ describe("Chat view", () => {
     expect(within(log()).getByText("Make a card about hotel ideas")).toBeTruthy();
 
     // The tool row names the card and opens it.
+    // Once the answer is done its steps are folded into a line, which opens them.
+    fireEvent.click(await within(log()).findByRole("button", { name: "Made 1 page" }, { timeout: 10_000 }));
     const row = await within(log()).findByText("Created card “Hotel ideas”", {}, { timeout: 10_000 });
     expect(row.closest("[data-state]")!.getAttribute("data-state")).toBe("done");
     const openCard = await screen.findByRole("button", { name: "Open Hotel ideas" });
     // The answer is done when it offers its actions.
-    await screen.findByRole("button", { name: "Pin as card" }, { timeout: 10_000 });
+    await screen.findByRole("button", { name: "Copy" }, { timeout: 10_000 });
     expect(screen.getByRole("button", { name: "Undo this chat's changes" })).toBeTruthy();
     expect((await vault.read("inbox/hotel-ideas.md")).text).toContain("Make a card about hotel ideas");
     fireEvent.click(openCard);
@@ -64,14 +67,20 @@ describe("Chat view", () => {
     useWorkspace.getState().go({ view: "chat" });
 
     // Pin the answer as a card.
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pin as card" })));
-    await screen.findByRole("button", { name: "Pinned · Open card" });
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Pin as card" })));
+    await waitFor(() => {
+      if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "More" }));
+      expect(screen.getByRole("menuitem", { name: "Pinned · Open card" })).toBeTruthy();
+    });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     const pinned = (await vault.list()).find((n) => n.path.startsWith("inbox/this-is-the-browser-preview"));
     expect(pinned?.kind).toBe("card");
     expect((await vault.read(pinned!.path)).text).toContain("[[Hotel ideas]] is in your Inbox now.");
 
     // Save the chat: a note in chats/, opened in a new tab.
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save chat" })));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Save as a note" })));
     const saved = (await vault.list()).find((n) => n.path.startsWith("chats/"))!;
     expect(saved.path).toMatch(/^chats\/\d{4}-\d{2}-\d{2}-make-a-card-about-hotel-ideas\.md$/);
     expect(saved.kind).toBe("chat");
@@ -84,11 +93,10 @@ describe("Chat view", () => {
     // Undo what the chat changed: a few changes are undone at once, with a way back.
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Undo this chat's changes" })));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect((await screen.findByRole("status")).textContent).toContain("Reverted 2 changes.");
+    expect((await screen.findByRole("status")).textContent).toContain("Undid 2 changes");
     expect(screen.getByRole("button", { name: "Undo the undo" })).toBeTruthy();
     expect((await vault.list()).map((n) => n.path)).not.toContain("inbox/hotel-ideas.md");
     expect(screen.queryByRole("button", { name: "Open Hotel ideas" })).toBeNull();
-    expect(screen.getByText("Changes undone")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "See in History" }));
     expect(useWorkspace.getState().place).toEqual({ view: "history" });
     // History opens on this chat's session.
@@ -108,14 +116,15 @@ describe("Chat view", () => {
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Stop" })));
     expect(await within(log()).findByText("Stopped", {}, { timeout: 10_000 })).toBeTruthy();
     const threads = screen.getByRole("complementary", { name: "Chats" });
-    expect(within(threads).getByRole("button", { name: "Tell me everything" }).getAttribute("aria-current")).toBe("true");
+    const row = () => within(threads).getByText("Tell me everything").closest("[data-row]") as HTMLElement;
+    expect(row().hasAttribute("data-open")).toBe(true);
     fireEvent.click(within(threads).getByRole("button", { name: /New chat/ }));
     expect(await screen.findByRole("heading", { name: "Ask about your notes" })).toBeTruthy();
-    fireEvent.click(within(threads).getByRole("button", { name: "Tell me everything" }));
+    fireEvent.click(row());
     expect(within(log()).getByText("Tell me everything")).toBeTruthy();
   });
 
-  it("archives a thread from the list: the backend keeps it saved and only unloads it", async () => {
+  it("deletes a thread from the list: it goes to Archived, the backend keeps it saved and only unloads it", async () => {
     const chat = scriptedChat();
     await open(chat);
     await ask("A passing thought");
@@ -123,12 +132,12 @@ describe("Chat view", () => {
     act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
     const threads = screen.getByRole("complementary", { name: "Chats" });
     fireEvent.click(within(threads).getByRole("button", { name: "More for A passing thought" }));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Archive chat" })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Delete" })));
     expect(chat.archives).toEqual([id]);
     expect(chat.resets).toEqual([id]);
     // A new, empty chat takes its place.
     expect(await screen.findByRole("heading", { name: "Ask about your notes" })).toBeTruthy();
-    expect(within(screen.getByRole("complementary", { name: "Chats" })).queryByRole("button", { name: "A passing thought" })).toBeNull();
+    expect(within(screen.getByRole("grid", { name: "Chats" })).queryByText("A passing thought")).toBeNull();
     expect(useChat.getState().threads[id]).toBeUndefined();
   });
 
@@ -146,12 +155,13 @@ describe("Chat view", () => {
 
   it("explains how to set up a provider when there is none", async () => {
     await open(scriptedChat([]));
-    expect(await screen.findByRole("heading", { name: "Chat needs an AI provider" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Choose an AI to chat with" })).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
     expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
-    fireEvent.click(screen.getByRole("button", { name: "Set up in Settings → AI providers" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "settings" });
+    fireEvent.click(screen.getByRole("button", { name: "Set up AI" }));
+    // Settings opens as a window over the chat, at the AI providers.
+    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("says so when the providers cannot be read", async () => {

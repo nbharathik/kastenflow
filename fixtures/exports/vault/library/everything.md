@@ -99,6 +99,19 @@ A claim with a footnote.[^1] A paper says so [@cited2024].
 
 [^1]: Footnotewords with **bold**.
 
+## Widgets
+
+```widget
+box: Widgetwords
+- counter: Books read
+  value: 3
+  goal: 12
+- chart: Hours
+  columns: Day | Hours
+  row: Monday | 3
+  row: Tuesday | 5
+```
+
 ## Live things
 
 ![[Mentionwords page#Part two]]

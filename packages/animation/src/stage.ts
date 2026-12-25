@@ -30,6 +30,8 @@ export interface StageOptions {
   /** Motion is not wanted: nothing starts by itself, and a step is shown at its end. */
   calm?: boolean;
   start?: PlayerOptions["start"];
+  /** A show: true for what stands on the screen, which goes before all others; false for what is only got ready behind it. */
+  front?: boolean;
   onState?: (state: StageState) => void;
   onEvent?: PlayerOptions["onEvent"];
   onPointer?: PlayerOptions["onPointer"];
@@ -48,13 +50,14 @@ export interface Stage {
   next(): boolean;
   /** The step before, as it stands at its end; false at the first. */
   back(): boolean;
-  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean }): void;
+  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean; keep?: boolean }): void;
   send(event: AnimationEvent): void;
   pointer: Player["pointer"];
   ask(want: Want[]): Promise<Answer>;
   /** Everything another window needs to stand at the same place. */
   snapshot(): Promise<NonNullable<PlayerOptions["start"]>>;
   setCalm(calm: boolean): void;
+  setFront(front: boolean): void;
   close(): void;
 }
 
@@ -62,6 +65,7 @@ export interface Stage {
  * itself takes no place from any that can be seen, and waits for a click. */
 export const MOST_LIVE = 4;
 interface Living {
+  front: boolean;
   seen: boolean;
   since: number;
   sleep(): void;
@@ -69,7 +73,7 @@ interface Living {
 const living = new Set<Living>();
 function makeRoom(asked: boolean): boolean {
   while (living.size >= MOST_LIVE) {
-    const oldest = [...living].sort((a, b) => Number(a.seen) - Number(b.seen) || a.since - b.since)[0]!;
+    const oldest = [...living].sort((a, b) => Number(a.front) - Number(b.front) || Number(a.seen) - Number(b.seen) || a.since - b.since)[0]!;
     if (oldest.seen && !asked) return false;
     living.delete(oldest);
     oldest.sleep();
@@ -94,6 +98,7 @@ export function createStage(options: StageOptions): Stage {
   };
 
   const mark: Living = {
+    front: options.front === true,
     seen: true,
     since: 0,
     sleep: () => {
@@ -180,7 +185,7 @@ export function createStage(options: StageOptions): Stage {
       // Where it was left comes first: one that was paused stays so.
       wantsPlay = left ? left.play === true : auto && !calm;
       // Another try when it next comes into sight.
-      if (!wake(options.hold === true)) begun = false;
+      if (!wake(options.front ?? options.hold === true)) begun = false;
     }
   };
   let begun = false;
@@ -267,6 +272,7 @@ export function createStage(options: StageOptions): Stage {
       calm = next;
       if (calm && player?.state.playing) stage.pause();
     },
+    setFront: (front) => void (mark.front = front),
     close() {
       closed = true;
       sight?.disconnect();

@@ -8,6 +8,7 @@ import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Sch
 
 import { withoutBlankLines } from "../content";
 import { isFileTarget, parseWikiTarget } from "../links";
+import { COMMENT } from "../talk/model";
 import { withoutTaskSpace } from "../task-space";
 
 /** What a link says to someone who has no brackets to click: its own words, the page, or the file without its folder. */
@@ -33,6 +34,8 @@ function forOthers(root: DocumentFragment | HTMLElement, doc: Document): void {
   }
   // The page reads a link back from its attributes, so the words are free for others.
   for (const link of root.querySelectorAll<HTMLElement>("[data-wiki-link]")) link.textContent = linkWords(link.dataset.wikiLink!);
+  // A talk's comments come back when pasted here, and are no words anywhere else.
+  for (const html of root.querySelectorAll<HTMLElement>('span[data-type="html"]')) if (COMMENT.test(html.dataset.value?.trim() ?? "")) html.textContent = "";
   for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) heading.removeAttribute("id");
 }
 

@@ -1,27 +1,56 @@
-// What makes way in a narrow editor. The slide is what is worked on, so with the side panel open and little room the filmstrip folds away
-// first, and in a window narrower still the panel lies over the slide instead of squeezing it. Both come back by themselves: closing the
-// panel or widening the window is enough.
+// What makes way in a small editor. The slide is what is worked on, so it keeps most of the room: in a low window the notes fold to their
+// line; in a narrow one the filmstrip gets slim, then folds away, and in a window narrower still the side panel lies over the slide instead
+// of squeezing it. All of it comes back by itself when there is room again. What the person opens by hand meanwhile stays open.
 
 import { type RefObject, useLayoutEffect } from "react";
 
 import type { EditorUi } from "../ui-state.ts";
 import { chromeOf } from "./chrome.ts";
 
-/** The least room the slide is left with, in pixels, with its margins: words of a normal size can still be read and hit. */
+/** The least width the slide is left with, in pixels, with its margins: words of a normal size can still be read and hit. */
 export const LEAST_SLIDE = 420;
+/** The least height it is left with over the open notes, with its margins. */
+export const LEAST_SLIDE_HEIGHT = 220;
+/** How wide a slim filmstrip is: a slide can still be told from the next. */
+export const SLIM_FILMSTRIP = 124;
+/** What the notes take at their usual height. Notes dragged taller do not fold for it: that height was asked for. */
+const NOTES = 112;
 
 export interface Room {
   /** The filmstrip is not shown, though it is switched on. */
   foldFilmstrip: boolean;
+  /** The filmstrip is `SLIM_FILMSTRIP` wide, whatever width it was given. */
+  slimFilmstrip: boolean;
   /** The panel lies over the slide. */
   panelOver: boolean;
+  /** The notes are the one line that opens them, though they are switched on. */
+  foldNotes: boolean;
 }
 
-/** What makes way when the body of the editor is `width` wide and the parts beside the slide take these widths (0 when closed). */
-export function roomFor(width: number, panel: number, filmstrip: number, gallery = 0): Room {
-  if (width <= 0 || panel === 0) return { foldFilmstrip: false, panelOver: false };
+/** Room for everything. */
+export const ALL_ROOM: Room = { foldFilmstrip: false, slimFilmstrip: false, panelOver: false, foldNotes: false };
+
+/** The body of the editor, and what the parts beside the slide would take of it (0 when closed). A size of 0 is one not known yet. */
+export interface Sizes {
+  width: number;
+  height?: number;
+  panel?: number;
+  filmstrip?: number;
+  gallery?: number;
+}
+
+/** What makes way in an editor of this size. */
+export function roomFor({ width, height = 0, panel = 0, filmstrip = 0, gallery = 0 }: Sizes): Room {
+  const foldNotes = height > 0 && height - NOTES < LEAST_SLIDE_HEIGHT;
+  if (width <= 0) return { ...ALL_ROOM, foldNotes };
   const beside = width - panel - gallery;
-  return { foldFilmstrip: filmstrip > 0 && beside - filmstrip < LEAST_SLIDE, panelOver: beside < LEAST_SLIDE };
+  const foldFilmstrip = filmstrip > 0 && beside - Math.min(filmstrip, SLIM_FILMSTRIP) < LEAST_SLIDE;
+  return {
+    foldFilmstrip,
+    slimFilmstrip: !foldFilmstrip && filmstrip > SLIM_FILMSTRIP && beside - filmstrip < LEAST_SLIDE,
+    panelOver: panel > 0 && beside < LEAST_SLIDE,
+    foldNotes,
+  };
 }
 
 /** The usual width of the filmstrip, until it was made another. */
@@ -38,7 +67,15 @@ export function useRoom(body: RefObject<HTMLElement | null>, ui: EditorUi): void
       const editing = view === "edit";
       node.style.setProperty("--ks-panel-width", `${panel ? Math.min(chrome.state.panelWidth, Math.max(node.clientWidth - 48, 0)) : 0}px`);
       const drawer = node.querySelector<HTMLElement>(".ks-gallery");
-      ui.setRoom(roomFor(node.clientWidth, panel ? chrome.state.panelWidth : 0, editing && filmstripOpen ? (ui.memory.filmstripWidth ?? FILMSTRIP) : 0, editing && galleryOpen ? (drawer?.offsetWidth ?? 0) : 0));
+      ui.setRoom(
+        roomFor({
+          width: node.clientWidth,
+          height: node.clientHeight,
+          panel: panel ? chrome.state.panelWidth : 0,
+          filmstrip: editing && filmstripOpen ? (ui.memory.filmstripWidth ?? FILMSTRIP) : 0,
+          gallery: editing && galleryOpen ? (drawer?.offsetWidth ?? 0) : 0,
+        }),
+      );
     };
     measure();
     const stops = [ui.subscribe(measure), chrome.subscribe(measure)];

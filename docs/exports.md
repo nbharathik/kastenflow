@@ -2,7 +2,7 @@
 
 Everything on a page and on a slide comes out of every export: as itself where the other program can hold it, as something plainer that says the same where it cannot, and otherwise as a sharp picture with its description. Nothing is left out without a word: what could not come along is said in the export window.
 
-To export a page, open its menu and choose **Export…**. To export a deck, choose **Export** at the top of it. The files go to your Downloads folder, and nothing in your vault changes.
+To export a page, open its menu and choose **Export…**. To export a deck, choose **Export** at the top of it, or **File → Export…**. The files go to your Downloads folder, and nothing in your vault changes.
 
 ## Pages
 
@@ -31,13 +31,14 @@ To export a page, open its menu and choose **Export…**. To export a deck, choo
 | Footnotes | Yes | Yes | Yes | Yes | Yes | Yes | Simpler: their text at the end |
 | Citations | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Simpler: (Author, year) | Yes: its key |
 | A page shown in a page | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Simpler: its text, as it is that day | Yes | In words |
-| Views of a database | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | In words | In words |
-| Whiteboards | Picture | Picture | Picture | Picture | Picture | In words | In words |
-| Decks | Picture | Picture | Picture | Picture | Picture | In words | In words |
+| Views of a database | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Simpler: a table of its rows | Left out | In words | In words |
+| Whiteboards | Picture | Picture | Picture | Picture | Left out | In words | In words |
+| Decks | Picture | Picture | Picture | Picture | Left out | In words | In words |
 | Diagrams | Picture | Picture | Picture | Picture | Picture | In words | In words |
-| Smart pages and blocks | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | In words | In words |
-| PDFs, sound, video and other files | In words | In words | In words | In words | In words | In words | In words |
-| HTML the app does not draw | Simpler: its words | Simpler: its words | Simpler: its words | Simpler: its words | Simpler: its words | Simpler: as written | Yes |
+| Smart pages and blocks | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Simpler: its title and its notes | Left out | In words | In words |
+| Widgets | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name | Simpler: its words and numbers; a live list or number, its name |
+| PDFs, sound, video and other files | In words | In words | In words | In words | Left out | In words | In words |
+| HTML the app does not draw | Simpler: its words | Simpler: its words | Simpler: its words | Simpler: its words | Left out | Simpler: as written | Yes |
 
 <!-- pages:end -->
 
@@ -45,6 +46,7 @@ To export a page, open its menu and choose **Export…**. To export a deck, choo
 - **Word** uses Word's own headings, lists, tables, footnotes, formulas and comments, so you can go on writing in it.
 - **Web page** is one file that needs no internet and runs no scripts. A project becomes a folder of pages that link to each other.
 - **Markdown** is plain text that other apps read, with the pictures in a folder beside it.
+- **Published page** is a page you put on the web. Things that show more of your vault (databases, whiteboards, decks, files) stay behind, and you are told so before anything goes out.
 - **Copied** is what another program gets when you copy a part of a page.
 
 ## Decks
@@ -77,8 +79,9 @@ To export a page, open its menu and choose **Export…**. To export a deck, choo
 
 <!-- decks:end -->
 
-- **PDF** pages look exactly like the slides, and their words can be searched and copied. Slide titles are bookmarks.
+- **PDF** pages look exactly like the slides, and their words can be searched and copied. Slide titles are bookmarks. A **handout** is a PDF for paper: each slide with its notes, or 2, 3 or 6 slides to a page.
 - **PowerPoint** gets real text, tables and charts. Slides that build up step by step can keep their animations, become one slide for each step, or show only how they end. Page numbers are the same as in the PDF.
+- **Living animations** play in a presentation and in the web page. In a PDF or a picture they are one sharp picture. For PowerPoint you choose: a picture, a slide for each step, or a film.
 
 ## Your vault itself
 

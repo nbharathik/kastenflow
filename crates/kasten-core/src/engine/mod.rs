@@ -11,6 +11,7 @@ mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
 mod agent_refusals;
+mod agent_removed;
 mod agent_review;
 mod ai_actions;
 mod animations;
@@ -85,6 +86,7 @@ mod latex_send_agent;
 mod latex_source;
 mod latex_tools;
 mod layout_library;
+mod left_modes;
 mod link_checks;
 mod links;
 mod live_config;
@@ -99,6 +101,7 @@ mod placing;
 mod plugin_state;
 mod project_summaries;
 mod projects;
+mod publish;
 mod push;
 mod reads;
 mod references;
@@ -121,6 +124,7 @@ mod setup_save_manifest;
 mod setup_save_plan;
 mod setup_saved;
 mod setup_skeleton;
+mod setup_things;
 mod setups;
 mod skill_review;
 mod smart;
@@ -150,9 +154,11 @@ mod tag_rename;
 pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
+mod underway;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod undo_steps;
 mod unlisted;
 mod unnamed;
 mod vault_id;
@@ -214,6 +220,7 @@ pub use restore::VaultRestore;
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
+pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
@@ -319,7 +326,7 @@ impl Kasten {
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = live_config::read(vault.root(), Config::load);
+        let settings = Config::load(vault.root());
         // Before anything is written: a newer format is left as it is, also
         // when its settings do not read here.
         let format = match &settings {
@@ -332,6 +339,10 @@ impl Kasten {
             )));
         }
         let lock = WriteLock::new(vault.root());
+        // A change that was cut short is put back before the index reads the
+        // files. What is being made this moment, another program finishes; and
+        // what cannot be put back now is, with the next change.
+        let _ = lock.mend_if_free();
         // A damaged history keeps nobody from their notes.
         let (found, history_news) =
             history_rescue::opened(crate::history::find(vault.root(), &lock));
@@ -340,10 +351,7 @@ impl Kasten {
         let unfinished = take_back_import(&vault, &lock, history.get());
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
-        let (config, watch) = match settings {
-            Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
-            Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
-        };
+        let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
             lock,
@@ -526,6 +534,8 @@ impl Kasten {
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
         let done = self.lock.hold(|| {
+            // A change cut short before this one was put back.
+            counted = self.follow_put_back();
             let batched = batch && !actor.is_agent();
             if let Some(history) = self.history.get().filter(|_| !batched && !in_batch) {
                 // A git command run by hand is at work: the op waits, with
@@ -546,7 +556,15 @@ impl Kasten {
                     self.commit_external_held(history)?;
                 }
             }
-            let change = run(&self.vault)?;
+            // A mode set for a project that is gone is not one for a new
+            // project of its name (engine/left_modes.rs).
+            let left = self.modes_left_behind(op);
+            // From here to the commit an agent's change, or a batch, is noted on
+            // disk: a program ended meanwhile leaves nothing half made, and
+            // nothing uncounted or without its name.
+            let mut underway = self.note_change(actor, op);
+            let mut change =
+                run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -564,8 +582,13 @@ impl Kasten {
                     .count();
                 self.count(actor, &Did::Trashed(gone), now);
             }
+            let dropped = self.drop_left_modes(&left);
+            if matches!(dropped, Ok(true)) {
+                change.paths.push(crate::config::CONFIG_PATH.to_owned());
+            }
             if in_batch {
                 self.joins_batch(&change.paths);
+                dropped?;
                 return Ok((change.value, None));
             }
             let mut commit = None;
@@ -590,6 +613,11 @@ impl Kasten {
                         &trailers,
                     ) {
                         Ok(commit) => commit,
+                        Err(err) if op == "batch" => {
+                            // All or nothing (engine/batch_apply.rs).
+                            self.change_failed(underway.take());
+                            return Err(err);
+                        }
                         Err(err) => {
                             // The files are already written and the index
                             // follows them. History only grows, so they are
@@ -613,6 +641,8 @@ impl Kasten {
                     }
                 }
             }
+            // The project is there and in history; only its settings are not.
+            dropped?;
             Ok((change.value, commit))
         });
         // The listener hears of a batch once, when it is done.

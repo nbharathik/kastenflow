@@ -226,10 +226,12 @@ pub fn expand_deck_with(deck: &Deck, refs: Option<&Refs>) -> Deck {
 }
 
 /// How many steps a composite needs its slide to have: a code block with three
-/// focus entries needs three. A group needs what the most demanding thing in it does.
+/// focus entries needs three, and an animation needs a step for each of its own that waits for a click. A group needs
+/// what the most demanding thing in it does.
 pub fn steps_needed(element: &Element) -> u32 {
     match element {
         Element::Code(e) => u32::try_from(e.focus.len()).unwrap_or(u32::MAX),
+        Element::Image(e) => e.animation().map_or(0, |how| how.slide_steps(&e.base)),
         Element::Group(g) => g.children.iter().map(steps_needed).max().unwrap_or(0),
         _ => 0,
     }

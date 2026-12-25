@@ -1,38 +1,88 @@
-// What an empty thread shows: how to set up a provider when there is none,
-// else what the chat can do, with a few questions to start from.
+// What an empty chat shows: how to set up an AI when there is none, else a few
+// useful starts for what it is about.
 
-import { openProviders } from "../actions";
-import type { Thread } from "../thread";
-import { useChatLinks } from "./links";
+import { useShell } from "../../../lib/store";
 import { Chip } from "../../../ui/Chip";
 import { Icon } from "../../../ui/Icon";
+import { useWorkspace } from "../../workspace/store";
+import { openProviders } from "../actions";
+import { usePanelPrefs } from "../panel-prefs";
+import type { Thread } from "../thread";
+import { useChatLinks } from "./links";
 
-/** No provider to answer; `problem` when they could not even be read. */
-export function NoProvider({ problem }: { problem: string | null }) {
+/** Takes the AI button out of the window, for who wants no AI, with a way back. */
+function hideButton(): void {
+  const { set } = usePanelPrefs.getState();
+  set({ button: false });
+  useShell.getState().toggleChat(false);
+  useWorkspace.getState().toast("The AI button is hidden", {
+    label: "Undo",
+    run: () => {
+      set({ button: true });
+      useShell.getState().toggleChat(true);
+      return true;
+    },
+  });
+}
+
+/** No AI to answer; `problem` when the providers could not even be read. `framed` in the window's own chat, which its button opens. */
+export function NoProvider({ problem, framed = false }: { problem: string | null; framed?: boolean }) {
+  const button = usePanelPrefs((s) => s.button);
   return (
     <div className="kasten-chat-empty">
-      <span className="kasten-chat-empty-icon" aria-hidden="true">
-        <Icon name="chat" className="size-6" />
-      </span>
-      <h2>{problem ? "The AI providers could not be read" : "Chat needs an AI provider"}</h2>
-      <p>{problem ?? "Add the Anthropic API, any OpenAI-compatible server such as a local vLLM server, or sign in with ChatGPT to use your plan. Keys stay in your system keychain, never in the vault."}</p>
+      <h2>{problem ? "The AI providers could not be read" : "Choose an AI to chat with"}</h2>
+      <p>{problem ?? "Use an API key, a server of your own, or your ChatGPT plan."}</p>
       <button type="button" className="kasten-chat-primary" onClick={openProviders}>
-        Set up in Settings
+        Set up AI
       </button>
+      <p className="kasten-chat-empty-note">Your notes stay in your folder. Only what a question needs goes to the AI you choose, and keys stay in the system keychain.</p>
+      {framed && button && (
+        <button type="button" className="kasten-chat-empty-quiet" onClick={hideButton}>
+          Hide this button
+        </button>
+      )}
     </div>
   );
 }
 
-/** Questions to start from, for what the thread is grounded in. */
-function suggestions(thread: Thread): string[] {
-  const page = thread.context.find((c) => c.kind === "note");
-  if (page) return [`Summarise “${page.label}” in five bullet points`, `Suggest tags and links for “${page.label}”`, `Make a card about the open questions in “${page.label}”`];
-  const board = thread.context.find((c) => c.kind === "board");
-  if (board) return [`What themes run through “${board.label}”?`, `Brainstorm five more ideas for “${board.label}”`, "Make a card about what is missing"];
-  return ["What did I write about this week?", "Make a card about hotel ideas", "Brainstorm five ideas for my next project"];
+interface Start {
+  label: string;
+  /** What it says to the chat. */
+  text: string;
+  /** Not sent at once: the person finishes the sentence. */
+  fill?: boolean;
 }
 
-export function Welcome({ thread, onPick }: { thread: Thread; onPick: (text: string) => void }) {
+/** Starts for what the thread is grounded in. */
+function starts(thread: Pick<Thread, "context">): Start[] {
+  const about = (kind: string) => thread.context.some((c) => c.kind === kind);
+  if (about("note"))
+    return [
+      { label: "Summarise this page", text: "Summarise this page in a few short points." },
+      { label: "Tighten the writing", text: "Tighten the writing on this page. Keep its meaning and my voice." },
+      { label: "Find related notes", text: "Find notes related to this page, and say in a few words how each one is." },
+      { label: "Make a block", text: "Make a block on this page that ", fill: true },
+    ];
+  if (about("board"))
+    return [
+      { label: "Find the themes", text: "What themes run through this whiteboard?" },
+      { label: "Suggest more ideas", text: "Suggest five more ideas for this whiteboard." },
+      { label: "Say what is missing", text: "What is missing from this whiteboard?" },
+    ];
+  if (about("deck"))
+    return [
+      { label: "Check the story", text: "Read this presentation and say where its story is hard to follow." },
+      { label: "Shorten the slides", text: "Which slides say too much? Suggest shorter words for them." },
+      { label: "Add a slide", text: "Add a slide about ", fill: true },
+    ];
+  return [
+    { label: "Look back on the week", text: "What did I write about this week?" },
+    { label: "Find open questions", text: "Which open questions do my recent notes leave?" },
+    { label: "Make a card", text: "Make a card about ", fill: true },
+  ];
+}
+
+export function Welcome({ thread, onPick }: { thread: Pick<Thread, "context">; onPick: (text: string, send?: boolean) => void }) {
   const dock = useChatLinks().variant === "dock";
   return (
     <div className="kasten-chat-empty">
@@ -42,15 +92,10 @@ export function Welcome({ thread, onPick }: { thread: Thread; onPick: (text: str
         </span>
       )}
       <h2>{dock ? "Ask about what is open" : "Ask about your notes"}</h2>
-      <p>
-        {dock
-          ? "The chat reads the pages you have open, and follows as you open more. It can write pages, fill boards and make templates; everything it changes can be undone."
-          : "Ground the chat in a page, a board, a tag view or search results with +\u00a0Context. It can create cards, fill boards and edit sections, and everything it changes can be undone."}
-      </p>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
-        {suggestions(thread).map((text) => (
-          <Chip key={text} onClick={() => onPick(text)}>
-            {text}
+        {starts(thread).map(({ label, text, fill }) => (
+          <Chip key={label} onClick={() => onPick(text, !fill)}>
+            {label}
           </Chip>
         ))}
       </div>

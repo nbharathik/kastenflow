@@ -39,6 +39,7 @@ mod presenter_choice;
 mod presenter_move;
 mod presenter_screen;
 mod programs;
+mod publish;
 mod rehearsals;
 mod reveal;
 mod runtime;

@@ -31,7 +31,7 @@ export async function run({ browser, base, shots, check }) {
   await popup.waitForSelector(".ks-presenter .ks-show-scroll-frame", { timeout: 20000 });
   await page.waitForTimeout(600);
 
-  const facts = () => popup.evaluate(() => Object.fromEntries([...document.querySelectorAll(".ks-pv-fact")].map((e) => [e.dataset.fact, e.textContent.replace(/\s+/g, " ").trim()])));
+  const facts = () => popup.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-fact]")].map((e) => [e.dataset.fact, e.textContent.replace(/\s+/g, " ").trim()])));
   const notes = () => popup.evaluate(() => document.querySelector(".ks-pv-notes-text")?.textContent?.trim().slice(0, 60) ?? "");
   const audience = async () => (await where(page)).slide;
   const black = () => page.evaluate(() => document.querySelector(".reveal").classList.contains("paused"));
@@ -39,7 +39,7 @@ export async function run({ browser, base, shots, check }) {
   await step("shows the first slide", async () => {
     const f = await facts();
     check("the presenter's view shows slide 1 of the talk", new RegExp(`Slide 1 / ${total}\\b`).test(f.slide ?? ""), JSON.stringify(f));
-    check("a slide without steps says so", f.step === "No steps", f.step);
+    check("a slide without steps has nothing to say of them", f.step === undefined, f.step);
     await popup.screenshot({ path: join(shots, "presenter-1.png") });
   });
 
@@ -74,11 +74,11 @@ export async function run({ browser, base, shots, check }) {
     await popup.keyboard.press("b");
     await page.waitForTimeout(500);
     check("B in the presenter's view puts the audience's black screen up", await black());
-    check("and the button says how to take it down", /Show the slide/.test(await popup.locator(".ks-pv-controls button[aria-pressed]").textContent()));
+    check("and the button says how to take it down", /Show the slide again/.test(await popup.locator('.ks-pv-tools button[aria-pressed="true"]').getAttribute("title")));
     await popup.keyboard.press("b");
     await page.waitForTimeout(400);
     check("B takes it down", !(await black()));
-    await popup.locator(".ks-pv-controls button.is-primary").click();
+    await popup.locator(".ks-pv-step.is-next").click();
     await page.waitForTimeout(400);
     const heading = await popup.locator(".ks-pv-next .ks-pv-heading").textContent();
     check("what comes next is shown", /Next/.test(heading ?? ""), heading ?? "");
@@ -87,18 +87,18 @@ export async function run({ browser, base, shots, check }) {
   await step("the size of the notes and the timer", async () => {
     const size = () => popup.evaluate(() => getComputedStyle(document.querySelector(".ks-pv-notes-text")).fontSize);
     const s0 = await size();
-    await popup.keyboard.press("Control+=");
+    await popup.keyboard.press("+");
     const s1 = await size();
-    await popup.keyboard.press("Control+-");
-    await popup.keyboard.press("Control+-");
+    await popup.keyboard.press("-");
+    await popup.keyboard.press("-");
     const s2 = await size();
-    check("Ctrl + and Ctrl - change the size of the notes", parseFloat(s1) > parseFloat(s0) && parseFloat(s2) < parseFloat(s0), `${s0} ${s1} ${s2}`);
+    check("+ and - change the size of the notes", parseFloat(s1) > parseFloat(s0) && parseFloat(s2) < parseFloat(s0), `${s0} ${s1} ${s2}`);
     const t0 = (await facts()).timer;
     await popup.waitForTimeout(2200);
     const t1 = (await facts()).timer;
     check("the timer runs", t1 !== t0, `${t0} to ${t1}`);
-    await popup.getByRole("button", { name: "Reset" }).click();
-    check("and starts again with Reset", /^00:0[0-1]/.test((await facts()).timer ?? ""), (await facts()).timer);
+    await popup.keyboard.press("r");
+    check("and starts again with R", /^00:0[0-1]/.test((await facts()).timer ?? ""), (await facts()).timer);
   });
 
   await step("the show ends", async () => {

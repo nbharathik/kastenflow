@@ -39,6 +39,13 @@ const ACTIONS = new Map([
   ["t", "timer"],
   ["r", "restart"],
   ["a", "auto"],
+  ["z", "magnify"],
+  ["m", "notes"],
+  ["q", "question"],
+  ["d", "scroll"],
+  ["+", "larger"],
+  ["=", "larger"],
+  ["-", "smaller"],
 ]);
 
 /** The actions that take the talk to another step or slide. */
@@ -86,6 +93,7 @@ export function actionOf(event, pen = true) {
   const action = ACTIONS.get(key) ?? null;
   // With Alt a move goes past the steps; the other keys with Alt are the system's.
   if (event.altKey && !MOVES.has(action)) return null;
+  if (event.shiftKey && key === "r") return "again";
   if (event.shiftKey && key === " ") return "back";
   if (event.shiftKey && key === "arrowleft") return "first";
   if (event.shiftKey && key === "arrowright") return "last";
@@ -108,7 +116,7 @@ export const SHOW_KEYS = [
   ["←  Shift Space", "Back a step, then the slide before"],
   ["↓  ↑", "Into and out of the backup slides"],
   ["Home  End", "First and last slide"],
-  ["O  G", "Overview of all the slides"],
+  ["O  G", "All the slides"],
   ["1 2 … Enter", "Go to a slide by its number"],
   ["B  .", "Black screen"],
   ["W  ,", "White screen"],
@@ -117,12 +125,19 @@ export const SHOW_KEYS = [
   ["?", "This list"],
 ];
 
-/** The keys the show adds when it can draw on the slide (the app's show; the exported page cannot). */
+/** The keys the app's show adds: it can draw on the slide, and has the notes and the questions. The exported page has none of it. */
 export const INK_KEYS = [
   ["P", "Pen"],
   ["H", "Highlighter"],
   ["E", "Clear the ink on this slide"],
+  ["Z", "Show a part of the slide larger"],
+  ["M", "Your notes on this screen"],
+  ["Q", "Note a question"],
 ];
+
+/** What a deck with living animations adds: R in the show, and Shift R where R is the timer's. */
+export const AGAIN_KEY = ["R", "Play the slide's animations again"];
+export const AGAIN_KEY_PRESENTER = ["Shift R", "Play the slide's animations again"];
 
 /** The keys the show adds when the presenter's view can be opened, and when the show can be left. */
 export const PRESENTER_KEY = ["S", "Presenter view"];

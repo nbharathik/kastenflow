@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use kasten_core::Instant;
-use kasten_core::bundle::{BundleExported, BundlePlan, ExportOptions};
+use kasten_core::bundle::{BundleExported, BundlePlan};
 use tauri::State;
 
 use super::notes::OpenVault;
@@ -21,8 +21,8 @@ pub fn plan_export(state: State<'_, OpenVault>, project: String) -> Result<Bundl
     state.run(|k| k.plan_export(&project))
 }
 
-/// Writes the project's bundle into `dest`, a new or empty folder outside the vault; with
-/// `unlinked`, the project's files that nothing uses go along.
+/// Writes the project's bundle into `dest`, a new or empty folder outside the vault.
+/// The project's files that no page links to go along unless `unlinked` is false.
 #[tauri::command(async)]
 pub fn export_project(
     state: State<'_, OpenVault>,
@@ -30,10 +30,14 @@ pub fn export_project(
     dest: String,
     unlinked: Option<bool>,
 ) -> Result<BundleExported, String> {
-    let options = ExportOptions {
-        unlinked: unlinked.unwrap_or(false),
-    };
-    state.run(|k| k.export_project_with(&project, &folder(&dest), options, Instant::now()))
+    state.run(|k| {
+        k.export_project_with(
+            &project,
+            &folder(&dest),
+            unlinked.unwrap_or(true),
+            Instant::now(),
+        )
+    })
 }
 
 #[cfg(test)]

@@ -1,0 +1,54 @@
+/* The list a "/" opens in a text box: as wide as its longest names, a few rows high. */
+.ks-slash {
+  width: 248px;
+  padding: 4px;
+}
+.ks-slash-list {
+  max-height: 292px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ks-slash-head {
+  padding: 8px 8px 4px;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-slash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--ks-radius);
+  color: var(--ks-ink);
+  font-size: 13px;
+  cursor: default;
+}
+.ks-slash-row.is-active {
+  background: var(--ks-selected);
+}
+.ks-slash-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--ks-muted);
+}
+.ks-slash-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-slash-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (forced-colors: active) {
+  .ks-slash-row.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

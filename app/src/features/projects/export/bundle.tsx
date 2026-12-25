@@ -13,7 +13,7 @@ import type { BundleExported, BundlePlan } from "../../../lib/vault/bundle-types
 import { Button } from "../../../ui/Button";
 import { FolderPicker } from "../../vaults/FolderPicker";
 import { useWorkspace } from "../../workspace/store";
-import { NOT_INCLUDED, bundleName, joinPath, megabytes, planWords, unlinkedWords } from "./plan-words";
+import { NOT_INCLUDED, bundleName, joinPath, megabytes, planWords, withUnlinked } from "./plan-words";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -36,7 +36,7 @@ export function useBundle(project: string | null, title: string): Bundle {
   const [plan, setPlan] = useState<BundlePlan | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dest, setDest] = useState("");
-  const [unlinked, setUnlinked] = useState(false);
+  const [unlinked, setUnlinked] = useState(true);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<BundleExported | null>(null);
 
@@ -45,7 +45,7 @@ export function useBundle(project: string | null, title: string): Bundle {
     setPlan(null);
     setProblem(null);
     setDone(null);
-    setUnlinked(false);
+    setUnlinked(true);
     const client = useWorkspace.getState().client;
     if (!project || !client) return;
     let live = true;
@@ -64,7 +64,7 @@ export function useBundle(project: string | null, title: string): Bundle {
     setBusy(true);
     setProblem(null);
     try {
-      setDone(await client.exportProject(project, dest.trim(), { unlinked }));
+      setDone(await client.exportProject(project, dest.trim(), unlinked));
     } catch (err) {
       setProblem(message(err));
     } finally {
@@ -78,7 +78,7 @@ export function useBundle(project: string | null, title: string): Bundle {
 /** What the folder will hold, in words. */
 export function BundleContents({ bundle }: { bundle: Bundle }) {
   const { plan, title } = bundle;
-  const words = plan && planWords(plan, bundle.unlinked);
+  const words = plan && planWords(bundle.unlinked ? withUnlinked(plan) : plan);
   return (
     <section aria-label="What will go in" className="kasten-export-contents">
       <p className="text-muted">A copy of the project as a folder you can keep, share or import into another vault: its pages, whiteboards, decks, pictures, PDFs, tags and the works it cites.</p>
@@ -105,7 +105,7 @@ export function BundleContents({ bundle }: { bundle: Bundle }) {
 export function BundleChoices({ bundle }: { bundle: Bundle }) {
   const { plan, title, dest, setDest, busy, done, problem } = bundle;
   const [browsing, setBrowsing] = useState(false);
-  const loose = plan?.unlinked ?? [];
+  const loose = plan && planWords(plan).unlinked;
   if (done) {
     return (
       <p role="status" aria-label="Exported">
@@ -136,11 +136,24 @@ export function BundleChoices({ bundle }: { bundle: Bundle }) {
         </span>
         <small className="mt-1 block text-12 text-muted">A new folder, or an empty one, outside the vault. Nothing in the vault changes.</small>
       </label>
-      {loose.length > 0 && (
-        <label className="kasten-export-tick" title={loose.map((file) => file.path).join("\n")}>
-          <input type="checkbox" checked={bundle.unlinked} disabled={busy} onChange={(event) => bundle.setUnlinked(event.target.checked)} />
-          {unlinkedWords(loose)}
-        </label>
+      {loose && (
+        <div>
+          <label className="kasten-export-tick">
+            <input type="checkbox" checked={bundle.unlinked} disabled={busy} onChange={(event) => bundle.setUnlinked(event.target.checked)} />
+            {loose.label}
+          </label>
+          <details className="ml-6 text-12 text-muted">
+            <summary>Which files</summary>
+            <ul className="max-h-32 overflow-y-auto">
+              {loose.names.map((name) => (
+                <li key={name} className="break-all">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </details>
+          {!bundle.unlinked && <p className="ml-6 text-12 text-muted">They are left out, and the folder says so.</p>}
+        </div>
       )}
       {problem && (
         <p role="alert" className="text-danger">

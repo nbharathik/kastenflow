@@ -8,7 +8,11 @@ import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "rea
 
 import { Boundary } from "../render/Boundary.tsx";
 import { useEngine } from "../render/engine.ts";
+import { animationFiles } from "../animation/use.ts";
+import { readStillWith } from "../render/animation-still.ts";
+import { createAnimationLink } from "./animation/channel.ts";
 import { applyPatch } from "./deck-patch.ts";
+import type { LaserAt } from "./ink/model.ts";
 import { InkStore } from "./ink/store.ts";
 import { keptTalk } from "./kept-talk.ts";
 import { createMediaLink } from "./media.ts";
@@ -87,6 +91,8 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   link.current = sync;
   const [ink] = useState(() => new InkStore({ ink: (event) => link.current.post({ type: "ink", ink: event }), laser: (at) => link.current.post({ type: "pointer", at }) }));
   const [media] = useState(() => createMediaLink((event) => link.current.post({ type: "media", media: event }), true));
+  // The animations here do what the show's do; their files come from the show.
+  const [animations] = useState(() => createAnimationLink({ leads: false, post: (word) => link.current.post({ type: "animation", word }) }));
   const [state, setState] = useState<RevealState>({ indexh: 0, indexv: 0 });
   const [ended, setEnded] = useState(false);
   // The show's deck is too large for what joins the two windows, so it will not come. It is not asked for again (the show would send
@@ -106,6 +112,10 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   }, []);
   // The picture the show has up large (its element's id).
   const [zoomed, setZoomed] = useState<string | null>(null);
+  // The part of the slide that is larger in both windows.
+  const [magnified, setMagnified] = useState<LaserAt | null>(null);
+  // Goes up when the show's window asks for the line for a question.
+  const [asked, setAsked] = useState(0);
   // What the show has to say about the deck, until it is read.
   const [note, setNote] = useState<string | null>(null);
   const read = useRef<string | null>(null);
@@ -131,6 +141,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     if (alive.current) clearTimeout(alive.current);
     alive.current = null;
     setZoomed(null);
+    setMagnified(null);
     refuse(false);
     quiet(false);
     if (rehearsing.current) {
@@ -171,6 +182,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
           rehearsing.current = false;
           setRehearse(false);
           setZoomed(null);
+          setMagnified(null);
           setNote(null);
           read.current = null;
           // The ink of the talk before goes; what this one has comes right after its deck.
@@ -195,6 +207,9 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
       } else if (message.type === "media") {
         heard();
         media.receive(message.media);
+      } else if (message.type === "animation") {
+        heard();
+        animations.receive(message.word);
       } else if (message.type === "ink") {
         heard();
         ink.receive(message.ink);
@@ -204,6 +219,12 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
       } else if (message.type === "zoom") {
         heard();
         setZoomed(message.element);
+      } else if (message.type === "magnify") {
+        heard();
+        setMagnified(message.at);
+      } else if (message.type === "question") {
+        heard();
+        setAsked((times) => times + 1);
       } else if (message.type === "beat") {
         heard();
         setEnded(false);
@@ -232,7 +253,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
       alive.current = null;
       sync.post({ type: "bye" });
     };
-  }, [sync, heard, lost, put, refuse, media, ink]);
+  }, [sync, heard, lost, put, refuse, media, ink, animations]);
 
   const waiting = (talk === null || ended) && !tooLarge;
   useEffect(() => {
@@ -244,6 +265,13 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   const plan = useMemo(() => (talk ? planOf(talk.deck) : null), [talk]);
   const images = talk?.images;
   const imageUrl = useCallback((path: string) => images?.[path], [images]);
+  // This window has no host to read a file with: the text of an animation's still comes from the show, as the animation does.
+  useEffect(() => {
+    for (const path of talk ? animationFiles(talk.deck.slides) : []) {
+      const url = imageUrl(path);
+      if (url) readStillWith(url, () => animations.channel.open(path).then((file) => file?.text ?? Promise.reject(new Error("The show has no such file."))));
+    }
+  }, [talk, imageUrl, animations]);
 
   // `paused` puts the black screen up, or brings the slide back from under a black or a white one; left out, either stays as it is.
   const go = useCallback(
@@ -259,7 +287,8 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   const swap = useCallback(() => sync.post({ type: "screen", target: "swap" }), [sync]);
   const look = useCallback((asked: ShowLook) => {
     // The show says where it is once the white screen is up or down there; here it is known at once.
-    const { white } = asked;
+    const { white, ended: over } = asked;
+    if (over !== undefined) setState((now) => ({ ...now, ended: over }));
     if (white !== undefined) setState((now) => ({ ...now, white, paused: white ? false : now.paused }));
     sync.post({ type: "look", look: asked });
   }, [sync]);
@@ -267,6 +296,11 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     setZoomed(element);
     sync.post({ type: "zoom", element });
   }, [sync]);
+  const magnify = useCallback((at: LaserAt | null) => {
+    setMagnified(at);
+    sync.post({ type: "magnify", at });
+  }, [sync]);
+  const question = useCallback((text: string, slide: string | null) => sync.post({ type: "question", text, slide }), [sync]);
   // The pointer is told once when it leaves the slide, not at every move while the pen or laser has it.
   const pointerOff = useRef(true);
   const mirror = useMemo<Mirror>(
@@ -288,7 +322,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   return (
     <>
       <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
-        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} magnified={magnified} onMagnify={magnify} onQuestion={question} asked={asked} last={state.ended === true} over={ended} rehearsal={rehearsal} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} animations={animations} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
       </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">

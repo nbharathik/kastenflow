@@ -8,7 +8,9 @@ const MONO = `ui-monospace,"SFMono-Regular","JetBrains Mono",Menlo,Consolas,"Lib
 
 const ROOT = ":root,:host";
 
-const COLORS = COLOR_NAMES.map((c) => `.color-${c}{color:var(--text-${c})}.background-${c}{background:var(--highlight-${c})}.callout-${c}{background:var(--tone-${c})}`).join("\n");
+/** The token of a colour of text. */
+const ink = (name: string): string => `--text-${name}`;
+const COLORS = COLOR_NAMES.map((c) => `.color-${c}{color:var(${ink(c)})}.background-${c}{background:var(--highlight-${c})}.callout-${c}{background:var(--tone-${c})}`).join("\n");
 
 const PAGE = `
 *,*::before,*::after{box-sizing:border-box}
@@ -85,8 +87,8 @@ code,pre{font-family:${MONO}}
 .set pre.raw{white-space:pre-wrap;overflow-wrap:anywhere}
 .cm-code-tag,.cm-code-keyword{color:var(--accent)}
 .cm-code-keyword,.cm-code-def{font-weight:600}
-.cm-code-attr{color:var(--text-purple)}
-.cm-code-string,.cm-code-number{color:var(--text-green)}
+.cm-code-attr{color:var(${ink("purple")})}
+.cm-code-string,.cm-code-number{color:var(${ink("green")})}
 .cm-code-value,.cm-code-comment{color:var(--faint)}
 .cm-code-comment{font-style:italic}
 

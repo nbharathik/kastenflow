@@ -7,9 +7,10 @@ import { make } from "./dom.js";
  * @param {HTMLElement} host where to put it
  * @param {[id: string, glyph: string, label: string, key: string, run: () => void][]} tools its buttons; the one called `screen` opens the menu of the displays
  * @param {{ list(): Promise<{label: string, primary?: boolean, current?: boolean}[]>, swap(): void, moveTo(label: string): void, identify?(): void }} [screens]
+ * @param {(id: string) => SVGElement | null} [icon] the drawing of a button; its sign is shown where there is none
  * @returns {{ press(id: string, on: boolean): void, closeMenu(): boolean, destroy(): void }} `closeMenu` says whether the menu was open
  */
-export function attachToolbar(host, tools, screens) {
+export function attachToolbar(host, tools, screens, icon) {
   const doc = host.ownerDocument;
   const win = doc.defaultView;
   const bar = make(doc, "div", "ks-show-toolbar");
@@ -63,7 +64,9 @@ export function attachToolbar(host, tools, screens) {
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Slide show tools");
   for (const [id, glyph, label, key, run] of tools) {
-    const button = make(doc, "button", "ks-show-tool", glyph);
+    const drawing = icon?.(id);
+    const button = make(doc, "button", "ks-show-tool", drawing ? undefined : glyph);
+    if (drawing) button.append(drawing);
     button.type = "button";
     // Keys already do all of this; a focused button would also act on Space and Enter, which belong to the show.
     button.tabIndex = -1;

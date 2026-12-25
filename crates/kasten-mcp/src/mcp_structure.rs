@@ -56,7 +56,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Saves a project as a setup new projects can start from (pages, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
+        description = "Saves a project as a setup new projects can start from (pages, the whiteboards, decks and diagrams you name, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
     )]
     async fn save_project_setup(
         &self,
@@ -80,7 +80,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline: start and optional end date properties, optional group_by, scale week, month or quarter), keeping the tag's colour and properties as they are. A view can sort and filter by a formula property (like days_left). Views are checked first. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
+        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, or timeline with its start and optional end date, group_by and scale week, month or quarter); its colour and properties stay. Views can sort and filter by a formula property. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
     )]
     async fn set_tag_views(
         &self,
@@ -92,7 +92,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Gives a tag another name everywhere, or merges it into a tag there is: every note that has it, its database, its views, collections, project tables, smart pages and the links that show it, as one change with one undo. Prefer this to adding and removing tags note by note. It always waits for review. The app's own tags (task, skill, capture) keep their names, and it is refused when a locked note has the tag."
+        description = "Gives a tag another name everywhere, or merges it into a tag there is: in notes, its database and views, collections, project tables, smart pages and links, as one change with one undo. Use it instead of adding and removing tags note by note. Always waits for review. Refused for the app's own tags (task, skill, capture) and when a locked note has the tag."
     )]
     async fn rename_tag(
         &self,

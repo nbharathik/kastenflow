@@ -6,8 +6,10 @@ import type { Deck } from "@kasten-slides/wasm";
 import type { ComponentType } from "react";
 
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
+import type { ShowReport } from "../present/show-log.ts";
 import type { PresentSync } from "../present/sync.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
+import type { AnimationHost } from "./animation-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust } from "./code-picture/types.ts";
 import type { DecksHost } from "./decks-host.ts";
@@ -255,6 +257,8 @@ export interface SlidesHost {
   generatorTrust?: GeneratorTrust;
   /** The code pictures kept for every deck ("Save to library", and the library among the templates). Left out, the editor offers no library. */
   generatorLibrary?: GeneratorLibraryHost;
+  /** The living animations of the image store: opened, kept and changed. Left out, a deck shows their stills and the editor offers none. */
+  animations?: AnimationHost;
   /** The scripts saved beside the deck (File, Scripts…): read, saved, run in the host's sandbox, and applied to the deck. Left out, the editor offers no scripts. */
   scripts?: ScriptsHost;
   /**
@@ -347,6 +351,11 @@ export interface SlidesHost {
    * nothing else (the show stays on its display). Left out, the F key gives the screen back and takes it again with `fillScreen`.
    */
   toggleFullScreen?(): Promise<void>;
+  /**
+   * A presentation is over and people asked questions in it: what they asked, at which slide, and how long each slide was up. The host
+   * writes it where the person finds it again. Left out, the questions wait in this browser.
+   */
+  showEnded?(report: ShowReport): Promise<void>;
   /**
    * Which display a presentation fills, where the host has more than one to choose from. The slideshow options offer the choice
    * ("Present on"); the host keeps it for this computer and uses it in `fillScreen`. Left out, the menu has no such row.

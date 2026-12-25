@@ -179,13 +179,15 @@ describe("the default actions of a window", () => {
   });
 });
 
-describe("the export dialog, opened on a PDF", () => {
-  it("shows the same check for a PDF, with a Show for each problem", async () => {
+describe("printing", () => {
+  it("asks about a missing picture first too, and prints when the person goes on", async () => {
     const here = await open([missing]);
-    act(() => here.ui.openDialog("export"));
-    const box = await dialog("Export");
+    const print = vi.spyOn(here.session.exports, "print").mockResolvedValue();
+    act(() => defaultActions(here.session, here.host, here.ui).print?.());
+    const box = await dialog("Before you export");
     expect(await within(box).findByText(/gone\.png/)).toBeTruthy();
-    expect(within(box).getByRole("button", { name: /^Show on slide 2/ })).toBeTruthy();
-    expect(within(box).getByRole("button", { name: "Print…" })).toBeTruthy();
+    expect(print).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByRole("button", { name: "Export anyway" }));
+    expect(print).toHaveBeenCalledTimes(1);
   });
 });

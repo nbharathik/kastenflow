@@ -6,11 +6,13 @@ import { expect } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { NotePage } from "../workspace/page/NotePage";
+import { pageParts } from "../workspace/page/page-parts";
 import type { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { usePanel, type PanelTab } from "./panel-store";
 
 export async function openWithPanel(vault: MemoryVault, path: string, tab: PanelTab) {
+  await pageParts();
   usePanel.setState({ tab, tabs: {}, widths: {} });
   useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], toasts: [] });
   await useWorkspace.getState().connect({ client: vault });

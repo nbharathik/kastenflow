@@ -244,13 +244,13 @@ describe("raw", () => {
 
   it("is a grey box labelled with what it was", async () => {
     const { el } = await drawn({ type: "raw", id: "e", ...box(0, 0, 100, 50), original: "pptx:chart" });
-    expect(el?.querySelector(".ks-raw")?.textContent).toBe("pptx:chart");
+    expect(el?.querySelector(".ks-raw")?.textContent).toBe("Chart");
     expect(styleOf(el?.querySelector(".ks-raw")).background).toBe("rgba(95, 99, 104, 0.15)");
   });
 
   it("says so when it does not know what it was", async () => {
     const { el } = await drawn({ type: "raw", id: "e", ...box(0, 0, 100, 50) });
-    expect(el?.querySelector(".ks-raw")?.textContent).toBe("Unsupported content");
+    expect(el?.querySelector(".ks-raw")?.textContent).toBe("Object from another program");
   });
 });
 

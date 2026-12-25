@@ -8,9 +8,10 @@ import type { ThingKind } from "../stills/registry";
 
 /**
  * How a kind comes out. `itself`: as what it is. `simpler`: as something plainer that says the same. `picture`: as a sharp picture
- * with its description. `words`: its name and what it is, with a link where there is somewhere to go.
+ * with its description. `words`: its name and what it is, with a link where there is somewhere to go. `left`: left out, which is said
+ * before the file or the site is made.
  */
-export type How = "itself" | "simpler" | "picture" | "words";
+export type How = "itself" | "simpler" | "picture" | "words" | "left";
 /** How, and what it becomes in a few words where that is not plain. */
 export type Kept = How | readonly [How, string];
 
@@ -41,6 +42,9 @@ export interface PageRow {
 const all = (how: Kept, but: Partial<Record<PageWay, Kept>> = {}): PageRow["ways"] => ({ pdf: how, word: how, html: how, markdown: how, published: how, phone: how, copy: how, ...but });
 const plain = (words: string): Kept => ["simpler", words];
 
+/** The widgets of the slash menu. */
+const WIDGETS = ["ask-block", "counter", "progress", "clock", "countdown", "timer", "habit", "button", "task-list", "page-list", "live-number", "chart", "calculator"] as const;
+
 export const PAGE_KINDS = {
   text: { label: "Text, bold, italic, underlined, struck out", blocks: ["paragraph"], inline: ["text", "strong", "em", "del", "u", "break"], slash: ["text"], probe: "Plainwords", ways: all("itself") },
   colour: { label: "Colours and highlights", inline: ["color"], slash: ["colour"], probe: "Tintedwords", ways: all("itself", { markdown: plain("the words") }) },
@@ -61,13 +65,14 @@ export const PAGE_KINDS = {
   footnote: { label: "Footnotes", inline: ["footnote"], slash: [], probe: "Footnotewords", ways: all("itself", { copy: plain("their text at the end") }) },
   citation: { label: "Citations", inline: ["cite"], slash: ["citation"], probe: "Citedauthor", ways: all(["simpler", "(Author, year)"], { copy: ["itself", "its key"] }) },
   embed: { label: "A page shown in a page", blocks: ["embed"], slash: ["embed"], probe: "Embeddedwords", ways: all(plain("its text, as it is that day"), { phone: "itself", copy: "words" }) },
-  database: { label: "Views of a database", thing: "database", slash: ["table-view", "kanban-view", "list-view", "gallery-view", "calendar-view", "database"], probe: "Rowwords", ways: all(plain("a table of its rows"), { phone: "words", copy: "words" }) },
-  board: { label: "Whiteboards", thing: "board", slash: ["board"], probe: "Boardtitle", ways: all("picture", { phone: "words", copy: "words" }) },
-  deck: { label: "Decks", thing: "deck", slash: ["deck"], probe: "Decktitle", ways: all("picture", { phone: "words", copy: "words" }) },
+  database: { label: "Views of a database", thing: "database", slash: ["table-view", "kanban-view", "list-view", "gallery-view", "calendar-view", "database"], probe: "Rowwords", ways: all(plain("a table of its rows"), { phone: "words", copy: "words", published: "left" }) },
+  board: { label: "Whiteboards", thing: "board", slash: ["board"], probe: "Boardtitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },
+  deck: { label: "Decks", thing: "deck", slash: ["deck"], probe: "Decktitle", ways: all("picture", { phone: "words", copy: "words", published: "left" }) },
   diagram: { label: "Diagrams", thing: "diagram", slash: ["diagram"], probe: "Diagramtitle", ways: all("picture", { phone: "words", copy: "words" }) },
-  smart: { label: "Smart pages and blocks", thing: "smart", slash: [], probe: "Smartwords", ways: all(plain("its title and its notes"), { phone: "words", copy: "words" }) },
-  file: { label: "PDFs, sound, video and other files", thing: "file", slash: ["file"], probe: "Filewords", ways: all("words") },
-  html: { label: "HTML the app does not draw", blocks: ["raw"], inline: ["raw"], slash: [], probe: "Rawwords", ways: all(plain("its words"), { phone: plain("as written"), copy: "itself" }) },
+  smart: { label: "Smart pages and blocks", thing: "smart", slash: [], probe: "Smartwords", ways: all(plain("its title and its notes"), { phone: "words", copy: "words", published: "left" }) },
+  widget: { label: "Widgets", slash: WIDGETS, probe: "Widgetwords", ways: all(plain("its words and numbers; a live list or number, its name")) },
+  file: { label: "PDFs, sound, video and other files", thing: "file", slash: ["file"], probe: "Filewords", ways: all("words", { published: "left" }) },
+  html: { label: "HTML the app does not draw", blocks: ["raw"], inline: ["raw"], slash: [], probe: "Rawwords", ways: all(plain("its words"), { phone: plain("as written"), copy: "itself", published: "left" }) },
 } satisfies Record<string, PageRow>;
 
 export type PageKindName = keyof typeof PAGE_KINDS;

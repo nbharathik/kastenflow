@@ -129,13 +129,20 @@ impl Kasten {
             }
             let cards = going.iter().filter_map(|path| card_of(vault, path));
             let files: Vec<String> = going.iter().cloned().chain(cards).collect();
-            let ignored = self.ignored_of(&files)?;
+            let ignored = self.ignored(&files)?;
             let (named, others) = self.in_history(files.clone())?;
             let mut done = Rollback::default();
-            let went = trash::trash_assets(vault, &files, now, &mut done).and_then(|stamp| {
-                let there: Vec<String> = ignored.iter().map(|p| format!("{stamp}/{p}")).collect();
-                self.keep_out(&there).map(|()| stamp)
-            });
+            let went = trash::trash_assets(
+                vault,
+                &files,
+                now,
+                &|stamp, done| {
+                    let there: Vec<String> =
+                        ignored.iter().map(|p| format!("{stamp}/{p}")).collect();
+                    self.keep_out(&there, done)
+                },
+                &mut done,
+            );
             let stamp = match went {
                 Ok(stamp) => stamp,
                 Err(err) => {

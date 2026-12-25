@@ -14,6 +14,8 @@ mod lint;
 mod look;
 mod pages;
 mod references;
+mod talk;
+mod talk_update;
 
 /// An error as JSON text: `{"kind": "noSuchSlide", "id": "...", "message": "..."}`.
 fn fail(e: slides_core::Error) -> JsValue {

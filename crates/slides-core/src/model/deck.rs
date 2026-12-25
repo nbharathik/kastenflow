@@ -4,6 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::PageTalk;
 use super::{
     ArchivedSlide, DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter,
     MotionDirection, SlideAccess, Theme, is_false, is_zero,
@@ -173,6 +174,9 @@ model! {
         /// A hidden title and the reading order, for a person who cannot see the slide.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub access: Option<SlideAccess>,
+        /// The page this slide was written in, for a slide made from a talk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub talk: Option<PageTalk>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -264,6 +268,7 @@ impl Slide {
             elements: Vec::new(),
             comments: Vec::new(),
             access: None,
+            talk: None,
             extra: Extra::new(),
         }
     }

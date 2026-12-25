@@ -19,7 +19,8 @@ interface Pointed {
 /** Controls that act in the presenter's view and reach the show on their own (a video's play button): not clicked a second time. */
 const OWN_CONTROLS = "video, audio, iframe, button, input, select, textarea";
 
-function placeOf(event: Pointed, slide: string, over: Element = event.currentTarget): LaserAt | null {
+/** The place of the pointer on a slide, as shares of its width and height; null for one that has no size. */
+export function placeOf(event: Pointed, slide: string, over: Element = event.currentTarget): LaserAt | null {
   const box = over.getBoundingClientRect();
   if (box.width <= 0 || box.height <= 0) return null;
   const within = (value: number) => Math.min(Math.max(value, 0), 1);
