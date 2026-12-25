@@ -17,7 +17,6 @@ import { useBackupWatch } from "../features/backup/use-backup-status";
 import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
-import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
 import { inTauri } from "../lib/api";
@@ -39,6 +38,10 @@ import { useAsking } from "../features/slides/generator/ask-state";
 import { useRunGeneratorsForAgents } from "../features/slides/generator/listener";
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
+import { useStartWatch } from "../features/start-here/model";
+import { useShown } from "../features/start-here/show-me";
+import { ExampleBar } from "../features/vaults/ExampleBar";
+import { KeyHints } from "../features/key-hints/KeyHints";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
@@ -55,6 +58,8 @@ import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useClashView } from "../features/clashes/open";
+import { watchClashes } from "../features/clashes/store";
 import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
@@ -107,6 +112,8 @@ const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then
 const CloseQuestion = lazy(() => import("../features/workspace/overlays/CloseQuestion").then((m) => ({ default: m.CloseQuestion })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
+// The choice between two computers' versions of a page.
+const ClashDialog = lazy(() => import("../features/clashes/ClashDialog"));
 // The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
 // What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
@@ -114,6 +121,7 @@ const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery
 const Palette = laterPart(() => import("../features/workspace/overlays/Palette").then((m) => m.Palette));
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
+const ShowMe = lazy(() => import("../features/start-here/ShowMe"));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
 const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
@@ -148,6 +156,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
+  const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
@@ -173,11 +182,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const settlingClash = useClashView((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const closing = useCloseQuestion((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
+  useStartWatch();
   useGlobalShortcuts();
   useActivityWatch();
   useBackupWatch();
@@ -203,7 +214,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts(), watchAhead()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead(), watchClashes()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -217,8 +228,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         await useWorkspace.getState().connect(connection);
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
-          stopLook = startBackupLook();
           void askAboutMove(connection.client);
+          // It waits a few seconds anyway, so it is no part of the window's start.
+          void import("../features/backup/look").then((m) => {
+            if (!cancelled) stopLook = m.startBackupLook();
+          }, () => {
+            // Its file could not be read: the scheduled backup goes on without the window.
+          });
         }
         if (!cancelled) {
           preloadEditor();
@@ -252,6 +268,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           Go to the page
         </button>
       )}
+      <ExampleBar />
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -387,6 +404,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <BackupWizard />
         </Suspense>
       )}
+      {settlingClash && ready && (
+        <Suspense fallback={null}>
+          <ClashDialog />
+        </Suspense>
+      )}
       {whatsNew && (
         <Suspense fallback={null}>
           <WhatsNew />
@@ -412,9 +434,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <LeaveQuestion />
         </Suspense>
       )}
+      {showing && (
+        <Suspense fallback={null}>
+          <ShowMe />
+        </Suspense>
+      )}
       <Toasts />
       <Announcer />
       <Tooltips />
+      <KeyHints />
     </div>
   );
 }

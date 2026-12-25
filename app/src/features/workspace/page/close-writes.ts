@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
-import { inTauri } from "../../../lib/api";
+import { inWindow } from "../../../lib/api";
 import { writeWaiting } from "./before-exit";
 import { askToLeave, beforeClosing, type Follows } from "./leaving";
 import { flushBeforeLeaving } from "./open-page";
@@ -22,7 +22,7 @@ async function writeFirst(id: number): Promise<void> {
 
 export function useWritesOnClose(): void {
   useEffect(() => {
-    if (!inTauri()) {
+    if (!inWindow()) {
       const hide = () => void flushBeforeLeaving();
       window.addEventListener("pagehide", hide);
       return () => window.removeEventListener("pagehide", hide);
