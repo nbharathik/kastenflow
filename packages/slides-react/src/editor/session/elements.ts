@@ -6,6 +6,7 @@ import type { AlignMode, Arrange, Axis, Element, JsonValue, Text, Transform } fr
 
 import { boxOf } from "../../theme/index.ts";
 import { STEP } from "./clipboard.ts";
+import { refit } from "./refit.ts";
 import { findElement } from "./scope.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
@@ -92,6 +93,7 @@ export class ElementCommands {
   place(placements: ReadonlyMap<string, Placement>): void {
     // A group is turned by a number of degrees, where other elements are set to an angle.
     const before = new Map(this.find([...placements.keys()]).map((e) => [e.id, e.type === "group" ? (e.rotation ?? 0) : null]));
+    const widened = this.find([...placements.keys()]).flatMap((e) => (Math.abs((this.boxOf(e)?.w ?? 0) - (placements.get(e.id)?.w ?? 0)) > 0.01 ? [e.id] : []));
     this.transform(
       [...placements].map(([id, p]) => ({
         id,
@@ -104,6 +106,8 @@ export class ElementCommands {
         ...(p.flipV === undefined ? {} : { flipV: p.flipV }),
       })),
     );
+    // Words in a box made narrower or wider wrap anew.
+    void refit(this.s, widened);
   }
 
   /**
@@ -150,15 +154,15 @@ export class ElementCommands {
     if (freed.length > 0) this.s.select(freed);
   }
 
-  /** Aligns the elements to each other; one element aligns to the slide. */
-  align(mode: AlignMode, ids: readonly string[] = this.chosen): void {
-    if (ids.length > 0) this.s.glide(() => this.s.run(() => this.s.core.apply("align_elements", { slide: this.slideId, ids: [...ids], mode })));
-  }
   /** The elements that may be moved and turned: not the locked ones. */
   private free(ids: readonly string[]): Element[] {
     return this.find(ids).filter((e) => !e.locked);
   }
 
+  /** Aligns the elements to each other; one element aligns to the slide. */
+  align(mode: AlignMode, ids: readonly string[] = this.chosen): void {
+    if (ids.length > 0) this.s.glide(() => this.s.run(() => this.s.core.apply("align_elements", { slide: this.slideId, ids: [...ids], mode })));
+  }
 
   distribute(axis: Axis, ids: readonly string[] = this.chosen): void {
     if (ids.length > 2) this.s.glide(() => this.s.run(() => this.s.core.apply("distribute_elements", { slide: this.slideId, ids: [...ids], axis })));
