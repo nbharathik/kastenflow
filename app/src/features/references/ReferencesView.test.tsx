@@ -189,6 +189,30 @@ describe("a reference's panel", () => {
     expect(file).toContain("@article{vaswani2017attention,");
   });
 
+  it("keeps what is typed and not saved while the other tab or another reference is looked at", async () => {
+    await setup();
+    render(<ReferencesView />);
+    const open = async (key: string) => {
+      fireEvent.click(await screen.findByRole("button", { name: key }));
+      return within(await screen.findByRole("complementary", { name: key }));
+    };
+    const title = (panel: Awaited<ReturnType<typeof open>>) => panel.getByLabelText(/^Title/) as HTMLInputElement;
+    let panel = await open("thin");
+    fireEvent.change(title(panel), { target: { value: "Half a thought" } });
+    fireEvent.click(panel.getByRole("button", { name: "BibTeX" }));
+    await panel.findByRole("textbox", { name: /BibTeX for/ });
+    fireEvent.click(panel.getByRole("button", { name: "Details" }));
+    expect(title(panel).value).toBe("Half a thought");
+    panel = await open("vaswani2017attention");
+    expect(title(panel).value).toBe("Attention is all you need");
+    panel = await open("thin");
+    expect(title(panel).value).toBe("Half a thought");
+    // Reset forgets it for good.
+    fireEvent.click(panel.getByRole("button", { name: "Reset" }));
+    await open("vaswani2017attention");
+    expect(title(await open("thin")).value).toBe("Only a title");
+  });
+
   it("keeps what is being typed in an entry when its tab is shown again", async () => {
     await setup();
     const tab = (mode: "visible" | "hidden") => (
