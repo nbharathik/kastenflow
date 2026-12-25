@@ -4,6 +4,7 @@
 
 import { useMemo } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -73,7 +74,7 @@ function PageGroup({ group }: { group: Group }) {
   const shown = all ? rows : rows.slice(0, SHOWN);
   const create = () => useWorkspace.getState().newPage(project?.project ? { project: project.project } : {});
   return (
-    <div role="group" aria-label={title} className="kasten-directory-group">
+    <FoldBox open={all} head="box" role="group" aria-label={title} className="kasten-directory-group">
       <div className="kasten-directory-head">
         {project ? (
           <button type="button" data-ahead={project.path} className="kasten-directory-title" onClick={(e) => useWorkspace.getState().openPath(project.path, howFrom(e))}>
@@ -103,6 +104,6 @@ function PageGroup({ group }: { group: Group }) {
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }

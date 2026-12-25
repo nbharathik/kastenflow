@@ -8,6 +8,7 @@ import "../history.css";
 
 import { useRef, useState } from "react";
 
+import { glideDetails } from "../../../lib/fold-glide";
 import { Menu, openRowMenu } from "../../../shell/Menu";
 import { useFlip } from "../../../lib/flip";
 import { Icon } from "../../../ui/Icon";
@@ -52,7 +53,7 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
 
   return (
     <details className="kasten-chat-archived">
-      <summary>
+      <summary onClick={glideDetails}>
         <Icon name="archive" className="size-3.5" />
         Archived ({rows.length})
       </summary>

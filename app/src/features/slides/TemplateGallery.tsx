@@ -3,6 +3,7 @@ import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, theme
 import type { Deck, ThemeCard } from "@kasten-slides/wasm";
 import { memo, useEffect, useMemo, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { fileUrl } from "../../lib/vault/file-url";
 import type { DeckInfo } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
@@ -121,7 +122,7 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }:
     </div>
   );
   return (
-    <div className="flex flex-col gap-3">
+    <FoldBox open={open} className="flex flex-col gap-3">
       {list("Template", shown.filter(({ card }) => !card?.earlier))}
       {old.length > 0 ? (
         <>
@@ -131,7 +132,7 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }:
           {open ? list("Earlier designs", old) : null}
         </>
       ) : null}
-    </div>
+    </FoldBox>
   );
 });
 

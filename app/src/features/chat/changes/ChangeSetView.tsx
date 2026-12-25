@@ -9,6 +9,8 @@ import "./changes.css";
 
 import { useEffect, useMemo, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
+import { glideDetails } from "../../../lib/fold-glide";
 import { lazyNow } from "../../../lib/lazy-now";
 import { Icon } from "../../../ui/Icon";
 import { Words } from "../../../ui/Words";
@@ -61,7 +63,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
 
   if (!view) {
     return (
-      <div className="kasten-changes-view" aria-busy={problem === null}>
+      <div data-fold-body="" className="kasten-changes-view" aria-busy={problem === null}>
         {problem ? (
           <Callout tone="bad" icon="alert" role="alert">
             {problem}
@@ -73,7 +75,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     );
   }
   return (
-    <div className="kasten-changes-view" role="region" aria-label="Staged changes">
+    <div data-fold-body="" className="kasten-changes-view" role="region" aria-label="Staged changes">
       <p className="kasten-changes-note">Nothing here is in your notes yet. Apply writes it all as one change that “Undo this chat's changes” takes back.</p>
       {stale.length > 0 && (
         <Callout tone="warn" icon="alert" role="status">
@@ -123,7 +125,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
       )}
       {view.steps.length > 0 && (
         <details className="kasten-changes-section">
-          <summary>What the chat did ({view.steps.length})</summary>
+          <summary onClick={glideDetails}>What the chat did ({view.steps.length})</summary>
           <ol>
             {view.steps.map((step, i) => (
               <li key={i}>{step.summary}</li>
@@ -139,7 +141,7 @@ function File({ file }: { file: FileChange }) {
   const [open, setOpen] = useState(true);
   const lines = useMemo(() => (file.kind === "deck" ? null : diffLines(file.before, file.after)), [file.kind, file.before, file.after]);
   return (
-    <article className="kasten-changes-file" data-stale={file.stale || undefined} aria-label={`${file.new ? "New" : "Changed"} ${KIND_WORDS[file.kind].toLowerCase()} ${file.title}`}>
+    <FoldBox as="article" open={open} className="kasten-changes-file" data-stale={file.stale || undefined} aria-label={`${file.new ? "New" : "Changed"} ${KIND_WORDS[file.kind].toLowerCase()} ${file.title}`}>
       <header>
         <button type="button" className="kasten-changes-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? "chevron-up" : "chevron-down"} className="size-3.5" />
@@ -154,12 +156,12 @@ function File({ file }: { file: FileChange }) {
         (file.kind === "diagram" ? (
           <DiagramBeforeAfter file={file} lines={lines} />
         ) : lines ? (
-          <div className="kasten-changes-diff">
+          <div data-fold-body="" className="kasten-changes-diff">
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>
         ) : (
           <DeckVersions waiting={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>} before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
         ))}
-    </article>
+    </FoldBox>
   );
 }
