@@ -1,13 +1,17 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
+import { leaveCopy, pass, slowMs } from "../motion.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 import { MAX_HEIGHT, MIN_HEIGHT, clampHeight, readHeight, saveHeight } from "./height.ts";
 import { NotesEditor } from "./NotesEditor.tsx";
 import "./notes.css";
+
+/** How high the bar is that is left of the notes when they are folded. */
+const BAR = 27;
 
 export { WRITE_DELAY } from "./NotesEditor.tsx";
 
@@ -24,6 +28,17 @@ export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorU
   latest.current = height;
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
+
+  // They come up from their bar and go back down to it: folded, a copy goes down while the slide has the room already.
+  const folded = useRef(!open);
+  if (!open) folded.current = true;
+  const pane = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    const down = () => `0 ${Math.max(0, node.offsetHeight - BAR)}px`;
+    if (folded.current) pass(node, true, down());
+    folded.current = false;
+    return () => leaveCopy(node, node.parentElement, { to: down(), ms: slowMs(node) });
+  }, []);
 
   const change = (next: number) => {
     setHeight(clampHeight(next));
@@ -74,7 +89,7 @@ export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorU
   }
 
   return (
-    <section className="ks-notes" aria-label="Speaker notes" style={{ height }}>
+    <section ref={pane} className="ks-notes" aria-label="Speaker notes" style={{ height }}>
       <button type="button" className="ks-btn ks-notes-head" aria-label="Hide speaker notes" data-tip="Hide speaker notes" onClick={() => ui.toggleNotes()}>
         <Icon name="chevron-down" size={14} />
         <span>Speaker notes</span>

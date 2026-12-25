@@ -5,6 +5,14 @@
   display: flex;
   min-width: 0;
 }
+/* On its way out it lies over the slide, which has its room already. */
+.ks-panel-host.is-going {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
 .ks-panel-host > .ks-side-panel {
   flex: 1;
   width: auto;

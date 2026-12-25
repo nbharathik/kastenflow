@@ -9,6 +9,7 @@ import "./external/hours.css";
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { useFlip, useNow } from "../../lib/flip";
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import { freeKey, inFocusedPane } from "../../lib/keys";
@@ -219,6 +220,10 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     },
     turn: nav.turn,
   });
+
+  // A chip that gets another day slides there, and those around it make room; another period is simply there.
+  const drawn = useMemo(() => ({ itemsByDay, periodRanges }), [itemsByDay, periodRanges]);
+  useFlip(root, drawn, useNow(days) !== days);
 
   // A chip moved by keyboard lands in another cell: focus follows it there.
   useLayoutEffect(() => {

@@ -13,6 +13,8 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
+import { dropOf } from "./drop";
+
 /** How long a row takes to find its place (the base step). */
 const FLIP_MS = 140;
 /** Where the computer asks for less motion, new rows fade in this long and nothing slides. */
@@ -140,6 +142,13 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, sti
     for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) stopSlide(row);
     const now = spots(el);
     if (!now || !how) return;
+    // What was dragged comes from where it was let go.
+    for (const [key, { at }] of now) {
+      const from = how === "slide" && dropOf(key, before.get(key), at);
+      if (from) before.set(key, from);
+    }
+    // It was empty: what fills it is simply there, but for something dragged into it.
+    if (before.size === 0) return;
     for (const move of flipMoves(before, places(now))) {
       if (how === "fade" && !move.fresh) continue;
       const { row } = now.get(move.key)!;

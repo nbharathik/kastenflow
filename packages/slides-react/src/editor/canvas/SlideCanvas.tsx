@@ -75,7 +75,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stage = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
-  const size = useElementSize(stage);
+  // The parts that take room from the slide: as one opens or closes, the slide is laid out once for the new room and glides to its place.
+  const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
+  const size = useElementSize(stage, beside);
   const { w: slideW, h: slideH } = state.deck.size;
   const fit = Math.max(0.05, Math.min((size.w - PADDING) / slideW, (size.h - PADDING) / slideH));
   const zoom = view.zoom === "fit" ? fit : view.zoom;
@@ -96,7 +98,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // Words that link say where they go, and Ctrl with a click follows them.
   useLinks(session, page);
   const pinch = usePinch(ui, () => controller.cancel());
-  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
+  const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size, beside });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).

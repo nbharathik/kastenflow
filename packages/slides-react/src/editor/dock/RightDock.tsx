@@ -8,6 +8,7 @@ import type { DockName, EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
 import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
+import { usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import "./dock.css";
 
@@ -52,15 +53,16 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
 
   const Notes = session.host.notesPanel;
   // Notes asked for where the host keeps none: nothing to show.
-  const shown = dock === "notes" && !Notes ? null : dock;
+  const wanted = dock === "notes" && !Notes ? null : dock;
+  const { drawn: shown, going } = usePassage(aside, wanted, "16px 0");
 
   // Opened in a narrow editor: the side panel makes way, so the slide keeps its room.
-  const before = useRef(shown);
+  const before = useRef(wanted);
   useLayoutEffect(() => {
     const was = before.current;
-    before.current = shown;
-    if (shown !== null && was === null && ui.state.panel !== null && tooNarrowForBoth(aside.current)) ui.openPanel(null);
-  }, [shown, ui]);
+    before.current = wanted;
+    if (wanted !== null && was === null && ui.state.panel !== null && tooNarrowForBoth(aside.current)) ui.openPanel(null);
+  }, [wanted, ui]);
 
   if (shown === null) return null;
   const tabs = dockTabs(session);
@@ -101,7 +103,8 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
   return (
     <aside
       ref={aside}
-      className={`ks-dock${dragging ? " is-dragging" : ""}`}
+      className={`ks-dock${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`}
+      inert={going}
       aria-label={shown === "ai" ? "Assistant" : "Deck notes"}
       style={{ width }}
       tabIndex={-1}

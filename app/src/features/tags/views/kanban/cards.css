@@ -81,6 +81,11 @@
   }
 }
 
+/* Over another column its old place closes. */
+.kasten-kanban-card[data-away] {
+  opacity: 0;
+}
+
 .kasten-kanban[data-dragging] .kasten-kanban-card:not([data-dragging]):hover {
   border-color: var(--color-line);
   box-shadow: var(--shadow-card);
@@ -216,7 +221,16 @@
     box-shadow: var(--shadow-lift);
     cursor: grabbing;
     transform: rotate(2.5deg);
+    transition:
+      transform var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard);
     animation: kasten-kanban-lift var(--motion-base) var(--ease-standard);
+  }
+
+  /* Let go: it lies down as it glides to its place. */
+  &[data-settling] > .kasten-kanban-card {
+    box-shadow: var(--shadow-card);
+    transform: none;
   }
 }
 

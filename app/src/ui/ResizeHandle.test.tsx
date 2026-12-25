@@ -64,3 +64,19 @@ describe("ResizeHandle", () => {
     expect(onCommit.mock.calls.map(([w]) => w)).toEqual([256, 200, 200, 440, 240]);
   });
 });
+
+it("puts the old width back with Escape", () => {
+  const onCommit = vi.fn();
+  render(<Panel edge="right" onCommit={onCommit} />);
+  fireEvent.pointerDown(handle(), { button: 0, clientX: 240, pointerId: 1 });
+  fireEvent.pointerMove(handle(), { clientX: 300, pointerId: 1 });
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(width()).toBe(240);
+  expect(document.body.classList.contains("kasten-resizing")).toBe(false);
+  // The drag is over, though the button is still down.
+  fireEvent.pointerMove(handle(), { clientX: 320, pointerId: 1 });
+  expect(width()).toBe(240);
+  fireEvent.pointerUp(handle(), { pointerId: 1 });
+  expect(onCommit).toHaveBeenCalledTimes(1);
+  expect(onCommit).toHaveBeenCalledWith(240);
+});

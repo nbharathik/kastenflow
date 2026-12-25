@@ -90,6 +90,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
     <div
       draggable
       data-card={info.path}
+      data-flip={info.path}
       data-view={view}
       onDragStart={(e) => dragNotes(e, [info.path])}
       onContextMenu={openRowMenu}

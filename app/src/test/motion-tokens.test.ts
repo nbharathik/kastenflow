@@ -133,11 +133,10 @@ describe("motion tokens", () => {
     expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.layout);
   });
 
-  it("lets a grid fold animate its rows only in the two places that fold", () => {
-    // The one named exception to "no layout animation": a fold grows from
-    // 0fr to 1fr, which only a grid does without measuring.
+  it("folds by sliding what is below, never by running a height", () => {
+    // lib/fold-glide.ts: the page is laid out once for a fold, not on each frame.
     const users = STYLES.filter((path) => /transition[^;]*grid-template-rows/s.test(readFileSync(path, "utf8"))).map((path) => relative(SRC, path).replaceAll("\\", "/"));
-    expect(users.sort()).toEqual(["features/home/cards.css", "features/review/review.css"]);
+    expect(users).toEqual([]);
   });
 
   /** Every rule that opens something with a fade or a rise, played or as a transition from `@starting-style`, with the last compound of its selector. */

@@ -287,17 +287,12 @@
   flex-direction: column;
   background: var(--ks-canvas);
   color: var(--ks-ink);
-  animation: ks-ld-in var(--ks-slow) var(--ks-ease);
-}
-@keyframes ks-ld-in {
-  from {
+  transition:
+    opacity var(--ks-slow) var(--ks-ease),
+    translate var(--ks-slow) var(--ks-ease);
+  @starting-style {
     opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ks-ld {
-    animation: none;
+    translate: 0 calc(2 * var(--ks-rise));
   }
 }
 .ks-ld-bar {

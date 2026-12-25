@@ -7,6 +7,7 @@
 import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { dayFrom } from "../../../../lib/dates";
+import { cornerOf, droppedAt } from "../../../../lib/drop";
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
 import { titleOf } from "../../../workspace/names";
 import { howFromView, useWorkspace, type OpenHow } from "../../../workspace/store";
@@ -71,9 +72,9 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
   const arriving = useRef<Arrival | null>(null);
   const home = useNoteHome();
   const made = useContext(MadeContext);
-  const latest = useRef({ tag, def, columns, move, project, home, view, schema, made, make });
+  const latest = useRef({ tag, def, columns, move, project, home, view, schema, made, make, notes, pending });
   useLayoutEffect(() => {
-    latest.current = { tag, def, columns, move, project, home, view, schema, made, make };
+    latest.current = { tag, def, columns, move, project, home, view, schema, made, make, notes, pending };
   });
 
   /** Focuses or shows a card that just moved or was made, once it is in its column. */
@@ -105,7 +106,16 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
     send({ path, key: group.key, title: titleOf(note), from, fromLabel: labelOf(from, group) }, { value: target.value, label: target.label }, byKey);
   }, []);
 
-  const { press } = useCardDrag(root, (path, to) => moveTo(path, to, false));
+  /** The card a dragged one would land above in the column `to`, by the view's order; null at its end. */
+  const placeIn = useCallback((path: string, to: string): string | null => {
+    const { notes, pending, view, schema, def: group, columns: now } = latest.current;
+    const value = now.find((c) => columnKey(c.value) === to)?.value ?? null;
+    const after = moved(notes, withPending(notes, new Map(pending).set(path, { key: group.key, value })), view, schema);
+    const cards = columnsOf(after, group).find((c) => columnKey(c.value) === to)?.notes ?? [];
+    return cards[cards.findIndex((n) => n.path === path) + 1]?.path ?? null;
+  }, []);
+
+  const { press } = useCardDrag(root, (path, to) => moveTo(path, to, false), placeIn);
 
   const onKey = useCallback(
     (event: KeyboardEvent<HTMLElement>, path: string) => {
@@ -121,7 +131,10 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
       const { columns: now, def: group } = latest.current;
       const at = now.findIndex((c) => columnKey(c.value) === card.closest<HTMLElement>("[data-column]")?.dataset.column);
       const to = stepColumn(now, at, asked.step, group);
-      if (to !== null) moveTo(path, columnKey(now[to]!.value), true);
+      if (to === null) return;
+      // It slides from the column it leaves.
+      droppedAt(path, cornerOf(card));
+      moveTo(path, columnKey(now[to]!.value), true);
     },
     [moveTo],
   );
