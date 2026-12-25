@@ -112,10 +112,11 @@ export function moveAcross(dir: -1 | 1): Command {
     let columnPos = $block.start(-1);
     for (let i = 0; i < target; i++) columnPos += columns.child(i).nodeSize;
     const into = columns.child(target);
-    const index = Math.min($block.index(), into.childCount);
+    const placeholder = into.childCount === 1 && isBlankParagraph(into.firstChild!);
+    // An empty column's only line gives its place to the block, wherever that stood in its own.
+    const index = placeholder ? 0 : Math.min($block.index(), into.childCount);
     let at = columnPos + 1;
     for (let i = 0; i < index; i++) at += into.child(i).nodeSize;
-    const placeholder = into.childCount === 1 && isBlankParagraph(into.firstChild!);
 
     const { paragraph } = state.schema.nodes;
     const size = block.node.nodeSize;
