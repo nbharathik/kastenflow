@@ -140,7 +140,11 @@ export function AskBlock({ host, current, page, onTake, onClose }: Props) {
       event.preventDefault();
       event.stopPropagation();
       if (writing) answer.stop();
-      else if (asking && block?.made) answer.setPhase("done");
+      else if (asking && block?.made) {
+        // The field goes, and the keyboard would go with it.
+        panel.current?.focus();
+        answer.setPhase("done");
+      }
       else discard();
     } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
@@ -215,7 +219,14 @@ export function AskBlock({ host, current, page, onTake, onClose }: Props) {
           <span className="kasten-ask-quiet is-wide" role="status">
             Writing…
           </span>
-          <Button size="sm" icon="stop" onClick={answer.stop}>
+          <Button
+            size="sm"
+            icon="stop"
+            onClick={() => {
+              panel.current?.focus();
+              answer.stop();
+            }}
+          >
             Stop
           </Button>
         </div>

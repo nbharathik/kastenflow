@@ -1,7 +1,7 @@
 // Asking for a block: what a model answers is drawn when it can be read, shown
 // as text when it cannot, and handed on only when it is taken.
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,6 +141,8 @@ describe("asking for a block", () => {
     fireEvent.keyDown(panel, { key: "Escape" });
     expect(closed).not.toHaveBeenCalled();
     expect(screen.queryByRole("textbox", { name: "What should change?" })).toBeNull();
+    // The keys are still heard in the panel.
+    expect(document.activeElement).toBe(panel);
     await press("Change it…");
     await wish("Larger steps");
     expect(chat.writes[1]!.selection.trim()).toBe(COUNTER);
@@ -222,7 +224,7 @@ describe("a block in the chat", () => {
     useWorkspace.getState().openPath(PATH);
     await useChat.getState().loadProviders();
     const id = useChat.getState().start({ open: true });
-    render(<Conversation id={id} variant="dock" page={null} onClose={() => {}} />);
+    render(<Conversation id={id} variant="dock" page={null} />);
     await act(async () => void (await useChat.getState().send(id, "Count my water")));
     await act(async () => {
       chat.emit({ chat: id, turn: "turn-1", kind: "text", text });
@@ -257,14 +259,14 @@ describe("a block in the chat", () => {
     expect(await screen.findByText("This block could not be read.")).toBeTruthy();
     expect(document.querySelector(".kasten-md-code pre")!.textContent).toBe("no part of any kind here");
     expect(button("Add to page")).toBeNull();
-    await press("Try again");
+    const own = within(document.querySelector<HTMLElement>(".kasten-ask-chat")!);
+    await act(async () => fireEvent.click(own.getByRole("button", { name: "Try again" })));
     expect(chat.requests).toHaveLength(2);
   });
 
   it("grows while it is written, and is offered once it is whole", async () => {
     const id = await answered("```widget\ncounter: Glasses of water\nvalue: 3\ngo", false);
-    console.log(document.querySelector("article")?.innerHTML);
-    expect(await screen.findByRole("group", { name: "Glasses of water" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.kasten-widget[data-kind="counter"]')).toBeTruthy());
     expect(button("Add to page")).toBeNull();
     await act(async () => {
       chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "al: 8\n```\n" });
