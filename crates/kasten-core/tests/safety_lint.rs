@@ -212,6 +212,11 @@ const RULES: &[Rule] = &[
                 "a file the failed op itself made",
             ),
             (
+                "crates/kasten-core/src/underway.rs",
+                3,
+                "the notes of a change under way in Kasten's own cache, once it is done; and a file an agent's change or a batch had just made when its program was ended, in no commit and only while it still holds exactly what that change wrote",
+            ),
+            (
                 "app/src-tauri/src/plugins/clean.rs",
                 1,
                 "a download of a plugin's payload that did not check out: a file the installer wrote in the app's own data folder, never anything in the vault",

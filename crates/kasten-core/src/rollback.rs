@@ -71,6 +71,7 @@ impl Rollback {
     pub(crate) fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
         self.folders_for(to);
         crate::preimage::note_move(from, to);
+        crate::underway::moving(from, to)?;
         if let Some(dir) = to.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -105,15 +106,17 @@ impl Rollback {
     pub(crate) fn put_back(self) {
         // What stopped the op may well be a program that still has a file.
         let mut patience = Patience::for_many();
-        for step in self.steps.into_iter().rev() {
-            let _ = match step {
-                // Only an empty folder goes.
-                Step::Folder(dir) => patience.remove_dir(&dir),
-                Step::Made(file) => patience.remove_file(&file),
-                Step::Replaced(file, before) => write_atomic(&file, &before),
-                Step::Moved { from, to } => patience.rename(&to, &from),
-            };
-        }
+        crate::underway::unnoted(|| {
+            for step in self.steps.into_iter().rev() {
+                let _ = match step {
+                    // Only an empty folder goes.
+                    Step::Folder(dir) => patience.remove_dir(&dir),
+                    Step::Made(file) => patience.remove_file(&file),
+                    Step::Replaced(file, before) => write_atomic(&file, &before),
+                    Step::Moved { from, to } => patience.rename(&to, &from),
+                };
+            }
+        });
     }
 }
 

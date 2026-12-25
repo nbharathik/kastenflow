@@ -135,6 +135,7 @@ mod tag_lists;
 mod tag_many;
 mod trash_agent;
 mod trashing;
+mod underway;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
@@ -293,6 +294,10 @@ impl Kasten {
                 "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
             )));
         }
+        // A change that was cut short is put back before the index reads the
+        // files. What is being made this moment, another program finishes.
+        let lock = WriteLock::new(vault.root());
+        lock.mend_if_free()?;
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         let history = OnceLock::new();
         if let Some(found) = History::open(vault.root())? {
@@ -305,7 +310,7 @@ impl Kasten {
         };
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
-            lock: WriteLock::new(vault.root()),
+            lock,
             agents_lock: WriteLock::for_agents(vault.root()),
             vault,
             config: RwLock::new(config),
@@ -459,6 +464,8 @@ impl Kasten {
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
         let done = self.lock.hold(|| {
+            // A change cut short before this one was put back.
+            counted = self.follow_put_back();
             let batched = batch && !actor.is_agent();
             if let Some(history) = self.history.get().filter(|_| !batched && !in_batch) {
                 // A git command run by hand is at work: the op waits, with
@@ -479,7 +486,11 @@ impl Kasten {
                     self.commit_external_held(history)?;
                 }
             }
-            let change = run(&self.vault)?;
+            // From here to the commit an agent's change, or a batch, is noted on
+            // disk: a program ended meanwhile leaves nothing half made, and
+            // nothing uncounted or without its name.
+            let mut underway = self.note_change(actor, op);
+            let change = run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -521,6 +532,11 @@ impl Kasten {
                         &trailers,
                     ) {
                         Ok(commit) => commit,
+                        Err(err) if op == "batch" => {
+                            // All or nothing (engine/batch_apply.rs).
+                            self.change_failed(underway.take());
+                            return Err(err);
+                        }
                         Err(err) => {
                             // The files are already written and the index
                             // follows them. History only grows, so they are

@@ -208,9 +208,8 @@ fn file_into(
     // Then the moves: one that fails puts back those made before it.
     for (done, (_, _, (from, to))) in plan.iter().enumerate() {
         crate::preimage::note_move(from, to);
-        let moved = to
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
+        let moved = crate::underway::moving(from, to)
+            .and_then(|()| to.parent().map_or(Ok(()), fs::create_dir_all))
             .and_then(|()| in_use::rename(from, to));
         if let Err(err) = moved {
             let mut patience = Patience::for_many();

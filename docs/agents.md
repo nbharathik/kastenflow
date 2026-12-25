@@ -135,6 +135,11 @@ notes. A batch is **all or nothing**:
   batch back.
 - If something goes wrong half way (the disk fills), every file is put back as it
   was and nothing is left in History.
+- The same holds when the agent is ended half way: you press **Stop**, quit the app,
+  or the computer switches off. KastenFlow notes on disk what a change is about to
+  do, and puts the files back as soon as it sees that nobody is finishing it. This
+  is so for every change an agent makes, not only for batches. What you typed in
+  such a file in the meantime stays.
 
 In the chat panel, a batch is shown as one preview.
 
