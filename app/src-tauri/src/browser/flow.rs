@@ -252,7 +252,15 @@ pub async fn browser_capture(
         }
         _ => return Err("Capture the page or the selection".to_owned()),
     };
-    let preview = capture.preview().map_err(|e| e.to_string())?;
+    // A big page takes a moment to read: not on a thread that others wait for.
+    let (capture, preview) = tauri::async_runtime::spawn_blocking(move || {
+        crate::crash::caught(|| {
+            let preview = capture.preview().map_err(|e| e.to_string())?;
+            Ok((capture, preview))
+        })
+    })
+    .await
+    .map_err(crate::crash::joined)??;
     // Is this page already saved? Looked up in the index; with no vault open
     // there is nothing saved to find.
     let address = capture.url.clone();
