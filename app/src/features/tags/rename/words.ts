@@ -19,6 +19,7 @@ export function planLines(plan: TagRename): string[] {
   if (plan.collections.length > 0) lines.push(`${plan.collections.length === 1 ? "The collection" : "The collections"} ${named(plan.collections)}`);
   if (plan.projects.length > 0) lines.push(`Tables of ${named(plan.projects)}`);
   if (plan.smartPages.length > 0) lines.push(`What ${plan.smartPages.length === 1 ? "the smart page" : "the smart pages"} ${named(plan.smartPages)} ${plan.smartPages.length === 1 ? "reads" : "read"}`);
+  if (plan.automations.length > 0) lines.push(`${plan.automations.length === 1 ? "The automation" : "The automations"} ${named(plan.automations)}, ${plan.automations.length === 1 ? "which stays on if it is on" : "which stay on if they are on"}`);
   if (plan.boards.length > 0) lines.push(count(plan.boards.length, "whiteboard"));
   return lines;
 }

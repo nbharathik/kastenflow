@@ -30,7 +30,7 @@ export function useSource(source: string, outer: WidgetHost): { text: string; ho
   const kept = (ref.current ??= { given: source, text: source, sent: [] });
   take(kept, source);
 
-  const { place, editable, pagePath } = outer;
+  const { place, editable, pagePath, fills, settings } = outer;
   const host = useMemo<WidgetHost>(() => {
     const send = (text: string) => {
       kept.text = text;
@@ -41,6 +41,8 @@ export function useSource(source: string, outer: WidgetHost): { text: string; ho
       place,
       editable,
       pagePath,
+      fills,
+      settings,
       pageBody: () => outer.pageBody(),
       source: () => outer.source(),
       change(path, changes, how) {
@@ -56,7 +58,7 @@ export function useSource(source: string, outer: WidgetHost): { text: string; ho
         outer.replace(text);
       },
     };
-  }, [kept, outer, place, editable, pagePath]);
+  }, [kept, outer, place, editable, pagePath, fills, settings]);
 
   return { text: kept.text, host };
 }

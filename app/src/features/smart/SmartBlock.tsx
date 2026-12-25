@@ -128,8 +128,8 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
     // Nothing is known of its height yet, or whether it will show at all: no room is taken for it.
     if (!run.known || trust.trust === null || info === null) return <SmartLoading height={kept} />;
     if (trust.trust.needsAllow) {
-      const { madeBy, unknownMaker, vaultBlocked, changed } = trust.trust;
-      return <AllowRun compact madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={() => open("code")} onChanges={() => open("history")} busy={trust.busy} problem={trust.problem} />;
+      const { madeBy, unknownMaker, elsewhere, vaultBlocked, changed } = trust.trust;
+      return <AllowRun compact madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} elsewhere={elsewhere} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={() => open("code")} onChanges={() => open("history")} busy={trust.busy} problem={trust.problem} />;
     }
     if (trust.trust.unfinished) {
       return <SmartState compact label="This page is held back" line={`${UNFINISHED_LINE}.`} actions={[{ label: "Try again", main: true, disabled: trust.busy, run: () => void trust.runAgain() }, code]} problem={trust.problem} />;

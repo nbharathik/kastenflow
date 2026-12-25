@@ -130,8 +130,10 @@ export class Popover {
   /** Shows other rows. With `keepPick` (more came in for the same words) the picked row stays picked, and where it is. */
   setSections(sections: MenuSection[], keepPick = false): void {
     const row = this.rows[this.index];
-    this.fill(sections, keepPick && row ? { key: this.selected!.key, top: row.offsetTop - this.el.scrollTop } : null);
-    this.tell();
+    const picked = keepPick && row ? this.selected!.key : null;
+    this.fill(sections, picked !== null ? { key: picked, top: row!.offsetTop - this.el.scrollTop } : null);
+    // The same row again was said already; how many there are now comes with the next one.
+    if (picked === null || this.selected?.key !== picked) this.tell();
   }
 
   private fill(sections: MenuSection[], kept: { key: string; top: number } | null = null): void {

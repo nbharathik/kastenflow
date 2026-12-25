@@ -59,7 +59,7 @@ describe("/ in the message box", () => {
     await type(box, "/outli");
     await key(box, "Enter");
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(box.value).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!.instruction);
+    expect(box.value).toBe(BUILT_IN_ACTIONS.find((a) => a.slug === "outline")!.instruction + " ");
     expect(chat.requests).toHaveLength(0);
   });
 

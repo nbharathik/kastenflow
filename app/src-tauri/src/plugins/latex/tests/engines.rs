@@ -269,30 +269,34 @@ fn the_downloaded_tectonic_counts_only_when_whole_and_of_the_pinned_version() {
 }
 
 #[test]
-fn lualatex_builds_only_what_the_person_chose_it_for_on_this_computer() {
-    use crate::plugins::latex::lua_choice::{FILE, allow, checked};
-    let dir = Dir::new("lua");
+fn an_engine_that_reaches_outside_builds_only_what_the_person_allowed_here() {
+    use crate::plugins::latex::engine_choice::{FILE, allow, checked};
+    let dir = Dir::new("allowed");
     let (file, vault) = (dir.join(FILE), dir.join("vault"));
     let named = |id| choose(Some(id), &found(true, true)).unwrap();
-    let ask = |id, folder| checked(named(id), &file, &vault, folder);
-    let why = ask("latexmk-lua", "library/paper").unwrap_err();
-    assert_eq!((why.kind, why.next), ("no-engine", Some("allow-lua")));
-    // The others need no choice.
-    for id in ["tectonic", "latexmk-pdf", "latexmk-xe"] {
-        assert!(ask(id, "library/paper").is_ok(), "{id}");
+    let ask = |id, folder| checked(named(id), &file, &vault, folder, true);
+    let paper = "library/paper";
+    for (id, next) in [("latexmk-lua", "allow-lua"), ("tectonic", "allow-tectonic")] {
+        let engine = Engine::parse(id).unwrap();
+        let why = ask(id, paper).unwrap_err();
+        assert_eq!((why.kind, why.next), ("no-engine", Some(next)));
+        allow(&file, &vault, paper, engine).unwrap();
+        assert!(ask(id, paper).is_ok(), "{id}");
+        // Not for another document, nor for one of the same name in another vault.
+        assert!(ask(id, "library/other").is_err());
+        assert!(checked(named(id), &file, &dir.join("two"), paper, true).is_err());
+        // A file that cannot be read allows nothing, so neither did one engine allow the other.
+        std::fs::write(&file, "?").unwrap();
+        assert!(ask(id, paper).is_err());
     }
-    allow(&file, &vault, "library/paper").unwrap();
-    assert!(ask("latexmk-lua", "library/paper").is_ok());
-    // Not for another document, nor for one of the same name in another vault.
-    assert!(ask("latexmk-lua", "library/other").is_err());
-    let other = checked(
-        named("latexmk-lua"),
-        &file,
-        &dir.join("two"),
-        "library/paper",
-    );
-    assert!(other.is_err());
-    // A file that cannot be read allows nothing.
-    std::fs::write(&file, "?").unwrap();
-    assert!(ask("latexmk-lua", "library/paper").is_err());
+    // The engines TeX Live keeps in the folder need no question.
+    for id in ["latexmk-pdf", "latexmk-xe"] {
+        assert!(ask(id, paper).is_ok(), "{id}");
+    }
+    allow(&file, &vault, paper, Engine::Tectonic).unwrap();
+    assert!(ask("latexmk-lua", paper).is_err());
+    // A document that names no engine is asked about too; pdfLaTeX is offered only where it is.
+    let plain = choose(None, &found(true, false)).unwrap();
+    let why = checked(plain, &file, &vault, "library/other", false).unwrap_err();
+    assert_eq!(why.next, Some("allow-tectonic-only"));
 }

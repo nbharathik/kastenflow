@@ -108,6 +108,11 @@ export function rekeyBoard(path: string): void {
   if (entry) drop(entry);
 }
 
+/** Notes and boards got other paths: what can be undone on each board held follows them. */
+export function followOnBoards(moves: ReadonlyMap<string, string>): void {
+  for (const entry of entries.values()) entry.read?.history.follow(moves);
+}
+
 /** What is done on the board at `path` from now on waits for the returned call: it is being renamed or moved. */
 export function holdBoard(path: string): () => void {
   return entries.get(path)?.read?.queue.hold() ?? (() => {});

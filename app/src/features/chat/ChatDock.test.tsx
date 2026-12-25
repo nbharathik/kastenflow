@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
@@ -9,8 +9,11 @@ import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { activeTab, initialLayout } from "../workspace/tabs";
 import { DOCK_WIDTH, WIDTH_KEY } from "./dock";
+import { chatShortcut } from "./focus";
 import { activePath } from "./open-pages";
+import { askAboutPage } from "./ask-page";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
+import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
 import { chatButton, resetChat, scriptedChat } from "./test-kit";
 
@@ -260,13 +263,79 @@ describe("the pop-up", () => {
     const { dock } = await openDock();
     const box = within(dock).getByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "half a" } });
-    await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Open at the side" })));
+    const side = within(dock).getByRole("button", { name: "Open at the side" });
+    side.focus();
+    await act(async () => fireEvent.click(side));
     expect(dock.dataset.form).toBe("side");
+    // The keyboard is on the way back.
+    expect(document.activeElement).toBe(within(dock).getByRole("button", { name: "Open as a pop-up" }));
     // The very same box: nothing was drawn anew.
     expect(within(dock).getByRole("textbox", { name: "Message" })).toBe(box);
     await act(async () => fireEvent.click(within(dock).getByRole("button", { name: "Open as a pop-up" })));
     expect(dock.dataset.form).toBe("popup");
     expect((box as HTMLTextAreaElement).value).toBe("half a");
+  });
+
+  it("keeps the keyboard when a page is asked about while the chat is open", async () => {
+    await openTwoPages();
+    const { dock } = await openDock();
+    const before = within(dock).getByRole("textbox", { name: "Message" });
+    const note = useWorkspace.getState().notes.find((n) => n.path === "library/plan.md")!;
+    await act(async () => askAboutPage(note));
+    // The new chat has a box of its own.
+    await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+    expect(before.isConnected).toBe(false);
+  });
+
+  it("puts the cursor in the box of a new chat", async () => {
+    await openTwoPages();
+    const { dock } = await openDock();
+    const id = useChat.getState().active!;
+    await act(async () => void (await useChat.getState().send(id, "First")));
+    const button = within(dock).getByRole("button", { name: "New chat" });
+    button.focus();
+    await act(async () => fireEvent.click(button));
+    expect(useChat.getState().active).not.toBe(id);
+    await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+  });
+
+  it("is in the box of a chat opened from the list under the chat's name", async () => {
+    await openTwoPages();
+    const { dock } = await openDock();
+    const first = useChat.getState().active!;
+    await act(async () => void (await useChat.getState().send(first, "The first one")));
+    act(() => void useChat.getState().start({ open: true }));
+    const name = dock.querySelector<HTMLButtonElement>(".kasten-chat-name")!;
+    name.focus();
+    await act(async () => fireEvent.click(name));
+    const list = await screen.findByRole("dialog", { name: "Chats" });
+    await act(async () => fireEvent.click(await within(list).findByText("The first one")));
+    expect(useChat.getState().active).toBe(first);
+    await waitFor(() => expect(document.activeElement).toBe(within(dock).getByRole("textbox", { name: "Message" })));
+  });
+
+  it("stays open when it comes back after a page's AI panel was opened", async () => {
+    await openTwoPages();
+    await openDock();
+    act(() => useShell.getState().toggleChat(false));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Chat dock" })).toBeNull());
+    act(() => void openAiPanel({ path: "library/plan.md" }));
+    act(() => useShell.getState().toggleChat(true));
+    await screen.findByRole("complementary", { name: "Chat dock" });
+    expect(useShell.getState().chatOpen).toBe(true);
+    // One opened while the chat is there still has the room.
+    act(() => void openAiPanel({ path: "library/notes.md" }));
+    expect(useShell.getState().chatOpen).toBe(false);
+    act(() => usePanels.getState().clear());
+  });
+
+  it("leads the keyboard to setting up an AI when the list of them turns out empty", async () => {
+    await openTwoPages();
+    resetChat(scriptedChat([]));
+    await act(async () => chatShortcut());
+    const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
+    const setUp = await within(dock).findByRole("button", { name: "Set up AI" });
+    await waitFor(() => expect(document.activeElement).toBe(setUp));
   });
 
   it("is what the chat is in a window too narrow for a column, and the pages stay", async () => {

@@ -9,7 +9,8 @@
 //! - what was removed here stays removed.
 //!
 //! A folder is the same when at least half of what came in then is in it
-//! under the same names, and at least one thing is exactly as it was. Undoing
+//! under the same names, and at least one thing is exactly as it was, or is
+//! known by an id of Notion's (a column more changes every row). Undoing
 //! an import takes the memory of it back too.
 
 use std::collections::{BTreeMap, HashMap};
@@ -125,6 +126,11 @@ fn ledgers(kasten: &Kasten, kind: ImportKind) -> Vec<(String, Ledger)> {
     out
 }
 
+/// Whether a thing is known by the id Notion gave it, which no other has.
+fn is_notion_id(key: &str) -> bool {
+    key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The earlier import of the folder that holds `seen` (each thing with its
 /// hash), if its project is still here. A project asked for by another name
 /// is a new import.
@@ -146,7 +152,11 @@ pub(crate) fn find(
         let exact = ledger
             .entries
             .iter()
-            .any(|(key, e)| !e.hash.is_empty() && now.get(key.as_str()) == Some(&e.hash.as_str()));
+            .filter(|(_, e)| !e.hash.is_empty())
+            .any(|(key, e)| {
+                let hash = now.get(key.as_str());
+                hash == Some(&e.hash.as_str()) || hash.is_some() && is_notion_id(key)
+            });
         if here * 2 < ledger.entries.len() || !exact {
             continue;
         }

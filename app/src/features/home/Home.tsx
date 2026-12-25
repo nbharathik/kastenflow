@@ -16,7 +16,7 @@ import { Button } from "../../ui/Button";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { BackupCard } from "../backup/told-up-front";
 import { useBoards } from "../boards/store";
-import { PinnedSlot } from "../collections/PinnedSlot";
+import { pinnedIn, usePins } from "../collections/pins";
 import { useDiagrams } from "../diagrams/store";
 import { useDecks } from "../slides/store";
 import { ReviewBanner } from "../review-screens/ReviewBanner";
@@ -27,13 +27,18 @@ import { useWorkspace } from "../workspace/store";
 import { CaptureBar } from "./CaptureBar";
 import { HomeAside } from "./HomeAside";
 import { useHomeKeys } from "./home-keys";
-import { HomeSectionView } from "./HomeSections";
+import { useHomePins } from "./home-pins";
+import { HomeSectionView, loadUsual } from "./HomeSections";
 import { useKeptRoom } from "./kept-room";
 import { homeSections, homeZones, inZone, type HomeSection } from "./sections";
 
 const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
 // It waits for what the vault answers in any case, and stands last.
 const AgentStrip = laterPart(() => import("./AgentStrip").then((m) => m.AgentStrip));
+
+loadUsual();
+
+const HERE = { kind: "home" } as const;
 
 /** From this width on there are two columns. */
 const WIDE = 1100;
@@ -55,6 +60,8 @@ export function Home() {
   // Known before the first paint, so that what is read first also comes first for the keys and a screen reader.
   const narrow = useNarrow(page, WIDE);
   const room = useKeptRoom(body);
+  const ownPins = useHomePins((s) => s.paths.length > 0);
+  const pins = usePins((s) => pinnedIn(s.pins, HERE).length > 0) || ownPins;
   useHomeKeys(page);
   const aside = useMemo(() => <HomeAside />, []);
   const cell = (id: HomeSection) => (
@@ -83,12 +90,8 @@ export function Home() {
                 </Suspense>
               </div>
             )}
-            {/* Collections pinned here; nothing shows until one is. */}
-            {!welcome && !sections.includes("pinned") && (
-              <div className="kasten-home-cell" data-section="collections">
-                <PinnedSlot scope={{ kind: "home" }} />
-              </div>
-            )}
+            {/* What is pinned here shows with the first pin. */}
+            {!welcome && !sections.includes("pinned") && pins && cell("pinned")}
           </div>
           {side.length > 0 && <aside className="kasten-home-side">{side.map(cell)}</aside>}
         </div>

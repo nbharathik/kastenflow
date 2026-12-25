@@ -6,6 +6,8 @@ import type { SlidesHost } from "@kasten-slides/react";
 import { dayFrom } from "../../lib/dates";
 import type { VaultClient } from "../../lib/vault/types";
 import { applyView, notesWith, valueOf, vaultTags } from "../tags/model";
+import { numbersOf } from "../tags/views/chart/data";
+import { savedChart } from "../tags/views/chart/saved";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { tagCounts } from "../workspace/tree";
@@ -37,6 +39,10 @@ export function chartSource(client: VaultClient): Required<Pick<SlidesHost, "cha
           columns: ["Title", ...keys],
           rows: applyView(notes, { name: "", type: "table" }, schema).map((note) => [titleOf(note), ...keys.map((key) => wordsOf(formulas.has(key) ? calculated?.values[note.path]?.[key] : valueOf(note, key)))]),
         };
+      },
+      async readView(tag, view) {
+        const chart = await savedChart(client, tag, view);
+        return chart && numbersOf(chart.data);
       },
     },
   };

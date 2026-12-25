@@ -9,6 +9,7 @@ use kasten_core::{Error, Instant};
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
+use super::engines::Engine;
 use crate::open_vault::OpenVault;
 use crate::plugins;
 
@@ -49,7 +50,7 @@ pub fn latex_send(
 ) -> Result<Sent, String> {
     plugins::require(&app, "latex")?;
     let template = template_named(request.template.as_deref())?;
-    vault.run(|k| {
+    let sent = vault.run(|k| {
         let page_text;
         let material = match (&request.page, &request.text) {
             (Some(path), _) => {
@@ -81,7 +82,12 @@ pub fn latex_send(
         // The text is there whatever comes of its bibliography, and the build names a citation without an entry.
         let _ = k.keep_sent_references(&person, &sent, Instant::now());
         Ok(sent)
-    })
+    })?;
+    if !sent.appended {
+        // The person's own document: nobody is asked about it. Were this not kept, they are asked once.
+        let _ = super::commands::allow(&app, &vault, &sent.doc.folder, Engine::Tectonic);
+    }
+    Ok(sent)
 }
 
 #[cfg(test)]

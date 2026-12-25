@@ -12,6 +12,9 @@ interface SessionUi {
   dismissed: Record<string, string>;
   /** Per thread: how many times the menu asked to undo. */
   undoAsked: Record<string, number>;
+  /** Per thread: the changes its last undo took back, which "Undo the undo" puts back. Kept here, so the way back is there after the chat was folded or another was looked at. */
+  undid: Record<string, readonly string[]>;
+  tookBack(thread: string, reverted: readonly string[]): void;
   dismiss(thread: string, key: string): void;
   askUndo(thread: string): void;
 }
@@ -19,6 +22,8 @@ interface SessionUi {
 export const useSessionUi = create<SessionUi>((set) => ({
   dismissed: {},
   undoAsked: {},
+  undid: {},
+  tookBack: (thread, reverted) => set((s) => ({ undid: { ...s.undid, [thread]: reverted } })),
   dismiss: (thread, key) => set((s) => ({ dismissed: { ...s.dismissed, [thread]: key } })),
   askUndo: (thread) => set((s) => ({ undoAsked: { ...s.undoAsked, [thread]: (s.undoAsked[thread] ?? 0) + 1 } })),
 }));
