@@ -24,7 +24,7 @@ export function Panes() {
   const focusMode = useShell((s) => s.focusMode);
   const shown = focusMode ? panes.filter((p) => p.id === focus) : panes;
   const row = useRef<HTMLDivElement>(null);
-  usePaneGlide(row, shown.map((p) => p.id).join(" "), shown.filter((p) => !canKeep(activeTab(p))).map((p) => p.id));
+  usePaneGlide(row, shown.map((p) => p.id).join(" "));
   return (
     <div ref={row} className="kasten-panes flex min-h-0 min-w-0 flex-1 overflow-clip">
       {shown.map((pane, i) => (
@@ -71,6 +71,7 @@ function Pane({ pane, first, last, focused, bare }: PaneProps) {
       ref={section}
       aria-label="Pane"
       data-pane-id={pane.id}
+      data-glide={canKeep(activeTab(pane)) ? undefined : "still"}
       className={`kasten-pane relative flex min-w-0 flex-col ${focused ? "is-focused" : ""} ${bare ? "is-bare" : ""}`}
       style={{ flex: `${bare ? 1 : (pane.size ?? 1)} 1 0%` }}
       onMouseDownCapture={() => ws.focusPane(pane.id)}

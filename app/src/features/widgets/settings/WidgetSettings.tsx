@@ -5,6 +5,7 @@ import "./settings.css";
 
 import { useId, useMemo, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { useWorkspace } from "../../workspace/store";
 import { Button, IconButton } from "../../../ui/Button";
 import { addPart, movePart, removePart } from "../model/change";
@@ -108,7 +109,7 @@ function PartForm({ part, root, change }: { part: Part; root: Part; change(chang
   if (!info) return <p className="kasten-w-set-note">“{part.kind}” is not a part this app knows, so it has no settings here.</p>;
   const row = (key: string) => <SettingRow key={key} part={part} root={root} name={key} info={info.settings[key]!} change={change} />;
   return (
-    <div className="kasten-w-set-form" role="group" aria-label={`${partName(part.kind)} settings`}>
+    <FoldBox open={open} className="kasten-w-set-form" role="group" aria-label={`${partName(part.kind)} settings`}>
       <div className="kasten-w-set-row">
         <label htmlFor={id} title={info.title}>
           {part.kind === "text" ? "Words" : "Title"}
@@ -121,7 +122,7 @@ function PartForm({ part, root, change }: { part: Part; root: Part; change(chang
           {open ? "Less" : "More"}
         </Button>
       )}
-      {open && more.map(row)}
-    </div>
+      {open && <div data-fold-body="" className="kasten-w-set-form">{more.map(row)}</div>}
+    </FoldBox>
   );
 }

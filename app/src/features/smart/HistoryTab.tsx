@@ -11,6 +11,7 @@ import { relativeTime } from "../../lib/dates";
 import { sidecarDir } from "../../lib/vault/smart-types";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { Wait } from "../../ui/Wait";
 import { describeChange } from "../review/change-words";
 import { DiffStats, DiffView } from "../review/DiffView";
@@ -165,7 +166,7 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
         <strong>{versionTime(version.time)}</strong>
         <span>{authorOf(version)}</span>
         <Button tone="primary" size="sm" disabled={busy || newest} onClick={() => void restore()} title={newest ? "This is the newest version" : undefined}>
-          {busy ? "Restoring…" : "Restore this version"}
+          <Words room="Restore this version">{busy ? "Restoring…" : "Restore this version"}</Words>
         </Button>
       </div>
       {problem ? (

@@ -14,6 +14,7 @@ import { SignInDialog } from "./SignInDialog";
 import { useGitHubAccount } from "./use-github-account";
 
 import "./backup.css";
+import { Words } from "../../ui/Words";
 
 export { signInProblem } from "./use-github-account";
 
@@ -78,7 +79,7 @@ export function GitHubRow({ Row, below = false }: { Row: RowComponent; below?: b
           >
             <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Repository name" className={`${FIELD} w-[160px]`} />
             <button type="submit" className={BUTTON} disabled={busy || !name.trim()}>
-              {busy ? "Making…" : "Create"}
+              <Words room="Making…">{busy ? "Making…" : "Create"}</Words>
             </button>
             <button type="button" className={BUTTON} disabled={busy} onClick={() => void signOut()}>
               Sign out

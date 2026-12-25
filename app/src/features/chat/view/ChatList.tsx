@@ -28,6 +28,7 @@ import { foundIn, groupChats, useChatRows, type ChatRow } from "./chat-rows";
 import { newChat } from "./new-chat";
 import { NameField } from "./NameField";
 import { useSaid } from "./use-said";
+import { usePlaceState } from "../../workspace/place-state";
 
 interface Props {
   active: string;
@@ -42,7 +43,7 @@ export function ChatList({ active, main = false, autoFocus = false, onDone }: Pr
   const all = useChatRows(active);
   const pins = usePins((s) => s.ids);
   const today = useToday();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState("chat search", "");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
