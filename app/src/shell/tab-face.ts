@@ -13,6 +13,7 @@ import { noteAt } from "../features/workspace/tree";
 import { whereIfShared } from "../features/workspace/where";
 import { withoutPageEnding } from "../lib/vault/note-name";
 import type { BoardInfo, DeckInfo, NoteMeta, SourceInfo } from "../lib/vault/types";
+import { CATALOG } from "../plugins/catalog";
 import { viewById } from "../plugins/contributions";
 import { lineIcon } from "../ui/glyph";
 import { findNav } from "./nav";
@@ -60,6 +61,9 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   }
   if (place.view === "reviews") return { icon: lineIcon("calendar-check"), title: place.path ? reviewName(place.path, notes) : "Reviews" };
   const nav = findNav(place.view);
+  // A plugin that is off, or not loaded yet, still has its name.
+  const plugin = nav ? undefined : CATALOG.find((entry) => `plugin:${entry.manifest.id}` === place.view)?.manifest;
+  if (plugin) return { icon: lineIcon(plugin.icon), title: plugin.name };
   return { icon: lineIcon(nav?.icon ?? "page"), title: nav?.label ?? place.view };
 }
 
