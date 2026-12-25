@@ -51,6 +51,12 @@ pub(crate) fn is_skill_tag(tag: &str) -> bool {
     tag.trim().trim_start_matches('#').eq_ignore_ascii_case(TAG)
 }
 
+/// Whether a tag is the skills' own or one under it (`skill/tone`): what is joined to a page from outside never
+/// brings one along.
+pub(crate) fn is_under_skill(tag: &str) -> bool {
+    is_skill_tag(tag.split('/').next().unwrap_or(tag))
+}
+
 /// Text that came from somewhere else (an import, a page clipped from the web), with its skill switched off when it is
 /// one: what others wrote instructs an assistant only once the person has switched it on. Other text stays as it is.
 pub(crate) fn switched_off(text: String) -> String {

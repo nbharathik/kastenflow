@@ -35,7 +35,7 @@ const date = (day: string, options: Intl.DateTimeFormatOptions) => {
 
 /** Beside the journal's page: every day back from today, newest first, to
  * scroll through and pick. A day with writing shows its first lines; a day
- * without keeps to one short line. Planned days come first. */
+ * without is its date alone (a screen reader hears that it is empty). Planned days come first. */
 export function DayList({ today, current, pages, marks, onPick, onClose }: DayListProps) {
   const notes = useWorkspace((s) => s.notes);
   const [limit, setLimit] = usePlaceState("days limit", STEP);
@@ -159,7 +159,7 @@ function DayRow({ day, note, current, relative, onPick }: DayRowProps) {
         <span className="kasten-journal-row-day">{relative ?? date(day, { weekday: "short" })}</span>
         <span>{date(day, { day: "numeric", month: "short" })}</span>
       </span>
-      {text ? <span className="kasten-journal-row-text">{text}</span> : <span className="kasten-journal-row-none">No entry</span>}
+      {text ? <span className="kasten-journal-row-text">{text}</span> : <span className="sr-only">Nothing written</span>}
     </button>
   );
 }

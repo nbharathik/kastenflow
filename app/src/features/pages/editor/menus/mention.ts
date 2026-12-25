@@ -1,6 +1,8 @@
 // Link autocomplete, as in Notion: `[[` lists pages to link (or creates one),
 // and `@` offers dates and times, people, pages, whiteboards, decks and tags
 // (mention-sections.ts). The pick replaces what was typed with a `[[link]]`.
+// `@` also finds papers of the bibliography, and `[@` only those: the pick
+// writes the citation (`cite/`).
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
@@ -9,18 +11,20 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { isoDay } from "../../../../lib/dates";
 import type { TagViewKind } from "../../../../lib/vault/types";
+import { ensureBook, onBook } from "../cite/book";
+import { paperItems, putCitation, splitQuery } from "../cite/cite-pick";
 import { linksOf, retarget } from "../links";
 import { databaseLabel, databaseSections } from "./database-menu";
 import { markSpot, takeSpot } from "./embed-spot";
 import { withLinkSpace } from "./link-space";
 import { whenLeft, withoutMark } from "./own-mark";
-import { boardSections, headingSections, sections, type Trigger } from "./mention-sections";
+import { boardSections, headingSections, MAX_OTHER, sections, type Trigger } from "./mention-sections";
 import { composing } from "../ui/ime";
-import { Popover } from "../ui/popover";
+import { Popover, type MenuSection } from "../ui/popover";
 import { writtenRect } from "../ui/written";
 
 // A trigger is `[[` (link a page), `@` (a date, person, page, whiteboard,
-// deck or tag: `mention`), or one of the slash menu's: `page` names a new
+// deck, tag or paper: `mention`), an `@` in a bracket (a paper: `cite`), or one of the slash menu's: `page` names a new
 // sub-page (/page), `embed` picks a page to show in place (/embed), `board` a
 // whiteboard to embed (/whiteboard) and `database` a tag database (/database,
 // or /table view and the other views).
@@ -45,11 +49,14 @@ const MAX_QUERY = 60;
 
 export { isoDay };
 
+/** How many characters open the menu: `@` or `[[`. */
+const lengthOf = (trigger: Trigger) => (trigger === "mention" || trigger === "cite" ? 1 : 2);
+
 /** What was typed after the trigger, or null when the menu is closed. */
 export function mentionQuery(state: EditorState): string | null {
   const { from, trigger } = mentionKey.getState(state) ?? CLOSED;
   if (from == null) return null;
-  return state.doc.textBetween(from + (trigger === "mention" ? 1 : 2), state.selection.head, "\n", "￼");
+  return state.doc.textBetween(from + lengthOf(trigger), state.selection.head, "\n", "￼");
 }
 
 function nextState(tr: Transaction, prev: MentionState, state: EditorState): MentionState {
@@ -59,18 +66,19 @@ function nextState(tr: Transaction, prev: MentionState, state: EditorState): Men
   if (prev.from === null) return prev;
   const mapped = tr.mapping.mapResult(prev.from, 1);
   const { selection, doc } = state;
-  const start = prev.trigger === "mention" ? mapped.pos + 1 : mapped.pos + 2;
+  const start = mapped.pos + lengthOf(prev.trigger);
   if (mapped.deleted || !selection.empty || selection.head < start) return CLOSED;
   const typed = doc.textBetween(mapped.pos, start);
-  if (typed !== (prev.trigger === "mention" ? "@" : "[[") || doc.resolve(mapped.pos).parent !== selection.$head.parent) return CLOSED;
+  if (typed !== (lengthOf(prev.trigger) === 1 ? "@" : "[[") || doc.resolve(mapped.pos).parent !== selection.$head.parent) return CLOSED;
   const query = doc.textBetween(start, selection.head, "\n", "￼");
-  if (query.length > MAX_QUERY || /[\]\n]/.test(query) || (prev.trigger === "mention" && /^\s|\s\s/.test(query))) return CLOSED;
+  if (query.length > MAX_QUERY || /[\]\n]/.test(query) || (prev.trigger === "mention" && /^\s|\s\s/.test(query)) || (prev.trigger === "cite" && /^\s|;/.test(query))) return CLOSED;
   return { from: mapped.pos, trigger: prev.trigger, block: prev.block, view: prev.view };
 }
 
 class MentionMenuView {
   private popover: Popover | null = null;
   private query: string | null = null;
+  private stopBook: (() => void) | null = null;
 
   constructor(
     private readonly ctx: Ctx,
@@ -86,16 +94,20 @@ class MentionMenuView {
     const build = () =>
       trigger === "board"
         ? boardSections(query, links, (path, title) => this.embedBoard(path, title))
-        : trigger === "database"
-          ? databaseSections(query, links, kind, (link) => this.embedLater(link, "Adding the database…"))
-          : trigger === "embed"
-            ? (headingSections(query, links, (value) => this.embedLater(value, ""), () => this.redraw()) ?? sections(trigger, query, links, (value) => this.embedLater(value, "")))
-            : ((trigger === "link" || trigger === "mention") && headingSections(query, links, (value) => this.insert(value), () => this.redraw())) ||
-              sections(trigger, query, links, (value, create, after) => this.insert(value, create, after));
+        : trigger === "cite"
+          ? this.papers(query)
+          : trigger === "database"
+            ? databaseSections(query, links, kind, (link) => this.embedLater(link, "Adding the database…"))
+            : trigger === "embed"
+              ? (headingSections(query, links, (value) => this.embedLater(value, ""), () => this.redraw()) ?? sections(trigger, query, links, (value) => this.embedLater(value, "")))
+              : ((trigger === "link" || trigger === "mention") && headingSections(query, links, (value) => this.insert(value), () => this.redraw())) || [
+                  ...sections(trigger, query, links, (value, create, after) => this.insert(value, create, after)),
+                  ...(trigger === "mention" && query.trim() ? this.papers(query) : []),
+                ];
     if (!this.popover) {
       this.popover = new Popover(build(), {
         anchor: () => writtenRect(this.view, mentionKey.getState(this.view.state)?.from),
-        label: trigger === "mention" ? "Mention" : trigger === "page" ? "New page" : trigger === "embed" ? "Embed a page" : trigger === "board" ? "Embed a whiteboard" : trigger === "database" ? databaseLabel(kind) : "Link to page",
+        label: trigger === "mention" ? "Mention" : trigger === "cite" ? "Cite a paper" : trigger === "page" ? "New page" : trigger === "embed" ? "Embed a page" : trigger === "board" ? "Embed a whiteboard" : trigger === "database" ? databaseLabel(kind) : "Link to page",
         emptyText:
           trigger === "page"
             ? "Type the new page's name"
@@ -106,7 +118,9 @@ class MentionMenuView {
                   ? "Type a name for a new database"
                   : "No tag has a database yet: give one properties in Tags"
                 : trigger === "mention"
-                  ? "No dates or pages match"
+                  ? "No dates, pages or papers match"
+                  : trigger === "cite"
+                    ? "No paper matches"
                   : "No pages match",
         onClose: () => this.onPopoverClosed(),
       });
@@ -118,6 +132,31 @@ class MentionMenuView {
   /** Builds the menu again for what is typed now, as when headings come in. */
   private redraw(): void {
     if (this.popover) this.update(true);
+  }
+
+  /** The papers that fit; they are read from the vault the first time they are asked for. */
+  private papers(query: string): MenuSection[] {
+    ensureBook();
+    this.stopBook ??= onBook(() => this.redraw());
+    const cite = mentionKey.getState(this.view.state)?.trigger === "cite";
+    const { words, locator } = splitQuery(query);
+    return [{ title: cite ? "Cite a paper" : "Papers", items: paperItems(words, (key) => this.cite(key, locator), cite ? undefined : MAX_OTHER) }];
+  }
+
+  /** Writes the citation where `@` was typed; in a bracket only the key, and the `]` that is not there yet. */
+  private cite(key: string, locator: string): void {
+    const { state } = this.view;
+    const { from, trigger } = mentionKey.getState(state) ?? CLOSED;
+    if (from === null) return;
+    const { head } = state.selection;
+    this.close();
+    if (trigger !== "cite") return putCitation(this.view, from, head, key, locator);
+    const closed = /^[^[\]]*\]/.test(state.doc.resolve(head).parent.textBetween(state.selection.$head.parentOffset, state.selection.$head.parent.content.size, "\n", "\ufffc"));
+    const text = `@${key}${locator ? `, ${locator}` : ""}${closed ? "" : "]"}`;
+    const tr = this.view.state.tr.insertText(text, from, head);
+    tr.setSelection(TextSelection.create(tr.doc, from + text.length));
+    this.view.dispatch(tr.scrollIntoView());
+    this.view.focus();
   }
 
   handleKey(event: KeyboardEvent): boolean {
@@ -216,6 +255,8 @@ class MentionMenuView {
   }
 
   private hide(): void {
+    this.stopBook?.();
+    this.stopBook = null;
     const popover = this.popover;
     this.popover = null;
     this.query = null;
@@ -265,6 +306,7 @@ function triggerAt(state: EditorState, pos: number, text: string): { trigger: Tr
   if (!$pos.parent.isTextblock || $pos.parent.type.spec.code) return null;
   const before = $pos.parent.textBetween(Math.max(0, $pos.parentOffset - 1), $pos.parentOffset, "\n", "￼");
   if (text === "[" && before === "[") return { trigger: "link", from: pos - 1 };
+  if (text === "@" && /(?:^|[^[])\[(?:[^[\]]*[\s;])?-?$/.test($pos.parent.textBetween(0, $pos.parentOffset, "\n", "\ufffc"))) return { trigger: "cite", from: pos };
   if (text === "@" && (before === "" || /\s/.test(before))) return { trigger: "mention", from: pos };
   return null;
 }

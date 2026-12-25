@@ -29,7 +29,12 @@ async function turnOn(id: string, name: string): Promise<void> {
   const after = usePlugins.getState();
   const problem = after.problem[id] || (after.payload[id]?.phase === "failed" ? after.payload[id]?.error || "The download did not finish." : "");
   if (problem) say(`${name} did not turn on: ${problem}`, { label: "Open settings", run: () => openSettingsAt({ group: "plugins" }) });
-  else if (needsDownload && after.payload[id]?.installed) say(`${name} is on`);
+  else {
+    // Its view has no row in the sidebar until it was opened, so the way there is said.
+    const view = isOn(id) ? after.loaded[id]?.sidebar?.[0]?.id : undefined;
+    if (view) say(`${name} is on`, { label: "Open", run: () => useWorkspace.getState().go({ view }) });
+    else if (needsDownload && after.payload[id]?.installed) say(`${name} is on`);
+  }
 }
 
 export function pluginManageCommands(): Command[] {

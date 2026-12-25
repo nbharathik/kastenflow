@@ -9,7 +9,8 @@ use git2::Repository;
 use crate::error::{Error, Result};
 
 /// The ignore lines for the files that belong to this computer.
-const LOCAL_FILES: &str = ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n/.git-damaged-*\n";
+pub(super) const LOCAL_FILES: &str =
+    ".kasten/cache/\n.kasten/write.lock\n.kasten-*.tmp\n/.git-damaged-*\n";
 
 /// Kasten's files that belong to this computer, never to history: the
 /// cache (the index, with every note's text, and the MCP token), the

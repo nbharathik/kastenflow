@@ -76,7 +76,7 @@ describe("Diagrams", () => {
     expect(login.textContent).toContain("1 page");
     expect(within(section).getByRole("button", { name: "Open Network" })).toBeTruthy();
     expect(within(section).getByRole("button", { name: "Open Route" })).toBeTruthy();
-    await waitFor(() => expect(login.querySelector("img")?.getAttribute("src")).toMatch(/^blob:picture-/));
+    await waitFor(() => expect(login.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/));
     // The picture is only ever an image: never put into the page.
     expect(login.querySelector("svg.kasten-diagram-picture, object, iframe")).toBeNull();
   });

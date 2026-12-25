@@ -76,6 +76,12 @@ export function writeFlow(value: unknown): string {
   return PLAIN.test(s) && s === s.trim() && !reserved ? s : JSON.stringify(s);
 }
 
+/** A one-line value without the comment after it: a `#` inside quotes is none. */
+function uncommented(value: string): string {
+  const quoted = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/.exec(value);
+  return quoted ? quoted[0] : value.replace(/(?:^|\s+)#.*$/, "");
+}
+
 /** A block mapping's `key: value` lines under `key:` in a YAML prefix, as values. */
 export function readBlock(yaml: string, key: string): Record<string, Flow> | null {
   const lines = yaml.split(/\r?\n/);
@@ -90,7 +96,7 @@ export function readBlock(yaml: string, key: string): Record<string, Flow> | nul
   for (const line of lines.slice(at + 1)) {
     if (!/^\s+\S/.test(line)) break;
     const m = /^\s+([^:#]+):\s*(.*)$/.exec(line);
-    if (m) out[m[1]!.trim()] = readFlow(m[2]!.replace(/\s+#.*$/, ""));
+    if (m) out[m[1]!.trim()] = readFlow(uncommented(m[2]!));
   }
   return out;
 }

@@ -6,7 +6,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { TagViewKind } from "../../../../lib/vault/types";
 import { slashItems as pluginSlash } from "../../../../plugins/contributions";
-import type { WriteAction } from "../../../chat/types";
+import type { AiAction, WriteAction } from "../../../chat/types";
 import type { ProjectViewLink } from "../links";
 import { nearWordStart } from "../../../workspace/overlays/match";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
@@ -26,8 +26,10 @@ export type ChoiceAction =
   | { type: "link"; mode: "page" | "link" | "embed" | "board" | "database"; view?: TagViewKind }
   /** Picks files from the computer and attaches them, as a paste does. */
   | { type: "files" }
-  /** Opens the AI panel for this in the page. */
-  | { type: "ai"; action: WriteAction }
+  /** Asks the AI from the cursor. */
+  | { type: "ai"; action: Exclude<WriteAction, "explain"> }
+  /** Runs one of the AI actions on the page. */
+  | { type: "ai-action"; action: AiAction }
   /** Opens the template gallery to fill the empty page. */
   | { type: "template" }
   /** Opens the menu of slide decks to show in the page, and a new one. */

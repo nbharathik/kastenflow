@@ -298,7 +298,7 @@ function nameFor(target: Target): string {
 /** Whether a link's words are only its address. */
 function isAddress(words: string, target: Target): boolean {
   if (target.to === "nowhere") return words.trim() === target.title.trim();
-  return target.to === "note" && /\.md(?:#.*)?$|^kasten:/i.test(words.trim());
+  return target.to === "note" && /\.(?:md|markdown)(?:#.*)?$|^kasten:/i.test(words.trim());
 }
 
 /** No space at a line's end, where something was taken out. */

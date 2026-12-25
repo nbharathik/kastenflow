@@ -109,6 +109,8 @@ export interface AiAction {
   writes: ActionWrites;
   where: ActionPlace[];
   version: number;
+  /** What is asked for before it runs: each name stands in the words as `{{name}}`. */
+  fields?: string[];
   /** What it does, in words: the file's body. */
   instruction: string;
   builtIn: boolean;

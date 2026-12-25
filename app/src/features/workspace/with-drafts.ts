@@ -20,6 +20,7 @@ import { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import { PLAN_RULES } from "../../lib/vault/plan-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
+import { DESK_RULES } from "../../lib/vault/desk-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
 import { SEARCH_RULES } from "../../lib/vault/search-types";
@@ -78,6 +79,7 @@ const RULES = {
   version: "own",
   restoreVersion: "make",
   nameVersion: "pass",
+  namedVersions: "pass",
   restoreVault: "pass",
   commitEdits: "pass",
   status: "pass",
@@ -114,6 +116,7 @@ const RULES = {
   boardsWith: none,
   decks: "pass",
   deck: "pass",
+  searchSlides: "pass",
   references: "pass",
   createDeck: "pass",
   moveDeck: "pass",
@@ -132,6 +135,7 @@ const RULES = {
   voiceSound: "pass",
   saveVoice: "pass",
   removeVoice: "pass",
+  saveAiAction: "pass",
   saveMathMacros: "pass",
   diagrams: "pass",
   diagram: "pass",
@@ -163,7 +167,6 @@ const RULES = {
   activityDigest: "pass",
   happened: "pass",
   undoSession: "pass",
-  clipUrl: "pass",
   trustSession: "pass",
   commitChanges: "pass",
   agentMarks: none,
@@ -198,7 +201,6 @@ const RULES = {
   restoreSource: "pass",
   sourceNotes: "pass",
   fetchSource: "pass",
-  fetchPicture: "pass",
   planImport: "pass",
   importNotes: "pass",
   cancelImport: "pass",
@@ -218,6 +220,7 @@ const RULES = {
   ...HEALTH_RULES,
   ...AUTOMATION_RULES,
   ...RESCUE_RULES,
+  ...DESK_RULES,
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,
   ...BATCH_RULES,

@@ -58,4 +58,14 @@ describe("the link at the cursor", () => {
     put(2);
     expect(linkAt(editor.view.state)).toBeNull();
   });
+
+  it("keeps its address on the screen when it leads to a place in the vault, and only then", () => {
+    const shown = () => editor.view.dom.querySelector("a")?.getAttribute("href");
+    editor.open("From [the paper](kasten:pdf/sources/a.pdf?page=2&highlight=h1)\n");
+    expect(shown()).toBe("kasten:pdf/sources/a.pdf?page=2&highlight=h1");
+    for (const other of ["javascript:alert(1)", "kasten:settings/ai", "file:///etc/hosts"]) {
+      editor.open(`From [the paper](${other})\n`);
+      expect(shown()).toBe("");
+    }
+  });
 });

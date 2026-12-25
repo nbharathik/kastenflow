@@ -172,6 +172,22 @@ pub struct Captured {
     /// It is to be opened in the main window, to go on writing.
     #[serde(default)]
     pub open: bool,
+    /// A card was made for it, which Undo can take away.
+    #[serde(default)]
+    pub made: bool,
+    /// Only the link was kept: why the page would not come.
+    #[serde(default)]
+    pub why: Option<String>,
+    /// The page is saved already, in the card at `path`.
+    #[serde(default)]
+    pub already: Option<AlreadySaved>,
+}
+
+/// A page that was saved before: its address, and the day when its card says.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlreadySaved {
+    pub url: String,
+    pub day: Option<String>,
 }
 
 /// The capture window saved something: it hides, and the main window

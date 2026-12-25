@@ -87,6 +87,8 @@ describe("a picture on the web", () => {
     const [block, chip] = boxes();
     expect(block!.getAttribute("aria-label")).toBe("Picture from the web: A cat, example.com");
     expect([...block!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Show once", "Keep in my notes", "Keep all 3", "Open"]);
+    // The caption is the person's own words: it is read too.
+    expect(block!.querySelector(".kasten-web-picture-line")!.textContent).toBe("example.com · At home");
     expect(chip!.querySelector("button")!.getAttribute("aria-label")).toBe("Picture from the web: b, pics.example");
     expect(note.save()).toBe(THREE);
     // The vault's own pictures are drawn as before.
@@ -114,6 +116,8 @@ describe("a picture on the web", () => {
     view().dispatch(view().state.tr.setSelection(NodeSelection.create(view().state.doc, 0)));
     view().dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     expect(document.activeElement?.textContent).toBe("Show once");
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(view().dom);
     expect(note.save()).toBe(THREE);
   });
 
@@ -164,6 +168,10 @@ describe("keeping web pictures", () => {
     await vi.waitFor(() => expect(boxes()[0]!.textContent).toContain("no longer on example.com"));
     expect(note.save()).toBe(THREE);
     expect(kept).toEqual([]);
+    // The site answers again: the same button tries once more.
+    gone.clear();
+    press("Keep in my notes");
+    await vi.waitFor(() => expect(note.save()).toContain("../assets/a.png"));
   });
 
   it("writes into no other page when this one goes meanwhile", async () => {

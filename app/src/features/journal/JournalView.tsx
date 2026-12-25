@@ -9,13 +9,13 @@ import { dateItems, dateRanges } from "../calendar/dates";
 import { useEventDrop } from "../calendar/external/use-event-drop";
 import { useSchemas } from "../calendar/use-data";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
+import { useTabId } from "../workspace/pane-context";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
-import { journalDays } from "../workspace/tree";
 import { useNarrow } from "../../lib/use-narrow";
 import { BlankDay } from "./BlankDay";
 import { DayList } from "./DayList";
-import { dayMarks, dayOfPath } from "./feed";
+import { dayMarks, dayOfPath, journalPath, pagesByDay } from "./feed";
 import { pickDay } from "./pick-day";
 
 const NO_SCHEMAS: readonly TagSchema[] = [];
@@ -32,9 +32,10 @@ export function JournalView({ path }: { path?: string }) {
   const today = useToday();
   // Opened on today, it stays on that day past midnight: the page being
   // written never changes under the writer.
-  const [openedOn] = useState(today);
+  const [openedOn, setOpenedOn] = useState(today);
+  if (path !== undefined && openedOn !== today) setOpenedOn(today);
   const day = dayOfPath(path, openedOn);
-  const pages = useMemo(() => new Map(journalDays(notes).map((n) => [n.title, n])), [notes]);
+  const pages = useMemo(() => pagesByDay(notes), [notes]);
   const marks = useMemo(() => dayMarks(notes, dateItems(notes, schemas), dateRanges(notes, schemas)), [notes, schemas]);
   const note = pages.get(day);
   const root = useRef<HTMLDivElement>(null);
@@ -49,6 +50,13 @@ export function JournalView({ path }: { path?: string }) {
   });
   // An event of a subscribed calendar dropped on the page makes a note for its day.
   const drop = useEventDrop(day);
+
+  // Past midnight its tab says which day it is on, so that Journal goes to
+  // the new day, and the day before and after are counted from the one shown.
+  const tab = useTabId();
+  useEffect(() => {
+    if (path === undefined && openedOn !== today && tab !== null) useWorkspace.getState().settlePlace(tab, { view: "journal", path: journalPath(openedOn) });
+  }, [path, openedOn, today, tab]);
 
   // Today's page exists as soon as the journal opens; other days only
   // once someone writes in them.

@@ -16,6 +16,7 @@ use super::layout::{layout_names, placeholder_element};
 use super::pages::{assemble, gather, name_of, room_for};
 use super::util::{assign_ids, element_mut, slide_mut};
 use super::{Cx, Op, Scope, op_types};
+use crate::arrange::Before;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, SLIDE};
 use crate::model::{
@@ -61,25 +62,6 @@ op_types! {
 /// The slot a slide's title goes in: the title's, or on a layout of one figure or one picture the slot of the words
 /// that go with it.
 pub(super) const TITLE_SLOTS: [&str; 3] = ["title", "number", "caption"];
-
-/// How many slides that are only a title and words stand right before the slide at `at`.
-pub(super) fn alike_before(slides: &[Slide], at: usize) -> usize {
-    slides[..at.min(slides.len())]
-        .iter()
-        .rev()
-        .take_while(|s| {
-            let shown = s
-                .elements
-                .iter()
-                .filter(|e| !matches!(e, Element::Citation(_)));
-            s.layout == "title-body" && shown.count() <= 2 && !s.elements.iter().any(is_pictured)
-        })
-        .count()
-}
-
-fn is_pictured(element: &Element) -> bool {
-    !matches!(element, Element::Text(_) | Element::Citation(_))
-}
 
 /// The page source an entry's words carry: the first section it came from, with the fingerprint of the Markdown that was read.
 fn source_of(entry: &StoryEntry) -> Option<PageSource> {
@@ -187,7 +169,7 @@ impl Op for AddStoryboardSlides {
                         &cx.deck.size,
                         title,
                         &blocks,
-                        alike_before(&cx.deck.slides, at),
+                        &Before::of(&cx.deck.slides[..at]),
                         &self.sizes,
                     );
                     (find(cx.deck, name)?, form)

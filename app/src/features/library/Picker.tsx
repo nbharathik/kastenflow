@@ -57,7 +57,14 @@ const MOST = 200;
 /** The least room between a panel and the edge of its pane. */
 const EDGE = 8;
 
-/** Keeps a panel over the bar inside its pane: one that would stand out at the right moves left.
+/** What cuts a panel off at the sides: the list it stands in where that scrolls, else its pane. */
+function clipsSideways(el: HTMLElement): HTMLElement | null {
+  const pane = el.closest<HTMLElement>(".kasten-pane");
+  for (let at = el.parentElement; at && at !== pane; at = at.parentElement) if (getComputedStyle(at).overflowX !== "visible") return at;
+  return pane;
+}
+
+/** Keeps a panel over the bar in sight: one that would stand out at the right moves left.
  * Again when the bar is another size: opened by a key, it first stands with its words, then without. */
 export function useStaysInside(box: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
@@ -65,7 +72,7 @@ export function useStaysInside(box: RefObject<HTMLElement | null>): void {
     if (!el) return;
     const place = () => {
       el.style.left = "";
-      const pane = el.closest(".kasten-pane")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+      const pane = clipsSideways(el)?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
       const { left, right } = el.getBoundingClientRect();
       const over = right + EDGE - pane.right;
       if (over > 0) el.style.left = `${el.offsetLeft - Math.max(0, Math.min(over, left - pane.left - EDGE))}px`;
