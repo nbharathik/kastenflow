@@ -3,7 +3,7 @@
 //! lines under its title. Rows with the same title are told apart by those
 //! lines, and the lines go once their values are the row's.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::markdown::percent_decode;
 use super::notion_links::relations;
@@ -184,7 +184,8 @@ fn pairs(
         out.extend(found.map(|page| (row, page)));
         found.is_none()
     });
-    of_pages.retain(|page| !out.iter().any(|(_, taken)| taken == page));
+    let taken: HashSet<usize> = out.iter().map(|(_, page)| *page).collect();
+    of_pages.retain(|page| !taken.contains(page));
     if of_rows.len() * of_pages.len() <= MOST_PAIRS {
         let mut weighed: Vec<(i64, usize, usize)> = of_rows
             .iter()
@@ -192,8 +193,11 @@ fn pairs(
             .map(|(row, page)| (-fit(&pages[page], &db.headers, &db.rows[row]), row, page))
             .collect();
         weighed.sort_unstable();
+        let (mut rows, mut its_pages) = (HashSet::new(), HashSet::new());
         for (_, row, page) in weighed {
-            if !out.iter().any(|(r, p)| *r == row || *p == page) {
+            if !rows.contains(&row) && !its_pages.contains(&page) {
+                rows.insert(row);
+                its_pages.insert(page);
                 out.push((row, page));
             }
         }
@@ -229,21 +233,28 @@ pub(crate) fn rows_as_pages(pages: &mut Vec<Page>, databases: &mut [Database]) {
             page_of.extend(pairs(db, pages, rows, its_pages));
         }
         // A title written in another way on its page: known by its values.
-        let taken: Vec<usize> = page_of.values().copied().collect();
+        let taken: HashSet<usize> = page_of.values().copied().collect();
         let mut loose: Vec<usize> = here.into_iter().filter(|p| !taken.contains(p)).collect();
-        for r in 0..db.rows.len() {
-            if loose.is_empty() {
+        let mut by_lines: HashMap<Vec<String>, Vec<usize>> = HashMap::new();
+        for &p in &loose {
+            by_lines.entry(written(&pages[p])).or_default().push(p);
+        }
+        for (r, row) in db.rows.iter().enumerate() {
+            if by_lines.is_empty() {
                 break;
             }
-            let lines = expected(&db.headers, &db.rows[r]);
+            let lines = expected(&db.headers, row);
             if page_of.contains_key(&r) || lines.is_empty() {
                 continue;
             }
-            let mut fits = (0..loose.len()).filter(|&i| written(&pages[loose[i]]) == lines);
-            if let (Some(i), None) = (fits.next(), fits.next()) {
-                page_of.insert(r, loose.remove(i));
+            // Only when no other page says the same.
+            if let Some([p]) = by_lines.get(&lines).map(Vec::as_slice) {
+                page_of.insert(r, *p);
+                by_lines.remove(&lines);
             }
         }
+        let taken: HashSet<usize> = page_of.values().copied().collect();
+        loose.retain(|p| !taken.contains(p));
         let mut names: HashMap<String, usize> = HashMap::new();
         for (r, row) in db.rows.iter().enumerate() {
             let values = row.join("\u{1f}");
