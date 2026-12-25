@@ -3,7 +3,7 @@
 // small lookups that opening and closing (`tabs.ts`), going back and forward
 // (`history.ts`) and dragging (`tab-moves.ts`) share. Pure.
 
-export type CoreViewId = "home" | "page" | "inbox" | "journal" | "calendar" | "library" | "tasks" | "trash" | "boards" | "slides" | "tags" | "highlights" | "chat" | "history" | "review" | "import" | "graph" | "overview" | "web" | "collections" | "projects" | "references" | "reviews" | "published" | "skills" | "agents" | "search";
+export type CoreViewId = "home" | "page" | "inbox" | "journal" | "calendar" | "library" | "tasks" | "trash" | "boards" | "slides" | "tags" | "highlights" | "chat" | "history" | "review" | "import" | "graph" | "overview" | "web" | "collections" | "projects" | "references" | "reviews" | "published" | "skills" | "agents" | "automations" | "search";
 
 /** A view is one of the app's own, or one a plugin adds (`plugin:` and its name). */
 export type ViewId = CoreViewId | `plugin:${string}`;

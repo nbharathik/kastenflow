@@ -1,5 +1,6 @@
 // A line's words as Markdown spells them: `[[Plan]]`, `**bold**`, `$x^2$`. For
-// a line that becomes code, which holds characters only, so nothing in it is lost.
+// a line that becomes code or a formula, which hold characters only, so nothing in it
+// is lost.
 
 import type { Fragment, Mark, Node } from "@milkdown/kit/prose/model";
 
@@ -50,8 +51,8 @@ function leafText(node: Node): string {
   }
 }
 
-/** The words of `content`, their formatting and links written out. */
-export function sourceText(content: Fragment): string {
+/** The words of `content`, their formatting and links written out. For a block of `tex`, the formulas in it are bare TeX. */
+export function sourceText(content: Fragment, tex = false): string {
   let out = "";
   let open: Mark[] = [];
   const closeTo = (kept: number) => {
@@ -66,7 +67,7 @@ export function sourceText(content: Fragment): string {
     closeTo(same);
     for (const mark of marks.slice(same)) out += around(mark)[0];
     open = marks;
-    out += node.isText ? node.text! : leafText(node);
+    out += node.isText ? node.text! : tex && node.type.name === "math_inline" ? String(node.attrs.value) : leafText(node);
   });
   closeTo(0);
   return out;

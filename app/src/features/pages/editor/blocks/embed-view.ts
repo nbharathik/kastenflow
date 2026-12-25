@@ -23,6 +23,14 @@ import { describe, PICTURES, siteOf, webAddress } from "../web-pictures/address"
 /** Blocks drawn at most; a longer page shows its start. */
 const MAX_BLOCKS = 60;
 
+/** A picture on the web in words: what it shows and its site. */
+function pictureSaid(img: HTMLImageElement, src: string): HTMLElement {
+  const caption = img.getAttribute("caption") ?? img.title;
+  const name = describe(img.alt, caption);
+  const said = img.alt.trim() || caption.trim() ? `Picture: ${name}` : name;
+  return el("span", "kasten-web-picture-said", { textContent: `${said} (${siteOf(webAddress(src)!)})` });
+}
+
 /** Puts the living animation in the place of its picture on a line of its own; null when the window cannot show it. */
 function living(ctx: Ctx, page: EmbeddedPage, img: Element): LivingPicture | null {
   const src = img.getAttribute("src") ?? "";
@@ -38,7 +46,8 @@ function living(ctx: Ctx, page: EmbeddedPage, img: Element): LivingPicture | nul
   return picture;
 }
 
-/** Draws the page's blocks, with a box in the place of a picture that is on the web. */
+/** Draws the page's blocks, with a box in the place of a picture that is on the web. They are
+ * made in a document that shows nothing: a picture on the web would be asked for as soon as its `<img>` is made in this one. */
 function drawBlocks(ctx: Ctx, blocks: Fragment, view?: EditorView): HTMLElement | DocumentFragment {
   const schema = ctx.get(schemaCtx);
   const nodes = DOMSerializer.nodesFromSchema(schema);
@@ -46,7 +55,7 @@ function drawBlocks(ctx: Ctx, blocks: Fragment, view?: EditorView): HTMLElement 
     const own = nodes[name];
     if (own && view) nodes[name] = (node) => embeddedBox(ctx, view, node) ?? own(node);
   }
-  return new DOMSerializer(nodes, DOMSerializer.marksFromSchema(schema)).serializeFragment(blocks);
+  return new DOMSerializer(nodes, DOMSerializer.marksFromSchema(schema)).serializeFragment(blocks, { document: document.implementation.createHTMLDocument("") });
 }
 
 /** The embedded page's content as DOM, or a line saying why there is none. The animations that live in it are added to `alive`,
@@ -69,7 +78,7 @@ export function embedContent(ctx: Ctx, page: EmbeddedPage, heading: string, view
   for (const img of [...dom.querySelectorAll("img")]) {
     const src = img.getAttribute("src") ?? "";
     // One on the web is never loaded from here: it is said in words.
-    if (webAddress(src)) img.replaceWith(el("span", "kasten-web-picture-said", { textContent: `Picture: ${describe(img.alt, img.getAttribute("caption") ?? img.title)} (${siteOf(webAddress(src)!)})` }));
+    if (webAddress(src)) img.replaceWith(pictureSaid(img, src));
     else {
       const picture = living(ctx, page, img);
       if (picture) alive.push(picture);

@@ -161,7 +161,7 @@ pub(crate) fn keep_in_vault_report(
         let Some(now) = now_at.get(path.as_str()).copied() else {
             continue;
         };
-        if now.kind == "template" || crate::vault::in_templates(path) {
+        if crate::note::is_aside(&now.kind) || crate::vault::in_templates(path) {
             continue;
         }
         let was = was_at
