@@ -45,6 +45,10 @@
   align-items: flex-start;
   gap: 2px 8px;
 }
+/* On a line of its own the day stands under the words, its padding outside. */
+.kasten-project-home .kasten-todo-due {
+  margin-left: -4px;
+}
 .kasten-project-home .kasten-todo-body:not(:has(> .is-none:last-child)) {
   flex-wrap: wrap;
 

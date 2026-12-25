@@ -33,7 +33,7 @@ function when(stamp: string): string {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** "with 5 pages and 1 board · ": what went with it, and comes back with it. It stands first in its line, which a narrow window cuts at the end. */
+/** "with 5 pages and 1 whiteboard · ": what went with it, and comes back with it. It stands first in its line, which a narrow window cuts at the end. */
 function wentWith(item: Trashed): string {
   const along = item.project ? contentsWords(item.project) : item.inside > 0 ? plural(item.inside, "sub-page") : "";
   return along && `with ${along} · `;
