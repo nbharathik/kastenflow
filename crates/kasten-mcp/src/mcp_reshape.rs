@@ -15,7 +15,7 @@ use crate::tools;
 #[tool_router(router = reshape_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Puts pages into one: the text of each goes to the end of the page that stays, under a heading with its title. Links to them lead to that section, their tags come along, and they go to the trash. One change, one undo. Ask the user first."
+        description = "Puts pages into one: each goes to the end of the page that stays, under a heading with its title, and then to the trash. Links, tags and comments come along. One undo. Ask the user first."
     )]
     async fn merge_notes(
         &self,
@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Makes sub-pages of a page's sections. The page keeps a link in each one's place, and links to those headings lead to the new pages. One change, one undo."
+        description = "Makes sub-pages of a page's sections. A link stays in each one's place, and links to them go along. One undo."
     )]
     async fn split_page(
         &self,
@@ -38,7 +38,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Pages and cards that say the same thing twice: the same text, similar text, or the same title, the most alike first.",
+        description = "Pages and cards with the same text, similar text or the same title, the most alike first.",
         annotations(read_only_hint = true)
     )]
     async fn find_duplicates(
@@ -60,7 +60,20 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Finds the tools you were not sent, with their arguments and how to use them: for slide decks, whiteboards, tables, diagrams, LaTeX, smart pages, projects, comments, history and more. Then call them with use_tool.",
+        description = "Puts a whole project in order by one plan. Without changes: what rules find (copies, broken links, empty pages, poor names). With changes: proposes them for the user to tick."
+    )]
+    async fn organise_project(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<OrganiseProjectArgs>,
+    ) -> CallToolResult {
+        let session = self.session(&context);
+        self.run(move |k| tools::organise_project(k, &session, a))
+            .await
+    }
+
+    #[tool(
+        description = "Finds the tools you were not sent, and how to use them: for slide decks, whiteboards, tables, diagrams, LaTeX, smart pages, projects, comments, history and more. Then call them with use_tool.",
         annotations(read_only_hint = true)
     )]
     async fn find_tools(&self, Parameters(a): Parameters<FindToolsArgs>) -> CallToolResult {

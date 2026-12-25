@@ -1,141 +1,346 @@
-// Tasks: every to-do in the vault, as a list to filter and group,
-// or as a board of #task notes by status. Ticking writes the page through
-// the core; the filters are remembered in this window.
+// Tasks: every to-do in the vault and every page tagged #task, in one list
+// with the chosen one beside it. Its tabs say which; how "All" is grouped,
+// the board and the filters are remembered in this window.
 
 import "../dashboard/dashboard.css";
 import "./tasks.css";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatCount } from "../../lib/format-count";
+import { addDays } from "../../lib/dates";
 import { DAY_WORD_LABELS } from "../../lib/day-words";
 import { useToday } from "../../lib/use-today";
-import { Segmented } from "../../ui/Segmented";
-import { projectTitle } from "../boards/store";
-import { useTaskList } from "../dashboard/task-rows";
-import { titleOf } from "../workspace/names";
-import { usePrefs } from "../workspace/prefs";
-import { useWorkspace } from "../workspace/store";
-import { projects } from "../workspace/tree";
-import { usePlaceState } from "../workspace/place-state";
-import { ALL_TASKS, DUE_WORDS, filterTasks, groupTasks, placesOf, readDue, type DueFilter, type Grouping, type TaskFilter } from "./filters";
-import { TaskBoard } from "./TaskBoard";
-import { TaskGroups } from "./TaskGroups";
+import { Menu } from "../../shell/Menu";
+import { EmptyState } from "../../ui/States";
+import { FilterButton, FilterChips, type FilterDef } from "../../ui/FilterChips";
+import { lineIcon } from "../../ui/glyph";
 import { Icon } from "../../ui/Icon";
+import { SearchField } from "../../ui/SearchField";
+import { Tabs } from "../../ui/Tabs";
+import { useListField, useListKeys } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
-import { AddTodo, type AddTarget } from "../dashboard/TodoList";
-
-type Mode = "list" | "board";
-interface Saved {
-  mode: Mode;
-  by: Grouping;
-  filter: TaskFilter;
-}
+import { Wait } from "../../ui/Wait";
+import { useTaskList } from "../dashboard/task-rows";
+import { schemaOf } from "../panel/properties/schemas";
+import { useTags } from "../tags/store";
+import { useFlags } from "../workspace/flags";
+import { titleOf } from "../workspace/names";
+import { loadNotePage } from "../workspace/page/LazyNotePage";
+import { usePlaceState } from "../workspace/place-state";
+import { usePrefs } from "../workspace/prefs";
+import { howFromView, useWorkspace } from "../workspace/store";
+import { projects } from "../workspace/tree";
+import { setDay, tick } from "./act";
+import { addToOf, type AddTo } from "./add";
+import { AddTask } from "./AddTask";
+import { listEntries, statusOptions, TASK_TAG, type TaskEntry } from "./entries";
+import { ALL_TASKS, DUE_WORDS, filterTasks, GROUPINGS, groupTasks, LATE, placesOf, readDue, readSaved, TASK_TABS, toSave, type Grouping, type SavedView, type TaskFilter, type TaskGroup, type TaskTab } from "./filters";
+import { TaskBoard } from "./TaskBoard";
+import { TaskList, type Wanted } from "./TaskList";
+import { TaskPeek } from "./TaskPeek";
+import { TaskPicks, useTaskActions } from "./useTaskActions";
 
 const KEY = "kasten.tasks.view";
+/** A ticked page keeps its place this long, as a ticked to-do does. */
+const HELD_MS = 900;
 
-function load(): Saved {
+function load(): SavedView {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>;
-    return { mode: saved.mode === "board" ? "board" : "list", by: saved.by ?? "page", filter: { ...ALL_TASKS, ...saved.filter, due: readDue(saved.filter?.due), text: "" } };
+    return readSaved(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
   } catch {
-    return { mode: "list", by: "page", filter: ALL_TASKS };
+    return readSaved(null);
   }
 }
 
-const DUE: { value: DueFilter; label: string }[] = [
-  { value: "any", label: "Any day" },
-  ...DUE_WORDS.map((value) => ({ value, label: DAY_WORD_LABELS[value] })),
-  { value: "none", label: "No day" },
-];
+const DUE = [...DUE_WORDS.map((value) => ({ value: value as string, label: DAY_WORD_LABELS[value] })), { value: "none", label: "No day" }];
+
+/** How each tab gathers its tasks; "All" has the grouping chosen for it. */
+const groupingOf = (tab: TaskTab, by: Grouping): Grouping => (tab === "all" ? by : tab === "projects" ? "project" : "day");
+
+const EMPTY: Record<TaskTab, string> = {
+  today: "Nothing is due today",
+  upcoming: "Nothing is planned after today",
+  all: "Nothing to do",
+  projects: "Nothing to do",
+  done: "What you tick shows here",
+};
 
 export function Tasks() {
   const [saved, setSaved] = usePlaceState("tasks", load);
-  const { mode, by } = saved;
-  const change = (patch: Partial<Saved>) =>
-    setSaved((s) => {
-      const next = { ...s, ...patch, filter: { ...s.filter, ...patch.filter } };
+  const { tab, by: chosen, board } = saved;
+  const [text, setText] = usePlaceState("words", "");
+  const [finding, setFinding] = usePlaceState("finding", false);
+  const [peek, setPeek] = usePlaceState<string | null>("peek", null);
+  const [wanted, setWanted] = useState<Wanted | null>(null);
+  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const scroller = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const change = (patch: Partial<Omit<SavedView, "filter">> & { filter?: Partial<TaskFilter> }) =>
+    setSaved((was) => {
+      const next = { ...was, ...patch, filter: { ...was.filter, ...patch.filter } };
       try {
-        localStorage.setItem(KEY, JSON.stringify(next));
+        localStorage.setItem(KEY, JSON.stringify(toSave(next)));
       } catch {
-        // The usual filters next time.
+        // The usual view next time.
       }
       return next;
     });
+
   const rows = useTaskList();
   const notes = useWorkspace((s) => s.notes);
   const today = useToday();
   const weekStart = usePrefs((s) => s.weekStart);
-  const places = useMemo(() => placesOf(projects(notes).filter((p) => p.project).map((p) => ({ folder: p.project!, title: titleOf(p) }))), [notes]);
+  const schemas = useTags((s) => s.schemas);
+  useEffect(() => {
+    if (useTags.getState().schemas === null) void useTags.getState().load();
+  }, []);
+  const options = useMemo(() => statusOptions(schemaOf(schemas, TASK_TAG) ?? null), [schemas]);
+  const named = useMemo(() => projects(notes).flatMap((p) => (p.project ? [{ folder: p.project, title: titleOf(p) }] : [])), [notes]);
+  const titles = useMemo(() => new Map(named.map((p) => [p.folder, p.title])), [named]);
+  const places = useMemo(() => placesOf(named), [named]);
   // A place saved and since gone (a project deleted or renamed) shows
-  // everything, as its menu does; the saved choice comes back with it.
+  // everything; the saved choice comes back with it.
   const known = places.some((p) => p.value === saved.filter.where);
-  const filter = useMemo(() => (known ? saved.filter : { ...saved.filter, where: "all" }), [known, saved.filter]);
-  const shown = useMemo(() => filterTasks(rows ?? [], filter, today, weekStart), [rows, filter, today, weekStart]);
-  const groups = useMemo(() => groupTasks(shown, by, today, (folder) => projectTitle(notes, folder)), [shown, by, today, notes]);
-  // A to-do added here goes to the project chosen, else today's journal.
-  const project = projects(notes).find((p) => p.project && `project:${p.project}` === filter.where);
-  const addTo = useMemo<AddTarget>(() => (project ? project.path : { key: "tasks:journal", find: () => useWorkspace.getState().ensureJournal() }), [project]);
-  const open = (rows ?? []).filter((r) => !r.done).length;
-  const late = (rows ?? []).filter((r) => !r.done && r.due && r.due < today).length;
+  const filter = useMemo(() => ({ ...saved.filter, where: known ? saved.filter.where : "all", text }), [known, saved.filter, text]);
+
+  const listed = useMemo(() => listEntries(rows ?? [], notes), [rows, notes]);
+  // One ticked a moment ago stays where it is until the ticking pauses.
+  const entries = useMemo(() => (held.size === 0 ? listed : listed.map((entry) => (entry.note && held.has(entry.id) ? { ...entry, done: false } : entry))), [listed, held]);
+  const byId = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries]);
+  const by = groupingOf(tab, chosen);
+  const groups = useMemo(() => {
+    const list = groupTasks(filterTasks(entries, tab, filter, today, weekStart), by, today, (folder) => titles.get(folder) ?? folder, tab === "done");
+    // Today is always there to type into.
+    const bare: TaskGroup = { key: today, label: "Today", tone: "today", day: today, items: [] };
+    return tab === "today" && list.length > 0 && !list.some((group) => group.key === today) ? [...list, bare] : list;
+  }, [entries, tab, filter, today, weekStart, by, titles]);
+  const flags = useFlags((s) => s.on);
+  const flagOf = useCallback((group: string) => `tasks:${by}:${group}`, [by]);
+  const folded = useMemo(() => new Set(groups.filter((group) => flags.includes(flagOf(group.key))).map((group) => group.key)), [groups, flags, flagOf]);
+  const ids = useMemo(() => new Map(groups.map((group) => [group.key, group.items.map((entry) => entry.id)])), [groups]);
+  const shape = useMemo(() => (by === "none" ? (ids.get("") ?? []) : groups.map((group) => ({ id: group.key, items: ids.get(group.key)!, folded: folded.has(group.key) }))), [by, groups, ids, folded]);
+  const order = useMemo(() => [...ids.values()].flat(), [ids]);
+  const adds = useMemo(() => {
+    const to = new Map<string, AddTo>();
+    if (tab !== "done") for (const group of groups) {
+      const target = addToOf(group, filter.where, options);
+      if (target) to.set(group.key, target);
+    }
+    return to;
+  }, [tab, groups, filter.where, options]);
+
+  const latest = useRef(byId);
+  useEffect(() => {
+    latest.current = byId;
+  }, [byId]);
+  const onTick = useCallback((which: string[]) => {
+    const those = which.flatMap((id) => latest.current.get(id) ?? []);
+    const pages = those.filter((entry) => entry.note && !entry.done).map((entry) => entry.id);
+    if (pages.length > 0) setHeld((was) => new Set([...was, ...pages]));
+    void tick(those);
+  }, []);
+  useEffect(() => {
+    if (held.size === 0) return;
+    const timer = setTimeout(() => setHeld(new Set()), HELD_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+
+  const tasks = useTaskActions({ entries: byId, options, today, onTick });
+  const startNew = (near: string | null) => {
+    if (board) return change({ board: false });
+    if (tab === "done") change({ tab: "today" });
+    const home = near === null ? undefined : groups.find((group) => group.key === near || ids.get(group.key)!.includes(near));
+    const group = [home, ...groups].find((g) => g && adds.has(g.key) && !folded.has(g.key));
+    setWanted((was) => ({ group: group?.key ?? "", n: (was?.n ?? 0) + 1 }));
+  };
+  const onHere = useCallback(() => setWanted((was) => was && { ...was, n: was.n, group: "\n" }), []);
+  const find = () => {
+    setFinding(true);
+    requestAnimationFrame(() => field.current?.focus());
+  };
+  const keys = useListKeys({
+    rows: shape,
+    main: true,
+    pickable: true,
+    onOpen: (id, event) => {
+      const entry = byId.get(id);
+      if (entry) useWorkspace.getState().openPath(entry.path, howFromView(event as MouseEvent));
+    },
+    onPeek: setPeek,
+    peek,
+    onTick,
+    onNew: startNew,
+    onFilter: find,
+    onFold: by === "none" ? undefined : (group, shut) => useFlags.getState().toggle(flagOf(group), shut),
+    actions: tasks.actions,
+    onMenu: tasks.menuAt,
+    textOf: (id) => byId.get(id)?.name ?? "",
+    prefetch: () => loadNotePage(),
+  });
+  useEffect(() => {
+    tasks.list.current = keys;
+  }, [tasks.list, keys]);
+  const listField = useListField(keys, "grid");
+
+  const projectOf = useCallback((where: string) => (where.startsWith("project:") ? (titles.get(where.slice("project:".length)) ?? where.slice("project:".length)) : null), [titles]);
+  const beside = peek !== null && !board ? (byId.get(peek) ?? null) : null;
+  const at = beside ? order.indexOf(beside.id) : -1;
+  const step = (way: 1 | -1) => {
+    const next = order[at + way];
+    if (next === undefined) return;
+    keys.goTo(next, false);
+    setPeek(next);
+  };
+  const late = groups.find((group) => group.key === LATE)?.items ?? [];
+
+  const filters: FilterDef[] = [
+    {
+      id: "where",
+      label: "Where",
+      icon: "folder",
+      list: true,
+      value: filter.where === "all" ? null : (places.find((p) => p.value === filter.where)?.label ?? null),
+      chosen: filter.where === "all" ? null : filter.where,
+      options: places.filter((p) => p.value !== "all" && !(board && p.value === "journal")).map((p) => ({ ...p, icon: lineIcon(p.value.startsWith("project:") ? "folder" : p.value === "journal" ? "journal" : "page") })),
+      onPick: (where) => change({ filter: { where } }),
+      onClear: () => change({ filter: { where: "all" } }),
+    },
+    ...(board
+      ? []
+      : [
+          {
+            id: "due",
+            label: "Day",
+            icon: "calendar" as const,
+            value: filter.due === "any" ? null : (DUE.find((d) => d.value === filter.due)?.label ?? null),
+            chosen: filter.due === "any" ? null : filter.due,
+            options: DUE,
+            onPick: (due: string) => change({ filter: { due: readDue(due) } }),
+            onClear: () => change({ filter: { due: "any" } }),
+          },
+        ]),
+    ...(board || tab !== "all"
+      ? []
+      : [
+          {
+            id: "done",
+            label: "Done ones",
+            icon: "check" as const,
+            value: filter.status === "all" ? "With done ones" : null,
+            options: [{ value: "all", label: "With done ones" }],
+            onPick: () => change({ filter: { status: "all" } }),
+            onClear: () => change({ filter: { status: "open" } }),
+          },
+        ]),
+  ];
+  const narrowed = filters.some((f) => f.value !== null) || text.trim() !== "";
+  const clearAll = () => {
+    setText("");
+    change({ filter: { where: "all", due: "any", status: ALL_TASKS.status } });
+  };
+  const open = useMemo(() => entries.reduce((n, entry) => n + (entry.done ? 0 : 1), 0), [entries]);
+  /** Where a new one goes while there is no group to type it in. */
+  const loose: AddTo = { ...(filter.where.startsWith("project:") ? { project: filter.where.slice("project:".length) } : {}), ...(tab === "today" ? { day: today } : tab === "upcoming" ? { day: addDays(today, 1) } : {}) };
 
   return (
-    <ViewFrame width="view" className="pb-24">
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-28 font-bold tracking-tight">
-            <Icon name="tasks" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-            Tasks
-          </h1>
-          <p className="mt-1 text-14 text-muted">
-            {rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
-            {late > 0 && <span className="text-danger"> · {late} overdue</span>}
-          </p>
-        </div>
-        <Segmented label="Show tasks as" value={mode} onChange={(m) => change({ mode: m })} choices={[{ value: "list", label: "To-dos", icon: "tasks" }, { value: "board", label: "Board", icon: "kanban" }]} />
-      </header>
-
-      <div className="kasten-tasks-bar" role="toolbar" aria-label="Filters">
-        <label className="ui-search">
-          <Icon name="search" className="size-[15px]" />
-          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder="Find a to-do…" aria-label="Find a to-do" />
-        </label>
-        <select aria-label="Where" value={filter.where} onChange={(e) => change({ filter: { ...filter, where: e.target.value } })} className="kasten-tasks-select">
-          {(mode === "board" ? places.filter((p) => p.value !== "journal") : places).map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        {mode === "list" && (
-          <>
-            <Segmented label="Status" value={filter.status} onChange={(status) => change({ filter: { ...filter, status } })} choices={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} />
-            <select aria-label="Day" value={filter.due} onChange={(e) => change({ filter: { ...filter, due: e.target.value as DueFilter } })} className="kasten-tasks-select">
-              {DUE.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-            <span className="flex-1" />
-            <Segmented label="Group by" value={by} onChange={(g) => change({ by: g })} choices={[{ value: "page", label: "Page" }, { value: "day", label: "Day" }, { value: "project", label: "Project" }]} />
-          </>
-        )}
+    <ViewFrame title="Tasks" width="full" className="kasten-tasks" count={rows ? open : undefined} actions={[{ id: "new", label: "New", icon: "plus", keys: "C", text: true, onSelect: () => startNew(keys.state.current) }]}>
+      <div className="kasten-tasks-bar">
+        <Tabs label="Which tasks" value={tab} tabs={TASK_TABS} onChange={(next) => change({ tab: next, board: false })} />
+        <span className="flex-1" />
+        <FilterButton filters={filters} />
+        <Menu
+          label="Display"
+          buttonClass="ui-icon-btn"
+          items={[
+            { heading: "Group by" },
+            ...GROUPINGS.map((g) => ({ label: g.label, checked: !board && tab === "all" && chosen === g.value, onSelect: () => change({ tab: "all", by: g.value, board: false }) })),
+            "divider",
+            { label: "Task pages as a board", icon: <Icon name="kanban" className="size-4" />, checked: board, onSelect: () => change({ board: !board }) },
+          ]}
+        >
+          <Icon name="sliders" />
+        </Menu>
       </div>
-
-      {mode === "list" && (
-        <div className="kasten-todos mt-5">
-          <AddTodo target={addTo} />
+      {(finding || narrowed) && (
+        <div className="kasten-tasks-filters">
+          {(finding || text !== "") && (
+            <SearchField
+              value={text}
+              onChange={setText}
+              placeholder="Find a task"
+              size="sm"
+              field={field}
+              input={{
+                ...(board ? {} : listField),
+                onBlur: () => !text && setFinding(false),
+                onKeyDown: (event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setFinding(false);
+                    keys.focus();
+                  } else if (!board) listField.onKeyDown(event);
+                },
+              }}
+            />
+          )}
+          <FilterChips filters={filters} onClearAll={clearAll} />
         </div>
       )}
-
-      {mode === "list" ? (
-        <TaskGroups rows={rows} groups={groups} by={by} today={today} filtered={filter.text !== "" || filter.due !== "any" || filter.where !== "all" || filter.status !== "open"} />
-      ) : (
-        <div className="mt-6">
-          <TaskBoard where={filter.where === "journal" ? "all" : filter.where} text={filter.text} />
+      <div className="kasten-tasks-split">
+        <div ref={scroller} className="kasten-tasks-scroll" data-scroll-list="" data-keep-scroll="tasks">
+          {board ? (
+            <div className="kasten-tasks-board">
+              <TaskBoard where={filter.where === "journal" ? "all" : filter.where} text={text} />
+            </div>
+          ) : rows === null ? (
+            <Wait view label="Gathering tasks" />
+          ) : groups.length === 0 ? (
+            <>
+              {tab !== "done" && <AddTask name="" to={loose} today={today} wanted={wanted?.group === "" ? wanted.n : 0} onHere={onHere} onLeave={() => (document.activeElement as HTMLElement | null)?.blur()} />}
+              {narrowed ? <EmptyState title="No task matches" action={{ label: "Clear filters", run: clearAll }} /> : <EmptyState icon="tasks" title={EMPTY[tab]} text={tab === "all" ? "Type [] and a space on any page to add a to-do, or type one here." : undefined} />}
+            </>
+          ) : (
+            <TaskList
+              keys={keys}
+              scroller={scroller}
+              groups={groups}
+              ids={ids}
+              folded={folded}
+              adds={adds}
+              entries={byId}
+              by={by}
+              today={today}
+              still={text !== ""}
+              wanted={wanted}
+              projectOf={projectOf}
+              onTick={onTick}
+              onNew={startNew}
+              onHere={onHere}
+              onToday={() => void setDay(late, today)}
+            />
+          )}
         </div>
-      )}
+        {beside && (
+          <TaskPeek
+            entry={beside}
+            place={at + 1}
+            of={order.length}
+            where={projectOf(beside.where) ?? (beside.row ? beside.page : "Pages")}
+            onClose={() => {
+              setPeek(null);
+              keys.focus();
+            }}
+            onStep={step}
+            onStatus={(spot) => tasks.actions.status([beside.id], spot)}
+            onDay={(day) => void setDay([beside], day)}
+            onMenu={(spot) => tasks.menuAt(beside.id, spot)}
+          />
+        )}
+        {!board && <TaskPicks keys={keys} total={order.length} tasks={tasks} />}
+      </div>
+      {tasks.panels}
     </ViewFrame>
   );
 }
+
+export type { TaskEntry };

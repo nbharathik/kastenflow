@@ -37,6 +37,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::notes::save_note_body,
         commands::notes::note_tasks,
         commands::notes::set_note_task,
+        commands::notes::change_tasks,
         commands::notes::set_note_meta,
         commands::notes::trash_note,
         commands::notes::journal_day,
@@ -251,6 +252,9 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agent_modes::restore_to_checkpoint,
         // --- a batch the person runs (1.2.2)
         commands::batch::batch_run,
+        commands::plans::check_plan,
+        commands::plans::tidy_project,
+        commands::plans::apply_plan,
         commands::batch::page_blocks,
         commands::batch::new_tag_file,
         commands::marks::agent_marks,

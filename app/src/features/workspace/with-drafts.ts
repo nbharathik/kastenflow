@@ -16,11 +16,13 @@ import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
 import { HEALTH_RULES } from "../../lib/vault/health-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
+import { PLAN_RULES } from "../../lib/vault/plan-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
 import { SEARCH_RULES } from "../../lib/vault/search-types";
+import { TASK_RULES } from "../../lib/vault/task-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
@@ -212,6 +214,8 @@ const RULES = {
   ...AGENT_MODE_RULES,
   ...AGENTS_NOW_RULES,
   ...BATCH_RULES,
+  ...TASK_RULES,
+  ...PLAN_RULES,
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,

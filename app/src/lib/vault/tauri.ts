@@ -20,6 +20,7 @@ import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriPlans } from "./plans-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
 import { tauriRevisions } from "./revisions-tauri";
@@ -82,6 +83,7 @@ import type {
   FetchedSource,
   TagSchema,
   TaskRow,
+  TasksChanged,
   Trashed,
   Undone,
   VaultClient,
@@ -120,6 +122,7 @@ export function tauriVault(label: string): VaultClient {
     read: (path) => invoke<NoteFile>("read_note", { path }),
     create: ({ tags, props, body, ...note }: NewNote) => invoke<NoteFile>("create_note", { new: note, body: body ?? null, tags: tags ?? [], props: props ?? {} }),
     setTask: (path, line, done, baseHash) => invoke<TaskSet>("set_note_task", { path, line, done, baseHash }),
+    changeTasks: (todos, pages) => invoke<TasksChanged>("change_tasks", { todos, pages }),
     saveBody: (path, body, baseHash) => invoke<Saved>("save_note_body", { path, body, baseHash }),
     setMeta: (path, key, value, baseHash) => invoke<NoteFile>("set_note_meta", { path, key, value, baseHash: baseHash ?? null }),
     rename: (path, title, baseHash) => invoke<Renamed>("rename_note", { path, title, baseHash: baseHash ?? null }),
@@ -284,6 +287,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriAgentModes,
     ...tauriAgentsNow,
     ...tauriBatch,
+    ...tauriPlans,
     ...tauriTagChanges,
     ...tauriJournals,
     ...tauriRevisions,
