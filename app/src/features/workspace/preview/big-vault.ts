@@ -73,6 +73,29 @@ export function bigVault(count: number, seed = 42): Record<string, string> {
   return files;
 }
 
+/** One page of `blocks` blocks (paragraphs, headings, lists, to-dos, tables, formulas and code), for `?big=2000&blocks=5000`. */
+export function longPage(blocks: number, seed = 7): Record<string, string> {
+  const r = rng(seed);
+  const lines = ["---", "id: biglongpage", "title: The long page", "type: page", "created: 2026-09-10T09:00:00Z", "updated: 2026-09-20T10:00:00Z", "---", r.sentence(12), ""];
+  for (let i = 1; i < blocks; i++) {
+    const k = i % 40;
+    if (k === 1) lines.push(`## ${r.sentence(4)}`, "");
+    else if (k >= 9 && k <= 11) lines.push(`- ${r.sentence(7)}`, ...(k === 11 ? [""] : []));
+    else if (k === 17 || k === 18) lines.push(`- [ ] ${r.sentence(6)}`, ...(k === 18 ? [""] : []));
+    else if (k === 25) lines.push("| A | B |", "| --- | --- |", `| ${r.word()} | ${r.word()} |`, "");
+    else if (k === 31) lines.push("$$", `a_{${i}} = \\frac{b}{c}`, "$$", "");
+    else if (k === 35) lines.push("```js", `const a = ${i};`, "```", "");
+    else lines.push(`${r.sentence(12)} **${r.word()}**`, "");
+  }
+  return { "library/the-long-page.md": `${lines.join("\n")}\n` };
+}
+
+/** How many blocks `?blocks=N` asks for in the long page, if any (at most 20,000). */
+export function longPageSize(search: string): number {
+  const n = Number(new URLSearchParams(search).get("blocks"));
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 20_000) : 0;
+}
+
 /** How many notes `?big=N` asks for, if any (at most 50,000). */
 export function bigVaultSize(search: string): number {
   const n = Number(new URLSearchParams(search).get("big"));

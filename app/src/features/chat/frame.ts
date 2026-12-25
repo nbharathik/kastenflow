@@ -22,6 +22,8 @@ export interface ChatFrameActions {
   popup?: () => void;
   /** Shows the same chat in the Chat view. */
   full(): void;
+  /** Other places in the window for the pop-up, for who does not drag it. */
+  moves?: { label: string; run: () => void }[];
   /** For the header itself: the pop-up is dragged by it. */
   grip?: HTMLAttributes<HTMLElement>;
 }

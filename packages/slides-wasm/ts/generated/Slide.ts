@@ -3,6 +3,7 @@ import type { Background } from "./Background";
 import type { DeckComment } from "./DeckComment";
 import type { Element } from "./Element";
 import type { HeaderFooter } from "./HeaderFooter";
+import type { PageTalk } from "./PageTalk";
 import type { SlideAccess } from "./SlideAccess";
 import type { Transition } from "./Transition";
 
@@ -46,4 +47,8 @@ comments?: Array<DeckComment>,
 /**
  * A hidden title and the reading order, for a person who cannot see the slide.
  */
-access?: SlideAccess | null, };
+access?: SlideAccess | null, 
+/**
+ * The page this slide was written in, for a slide made from a talk.
+ */
+talk?: PageTalk | null, };
