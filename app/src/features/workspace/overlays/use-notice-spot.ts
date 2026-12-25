@@ -1,8 +1,8 @@
 // Where the notices go so that they never lie over the box a chat is written
 // in: beside the chat at the right, or above its box where there is no room
 // beside it. One that went wrong stays until it is closed, so it would keep
-// covering the text and the Send button. The round AI button is never covered
-// either: the notices stand above it.
+// covering the text and the Send button. The round AI button and the bar for
+// picked rows are never covered either: the notices stand above them.
 
 import { useEffect, useState, type CSSProperties, type RefObject } from "react";
 
@@ -17,6 +17,7 @@ const NARROWEST = 320;
 
 const COMPOSER = ".kasten-chat-composer";
 const AI_BUTTON = ".kasten-ai-button";
+const PICK_BAR = ".ui-pickbar-place:not(.is-inline) > .ui-pickbar, .ui-pickbar-place:not(.is-inline) .ui-pickbar-slot > [role='dialog']";
 const COLUMN = "aside.kasten-chat-dock, aside.kasten-ai-panels";
 
 /** What a notice stack `height` tall must be moved by; null where it is in nobody's way. `left` for the corner beside the sidebar. */
@@ -28,7 +29,13 @@ export function noticeSpot(height: number, left: boolean): { right?: number; bot
     .filter(({ at }) => at.width > 0 && at.right > from && at.left < from + WIDEST && at.bottom > high - ABOVE_BAR - Math.max(height, 40));
   if (boxes.length === 0) {
     const button = left ? undefined : document.querySelector(AI_BUTTON)?.getBoundingClientRect();
-    return button?.width ? { bottom: high - button.top + 8 } : null;
+    const base = button?.width ? high - button.top + 8 : null;
+    // The bar's end may lie where they stand, and over that a panel it opened.
+    const bars = [...document.querySelectorAll(PICK_BAR)].map((el) => el.getBoundingClientRect()).filter((at) => at.width > 0 && at.right > from && at.left < from + WIDEST);
+    let foot = base ?? ABOVE_BAR;
+    for (const at of bars.sort((one, other) => other.top - one.top)) if (at.top < high - foot && at.bottom > high - foot - Math.max(height, 40)) foot = high - at.top + 8;
+    if (foot !== (base ?? ABOVE_BAR)) return { bottom: foot };
+    return base === null ? null : { bottom: base };
   }
   const columns = boxes.map(({ el }) => el.closest(COLUMN)?.getBoundingClientRect().left ?? 0);
   const beside = Math.min(...columns);
@@ -56,7 +63,23 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     window.addEventListener("resize", measure);
     // A chat that was still loading takes the keyboard once it is there.
     document.addEventListener("focusin", measure);
+    // A row picked or let go of brings the bar or takes it away, once that is drawn.
+    let frame = 0;
+    let settled: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(settled);
+      frame = requestAnimationFrame(() => (frame = requestAnimationFrame(measure)));
+      // And once what rises into place stands there.
+      settled = setTimeout(measure, 250);
+    };
+    document.addEventListener("click", soon, true);
+    document.addEventListener("keyup", soon, true);
     return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(settled);
+      document.removeEventListener("click", soon, true);
+      document.removeEventListener("keyup", soon, true);
       sizes?.disconnect();
       window.removeEventListener("resize", measure);
       document.removeEventListener("focusin", measure);

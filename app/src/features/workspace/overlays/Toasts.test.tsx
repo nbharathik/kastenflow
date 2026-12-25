@@ -112,4 +112,20 @@ describe("where the notices go", () => {
     box.remove();
     expect(noticeSpot(60, false)).toBeNull();
   });
+
+  it("is above the bar for picked rows where that reaches into the corner, and not where it ends before it", () => {
+    document.body.innerHTML = '<div class="ui-pickbar-place is-foot"><div class="ui-pickbar"><span class="ui-pickbar-slot"></span></div></div>';
+    const bar = document.querySelector(".ui-pickbar")!;
+    place(bar, 410, 696, 1190, 736);
+    expect(noticeSpot(40, false)).toEqual({ bottom: 768 - 696 + 8 });
+    // And above a panel the bar opened.
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "dialog");
+    document.querySelector(".ui-pickbar-slot")!.append(panel);
+    place(panel, 1070, 400, 1358, 688);
+    expect(noticeSpot(40, false)).toEqual({ bottom: 768 - 400 + 8 });
+    panel.remove();
+    place(bar, 300, 696, 900, 736);
+    expect(noticeSpot(40, false)).toBeNull();
+  });
 });
