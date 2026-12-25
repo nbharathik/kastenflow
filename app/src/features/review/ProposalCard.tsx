@@ -15,9 +15,10 @@ import { isDeckProposal } from "./deck/deck-changes";
 import { diffLines } from "./diff";
 import { DiffStats, DiffView, type DiffMode } from "./DiffView";
 import { millisOf } from "./group";
-import { BUTTON, Callout, ClientBadge, Kbd, PRIMARY } from "./ui";
+import { BUTTON, Callout, ClientBadge, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { Kbd } from "../../ui/Kbd";
 import { lineIcon } from "../../ui/glyph";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
@@ -109,11 +110,15 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
           <>
             <button type="button" className={PRIMARY} disabled={busy} aria-keyshortcuts="A" onClick={() => onDecide("accept")}>
               {state.busy === "accept" ? "Accepting…" : "Accept"}
-              <Kbd onAccent>A</Kbd>
+              <span aria-hidden="true">
+                <Kbd keys="A" />
+              </span>
             </button>
             <button type="button" className={BUTTON} disabled={busy} aria-keyshortcuts="R" onClick={() => onDecide("reject")}>
               {state.busy === "reject" ? "Rejecting…" : "Reject"}
-              <Kbd>R</Kbd>
+              <span aria-hidden="true">
+                <Kbd keys="R" />
+              </span>
             </button>
           </>
         )}

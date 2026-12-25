@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
+import { Wait } from "../../ui/Wait";
 import { useNews } from "../../lib/use-kept";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
@@ -147,7 +148,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
         <section aria-label="Cited in">
           <h3 className="text-12 font-medium text-muted">Cited in</h3>
           {!uses ? (
-            <p className="mt-1 text-13 text-muted">Looking…</p>
+            <Wait label="Looking" />
           ) : cited === 0 ? (
             <p className="mt-1 text-13 text-muted">Nothing cites it yet. Write [@{entry.key}] in a page to cite it.</p>
           ) : (
@@ -214,7 +215,7 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
             </dl>
           )
         ) : text.loading ? (
-          <p className="text-13 text-muted">Reading the file…</p>
+          <Wait label="Reading the file" />
         ) : (
           <RawEdit key={`${row.id}:${bib.managed.hash}:${text.raw === null}`} row={row} bib={bib} raw={text.raw} onSaved={onChanged} />
         )}

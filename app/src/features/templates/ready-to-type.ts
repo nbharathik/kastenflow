@@ -1,29 +1,59 @@
 // After a template is picked the page is drawn anew, and what had the focus is
 // gone. The keyboard goes to the page's title, or to its text when the title
-// has been written already.
+// has been written already. A page can take a while to open (a large vault, a
+// slow disk), so it is waited for, until the person does something else.
 
 import { firstVisible } from "../../shell/visible-dom";
 import { focusIsLost } from "../../ui/place";
 
 const EVERY_MS = 60;
-const FOR_MS = 3000;
+/** The page may be drawn once more after it is there, which takes the focus away again. */
+const SETTLES_MS = 3000;
+/** A page that is not there by now is not coming: it could not be made or opened. */
+const MOST_MS = 60_000;
 
-function toPage(titled: boolean): void {
+const TITLE = ".kasten-page-title";
+const TEXT = ".kasten-page-editor .ProseMirror";
+
+const inThePage = (at: EventTarget | null): boolean => at instanceof Element && at.closest(`${TITLE}, ${TEXT}`) !== null;
+
+/** Puts the keyboard in the page; whether it is there now. */
+function toPage(titled: boolean): boolean {
   const inPane = <T extends HTMLElement>(what: string) => firstVisible<T>(`.kasten-pane.is-focused ${what}`) ?? firstVisible<T>(what);
-  const title = inPane<HTMLTextAreaElement>(".kasten-page-title");
-  if (titled && title?.value) return inPane(".kasten-page-editor .ProseMirror")?.focus({ preventScroll: true });
-  if (!title || title.readOnly) return;
-  title.focus({ preventScroll: true });
-  title.select();
+  const title = inPane<HTMLTextAreaElement>(TITLE);
+  if (titled && title?.value) inPane(TEXT)?.focus({ preventScroll: true });
+  else if (title && !title.readOnly) {
+    title.focus({ preventScroll: true });
+    title.select();
+  }
+  return inThePage(document.activeElement);
 }
+
+let stopLast = () => {};
 
 /** Puts the keyboard in the page as soon as it is there. `titled`: a title it has already was the person's own. */
 export function readyToType(titled = false): void {
-  const until = performance.now() + FOR_MS;
-  const look = () => {
-    // A press or a click elsewhere in the meantime is on purpose.
-    if (focusIsLost()) toPage(titled);
-    if (performance.now() < until) setTimeout(look, EVERY_MS);
+  stopLast();
+  const from = performance.now();
+  let timer = 0;
+  let there = false;
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener("pointerdown", onAct, true);
+    document.removeEventListener("keydown", onAct, true);
   };
-  setTimeout(look, 0);
+  // A press or a key anywhere but in the page itself is something else, done on purpose. A key still held down is not.
+  const onAct = (event: Event) => {
+    if ((event as KeyboardEvent).repeat || inThePage(event.target)) return;
+    stop();
+  };
+  const look = () => {
+    if (focusIsLost() ? toPage(titled) : inThePage(document.activeElement)) there = true;
+    if (performance.now() - from < (there ? SETTLES_MS : MOST_MS)) timer = window.setTimeout(look, EVERY_MS);
+    else stop();
+  };
+  stopLast = stop;
+  document.addEventListener("pointerdown", onAct, true);
+  document.addEventListener("keydown", onAct, true);
+  timer = window.setTimeout(look, 0);
 }

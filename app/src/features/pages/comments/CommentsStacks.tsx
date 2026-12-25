@@ -7,6 +7,8 @@ import "./comments.css";
 
 import { useMemo, useState } from "react";
 
+import { ErrorLine } from "../../../ui/States";
+import { Wait } from "../../../ui/Wait";
 import { anchorFor, sectionAtOffset, type Words } from "../../annotations/anchor";
 import type { CommentAnchor } from "../../../lib/vault/annotation-types";
 import { brief } from "../../annotations/brief";
@@ -28,8 +30,8 @@ export function CommentsStacks({ model, editor, words }: Props) {
   const [leftOut, setLeftOut] = useState<string | null>(null);
   const stacks = useMemo(() => (placed && text ? stacksOf(placed, text.sections.length) : null), [placed, text]);
 
-  if (error) return <p className="kasten-comments-empty">The comments could not be read: {error}</p>;
-  if (!stacks || !text) return <p className="kasten-comments-empty">Reading the comments…</p>;
+  if (error) return <ErrorLine message={`The comments could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />;
+  if (!stacks || !text) return <Wait className="kasten-comments-empty" label="Reading the comments" />;
 
   const sections = text.sections.length;
   const several = sections > 1;

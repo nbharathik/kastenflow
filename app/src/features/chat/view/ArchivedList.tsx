@@ -61,11 +61,11 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
               Delete {rows.length} archived {rows.length === 1 ? "chat" : "chats"} for good? They cannot be brought back.
             </span>
             <span className="kasten-chat-confirm-actions">
-              <button type="button" className="ui-btn is-danger is-sm" autoFocus disabled={busy} onClick={() => void remove()}>
-                {busy ? "Deleting…" : `Delete ${rows.length}`}
-              </button>
-              <button type="button" className="ui-btn is-sm" onClick={() => setAsking(false)}>
+              <button type="button" className="ui-btn is-sm" autoFocus onClick={() => setAsking(false)}>
                 Cancel
+              </button>
+              <button type="button" className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
+                {busy ? "Deleting…" : `Delete ${rows.length}`}
               </button>
             </span>
           </div>

@@ -56,7 +56,7 @@ function Question({ request }: { request: AskRequest }) {
         </p>
       )}
       <div className="mt-4 flex items-center justify-end gap-2">
-        <Button disabled={busy} onClick={() => void choose("no")}>
+        <Button autoFocus disabled={busy} onClick={() => void choose("no")}>
           Do not run
         </Button>
         <Button disabled={busy} onClick={() => void choose("once")}>

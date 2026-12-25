@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { Wait } from "../../ui/Wait";
 import { useOccludesElement } from "../browser/occlusion";
 
 export interface PickerOption {
@@ -129,7 +130,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
         />
       </div>
       <div id={`${id}-list`} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto p-1">
-        {options === null && <p className="px-2.5 py-2 text-muted">Loading…</p>}
+        {options === null && <Wait label="Loading" />}
         {options !== null && shown.length === 0 && (options.length === 0 || !createLabel) && <p className="px-2.5 py-2 text-muted">{empty}</p>}
         {shown.map((option, i) => (
           <Row key={option.key} id={`${id}-${i}`} active={i === current} disabled={option.disabled} onHover={() => setActive(i)} onClick={() => choose(i)}>

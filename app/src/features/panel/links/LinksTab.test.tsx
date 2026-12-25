@@ -61,6 +61,17 @@ describe("Links tab", () => {
     expect(useWorkspace.getState().stack).toContain("library/bread.md");
   });
 
+  it("tries again when the links could not be read", async () => {
+    const read = vault.backlinks.bind(vault);
+    let busy = true;
+    vault.backlinks = (path) => (busy ? Promise.reject(new Error("The index is busy")) : read(path));
+    const { panel } = await openWithPanel(vault, "library/welcome.md", "details");
+    const said = await within(panel).findByText("Links could not be read: The index is busy");
+    busy = false;
+    fireEvent.click(within(said.closest<HTMLElement>('[role="alert"]')!).getByRole("button", { name: "Try again" }));
+    expect(await within(panel).findByRole("region", { name: "Backlinks" })).toBeTruthy();
+  });
+
   it("says when no note is similar", async () => {
     const { panel } = await openWithPanel(vault, "library/welcome.md", "details");
     const similar = await within(panel).findByRole("region", { name: "Similar notes" });

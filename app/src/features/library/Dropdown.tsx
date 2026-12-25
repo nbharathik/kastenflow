@@ -1,10 +1,7 @@
-import "../pages/editor/styles/tokens.css";
-import "../pages/page/popups.css";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-
+import { FloatingMenu } from "../../shell/FloatingMenu";
 import { Icon } from "../../ui/Icon";
-import { Popup } from "../pages/page/Popup";
 
 export interface DropdownOption {
   value: string;
@@ -36,7 +33,7 @@ const idle = "border-line bg-raised text-ink hover:bg-hover";
 const set = "border-accent/55 bg-accent/12 font-medium text-accent";
 
 /** A themed drop-down in place of the browser's select: a button that opens a
- * list under it, narrowed as you type when it is long. ↑ ↓ Home End move, Enter
+ * list beside it, placed and closed as every menu is (shell/FloatingMenu.tsx), narrowed as you type when it is long. ↑ ↓ Home End move, Enter
  * or a click chooses, Esc closes. */
 export function Dropdown({ label, value, options, onChange, display, active = false, filterable, footer }: DropdownProps) {
   const [open, setOpen] = useState(false);
@@ -62,9 +59,9 @@ export function Dropdown({ label, value, options, onChange, display, active = fa
         <Icon name="chevron" className={`size-3.5 shrink-0 rotate-90 ${active ? "text-accent" : "text-muted"}`} />
       </button>
       {open && (
-        <Popup label={label} anchor={button} onClose={() => setOpen(false)} className="top-full mt-1 w-64 max-w-[calc(100vw-1rem)] overflow-hidden">
+        <FloatingMenu label={label} at="left" anchor={button} firstFocused onClose={() => setOpen(false)}>
           <Panel label={label} value={value} options={options} filterable={filterable ?? options.length > 8} footer={footer} onPick={(v) => onChange(v)} close={() => setOpen(false)} />
-        </Popup>
+        </FloatingMenu>
       )}
     </span>
   );
@@ -82,24 +79,12 @@ interface PanelProps {
 
 function Panel({ label, value, options, filterable, footer, onPick, close }: PanelProps) {
   const id = useId();
-  const root = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState("");
   const [asked, setAsked] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)));
   const q = typed.trim().toLowerCase();
   const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q) || o.detail?.toLowerCase().includes(q));
   const current = Math.min(asked, Math.max(0, shown.length - 1));
 
-  // Near the right edge the list opens toward the left instead of off the window.
-  useLayoutEffect(() => {
-    const popup = root.current?.parentElement;
-    if (!popup) return;
-    popup.style.left = "0";
-    popup.style.right = "";
-    if (popup.getBoundingClientRect().right > window.innerWidth - 8) {
-      popup.style.left = "auto";
-      popup.style.right = "0";
-    }
-  }, []);
   useEffect(() => {
     document.getElementById(`${id}-${current}`)?.scrollIntoView?.({ block: "nearest" });
   }, [id, current]);
@@ -123,8 +108,7 @@ function Panel({ label, value, options, filterable, footer, onPick, close }: Pan
   };
 
   return (
-    // Esc closes the list only, not the selection or view behind it.
-    <div ref={root} onKeyDown={(event) => event.key === "Escape" && event.stopPropagation()}>
+    <div>
       <div onKeyDown={onKeyDown}>
         {filterable && (
           <div className="flex items-center gap-2 border-b border-line px-3">

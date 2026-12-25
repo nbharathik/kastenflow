@@ -160,21 +160,18 @@ describe("the collections place", () => {
     expect(go).toHaveBeenCalledWith({ view: "collections" });
   });
 
-  it("asks before moving a collection to the trash, and Undo brings it back", async () => {
+  it("moves a collection to the trash at once, and Undo brings it back", async () => {
     await setup();
     render(<CollectionsView />);
     await table();
     fireEvent.click(screen.getByRole("button", { name: "More about this collection" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Move to trash" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Move this collection to the trash?" }));
-    expect(dialog.getByText(/Your notes are not touched/)).toBeTruthy();
-    // Nothing happened yet.
-    expect((await vault.collections()).map((c) => c.name)).toEqual(["Reading queue"]);
-    await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Move to trash" })));
+    const item = await screen.findByRole("menuitem", { name: "Move to trash" });
+    await act(async () => fireEvent.click(item));
+    expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(async () => expect(await vault.collections()).toEqual([]));
     expect(go).toHaveBeenCalledWith({ view: "collections" });
     const [text, action] = toast.mock.calls.at(-1) as [string, { label: string; run(): void }];
-    expect(text).toBe("Moved the collection “Reading queue” to the trash");
+    expect(text).toBe("Moved the collection “Reading queue” to the trash. Your notes are not touched");
     expect(action.label).toBe("Undo");
     await act(async () => action.run());
     await waitFor(async () => expect((await vault.collections()).map((c) => c.name)).toEqual(["Reading queue"]));

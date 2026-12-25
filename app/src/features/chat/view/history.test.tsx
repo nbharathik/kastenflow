@@ -156,6 +156,8 @@ describe("Delete archived chats", () => {
     fireEvent.click(within(list).getByRole("button", { name: "Delete archived chats…" }));
     const ask = screen.getByRole("alertdialog", { name: "Delete archived chats?" });
     expect(ask.textContent).toContain("Delete 2 archived chats for good? They cannot be brought back.");
+    // Cancel has the focus, so a key pressed too soon deletes nothing.
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(chat.archivedDeletes).toEqual([]);

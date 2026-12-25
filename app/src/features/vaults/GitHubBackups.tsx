@@ -4,6 +4,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { relativeTime } from "../../lib/dates";
 import type { RepoRow } from "../../lib/vault/backup-types";
 import { call, sentence } from "../backup/wizard/api";
@@ -16,6 +18,7 @@ export function GitHubBackups({ chosen, onChoose }: { chosen: string | null; onC
   const [query, setQuery] = useState("");
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [more, setMore] = useState(false);
+  const [round, setRound] = useState(0);
   const asked = useRef(0);
 
   const fetchPage = (text: string, page: number) => {
@@ -38,7 +41,7 @@ export function GitHubBackups({ chosen, onChoose }: { chosen: string | null; onC
       query ? SEARCH_AFTER_MS : 0,
     );
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, round]);
 
   const showMore = async () => {
     if (load.state !== "ready") return;
@@ -62,14 +65,17 @@ export function GitHubBackups({ chosen, onChoose }: { chosen: string | null; onC
         />
       </label>
       {load.state === "loading" && (
-        <p role="status" className="text-13 text-muted">
-          Looking at your repositories…
-        </p>
+        <Wait
+          key={query}
+          label="Looking at your repositories"
+          onCancel={() => {
+            asked.current++;
+            setLoad({ state: "failed", message: "Stopped looking." });
+          }}
+        />
       )}
       {load.state === "failed" && (
-        <p role="alert" className="text-13 text-danger">
-          {load.message}
-        </p>
+        <ErrorLine message={load.message} onRetry={() => setRound((n) => n + 1)} />
       )}
       {load.state === "ready" && load.repos.length === 0 && (
         <p className="text-13 text-muted">{query.trim() ? "No private repository matches that." : "You have no private repositories yet."}</p>

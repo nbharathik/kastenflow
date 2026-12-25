@@ -75,7 +75,7 @@ function EmptyTrash({ count }: { count: number }) {
   );
 }
 
-/** Trashed notes, newest first, each one click from coming back. Nothing
+/** What was trashed (pages, whiteboards, decks, diagrams, animations, collections, whole projects), newest first, each one click from coming back. Nothing
  * here deletes: the files stay in `.trash/` until the trash is emptied into
  * history. A find box narrows the list; several can come back at once;
  * a page can be read before it does. */
@@ -189,7 +189,7 @@ export function Trash() {
       )}
       {items?.length === 0 && (
         <div ref={none} tabIndex={-1} className="outline-none">
-          <EmptyState icon="trash" title="The trash is empty." text="Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />
+          <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations and whole projects you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and every file in a project, go and come back with it." />
         </div>
       )}
       {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
@@ -210,7 +210,8 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const [text, setText] = useState<string | null>(null);
   const board = item.original.endsWith(".canvas");
   const deck = item.original.endsWith(".deck");
-  const diagram = item.original.endsWith(".drawio");
+  const diagram = /\.drawio(\.svg)?$/.test(item.original);
+  const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
   const read = async () => {
     if (text !== null) return setText(null);
@@ -244,6 +245,11 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
                 <IconOrEmoji icon={lineIcon("diagram")} />
               </span>
             )}
+            {animation && (
+              <span aria-label="Animation" className="mr-1.5">
+                <IconOrEmoji icon={lineIcon("image")} />
+              </span>
+            )}
             {collection && (
               <span aria-label="Collection" className="mr-1.5">
                 <IconOrEmoji icon={lineIcon("filter")} />
@@ -261,7 +267,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {item.original} · {when(item.when)}
           </span>
         </span>
-        {!board && !deck && !diagram && (
+        {!board && !deck && !diagram && !animation && (
           <button type="button" aria-expanded={text !== null} className="rounded-md px-2.5 py-1 text-13 text-muted hover:bg-panel hover:text-ink" onClick={() => void read()}>
             {text === null ? "Read" : "Hide"}
           </button>

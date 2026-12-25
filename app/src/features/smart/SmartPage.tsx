@@ -6,6 +6,8 @@ import { lazy, Suspense, useState } from "react";
 import { inTauri } from "../../lib/api";
 import { Button, IconButton } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
 import { AllowRun } from "./AllowRun";
 import type { AuthorBackend } from "./author/backend";
@@ -50,19 +52,15 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
     if (failed) {
       return (
         <div className="kasten-smart-note">
-          <p>“{title}” could not be opened as a smart page.</p>
-          <Button size="sm" onClick={() => onSide("notes")}>
+          <ErrorLine message={`“${title}” could not be opened as a smart page.`} safe="Its notes and its files are unchanged." onRetry={() => setReload((n) => n + 1)} />
+          <Button size="sm" tone="quiet" onClick={() => onSide("notes")}>
             Show its notes
           </Button>
         </div>
       );
     }
     if (trust.trust === null || info === null) {
-      return (
-        <p className="kasten-smart-wait" role="status">
-          Loading this page…
-        </p>
-      );
+      return <Wait className="kasten-smart-wait" label="Loading this page" />;
     }
     if (trust.trust.needsAllow) {
       const { madeBy, unknownMaker, writtenOutside, vaultBlocked } = trust.trust;
@@ -132,7 +130,7 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
       {side === "history" ? (
         <HistoryTab pagePath={pagePath} backend={asked} onRestored={() => setReload((n) => n + 1)} />
       ) : side === "code" ? (
-        <Suspense fallback={<p className="kasten-smart-wait">Opening the editor…</p>}>
+        <Suspense fallback={<Wait className="kasten-smart-wait" label="Opening the editor" />}>
           <AuthorPane pagePath={pagePath} pageId={pageId} title={title} backend={backend} author={author} />
         </Suspense>
       ) : (

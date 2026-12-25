@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { relativeTime } from "../../../lib/dates";
 import type { CommitInfo, NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { ErrorLine } from "../../../ui/States";
 import { Wait } from "../../../ui/Wait";
 import { describeChange } from "../../review/change-words";
 import { useVaultStatus } from "../../workspace/status";
@@ -30,6 +31,7 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
   const texts = useRef(new Map<string, string | null>());
   // Counts the restores: each is a version of its own, and shows without the pause.
   const [restores, setRestores] = useState(0);
+  const [round, setRound] = useState(0);
   const read = useRef(-1);
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
       live = false;
       clearTimeout(timer);
     };
-  }, [client, note.path, note.modified, status, restores]);
+  }, [client, note.path, note.modified, status, restores, round]);
 
   const index = versions ? Math.max(0, versions.findIndex((v) => v.id === picked)) : 0;
   const selected = useRef<HTMLLIElement | null>(null);
@@ -63,7 +65,7 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
     selected.current?.scrollIntoView({ block: "nearest" });
   }, [index]);
 
-  if (error) return <p className="kasten-panel-empty">The history could not be read: {error}</p>;
+  if (error) return <ErrorLine message={`The history could not be read: ${error}`} safe="The page is unchanged." onRetry={() => setRound((n) => n + 1)} />;
   if (!versions) return <Wait className="kasten-panel-empty" label="Reading the history" />;
   if (versions.length === 0) {
     const off = status !== null && !status.history;

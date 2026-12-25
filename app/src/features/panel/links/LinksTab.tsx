@@ -23,6 +23,8 @@ import { OnBoards } from "./OnBoards";
 import { RelatedFrom } from "./RelatedFrom";
 import { SimilarNotes } from "./SimilarNotes";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { ErrorLine } from "../../../ui/States";
+import { Wait } from "../../../ui/Wait";
 
 /** The page's small graph, loaded when a Links tab first opens: the canvas code stays off the start-up path. */
 const LocalGraph = lazy(() => import("../../graph/LocalGraph").then((m) => ({ default: m.LocalGraph })));
@@ -151,8 +153,8 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
     toast(linked === mentions.length ? `Linked ${noun(linked)}` : `Linked ${linked} of ${noun(mentions.length)}`);
   };
 
-  if (error) return <p className="kasten-panel-empty">Links could not be read: {error}</p>;
-  if (!lists) return <p className="kasten-panel-empty">Finding links…</p>;
+  if (error) return <ErrorLine message={`Links could not be read: ${error}`} onRetry={() => setRound((r) => r + 1)} />;
+  if (!lists) return <Wait className="kasten-panel-empty" label="Finding links" />;
   const { backlinks, mentions } = lists;
 
   return (

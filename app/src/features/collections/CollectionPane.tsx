@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Collection } from "../../lib/vault/collection-types";
 import type { PropDef } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
-import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { ErrorState } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { Menu } from "../../shell/Menu";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { inTrash } from "../workspace/undo";
@@ -27,12 +28,12 @@ import { openCollection } from "./requests";
 import { DEFAULT_COLUMNS, ResultGallery, ResultList, ResultTable, type RowsProps } from "./ResultRows";
 import { useCollectionRun } from "./use-run";
 
-type Dialog = "edit" | "rename" | "trash" | "pin" | "board" | null;
+type Dialog = "edit" | "rename" | "pin" | "board" | null;
 
 const plural = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
 
 export function CollectionPane({ collection }: { collection: Collection }) {
-  const { run, error, schemas, loading } = useCollectionRun(collection);
+  const { run, error, schemas, loading, again } = useCollectionRun(collection);
   const start = useMemo(() => recallPosition(collection.path), [collection.path]);
   const [active, setActive] = useState<string | null>(start.active);
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
@@ -94,16 +95,16 @@ export function CollectionPane({ collection }: { collection: Collection }) {
     movePosition(collection.path, renamed.path);
     openCollection(renamed.path);
   };
+  /** At once, without a question: a collection only remembers a search, and Undo brings it back. */
   const trash = async () => {
     const { client, toast } = useWorkspace.getState();
     if (!client) return;
-    setDialog(null);
     try {
       const trashed = await client.trashCollection(collection.path);
       usePins.getState().forget(collection.path);
       movePosition(collection.path, null);
       useWorkspace.getState().go({ view: "collections" });
-      toast(`Moved the collection “${collection.name}” to the trash`, {
+      toast(`Moved the collection “${collection.name}” to the trash. Your notes are not touched`, {
         label: "Undo",
         run: async () => {
           openCollection((await client.restoreCollection(trashed)).path);
@@ -141,7 +142,7 @@ export function CollectionPane({ collection }: { collection: Collection }) {
             { label: "Pin to a project’s overview…", onSelect: () => setDialog("pin") },
             preview ? { label: "Hide the preview", onSelect: () => setPreview(false) } : { label: "Show the preview", onSelect: () => setPreview(true) },
             "divider",
-            { label: "Move to trash", danger: true, onSelect: () => setDialog("trash") },
+            { label: "Move to trash", danger: true, onSelect: () => void trash() },
           ]}
           buttonClass="ui-icon-btn"
         >
@@ -187,11 +188,9 @@ export function CollectionPane({ collection }: { collection: Collection }) {
           onScroll={(event) => rememberPosition(collection.path, { active, scroll: event.currentTarget.scrollTop })}
         >
           {error ? (
-            <p role="alert" className="py-8 text-center text-14 text-danger">
-              {error}
-            </p>
+            <ErrorState title="This collection could not be shown" message={error} safe="Your notes are unchanged." onRetry={again} />
           ) : collection.problem ? null : loading || !run ? (
-            <p className="py-8 text-center text-14 text-muted">Looking…</p>
+            <Wait className="py-8 text-center" label="Looking" />
           ) : (
             <>
               <p className="mb-2 text-13 text-muted" aria-live="polite">
@@ -227,11 +226,6 @@ export function CollectionPane({ collection }: { collection: Collection }) {
       {dialog === "rename" && <RenameDialog name={collection.name} onRename={rename} onClose={() => setDialog(null)} />}
       {dialog === "pin" && <PinDialog path={collection.path} onClose={() => setDialog(null)} />}
       {dialog === "board" && <BoardDialog notes={picked.length > 0 ? picked : note ? [note] : []} onClose={() => setDialog(null)} onDone={() => setChecked(new Set())} />}
-      {dialog === "trash" && (
-        <ConfirmDialog title="Move this collection to the trash?" confirm="Move to trash" onConfirm={() => void trash()} onClose={() => setDialog(null)}>
-          <p>“{collection.name}” only remembers a search. Your notes are not touched, and you can bring the collection back from the trash.</p>
-        </ConfirmDialog>
-      )}
     </section>
   );
 }

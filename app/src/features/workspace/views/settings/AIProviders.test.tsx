@@ -217,6 +217,7 @@ describe("Settings → AI providers", () => {
     const section = await show();
     fireEvent.click(await within(section).findByRole("button", { name: "Remove Local server" }));
     const ask = within(section).getByRole("alertdialog", { name: "Remove Local server?" });
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(within(section).getByText("Local server")).toBeTruthy();
     fireEvent.click(within(section).getByRole("button", { name: "Remove Local server" }));

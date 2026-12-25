@@ -10,11 +10,13 @@ import { iconOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { errorText } from "../page-edit";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { ErrorLine } from "../../../ui/States";
 
 /** `stamp` changes when other notes do, so the list follows along. */
 export function SimilarNotes({ client, path, stamp }: { client: VaultClient; path: string; stamp: string }) {
   const [found, setFound] = useState<RelatedNote[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -32,7 +34,7 @@ export function SimilarNotes({ client, path, stamp }: { client: VaultClient; pat
       live = false;
       clearTimeout(timer);
     };
-  }, [client, path, stamp]);
+  }, [client, path, stamp, round]);
 
   if (!found && !error) return null;
   return (
@@ -43,7 +45,7 @@ export function SimilarNotes({ client, path, stamp }: { client: VaultClient; pat
         </span>
       </h3>
       {error ? (
-        <p className="kasten-panel-empty">Similar notes could not be found: {error}</p>
+        <ErrorLine message={`Similar notes could not be found: ${error}`} onRetry={() => setRound((n) => n + 1)} />
       ) : found!.length === 0 ? (
         <p className="kasten-panel-empty">No other note shares this one’s telling words yet.</p>
       ) : (

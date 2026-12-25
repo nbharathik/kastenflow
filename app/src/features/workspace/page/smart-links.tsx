@@ -8,6 +8,7 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ViewBoundary } from "../../../ui/ViewBoundary";
+import { Wait } from "../../../ui/Wait";
 import type { LinkProvider } from "../../pages/editor/links";
 
 type SmartLinks = Required<Pick<LinkProvider, "mountSmart">>;
@@ -22,7 +23,7 @@ export function smartLinks(page: () => string): SmartLinks {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={spec.path}>
-          <Suspense fallback={<p className="px-3 py-6 text-center text-13 text-muted">Opening the smart page…</p>}>
+          <Suspense fallback={<Wait className="py-6 text-center" label="Opening the smart page" />}>
             <LazySmartBlock pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
           </Suspense>
         </ViewBoundary>,

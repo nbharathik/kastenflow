@@ -186,6 +186,7 @@ describe("History", () => {
 
     fireEvent.click(within(panel).getByRole("button", { name: "Undo session" }));
     const ask = within(panel).getByRole("alertdialog", { name: "Undo this session?" });
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
     expect(ask.textContent).toContain(
       "Reverts this session's 2 changes as new commits. Later edits you made are kept; if one conflicts the undo stops and tells you.",
     );

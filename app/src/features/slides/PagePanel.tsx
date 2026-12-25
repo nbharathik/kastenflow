@@ -5,6 +5,8 @@
 import { PageView, type PagePanelProps, parsePageLink } from "@kasten-slides/react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { fileUrl } from "../../lib/vault/file-url";
 import { openWeb } from "../../shell/web-links";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
@@ -30,6 +32,7 @@ type Shown = { status: "loading" } | { status: "missing" } | { status: "ready"; 
 export function PagePanel({ path: first, section: heading }: PagePanelProps) {
   const [trail, setTrail] = useState<{ path: string; section: string | null }[]>([{ path: first, section: heading }]);
   const [shown, setShown] = useState<Shown>({ status: "loading" });
+  const [round, setRound] = useState(0);
   const body = useRef<HTMLDivElement>(null);
   const here = trail[trail.length - 1]!;
 
@@ -53,7 +56,7 @@ export function PagePanel({ path: first, section: heading }: PagePanelProps) {
     return () => {
       live = false;
     };
-  }, [here.path]);
+  }, [here.path, round]);
 
   // The heading a link names comes into view.
   useEffect(() => {
@@ -83,8 +86,8 @@ export function PagePanel({ path: first, section: heading }: PagePanelProps) {
         <h2 className="min-w-0 truncate text-14 font-semibold">{shown.status === "ready" ? shown.title : "Page"}</h2>
       </header>
       <div ref={body} className="min-h-0 flex-1 overflow-auto" role="document" aria-label="Page">
-        {shown.status === "loading" ? <p className="p-5 text-13 text-muted">Opening…</p> : null}
-        {shown.status === "missing" ? <p className="p-5 text-13 text-muted">This page could not be found. It may have been moved or deleted.</p> : null}
+        {shown.status === "loading" ? <Wait className="p-3" label="Opening the page" /> : null}
+        {shown.status === "missing" ? <ErrorLine className="p-5" message="This page could not be found. It may have been moved or deleted." onRetry={() => setRound((n) => n + 1)} /> : null}
         {shown.status === "ready" ? (
           <div style={LOOK}>
             <PageView markdown={shown.markdown} imageUrl={(src) => fileUrl(src) ?? undefined} onLink={onLink} />

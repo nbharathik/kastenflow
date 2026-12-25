@@ -7,6 +7,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { Button } from "../../../../ui/Button";
+import { Wait } from "../../../../ui/Wait";
 import { listAgents, testAgent } from "../../../chat/agents/client";
 import type { AgentCheck, AgentInfo } from "../../../chat/agents/types";
 import { useChat } from "../../../chat/store";
@@ -36,6 +37,7 @@ export function CodingAgents() {
 
   // After a program path is saved: where the program is changed, so "Test connection" and the chat's model picker read it again.
   const refresh = () => {
+    setProblem(null);
     listAgents().then(
       (list) => setAgents(list),
       (err) => setProblem(message(err)),
@@ -57,7 +59,9 @@ export function CodingAgents() {
     <Block id="agents.cli">
       {problem && (
         <Row label="The agents could not be looked for" detail={problem}>
-          {null}
+          <Button size="sm" onClick={refresh}>
+            Try again
+          </Button>
         </Row>
       )}
       {agents === null && !problem && <Row label="Looking for the agents…">{null}</Row>}
@@ -77,7 +81,7 @@ export function CodingAgents() {
               </div>
             </Row>
             {opened[agent.id] && (
-              <Suspense fallback={<p className="px-3 pb-2 text-12 text-muted">Opening…</p>}>
+              <Suspense fallback={<Wait label="Opening the settings" />}>
                 <AgentPrefsForm id={agent.id} label={agent.label} onSaved={refresh} />
               </Suspense>
             )}

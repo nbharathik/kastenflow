@@ -10,6 +10,8 @@ import "./changes.css";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
+import { ErrorLine } from "../../../ui/States";
+import { Wait } from "../../../ui/Wait";
 import { DiagramBeforeAfter } from "../../diagrams/ai/BeforeAfter";
 import { diffLines } from "../../review/diff";
 import { DiffStats, DiffView } from "../../review/DiffView";
@@ -29,12 +31,14 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [dropped, setDropped] = useState<Recalculated["dropped"]>([]);
   const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(0);
   const id = thread.id;
   const marker = `${thread.changes?.id ?? ""}:${thread.changes?.count ?? 0}`;
 
   // Read when opened, and again when the chat stages more or the set is replaced.
   useEffect(() => {
     let live = true;
+    setProblem(null);
     loadChanges(id).then(
       (loaded) => live && (setView(loaded), setProblem(null)),
       (err) => live && setProblem(err instanceof Error ? err.message : String(err)),
@@ -42,7 +46,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     return () => {
       live = false;
     };
-  }, [id, marker]);
+  }, [id, marker, round]);
 
   const stale = useMemo(() => (view ? staleOf(view) : []), [view]);
   const files = useMemo(() => (view ? ordered(view.files) : []), [view]);
@@ -61,11 +65,9 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
     return (
       <div className="kasten-changes-view" aria-busy={problem === null}>
         {problem ? (
-          <Callout tone="bad" icon="alert" role="alert">
-            {problem}
-          </Callout>
+          <ErrorLine message={`The staged changes could not be read: ${problem}`} safe="Nothing was written to your notes." onRetry={() => setRound((n) => n + 1)} />
         ) : (
-          <p className="kasten-changes-note">Reading the staged changes…</p>
+          <Wait className="kasten-changes-note" label="Reading the staged changes" />
         )}
       </div>
     );
@@ -156,7 +158,7 @@ function File({ file }: { file: FileChange }) {
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>
         ) : (
-          <Suspense fallback={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>}>
+          <Suspense fallback={<Wait className="kasten-changes-note" label="Reading the slides" />}>
             <DeckVersions before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
           </Suspense>
         ))}

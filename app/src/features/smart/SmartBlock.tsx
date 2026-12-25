@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { inTauri } from "../../lib/api";
 import { Button } from "../../ui/Button";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { tauriSmartBackend, type SmartBackend } from "./backend";
 import { AllowRun } from "./AllowRun";
 import { claim, FULL_LINE, release, type Runner } from "./live-frames";
@@ -40,7 +42,8 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
   const desktop = backend !== undefined || inTauri();
   const run = useSmartRunning(asked, desktop, pagePath);
   const trust = useTrust(pagePath, asked, desktop);
-  const { info, failed } = usePageInfo(pagePath, asked, desktop);
+  const [round, setRound] = useState(0);
+  const { info, failed } = usePageInfo(pagePath, asked, desktop, round);
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const [place, setPlace] = useState<Place>("waiting-to-be-seen");
@@ -95,13 +98,9 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
   const body = () => {
     if (!desktop) return <p className="kasten-smart-note">Smart pages open in the KastenFlow app.</p>;
     if (run.known && !run.on) return <SmartOffLine backend={asked} page={pagePath} />;
-    if (failed) return <p className="kasten-smart-note">“{title}” could not be opened as a smart page.</p>;
+    if (failed) return <ErrorLine className="kasten-smart-note" message={`“${title}” could not be opened as a smart page.`} onRetry={() => setRound((n) => n + 1)} />;
     if (!run.known || trust.trust === null || info === null) {
-      return (
-        <p className="kasten-smart-wait" role="status">
-          Loading this page…
-        </p>
-      );
+      return <Wait className="kasten-smart-wait" label="Loading this page" />;
     }
     if (trust.trust.needsAllow) {
       const { madeBy, unknownMaker, vaultBlocked } = trust.trust;
@@ -139,11 +138,7 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
         </div>
       );
     }
-    return (
-      <p className="kasten-smart-wait" role="status">
-        Loading this page…
-      </p>
-    );
+    return <Wait className="kasten-smart-wait" label="Loading this page" />;
   };
 
   return (

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { ErrorLine } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { useSources } from "../sources/store";
 import { openCompare } from "../sources/compare/compare-state";
@@ -102,9 +103,7 @@ export function ReferencesView() {
       <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
         {error && (
-          <p role="alert" className="mx-6 mt-3 text-13 text-danger">
-            {error}
-          </p>
+          <ErrorLine className="mx-6 mt-3" message={`Your bibliography could not be read: ${error}`} safe="Its files are unchanged." onRetry={reload} />
         )}
         {problems.map((file) => (
           <p key={file.path} role="alert" className="mx-6 mt-3 text-13 text-warning">

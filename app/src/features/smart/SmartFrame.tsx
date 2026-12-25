@@ -2,6 +2,8 @@ import "./smart.css";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { inTauri } from "../../lib/api";
 import { MAX_BLOCK_HEIGHT_PX, type SmartTheme } from "../../lib/vault/smart-types";
 import { useWorkspace } from "../workspace/store";
@@ -116,6 +118,7 @@ export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view
   const instance = `${pagePath}\u0000${pageId}\u0000${reloadKey ?? ""}\u0000${entry}`;
   const [secret, setSecret] = useState<{ instance: string; frame: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
   const frameToken = secret?.instance === instance ? secret.frame : null;
 
   useEffect(() => {
@@ -142,7 +145,7 @@ export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view
       // secret the frame is taken out of the page, so a page nobody sees stops running.
       setSecret(null);
     };
-  }, [loaded, asked, pagePath, instance]);
+  }, [loaded, asked, pagePath, instance, round]);
 
   useEffect(() => {
     if (!loaded || frameToken === null) return;
@@ -193,11 +196,9 @@ export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view
       {!available ? (
         <p className="kasten-smart-note">Smart pages open in the KastenFlow app.</p>
       ) : failed ? (
-        <p className="kasten-smart-note">This page could not be started. Try opening it again.</p>
+        <ErrorLine className="kasten-smart-note" message="This page could not be started." onRetry={() => setRound((n) => n + 1)} />
       ) : !loaded || frameToken === null ? (
-        <p className="kasten-smart-wait" role="status">
-          Loading this page…
-        </p>
+        <Wait className="kasten-smart-wait" label="Loading this page" />
       ) : (
         <iframe
           key={frameToken}

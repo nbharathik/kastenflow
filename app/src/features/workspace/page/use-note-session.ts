@@ -79,6 +79,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   const [loaded, setLoaded] = useState<LoadedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   const session = useRef<PageSession | null>(null);
   const forget = useRef<(() => void) | null>(null);
   /** Looks at the page's file, and takes it in when it changed. */
@@ -313,7 +314,11 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     const mine = ++wanted.current;
     // A rename moved the open note, or its draft became it: the session
     // already follows it.
-    if (session.current && nowAt(session.current.path) === nowAt(path)) return;
+    if (session.current && nowAt(session.current.path) === nowAt(path)) {
+      // Back from a page that could not be opened: this one is still here.
+      setError(null);
+      return;
+    }
     setConflict(null);
     let cancelled = false;
     const stale = () => cancelled || wanted.current !== mine;
@@ -350,7 +355,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       cancelled = true;
       cancelFrame?.();
     };
-  }, [client, path, start, tab]);
+  }, [client, path, start, tab, round]);
 
   // A tab put away and kept ready keeps its page: the session goes on, with its editor and undo, and hears of changes on disk. What was
   // typed is written as the tab goes, and the file is looked at when it is back; a key pressed before that answer is merged like any other.
@@ -423,5 +428,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
     [start, takeIn],
   );
 
-  return { loaded, error, conflict, dismissConflict: () => setConflict(null), session, reload };
+  /** Reads the page again after it could not be opened. */
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
+  return { loaded, error, again, conflict, dismissConflict: () => setConflict(null), session, reload };
 }

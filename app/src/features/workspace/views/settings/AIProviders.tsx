@@ -45,10 +45,12 @@ export function AIProviders() {
         <Block id="ai.providers">
           {problem && (
             <Row label="The providers could not be read" detail={problem}>
-              {null}
+              <Button size="sm" onClick={() => void useChat.getState().loadProviders()}>
+                Try again
+              </Button>
             </Row>
           )}
-          {providers === null && <Row label="Reading the providers…">{null}</Row>}
+          {providers === null && !problem && <Row label="Reading the providers…">{null}</Row>}
           {providers?.length === 0 && editing !== NEW && <Row label="No providers yet" detail="Add one to start chatting">{null}</Row>}
           {providers?.map((provider) =>
             editing === provider.name ? (
@@ -138,10 +140,10 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
             {error ?? (chatgpt ? "Chats using it pick another provider. You stay signed in with ChatGPT until you sign out." : "Its key is deleted from your system keychain too. Chats using it pick another provider.")}
           </div>
         </div>
-        <button type="button" className={BUTTON} onClick={() => onRemove(false)}>
+        <button type="button" autoFocus className={BUTTON} onClick={() => onRemove(false)}>
           Cancel
         </button>
-        <button type="button" autoFocus className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
+        <button type="button" className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
           {busy ? "Removing…" : "Remove"}
         </button>
       </div>

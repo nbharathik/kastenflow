@@ -11,7 +11,9 @@ import type { Collection } from "../../lib/vault/collection-types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
+import { ErrorLine } from "../../ui/States";
 import { ViewFrame } from "../../ui/ViewFrame";
+import { Wait } from "../../ui/Wait";
 import { useWorkspace } from "../workspace/store";
 import { CollectionPane } from "./CollectionPane";
 import { missingExamples, type CollectionExample } from "./examples";
@@ -23,7 +25,7 @@ import { collectionAt, useCollections } from "./use-collections";
 const BLANK = { edits: { query: "" }, name: "", dropped: [] as string[] };
 
 export function CollectionsView({ path }: { path?: string }) {
-  const { list, error } = useCollections();
+  const { list, error, reload } = useCollections();
   const pending = useCollectionRequests((s) => s.pending);
   const [creating, setCreating] = useState(false);
   const found = collectionAt(list, path);
@@ -44,12 +46,8 @@ export function CollectionsView({ path }: { path?: string }) {
     <ViewFrame title="Collections" width="full" count={list?.length} actions={list && list.length > 0 ? [{ id: "new", label: "New collection", icon: "plus", text: true, onSelect: () => setCreating(true) }] : undefined}>
       <div className="flex min-h-0 flex-1">
       <nav aria-label="Collections" className="kasten-collections-list flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line p-3" data-keep-scroll="collections">
-        {list === null && <p className="px-1 text-13 text-muted">Loading…</p>}
-        {error && (
-          <p role="alert" className="px-1 text-13 text-danger">
-            {error}
-          </p>
-        )}
+        {list === null && <Wait label="Reading your collections" />}
+        {error && <ErrorLine className="px-1" message={`The collections could not be read: ${error}`} safe="Their files are unchanged." onRetry={reload} />}
         <ul className="space-y-0.5">
           {list?.map((c) => (
             <li key={c.path}>

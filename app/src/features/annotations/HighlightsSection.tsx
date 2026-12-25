@@ -8,6 +8,8 @@ import "./annotations.css";
 
 import { useState, type RefObject } from "react";
 
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { COLOR_NAMES, colorOf, HIGHLIGHT_COLORS } from "../sources/colors";
 import type { Words } from "./anchor";
 import { brief } from "./brief";
@@ -67,9 +69,9 @@ export function HighlightsSection({ model, editor, ready }: Props) {
         </span>
       </h3>
       {error ? (
-        <p className="kasten-panel-empty">The highlights could not be read: {error}</p>
+        <ErrorLine message={`The highlights could not be read: ${error}`} safe="They are still in the vault." onRetry={model.again} />
       ) : !placed ? (
-        <p className="kasten-panel-empty">Reading the highlights…</p>
+        <Wait className="kasten-panel-empty" label="Reading the highlights" />
       ) : placed.length === 0 ? (
         <p className="kasten-panel-empty">Select words on this page to highlight them.</p>
       ) : (

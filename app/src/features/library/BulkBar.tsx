@@ -65,7 +65,11 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
     useWorkspace
       .getState()
       .client?.boards()
-      .then(setBoards, () => setBoards([]));
+      .then(setBoards, (err: unknown) => {
+        // Not an empty list, which would say there are none.
+        setMenu(null);
+        useWorkspace.getState().toast(`The boards could not be read: ${err instanceof Error ? err.message : String(err)}`, "failed");
+      });
   }
 
   /** Runs one action on every selected note, showing progress, then its summary. */

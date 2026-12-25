@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { Wait } from "../../../ui/Wait";
 import { useOccludesElement } from "../../browser/occlusion";
 import type { BoxMenuState } from "./useBoxMenu";
 
@@ -26,7 +27,7 @@ export function BoxMenu({ id, menu }: { id: string; menu: BoxMenuState }) {
   }, []);
   return (
     <div ref={box} id={id} role="listbox" aria-label={menu.label} aria-busy={menu.loading || undefined} className="kasten-chat-menu kasten-chat-box-menu">
-      {menu.loading && <p className="kasten-chat-menu-empty">Looking…</p>}
+      {menu.loading && <Wait label="Looking" />}
       {menu.groups.map((group) => (
         <div key={group.label} role="group" aria-label={group.label}>
           <p className="kasten-chat-menu-title" aria-hidden="true">

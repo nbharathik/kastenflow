@@ -6,6 +6,7 @@ import "./note-page.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useShallow } from "zustand/shallow";
 
+import { ErrorState } from "../../../ui/States";
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
@@ -105,9 +106,11 @@ export function NotePage({
   const own = useTabId();
   /** The tab whose page this is; a page in a peek, a card or a feed is not a place of its own. */
   const tab = compact || headless || peek ? null : own;
-  const { loaded, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
-  if (error) return <p className="kasten-note-message">This page could not be opened: {error}</p>;
-  if (!loaded || !session.current) return <Wait view label="Opening the page" />;
+  const { loaded, error, again, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
+  // A long wait can be left for the place before, in a tab that has one.
+  const canLeave = useWorkspace((s) => tab !== null && s.back.length > 0);
+  if (error) return <ErrorState title="This page could not be opened" message={error} safe="Nothing in the vault was changed." onRetry={again} />;
+  if (!loaded || !session.current) return <Wait view label="Opening the page" onCancel={canLeave ? () => useWorkspace.getState().goBack() : undefined} />;
   return (
     <LoadedPage
       key={loaded.version}
