@@ -17,7 +17,7 @@
   display: grid;
   height: 100%;
   place-items: center;
-  outline-offset: -2px;
+  outline-offset: var(--focus-inset);
 }
 .kasten-open-button > .is-main {
   width: 24px;
