@@ -55,9 +55,9 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
             ..Config::default()
         });
         SurveyedVault {
-            name,
-            readable: format <= FORMAT,
-            format,
+            name: config.name,
+            readable: config.format <= FORMAT,
+            format: config.format,
         }
     });
     let mut found = Survey {
