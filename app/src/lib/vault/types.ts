@@ -21,6 +21,7 @@ import type { HealthOps } from "./health-types";
 import type { RescueOps } from "./rescue-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
+import type { MoveOps } from "./move-types";
 import type {
   Backlink,
   DayMention,
@@ -78,6 +79,7 @@ export type { PropertyChange, PropertyEffect, PropertyReport, TagChangeOps, TagR
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
+export type { BlockLines, MergedNotes, MovedBlocks, MoveOps, MoveTo } from "./move-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
@@ -152,6 +154,7 @@ export interface VaultClient
     BatchOps,
     TagChangeOps,
     JournalOps,
+    MoveOps,
     RevisionOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */
   readonly kind: "vault" | "preview";
@@ -264,6 +267,9 @@ export interface VaultClient
   updateProps(path: string, props: Record<string, unknown>): Promise<NoteFile>;
   setTags(path: string, add: string[], remove: string[]): Promise<NoteFile>;
   replaceSection(path: string, heading: string, markdown: string): Promise<NoteFile>;
+  /** Names the block on `line` (from 0) of the page's body, unless it has a name, so that `[[Page#^name]]` goes to it. `base` is the
+   * hash of the version the lines were counted in: a page that changed since is refused and nothing is written. */
+  nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }>;
   /** Adds Markdown at the end of the note, or of the section under `heading`. */
   append(path: string, markdown: string, heading?: string | null): Promise<NoteFile>;
   /** Keeps a pasted or dropped file in `assets/`; resolves to its vault

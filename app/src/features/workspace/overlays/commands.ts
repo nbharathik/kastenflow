@@ -297,6 +297,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
       ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
+      ["Ctrl+Alt+K", "Copy link to the block"],
       ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],

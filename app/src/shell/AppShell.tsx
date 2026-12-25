@@ -8,6 +8,7 @@ import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
 import { forgetChats } from "../features/chat/other-vault";
+import { usePageChoice } from "../features/workspace/overlays/page-choice";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
@@ -116,6 +117,7 @@ const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 const ClashDialog = lazy(() => import("../features/clashes/ClashDialog"));
 // The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
+const PageChooser = lazy(() => import("../features/workspace/overlays/PageChooser"));
 // What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
 // so the first press is not slow), the vault chooser, the side stack and a page peek.
 const Palette = laterPart(() => import("../features/workspace/overlays/Palette").then((m) => m.Palette));
@@ -159,6 +161,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
+  const choosingPage = usePageChoice((s) => s.question !== null);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
@@ -328,6 +331,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </Suspense>
       )}
       {moving && <MovePicker path={moving} />}
+      {choosingPage && (
+        <Suspense fallback={null}>
+          <PageChooser />
+        </Suspense>
+      )}
       {gallery && (
         <Suspense fallback={null}>
           <TemplateGallery />

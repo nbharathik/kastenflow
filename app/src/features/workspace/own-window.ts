@@ -91,8 +91,11 @@ export function pathsOf(args: readonly unknown[], answer: unknown): string[] {
   take(args[0]);
   take(answer);
   if (typeof answer === "object" && answer !== null) {
-    const { path, meta, note, deck, moves } = answer as { path?: unknown; meta?: { path?: unknown }; note?: { meta?: { path?: unknown } }; deck?: { path?: unknown }; moves?: unknown };
-    for (const one of [path, meta?.path, note?.meta?.path, deck?.path]) take(one);
+    const { path, meta, note, deck, moves, page, relinked, trashed } = answer as { path?: unknown; meta?: { path?: unknown }; note?: { meta?: { path?: unknown } }; deck?: { path?: unknown }; moves?: unknown; page?: { path?: unknown }; relinked?: unknown; trashed?: unknown };
+    for (const one of [path, meta?.path, note?.meta?.path, deck?.path, page?.path]) take(one);
+    if (Array.isArray(relinked)) relinked.forEach(take);
+    // Pages merged into another are gone from where they were.
+    if (Array.isArray(trashed) && Array.isArray(args[1])) args[1].forEach(take);
     if (Array.isArray(moves)) for (const pair of moves) if (Array.isArray(pair)) pair.forEach(take);
   }
   return [...found];

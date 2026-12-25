@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use kasten_core::agent::AgentOp;
 use kasten_core::extract::extract;
 use kasten_core::frontmatter::split;
+use kasten_core::pages::BlockRef;
 use kasten_core::structure::arranged;
 use kasten_core::{Error, Kasten, NoteMeta, Result, today};
 use serde_json::{Value, json};
@@ -27,10 +28,24 @@ pub(crate) fn merge_notes(k: &dyn Lookup, a: MergeNotesArgs) -> Result<AgentOp> 
 }
 
 pub(crate) fn split_page(k: &dyn Lookup, a: SplitPageArgs) -> Result<AgentOp> {
+    let blocks = a
+        .blocks
+        .into_iter()
+        .map(|block| {
+            serde_json::from_value::<BlockRef>(block).map_err(|err| {
+                Error::Invalid(format!(
+                    "A block is {{\"block\": \"b3\", \"hash\": \"…\"}} as read_page_blocks gave it: {err}. Nothing was written"
+                ))
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
     Ok(AgentOp::SplitPage {
         path: k.resolve(&a.note)?,
         headings: a.headings,
         level: a.level,
+        blocks,
+        title: a.title,
+        into: a.into.map(|page| k.resolve(&page)).transpose()?,
     })
 }
 

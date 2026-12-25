@@ -19,6 +19,7 @@ import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
+import { tauriMoves } from "./moves-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
 import { tauriRevisions } from "./revisions-tauri";
@@ -200,6 +201,7 @@ export function tauriVault(label: string): VaultClient {
     updateProps: (path, props) => invoke<NoteFile>("update_props", { path, props }),
     setTags: (path, add, remove) => invoke<NoteFile>("set_tags", { path, add, remove }),
     replaceSection: (path, heading, markdown) => invoke<NoteFile>("replace_section", { path, heading, markdown }),
+    nameBlock: (path, base, line) => invoke<{ name: string; note: NoteFile }>("name_block", { path, base, line }),
     append: (path, markdown, heading) => invoke<NoteFile>("append_note", { path, markdown, heading: heading ?? null }),
     boards: () => invoke<BoardInfo[]>("list_boards"),
     board: (path) => invoke<BoardView>("read_board", { path }),
@@ -278,6 +280,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriBatch,
     ...tauriTagChanges,
     ...tauriJournals,
+    ...tauriMoves,
     ...tauriRevisions,
     watch: watchVault,
   };

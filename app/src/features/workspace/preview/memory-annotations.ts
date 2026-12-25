@@ -10,7 +10,7 @@ import type { NoteFile, Trashed } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
 import { Directory, placeOf } from "../links";
-import { COMMENTS, HIGHLIGHTS, SUFFIXES, anchorItem, checkAnchor, checkColor, checkCommentLength, checkCommentText, checkTextAnchor, commentOf, highlightOf, isSidecar, itemsOf, parseDoc, sidecarOf, textAnchorItem, writeDoc, type Doc, type Item } from "./annotation-text";
+import { COMMENTS, HIGHLIGHTS, SUFFIXES, anchorItem, checkAnchor, checkColor, checkCommentLength, checkCommentText, checkTextAnchor, commentOf, highlightOf, isSidecar, itemsOf, parseDoc, sidecarOf, textAnchorItem, threadOf, writeDoc, type Doc, type Item } from "./annotation-text";
 import { cardTitle, quoted } from "./highlight-cards";
 import { MemoryCollections } from "./memory-collections";
 import { eolOf } from "./memory-notes";
@@ -62,6 +62,34 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
     return commentOf(item)!;
   }
 
+  async replyComment(page: string, to: string, text: string): Promise<PageComment> {
+    checkCommentText(text);
+    const { doc, item: answered } = this.thread(page, to);
+    const items = itemsOf(doc, COMMENTS_KEY);
+    if (items.length >= ANNOTATION_LIMITS.comments) throw new Error(`A page keeps at most ${ANNOTATION_LIMITS.comments} comments`);
+    const item: Item = { id: `c-${newId(this.now())}`, anchor: structuredClone(answered.anchor), text: text.trim(), author: "you", created: stamps(this.now()).rfc3339, replyTo: answered.id };
+    items.push(item);
+    this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    return commentOf(item)!;
+  }
+
+  async editComment(page: string, id: string, text: string): Promise<PageComment> {
+    checkCommentText(text);
+    const { doc, item } = this.found(page, id);
+    if (item.author !== "you") throw new Error("Only who wrote a comment can correct it. Answer it instead");
+    if (item.text !== text.trim()) {
+      item.text = text.trim();
+      item.edited = stamps(this.now()).rfc3339;
+      this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    }
+    return commentOf(item)!;
+  }
+
+  /** The comment that `id` belongs to (itself, or the one it answers) and its file. */
+  private thread(page: string, id: string): { doc: Doc; item: Item } {
+    return this.found(page, threadOf(itemsOf(this.commentsDoc(page), COMMENTS_KEY), id));
+  }
+
   /** The comment `id` of `page` and its file. */
   private found(page: string, id: string): { doc: Doc; item: Item } {
     this.annotated(page);
@@ -72,7 +100,7 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
   }
 
   async resolveComment(page: string, id: string, resolved: boolean): Promise<PageComment> {
-    const { doc, item } = this.found(page, id);
+    const { doc, item } = this.thread(page, id);
     const was = item.resolved !== undefined && item.resolved !== null;
     if (resolved && !was) item.resolved = { at: stamps(this.now()).rfc3339, by: "you" };
     else if (!resolved && was) delete item.resolved;
@@ -83,13 +111,18 @@ export class MemoryAnnotations extends MemoryCollections implements AnnotationOp
 
   async reanchorComment(page: string, id: string, anchor: CommentAnchor): Promise<PageComment> {
     checkAnchor(anchor);
-    const { doc, item } = this.found(page, id);
-    const old = typeof item.anchor === "object" && item.anchor !== null && !Array.isArray(item.anchor) ? (item.anchor as Item) : {};
-    const next = anchorItem(anchor, old);
-    if (JSON.stringify(next) !== JSON.stringify(item.anchor)) {
-      item.anchor = next;
-      this.save(page, COMMENTS, doc, COMMENTS_KEY);
+    const { doc, item } = this.thread(page, id);
+    const items = itemsOf(doc, COMMENTS_KEY);
+    let changed = false;
+    // Its answers go with it.
+    for (const one of items.filter((entry) => entry === item || (typeof entry.id === "string" && threadOf(items, entry.id) === item.id))) {
+      const old = typeof one.anchor === "object" && one.anchor !== null && !Array.isArray(one.anchor) ? (one.anchor as Item) : {};
+      const next = anchorItem(anchor, old);
+      if (JSON.stringify(next) === JSON.stringify(one.anchor)) continue;
+      one.anchor = next;
+      changed = true;
     }
+    if (changed) this.save(page, COMMENTS, doc, COMMENTS_KEY);
     return commentOf(item)!;
   }
 

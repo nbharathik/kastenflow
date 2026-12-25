@@ -169,6 +169,16 @@ pub(crate) fn headings_at(body: &str) -> Vec<(String, usize)> {
         .collect()
 }
 
+/// The headings of `body` as they are written, each with where it starts.
+pub(crate) fn headings_in_order(body: &str) -> Vec<(String, usize)> {
+    Page::parse(body)
+        .blocks
+        .iter()
+        .filter(|b| b.kind == Kind::Heading)
+        .filter_map(|b| Some((b.heading_path.last()?.clone(), b.at.start)))
+        .collect()
+}
+
 /// The level of the highest heading of `body`, if it has one.
 pub(crate) fn top_level(body: &str) -> Option<u8> {
     Page::parse(body)

@@ -9,24 +9,25 @@
 // The lists say which calls those are; the compiler names a call that is in
 // none of them when the client grows.
 
+import type { MergedNotes, MovedBlocks } from "../../lib/vault/move-types";
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
 import { nowAt } from "./drafts";
 import { pathsOf, tellOtherWindows } from "./own-window";
 import { forgetAhead } from "./page/ahead";
 import { NotSavedError } from "./page/not-saved";
-import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
+import { flushAllFor, flushOpenPage, flushPath, pagesMoved, reloadOpenPage, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard",
-  "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
+  "addComment", "replyComment", "editComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
 ] as const satisfies readonly MethodName[];
 
 /** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
-const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard"] as const satisfies readonly MethodName[];
+const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram", "renameBoard", "moveBoard", "moveBlocks", "mergeNotes"] as const satisfies readonly MethodName[];
 
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
@@ -98,6 +99,9 @@ const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert
 /** What an open page saves itself with. */
 const OWN_SAVE = new Set<string>(["saveBody", "setMeta"] satisfies MethodName[]);
 
+/** The calls that move text between pages: each answers with the page asked about, and names the others it wrote. */
+const TEXT_MOVED = new Set<string>(["moveBlocks", "mergeNotes"] satisfies MethodName[]);
+
 const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
 const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
 
@@ -107,6 +111,12 @@ function movesOf(from: string, answer: unknown): Map<string, string> {
   const note = has(answer, "note") ? answer.note : answer;
   if (isNote(note)) moves.set(nowAt(from), note.meta.path);
   return moves;
+}
+
+/** Has the pages open on what moved text changed take it in. */
+function takeInMoved(answer: MovedBlocks | MergedNotes): void {
+  takeIn(answer.note);
+  for (const path of ["page" in answer ? answer.page.path : null, ...answer.relinked]) if (path !== null) reloadOpenPage(path);
 }
 
 /** `client`, with the waiting edits a call depends on saved before it. */
@@ -150,6 +160,8 @@ export function withSaves(client: VaultClient): VaultClient {
       try {
         const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await value(...args);
         if (first && isNote(answer)) takeIn(answer);
+        if (name === "nameBlock") takeIn((answer as { note: NoteFile }).note);
+        if (TEXT_MOVED.has(name)) takeInMoved(answer as MovedBlocks | MergedNotes);
         tellOtherWindows(pathsOf(args, answer));
         return answer;
       } finally {

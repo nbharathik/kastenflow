@@ -140,6 +140,7 @@ pub(super) fn attempts(v: &Things) -> Vec<Attempt> {
             path: ledger(),
             anchor: anchor(),
             text: "Mine".into(),
+            reply_to: None,
         },
     );
     add(

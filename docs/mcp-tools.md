@@ -162,7 +162,7 @@ have selected in the app right now.
 | `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
-| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
+| `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. An answer has `replyTo`, the id of its comment, and is as open as that comment is. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
 | `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
@@ -210,7 +210,7 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
-| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
+| `split_page` | yes | Makes sub-pages of a page's sections, or moves named blocks to a new page or to the end of another. A link stays in their place; links and comments go along. |
 | `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
@@ -226,8 +226,8 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `add_comment` | yes | Adds a comment to a page, signed by the agent. |
-| `resolve_comment` | yes | Resolves a comment, or opens it again. Comments are never deleted. |
+| `add_comment` | yes | Adds a comment to a page, signed by the agent. With `reply_to`, the id of a comment from `list_comments`, it answers that one. |
+| `resolve_comment` | yes | Resolves a comment with its answers, or opens it again. Comments are never deleted. |
 | `create_collection` | yes | Saves a search under a name. |
 | `update_collection` | yes | Changes the settings of a saved search; other lines of its file stay as they are. |
 | `add_reference` | yes | Adds a reference to the bibliography; waits for review unless you let agents work on their own. |

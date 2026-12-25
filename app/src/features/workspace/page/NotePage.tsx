@@ -15,6 +15,7 @@ import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
+import { PageComments } from "../../pages/comments/PageComments";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
 import { PageHeader } from "../../pages/page/PageHeader";
@@ -315,6 +316,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
+        {!compact && !session.path.startsWith("templates/") && <PageComments client={client} path={session.path} pageKey={pageKey} editor={editor} ready={editorReady} />}
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}
       {talkOn && !presenting && (

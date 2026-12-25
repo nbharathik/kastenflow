@@ -38,6 +38,7 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod block_names;
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -100,6 +101,7 @@ mod links;
 mod live_config;
 mod marks;
 mod math_macros;
+mod move_blocks;
 mod ops;
 mod packing;
 mod page_edit;
@@ -213,6 +215,7 @@ pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use batch_person::PersonBatch;
+pub use block_names::NamedBlock;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
@@ -230,6 +233,7 @@ pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
 pub use latex_pack::{PaperFile, PaperPack};
+pub use move_blocks::{MoveTo, MoveWhat, MovedBlocks};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -239,6 +243,7 @@ pub use references::MAX_BIB_BYTES;
 pub use replace::{
     Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
 };
+pub use reshape::Merged;
 pub use restore::VaultRestore;
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;

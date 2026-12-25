@@ -104,8 +104,10 @@ impl Kasten {
             | AgentOp::SetProjectState { path, .. }
             | AgentOp::SetTask { path, .. }
             | AgentOp::DuplicateNote { path }
-            | AgentOp::Rename { path, .. }
-            | AgentOp::SplitPage { path, .. } => self.is_skill_page(path),
+            | AgentOp::Rename { path, .. } => self.is_skill_page(path),
+            AgentOp::SplitPage { path, into, .. } => {
+                self.is_skill_page(path) || into.as_ref().is_some_and(|p| self.is_skill_page(p))
+            }
             AgentOp::MergeNotes { into, from } => {
                 self.is_skill_page(into) || from.iter().any(|path| self.is_skill_page(path))
             }

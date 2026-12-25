@@ -13,6 +13,13 @@
 //! }
 //! ```
 //!
+//! An answer is an entry like any other, with the anchor of the comment it
+//! answers and `replyTo`, that comment's id. Answers are one deep: an answer to
+//! an answer goes to the comment both are about. An answer whose comment is not
+//! in the file is a comment of its own. Resolving, reopening and attaching
+//! again are done to the comment, and hold for its answers. A correction by
+//! the author changes `text` and sets `edited`.
+//!
 //! The file is kept as parsed JSON, so keys KastenFlow does not know survive,
 //! and written one comment to a line. There is no delete: a comment is
 //! resolved, and history keeps what was said. The page's own Markdown is
@@ -23,18 +30,27 @@
 //! again after the page changed; it is the app's to read, and a comment whose
 //! place is gone is shown apart and can be attached again.
 
+use std::collections::{HashMap, HashSet};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::companions::{COMMENTS, ListDoc, plain_id};
+use crate::companions::{COMMENTS, ListDoc, plain_id, text_of};
 use crate::error::{Error, Result};
 
+mod carry;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use carry::Moved;
+
 /// What the file says it is.
 pub const FORMAT: &str = "kasten-comments";
-/// The most comments one page keeps.
+/// The key that names the comment an answer is to.
+const REPLY_TO: &str = "replyTo";
+/// The key that says when a comment was corrected.
+const EDITED: &str = "edited";
+/// The most comments one page keeps, answers included.
 pub const MAX_COMMENTS: usize = 2_000;
 /// The longest comment, in characters.
 pub const MAX_TEXT: usize = 10_000;
@@ -88,6 +104,12 @@ pub struct Comment {
     pub author: String,
     pub created: Option<String>,
     pub resolved: Option<Resolved>,
+    /// The comment this one answers, by its id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<String>,
+    /// When its author last corrected it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited: Option<String>,
 }
 
 /// A comment to add.
@@ -136,15 +158,21 @@ impl Anchor {
     }
 }
 
+/// Why a comment's words cannot be kept, if they cannot.
+pub fn check_text(text: &str) -> Result<()> {
+    if text.trim().is_empty() {
+        return Err(Error::Invalid("A comment needs some words".to_owned()));
+    }
+    if text.chars().count() > MAX_TEXT {
+        return Err(too_long("text", MAX_TEXT));
+    }
+    Ok(())
+}
+
 impl NewComment {
     /// Why it cannot be kept, if it cannot.
     pub fn check(&self) -> Result<()> {
-        if self.text.trim().is_empty() {
-            return Err(Error::Invalid("A comment needs some words".to_owned()));
-        }
-        if self.text.chars().count() > MAX_TEXT {
-            return Err(too_long("text", MAX_TEXT));
-        }
+        check_text(&self.text)?;
         self.anchor.check()
     }
 }
@@ -192,6 +220,8 @@ fn comment_of(item: &Value) -> Option<Comment> {
         author: string(item, "author").unwrap_or_default(),
         created: string(item, "created"),
         resolved,
+        reply_to: string(item, REPLY_TO).filter(|id| plain_id(id)),
+        edited: string(item, EDITED),
     })
 }
 
@@ -233,6 +263,37 @@ impl Comments {
         self.doc.items().iter().filter_map(comment_of).collect()
     }
 
+    /// What each comment answers, by id.
+    fn answers(&self) -> HashMap<&str, Option<&str>> {
+        self.doc
+            .items()
+            .iter()
+            .filter_map(Value::as_object)
+            .filter_map(|item| Some((text_of(item, "id")?, text_of(item, REPLY_TO))))
+            .collect()
+    }
+
+    /// The comment that `id` belongs to: itself, or the one it answers.
+    fn thread_of(&self, id: &str) -> String {
+        first_of(&self.answers(), id).to_owned()
+    }
+
+    /// The comments that are not settled: an answer is as open as the comment
+    /// it answers.
+    pub fn open(&self) -> Vec<Comment> {
+        let answers = self.answers();
+        let all = self.comments();
+        let settled: HashSet<&str> = all
+            .iter()
+            .filter(|c| c.resolved.is_some())
+            .map(|c| c.id.as_str())
+            .collect();
+        all.iter()
+            .filter(|c| !settled.contains(first_of(&answers, &c.id)))
+            .cloned()
+            .collect()
+    }
+
     /// Adds `new` as comment `id`, written by `author` at `created`.
     pub fn add(
         &mut self,
@@ -242,6 +303,40 @@ impl Comments {
         created: &str,
     ) -> Result<Comment> {
         new.check()?;
+        let anchor = anchor_value(&new.anchor, Map::new());
+        self.push(id, anchor, &new.text, author, created, None)
+    }
+
+    /// Adds `text` as comment `id`, an answer to the comment `to` (or to the
+    /// one `to` itself answers), at the same place on the page.
+    pub fn reply(
+        &mut self,
+        id: &str,
+        to: &str,
+        text: &str,
+        author: &str,
+        created: &str,
+    ) -> Result<Comment> {
+        check_text(text)?;
+        let to = self.thread_of(to);
+        let answered = self.doc.find_mut(&to, "comment")?;
+        read_back(answered, &to)?;
+        let anchor = answered
+            .get("anchor")
+            .cloned()
+            .unwrap_or_else(|| anchor_value(&anchor_of(answered), Map::new()));
+        self.push(id, anchor, text, author, created, Some(&to))
+    }
+
+    fn push(
+        &mut self,
+        id: &str,
+        anchor: Value,
+        text: &str,
+        author: &str,
+        created: &str,
+        reply_to: Option<&str>,
+    ) -> Result<Comment> {
         if self.doc.items().len() >= MAX_COMMENTS {
             return Err(Error::Invalid(format!(
                 "A page keeps at most {MAX_COMMENTS} comments"
@@ -249,10 +344,13 @@ impl Comments {
         }
         let mut item = Map::new();
         item.insert("id".to_owned(), id.into());
-        item.insert("anchor".to_owned(), anchor_value(&new.anchor, Map::new()));
-        item.insert("text".to_owned(), new.text.trim().into());
+        item.insert("anchor".to_owned(), anchor);
+        item.insert("text".to_owned(), text.trim().into());
         item.insert("author".to_owned(), author.into());
         item.insert("created".to_owned(), created.into());
+        if let Some(to) = reply_to {
+            item.insert(REPLY_TO.to_owned(), to.into());
+        }
         let item = Value::Object(item);
         let added = comment_of(&item).ok_or_else(|| {
             Error::Invalid(
@@ -263,9 +361,37 @@ impl Comments {
         Ok(added)
     }
 
-    /// Marks comment `id` resolved by `by` at `at`, or open again with None.
-    /// Returns the comment and whether anything changed.
+    /// Changes the words of comment `id`, which `author` wrote: nobody
+    /// corrects what another said. Returns the comment and whether anything
+    /// changed.
+    pub fn edit(
+        &mut self,
+        id: &str,
+        text: &str,
+        author: &str,
+        at: &str,
+    ) -> Result<(Comment, bool)> {
+        check_text(text)?;
+        let item = self.doc.find_mut(id, "comment")?;
+        if text_of(item, "author") != Some(author) {
+            return Err(Error::Invalid(
+                "Only who wrote a comment can correct it. Answer it instead".to_owned(),
+            ));
+        }
+        let changed = text_of(item, "text") != Some(text.trim());
+        if changed {
+            item.insert("text".to_owned(), text.trim().into());
+            item.insert(EDITED.to_owned(), at.into());
+        }
+        Ok((read_back(item, id)?, changed))
+    }
+
+    /// Marks comment `id` resolved by `by` at `at`, or open again with None;
+    /// for an answer, the comment it answers. Returns the comment and whether
+    /// anything changed.
     pub fn resolve(&mut self, id: &str, resolved: Option<(&str, &str)>) -> Result<(Comment, bool)> {
+        let id = self.thread_of(id);
+        let id = id.as_str();
         let item = self.doc.find_mut(id, "comment")?;
         let was = item.get("resolved").is_some_and(|r| !r.is_null());
         let changed = match resolved {
@@ -287,21 +413,52 @@ impl Comments {
         Ok((read_back(item, id)?, changed))
     }
 
-    /// Gives comment `id` another place. Returns the comment and whether
-    /// anything changed.
+    /// Gives comment `id` another place, its answers with it; for an answer,
+    /// the comment it answers. Returns the comment and whether anything changed.
     pub fn reanchor(&mut self, id: &str, anchor: &Anchor) -> Result<(Comment, bool)> {
         anchor.check()?;
+        let id = self.thread_of(id);
+        let id = id.as_str();
         let item = self.doc.find_mut(id, "comment")?;
-        let old = item
-            .get("anchor")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        let new = anchor_value(anchor, old);
-        let changed = item.get("anchor") != Some(&new);
-        item.insert("anchor".to_owned(), new);
-        Ok((read_back(item, id)?, changed))
+        let mut changed = place(item, anchor);
+        let moved = read_back(item, id)?;
+        let answers = self.answers();
+        let mine: Vec<String> = answers
+            .keys()
+            .filter(|one| **one != id && first_of(&answers, one) == id)
+            .map(|one| (*one).to_owned())
+            .collect();
+        for answer in mine {
+            changed |= place(self.doc.find_mut(&answer, "comment")?, anchor);
+        }
+        Ok((moved, changed))
     }
+}
+
+/// Puts an entry at `anchor`; whether it was somewhere else.
+fn place(item: &mut Map<String, Value>, anchor: &Anchor) -> bool {
+    let old = item
+        .get("anchor")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let new = anchor_value(anchor, old);
+    let changed = item.get("anchor") != Some(&new);
+    item.insert("anchor".to_owned(), new);
+    changed
+}
+
+/// The comment that `id` belongs to, going up from answer to answer.
+fn first_of<'a>(answers: &HashMap<&'a str, Option<&'a str>>, id: &'a str) -> &'a str {
+    let mut at = id;
+    // As many steps as there are entries: a file written by hand could go in a circle.
+    for _ in 0..answers.len() {
+        match answers.get(at) {
+            Some(Some(up)) if answers.contains_key(up) => at = up,
+            _ => return at,
+        }
+    }
+    id
 }
 
 /// The JSON of an anchor, keeping the keys `old` has that this does not know.

@@ -10,7 +10,7 @@ import { useWorkspace, type OpenHow } from "../store";
 
 export interface Jump {
   path: string;
-  /** A heading's text, to scroll to. */
+  /** A heading's text, or a block's name with its `^`, to scroll to. */
   heading?: string;
   /** Which of several headings with that text, from 1; the first by default. */
   nth?: number;
@@ -73,7 +73,9 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
     if (!jump || !handle) return;
     usePageJump.setState({ jump: null });
     if (Date.now() - jump.at > STALE_MS) return;
-    if (jump.heading) handle.showHeading(jump.heading, jump.nth);
+    if (jump.heading?.startsWith("^")) {
+      if (!handle.showBlock(jump.heading)) useWorkspace.getState().toast("The block this link goes to is no longer on this page");
+    } else if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find);
     else if (jump.write) handle.focusStart();
     letGo.current?.();

@@ -48,6 +48,7 @@ describe("the page menu's structure", () => {
       "[style]",
       "Duplicate",
       "Move to…",
+      "Merge into…",
       "Save as template",
       "Lock for agents",
       "-",

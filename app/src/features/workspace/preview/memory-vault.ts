@@ -3,6 +3,7 @@
 // mentions, settings and a simple check. Inside the app the core does all
 // of this with git and SQLite.
 
+import { nameLine } from "./name-line";
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
 import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
@@ -54,7 +55,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryMarks } from "./memory-marks";
+import { MemoryMoves } from "./memory-moves";
 import { findUnderIn, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -87,7 +88,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryMarks implements VaultClient {
+export class MemoryVault extends MemoryMoves implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -436,6 +437,14 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, prefix + replaceSection(body, heading, markdown));
+  }
+
+  async nameBlock(path: string, base: string, line: number): Promise<{ name: string; note: NoteFile }> {
+    const current = this.get(path);
+    if (current.hash !== base) throw new Error("This page changed since you read it, so nothing was changed");
+    const { prefix, body } = splitFrontmatter(current.text);
+    const named = nameLine(body, line);
+    return { name: named.name, note: named.body === body ? current : await this.put(path, prefix + named.body) };
   }
 
   async append(path: string, markdown: string, heading?: string | null): Promise<NoteFile> {

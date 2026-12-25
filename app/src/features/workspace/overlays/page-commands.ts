@@ -5,7 +5,7 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
-import { mapPage } from "../../../shell/page-menu";
+import { mapPage, mergePage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
@@ -17,6 +17,7 @@ import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
+import { commentHere, goToComment } from "../../pages/comments/comment-registry";
 import { openComments } from "../../panel/panel-store";
 import { linkHere } from "../../pages/editor/blocks/link-here";
 import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
@@ -247,6 +248,16 @@ export const PAGE_COMMANDS: Command[] = [
     },
   },
   {
+    id: "merge-page",
+    label: "Merge this page into…",
+    words: "join combine append put together another page",
+    needs: "movable",
+    run: () => {
+      const note = openNote();
+      if (note) void mergePage(note);
+    },
+  },
+  {
     id: "page-mind-map",
     label: "Mind map from this page",
     words: "board outline branches open",
@@ -359,6 +370,9 @@ export const PAGE_COMMANDS: Command[] = [
       if (openNote()) openComments();
     },
   },
+  { id: "comment-here", label: "Comment on this", words: "comment selected words note remark annotate", needs: "page", run: commentHere },
+  { id: "next-comment", label: "Next comment", words: "comment go jump after open", needs: "page", run: () => goToComment(1) },
+  { id: "prev-comment", label: "Previous comment", words: "comment go jump before open", needs: "page", run: () => goToComment(-1) },
   {
     id: "highlight-selection",
     label: "Highlight the selected words",
