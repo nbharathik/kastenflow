@@ -144,10 +144,6 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
     const path = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
     if (path) dragNotes(event, chosenPaths.has(path) ? [...chosenPaths] : [path]);
   };
-  const done = useCallback(() => {
-    clear();
-    reload();
-  }, [clear, reload]);
   const sortBy = (key: SortKey) => setPrefs({ sort: sort.key === key ? { key, dir: sort.dir === "asc" ? "desc" : "asc" } : { key, dir: firstDir(key) } });
   const clearAll = () => {
     setQuery("");
@@ -299,7 +295,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
       </section>
 
       {menuAt && <PageRowMenu at={menuAt} asked={acts} onClose={closeMenu} />}
-      <BulkBar keys={keys} asked={acts} rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
+      <BulkBar keys={keys} asked={acts} rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={reload} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );

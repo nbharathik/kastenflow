@@ -128,8 +128,8 @@ describe("Card Library", () => {
     expect((await vault.read("library/welcome.md")).meta.tags).toEqual(["guide", "urgent"]);
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["urgent"]);
     expect((await vault.read("projects/demo/pages/roadmap.md")).meta.tags).toEqual(["plan"]);
-    // The selection is gone, and the cards show their new tag.
-    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
+    // They stay picked for the next thing, as in every view, and show their new tag.
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("2 picked");
     expect(card("An idea").textContent).toContain("urgent");
   });
 

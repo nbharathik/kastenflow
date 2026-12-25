@@ -22,7 +22,7 @@ export interface BulkBarProps {
   tagColors: Record<string, string>;
   onSelectAll(): void;
   onClear(): void;
-  /** After an action: the pick goes and the counts reload. */
+  /** After an action: the counts reload. The bar lets go of the pick where the cards went somewhere. */
   onDone(): void;
 }
 
