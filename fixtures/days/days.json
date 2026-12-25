@@ -1,5 +1,5 @@
 {
-  "about": "What day a stamp names and what the words for days cover: run by crates/kasten-core/src/days_tests.rs, app/src/lib/day-cases.test.ts and, for the stamps, packages/web-viewer/src/core/days.test.ts.",
+  "about": "What day a stamp names and what the words for days cover: run by crates/kasten-core/src/days_tests.rs, app/src/lib/day-cases.test.ts and, for all but the words, packages/web-viewer/src/core/days.test.ts. In `steps`, `to` lies `days` after `from`; in `moments`, the stamps stand from the earliest to the latest.",
   "stamps": [
     {"stamp": "2026-12-24", "day": {"UTC": "2026-12-24", "Pacific/Kiritimati": "2026-12-24", "America/Los_Angeles": "2026-12-24"}, "why": "a day alone is that day"},
     {"stamp": "2026-12-24T23:30:00+14:00", "day": {"UTC": "2026-12-24", "Pacific/Kiritimati": "2026-12-24", "America/Los_Angeles": "2026-12-24"}, "why": "with an offset, the day it was where it was written"},
@@ -49,5 +49,26 @@
     {"word": "This week", "today": "2026-12-24", "weekStart": 1, "from": "2026-12-21", "to": "2026-12-27"},
     {"word": "last_30_days", "today": "2026-12-24", "weekStart": 1, "from": "2026-11-24", "to": "2026-12-24"},
     {"word": "yesterday", "today": "2026-01-01", "weekStart": 1, "from": "2025-12-31", "to": "2025-12-31"}
+  ],
+  "steps": [
+    {"from": "2026-12-24", "days": 1, "to": "2026-12-25", "why": "tomorrow"},
+    {"from": "2026-12-24", "days": -1, "to": "2026-12-23", "why": "yesterday"},
+    {"from": "2026-12-31", "days": 1, "to": "2027-01-01", "why": "over a year's end"},
+    {"from": "2028-02-28", "days": 1, "to": "2028-02-29", "why": "a leap day"},
+    {"from": "2026-02-28", "days": 1, "to": "2026-03-01", "why": "no leap day"},
+    {"from": "2026-03-07", "days": 1, "to": "2026-03-08", "why": "into the day the clocks go forward in Los Angeles"},
+    {"from": "2026-03-08", "days": 1, "to": "2026-03-09", "why": "out of that short day"},
+    {"from": "2026-11-01", "days": 1, "to": "2026-11-02", "why": "out of the long day the clocks go back"},
+    {"from": "2026-03-01", "days": 30, "to": "2026-03-31", "why": "over a change of the clocks"},
+    {"from": "2026-11-30", "days": -60, "to": "2026-10-01", "why": "back over one"},
+    {"from": "0099-12-31", "days": 1, "to": "0100-01-01", "why": "an early year is not read as one of the 1900s"}
+  ],
+  "moments": [
+    "2026-12-22T23:30:00-08:00",
+    "2026-12-24T12:00:00+14:00",
+    "2026-12-24T08:00:00Z",
+    "2026-12-24T09:30:00+01:00",
+    "2026-12-24T00:45:00-08:00",
+    "2026-12-24T09:00:00.250Z"
   ]
 }
