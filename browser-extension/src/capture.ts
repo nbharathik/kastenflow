@@ -4,7 +4,7 @@
 
 import type { MenuClick, PageRead, ReadTab, Tab } from "./env.js";
 import type { CaptureRequest, PaperTags, Target } from "./model.js";
-import { isWebPage } from "./page.js";
+import { isPdf, isWebPage } from "./page.js";
 
 /** The most a request's JSON may be: under the 2 MB Kasten takes. */
 export const MAX_BYTES = 1_900_000;
@@ -12,7 +12,7 @@ export const MAX_BYTES = 1_900_000;
 export const MAX_TAGS = 8;
 export const MAX_TAG = 40;
 
-export type What = "selection" | "page" | "link";
+export type What = "selection" | "page" | "link" | "pdf";
 
 const bytes = (text: string): number => new TextEncoder().encode(text).length;
 const size = (request: CaptureRequest): number => bytes(JSON.stringify(request));
@@ -51,8 +51,8 @@ export function fit(text: string, room: number): { text: string; cut: boolean } 
 
 export interface Built {
   request: CaptureRequest;
-  /** What went in: the selection, the page's markup, the page's plain text, or the link alone. */
-  kept: "selection" | "page" | "text" | "link";
+  /** What went in: the selection, the page's markup, the page's plain text, the link alone, a picture of an area, or a PDF for Kasten to fetch. */
+  kept: "selection" | "page" | "text" | "link" | "picture" | "pdf";
   /** The text was cut to fit. */
   cut: boolean;
   /** Its markup was too big, so the plain text of it went. */
@@ -70,6 +70,8 @@ export interface BuildOptions {
 
 /** The capture for `what`: the page's markup if it fits, else its text, else the start of that; a link when there is nothing to take. */
 export function build({ url, title, read, what, target, tags }: BuildOptions): Built {
+  // A PDF goes to the sources, which have no places or tags of their own.
+  if (what === "pdf") return { request: { url, title: title.trim().slice(0, 300), pdf: true }, kept: "pdf", cut: false };
   const base: CaptureRequest = { url, title: title.trim().slice(0, 300), target };
   if (tags.length > 0) base.tags = tags;
   const markup = what === "selection" ? read?.selectionHtml : what === "page" ? read?.html : "";
@@ -125,6 +127,7 @@ export const MENU_ITEMS = [
   { id: "kasten-link", title: "Send link to KastenFlow", contexts: ["link"] },
   { id: "kasten-image", title: "Send picture to KastenFlow", contexts: ["image"] },
   { id: "kasten-page", title: "Send page to KastenFlow", contexts: ["page"] },
+  { id: "kasten-area", title: "Picture of an area", contexts: ["page", "image", "selection", "link"] },
 ] as const;
 
 /** The capture a right-click asked for, going to `target`. Throws what went wrong, in words. */
@@ -138,7 +141,7 @@ export async function requestFromMenu(click: MenuClick, tab: Tab | undefined, re
     }
     case "kasten-image": {
       if (!isWebPage(here)) throw new Error("Only pictures on web pages can be sent to KastenFlow.");
-      if (!isWebPage(click.srcUrl)) throw new Error("That picture is not a web address, so KastenFlow cannot keep it. Send the page instead.");
+      if (!isWebPage(click.srcUrl)) throw new Error("That picture is not a web address, so KastenFlow cannot keep it. Take a picture of the area instead.");
       const picture: PageRead = { title: tab?.title ?? "", selectionHtml: pictureHtml(click.srcUrl), selectionText: "", html: "", text: "" };
       return build({ url: here, title: tab?.title ?? "", read: picture, what: "selection", target, tags: [] });
     }
@@ -151,7 +154,7 @@ export async function requestFromMenu(click: MenuClick, tab: Tab | undefined, re
     case "kasten-page": {
       if (!isWebPage(here)) throw new Error("Only web pages can be sent to KastenFlow.");
       const page = await tabRead();
-      return build({ url: here, title: tab?.title ?? page?.title ?? "", read: page, what: page ? "page" : "link", target, tags: [] });
+      return build({ url: here, title: tab?.title ?? page?.title ?? "", read: page, what: isPdf(here, page) ? "pdf" : page ? "page" : "link", target, tags: [] });
     }
     default:
       throw new Error("KastenFlow does not know that menu entry.");
