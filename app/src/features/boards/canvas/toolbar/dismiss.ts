@@ -52,3 +52,12 @@ export function focusFirst(panel: HTMLElement | null): void {
 export function focusBoard(from: Element | null): void {
   from?.closest<HTMLElement>(".kasten-board")?.focus({ preventScroll: true });
 }
+
+/** A ref for what comes and goes on the board: a bar, a card open to write in. Gone with the focus in it (one of its own
+ * buttons took it away), it leaves the keys to the board and not to the page round it, so Ctrl+Z is the board's. */
+export function handBack(part: HTMLElement | null) {
+  if (!part) return;
+  return () => {
+    if (part.contains(document.activeElement)) focusBoard(part);
+  };
+}

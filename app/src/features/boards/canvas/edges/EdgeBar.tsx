@@ -10,6 +10,7 @@ import { Icon } from "../../../../ui/Icon";
 import { useBoard, useBoardState } from "../context";
 import { removeFromBoard, restyleEdge, restyleLine } from "../state/gestures";
 import { ColorDot } from "../toolbar/ColorDot";
+import { handBack } from "../toolbar/dismiss";
 
 export function EdgeBar({ id, edge, x, y }: { id: string; edge: BoardEdge; x: number; y: number }) {
   const board = useBoard();
@@ -20,7 +21,7 @@ export function EdgeBar({ id, edge, x, y }: { id: string; edge: BoardEdge; x: nu
   const next = LINES[(LINES.indexOf(line) + 1) % LINES.length]!;
   return (
     <EdgeToolbar edgeId={id} x={x} y={y - 22} alignY="bottom" isVisible style={{ zIndex: 20 }}>
-      <div className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Connection">
+      <div ref={handBack} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Connection">
         <ColorDot value={edge.color ?? null} onPick={(color) => restyleEdge(board, id, { color: color ?? "" })} />
         <button type="button" aria-pressed={endArrow} title="Arrow at the end" aria-label="Arrow at the end" onClick={() => restyleEdge(board, id, { toEnd: endArrow ? "none" : "" })}>
           <ArrowIcon />
