@@ -94,6 +94,7 @@ import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
 import { talk } from "./talk";
+import { shallowBlocks } from "./too-deep";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
 import { widgetKeys, widgetView } from "./widgets/view";
@@ -268,6 +269,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
     .config((ctx) => ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: () => spoken(!readOnly && page()?.editable !== false), scrollThreshold: ROOM, scrollMargin: ROOM })))
     .config((ctx) => setPage(ctx, options))
+    .use(shallowBlocks)
     .use(linkProviderCtx)
     .use(fileProviderCtx)
     .use(templatePickerCtx)

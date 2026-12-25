@@ -15,6 +15,7 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { opening, openingAgain, withoutFatal } from "./opening";
 import { isProjectPage, opensChoice } from "./opens-in";
 import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
@@ -141,8 +142,12 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         worked();
         homePins();
       }
+      let leftOut: string[] = [];
       if (kept) {
-        const { layout, stack, stackOpen } = readLayout(kept);
+        const { left, ...rest } = withoutFatal(kept, readLayout(kept));
+        const { layout, stack, stackOpen } = rest;
+        leftOut = left;
+        opening(rest);
         // Someone may have gone somewhere while the vault was opening: that stays in front.
         set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
         usePrefs.setState(readLists(kept));
@@ -154,6 +159,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       await listed;
       performance.mark?.("kasten:listed");
       if (kept) keepYesterday(get().layout, get().notes, true);
+      for (const path of leftOut) {
+        const title = noteAt(get().notes, path)?.title ?? path;
+        get().toast(`The window closed while it opened “${title}”, so it starts without it`, { label: "Try again", run: () => (openingAgain(path), get().openPath(path)) });
+      }
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
       if (client)
