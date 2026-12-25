@@ -82,10 +82,10 @@ export interface ImportOps {
   planImport(source: string, options: ImportOptions): Promise<ImportSummary>;
   /** Imports the folder into a new project, as one commit. */
   importNotes(source: string, options: ImportOptions): Promise<Imported>;
-  /** Stops the look or import under way, which then fails with nothing written. */
+  /** Stops the look, the import or its undo under way, which then fails with nothing changed. */
   cancelImport(): Promise<void>;
-  /** Hears how far a look or an import is; returns how to stop hearing. */
+  /** Hears how far a look, an import or its undo is; returns how to stop hearing. */
   onImportProgress(heard: (progress: ImportProgress) => void): () => void;
-  /** Reverts one commit, such as an import, as a new commit. */
-  undoCommit(commit: string): Promise<Undone>;
+  /** Reverts one commit as a new commit. `watched`, for an import: how far it is is heard, and it can be stopped, as the import could. */
+  undoCommit(commit: string, watched?: boolean): Promise<Undone>;
 }

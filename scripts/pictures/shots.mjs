@@ -22,6 +22,22 @@ const boardReady = async (page) => {
   await page.waitForTimeout(1000);
 };
 
+/** The search view with what it found, and no blinking cursor. */
+const searchFor = (words) => async (page) => {
+  await page.keyboard.press("Control+Shift+f");
+  await page.waitForTimeout(700);
+  await page.keyboard.type(words);
+  await page.waitForTimeout(1500);
+};
+
+/** The chat over the page with a question written: the example has only answers of its own, so none is shown, and no name of its model. */
+const askTheChat = async (page) => {
+  await page.keyboard.press("Control+Shift+a");
+  await page.getByRole("textbox", { name: "Message" }).fill("What is still open before we go?");
+  await page.getByRole("button", { name: /^Model:/ }).evaluate((button) => (button.style.visibility = "hidden"));
+  await page.waitForTimeout(500);
+};
+
 export const SHOTS = [
   site("page", { view: "page", path: "library/seaside-trip.md" }),
   site("inbox", { view: "inbox" }),
@@ -48,4 +64,7 @@ export const SHOTS = [
   docs("home", { view: "home" }),
   docs("project", { view: "page", path: "projects/photo-organiser/_project.md" }),
   docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
+  docs("inbox", { view: "inbox" }),
+  docs("search", { view: "home" }, { then: searchFor("photo") }),
+  docs("chat-over-page", { view: "page", path: "library/seaside-trip.md" }, { then: askTheChat }),
 ];

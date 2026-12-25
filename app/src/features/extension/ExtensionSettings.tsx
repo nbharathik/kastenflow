@@ -33,6 +33,8 @@ export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
   }, [port]);
 
   const change = useExtension.getState().change;
+  const canChange = available && validPort(draft) && Number(draft) !== port;
+  const setPort = () => void change((b) => b.setPort(Number(draft)));
   useDraft(draft.trim() !== String(port));
   const trouble = problem ?? status?.problem ?? null;
 
@@ -56,8 +58,9 @@ export function ExtensionSettings({ pollMs = 1500 }: { pollMs?: number }) {
           value={draft}
           disabled={!available}
           onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => event.key === "Enter" && canChange && setPort()}
         />
-        <Button size="sm" disabled={!available || !validPort(draft) || Number(draft) === port} onClick={() => void change((b) => b.setPort(Number(draft)))}>
+        <Button size="sm" disabled={!canChange} onClick={setPort}>
           Change
         </Button>
       </Row>

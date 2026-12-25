@@ -14,6 +14,8 @@ export interface ExportOptions {
    * after the last click.
    */
   steps?: "expand" | "final" | "animate";
+  /** The day it is, as `2026-03-05`: what today's date on the slides says until a program that opens the file brings it up to date. Without it, it says its format. */
+  today?: string;
 }
 
 /** Something an export could not do exactly, and so did another way. */

@@ -324,7 +324,7 @@ function Table(props: ViewProps) {
         >
           <Header columns={columns} widths={widths} view={view} schema={schema} change={change} resize={resize} drag={columnDrag} />
           {itemCount === 0 ? (
-            <Empty filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
+            <Empty tag={tag} filtered={(view.filter?.length ?? 0) > 0} custom={label !== undefined} />
           ) : (
             <Body
               notes={notes}
@@ -379,7 +379,7 @@ function Table(props: ViewProps) {
             label="Options for the groups"
             onClose={() => setMenuAt(null)}
             items={[
-              { label: "Collapse all groups", hint: "Ctrl+Shift+↑", onSelect: () => grouped.setAll(true) },
+              { label: "Collapse all groups", onSelect: () => grouped.setAll(true) },
               { label: "Expand all groups", hint: "Ctrl+Shift+↓", onSelect: () => grouped.setAll(false) },
             ]}
           />

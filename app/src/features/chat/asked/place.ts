@@ -112,6 +112,11 @@ export async function placeAsked(asked: Asked, markdown: string, how: Placing): 
     return false;
   }
   const { view } = editor;
+  if (asked.caret) {
+    // The page may have been closed since: then where the cursor is now.
+    const [spot] = trackedIn(view.state, asked.id);
+    return finished(write(editor, markdown, spot ? { from: spot.to, to: spot.to } : atCursor(editor), "below"), "Inserted");
+  }
   const where = whereIs(editor, asked);
   if (typeof where === "string") {
     if (how === "replace") {

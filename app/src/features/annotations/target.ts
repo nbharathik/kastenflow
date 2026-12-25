@@ -59,9 +59,13 @@ export function copyLink(target: HighlightTarget, id: string): void {
 export async function explainTarget(target: HighlightTarget, mark: Mark): Promise<void> {
   const { runInChat } = await import("../chat/run-action");
   if (target.kind === "pdf") {
-    const { pdfChip } = await import("../sources/reader/ai-context");
-    const title = sourceTitle(useSources.getState().list, target.source);
-    return void (await runInChat("explain", [pdfChip(target.source, title, [target.highlight.page], [mark.id])]));
+    const { MAX_PAGES, pdfChip } = await import("../sources/reader/ai-context");
+    const { list, highlights } = useSources.getState();
+    const title = sourceTitle(list, target.source);
+    // A passage over several pages goes along whole.
+    const found = partsOf(highlights[target.source] ?? [], mark.id);
+    const parts = (found.length > 0 ? found : [target.highlight]).slice(0, MAX_PAGES);
+    return void (await runInChat("explain", [pdfChip(target.source, title, parts.map((h) => h.page), parts.map((h) => h.id), 1)]));
   }
   const { noteChip } = await import("../chat/context");
   const note = noteAt(useWorkspace.getState().notes, target.note);

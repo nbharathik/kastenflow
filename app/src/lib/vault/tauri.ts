@@ -13,7 +13,6 @@ import { tauriAutomations } from "./automations-tauri";
 import { tauriBatch } from "./batch-tauri";
 import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
-import { PdfAddress, type ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
@@ -95,6 +94,7 @@ import type {
   VaultConfig,
   VaultEvents,
   VaultRestore,
+  SavedAiAction,
   VaultGraph,
   VaultStatus,
   VerifyReport,
@@ -208,7 +208,6 @@ export function tauriVault(label: string): VaultClient {
     restoreSource: (trashed) => invoke<string>("restore_source", { trashed }),
     sourceNotes: (source, chapters, date) => invoke<SourceNotes>("source_notes", { source, chapters, date }),
     fetchSource: (url, title) => invoke<FetchedSource>("fetch_source", { url, title: title ?? null }),
-    fetchPicture: (url) => invoke<AddedAsset>("fetch_picture", { url }),
     highlightCard: (source, id, date) => invoke<NoteFile>("highlight_card", { source, id, date }),
     updateProps: (path, props) => invoke<NoteFile>("update_props", { path, props }),
     setTags: (path, add, remove) => invoke<NoteFile>("set_tags", { path, add, remove }),
@@ -248,6 +247,7 @@ export function tauriVault(label: string): VaultClient {
     voiceSound: async (deck, slide) => new Uint8Array(await invoke<ArrayBuffer>("voice_sound", { deck, slide })),
     saveVoice: (said, sound) => invoke<DeckVoice>("save_voice", sound, { headers: { "x-voice": encodeURIComponent(JSON.stringify(said)) } }),
     removeVoice: (deck, slide) => invoke<DeckVoice>("remove_voice", { deck, slide }),
+    saveAiAction: (title, instruction, fields) => invoke<SavedAiAction>("save_ai_action", { title, instruction, fields }),
     mathMacros: () => invoke<MathMacros>("math_macros"),
     saveMathMacros: (baseHash, text) => invoke<MathMacrosSaved>("save_math_macros", { baseHash, text }),
     proposals: () => invoke<Proposal[]>("list_proposals"),
@@ -266,19 +266,12 @@ export function tauriVault(label: string): VaultClient {
       const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
-    undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
+    undoCommit: (commit, watched = false) => invoke<Undone>("undo_commit", { commit, watched }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
     findWithin: (scope, spec, maxNotes) => invoke<NoteMatches[]>("find_within", { scope, spec, maxNotes: maxNotes ?? null }),
     replaceWithin: (request) => invoke<Replaced>("replace_within", { request }),
     graph: (scope) => invoke<VaultGraph>("vault_graph", { scope }),
-    // This call always keeps the page (a page saved before makes a snapshot); `clipPage` asks first.
-    clipUrl: async (url) => {
-      const outcome = await invoke<ClipOutcome>("clip_url", { url, again: true });
-      if (outcome.kind === "saved") return outcome.note;
-      if (outcome.kind === "pdf") throw new PdfAddress(outcome.url);
-      throw new Error("That page is already saved");
-    },
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),

@@ -6,7 +6,7 @@ import "./data.css";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { isDay, nearDay, shortDay, stampDay } from "../../../../lib/dates";
-import { withoutDay } from "../../../../lib/repeat";
+import { rowName } from "../../../../lib/repeat";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { rowKeys, type ListedTask } from "../../../dashboard/task-rows";
@@ -85,7 +85,7 @@ export const ListPart = memo(function ListPart({ part }: PartProps) {
 });
 
 function TaskItem({ task, today, here, current }: { task: ListedTask; today: string; here: boolean; current: boolean }) {
-  const words = task.due ? withoutDay(task.text) : task.text;
+  const words = rowName(task);
   const page = isDay(task.title) ? shortDay(task.title) : task.title;
   const late = !task.done && task.due !== null && task.due < today;
   const day = task.due ? `${late ? "Late · " : ""}${nearDay(task.due, today)}${task.at ? ` ${task.at}` : ""}` : "";

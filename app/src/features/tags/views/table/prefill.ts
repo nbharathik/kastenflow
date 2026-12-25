@@ -86,6 +86,15 @@ export function fillOf(view: Pick<TagView, "filter" | "filter_mode">, schema: Ta
   return {};
 }
 
+/** What puts a new page on a calendar or a timeline: today, in the date the view shows. Other views need no day. */
+export function dayFill(view: Pick<TagView, "type" | "date" | "start">, schema: TagSchema | null): Record<string, unknown> {
+  if (view.type !== "calendar" && view.type !== "timeline") return {};
+  const dates = (schema?.properties ?? []).filter((p) => p.type === "date");
+  const shown = view.type === "calendar" ? view.date : view.start;
+  const def = shown ? dates.find((p) => p.key === shown) : dates[0];
+  return def ? { [def.key]: dayFrom(0) } : {};
+}
+
 /** What a view that spans tags and projects gives a new note besides its properties: its tags, and whether it is a card. */
 export function placeOf(view: TagView): { tags: string[]; kind: "card" | "page" } {
   const filters = spans(view) ? (view.filter ?? []) : [];
