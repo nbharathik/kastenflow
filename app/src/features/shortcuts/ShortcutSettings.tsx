@@ -62,6 +62,12 @@ export function ShortcutSettings() {
             placeholder="Find a command or key"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              // Escape clears it first, as it does the window's own search, and closes Settings the next time.
+              if (e.key !== "Escape" || !filter) return;
+              e.preventDefault();
+              setFilter("");
+            }}
             className="ui-field kasten-set-find"
           />
           {changed > 0 && (
