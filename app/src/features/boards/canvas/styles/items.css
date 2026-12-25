@@ -198,7 +198,8 @@
   box-shadow: var(--shadow-card);
 }
 
-.kasten-image img {
+/* A living animation's own pictures are laid out by it. */
+.kasten-image img:where(:not(.ka img)) {
   display: block;
   width: 100%;
   height: 100%;

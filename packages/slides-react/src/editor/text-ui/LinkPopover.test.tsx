@@ -83,3 +83,23 @@ describe("the link card", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 });
+
+describe("the card that asks for an address", () => {
+  it("keeps Enter to itself: the words have the focus again, and it would write over the ones selected", () => {
+    const handle = { setLink: vi.fn(), focus: vi.fn() } as unknown as TextEditorHandle;
+    render(<LinkPopover handle={handle} mode="edit" href={null} anchor={anchor} hasSelection onClose={vi.fn()} onEdit={() => {}} />);
+    const field = screen.getByLabelText("Link address");
+    fireEvent.change(field, { target: { value: "example.com" } });
+    // `fireEvent` answers whether the key was left to do what it does by itself.
+    expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(false);
+    expect(handle.setLink).toHaveBeenCalledWith("https://example.com");
+  });
+
+  it("calls a link to a slide by the slide's name, and opens it", () => {
+    const follow = vi.fn();
+    card("slide:s-abc", { name: () => "Slide 2: Results", follow });
+    expect(screen.getByText("Slide 2: Results")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(follow).toHaveBeenCalledWith("slide:s-abc");
+  });
+});

@@ -121,6 +121,7 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
         AgentOp::SaveProjectSetup { project, .. } => {
             vec![super::setup_agent::project_for_mode(project)]
         }
+        AgentOp::Organise { plan } => vec![Some(plan.project.clone())],
         other => vec![other.path().and_then(project_of)],
     }
 }
@@ -176,6 +177,10 @@ impl Kasten {
         if matches!(op, AgentOp::RequestSmartPages { .. }) {
             return self.decide_smart_request(op);
         }
+        // So is a plan for a project: the person ticks what is made of it.
+        if let AgentOp::Organise { plan } = op {
+            return self.decide_organise(op, plan);
+        }
         if let Err(err) = self.refusals(op) {
             return Ok(Decision::Refuse(err));
         }
@@ -218,6 +223,10 @@ impl Kasten {
                 for each in ops {
                     out.extend(self.parity_projects(each)?);
                 }
+            }
+            // It changes what the pages, boards and decks that show it look like.
+            AgentOp::EditAnimation { path, .. } => {
+                out.extend(self.animation_projects(path)?);
             }
             other => out.extend(self.parity_projects(other)?),
         }

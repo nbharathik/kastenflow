@@ -9,7 +9,6 @@ use rusqlite::{Connection, OptionalExtension, ToSql, TransactionBehavior, params
 
 use super::Index;
 use super::filters::{Filters, parse_query};
-use super::search::match_words;
 use crate::deck::{SlideHas, SlideWords};
 use crate::error::Result;
 use crate::search::{DeckHits, Range, SlideCopy, SlideHit, SlideQuery, SlidesFound};
@@ -184,6 +183,21 @@ fn asks_for_notes(filters: &Filters) -> bool {
             project,
             ..Filters::default()
         }
+}
+
+/// Each word as FTS5 takes it: a quoted prefix match.
+fn match_words(words: &[String]) -> Vec<String> {
+    words
+        .iter()
+        .map(|w| {
+            w.split(|c: char| !c.is_alphanumeric())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|w| !w.is_empty())
+        .map(|w| format!("\"{w}\"*"))
+        .collect()
 }
 
 impl Index {

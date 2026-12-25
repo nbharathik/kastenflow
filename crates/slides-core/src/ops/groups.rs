@@ -365,11 +365,18 @@ impl Op for AlignElements {
                 AlignMode::MiddleV => (0.0, frame.y + frame.h / 2.0 - (r.y + r.h / 2.0)),
                 AlignMode::Bottom => (0.0, frame.y + frame.h - (r.y + r.h)),
             };
-            translate(super::util::element_mut(slide, &id)?, dx, dy);
+            shift(super::util::element_mut(slide, &id)?, dx, dy);
         }
         settle_groups(slide, &holders);
         reroute(theme, slide);
         Ok(())
+    }
+}
+
+/// Moves an element that is not locked: a locked one is still lined up with, but holds its place.
+fn shift(e: &mut Element, dx: f64, dy: f64) {
+    if !e.base().locked {
+        translate(e, dx, dy);
     }
 }
 
@@ -444,7 +451,7 @@ impl Op for DistributeElements {
             } else {
                 (0.0, delta)
             };
-            translate(super::util::element_mut(slide, &id)?, dx, dy);
+            shift(super::util::element_mut(slide, &id)?, dx, dy);
             at += length(&r) + gap;
         }
         settle_groups(slide, &holders);

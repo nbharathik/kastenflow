@@ -9,6 +9,7 @@ import { boxOf } from "../../theme/index.ts";
 import { noCrop } from "../aids/crop.ts";
 import { type Placed, type Places, cutFor, swapped } from "../commands/tidy.ts";
 import { STEP } from "./clipboard.ts";
+import { refit } from "./refit.ts";
 import { findElement } from "./scope.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
@@ -98,6 +99,7 @@ export class ElementCommands {
   place(placements: ReadonlyMap<string, Placement>): void {
     // A group is turned by a number of degrees, where other elements are set to an angle.
     const before = new Map(this.find([...placements.keys()]).map((e) => [e.id, e.type === "group" ? (e.rotation ?? 0) : null]));
+    const widened = this.find([...placements.keys()]).flatMap((e) => (Math.abs((this.boxOf(e)?.w ?? 0) - (placements.get(e.id)?.w ?? 0)) > 0.01 ? [e.id] : []));
     this.transform(
       [...placements].map(([id, p]) => ({
         id,
@@ -110,6 +112,8 @@ export class ElementCommands {
         ...(p.flipV === undefined ? {} : { flipV: p.flipV }),
       })),
     );
+    // Words in a box made narrower or wider wrap anew.
+    void refit(this.s, widened);
   }
 
   /**
@@ -154,6 +158,11 @@ export class ElementCommands {
     );
     const freed = (done ?? []).flatMap((applied) => ((applied.output as { ids?: string[] }).ids ?? []));
     if (freed.length > 0) this.s.select(freed);
+  }
+
+  /** The elements that may be moved and turned: not the locked ones. */
+  private free(ids: readonly string[]): Element[] {
+    return this.find(ids).filter((e) => !e.locked);
   }
 
   /** Aligns the elements to each other; one element aligns to the slide. */
@@ -262,13 +271,13 @@ export class ElementCommands {
 
   flip(axis: "horizontal" | "vertical", ids: readonly string[] = this.chosen): void {
     this.transform(
-      this.find(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
+      this.free(ids).map((e) => (axis === "horizontal" ? { id: e.id, flipH: !e.flipH } : { id: e.id, flipV: !e.flipV })),
     );
   }
 
   /** Turns each element by `degrees` clockwise. */
   rotateBy(degrees: number, ids: readonly string[] = this.chosen): void {
-    this.s.glide(() => this.transform(this.find(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
+    this.s.glide(() => this.transform(this.free(ids).map((e) => ({ id: e.id, rotation: (((e.rotation ?? 0) + degrees) % 360 + 360) % 360 }))));
   }
 
   lock(locked: boolean, ids: readonly string[] = this.chosen): void {

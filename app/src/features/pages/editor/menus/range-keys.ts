@@ -9,13 +9,15 @@ import { currentBlock, editSelectedBlock } from "./block-nav";
 import { duplicateBlock } from "./block-ops";
 import type { BlockKind } from "./catalog";
 import { tableDepth } from "./places";
+import { betweenLists } from "./join-lists";
 import { deleteBlocks, duplicateBlocks, groupIntoToggle } from "./range-ops";
 import { turnInto } from "./transform";
 import { turnBlocksInto } from "./turn-blocks";
 
-/** Backspace or Delete with a range of blocks selected removes them all. */
+/** Backspace or Delete with a range of blocks selected removes them all, as it does with one block between two lists, which then meet. */
 export const deleteRange: Command = (state, dispatch) => {
   const { selection } = state;
+  if (selection instanceof NodeSelection && betweenLists(selection.$from, selection.$to)) return deleteBlocks({ from: selection.from, to: selection.to, count: 1 })(state, dispatch);
   if (!(selection instanceof BlockRangeSelection)) return false;
   return deleteBlocks({ from: selection.from, to: selection.to, count: selection.indexes.end - selection.indexes.start })(state, dispatch);
 };

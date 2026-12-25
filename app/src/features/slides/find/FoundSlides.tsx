@@ -105,7 +105,9 @@ export function FoundSlides({ query, project = null, except, onPick }: Props) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const [large, setLarge] = useState<string | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
-  useEffect(() => setLimit(SHOWN), [query, project, has]);
+  useEffect(() => {
+    setLimit(SHOWN);
+  }, [query, project, has]);
 
   const hits = useMemo(() => {
     const all = new Map<string, Hit>();

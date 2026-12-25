@@ -29,7 +29,7 @@ import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { OldHits, ReplacePanel } from "./extras";
+import { OldHits, ReplaceDialog } from "./extras";
 import { Filters } from "./Filters";
 import { usePassages } from "./passages";
 import { hasFilter, onlyProject, wordsOf } from "./query-edit";
@@ -220,7 +220,7 @@ export function SearchView({ query: saved }: { query?: string }) {
         count={count}
         actions={[
           { id: "save", label: "Save as collection", icon: "bookmark", disabled: asked === "", onSelect: () => setDialog("save") },
-          ...(ReplacePanel ? [{ id: "replace", label: "Replace", icon: "edit" as const, disabled: words === "" || pages === 0, onSelect: () => setDialog("replace") }] : []),
+          ...(ReplaceDialog ? [{ id: "replace", label: "Replace", icon: "edit" as const, disabled: words === "" || pages === 0, onSelect: () => setDialog("replace") }] : []),
         ]}
       >
         <div className="kasten-search-top">
@@ -293,9 +293,9 @@ export function SearchView({ query: saved }: { query?: string }) {
         </div>
       </ViewFrame>
       {dialog === "save" && <SaveCollectionDialog saved={savedQuery(query)} onClose={() => setDialog(null)} />}
-      {dialog === "replace" && ReplacePanel && (
+      {dialog === "replace" && ReplaceDialog && (
         <Suspense fallback={null}>
-          <ReplacePanel query={words} scope={scope} onClose={() => setDialog(null)} />
+          <ReplaceDialog query={words} scope={scope} onClose={() => setDialog(null)} />
         </Suspense>
       )}
     </div>
