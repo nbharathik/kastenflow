@@ -268,10 +268,16 @@ Everything in one place; each row has a plain sentence.
 - **Changes from other computers:** *Automatically* (default), *Ask me*
   or *Only by hand*, and how many minutes between looks (5; 0 turns looking off).
 - **Backup files:** if you also write backup files to a folder, how many to keep
-  (7 by default, from 3 to 60).
+  (7 by default, from 3 to 60). **Plain files beside them** also writes a ZIP of the
+  notes, pictures and boards that opens on any computer without KastenFlow; the
+  newest three are kept, and they are not encrypted.
 - **State of the backup:** whether the repository is private, whether it is protected, when
   that was last checked, which files are not backed up and how large the history
   is. A fact that is not known yet reads "Not checked yet".
+- **Try the backup:** restores the backup into a temporary folder, compares every file
+  with your vault and deletes the folder again. KastenFlow does it by itself once a
+  month while you do nothing, never on battery or on a line you pay for by use.
+  Vault health says how it went.
 - **What is not in the backup**, in words.
 
 Other ways to back up (any Git host, or a backup file in a folder) and restoring a

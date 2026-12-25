@@ -33,6 +33,7 @@ mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
+mod backup_trial;
 mod base_hash;
 mod batch_apply;
 mod batch_decide;
@@ -114,6 +115,7 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plain_copy;
 mod plugin_state;
 mod project_summaries;
 mod projects;
@@ -127,6 +129,7 @@ mod rescan;
 mod reshape;
 mod reshape_agent;
 mod restore;
+mod restore_project;
 mod review;
 mod review_hunks;
 mod revision;
@@ -223,6 +226,7 @@ pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
 pub use backup_join::Restarted;
+pub use backup_trial::{BackupTrial, TriedFrom};
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
@@ -253,6 +257,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use restore_project::ProjectBack;
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};

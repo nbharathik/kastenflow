@@ -76,6 +76,8 @@ const RULES = {
   restoreVersion: "make",
   nameVersion: "pass",
   restoreVault: "pass",
+  projectBack: "pass",
+  restoreProjectTo: "pass",
   commitEdits: "pass",
   status: "pass",
   startHistory: "pass",

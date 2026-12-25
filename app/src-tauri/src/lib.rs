@@ -25,6 +25,7 @@ mod guard;
 mod handlers;
 mod import_zip;
 mod launch;
+mod line;
 mod main_window;
 mod mcp_setup;
 mod meaning;

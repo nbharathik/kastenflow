@@ -36,7 +36,7 @@ const ANY = [
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
-const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProjectSetup"] as const satisfies readonly MethodName[];
+const WHOLE = ["restoreVault", "restoreProjectTo", "restoreToCheckpoint", "exportProject", "saveProjectSetup"] as const satisfies readonly MethodName[];
 
 /** An editor's own saves, and changes to files no page is open on: nothing is saved before them, but they are waited for. */
 const SAVES = [
@@ -64,7 +64,7 @@ type Left = Names<
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource" | "fetchPicture"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
-  | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
+  | "projectBack" | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
   | "agentsNow" | "untrustSession" | "testAgentServer"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"

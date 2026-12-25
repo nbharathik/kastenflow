@@ -66,7 +66,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
     // Without one the clock looks now and then, and Health says so.
     kasten.set_watching(watcher.is_some());
 
-    crate::rest::start(Arc::clone(&kasten));
+    crate::rest::start(Arc::clone(&kasten), app.path().app_cache_dir().ok());
 
     let pushing = Arc::clone(&kasten);
     let clock = app.clone();

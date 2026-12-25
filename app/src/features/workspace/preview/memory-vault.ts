@@ -44,6 +44,7 @@ import type {
   VaultClient,
   VaultConfig,
   VaultGraph,
+  ProjectBack,
   VaultRestore,
   VaultStatus,
   WideReplace,
@@ -165,6 +166,14 @@ export class MemoryVault extends MemorySearch implements VaultClient {
 
   async restoreVault(_rev: string): Promise<VaultRestore> {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
+  }
+
+  async projectBack(_project: string, _until: number): Promise<ProjectBack> {
+    throw new Error("Taking a project back to a day needs the desktop app; restore one page from its History tab");
+  }
+
+  async restoreProjectTo(_project: string, _until: number): Promise<VaultRestore> {
+    throw new Error("Taking a project back to a day needs the desktop app");
   }
 
   async undoCommit(_commit: string): Promise<Undone> {

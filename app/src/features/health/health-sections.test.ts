@@ -147,6 +147,13 @@ describe("the health page's sections", () => {
     expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
   });
 
+  it("says when the backup was tried, and what did not come back", () => {
+    const trial = { at: 0, from: "backup", files: 12, changed: 0, problems: [] as string[] } as const;
+    const tried = (problems: string[]) => section(sectionsOf(input({ health: report({ trial: { ...trial, problems } }) })), "backup");
+    expect(tried([]).summary).toContain("12 files, all there.");
+    expect(tried(["a.md did not come back"])).toMatchObject({ level: "fail", issues: expect.arrayContaining([expect.objectContaining({ text: "a.md did not come back" })]) });
+  });
+
   it("says which pages the person's own .gitignore keeps out, without a warning", () => {
     const sync = section(sectionsOf(input({ health: report({ keptOut: ["private/diary.md"] }) })), "backup");
     expect(sync.level).toBe("info");

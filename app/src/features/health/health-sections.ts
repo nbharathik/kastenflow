@@ -10,6 +10,7 @@ import type { Health, HistoryTrouble, SecondCopy } from "../../lib/vault/health-
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import { fromOtherComputer, originalOf } from "../backup/copies";
 import { syncStateOf } from "../backup/sync-state";
+import { triedWords } from "../backup/trial";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
 
@@ -149,6 +150,14 @@ function sync({ health, notes, remote = null, backup = null, clashes, now }: Hea
     if (level === "ok") level = "info";
     summary = `${summary} Your .gitignore keeps ${plural(own.length, "page", "pages")} out of the history and the backup.`;
     issues.push(...own.map((path) => ({ id: `ignored:${path}`, text: `Kept out by your .gitignore: ${path}`, detail: "Only this computer has it, and no earlier version of it is kept.", go: { path } })));
+  }
+  const { trial } = health;
+  if (trial) {
+    summary = `${summary} ${triedWords(trial, now)}`;
+    if (trial.problems.length > 0) {
+      level = "fail";
+      issues.push(...trial.problems.map((text) => ({ id: `trial:${text}`, text, detail: "Found when the backup was tried. Back up now, then try it again.", go: { settings: "backup", row: "backup.trial" } as const })));
+    }
   }
   return { id: "backup", title: "Sync", level, summary, issues };
 }

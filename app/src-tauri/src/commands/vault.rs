@@ -5,7 +5,8 @@ use std::path::Path;
 
 use kasten_core::history::{Actor, BackupStatus, CommitInfo};
 use kasten_core::{
-    BackupFileStatus, Config, Instant, Kasten, NoteFile, Report, Revision, VaultRestore,
+    BackupFileStatus, Config, Instant, Kasten, NoteFile, ProjectBack, Report, Revision,
+    VaultRestore,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -173,6 +174,27 @@ pub fn restore_vault(state: State<'_, OpenVault>, rev: String) -> Result<VaultRe
         k.commit_edits()?;
         k.restore_vault(&Actor::Human, &rev, Instant::now())
     })
+}
+
+/// What taking a project back to how it was at `until` would change.
+#[tauri::command(async)]
+pub fn project_back(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<ProjectBack, String> {
+    state.run(|k| k.project_back(&project, until))
+}
+
+/// Takes a project back to how it was at `until`, as one commit that undo
+/// takes back; the rest of the vault stays as it is.
+#[tauri::command(async)]
+pub fn restore_project_to(
+    state: State<'_, OpenVault>,
+    project: String,
+    until: u64,
+) -> Result<VaultRestore, String> {
+    state.run(|k| k.restore_project_to(&Actor::Human, &project, until, Instant::now()))
 }
 
 #[tauri::command(async)]
