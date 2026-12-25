@@ -25,6 +25,8 @@ const MATHS = "templates/macros.tex";
 const JUST_SENT = 120_000;
 /** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
 const TURN = 20;
+/** Notes that have been read are kept on the device at least this often, in milliseconds. */
+const KEEP_AFTER = 250;
 
 interface Kept {
   path: string;
@@ -183,17 +185,26 @@ export class Library {
   /** Texts that have arrived. Gives back what is now known of the notes among them. */
   async add(items: Kept[]): Promise<NoteInfo[]> {
     const infos: NoteInfo[] = [];
-    const changes: Change[] = [];
+    let changes: Change[] = [];
+    let since = performance.now();
+    // On the device first: what is shown is then there after a reload too.
+    const keep = async () => {
+      await this.store.write(changes);
+      for (const { value } of changes.filter(({ table }) => table === "infos")) this.notes.set((value as NoteInfo).path, value as NoteInfo);
+      changes = [];
+      since = performance.now();
+    };
     for (const item of items) {
       changes.push({ table: "texts", key: item.path, value: item });
-      if (!isNote(item.path)) continue;
-      const { info } = readNote(item.path, item.sha, item.text);
-      infos.push(info);
-      changes.push({ table: "infos", key: item.path, value: info });
+      if (isNote(item.path)) {
+        const { info } = readNote(item.path, item.sha, item.text);
+        infos.push(info);
+        changes.push({ table: "infos", key: item.path, value: info });
+      }
+      // When they take long to read, those that are read do not wait for the rest.
+      if (performance.now() - since > KEEP_AFTER) await keep();
     }
-    // On the device first: what is shown is then there after a reload too.
-    await this.store.write(changes);
-    for (const info of infos) this.notes.set(info.path, info);
+    await keep();
     for (const item of items) if (isNote(item.path)) this.indexText(item);
     this.changed();
     return infos;
