@@ -54,6 +54,21 @@ fn add_up<'a>(files: impl Iterator<Item = &'a HeldFile>) -> String {
     hex(all.finalize().as_slice())
 }
 
+/// What the files of a template add up to, for telling one that was seen here from another.
+pub fn stamp_of(files: &[(String, Vec<u8>)]) -> String {
+    let mut held: Vec<HeldFile> = files
+        .iter()
+        .map(|(rel, bytes)| HeldFile {
+            rel: rel.clone(),
+            sha: sha(bytes),
+            hash: String::new(),
+            bytes: None,
+        })
+        .collect();
+    held.sort_by(|a, b| a.rel.cmp(&b.rel));
+    add_up(held.iter())
+}
+
 impl Reading {
     /// Reads the folder of the page at `page`. A file that is there and cannot be read is an error:
     /// code that was not seen is never taken for code that was. One that is never served (an ending a
