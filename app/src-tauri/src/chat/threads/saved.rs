@@ -13,7 +13,7 @@ use crate::chat::event::ChatEvent;
 #[cfg(test)]
 use crate::chat::plan::PlanItem;
 use crate::chat::prompt::Blocks;
-use crate::chat::store::{Status, ThreadSummary};
+use crate::chat::store::{Said, Status, ThreadSummary};
 
 /// What `chat_usage` answers: how much room the saved chats of the vault
 /// take. Only a report, for the window to offer to delete old chats with.
@@ -121,6 +121,11 @@ impl Chats {
     /// The saved threads, newest first.
     pub fn list(&self) -> Vec<ThreadSummary> {
         self.store().map(|s| s.list()).unwrap_or_default()
+    }
+
+    /// The saved threads in which `query` was said, newest first.
+    pub fn search(&self, query: &str) -> Vec<Said> {
+        self.store().map(|s| s.search(query)).unwrap_or_default()
     }
 
     /// Takes the thread out of memory and the store, and its attachments

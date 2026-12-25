@@ -16,7 +16,7 @@ import { useSlideNumbers } from "../../slides/slide-numbers-state";
 import { goToSlides } from "../../slides/return-to-slides";
 import { startNewDeck } from "../../slides/store";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
-import { chatShortcut } from "../../chat/focus";
+import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
@@ -118,11 +118,12 @@ export const COMMANDS: Command[] = [
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
+  { id: "published", label: "Go to Published", words: "web site public link online share taken back pages", run: () => workspace().go({ view: "published" }) },
   { id: "export-project", label: "Export a project…", words: "bundle share copy folder send give project export backup package", run: () => exportCurrentProject() },
-  { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel claude message box focus", run: () => chatShortcut() },
+  { id: "chat-dock", label: "Chat about the pages open", words: "ai ask assistant chat dock side panel pop-up claude message box focus", run: () => chatShortcut() },
   { id: "chat-add-selection", label: "Add selection to chat", words: "ai snippet quote context selected text keep ask", run: () => void import("../../chat/selection/add").then((m) => m.addSelectionToChat()) },
   { id: "chat-copy-answer", label: "Copy the last chat answer", words: "ai assistant reply copy clipboard response", run: () => void import("../../chat/keys").then((m) => m.copyShownAnswer()) },
-  { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: () => void import("../../chat/keys").then((m) => m.focusComposer()) },
+  { id: "chat-focus", label: "Go to the chat message box", words: "ai assistant type write message focus cursor", run: focusComposer },
   { id: "running-chats", label: "Show running chats", words: "agents working background paused progress chats busy", run: () => useRunningChats.getState().show(true) },
   { id: "chat", label: "Go to Chat", words: "ai assistant ask claude model llm conversation", run: () => workspace().go({ view: "chat" }) },
   { id: "trash", label: "Go to Trash", words: "deleted restore", run: () => workspace().go({ view: "trash" }) },

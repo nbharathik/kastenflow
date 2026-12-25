@@ -1,7 +1,7 @@
-// Settings → AI → Chat: whether selected text is added to the chat by
-// itself, what happens to the chat when you switch pages, whether answers may
-// hold live blocks, how many chats the list keeps and how many may work at
-// once. The first three are this window's
+// Settings → AI → Chat: the AI button and where the chat opens, whether
+// selected text is added to the chat by itself, what happens to the chat when
+// you switch pages, whether answers may hold live blocks, how many chats the
+// list keeps and how many may work at once. All but the last two are this window's
 // (browser storage); the last two are the backend's (chat_limits), which
 // refuses a number out of range with a sentence.
 
@@ -9,9 +9,15 @@ import { useEffect, useState } from "react";
 
 import { CHAT_LIMIT_RANGES, DEFAULT_CHAT_LIMITS, type ChatLimits } from "../../../chat/agent-types";
 import { PANEL_DEFAULTS, usePanelPrefs, type LiveBlocks, type OnSwitch, type SelectedText } from "../../../chat/panel-prefs";
+import type { ChatForm } from "../../../chat/frame";
 import { useChat } from "../../../chat/store";
 import { useWorkspace } from "../../store";
-import { Group, resetOf, Row, Segmented } from "./parts";
+import { Group, resetOf, Row, Segmented, Switch } from "./parts";
+
+const FORMS: { id: ChatForm; label: string }[] = [
+  { id: "popup", label: "Over the page" },
+  { id: "side", label: "At the side" },
+];
 
 const SELECTED: { id: SelectedText; label: string }[] = [
   { id: "auto", label: "Add automatically" },
@@ -78,6 +84,16 @@ export function ChatPanelSettings() {
 
   return (
     <Group title="Chat" sub>
+      <Switch id="ai.button" checked={prefs.button} usual={PANEL_DEFAULTS.button} onChange={(button) => prefs.set({ button })} />
+      <Row id="ai.form" {...resetOf(prefs.form, PANEL_DEFAULTS.form, (form) => prefs.set({ form }))}>
+        <select aria-label="Open the chat" value={prefs.form} onChange={(event) => prefs.set({ form: event.target.value as ChatForm })} className="ui-field kasten-set-select">
+          {FORMS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </Row>
       <Row id="ai.selectedText" {...resetOf(prefs.selectedText, PANEL_DEFAULTS.selectedText, (selectedText) => prefs.set({ selectedText }))}>
         <select aria-label="Selected text" value={prefs.selectedText} onChange={(event) => prefs.set({ selectedText: event.target.value as SelectedText })} className="ui-field kasten-set-select">
           {SELECTED.map((o) => (

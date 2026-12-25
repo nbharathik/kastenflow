@@ -1,6 +1,7 @@
-// "+ Context": what a chat can be grounded in. This page (when there is
-// one), any page or card, a board, a tag's view or search results. Each
-// step opens above the message box and closes on Escape or a click outside.
+// "+" in the message box: what a chat can be grounded in. This page (when
+// there is one), any page or card, a board, a tag's view or search results,
+// and whether the first chip follows the page in front. Each step opens above
+// the box and closes on Escape or a click outside.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
@@ -25,6 +26,7 @@ import { chipKey, type Chip, type ComposerThread } from "../thread";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
+import { FollowToggle } from "./FollowToggle";
 
 type Step = "menu" | "page" | "board" | "diagram" | "tag" | "view" | "search";
 
@@ -55,7 +57,7 @@ function arrows(event: KeyboardEvent<HTMLElement>): void {
   event.preventDefault();
 }
 
-export function AddContext({ thread, page }: { thread: ComposerThread; page: NoteMeta | null }) {
+export function AddContext({ thread, page, showFollow = true }: { thread: ComposerThread; page: NoteMeta | null; showFollow?: boolean }) {
   const [step, setStep] = useState<Step | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const within = useRef<HTMLSpanElement>(null);
@@ -64,7 +66,7 @@ export function AddContext({ thread, page }: { thread: ComposerThread; page: Not
   const diagrams = useDiagrams((s) => s.list);
   const schemas = useTags((s) => s.schemas);
   const close = () => {
-    // The keyboard goes back to "+ Context" rather than nowhere.
+    // The keyboard goes back to "+" rather than nowhere.
     if (within.current?.contains(document.activeElement)) within.current.querySelector("button")?.focus();
     setStep(null);
     setTag(null);
@@ -99,8 +101,8 @@ export function AddContext({ thread, page }: { thread: ComposerThread; page: Not
 
   return (
     <span ref={within} className="kasten-chat-add">
-      <button type="button" className="kasten-chat-add-button" aria-expanded={step !== null} aria-haspopup="menu" onClick={() => (step ? close() : setStep("menu"))}>
-        + Context
+      <button type="button" className="kasten-chat-add-button" aria-label="Add context" title="Add context: pages, whiteboards, files… (or type @ in the box)" aria-expanded={step !== null} aria-haspopup="menu" onClick={() => (step ? close() : setStep("menu"))}>
+        <Icon name="plus" className="size-4" />
       </button>
       {step === "menu" && (
         <ContextMenu within={within} onClose={close}>
@@ -150,6 +152,7 @@ export function AddContext({ thread, page }: { thread: ComposerThread; page: Not
             <span className="kasten-chat-menu-label">Attach a file…</span>
             <small>text, PDF, picture</small>
           </button>
+          {showFollow && <FollowToggle thread={thread} />}
         </ContextMenu>
       )}
       {step === "page" && <NotePick notes={notes} within={within} onClose={close} onPick={(note) => add(noteChip(note))} />}

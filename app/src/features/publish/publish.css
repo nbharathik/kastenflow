@@ -1,0 +1,159 @@
+/* The publish dialog: the page as others see it, and beside it what goes out. */
+.kasten-publish {
+  --modal-drop: 6vh;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1080px);
+  height: min(86vh, 800px);
+  font-size: var(--text-13);
+}
+.kasten-publish-head,
+.kasten-publish-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.kasten-publish-head {
+  border-bottom: 1px solid var(--color-line);
+}
+.kasten-publish-foot {
+  border-top: 1px solid var(--color-line);
+}
+.kasten-publish-head h2 {
+  flex: 1;
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+.kasten-publish-wait {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+.kasten-publish-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.kasten-publish-preview {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: var(--color-canvas);
+}
+.kasten-publish-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 320px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border-left: 1px solid var(--color-line);
+}
+.kasten-publish-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.kasten-publish-part h3 {
+  font-weight: 600;
+}
+.kasten-publish-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.kasten-publish-page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--row-nav);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  text-align: left;
+}
+button.kasten-publish-page:hover {
+  background: var(--color-hover);
+}
+button.kasten-publish-page[aria-pressed="true"] {
+  background: var(--color-selected);
+}
+.kasten-publish-page.is-out {
+  line-height: var(--row-nav);
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.kasten-publish-small {
+  display: grid;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+}
+.kasten-publish-small:hover {
+  background: var(--color-hover);
+}
+.kasten-publish-lines {
+  padding-bottom: var(--space-1);
+}
+.kasten-publish-lines li {
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+.kasten-publish-label,
+.kasten-publish-form label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.kasten-publish-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.kasten-publish-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kasten-publish-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.kasten-publish-link {
+  align-self: flex-start;
+  color: var(--color-accent);
+}
+.kasten-publish-link:hover {
+  text-decoration: underline;
+}
+.kasten-publish-site {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  font-size: var(--text-13);
+}
+@media (max-width: 860px) {
+  .kasten-publish-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .kasten-publish-preview {
+    flex: none;
+    height: 45vh;
+  }
+  .kasten-publish-side {
+    width: 100%;
+    overflow: visible;
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+}

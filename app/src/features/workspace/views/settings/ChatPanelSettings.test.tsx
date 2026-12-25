@@ -40,7 +40,7 @@ const typeInto = (input: HTMLInputElement, value: string) => {
 describe("Chat", () => {
   it("is in the index with its settings, searchable by plain words", () => {
     const ids = ENTRIES.filter((e) => e.card === "Chat").map((e) => e.id);
-    expect(ids).toEqual(["ai.selectedText", "ai.onSwitch", "ai.liveBlocks", "ai.listSize", "ai.maxConcurrent"]);
+    expect(ids).toEqual(["ai.button", "ai.form", "ai.selectedText", "ai.onSwitch", "ai.liveBlocks", "ai.listSize", "ai.maxConcurrent"]);
     const words = (id: string) => `${ENTRIES.find((e) => e.id === id)!.words ?? ""} ${ENTRIES.find((e) => e.id === id)!.help ?? ""}`.toLowerCase();
     expect(words("ai.selectedText")).toContain("selection");
     expect(words("ai.onSwitch")).toContain("tabs");
@@ -62,7 +62,7 @@ describe("Chat", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Selected text" }), { target: { value: "manual" } });
     fireEvent.change(screen.getByRole("combobox", { name: "When I switch pages" }), { target: { value: "bound" } });
     expect(usePanelPrefs.getState()).toMatchObject({ selectedText: "manual", onSwitch: "bound" });
-    expect(JSON.parse(localStorage.getItem("kasten.chat.panel")!)).toEqual({ selectedText: "manual", onSwitch: "bound", assistantLinks: "beside" });
+    expect(JSON.parse(localStorage.getItem("kasten.chat.panel")!)).toEqual({ button: true, form: "popup", selectedText: "manual", onSwitch: "bound", assistantLinks: "beside" });
     expect(screen.getAllByRole("img", { name: "Changed from the usual" })).toHaveLength(2);
     // A new window reads them from storage.
     usePanelPrefs.setState({ selectedText: "auto", onSwitch: "keep" });
