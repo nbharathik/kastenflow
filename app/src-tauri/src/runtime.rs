@@ -186,6 +186,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                         };
                         let _ = backup.emit_to(MAIN, "vault-committed", &tick);
                     }
+                    // Somebody was quicker: the window, which knows what is
+                    // being typed, has their changes brought in first.
+                    Ok(Some(false)) if pushing.backup_status(Instant::now().millis).behind => {
+                        let _ = backup.emit_to(MAIN, "sync-wanted", ());
+                    }
                     // A failed push is in the backup status the window reads.
                     Ok(_) => {}
                     Err(problem) => {

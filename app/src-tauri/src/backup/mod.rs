@@ -5,6 +5,7 @@
 //! Kasten is desktop-first: backup keeps notes safe and moves them to a
 //! new computer. It is not live sync.
 
+pub mod clash_cmds;
 pub mod contract;
 pub mod from_tray;
 pub mod github_cmds;
