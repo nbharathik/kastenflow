@@ -15,6 +15,7 @@ import type { PagesViewApi } from "../pages/editor/links";
 import { PickPages } from "../tags/AddExistingPages";
 import { FilteredEmpty } from "../tags/bar/FilteredEmpty";
 import { withoutFilters } from "../tags/bar/fields";
+import { FormulaProblems } from "../tags/formula/use-formula-rows";
 import { findInView, groupDef } from "../tags/model";
 import { TagDropZone } from "../tags/TagDropZone";
 import { ViewBar } from "../tags/ViewBar";
@@ -38,7 +39,7 @@ export function PagesView({ api, page }: { api: PagesViewApi; page: () => string
 }
 
 function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh: boolean }) {
-  const { form, shown, schema, view, source, onChange, setKind, set, addPages } = pages;
+  const { form, shown, problems, schema, view, source, onChange, setKind, set, addPages } = pages;
   const [query, setQuery] = useState("");
   const typed = useDeferredValue(query);
   const [picking, setPicking] = useState(fresh);
@@ -95,7 +96,9 @@ function Shown({ pages, page, fresh }: { pages: Pages; page: () => string; fresh
         ) : nothing ? (
           <FilteredEmpty line={view.type === "table" || view.type === "kanban"} onClear={clear} />
         ) : (
-          <ViewBody tag={tag} schema={schema} view={view} notes={listed} pool={shown.notes} onChange={onChange} label={name || "Pages in this view"} {...source} />
+          <FormulaProblems value={problems}>
+            <ViewBody tag={tag} schema={schema} view={view} notes={listed} pool={shown.notes} onChange={onChange} label={name || "Pages in this view"} {...source} />
+          </FormulaProblems>
         )}
       </TagDropZone>
       <Absent shown={shown} />
