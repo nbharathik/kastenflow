@@ -3,8 +3,9 @@
 
 import "./tags.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { cleanTag } from "../library/bulk";
 import { chipStyle, swatch } from "../panel/properties/schemas";
 import { usePlaceState } from "../workspace/place-state";
 import { tagCounts } from "../workspace/tree";
@@ -21,6 +22,7 @@ export function TagsHome() {
   const schemas = useTags((s) => s.schemas);
   const [query, setQuery] = usePlaceState("query", "");
   const [making, setMaking] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
   const asked = useNewTag((s) => s.asked);
   useEffect(() => {
     if (!asked) return;
@@ -33,7 +35,7 @@ export function TagsHome() {
   const tags = useMemo(() => vaultTags(tagCounts(notes), schemas ?? []), [notes, schemas]);
   const q = query.trim().toLowerCase().replace(/^#/, "");
   const shown = q ? tags.filter((t) => t.tag.toLowerCase().includes(q)) : tags;
-  const open = (tag: string, event?: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; button: number }) =>
+  const open = (tag: string, event?: Parameters<typeof howFrom>[0]) =>
     useWorkspace.getState().go(tagPlace(tag), event ? howFrom(event) : "here");
 
   return (
@@ -46,7 +48,19 @@ export function TagsHome() {
         <p>Every tag with its notes. Open one to see it as a table, a board, a list, a gallery or a calendar, or show it inside a page with /database.</p>
       </header>
       <div className="kasten-tags-tools">
-        <input type="search" aria-label="Find a tag" placeholder="Find a tag…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          type="search"
+          aria-label="Find a tag"
+          placeholder="Find a tag…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && q && shown[0]) open(shown[0].tag, e);
+            else if (e.key !== "ArrowDown") return;
+            else list.current?.querySelector("button")?.focus();
+            e.preventDefault();
+          }}
+        />
         <button type="button" className="kasten-tagdb-button is-primary" onClick={() => setMaking(true)}>
           New tag
         </button>
@@ -65,7 +79,7 @@ export function TagsHome() {
       ) : shown.length === 0 ? (
         <p className="kasten-tag-empty">{`No tag matches “${query.trim()}”.`}</p>
       ) : (
-        <ul className="kasten-tags-grid" aria-label="Tags">
+        <ul ref={list} className="kasten-tags-grid" aria-label="Tags">
           {shown.map(({ tag, count, schema }) => {
             const props = schema?.properties ?? [];
             const views = schema ? viewsOf(schema).length : 0;
@@ -97,8 +111,11 @@ export function TagsHome() {
 /** A name for a new tag; it gets a schema file so it has a database at once. */
 function NewTag({ taken, onDone }: { taken: string[]; onDone: (tag: string | null) => void }) {
   const [name, setName] = useState("");
-  const clean = name.trim().replace(/^#+/, "").trim();
-  const clash = taken.includes(clean.toLowerCase());
+  const clean = cleanTag(name);
+  const clash = clean !== null && taken.includes(clean.toLowerCase());
+  // A note could not carry such a tag, so its database would stay empty.
+  const why = clean === null && name.replace(/^[\s#]+/, "") !== "" ? "A tag has letters, digits, -, _ and /, and no spaces" : null;
+  const note = useId();
   const make = async () => {
     if (!clean || clash) return;
     const done = await useTags.getState().saveProperties(clean, []);
@@ -115,7 +132,8 @@ function NewTag({ taken, onDone }: { taken: string[]; onDone: (tag: string | nul
       <input
         autoFocus
         aria-label="New tag name"
-        aria-invalid={clash}
+        aria-invalid={clash || why !== null}
+        aria-describedby={why ? note : undefined}
         placeholder="Tag name, e.g. reading"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -124,6 +142,11 @@ function NewTag({ taken, onDone }: { taken: string[]; onDone: (tag: string | nul
       <button type="submit" disabled={!clean || clash}>
         {clash ? "Already a tag" : "Make it"}
       </button>
+      {why && (
+        <p id={note} role="status" className="kasten-tagdb-new-why">
+          {why}
+        </p>
+      )}
     </form>
   );
 }

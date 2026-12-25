@@ -52,6 +52,18 @@ describe("Tag Database", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "tags", path: "#task" });
   });
 
+  it("Enter opens the first tag found, and a new tag must be one a note can carry", async () => {
+    render(<TagsHome />);
+    const find = await screen.findByRole("searchbox", { name: "Find a tag" });
+    fireEvent.change(find, { target: { value: "tas" } });
+    fireEvent.keyDown(find, { key: "Enter" });
+    expect(useWorkspace.getState().place).toEqual({ view: "tags", path: "#task" });
+    fireEvent.click(screen.getByRole("button", { name: "New tag" }));
+    fireEvent.change(screen.getByLabelText("New tag name"), { target: { value: "two words" } });
+    expect(screen.getByText(/A tag has letters/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Make it" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("shows a tag's views, and saves a new one into its YAML", async () => {
     render(<TagDatabase tag="task" />);
     const tabs = await screen.findByRole("tablist", { name: "Views" });
@@ -174,7 +186,7 @@ describe("Tag Database", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search in this view" }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zebra" } });
     expect(await screen.findByText("No page matches")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByText("Clear search"));
     expect(await screen.findByText("Write intro")).toBeTruthy();
     expect(screen.queryByText("No page matches")).toBeNull();
   });

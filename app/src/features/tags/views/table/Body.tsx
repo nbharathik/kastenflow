@@ -109,14 +109,14 @@ export function Body(props: BodyProps) {
 }
 
 /** `custom`: a table that is not one tag's (a project's saved table), so no tag is to blame. */
-export function Empty({ filtered, custom }: { filtered: boolean; custom: boolean }) {
+export function Empty({ filtered, searched, custom }: { filtered: boolean; searched: boolean; custom: boolean }) {
   return (
     <div role="row" className="kasten-table-empty-row">
       <div role="gridcell" className="kasten-table-empty">
         <span aria-hidden="true" className="kasten-table-empty-icon">
           <Icon name="table" className="size-5" />
         </span>
-        {filtered ? "No notes match this view’s filters." : custom ? "Nothing in this table yet. Add the first page with New below." : "No notes carry this tag yet. Add the first with New below."}
+        {searched ? "No page holds what you search for." : filtered ? "No notes match this view’s filters." : custom ? "Nothing in this table yet. Add the first page with New below." : "No notes carry this tag yet. Add the first with New below."}
       </div>
     </div>
   );

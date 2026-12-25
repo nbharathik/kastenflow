@@ -10,15 +10,18 @@ interface Props {
   onClear(): void;
   /** One line over a view that still has something to show, such as a table's columns. */
   line?: boolean;
+  /** Only the search leaves nothing, no filter. */
+  searched?: boolean;
 }
 
-export function FilteredEmpty({ onClear, line = false }: Props) {
-  if (!line) return <EmptyState icon="filter" title="No page matches" action={{ label: "Clear filters", run: onClear }} />;
+export function FilteredEmpty({ onClear, line = false, searched = false }: Props) {
+  const label = searched ? "Clear search" : "Clear filters";
+  if (!line) return <EmptyState icon={searched ? "search" : "filter"} title="No page matches" action={{ label, run: onClear }} />;
   return (
     <p className="kasten-bar-nothing" role="status">
       <span>No page matches</span>
       <Button size="sm" onClick={onClear}>
-        Clear filters
+        {label}
       </Button>
     </p>
   );
