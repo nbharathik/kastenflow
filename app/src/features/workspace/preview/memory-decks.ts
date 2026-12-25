@@ -2,7 +2,11 @@
 // with the hash they were read with, and decks in the trash. Inside the app
 // the core does this (kasten-core's deck module and engine/decks.rs).
 
-import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import { deckLink } from "../../../lib/kasten-links";
+import type { DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { relinkBoards } from "./board-extras";
+import { retarget } from "./diagram-text";
 import { MemoryBoards } from "./memory-boards";
 import { contentHash, slugify, stamps } from "./vault-text";
 
@@ -121,6 +125,34 @@ export class MemoryDecks extends MemoryBoards {
     decks[path] = text;
     this.persist();
     return path;
+  }
+
+  /** Moves a deck, and the links that named it (engine/deck_move.rs). The preview keeps no history of decks and no scripts beside them. */
+  async moveDeck(path: string, project: string | null): Promise<DeckMoved> {
+    const text = this.deckText(path);
+    if (path.startsWith("templates/")) throw new Error("A slide template stays in the vault's templates folder");
+    if (project && !(await this.list()).some((n) => n.path === `projects/${project}/_project.md`)) throw new Error(`No project called ${project}`);
+    const dir = project ? `projects/${project}/decks` : "library";
+    if (path.slice(0, path.lastIndexOf("/")) === dir) return { path, moves: [], relinked: [], commit: null };
+    const decks = this.data.decks!;
+    let to = `${dir}/${stemOf(path)}.deck`;
+    for (let n = 2; decks[to] !== undefined; n++) to = `${dir}/${stemOf(path)}-${n}.deck`;
+    // A link by file name alone follows when no other deck has the name.
+    const alone = Object.keys(decks).filter((each) => stemOf(each).toLowerCase() === stemOf(path).toLowerCase()).length === 1;
+    decks[to] = text;
+    delete decks[path];
+    const address = (text: string) => text.split(deckLink(path)).map((part, i) => (i === 0 ? part : (/^[\w.%/-]/.test(part) ? deckLink(path) : deckLink(to)) + part)).join("");
+    const relinked: string[] = [];
+    for (const [page, file] of Object.entries(this.data.files)) {
+      const { prefix, body } = splitFrontmatter(file.text);
+      const next = address(retarget(body, path, to, alone) ?? body);
+      if (next === body) continue;
+      this.put(page, prefix + next);
+      relinked.push(page);
+    }
+    relinked.push(...relinkBoards(this.data.boards, [[path, to]]));
+    this.persist();
+    return { path: to, moves: [[path, to]], relinked, commit: null };
   }
 
   async saveDeck(path: string, text: string, baseHash: string): Promise<DeckSaved> {

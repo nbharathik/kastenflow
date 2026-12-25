@@ -5,6 +5,8 @@
 
 import { lazy } from "react";
 
+import { DECK_PARTS, SlidesHome, whenDecks } from "../features/slides/preload";
+
 const inbox = () => import("../features/inbox/Inbox");
 const journal = () => import("../features/journal/JournalView");
 const calendar = () => import("../features/calendar/CalendarView");
@@ -16,7 +18,6 @@ const settings = () => import("../features/workspace/views/settings/SettingsWind
 const tagsHome = () => import("../features/tags/TagsHome");
 const tagDatabase = () => import("../features/tags/TagDatabase");
 const boardsHome = () => import("../features/boards/BoardsHome");
-const slidesHome = () => import("../features/slides/SlidesHome");
 const tasks = () => import("../features/tasks/TasksView");
 const trash = () => import("../features/workspace/views/Trash");
 const reader = () => import("../features/sources/reader/PdfReader");
@@ -32,6 +33,7 @@ const reviewScreens = () => import("../features/review-screens/ReviewScreens");
 /** A project page's home; the page loads it itself, this only fetches it early. */
 const projectHome = () => import("../features/projects/ProjectHome");
 
+export { SlidesHome };
 export const Inbox = lazy(() => inbox().then((m) => ({ default: m.Inbox })));
 export const JournalView = lazy(() => journal().then((m) => ({ default: m.JournalView })));
 export const CalendarView = lazy(() => calendar().then((m) => ({ default: m.CalendarView })));
@@ -44,7 +46,6 @@ export const SettingsWindow = lazy(() => settings().then((m) => ({ default: m.Se
 export const TagsHome = lazy(() => tagsHome().then((m) => ({ default: m.TagsHome })));
 export const TagDatabase = lazy(() => tagDatabase().then((m) => ({ default: m.TagDatabase })));
 export const BoardsHome = lazy(() => boardsHome().then((m) => ({ default: m.BoardsHome })));
-export const SlidesHome = lazy(() => slidesHome().then((m) => ({ default: m.SlidesHome })));
 export const Tasks = lazy(() => tasks().then((m) => ({ default: m.Tasks })));
 export const Trash = lazy(() => trash().then((m) => ({ default: m.Trash })));
 /** The PDF reader brings pdf.js, whose own code loads with the first PDF. */
@@ -79,6 +80,8 @@ export function preloadViews(views: readonly (() => Promise<unknown>)[] = PRELOA
     const view = queue.shift();
     // Loading ahead of need: the view loads the same code itself when it is opened.
     if (view) void view().catch(() => {}).finally(() => whenIdle(next));
+    // Slides last: they are the largest, and only a vault that has decks needs them.
+    else if (views === PRELOADED) whenDecks(() => preloadViews(DECK_PARTS, whenIdle));
   };
   whenIdle(next);
 }

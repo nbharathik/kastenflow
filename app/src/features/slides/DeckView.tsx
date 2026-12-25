@@ -1,6 +1,7 @@
-import { SlidesEditor, type EditorSession } from "@kasten-slides/react";
+import { OpeningDeck, SlidesEditor, type EditorSession } from "@kasten-slides/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { fileUrl } from "../../lib/vault/file-url";
 import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
@@ -16,9 +17,12 @@ import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
+import { keptPreview, previewOf } from "./previews";
 import "./slides.css";
 
 type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
+
+const imageUrl = (file: string) => fileUrl(file) ?? undefined;
 
 /** A deck open in a tab: the editor on the file, saving through the vault. */
 export function DeckView({ path }: { path: string }) {
@@ -81,7 +85,16 @@ export function DeckView({ path }: { path: string }) {
     };
   }, [client, path, wanted]);
 
-  if (!loaded) return <Wait view label="Opening the deck" />;
+  // The slide it opens on, in its place, until the editor draws it: from the file once it is read, before that from what the list of decks read.
+  const text = loaded?.status === "ready" ? loaded.text : null;
+  const picture = useMemo(() => (text === null ? keptPreview(path) : previewOf(text)), [path, text]);
+  const opening = picture ? (
+    <div className="ks-host h-full">
+      <OpeningDeck deck={picture} ui={deckUi(path)} imageUrl={imageUrl} />
+    </div>
+  ) : null;
+
+  if (!loaded) return opening ?? <Wait view label="Opening the deck" />;
   if (loaded.status === "failed") {
     return (
       <ErrorState title="This deck could not be opened." message={loaded.message} onRetry={() => setTry((n) => n + 1)} />
@@ -99,6 +112,7 @@ export function DeckView({ path }: { path: string }) {
         routeOrphanKeys={routeOrphanKeys}
         // The window as it was left (panel, slide, picks, filmstrip), so a tab whose view was put away opens as it was.
         initialUi={deckUi(path)}
+        placeholder={opening}
         onUiChange={(snapshot) => keepDeckUi(path, snapshot)}
         onError={(message) => toast(message, "failed")}
         onSession={(session, ui) => {
