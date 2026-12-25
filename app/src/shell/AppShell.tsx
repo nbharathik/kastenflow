@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Activity, useEffect, useRef, useState } from "react";
 
 import { useRoomGlide } from "../lib/room-glide";
 import { lazyNow } from "../lib/lazy-now";
@@ -57,6 +57,7 @@ import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
+import { useBackRequest } from "../features/projects/back/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
@@ -109,6 +110,7 @@ const ResearchOverlays = laterPart(() => import("../features/references/Research
 // "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
 const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then((m) => m.default), WHEN_ASKED);
 // "Export a project" (a bundle in a folder) loads when it is asked for.
+const ProjectBackDialog = laterPart(() => import("../features/projects/back/ProjectBackDialog").then((m) => m.default), WHEN_ASKED);
 const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
@@ -195,6 +197,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const writingMaths = useMathsDialog((s) => s.open);
   const comparing = useCompareDialog((s) => s.request !== null);
+  const takingBack = useBackRequest((s) => s.project !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
   const organising = useOrganise((s) => s.request !== null);
@@ -313,14 +316,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                 <Panes />
                 {peeked && <PagePeek />}
               </div>
-              {stackOpen && !focusMode && (
-                <SideStack />
-              )}
-              {panelsOpen && !focusMode && (
-                <ViewBoundary place="ai-panels">
-                  <AiPanels />
-                </ViewBoundary>
-              )}
+              {/* Out of sight in focus mode, and as they were after it. */}
+              <Activity mode={focusMode ? "hidden" : "visible"}>
+                {stackOpen && <SideStack />}
+                {panelsOpen && (
+                  <ViewBoundary place="ai-panels">
+                    <AiPanels />
+                  </ViewBoundary>
+                )}
+              </Activity>
               <ChatHost />
             </div>
           )}
@@ -371,6 +375,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {exporting && (
         <ExportProject />
+      )}
+      {takingBack && (
+        <ProjectBackDialog />
       )}
       {publishing && (
         <PublishDialog />

@@ -19,11 +19,11 @@ startBrowserLink();
 
 export const browserContributions: PluginContributions = {
   commands: [
-    { id: "browser", label: "Open browser", words: "web internet site page search google capture clip", when: browserOn, run: openBrowser },
-    { id: "browser-address", label: "Browser: go to the address box", words: "web url search location bar", when: onBrowserTab, run: () => runBrowserCommand("address") },
-    { id: "browser-capture-page", label: "Browser: capture the page", words: "web clip save keep bookmark", when: onBrowserTab, run: () => runBrowserCommand("capture-page") },
-    { id: "browser-capture-selection", label: "Browser: capture the selection", words: "web clip save keep quote highlight", when: onBrowserTab, run: () => runBrowserCommand("capture-selection") },
-    { id: "browser-save-paper", label: "Browser: save the page as a paper", words: "web reference bibliography citation article doi arxiv journal cite", when: onBrowserTab, run: () => runBrowserCommand("save-paper") },
+    { id: "browser", label: "Open browser", words: "web internet site page search google capture clip", when: browserOn, why: "The browser is off. Settings → Browser turns it on", run: openBrowser },
+    { id: "browser-address", label: "Browser: go to the address box", words: "web url search location bar", when: onBrowserTab, why: "Open a browser tab first", run: () => runBrowserCommand("address") },
+    { id: "browser-capture-page", label: "Browser: capture the page", words: "web clip save keep bookmark", when: onBrowserTab, why: "Open a browser tab first", run: () => runBrowserCommand("capture-page") },
+    { id: "browser-capture-selection", label: "Browser: capture the selection", words: "web clip save keep quote highlight", when: onBrowserTab, why: "Open a browser tab first", run: () => runBrowserCommand("capture-selection") },
+    { id: "browser-save-paper", label: "Browser: save the page as a paper", words: "web reference bibliography citation article doi arxiv journal cite", when: onBrowserTab, why: "Open a browser tab first", run: () => runBrowserCommand("save-paper") },
   ],
   settingsSection: { title: "Browser", render: BrowserSettings },
 };

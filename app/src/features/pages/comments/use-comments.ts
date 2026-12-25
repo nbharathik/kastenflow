@@ -30,6 +30,8 @@ export interface CommentsModel {
   text: PageText | null;
   /** Why the comments could not be read, if they could not. */
   error: string | null;
+  /** Reads them again after an error. */
+  again(): void;
   /** Adds a comment; false when it was refused (the reason is a toast). */
   add(text: string, anchor: CommentAnchor): Promise<boolean>;
   resolve(id: string, resolved: boolean): Promise<void>;
@@ -56,6 +58,7 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
   const stamp = useStamp("annotations");
   const [comments, setComments] = useState<PageComment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -76,7 +79,7 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     return () => {
       live = false;
     };
-  }, [client, path, stamp, enabled]);
+  }, [client, path, stamp, enabled, round]);
 
   // The editor is a ref, so the text is read again when it becomes ready and when the body changes.
   const text = useMemo(() => (enabled ? (editor.current?.annotationText() ?? null) : null), [editor, enabled, ready, body]);
@@ -120,6 +123,8 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [client, path, replace],
   );
 
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
   const show = useCallback(
     (item: PlacedComment) => {
       const range = "range" in item.place ? item.place.range : null;
@@ -129,5 +134,5 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [editor],
   );
 
-  return { path, placed, text, error, add, resolve, attach, show };
+  return { path, placed, text, error, again, add, resolve, attach, show };
 }

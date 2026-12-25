@@ -120,7 +120,7 @@ describe("Home", () => {
     await home({ ...TEMPLATES, "library/idea.md": "---\ntitle: An idea\n---\nText.\n" });
     expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Customize home" }));
-    const menu = screen.getByRole("dialog", { name: "Customize home" });
+    const menu = await screen.findByRole("dialog", { name: "Customize home" });
     const reset = within(menu).getByRole("button", { name: "Reset to the usual layout" }) as HTMLButtonElement;
     expect(reset.disabled).toBe(true);
     fireEvent.click(within(menu).getByRole("checkbox", { name: /This week/ }));

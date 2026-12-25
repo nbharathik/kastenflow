@@ -1,7 +1,7 @@
 //! Reading history: the commits that touched a note, and a file's text at
 //! any commit.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use git2::{Oid, Sort};
@@ -394,6 +394,39 @@ impl History {
             .ok()
             .and_then(|h| h.target())
             .map(|id| id.to_string())
+    }
+
+    /// Every file of the vault at `rev`, with the id of what it holds.
+    pub(crate) fn ids_at(&self, rev: &str) -> Result<BTreeMap<String, Oid>> {
+        let repo = self.repo();
+        let tree = repo.revparse_single(rev)?.peel_to_commit()?.tree()?;
+        let mut out = BTreeMap::new();
+        tree.walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+            if entry.kind() == Some(git2::ObjectType::Blob) {
+                out.insert(format!("{dir}{}", entry.name().unwrap_or("")), entry.id());
+            }
+            git2::TreeWalkResult::Ok
+        })?;
+        Ok(out)
+    }
+
+    /// The entry that held the vault as this computer had it at `until`, and
+    /// when it was made. None when the history begins later.
+    pub(crate) fn as_of(&self, until: u64) -> Result<Option<(String, u64)>> {
+        let repo = self.repo();
+        let mut commit = repo.head()?.peel_to_commit()?;
+        loop {
+            let time = u64::try_from(commit.time().seconds()).unwrap_or(0) * 1000;
+            if time <= until {
+                return Ok(Some((commit.id().to_string(), time)));
+            }
+            // The first parent is what was here before the entry; the others
+            // came from another computer.
+            let Ok(before) = commit.parent(0) else {
+                return Ok(None);
+            };
+            commit = before;
+        }
     }
 
     /// Every file in a commit, with forward-slash paths.

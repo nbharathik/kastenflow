@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 
 import { lazyNow } from "../../../lib/lazy-now";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
+import { Wait } from "../../../ui/Wait";
 import type { LinkProvider, SmartPageLink, SmartStarter } from "../../pages/editor/links";
 import { projectOfPath } from "../../smart/availability";
 import { smartGate } from "../../smart/gallery/turn-on";
@@ -60,7 +61,7 @@ export function smartLinks(page: () => string): SmartLinks {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={spec.path}>
-          <LazySmartBlock waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the smart page…</p>} pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
+          <LazySmartBlock waiting={<Wait className="py-6 text-center" label="Opening the smart page" />} pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
         </ViewBoundary>,
       );
       return () => root.unmount();

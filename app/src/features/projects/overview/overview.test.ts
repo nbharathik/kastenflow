@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
-import { DEFAULT_COLUMNS, MAX_TABLES, addTable, cleanName, newTable, overviewProp, readOverview, readTable, removeTable, replaceTable, tableNotes, tableText } from "./overview";
+import { DEFAULT_COLUMNS, MAX_TABLES, addTable, changeFixed, cleanName, newTable, overviewProp, readOverview, readTable, removeTable, replaceTable, tableNotes, tableText, viewNamed } from "./overview";
 
 const note = (path: string, over: Partial<NoteMeta> = {}): NoteMeta => ({
   path,
@@ -95,6 +95,14 @@ describe("a project's saved tables", () => {
     expect(replaceTable(overview, "A", { ...a, name: "  " }).tables.map((t) => t.name)).toEqual(["A", "B"]);
     expect(removeTable(overview, "a").tables.map((t) => t.name)).toEqual(["B"]);
     expect(removeTable(overview, "nope")).toEqual(overview);
+  });
+
+  it("keeps how the list of pages is sorted and filtered, and no added view stands for it", () => {
+    const pages = viewNamed({ tables: [] }, "pages")!;
+    const saved = overviewProp(changeFixed({ tables: [] }, "pages", { ...pages, sort: [{ key: "title", dir: "asc" }] }));
+    const back = readOverview({ overview: saved });
+    expect(back.tables).toEqual([]);
+    expect(viewNamed(back, "Pages")).toMatchObject({ name: "Pages", type: "list", of: "pages", sort: [{ key: "title", dir: "asc" }] });
   });
 
   it("reads one table's text", () => {

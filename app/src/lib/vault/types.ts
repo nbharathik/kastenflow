@@ -48,14 +48,14 @@ import type { ReferenceOps } from "./reference-types";
 import type { ReplaceOps } from "./replace-types";
 import type { Revision, RevisionOps } from "./revision-types";
 import type { SourceOps } from "./source-types";
-import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
+import type { BackupStatus, CommitInfo, Emptied, ProjectBack, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
 export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, ThingPlace, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
-export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
+export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, ProjectBack, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
 
 // Tags, their schemas and views, starter kits: see tag-types.ts.
 export type { AddedKit, ChartInterval, ChartKind, ChartMeasure, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
@@ -268,6 +268,10 @@ export interface VaultClient
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
+  /** What taking one project back to how it was at `until` (ms) would change. */
+  projectBack(project: string, until: number): Promise<ProjectBack>;
+  /** Takes one project back to how it was then, as one commit; the rest of the vault stays. Undo takes it back with `undoCommit`. */
+  restoreProjectTo(project: string, until: number): Promise<VaultRestore>;
   /** Commits the typing done so far (on leaving a page). */
   commitEdits(): Promise<string | null>;
   status(): Promise<VaultStatus>;
