@@ -91,7 +91,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
       setQuery(view, find.seed);
     }
     if (find.replace) setReplacing(true);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     input.current?.select();
   }, [view, find]);
 
@@ -115,7 +115,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
     if (all) replaceAll(view, replacement);
     else replaceCurrent(view, replacement);
     replaced.current = true;
-    if (!stay) input.current?.focus();
+    if (!stay) input.current?.focus({ preventScroll: true });
   };
   const keys = (event: ReactKeyboardEvent, enter: () => void) => {
     // Right after a replace, undo is for the page and not for the words in the field.
