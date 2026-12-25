@@ -229,21 +229,21 @@ impl Writer<'_> {
         let ordered = list.name == "ol";
         let mut lines: Vec<String> = Vec::new();
         // Markdown counts from 0 up to nine digits.
-        let mut n = list
+        let first = list
             .attr("start")
             .and_then(|start| start.trim().parse::<u32>().ok())
             .filter(|start| *start < 100_000_000)
             .unwrap_or(1);
-        for item in list.children.iter().filter_map(|c| match c {
+        let items = list.children.iter().filter_map(|c| match c {
             Node::Element(e) if e.name == "li" => Some(e),
             _ => None,
-        }) {
+        });
+        for (n, item) in (first..).zip(items) {
             let marker = if ordered {
                 format!("{n}. ")
             } else {
                 "- ".to_owned()
             };
-            n += 1;
             let deeper = format!("{indent}{}", " ".repeat(marker.len()));
             let under = |text: &str| text.replace('\n', &format!("\n{deeper}"));
             let mut after_block = false;
