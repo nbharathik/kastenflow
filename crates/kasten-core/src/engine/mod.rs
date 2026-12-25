@@ -137,6 +137,8 @@ mod structure_agent;
 mod tag_lists;
 mod tag_many;
 pub mod tag_props;
+mod tag_rename;
+pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
 mod undo;

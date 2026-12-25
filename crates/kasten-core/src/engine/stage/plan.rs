@@ -37,6 +37,7 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::CreateProject { .. } => "A new project",
         AgentOp::SetProjectState { .. } => "A change to a project's state",
         AgentOp::SetTagViews { .. } => "A change to a tag's views",
+        AgentOp::RenameTag { .. } => "Giving a tag another name",
         AgentOp::SetViewOrder { .. } => "A change to the order of a table's rows",
         AgentOp::SaveSource { .. } | AgentOp::AppendLatexFile { .. } => "A change to a LaTeX file",
         AgentOp::CreateLatexDoc { .. } => "A new LaTeX document",

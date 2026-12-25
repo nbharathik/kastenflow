@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 34] = [
+pub const TOOLS: [&str; 35] = [
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -21,6 +21,7 @@ pub const TOOLS: [&str; 34] = [
     "list_setups",
     "set_project_state",
     "set_tag_views",
+    "rename_tag",
     "set_view_order",
     "read_page_blocks",
     "edit_page",
@@ -112,6 +113,11 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "set_tag_views" => format!(
             "change the views of #{}",
             text(input, "tag").trim_start_matches('#')
+        ),
+        "rename_tag" => format!(
+            "rename #{} to #{}",
+            text(input, "tag").trim_start_matches('#'),
+            text(input, "to").trim_start_matches('#')
         ),
         "set_view_order" => format!(
             "put the rows of the view “{}” of #{} in order",
@@ -254,6 +260,24 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
                 text(input, "tag").trim_start_matches('#')
             ),
             own(text(done, "path")),
+        ),
+        "rename_tag" => (
+            format!(
+                "{} #{} {} #{}",
+                if done["merging"] == true {
+                    "Merged"
+                } else {
+                    "Renamed"
+                },
+                text(done, "from"),
+                if done["merging"] == true {
+                    "into"
+                } else {
+                    "to"
+                },
+                text(done, "to")
+            ),
+            own(text(done, "database")),
         ),
         "set_view_order" => (
             format!(

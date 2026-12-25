@@ -123,7 +123,7 @@ pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
     ProjectSummary, TaskCounts,
 };
-pub use engine::{MAX_TAGGED, TagAdded};
+pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};

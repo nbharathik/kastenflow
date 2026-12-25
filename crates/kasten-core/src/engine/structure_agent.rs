@@ -85,6 +85,7 @@ impl Kasten {
             }
             AgentOp::SetProjectState { path, state } => self.check_project_state(path, state),
             AgentOp::SetTagViews { tag, views } => self.tag_views_refusals(tag_name(tag), views),
+            AgentOp::RenameTag { tag, to } => self.tag_rename_refusals(tag, to),
             AgentOp::UpdateProps { path, props } => state_keys_refused(path, props),
             _ => Ok(()),
         }
@@ -184,6 +185,11 @@ impl Kasten {
                     OpClass::Ordinary
                 })
             }
+            // It writes in every note of the tag, however few they are.
+            AgentOp::RenameTag { .. } => Ok(OpClass::Always(
+                "A new name for a tag changes every note that has it, so it always waits for review"
+                    .to_owned(),
+            )),
             AgentOp::SetTagViews { tag, views } if !self.trusted(&session.id, now) => {
                 let name = tag_name(tag);
                 let kept: Vec<String> = views
@@ -270,6 +276,13 @@ impl Kasten {
                 let files = setup.as_deref().map_or(0, |id| file_count(&self.vault, id));
                 (vec![], 1 + files)
             }
+            AgentOp::RenameTag { tag, .. } => {
+                let name = tag_name(tag);
+                let has =
+                    |n: &crate::note::NoteMeta| n.tags.iter().any(|t| t.eq_ignore_ascii_case(name));
+                let notes = self.list()?.into_iter().filter(has);
+                (notes.map(|n| n.path).collect(), 0)
+            }
             other => match other.path() {
                 Some(path) => (vec![path.to_owned()], 0),
                 None => (vec![], 0),
@@ -309,6 +322,10 @@ impl Kasten {
             AgentOp::SetTagViews { tag, views } => {
                 let schema = self.set_tag_views(actor, tag, views, now)?;
                 json!({ "path": schema.path, "views": schema.views })
+            }
+            AgentOp::RenameTag { tag, to } => {
+                let done = self.rename_tag(actor, tag, to, now)?;
+                serde_json::to_value(done).map_err(|e| Error::Invalid(e.to_string()))?
             }
             other => {
                 return Err(Error::Invalid(format!(
@@ -386,7 +403,50 @@ impl Kasten {
                     names.join(", ")
                 )
             }
+            AgentOp::RenameTag { tag, to } => self.tag_rename_words(tag, to),
             _ => String::new(),
         }
+    }
+
+    /// What a reviewer reads of a tag's new name: how much it touches.
+    fn tag_rename_words(&self, tag: &str, to: &str) -> String {
+        let (from, to) = (tag_name(tag), tag_name(to));
+        let plan = match self.plan_tag_rename(from, to) {
+            Ok(plan) => plan,
+            Err(why) => return format!("Rename #{from} to #{to}. It cannot be done now: {why}"),
+        };
+        let (from, to) = (&plan.from, &plan.to);
+        let mut words = if plan.merging {
+            format!("Merge #{from} into #{to}, which is there already")
+        } else {
+            format!("Rename #{from} to #{to}")
+        };
+        let count = |n: usize, one: &str, many: &str| match n {
+            0 => None,
+            1 => Some(format!("1 {one}")),
+            n => Some(format!("{n} {many}")),
+        };
+        let parts: Vec<String> = [
+            count(plan.notes, "note", "notes"),
+            count(plan.templates, "template", "templates"),
+            count(plan.pages, "page that links to it", "pages that link to it"),
+            count(plan.boards.len(), "board", "boards"),
+            count(plan.collections.len(), "collection", "collections"),
+            count(plan.projects.len(), "project", "projects"),
+            count(plan.smart_pages.len(), "smart page", "smart pages"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !parts.is_empty() {
+            words.push_str(&format!(". It changes {}", parts.join(", ")));
+        }
+        if !plan.differs.is_empty() {
+            words.push_str(&format!(
+                ". Both have {} with different types: those of #{to} hold",
+                plan.differs.join(", ")
+            ));
+        }
+        words
     }
 }

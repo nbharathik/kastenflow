@@ -220,7 +220,8 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => (None, None, self.structure_words(op, &title)),
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => (None, None, self.structure_words(op, &title)),
             AgentOp::SetViewOrder { .. } => (None, None, self.view_order_words(op)),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
