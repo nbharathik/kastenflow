@@ -17,6 +17,7 @@ import { knownText, withKnownTexts } from "./columns/known-text";
 import { findPagesViews } from "./pages-view/remark";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
+import { withoutDeep } from "./too-deep";
 
 /** Top-level nodes of a document, in order. */
 export function topLevel(doc: Node): Node[] {
@@ -97,7 +98,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
 
   const write = (nodes: Node[]) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace).map(withoutBlankLines)));
 
-  const treeOf = (markdown: string) => (remark.parse(markdown) as unknown as { children: MdNode[] }).children;
+  const treeOf = (markdown: string) => withoutDeep((remark.parse(markdown) as unknown as { children: MdNode[] }).children, markdown);
 
   return {
     blockRanges: (markdown) => rangesOf(treeOf(markdown), markdown),
