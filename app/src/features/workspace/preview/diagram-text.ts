@@ -113,7 +113,13 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** `body` with each link to `old` naming `next` instead, or null when none did. A link by file name alone follows only
  * when `bareFollows` (nothing else has that file name). Heading and alias stay (links.rs). */
 export function retarget(body: string, old: string, next: string, bareFollows: boolean): string | null {
-  return retargetWith(body, (target) => (target === old ? next : bareFollows && target.toLowerCase() === nameOf(old).toLowerCase() ? nameOf(next) : null));
+  return retargetWith(body, (target) => {
+    // A link to the picture beside a diagram shows the diagram too, and the picture went along.
+    const picture = target.endsWith(".svg") ? ".svg" : "";
+    const source = picture ? target.slice(0, -picture.length) : target;
+    if (source === old) return next + picture;
+    return bareFollows && source.toLowerCase() === nameOf(old).toLowerCase() ? nameOf(next) + picture : null;
+  });
 }
 
 /** `body` with the target of each link that `now` answers for written as it says, or null when it answered for none. */

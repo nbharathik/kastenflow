@@ -73,7 +73,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
   const layout = useWorkspace((s) => s.layout);
-  const diagramsWork = useDiagramHost((s) => s.modal !== null || s.queue.length > 0 || s.pngs.length > 0);
+  const diagramsWork = useDiagramHost((s) => s.modal !== null || s.renaming !== null || s.queue.length > 0 || s.pngs.length > 0);
   useWindowTitle();
   useFileDropGuard();
   useWebLinks();
