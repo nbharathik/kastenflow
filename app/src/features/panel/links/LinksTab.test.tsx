@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
+import { undoLast } from "../../workspace/undo";
 import { openWithPanel, toasts } from "../test-page";
 
 const SEED = {
@@ -120,6 +121,11 @@ describe("Links tab", () => {
     expect(await text("library/mention.md")).toContain("[[Welcome|welcome]]");
     await expect.poll(toasts).toContain("Linked 2 mentions");
     await expect.poll(() => mentions.textContent).toContain("No page names “Welcome” without linking it.");
+    // One Undo gives every page its words back.
+    await act(() => undoLast());
+    expect(await text("library/other.md")).not.toContain("[[Welcome]] back.");
+    expect(await text("library/mention.md")).toContain("and welcome everyone.");
+    await expect.poll(() => within(mentions).queryByRole("button", { name: "Link it in Other" })).toBeTruthy();
   });
 
   it("lists the whiteboards the note is on, and opens one", async () => {

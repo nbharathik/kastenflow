@@ -12,12 +12,14 @@ import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { dragNotes } from "../../workspace/drag";
 import { directoryOf, placeOf } from "../../workspace/links";
-import { iconOf, readable } from "../../workspace/names";
-import { flushPath, takeIn } from "../../workspace/page/open-page";
-import { useWorkspace } from "../../workspace/store";
+import { readable } from "../../workspace/names";
+import { bodiesBack, landed, type BodyChange } from "../../workspace/page/body-back";
+import { flushPath } from "../../workspace/page/open-page";
+import { howFrom, useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { whereIfShared } from "../../workspace/where";
 import { errorText, type PanelPage } from "../page-edit";
+import { useAsListed } from "./as-listed";
 import { linkMention } from "./link-mention";
 import { LinksOut } from "./LinksOut";
 import { OnBoards } from "./OnBoards";
@@ -42,19 +44,19 @@ function othersStamp(notes: NoteMeta[], path: string): string {
 }
 
 /** Links the first plain mention of `note` in the note at `path`, by path
- * when its title from there would find another page; false when none is left. */
-export async function linkIn(client: VaultClient, path: string, note: NoteMeta): Promise<boolean> {
+ * when its title from there would find another page. What was changed, for
+ * its Undo; null when no mention is left. */
+export async function linkIn(client: VaultClient, path: string, note: NoteMeta): Promise<BodyChange | null> {
   // That page may be open too, and be typed in.
   await flushPath(path);
   const file = await client.read(path);
   const named = directoryOf(useWorkspace.getState().notes).targetFor(note, placeOf(file.meta));
   const next = linkMention(splitFrontmatter(file.text).body, note.title, named.alias ? named.target : undefined);
-  if (next === null) return false;
+  if (next === null) return null;
   const saved = await client.saveBody(path, next, file.hash);
-  useWorkspace.getState().noteChanged(saved.note.meta);
-  takeIn(saved.note);
+  landed(saved.note);
   if (saved.status === "conflict") throw new Error(`“${file.meta.title}” changed meanwhile, so the link went into a copy`);
-  return true;
+  return { was: file, saved: saved.note };
 }
 
 /** The snippet with the title picked out. */
@@ -76,6 +78,7 @@ function Snippet({ text, title }: { text: string; title: string }) {
 
 function LinkRow({ link, title, action }: { link: Backlink; title: string; action?: ReactNode }) {
   const openPath = useWorkspace((s) => s.openPath);
+  const { title: name, icon } = useAsListed(link);
   // Where the page lives, when another page shares its title.
   const where = useWorkspace((s) => {
     const note = noteAt(s.notes, link.path);
@@ -83,9 +86,9 @@ function LinkRow({ link, title, action }: { link: Backlink; title: string; actio
   });
   return (
     <li className="kasten-link" draggable onDragStart={(e) => dragNotes(e, [link.path])}>
-      <button type="button" className="kasten-link-open" title={`Open ${link.title}${where ? ` (${where})` : ""}`} onClick={() => openPath(link.path)}>
+      <button type="button" className="kasten-link-open" title={`Open ${name}${where ? ` (${where})` : ""} (Ctrl+click: new tab)`} onClick={(e) => openPath(link.path, howFrom(e))}>
         <span className="kasten-link-title">
-          <IconOrEmoji icon={iconOf({ icon: link.icon, kind: "page" })} /> {link.title}
+          <IconOrEmoji icon={icon} /> {name}
           {where && <span className="kasten-link-where"> · {where}</span>}
         </span>
         {link.snippet && <Snippet text={link.snippet} title={title} />}
@@ -127,32 +130,37 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
   }, [client, note.title, note.path, stamp, round]);
 
   const { toast } = useWorkspace.getState();
+  const again = () => setRound((r) => r + 1);
   const link = async (mention: Backlink) => {
     setBusy(mention.path);
     try {
       const done = await linkIn(client, mention.path, note);
-      toast(done ? `Linked “${note.title}” in “${mention.title}”` : `“${mention.title}” has no plain mention of “${note.title}” to link`);
+      if (done) toast(`Linked “${note.title}” in “${mention.title}”`, bodiesBack(client, [done], again));
+      else toast(`“${mention.title}” has no plain mention of “${note.title}” to link`);
     } catch (err) {
       toast(errorText(err), "failed");
     } finally {
       setBusy(null);
-      setRound((r) => r + 1);
+      again();
     }
   };
   const linkAll = async (mentions: Backlink[]) => {
     setBusy("all");
-    let linked = 0;
+    const done: BodyChange[] = [];
     for (const mention of mentions) {
       try {
-        if (await linkIn(client, mention.path, note)) linked++;
+        const change = await linkIn(client, mention.path, note);
+        if (change) done.push(change);
       } catch (err) {
         toast(errorText(err), "failed");
       }
     }
     setBusy(null);
-    setRound((r) => r + 1);
+    again();
     const noun = (n: number) => `${n} mention${n === 1 ? "" : "s"}`;
-    toast(linked === mentions.length ? `Linked ${noun(linked)}` : `Linked ${linked} of ${noun(mentions.length)}`);
+    const said = done.length === mentions.length ? `Linked ${noun(done.length)}` : `Linked ${done.length} of ${noun(mentions.length)}`;
+    if (done.length > 0) toast(said, bodiesBack(client, done, again));
+    else toast(said);
   };
 
   if (error) return <p className="kasten-panel-empty">Links could not be read: {error}</p>;

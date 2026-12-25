@@ -54,7 +54,7 @@ describe("journal", () => {
     await expect.poll(() => exists(today)).toBe(true);
     expect(await exists(yesterday)).toBe(false);
     expect(row(days, today).getAttribute("aria-current")).toBe("date");
-    expect(row(days, yesterday).textContent).toContain("No entry");
+    expect(row(days, yesterday).querySelector(".sr-only")?.textContent).toBe("Nothing written");
     expect(row(days, yesterday).classList.contains("is-empty")).toBe(true);
     expect(row(days, twoDaysAgo).textContent).toContain("Walked by the river.");
   });
@@ -141,5 +141,22 @@ describe("the journal past midnight", () => {
     await act(async () => new Promise((done) => setTimeout(done, 50)));
     expect((screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement).value).toBe(longDay(eve));
     expect(await exists(next)).toBe(false);
+  });
+
+  it("goes to the new day when Journal is pressed again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at(eve, 23, 59));
+    await openJournal();
+    await screen.findByRole("textbox", { name: "Page title" }, { timeout: 20_000 });
+    vi.setSystemTime(at(next, 0, 1));
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    // The tab names the day it stays on, and goes back to it.
+    expect(useWorkspace.getState().place).toEqual({ view: "journal", path: journalPath(eve) });
+    const sidebar = screen.getByRole("navigation", { name: "Sidebar" });
+    await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: /^Journal/ })));
+    await expect.poll(() => exists(next)).toBe(true);
+    await expect.poll(() => (screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement).value).toBe(longDay(next));
+    await act(async () => useWorkspace.getState().goBack());
+    expect(useWorkspace.getState().place.path).toBe(journalPath(eve));
   });
 });
