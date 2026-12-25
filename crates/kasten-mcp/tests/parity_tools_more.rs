@@ -338,6 +338,36 @@ fn diagram_files_are_renamed_moved_and_copied_while_the_plugin_is_on() {
 }
 
 #[test]
+fn boards_are_renamed_moved_and_copied_by_title_or_path() {
+    let (_v, k, s) = open();
+    call(&k, &s, "create_board", json!({ "title": "Trip ideas" })).unwrap();
+    let renamed = call(
+        &k,
+        &s,
+        "rename_board",
+        json!({ "board": "Trip ideas", "title": "Summer" }),
+    )
+    .unwrap();
+    assert_eq!(renamed["result"]["path"], "library/summer.canvas");
+    let moved = call(
+        &k,
+        &s,
+        "move_board",
+        json!({ "board": "Summer", "project": "photo-organiser" }),
+    )
+    .unwrap();
+    let there = "projects/photo-organiser/boards/summer.canvas";
+    assert_eq!(moved["result"]["path"], there);
+    let copy = call(&k, &s, "duplicate_board", json!({ "board": there })).unwrap();
+    assert_eq!(copy["status"], "done", "{copy}");
+    let out = call(&k, &s, "move_board", json!({ "board": there })).unwrap();
+    assert_eq!(out["result"]["path"], "library/summer.canvas");
+    set_mode(&k, AgentMode::Review);
+    let held = call(&k, &s, "duplicate_board", json!({ "board": "Summer" })).unwrap();
+    assert_eq!(held["status"], "pending_review", "{held}");
+}
+
+#[test]
 fn sessions_are_listed_and_a_session_takes_back_its_own_changes() {
     let (_v, k, s) = open();
     let made = call(

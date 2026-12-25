@@ -13,6 +13,8 @@ export interface PopupEnv {
   /** The tab in front, when the popup opened. */
   activeTab(): Promise<Tab | undefined>;
   read: ReadTab;
+  /** Lets the person draw a box in a tab; the background does the rest. False when the browser will not. */
+  pickArea(tabId: number): Promise<boolean>;
   send: Fetch;
   /** Has the background send what waits in this browser, and says what became of each clip by its id. It goes on when the popup is closed. */
   sendWaiting(): Promise<Record<string, Outcome>>;
