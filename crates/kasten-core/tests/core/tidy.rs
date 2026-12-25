@@ -318,3 +318,62 @@ fn a_very_long_page_is_split_at_its_big_sections() {
     assert_eq!(whats(&plan), [&split]);
     assert!(plan.changes[0].why.contains("words"));
 }
+
+#[test]
+fn what_the_rules_find_can_all_be_made_together_and_one_undo_takes_it_back() {
+    let (t, k) = start();
+    let part = |name: &str| format!("## {name}\n\n{}\n\n", format!("{name} word ").repeat(700));
+    put(&t, "a", "title: Ferry", TEXT);
+    put(&t, "b", "title: Ferry copy", TEXT);
+    put(&t, "c", "title: Later", "");
+    put(
+        &t,
+        "d",
+        "title: Untitled",
+        "# Coats and bags\n\nTwo of each.\n",
+    );
+    put(
+        &t,
+        "e",
+        "title: Lost\nparent: 01GONE",
+        "See [[Feryr]] or [[Ferry copy]].\n",
+    );
+    put(&t, "f", "title: Reader", "[[Harbor town]], [[Ferry]]\n");
+    let long = ["Boats", "Nets", "Fish"].map(part).concat();
+    put(&t, "g", "title: Harbour town", &long);
+    k.reindex().unwrap();
+    k.start_history().unwrap();
+    k.commit_external().unwrap();
+    let before = snapshot(t.vault.root());
+
+    let plan = tidy(&k);
+    let checked = k.check_plan(&plan).unwrap();
+    assert!(
+        checked.stands.iter().all(|s| s.refused.is_none()),
+        "{checked:?}"
+    );
+    let ticked: Vec<String> = plan.changes.iter().map(|c| c.id.clone()).collect();
+    assert_eq!(ticked.len(), 6, "{plan:?}");
+    let applied = k
+        .apply_plan(&Actor::Human, &checked.plan, &ticked, NOW)
+        .unwrap();
+    assert_eq!(
+        (applied.made.len(), applied.left.len()),
+        (6, 0),
+        "{applied:?}"
+    );
+    let again = tidy(&k);
+    assert!(
+        again.changes.is_empty(),
+        "nothing is left to tidy: {again:?}"
+    );
+
+    k.undo_commit(&applied.commit.unwrap(), NOW).unwrap();
+    let after = snapshot(t.vault.root());
+    for (path, bytes) in before
+        .iter()
+        .filter(|(path, _)| path.starts_with("projects/"))
+    {
+        assert_eq!(after.get(path), Some(bytes), "{path}");
+    }
+}
