@@ -1,16 +1,14 @@
 import { pageSizes } from "@kasten-slides/wasm";
-import type { Deck } from "@kasten-slides/wasm";
 import { memo, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "../../ui/Button";
 import { DeckThumb } from "./DeckThumb";
 import { type Design, useDesignDeck, useDesigns } from "./designs";
+import { MINE } from "./make-deck";
 import { OwnTemplate } from "./OwnTemplate";
 import { useDecks } from "./store";
+import { telling } from "./telling";
 import { useInView } from "./use-in-view";
-
-/** The `value` of a template of the person's own is this and its path. */
-export const MINE = "mine:";
 
 /** The shapes of slide the New deck form offers, as the engine names them, with how each is said to a person. */
 export interface Shape {
@@ -33,30 +31,21 @@ export function slideShapes(): Shape[] {
   }
 }
 
-/** The two example slides that say most about a design in a small picture: a large figure and a chart in its accent, else the next two. */
-function telling(deck: Deck | null): [number, number] {
-  const at = (layout: string, otherwise: number) => {
-    const found = deck?.slides.findIndex((slide) => slide.layout === layout) ?? -1;
-    return found < 0 ? otherwise : found;
-  };
-  return [at("big-number", 2), at("chart", 3)];
-}
-
 type Size = { w: number; h: number };
 
 /** One design, drawn by the editor's own renderer at the shape of slide chosen: the title slide large, and two of its example slides. */
-const DesignCard = memo(function DesignCard({ design, on, tabbable, size, onPick }: { design: Design; on: boolean; tabbable: boolean; size: Size; onPick(name: string): void }) {
+const DesignCard = memo(function DesignCard({ design, on, tabbable, size, purpose, onPick }: { design: Design; on: boolean; tabbable: boolean; size: Size; purpose: string | undefined; onPick(name: string): void }) {
   const card = useRef<HTMLButtonElement>(null);
   const near = useInView(card);
-  const deck = useDesignDeck(design.name, size, near);
+  const deck = useDesignDeck(design.name, size, near, purpose);
   const about = design.card?.about;
   return (
     <button ref={card} type="button" role="radio" aria-checked={on} aria-label={`${design.name} template`} aria-description={about} tabIndex={tabbable ? 0 : -1} onClick={() => onPick(design.name)} className="nd-design">
       <span className="nd-slides">
-        <DeckThumb deck={near ? deck : null} frame="deck" />
+        <DeckThumb deck={near ? deck : null} frame="deck" hints={purpose !== undefined} />
         <span>
           {telling(deck).map((index, i) => (
-            <DeckThumb key={i} deck={near ? deck : null} index={index} frame="deck" />
+            <DeckThumb key={i} deck={near ? deck : null} index={index} frame="deck" hints={purpose !== undefined} />
           ))}
         </span>
       </span>
@@ -99,6 +88,8 @@ interface Props {
   value: string;
   onPick(value: string): void;
   size: Size;
+  /** What the deck is for: the pictures show the slides of that talk in each look. */
+  purpose?: string | undefined;
   /** Enter on the design that is picked. */
   onEnter?(): void;
   /** One of the person's own templates is opened to be edited: the window goes. */
@@ -111,7 +102,7 @@ const ignore = () => {};
  * What a deck starts from: the person's own templates (saved from a deck, plain files in the vault) and the built-in designs, as large
  * live pictures. One is picked at a time; `value` is a design's name, or `mine:` and a template's path.
  */
-export function TemplateGallery({ value, onPick, size, onEnter = ignore, onLeave = ignore }: Props) {
+export function TemplateGallery({ value, onPick, size, purpose, onEnter = ignore, onLeave = ignore }: Props) {
   const mine = useDecks((s) => s.templates);
   const designs = useDesigns();
   const [problem, setProblem] = useState<string | null>(null);
@@ -122,7 +113,7 @@ export function TemplateGallery({ value, onPick, size, onEnter = ignore, onLeave
   const list = (label: string, items: readonly Design[]) => (
     <div role="radiogroup" aria-label={label} className="nd-designs">
       {items.map((design) => (
-        <DesignCard key={design.name} design={design} on={design.name === value} tabbable={design.name === value} size={size} onPick={onPick} />
+        <DesignCard key={design.name} design={design} on={design.name === value} tabbable={design.name === value} size={size} purpose={purpose} onPick={onPick} />
       ))}
     </div>
   );
@@ -134,7 +125,7 @@ export function TemplateGallery({ value, onPick, size, onEnter = ignore, onLeave
           <div role="radiogroup" aria-label="My templates" className="nd-designs">
             {mine.map((info) => {
               const own = `${MINE}${info.path}`;
-              return <OwnTemplate key={info.path} info={info} on={value === own} tabbable={value === own} onPick={() => onPick(own)} onLeave={onLeave} failed={setProblem} />;
+              return <OwnTemplate key={info.path} info={info} purpose={purpose} on={value === own} tabbable={value === own} onPick={() => onPick(own)} onLeave={onLeave} failed={setProblem} />;
             })}
           </div>
           {problem && (

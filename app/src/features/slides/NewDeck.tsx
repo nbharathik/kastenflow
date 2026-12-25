@@ -6,11 +6,12 @@ import { Segmented } from "../../ui/Segmented";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { ImportButton } from "./ImportButton";
-import { makeChosen } from "./make-deck";
+import { MINE, makeDeck } from "./make-deck";
 import { NotePicker } from "./NotePicker";
+import { PurposeRow, PurposeStrip } from "./PurposeRow";
 import { startFromNote } from "./start-from";
 import { useDecks } from "./store";
-import { MINE, TemplateGallery, slideShapes } from "./TemplateGallery";
+import { TemplateGallery, slideShapes } from "./TemplateGallery";
 
 const FIRST = "Light";
 
@@ -33,6 +34,7 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
   const [picked, setPicked] = useState(FIRST);
   const [shape, setShape] = useState("16:9");
   const [examples, setExamples] = useState(true);
+  const [purpose, setPurpose] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -49,8 +51,8 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
     setBusy(true);
     setError(null);
     try {
-      const from = own ? { template: design.slice(MINE.length) } : { design, size: { w: size.w, h: size.h } };
-      const path = await makeChosen(client, { title, project: project || null, from, examples });
+      // A deck nobody named takes its name from what is written on its first slide.
+      const path = await makeDeck(client, { ...(title.trim() ? { title: title.trim() } : {}), project: project || null, template: design, size: { w: size.w, h: size.h }, examples, ...(purpose ? { purpose } : {}) });
       onClose();
       useWorkspace.getState().openPath(path);
     } catch (err) {
@@ -84,8 +86,12 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
         </div>
       ) : (
         <div className="nd-body">
-          {/* A choice that narrows the designs ("What is it for?") has its place here, over them, and scrolls with them. */}
-          <TemplateGallery value={design} onPick={setPicked} size={size} onEnter={() => void create()} onLeave={onClose} />
+          <section aria-label="What is it for?" className="mb-5 flex flex-col gap-2">
+            <h3 className="text-12 font-medium text-muted">What is it for?</h3>
+            <PurposeRow value={purpose} onPick={setPurpose} />
+            {purpose ? <PurposeStrip purpose={purpose} template={design} size={size} /> : null}
+          </section>
+          <TemplateGallery value={design} onPick={setPicked} size={size} purpose={purpose} onEnter={() => void create()} onLeave={onClose} />
         </div>
       )}
 
@@ -119,10 +125,12 @@ export function NewDeck({ fromPage = false, onClose }: { fromPage?: boolean; onC
               ))}
             </select>
           )}
-          <label className="flex items-center gap-1.5 text-13 text-muted">
-            <input type="checkbox" checked={examples} onChange={(event) => setExamples(event.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
-            Include example slides
-          </label>
+          {purpose ? null : (
+            <label className="flex items-center gap-1.5 text-13 text-muted">
+              <input type="checkbox" checked={examples} onChange={(event) => setExamples(event.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+              Include example slides
+            </label>
+          )}
           <Button type="submit" tone="primary" size="lg" disabled={busy} className="ml-auto">
             {busy ? "Creating…" : "Create"}
           </Button>

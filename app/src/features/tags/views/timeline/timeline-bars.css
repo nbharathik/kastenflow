@@ -1,16 +1,18 @@
 /* Bars and markers of the timeline (the rest is in timeline.css). */
 
 .kasten-tl-bar {
+  --tl-tone: var(--color-muted);
+
   position: absolute;
   display: flex;
   align-items: center;
   box-sizing: border-box;
   height: var(--tl-bar);
   min-width: 6px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   outline: none;
-  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-canvas));
+  background: color-mix(in srgb, var(--tl-tone) 18%, var(--color-canvas));
   color: var(--color-ink);
   cursor: grab;
   font-size: var(--text-12);
@@ -20,7 +22,7 @@
     box-shadow var(--motion-fast);
 
   &:hover {
-    background: color-mix(in srgb, var(--color-accent) 30%, var(--color-canvas));
+    background: color-mix(in srgb, var(--tl-tone) 28%, var(--color-canvas));
   }
 
   &:focus-visible {
@@ -37,7 +39,7 @@
 
   /* Calculated dates cannot be dragged. */
   &[data-locked] {
-    border-style: dashed;
+    border: 1px dashed var(--tl-tone);
     cursor: default;
   }
 
@@ -76,8 +78,8 @@
     width: 12px;
     height: 12px;
     flex: none;
-    border: 1.5px solid var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 35%, var(--color-canvas));
+    border: 1.5px solid var(--tl-tone);
+    background: color-mix(in srgb, var(--tl-tone) 35%, var(--color-canvas));
     transform: rotate(45deg);
   }
 
@@ -118,7 +120,7 @@
     left: 3px;
     width: 2px;
     border-radius: 1px;
-    background: var(--color-accent);
+    background: var(--tl-tone);
     opacity: 0;
     transition: opacity var(--motion-fast);
   }
@@ -127,4 +129,10 @@
 .kasten-tl-bar:hover .kasten-tl-grip::after,
 .kasten-tl-bar:focus-visible .kasten-tl-grip::after {
   opacity: 0.7;
+}
+
+@media (forced-colors: active) {
+  .kasten-tl-bar[data-kind="bar"] {
+    border-color: CanvasText;
+  }
 }

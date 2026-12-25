@@ -14,7 +14,7 @@ import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { DeckView } from "./DeckView";
 import { resetDeckUi } from "./deck-ui";
-import { makeChosen, makeDeck } from "./make-deck";
+import { makeDeck } from "./make-deck";
 import { SlidesHome } from "./SlidesHome";
 import { useDecks } from "./store";
 
@@ -74,13 +74,12 @@ it("a new deck from a built-in design starts from the brand kit of its project; 
   await vault.create({ kind: "project", title: "Trip", date: "2026-10-01" });
   const accent = async (path: string) => JSON.parse((await vault.deck(path)).text).theme.colors.accent1 as string;
 
-  const design = { design: "Pitch", size: { w: 960, h: 540 } };
-  expect(await accent(await makeChosen(client, { title: "Branded", project: "trip", from: design, examples: true }))).toBe("#0b5cad");
+  expect(await accent(await makeDeck(client, { title: "Branded", project: "trip", template: "Pitch", examples: true }))).toBe("#0b5cad");
   expect(brandKit).toHaveBeenLastCalledWith("trip");
   expect(await accent(await makeDeck(client, { template: "Light", examples: false }))).toBe("#0b5cad");
 
   const own = await makeDeck(client, { title: "Own", template: "Pitch", examples: true });
   brandKit.mockClear();
-  await makeChosen(client, { title: "Mine", project: null, from: { template: own }, examples: true });
+  await makeDeck(client, { title: "Mine", project: null, template: `mine:${own}`, examples: true });
   expect(brandKit).not.toHaveBeenCalled();
 });

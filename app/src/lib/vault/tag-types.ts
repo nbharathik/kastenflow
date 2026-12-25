@@ -71,8 +71,11 @@ export interface TagView {
   scale?: "week" | "month" | "quarter";
   sort?: { key: string; dir: "asc" | "desc" }[];
   filter?: ViewFilter[];
-  /** Table: the properties shown, in order. */
+  /** The properties shown, in order (views/shown.ts says what a view without this shows). */
   columns?: string[];
+  /** Gallery: what a card has above its title (the cover when absent), and how large cards are (medium when absent). */
+  card_preview?: "text" | "none" | "cover";
+  card_size?: "small" | "medium" | "large";
   /** Table: show a note's sub-items (notes whose `parent` is it) under it. Off when absent. */
   sub_items?: boolean;
   /** The ids of the notes in the order a person put them by dragging (kept with `set_view_order`); read only while the view has no sort. Ids no row has are ignored and rows it lacks follow at the end. */

@@ -11,15 +11,20 @@ import { deckFromTemplate } from "./templates";
 export interface NewDeckOptions {
   title?: string;
   project?: string | null;
-  /** A built-in template's name. */
+  /** A built-in template's name, or `mine:` and the path of one of the person's own. */
   template: string;
   size?: { w: number; h: number };
   /** The template's example slides; a blank presentation has none. */
   examples: boolean;
+  /** What the talk is for: its empty slides, with a hint in each slot, in place of the examples. */
+  purpose?: string;
 }
 
+/** The `template` of a deck made from one of the person's own is this and its path. */
+export const MINE = "mine:";
+
 /** Takes the name of a deck nobody named off its first slide: the empty title says what to do there, and the name follows what is written. */
-function leaveTitleEmpty(engine: DeckEngine): void {
+export function leaveTitleEmpty(engine: DeckEngine): void {
   const slide = engine.deck.slides[0];
   const title = slide?.elements.find((element) => element.type === "text" && element.placeholder === "title");
   if (!slide || title?.type !== "text") return;
@@ -28,44 +33,18 @@ function leaveTitleEmpty(engine: DeckEngine): void {
 }
 
 /** Makes the deck in the vault and answers its path. The list of decks is read again. */
-export async function makeDeck(client: VaultClient, { title = UNTITLED, project = null, template, size = { w: 960, h: 540 }, examples }: NewDeckOptions): Promise<string> {
+export async function makeDeck(client: VaultClient, { title = UNTITLED, project = null, template, size = { w: 960, h: 540 }, examples, purpose }: NewDeckOptions): Promise<string> {
   await loadSlides();
-  const engine = DeckEngine.create(title, template, undefined, { size, examples });
-  // A new deck starts from the brand kit of its project, or of the vault, when there is one.
-  await startFromBrand(client, project, engine);
+  const own = template.startsWith(MINE);
+  const engine = own
+    ? DeckEngine.open(await deckFromTemplate(client, template.slice(MINE.length), title, examples, purpose))
+    : DeckEngine.create(title, template, undefined, { size, examples, ...(purpose ? { purpose } : {}) });
+  // A new deck starts from the brand kit of its project, or of the vault, when there is one. A template of the person's own has the look they gave it.
+  if (!own) await startFromBrand(client, project, engine);
   if (title === UNTITLED) leaveTitleEmpty(engine);
   const text = engine.save();
   engine.dispose();
   const path = await client.createDeck(title, project, text);
-  await useDecks.getState().load();
-  return path;
-}
-
-/** What the New deck window was told. */
-export interface ChosenDeck {
-  /** Empty: the deck takes its name from its first title. */
-  title: string;
-  project: string | null;
-  /** A built-in design's name, or the path of a template of the person's own, which brings its own shape. */
-  from: { design: string; size: { w: number; h: number } } | { template: string };
-  examples: boolean;
-}
-
-/** Makes the deck as it was chosen, look and all, and answers its path. The list of decks is read again. */
-export async function makeChosen(client: VaultClient, { title, project, from, examples }: ChosenDeck): Promise<string> {
-  await loadSlides();
-  const name = title.trim() || UNTITLED;
-  const engine = "design" in from ? DeckEngine.create(name, from.design, undefined, { size: from.size, examples }) : DeckEngine.open(await deckFromTemplate(client, from.template, name, examples));
-  let text: string;
-  try {
-    // A built-in design takes the brand's colours, fonts and logo; a template of the person's own has its look already.
-    if ("design" in from) await startFromBrand(client, project, engine);
-    if (name === UNTITLED) leaveTitleEmpty(engine);
-    text = engine.save();
-  } finally {
-    engine.dispose();
-  }
-  const path = await client.createDeck(name, project, text);
   await useDecks.getState().load();
   return path;
 }

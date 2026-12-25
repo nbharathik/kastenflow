@@ -119,6 +119,33 @@
   }
 }
 
+/* A tag database's: where its pages are, and those that stand on no day. */
+
+.kasten-cal-quiet {
+  margin: -8px 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+.kasten-cal-link {
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
+  }
+}
+
+.kasten-cal.is-embedded .kasten-cal-title {
+  font-size: var(--text-16);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
 /* Nothing dated yet */
 
 .kasten-cal-empty {

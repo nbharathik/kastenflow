@@ -116,5 +116,5 @@ button.kit-map-item { cursor: pointer; }
 .kit-add[data-quiet]:not(:focus-within) .kit-btn, .kit-add[data-quiet]:not(:focus-within) input[type="date"] { opacity: 0; }
 .kit-say { position: fixed; left: 50%; bottom: 0.5rem; z-index: 10; transform: translateX(-50%); max-width: calc(100% - 1rem); padding: 0.3rem 0.75rem; font-size: var(--text-13); color: var(--color-ink); background: var(--color-raised); border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-hover); }
 .kit-say[data-kind="failed"] { border-color: var(--color-danger); }
-.kit-meter { height: 0.375rem; border-radius: 999px; background: var(--color-well); overflow: hidden; }
+.kit-meter { height: 0.375rem; border-radius: var(--radius-sm); background: var(--color-well); overflow: hidden; }
 .kit-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--kit-accent); }

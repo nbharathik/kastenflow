@@ -1,238 +1,181 @@
-/* Kanban cards: title, first lines and chips; the tint of the view's
-   `color_by`; the slot a carried card leaves, the copy that follows the
-   pointer, and the glow where a card lands. */
+/* The board's cards: plain, with a hairline; the title, then a quiet line for
+   each property shown. heights.ts reckons with these numbers. Tokens only. */
+@layer theme, base, crepe, components, utilities;
 
-.kasten-kanban,
-.kasten-kanban-ghost {
-  --kanban-card: var(--color-canvas);
-  /* How much of an option's colour a tinted card takes. */
-  --kanban-tint: 65%;
-}
-
-/* In the dark, cards sit lighter than their column, as if lifted. */
-:root[data-theme="dark"] :is(.kasten-kanban, .kasten-kanban-ghost) {
-  --kanban-card: color-mix(in srgb, var(--color-ink) 6%, var(--color-canvas));
-  --kanban-tint: 42%;
-}
-
-.kasten-kanban-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px 11px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-xl);
-  outline: none;
-  background: var(--kanban-card);
-  box-shadow: var(--shadow-card);
-  color: var(--color-ink);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition:
-    border-color var(--motion-base) var(--ease-standard),
-    box-shadow var(--motion-base) var(--ease-standard);
-
-  &:hover {
-    border-color: var(--color-line-hover);
-    box-shadow: var(--shadow-hover);
+@layer components {
+  /* It holds the room under its card, so that a card and its gap are one height. */
+  .kasten-kanban-slot {
+    padding-bottom: 6px;
   }
-
-  &:focus-visible {
-    border-color: var(--color-accent);
-    box-shadow:
-      0 0 0 2.5px color-mix(in srgb, var(--color-accent) 35%, transparent),
-      var(--shadow-card);
+  /* While a card is carried, and as one goes back, the others glide to make room. */
+  .kasten-kanban:is([data-dragging], [data-returning]) :is(.kasten-kanban-slot, .kasten-kanban-foot) {
+    transition: translate var(--motion-base) var(--ease-standard);
   }
-}
-
-/* Coloured by the view's `color_by`, Trello-style: a tint and a bar. */
-.kasten-kanban-card.is-tinted {
-  border-color: color-mix(in srgb, var(--chip-fg) 24%, var(--color-line));
-  background: color-mix(in srgb, var(--chip-bg) var(--kanban-tint), var(--kanban-card));
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 10px;
-    bottom: 10px;
-    left: 4px;
-    width: 3px;
-    border-radius: var(--radius-sm);
-    background: var(--chip-fg);
-  }
-}
-
-/* The card being carried leaves a slot where it was. */
-.kasten-kanban-card[data-dragging] {
-  /* The same width as before: a new width would lay the column out again. */
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-muted) 55%, var(--color-panel));
-  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
-  box-shadow: none;
-
-  & > * {
+  .kasten-kanban-slot:is([data-carried], [data-landing]) {
     visibility: hidden;
   }
 
-  &::before {
-    content: none;
+  .kasten-kanban-card {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--color-raised);
+    box-shadow: var(--shadow-ring);
+    color: var(--color-ink);
+    font-size: var(--text-14);
+    line-height: 20px;
+    text-align: left;
+    cursor: default;
+    scroll-margin: 2px 0 calc(var(--row-list) + 6px);
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background-color var(--motion-fast) var(--ease-standard);
   }
-}
-
-.kasten-kanban[data-dragging] .kasten-kanban-card:not([data-dragging]):hover {
-  border-color: var(--color-line);
-  box-shadow: var(--shadow-card);
-}
-
-.kasten-kanban-card[data-landed] {
-  animation: kasten-kanban-land 1s ease-out;
-}
-
-/* A ring of the accent that fades out. Only the shadow moves: Chromium
-   blends border colours made with `transparent` through garish colours. */
-@keyframes kasten-kanban-land {
-  from {
-    box-shadow:
-      0 0 0 1.5px var(--color-accent),
-      0 0 0 5px color-mix(in srgb, var(--color-accent) 22%, transparent),
-      var(--shadow-lift);
+  .ui-list[data-picking] .kasten-kanban-card {
+    scroll-margin-bottom: calc(var(--bar-pane) + var(--space-6) + var(--space-3));
   }
-}
-
-.kasten-kanban-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  font-size: var(--text-13);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.kasten-kanban-icon {
-  flex: none;
-  width: 17px;
-  font-size: var(--text-14);
-  line-height: 19px;
-  text-align: center;
-
-  /* A kind's stock icon stays quiet, so the notes' own icons stand out. */
-  &.is-plain {
-    filter: grayscale(1);
-    opacity: 0.55;
+  .kasten-kanban:not([data-dragging]) .ui-list:not([data-by-keys]) .kasten-kanban-card:hover {
+    box-shadow: var(--shadow-ring-strong);
   }
-}
-
-.kasten-kanban-name {
-  display: -webkit-box;
-  min-width: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.kasten-kanban-excerpt {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: var(--text-13);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.kasten-kanban-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 1px;
-}
-
-.kasten-kanban-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  height: 20px;
-  overflow: hidden;
-  padding: 0 7px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  color: var(--color-muted);
-  font-size: var(--text-12);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &.is-select {
-    background: var(--chip-bg);
-    color: var(--chip-fg);
+  .kasten-kanban-card[data-open] {
+    background: var(--color-selected);
+  }
+  .kasten-kanban-card[data-picked] {
+    background: var(--color-soft);
+  }
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card[data-current] {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
   }
 
-  &.is-check {
-    background: var(--notion-green-bg);
-    color: var(--notion-green);
+  .kasten-kanban-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    forced-color-adjust: none;
   }
-
-  &.is-late {
-    background: var(--notion-red-bg);
+  .kasten-kanban-cover {
+    display: block;
+    height: 58px;
+  }
+  .kasten-kanban-body {
+    display: block;
+    padding: 9px 12px;
+  }
+  .kasten-kanban-title {
+    display: flex;
+    gap: 6px;
+  }
+  .kasten-kanban-icon {
+    display: grid;
+    width: 16px;
+    height: 20px;
+    flex-shrink: 0;
+    place-items: center;
+    color: var(--color-muted);
+  }
+  .kasten-kanban-name {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .kasten-kanban-card[data-done] .kasten-kanban-name {
+    color: var(--color-muted);
+  }
+  .kasten-kanban-words {
+    display: -webkit-box;
+    max-height: 54px;
+    margin-top: 4px;
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    line-height: 18px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .kasten-kanban-values {
+    display: flex;
+    flex-direction: column;
+    margin-top: 4px;
+  }
+  .kasten-kanban-value {
+    display: flex;
+    min-width: 0;
+    height: 20px;
+    align-items: center;
+  }
+  /* A deadline gone by, on a card not yet done. */
+  .kasten-kanban-value[data-late] .kasten-value {
     color: var(--color-danger);
   }
 
-  &.is-more {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--color-line);
+  /* The checkbox: under the pointer, on the keyboard's card, and on every card once one is picked. */
+  .kasten-kanban-pick {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+  }
+  .kasten-kanban-pick .ui-row-check {
+    background: var(--color-raised);
+  }
+  .kasten-kanban-pick .ui-row-check[aria-checked="true"] {
+    background: var(--color-accent);
+  }
+  .ui-list:not([data-by-keys]) .kasten-kanban-card:hover .ui-row-check,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-kanban-card[data-current] .ui-row-check {
+    opacity: 1;
   }
 
-  /* A calendar for dates, drawn in the text's colour. */
-  &.is-date::before {
-    content: "";
-    flex: none;
-    width: 11px;
-    height: 11px;
-    background: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='2' y='3' width='12' height='11' rx='2.5'/%3E%3Cpath d='M2 7h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E")
-      center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='2' y='3' width='12' height='11' rx='2.5'/%3E%3Cpath d='M2 7h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E")
-      center / contain no-repeat;
+  /* The copy of a card that is carried */
+  .kasten-kanban-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 90;
+    pointer-events: none;
+    will-change: transform;
   }
-}
-
-/* The copy of a card that follows the pointer while dragging */
-
-.kasten-kanban-ghost {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 90;
-  pointer-events: none;
-  will-change: transform;
-
-  & > .kasten-kanban-card {
-    border-color: color-mix(in srgb, var(--color-ink) 14%, var(--color-line));
+  .kasten-kanban-ghost > .kasten-kanban-card {
     box-shadow: var(--shadow-lift);
-    cursor: grabbing;
-    transform: rotate(2.5deg);
-    animation: kasten-kanban-lift var(--motion-base) var(--ease-standard);
+    transition: box-shadow var(--motion-base) var(--ease-standard);
   }
-}
-
-@keyframes kasten-kanban-lift {
-  from {
-    transform: none;
+  .kasten-kanban-ghost[data-settling] > .kasten-kanban-card {
+    box-shadow: var(--shadow-ring);
   }
-}
-
-:root[data-motion="off"] {
-  .kasten-kanban-card[data-landed],
-  .kasten-kanban-ghost > .kasten-kanban-card {
-    animation: none;
+  .kasten-kanban-ghost-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    display: grid;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    place-items: center;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-size: var(--text-12);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 
-  .kasten-kanban-ghost > .kasten-kanban-card {
-    transform: none;
+  @media (forced-colors: active) {
+    .kasten-kanban-card {
+      border: 1px solid CanvasText;
+    }
+    .kasten-kanban-card:is([data-picked], [data-open]) {
+      border-color: Highlight;
+      border-left-width: 3px;
+    }
   }
 }

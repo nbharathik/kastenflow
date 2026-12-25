@@ -89,5 +89,7 @@ export function insertComposite(session: EditorSession, kind: CompositeKind, sou
     return id;
   }
   const spec = compositeSpec(kind);
-  return insertPlaced(session, newComposite(kind, source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
+  // Where the slide has a title, a chart says nothing twice.
+  const ownTitle = kind === "chart" && !session.slide.elements.some((element) => element.placeholder === "title");
+  return insertPlaced(session, newComposite(kind, ownTitle ? { ...source, ownTitle } : source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
 }

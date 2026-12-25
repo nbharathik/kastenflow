@@ -21,6 +21,8 @@ export function refine({ source, was, now, written, parse }: Change<Node>, write
   }
   // Columns are written from their own source already, block by block (columns/write.ts).
   if (one?.now.type.name === "columns" && one.was.type === one.now.type) return null;
+  // A view of pages holds its own text, which each change of it keeps but for what it changes.
+  if (one?.now.type.name === "pages_view") return null;
   const part = one && changedItems(source, one.was, one.now);
   if (part) {
     const text = restated({ source: part.source, was: [part.was], now: [part.now], written: () => write([part.now]).trim(), parse }, write);

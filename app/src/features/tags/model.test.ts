@@ -54,9 +54,9 @@ describe("tag database model", () => {
     expect(viewsOf(TASK)).toEqual([{ name: "Board", type: "kanban", group_by: "status" }]);
     expect(viewsOf(null)).toEqual([{ name: "All", type: "table" }]);
     expect(freshName(viewsOf(TASK), "Board")).toBe("Board 2");
-    expect(newView("kanban", TASK, [])).toEqual({ name: "Board", type: "kanban", group_by: "status" });
+    expect(newView("kanban", TASK, [])).toEqual({ name: "Board", type: "kanban", group_by: "status", columns: ["due"] });
     expect(newView("calendar", TASK, [])).toEqual({ name: "Calendar", type: "calendar", date: "due" });
-    expect(newView("list", null, [])).toEqual({ name: "List", type: "list" });
+    expect(newView("list", null, [])).toEqual({ name: "List", type: "list", columns: [] });
   });
 
   it("reads a view written by hand, leaving out settings in a shape it cannot use", () => {

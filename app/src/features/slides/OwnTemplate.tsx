@@ -1,5 +1,5 @@
 import { LayoutThumb } from "@kasten-slides/react";
-import { builtInLayouts } from "@kasten-slides/wasm";
+import { DeckEngine, builtInLayouts, slidesLoaded } from "@kasten-slides/wasm";
 import type { Deck } from "@kasten-slides/wasm";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -9,34 +9,53 @@ import { IconButton } from "../../ui/Button";
 import { useWorkspace } from "../workspace/store";
 import { DeckThumb } from "./DeckThumb";
 import { useDecks } from "./store";
-import { duplicateTemplate, readTemplate, renameTemplate } from "./templates";
+import { telling } from "./telling";
+import { type TemplateFile, duplicateTemplate, readTemplate, renameTemplate } from "./templates";
+
+/** What the sample deck is called on its title slide. */
+const SAMPLE_TITLE = "Your title";
 
 /** Wide enough for a third of the widest design; what is over is cut. */
 const LAYOUT_WIDTH = 150;
 
-/** A template of the person's own, read to draw it: the deck its file is, or null while it is read (or when it cannot be). */
-function useOwnTemplate(info: DeckInfo): Deck | null {
+/** The deck a template's text makes for a purpose, to draw it; null when it makes none. */
+function talkFrom(text: string, purpose: string): Deck | null {
+  if (!slidesLoaded()) return null;
+  try {
+    const engine = DeckEngine.fromTemplate(text, SAMPLE_TITLE, false, 1, purpose);
+    const { deck } = engine;
+    engine.dispose();
+    return deck;
+  } catch {
+    // The card shows the template's own slides instead.
+    return null;
+  }
+}
+
+/** A template of the person's own, read to draw it: the deck its file is, and the deck it makes for `purpose`; null while it is read (or when it cannot be). */
+function useOwnTemplate(info: DeckInfo, purpose: string | undefined): { deck: Deck | null; talk: Deck | null } {
   const client = useWorkspace((s) => s.client);
-  const [deck, setDeck] = useState<Deck | null>(null);
+  const [file, setFile] = useState<TemplateFile | null>(null);
   useEffect(() => {
     let live = true;
     if (!client || info.problem) return;
     void readTemplate(client, info.path).then(
-      (file) => live && setDeck(file.deck),
-      () => live && setDeck(null),
+      (read) => live && setFile(read),
+      () => live && setFile(null),
     );
     return () => {
       live = false;
     };
   }, [client, info.path, info.modified, info.problem]);
-  return deck;
+  const talk = useMemo(() => (file && purpose ? talkFrom(file.text, purpose) : null), [file, purpose]);
+  return { deck: file?.deck ?? null, talk };
 }
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 /** One template of the person's own: drawn with its first slide and the layouts it brings, picked with a click, and kept up with the actions beside its name. */
-export function OwnTemplate({ info, on, tabbable, onPick, onLeave, failed }: { info: DeckInfo; on: boolean; tabbable: boolean; onPick(): void; onLeave(): void; failed(message: string): void }) {
-  const deck = useOwnTemplate(info);
+export function OwnTemplate({ info, purpose, on, tabbable, onPick, onLeave, failed }: { info: DeckInfo; purpose: string | undefined; on: boolean; tabbable: boolean; onPick(): void; onLeave(): void; failed(message: string): void }) {
+  const { deck, talk } = useOwnTemplate(info, purpose);
   const client = useWorkspace((s) => s.client);
   const [renaming, setName] = useState<string | null>(null);
   // Settled once: Escape takes the field away, which may blur it, and must not keep the name after all.
@@ -80,15 +99,16 @@ export function OwnTemplate({ info, on, tabbable, onPick, onLeave, failed }: { i
     <div data-template={info.path} className="min-w-0">
       <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} tabIndex={tabbable ? 0 : -1} onClick={onPick} className="nd-design">
         <span className="nd-slides">
-          <DeckThumb deck={deck} frame="deck" />
+          <DeckThumb deck={talk ?? deck} frame="deck" hints={talk !== null} />
           <span>
-            {deck
-              ? small.map((layout) => (
+            {talk
+              ? telling(talk).map((index, i) => <DeckThumb key={i} deck={talk} index={index} frame="deck" hints />)
+              : deck &&
+                small.map((layout) => (
                   <span key={layout.name} className="block overflow-hidden bg-canvas">
                     <LayoutThumb deck={deck} layout={layout} width={LAYOUT_WIDTH} imageUrl={imageUrl} />
                   </span>
-                ))
-              : null}
+                ))}
           </span>
         </span>
       </button>

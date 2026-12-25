@@ -41,7 +41,7 @@ const MOST = 60;
 let last: Promise<unknown> = Promise.resolve();
 
 /** Makes one after the one asked for before it, with a breath between them for the window to draw and to hear keys. */
-function make(key: string, name: string, size: { w: number; h: number }, wanted: () => boolean): Promise<Deck | null> {
+function make(key: string, name: string, size: { w: number; h: number }, purpose: string | undefined, wanted: () => boolean): Promise<Deck | null> {
   const next = last.then(async () => {
     await loadSlides();
     await new Promise((resolve) => setTimeout(resolve));
@@ -49,7 +49,7 @@ function make(key: string, name: string, size: { w: number; h: number }, wanted:
     if (kept !== undefined || !wanted()) return kept ?? null;
     let deck: Deck | null = null;
     try {
-      const engine = DeckEngine.create(SAMPLE_TITLE, name, 1, { size, examples: true });
+      const engine = DeckEngine.create(SAMPLE_TITLE, name, 1, { size, examples: true, ...(purpose ? { purpose } : {}) });
       deck = engine.deck;
       engine.dispose();
     } catch {
@@ -64,14 +64,14 @@ function make(key: string, name: string, size: { w: number; h: number }, wanted:
   return next;
 }
 
-/** The deck of a design at this size, once it is wanted; null until it is made. */
-export function useDesignDeck(name: string, { w, h }: { w: number; h: number }, wanted: boolean): Deck | null {
-  const key = `${name}|${w}x${h}`;
+/** The deck of a design at this size, with its example slides or those of a talk for `purpose`, once it is wanted; null until it is made. */
+export function useDesignDeck(name: string, { w, h }: { w: number; h: number }, wanted: boolean, purpose?: string): Deck | null {
+  const key = `${name}|${w}x${h}|${purpose ?? ""}`;
   const [deck, setDeck] = useState<Deck | null>(() => made.get(key) ?? null);
   useEffect(() => {
     if (!wanted) return;
     let live = true;
-    make(key, name, { w, h }, () => live).then(
+    make(key, name, { w, h }, purpose, () => live).then(
       (now) => live && now && setDeck(now),
       // The card keeps its name.
       () => {},
@@ -79,6 +79,6 @@ export function useDesignDeck(name: string, { w, h }: { w: number; h: number }, 
     return () => {
       live = false;
     };
-  }, [key, name, w, h, wanted]);
+  }, [key, name, w, h, purpose, wanted]);
   return deck;
 }

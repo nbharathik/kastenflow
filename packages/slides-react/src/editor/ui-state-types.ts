@@ -92,7 +92,13 @@ export type DialogName =
   | "import-markdown"
   // Insert → Icon…: the bundled icons, found by name, put on the slide as small pictures; Tools → Brand kit…: the logo, colours and fonts decks start from.
   | "icons"
-  | "brand";
+  | "brand"
+  // Insert → Slide from another deck…: slides of every deck, found by their words; Tools → Make the deck match…: what steps out of the deck's look.
+  | "reuse-slides"
+  | "match-look"
+  // What was taken from a page, old beside new, before it is brought up to date; and the same for the numbers of a chart.
+  | "page-changes"
+  | "chart-changes";
 
 /** A transition to play once on the canvas, as a preview. `id` counts them, so the same transition asked for again plays again. */
 export interface TransitionPreview {
