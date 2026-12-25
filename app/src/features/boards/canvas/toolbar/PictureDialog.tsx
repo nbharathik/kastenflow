@@ -10,7 +10,7 @@ import { slides } from "../model/slides";
 import type { BoardController } from "../state/controller";
 import { closeExport, usePictureDialog } from "../state/picture/open";
 import type { Part } from "../state/picture/part";
-import { copyPictureOf, previewOf, savePicture, type Kind } from "../state/picture/save";
+import { copyPictureOf, previewer, savePicture, type Kind } from "../state/picture/save";
 
 export default function PictureDialog({ board }: { board: BoardController }) {
   const asked = usePictureDialog((s) => s.asked);
@@ -41,14 +41,19 @@ function Choose({ board, start }: { board: BoardController; start: Part }) {
     if (what === "picked" && start.of === "picked") return start;
     return sections.some((section) => section.id === what) ? { of: "section", id: what } : { of: "all" };
   }, [what, start, sections]);
+  const [draw] = useState(() => previewer(board));
+  const [trouble, setTrouble] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void previewOf(board, part, look === "dark").then((svg) => live && setPreview(svg));
+    draw(part, look === "dark").then(
+      (svg) => live && setPreview(svg),
+      (err: unknown) => live && setTrouble(err instanceof Error ? err.message : String(err)),
+    );
     return () => {
       live = false;
     };
-  }, [board, part, look]);
+  }, [draw, part, look]);
 
   const run = async (make: () => Promise<boolean>) => {
     setBusy(true);
@@ -69,7 +74,7 @@ function Choose({ board, start }: { board: BoardController; start: Part }) {
     <Modal label="Save as a picture or PDF" onClose={closeExport} className="w-[min(560px,92vw)] p-5">
       <h2 className="text-16 font-semibold">Save as a picture or PDF</h2>
       <div className="mt-3 flex h-[260px] items-center justify-center overflow-hidden rounded-lg border border-line bg-panel p-3">
-        {preview ? <img src={preview} alt="How the picture will look" className="max-h-full max-w-full object-contain" /> : <p className="text-13 text-muted">{preview === null ? "" : "There is nothing here to draw yet"}</p>}
+        {preview ? <img src={preview} alt="How the picture will look" className="max-h-full max-w-full object-contain" /> : <p className="text-13 text-muted">{trouble ? `The picture could not be drawn: ${trouble}` : preview === null ? "" : "There is nothing here to draw yet"}</p>}
       </div>
       <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-3">
         <label className="min-w-[180px] flex-1 text-13 text-muted">

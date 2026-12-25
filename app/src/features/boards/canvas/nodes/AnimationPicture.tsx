@@ -20,7 +20,7 @@ const OWN = ".ka-row, .ka-start";
 export function AnimationPicture({ id, path, name, url, selected }: { id: string; path: string; name: string; url: string | null; selected: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const far = useStore(isFar);
-  const alone = useBoardState((s) => !s.multi);
+  const alone = useBoardState((s) => s.alone === id);
   const moving = useBoardState((s) => s.moving);
   const hovered = useBoardState((s) => s.hovered === id);
   const picked = selected && alone;
