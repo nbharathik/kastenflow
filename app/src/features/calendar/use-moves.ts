@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { afterPaint } from "../../lib/after-paint";
 import { dayFrom } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { movedValue, propOf } from "../panel/properties/values";
@@ -66,21 +67,6 @@ function said(target: MoveTarget, from: readonly string[], to: readonly string[]
   if (from[0] === to[0]) return { done: `“${title}” now runs ${now}`, undone: `“${title}” runs ${was} again` };
   return { done: `Moved “${title}” to ${now}`, undone: `Moved “${title}” back to ${was}` };
 }
-
-/** Resolves once the next frame has been painted, so a moved chip shows on
- * its new day before the write starts, however quick or slow the vault. A
- * hidden window paints no frames; the timer lets the write go anyway. */
-const afterPaint = () =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 100);
-    if (typeof requestAnimationFrame === "function")
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          clearTimeout(timer);
-          resolve();
-        }, 0),
-      );
-  });
 
 /** Whether the note still has these values: nothing else set them since. */
 function holdsNow(target: MoveTarget, values: readonly unknown[]): boolean {

@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { afterPaint } from "../../../../lib/after-paint";
 import { useWorkspace } from "../../../workspace/store";
 import type { Say } from "../../../workspace/undo";
 import { propOf } from "../../../panel/properties/values";
@@ -52,21 +53,6 @@ type Written = "written" | "same" | "refused";
 const NONE: Pending = new Map();
 const sameMove = (a: PendingMove | undefined, b: PendingMove) => a !== undefined && a.key === b.key && a.value === b.value;
 const holds = (value: unknown, wanted: string | null) => (wanted === null ? value === null || value === undefined || value === "" : value === wanted);
-
-/** Resolves once the next frame is painted, so a moved card shows in its new
- * column before the write starts, however quick or slow the vault. A hidden
- * window paints no frames; the timer lets the write go anyway. */
-const afterPaint = () =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 100);
-    if (typeof requestAnimationFrame === "function")
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          clearTimeout(timer);
-          resolve();
-        }, 0),
-      );
-  });
 
 /** Whether the note still has this value: nothing else set it since. */
 function holdsNow(path: string, key: string, value: PendingMove["value"]): boolean {
