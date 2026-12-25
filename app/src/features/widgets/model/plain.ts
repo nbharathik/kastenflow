@@ -98,6 +98,8 @@ function linesOf(part: Part, found: Results, today: string): string[] {
       return [said(title, partFigure(part, value)) + (one(part, "note") ? ` (${one(part, "note")})` : "")];
     case "button":
       return [`${title || "Button"} (a button in KastenFlow)`];
+    case "form":
+      return [`${title || `A form for #${(one(part, "tag") ?? "").replace(/^#/, "")}`} ${SHOWN}`];
     default:
       return title ? [title] : [];
   }

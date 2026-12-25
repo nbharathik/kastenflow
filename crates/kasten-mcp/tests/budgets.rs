@@ -74,7 +74,9 @@ fn the_whole_tool_list_does_not_grow() {
 #[test]
 fn the_note_tool_schemas_stay_inside_their_budgets_and_the_tool_count_is_pinned() {
     let all = specs();
-    let decks = slides_core::agent::tools();
+    // An animation is put on a slide with `animation`, so that deck tool is not listed.
+    let mut decks = slides_core::agent::tools();
+    decks.retain(|tool| tool.name != "place_animation");
     assert_eq!(
         all.len(),
         PINNED_TOOLS + decks.len() + 1,

@@ -1573,6 +1573,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -7847,6 +7854,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -14506,6 +14520,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -21524,6 +21545,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -27512,6 +27540,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"
@@ -33688,6 +33723,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -39379,6 +39421,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -45020,6 +45069,13 @@
                 "null"
               ]
             },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "columns": {
               "description": "For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.",
               "type": "array",
@@ -46961,6 +47017,13 @@
             },
             "tag": {
               "description": "For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view": {
+              "description": "For the numbers of a chart: with `tag`, the chart view of the tag whose groups and numbers these are, by its name. All its columns are taken.",
               "type": [
                 "string",
                 "null"

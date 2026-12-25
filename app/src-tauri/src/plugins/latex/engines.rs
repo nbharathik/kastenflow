@@ -83,7 +83,7 @@ pub fn main_argument(main: &str) -> String {
 /// every engine, so a document starts no program. pdfLaTeX and XeLaTeX are
 /// kept inside the current folder by TeX Live's paranoid file access
 /// (`openin_any`, `openout_any`). Two are not: Lua code opens files without
-/// asking it (see `lua_choice`), and Tectonic, also when it runs untrusted,
+/// asking it (see `engine_choice`), and Tectonic, also when it runs untrusted,
 /// opens whatever path a document names.
 /// `cache` is where Tectonic keeps the TeX packages it downloads.
 pub fn command(
