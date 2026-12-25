@@ -11,6 +11,7 @@
 mod day;
 mod keys;
 mod list;
+pub(crate) mod marks;
 #[cfg(test)]
 mod tests;
 
@@ -117,6 +118,11 @@ pub(crate) fn merge_text(
     let merged = match base {
         _ if !crate::note_name::is_note(path) => {
             merge3(base.unwrap_or_default(), ours, theirs).filter(|m| reads(path, m))
+    if marks::is_marks(path)
+        && let Some(joined) = marks::merged(path, base.unwrap_or_default(), ours, theirs)
+    {
+        return Some(joined.into_bytes());
+    }
         }
         None if day::is_day(path) => day::made_twice(ours, theirs),
         None => note_by_line("", ours, theirs),

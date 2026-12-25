@@ -20,7 +20,7 @@ use git2::{DiffOptions, IndexEntry, IndexTime, Oid, Repository};
 use super::{Actor, History, full_message, locks::Writing, signature};
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
-use crate::merge_note::{breaks, merge_text};
+use crate::merge_note::{breaks, marks::is_marks, merge_text};
 use crate::ops::eol_of;
 
 /// How one clashing path is settled.
@@ -168,7 +168,8 @@ pub(super) fn trashed_from(path: &str) -> Option<&str> {
     (!when.is_empty() && !from.is_empty()).then_some(from)
 }
 
-/// Notes git joined cleanly into frontmatter that no longer reads, as when
+/// Lists of marks both changed are joined mark by mark. Notes git joined
+/// cleanly into frontmatter that no longer reads, as when
 /// each side added the same key at another place, are merged by their keys
 /// instead. What even that can't join stays as git joined it: every line of
 /// both is there.
@@ -184,7 +185,7 @@ fn mend_keys(
             .filter(|d| d.status() == git2::Delta::Modified)
             .filter_map(|d| d.new_file().path())
             .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .filter(|p| crate::note_name::is_note(p))
+            .filter(|p| crate::note_name::is_note(p) || is_marks(p))
             .collect())
     };
     let bytes = |tree: &git2::Tree<'_>, path: &str| -> Result<Vec<u8>> {
@@ -197,7 +198,9 @@ fn mend_keys(
         };
         let (o, t) = (bytes(ours, path)?, bytes(theirs, path)?);
         let joined = repo.find_blob(entry.id)?.content().to_vec();
-        if breaks(&o) || breaks(&t) || !breaks(&joined) {
+        // Lines joined well can still leave a list of marks that does not
+        // read, or half a passage.
+        if !is_marks(path) && (breaks(&o) || breaks(&t) || !breaks(&joined)) {
             continue;
         }
         if let Some(merged) = merge_text(path, Some(&bytes(base, path)?), &o, &t) {

@@ -247,6 +247,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   if (smartOn && !smartOff && side !== "notes") {
     return (
       <div ref={frame} className={`kasten-page is-smart-view${layout.width === "full" ? " is-full-width" : ""}`} style={style}>
+        <ClashLine path={session.path} />
         <Suspense fallback={<Wait view label="Opening the page" />}>
           <SmartPage pagePath={session.path} pageId={live.id ?? ""} title={titleOf(live)} side={side} onSide={setSide} />
         </Suspense>

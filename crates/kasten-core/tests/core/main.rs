@@ -162,6 +162,7 @@ mod init;
 mod journal_templates;
 mod kits;
 mod latex;
+mod kept_out;
 mod latex_agent;
 mod latex_cite;
 mod latex_convert;

@@ -143,6 +143,13 @@ function sync({ health, notes, remote = null, backup = null, clashes, now }: Hea
     issues.push(...left.map(({ path, why }) => ({ id: `left:${path}`, text: `Not in the history or the backup: ${path}`, detail: `${capital(why)}. It is tried again every ten minutes.`, go: { path } })));
     issues.push(...big.map(({ path }) => ({ id: `big:${path}`, text: `Too big for the backup: ${path}`, detail: "GitHub takes files up to 100 MB. Move it out of the vault, or shrink it.", go: { path } })));
   }
+  // A rule of the person's own, so nothing is wrong: said, and no warning.
+  const own = health.keptOut ?? [];
+  if (own.length > 0) {
+    if (level === "ok") level = "info";
+    summary = `${summary} Your .gitignore keeps ${plural(own.length, "page", "pages")} out of the history and the backup.`;
+    issues.push(...own.map((path) => ({ id: `ignored:${path}`, text: `Kept out by your .gitignore: ${path}`, detail: "Only this computer has it, and no earlier version of it is kept.", go: { path } })));
+  }
   return { id: "backup", title: "Sync", level, summary, issues };
 }
 

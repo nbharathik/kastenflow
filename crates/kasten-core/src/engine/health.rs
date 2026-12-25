@@ -102,6 +102,9 @@ pub struct Health {
     pub copies: Vec<Copy>,
     /// Notes that are in no list and no search, and why.
     pub unlisted: Vec<Unlisted>,
+    /// Notes the person's own `.gitignore` keeps out of history, so out of
+    /// the backup too.
+    pub kept_out: Vec<String>,
     /// Whether changes made outside the app show by themselves. Without that
     /// they are looked for every few minutes.
     pub watching: bool,
@@ -170,6 +173,12 @@ impl Kasten {
         let copies = self.copies(&walked);
         let conflicts = copies.iter().map(|copy| copy.path.clone()).collect();
         let unlisted = self.unlisted();
+        let kept_out = self
+            .history
+            .get()
+            .zip(self.index().paths().ok())
+            .and_then(|(history, notes)| history.notes_kept_out(notes).ok())
+            .unwrap_or_default();
         let assets = super::asset_files::walk(&self.vault)
             .iter()
             .filter(|f| slides_assets::is_picture_name(f.rel.rsplit('/').next().unwrap_or(&f.rel)))
@@ -233,6 +242,7 @@ impl Kasten {
             conflicts,
             copies,
             unlisted,
+            kept_out,
             watching: self.watching(),
             last_check: self.last_check(),
             unread: self.vault.unread(),

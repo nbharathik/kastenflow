@@ -109,7 +109,8 @@ My notes/
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .git-damaged-<time>/           a damaged history that was set aside, if there ever was one
-  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer
+  .gitignore                     ignores .kasten/cache/, write.lock and what is only for this computer; a line of your own keeps
+                                 a page out of history and the backup, unless history has it already, and Health names it
 ```
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
@@ -690,6 +691,7 @@ A new key is letters, digits and `_ - : . / + ? < > ~ & $`, starting and ending 
 ## Images and attachments
 
 A pasted or dropped file is kept once in `assets/`, named by a slug of its name (`assets/figure-3.png`; `-2` when the name is taken). Notes, boards and decks refer to it by that path, and nothing rewrites those paths. The same bytes never make two files: pasting a picture that is already anywhere in `assets/` gives the file that holds it.
+- **Marked on two computers**: highlights and comments, in PDFs and in pages, are joined one by one by `id`. The new ones of both are there, and one that was removed stays removed unless the other computer changed it meanwhile. A passage with a `group` stays or goes as one. A comment both reworded has both wordings, one below the other.
 
 What you say while you rehearse a deck is kept in `assets/voice/<deck id>/`, one sound for each slide, named by the slide's id, with `voice.json` beside them: for each slide its `file`, its length in milliseconds (`ms`) and when its steps were clicked (`clicks`). Keys a version does not know are kept.
 

@@ -209,6 +209,7 @@ impl History {
             let repo = self.repo();
             let mut index = Self::fresh_index(&repo)?;
             self.take_in(&mut index, &paths)?;
+            paths.retain(|path| !Self::kept_out(&repo, &index, path));
             // A file that grew past the limit between the check and the add (a
             // download still being written) is taken out again and listed, or
             // it would block every push.
@@ -228,7 +229,7 @@ impl History {
         }
         let went: Vec<String> = asked
             .iter()
-            .filter(|path| !self.is_left_out(path))
+            .filter(|path| paths.contains(path) && !self.is_left_out(path))
             .cloned()
             .collect();
         self.commit_index(&message(&went), actor, op, trailers)
