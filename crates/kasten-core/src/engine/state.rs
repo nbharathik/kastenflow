@@ -57,6 +57,8 @@ pub(super) struct State {
     /// A session held to the mode of a project besides the ones its ops touch
     /// (a smart page's own project), by session id (engine/agent_policy.rs).
     pub(super) floors: HashMap<String, Option<String>>,
+    /// The pages the agent op being run names (engine/agent_reads.rs).
+    pub(super) named: Option<super::agent_reads::Named>,
     /// The batch being run (engine/batch_apply.rs): its ops' writes wait for
     /// the batch's one commit.
     pub(super) batch: Option<super::batch_apply::Running>,

@@ -34,6 +34,8 @@ export type ChoiceAction =
   | { type: "deck" }
   /** Opens the menu of papers in the bibliography and writes `[@key]` for the one picked. */
   | { type: "cite" }
+  /** Opens the menu of smart blocks: the starters, the smart pages there are, and the gallery. */
+  | { type: "smart-block" }
   /** Starts two sections and draws the page as slide-like cards (`layout: sections`). */
   | { type: "smart" }
   /** Puts blocks side by side: a columns block with this many columns. */
@@ -127,6 +129,7 @@ export const BLOCK_CHOICES: Choice[] = [
   // The diagrams plugin adds its choice right before this one, which also answers to "diagram" and "draw".
   { key: "board", label: "Whiteboard", icon: "icon:board", description: "Embed a whiteboard to work on in the page.", keywords: ["board", "canvas", "whiteboard", "embed", "diagram", "draw"], section: ADVANCED, action: { type: "link", mode: "board" } },
   { key: "deck", label: "Deck", icon: "icon:present", description: "Show a slide deck in the page, slide by slide.", keywords: ["deck", "slides", "slideshow", "presentation", "powerpoint", "talk"], section: ADVANCED, action: { type: "deck" } },
+  { key: "smart-block", label: "Smart block", icon: "icon:code", description: "A small live block, such as a tracker, a countdown or a dashboard.", keywords: ["smart", "widget", "tracker", "dashboard", "habit", "countdown", "progress", "timer", "app", "live"], section: ADVANCED, action: { type: "smart-block" } },
   { key: "citation", label: "Citation", icon: "icon:book", hint: "[@", description: "Cite a paper from your references, such as [@key].", keywords: ["citation", "cite", "reference", "bibliography", "paper", "source", "pandoc", "bibtex", "[@"], section: ADVANCED, action: { type: "cite" } },
   { key: "smart-page", label: "Sections layout", icon: "icon:layout", description: "Cut the page into sections you can present, one slide each.", keywords: ["sections", "cards", "frames", "layout", "present", "slides", "talk"], section: ADVANCED, action: { type: "smart" } },
   ...WIDGET_CHOICES,

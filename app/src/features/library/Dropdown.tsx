@@ -31,7 +31,7 @@ export interface DropdownProps {
   footer?: (close: () => void) => ReactNode;
 }
 
-const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50";
+const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
 const idle = "border-line bg-raised text-ink hover:bg-hover";
 const set = "border-accent/55 bg-accent/12 font-medium text-accent";
 

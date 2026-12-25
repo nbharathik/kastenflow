@@ -31,6 +31,8 @@ pub struct SessionInfo {
     pub commits: usize,
     /// Every commit of the session has been undone.
     pub undone: bool,
+    /// Until when a person trusts it, while they do.
+    pub trusted_until: Option<u64>,
 }
 
 /// A commit an undo could not revert without losing a later edit.
@@ -91,6 +93,8 @@ impl Kasten {
     /// Agent sessions, newest first.
     pub fn sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
         let log = self.log(None, LOOK_BACK)?;
+        let trust = crate::agent::load_trust(self.vault.root());
+        let now = Instant::now().millis;
         let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
@@ -108,6 +112,7 @@ impl Kasten {
                 last: commit.time,
                 commits: 0,
                 undone: true,
+                trusted_until: trust.get(id).copied().filter(|until| *until > now),
             });
             entry.commits += 1;
             entry.started = entry.started.min(commit.time);

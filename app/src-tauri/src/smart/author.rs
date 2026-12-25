@@ -12,6 +12,7 @@ use kasten_core::{Instant, Kasten, MadeSmart, NewSmartPage, SavedSmartTemplate};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
+use super::trust::Touched;
 use super::{kit, page, starters, trust};
 use crate::commands::notes::OpenVault;
 
@@ -23,6 +24,12 @@ pub struct StarterInfo {
     pub id: String,
     pub name: String,
     pub summary: String,
+    /// The name of one of the app's icons.
+    pub icon: String,
+    /// `block` for one at its best inside a page, `page` for one on its own.
+    pub kind: String,
+    /// Where the gallery lists it.
+    pub group: String,
     /// A template of the person's own.
     pub mine: bool,
 }
@@ -44,6 +51,9 @@ pub fn list(kasten: Option<&Kasten>) -> Vec<StarterInfo> {
             id: s.id.to_owned(),
             name: s.name.to_owned(),
             summary: s.summary.to_owned(),
+            icon: s.icon.to_owned(),
+            kind: s.kind.to_owned(),
+            group: s.group.to_owned(),
             mine: false,
         })
         .collect();
@@ -52,6 +62,9 @@ pub fn list(kasten: Option<&Kasten>) -> Vec<StarterInfo> {
             id: format!("{}{}", starters::MINE, t.slug),
             name: t.name,
             summary: "Your own template".to_owned(),
+            icon: "template".to_owned(),
+            kind: "page".to_owned(),
+            group: "Yours".to_owned(),
             mine: true,
         }));
     }
@@ -133,7 +146,8 @@ pub fn allow_a_page_just_made(
     let Some(id) = made.id.as_deref() else {
         return Ok(false);
     };
-    super::settings::set_allowed(dir, id)?;
+    let code = super::code::Reading::of(kasten, &made.page)?;
+    super::settings::set_allowed_code(dir, id, &code.stamp)?;
     Ok(true)
 }
 
@@ -317,6 +331,7 @@ pub fn write_file(
 
 #[tauri::command(async)]
 pub fn smart_file_write(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     page: String,
     path: String,
@@ -327,28 +342,66 @@ pub fn smart_file_write(
         code: "refused",
         message,
     })?;
-    write_file(
+    save_file(
         &kasten,
+        super::settings::dir_for(&app).as_deref(),
         &page,
         &path,
         &text,
         base_hash.as_deref(),
-        Instant::now(),
     )
+}
+
+/// `write_file` for the person at the editor: a page they had allowed as it was does not ask them again.
+pub fn save_file(
+    kasten: &Kasten,
+    data_dir: Option<&std::path::Path>,
+    page: &str,
+    path: &str,
+    text: &str,
+    base_hash: Option<&str>,
+) -> Result<Written, WriteRefused> {
+    let write = || write_file(kasten, page, path, text, base_hash, Instant::now());
+    trust::renote_after(kasten, data_dir, page, write, |written| {
+        vec![Touched::Is(written.rel.clone(), written.hash.clone())]
+    })
 }
 
 /// Takes a file out of the folder; it goes to the trash and can come back.
 #[tauri::command(async)]
 pub fn smart_file_delete(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     page: String,
     path: String,
 ) -> Result<Deleted, String> {
     let kasten = state.require()?;
     page::read(&kasten, &page)?;
-    kasten
-        .smart_delete_file(&Actor::Human, &page, &path, Instant::now())
-        .map_err(|e| e.to_string())
+    delete_file(
+        &kasten,
+        super::settings::dir_for(&app).as_deref(),
+        &page,
+        &path,
+        Instant::now(),
+    )
+}
+
+/// `smart_file_delete`; a page that was allowed as it was stays allowed.
+pub fn delete_file(
+    kasten: &Kasten,
+    data_dir: Option<&std::path::Path>,
+    page: &str,
+    path: &str,
+    now: Instant,
+) -> Result<Deleted, String> {
+    let delete = || {
+        kasten
+            .smart_delete_file(&Actor::Human, page, path, now)
+            .map_err(|e| e.to_string())
+    };
+    trust::renote_after(kasten, data_dir, page, delete, |deleted| {
+        vec![Touched::Gone(deleted.rel.clone())]
+    })
 }
 
 /// The kit's files, by path, for a copy of a page that has to stand alone.

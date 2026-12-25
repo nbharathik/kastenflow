@@ -28,6 +28,7 @@ import {
   type BridgeEvent,
   type BridgeRequest,
   type QuerySpec,
+  type SettingValues,
   type SmartTheme,
 } from "../../lib/vault/smart-types";
 import { asBridgeError, type SmartBackend } from "./backend";
@@ -59,6 +60,8 @@ export interface HostOptions {
   /** The frame's window, or null while there is none. A message from any other window is not heard. */
   frame(): Window | null;
   theme(): SmartTheme;
+  /** The values of the page's settings, when it has some. */
+  settings?(): SettingValues | undefined;
   /** Calls `listener` whenever a file of the vault changes; gives the way to stop. */
   onVaultChange(listener: () => void): () => void;
   /** The page asked to open a note or file (a vault path). */
@@ -66,6 +69,12 @@ export interface HostOptions {
   /** The page asked for a height (already kept within what it may have). */
   onResize?(px: number): void;
   onLog?(args: unknown[]): void;
+  /** The door the page is behind says how often the page's document has loaded. Only the door can say it. */
+  onDoor?(loads: number): void;
+  /** The door took the page out: it tried to leave for another address (`left`), or this system would not show it (`refused`). */
+  onEnded?(why: "left" | "refused"): void;
+  /** Escape was pressed in the page and the page had no use for it: the keyboard goes back to the window. */
+  onLeave?(): void;
   /** An error from the page was kept. */
   onReported?(): void;
   /** Called with each read the page was answered (kind, arguments, answer), for a copy of the page that carries its data. */
@@ -157,6 +166,12 @@ export class BridgeHost {
     this.watches.clear();
   }
 
+  /** Sends the page the values of its settings (a person changed one). */
+  sendSettings(): void {
+    const settings = this.opts.settings?.();
+    if (settings) this.send({ event: "settings", settings });
+  }
+
   // ---- hearing ----
 
   /** One message from the window's `message` event. */
@@ -165,12 +180,17 @@ export class BridgeHost {
     const frame = this.opts.frame();
     // Only the frame's own window is listened to: not the window itself, not another frame, not nobody.
     if (!frame || event.source !== frame) return;
+    const { event: said, loads, left, refused } = (typeof event.data === "object" && event.data !== null ? event.data : {}) as { event?: unknown; loads?: unknown; left?: unknown; refused?: unknown };
+    // The door drops a page's own message of this kind, so a page cannot say it.
+    if (said === "door" && (left === true || refused === true)) return void this.opts.onEnded?.(left === true ? "left" : "refused");
+    if (said === "door") return void (typeof loads === "number" && Number.isFinite(loads) && this.opts.onDoor?.(loads));
     // The rate is held before the message is even read, so a flood costs the window next to nothing.
     if (!this.allowed()) {
       const id = requestIdOf(event.data);
       if (id !== null) this.limited(id);
       return;
     }
+    if (said === "leave") return this.opts.onLeave?.();
     const checked = checkMessage(event.data);
     if (!checked.ok) {
       if (checked.id !== null) this.fail(checked.id, checked.error);
@@ -220,7 +240,8 @@ export class BridgeHost {
   // ---- answering ----
 
   private init(): BridgeEvent {
-    return { event: "init", pageId: this.opts.pageId, theme: this.opts.theme(), ...(this.opts.view ? { view: this.opts.view } : {}) };
+    const settings = this.opts.settings?.();
+    return { event: "init", pageId: this.opts.pageId, theme: this.opts.theme(), ...(this.opts.view ? { view: this.opts.view } : {}), ...(settings ? { settings } : {}) };
   }
 
   private send(message: BridgeEvent | BridgeAnswer): void {
