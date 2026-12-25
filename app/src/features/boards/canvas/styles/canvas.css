@@ -49,12 +49,12 @@
   contain: layout style;
 }
 
-/* A node locked against assistants wears a small padlock at its top right corner. The colours follow the theme. */
+/* A node locked against assistants wears a small padlock near its top right corner, beside the handle there. The colours follow the theme. */
 .kasten-board .react-flow__node.is-locked::after {
   content: "";
   position: absolute;
   top: -8px;
-  right: -8px;
+  right: 8px;
   width: 16px;
   height: 16px;
   border-radius: 999px;
