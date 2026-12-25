@@ -46,6 +46,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   "list-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "gallery-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "calendar-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
+  "chart-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   database: "tool exists: edit_page, set_tag_views; an embed of the tag's view",
   "ask-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
   "continue-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
@@ -131,6 +132,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
   "Publish to the web…": "UI only: what others may see is the person's choice",
   "Published on the web…": "UI only: what others may see is the person's choice",
+  "Read this page aloud": "UI only: a voice for the person; read_note gives the text",
   "Ask AI about this page": "UI only: opens the assistant panel",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
@@ -167,6 +169,8 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "open-link": "UI only: follows a link; an agent reads the page it names with read_note",
   "save-template": "tool exists: create_template; waits for review",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
+  "read-aloud": "UI only: a voice for the person; read_note gives the text",
+  "read-page-aloud": "UI only: a voice for the person; read_note gives the text",
   "ask-page": "UI only: opens the assistant panel",
   "ai-panel": "UI only: opens a panel beside the page; the assistant there uses the same tools",
   "page-opens": "UI only: where a click opens a page",
@@ -207,6 +211,7 @@ export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
   Underline: EDIT,
   "Ask AI": "UI only: opens the assistant panel",
   Explain: "UI only: opens the assistant panel",
+  "Read aloud": "UI only: a voice for the person; read_note gives the text",
   "Add to chat": "UI only: the assistant panel; get_selection tells an agent what is selected",
 };
 
