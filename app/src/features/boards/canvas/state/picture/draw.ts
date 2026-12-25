@@ -106,7 +106,7 @@ function section(node: BoardNode, r: Rect, look: Look, measure: Measure): string
 function sticky(node: BoardNode, r: Rect, look: Look, measure: Measure): string {
   const colour = paint(look, node.color);
   return (
-    box({ ...r, radius: 12, fill: colour ? mix(colour, look.card, 0.14) : mix(look.ink, look.card, 0.04), stroke: colour ? mix(colour, look.card, 0.3) : look.line }) +
+    box({ ...r, radius: 12, fill: colour ? mix(colour, look.card, 0.14) : mix(look.ink, look.card, 0.08), stroke: colour ? mix(colour, look.card, 0.3) : look.line }) +
     text(fitting(markdownLines(node.text ?? "", r.width - 2 * PAD, measure), r.height - 24), r.x + PAD, r.y + 12, look)
   );
 }
