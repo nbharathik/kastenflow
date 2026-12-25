@@ -15,6 +15,7 @@ const FIRST: Readonly<Record<string, readonly string[]>> = {
   slider: ["value", "min", "max", "step", "unit"],
   choice: ["option", "as"],
   field: ["type", "unit", "hint", "value"],
+  form: ["tag", "ask", "body", "help"],
   steps: ["step", "numbered"],
   habit: ["weeks", "goal"],
   sum: ["formula", "unit", "decimals", "size", "note"],
