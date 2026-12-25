@@ -275,6 +275,10 @@
   border-radius: 0 0 var(--ks-radius-lg) var(--ks-radius-lg);
   color: var(--ks-muted);
 }
+.ks-ol-new .ks-kbd {
+  margin: 0 18px 0 auto;
+  font-size: 12px;
+}
 .ks-btn.ks-ol-new:hover {
   background: var(--ks-hover);
   color: var(--ks-ink);
