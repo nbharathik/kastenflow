@@ -220,7 +220,12 @@ async function newChat(): Promise<void> {
   else workspace().go({ view: "chat" });
 }
 
-const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
+/** One size at a time: a few steps in a row do not fill the corner with sizes that are over. */
+const sayZoom = (level: number) => {
+  const { toasts, dismiss, toast } = workspace();
+  for (const { id, text } of toasts) if (/^Zoom \d+%$/.test(text)) dismiss(id);
+  toast(`Zoom ${Math.round(level * 100)}%`);
+};
 
 /** A new tab like the one in front: another browser tab beside a browser tab (Ctrl+T in a browser), else Home. */
 export function newTab(): void {
