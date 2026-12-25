@@ -234,6 +234,11 @@ describe("the preview vault's find and replace", () => {
     expect(listed.find((n) => n.path === "library/low.md")!.locked).toBe(true);
     await expect(locked.replaceUnder(request("TOP", spec("paris"), "Rome", listed))).rejects.toThrow(/locked/);
     expect((await locked.read("library/top.md")).text).toBe(TOP);
+
+    // What cannot be written says which page it is.
+    const code = new MemoryVault({ "library/code.md": "---\nid: CODE\ntitle: Code\n---\na `foo` b\n" });
+    const inCode = await code.findUnder("CODE", spec("foo"));
+    await expect(code.replaceUnder(request("CODE", spec("foo"), "x`y", inCode))).rejects.toThrow(/backtick.*“Code”/);
   });
 
   it("notices a page that changed since the preview", async () => {
