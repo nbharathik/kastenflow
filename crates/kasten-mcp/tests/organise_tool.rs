@@ -25,6 +25,14 @@ fn a_plan_is_found_proposed_and_waits_and_its_nonsense_is_told() {
     let found = go("organise_project", json!({"project": "Ferry trip"})).unwrap();
     assert_eq!(found["counts"], json!({"trash": 2}), "{found}");
     assert_eq!(found["changes"][0]["do"], "trash", "{found}");
+    let how = found["how"].as_str().unwrap();
+    for kind in [
+        "new_page title parent? body?",
+        "merge into from;",
+        "new:<id>",
+    ] {
+        assert!(how.contains(kind), "{kind}: {how}");
+    }
 
     let pages = || k.list().unwrap().len();
     let before = pages();

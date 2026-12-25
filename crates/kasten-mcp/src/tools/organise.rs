@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use kasten_core::agent::Session;
-use kasten_core::plan::{Checked, NEW, Plan, PlanChange};
+use kasten_core::plan::{Checked, MAX_CHANGES, NEW, Plan, PlanChange};
 use kasten_core::{Error, Instant, Kasten, Result};
 use serde_json::{Map, Value, json};
 
@@ -54,6 +54,23 @@ fn misfit(change: &Map<String, Value>) -> Option<String> {
     let known = |key: &str| EVERY.contains(&key) || fields().any(|field| *field == key);
     let odd = change.keys().find(|key| !known(key))?;
     Some(format!("{kind} has no `{odd}`: it takes {}", takes()))
+}
+
+/// What a change of a plan is, in words: told with what the rules find, so
+/// that the list of tools stays short.
+fn how() -> String {
+    let kinds: Vec<String> = KINDS
+        .iter()
+        .map(|(kind, must, may)| {
+            let fields = must.iter().map(|field| (*field).to_owned());
+            let fields = fields.chain(may.iter().map(|field| format!("{field}?")));
+            format!("{kind} {}", fields.collect::<Vec<_>>().join(" "))
+        })
+        .collect();
+    format!(
+        "A change has `do`, a `why` of a few words, and its fields (? may be left out): {}. `from`, `headings`, `tasks`, `add` and `remove` are lists. A move with no project goes to the library, a nest with no parent to the top of the project; a link without words is put at the end of the page. Name pages as they are now, or `{NEW}<id>` for the one that the new_page with that `id` makes. At most {MAX_CHANGES} changes",
+        kinds.join("; ")
+    )
 }
 
 /// The page a field names by its path, title or id, as a path. What is no
@@ -141,6 +158,7 @@ fn found(k: &Kasten, project: &str) -> Result<Value> {
         "found": stand.len(),
         "counts": counts,
         "changes": as_json(told)?,
+        "how": how(),
         "next": "Nothing is changed. Send the ones that are right, with your own, as `changes` in one call",
     });
     left_alone(&checked, &mut out);

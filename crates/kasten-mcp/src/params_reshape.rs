@@ -55,16 +55,12 @@ pub struct ProjectOutlineArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct OrganiseProjectArgs {
-    /// The project's title or folder name.
+    /// Title or folder name.
     pub project: String,
-    /// The plan, at most 300. Each has `do`, a short `why`, and its fields (? may be left out): new_page title parent?
-    /// body?; move path project? (none: the library); rename path title; nest path parent? (none: the top); tag path
-    /// add? remove?; merge into from[]; split path headings[]? level?; trash path; link path to words?; fix_link path
-    /// target to; lift_tasks path tasks[] into; layout path layout?. Name pages as they are now, or `new:<id>` for
-    /// one that the new_page with that `id` makes.
+    /// Leave it out first: you are told how.
     #[serde(default)]
     pub changes: Vec<Map<String, Value>>,
-    /// What the plan is after, in a sentence.
+    /// The aim.
     pub note: Option<String>,
 }
 
