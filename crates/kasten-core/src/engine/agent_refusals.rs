@@ -8,6 +8,8 @@ use crate::agent::AgentOp;
 use crate::error::{Error, Result};
 use crate::frontmatter::{read_map, split};
 use crate::note::NoteFile;
+use crate::project_names::project_folder_in;
+use crate::slug::slugify;
 
 /// Whether agents must treat the page as locked: its lock is set, or its
 /// header cannot be read, so a lock in it cannot be seen. (A header the
@@ -26,6 +28,34 @@ pub(super) fn locked_for_agents(note: &NoteFile) -> bool {
         }),
         Err(_) => true,
     }
+}
+
+/// The longest title an agent may give, in characters. A title is copied into every page that links to it, so it is a
+/// name and no place for a text.
+const MOST_TITLE: usize = 200;
+
+fn title_fits(op: &AgentOp) -> Result<()> {
+    let title = match op {
+        AgentOp::CreateNote { title, .. }
+        | AgentOp::Rename { title, .. }
+        | AgentOp::CreateBoard { title, .. }
+        | AgentOp::CreateDeck { title, .. }
+        | AgentOp::CreateDiagram { title, .. }
+        | AgentOp::CreateLatexDoc { title, .. }
+        | AgentOp::SmartCreate { title, .. }
+        | AgentOp::StudioCreate { title, .. }
+        | AgentOp::CreateProject { title, .. }
+        | AgentOp::RenameBoard { title, .. }
+        | AgentOp::RenameDiagram { title, .. } => title,
+        _ => return Ok(()),
+    };
+    let long = title.chars().count();
+    if long <= MOST_TITLE {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "A title may be at most {MOST_TITLE} characters; this one has {long}. Put the rest in the page"
+    )))
 }
 
 impl Kasten {
@@ -161,6 +191,7 @@ impl Kasten {
                 op.bytes() / 1024
             )));
         }
+        title_fits(op)?;
         if let Some(path) = op.path() {
             writable(path)?;
         }
@@ -169,14 +200,18 @@ impl Kasten {
                 title,
                 parent,
                 template,
+                project,
                 ..
             } => {
                 if let Some(parent) = parent {
                     writable(parent)?;
+                } else if let Some(name) = project {
+                    // Said now, not when a person has accepted it.
+                    project_folder_in(&self.vault, name)?;
                 }
                 if let Some(name) = template {
                     crate::ops::not_an_action(name)?;
-                    let path = format!("templates/{}.md", crate::slug::slugify(name));
+                    let path = format!("templates/{}.md", slugify(name));
                     if !self.vault.exists(&path) {
                         return Err(Error::Invalid(format!(
                             "No template called “{name}”; list_templates names them"

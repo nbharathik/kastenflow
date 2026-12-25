@@ -80,11 +80,15 @@ fn a_program_an_agent_wrote_waits_for_the_person() {
     let yes = with(false, "allow", &answer());
     assert!(ask(&yes, true).is_ok());
     assert_eq!(events(&yes), [ASK_EVENT, CHECK_EVENT]);
-    // One that is known here, or that no agent asked for, is run at once.
-    for (known, by_agent) in [(true, true), (false, false)] {
-        let side = with(known, "deny", &answer());
-        assert!(ask(&side, by_agent).is_ok());
-        assert_eq!(events(&side), [CHECK_EVENT]);
+    // One that is known here is run at once.
+    let known = with(true, "deny", &answer());
+    assert!(ask(&known, true).is_ok());
+    assert_eq!(events(&known), [CHECK_EVENT]);
+    // A request that does not say whose it is runs nothing, known or not.
+    for known in [true, false] {
+        let side = with(known, "allow", &answer());
+        assert!(ask(&side, false).unwrap_err().contains("whose it is"));
+        assert!(events(&side).is_empty());
     }
 }
 

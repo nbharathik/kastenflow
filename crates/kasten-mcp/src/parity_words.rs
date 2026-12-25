@@ -81,8 +81,7 @@ fn len(value: &Value) -> usize {
 /// its file name without the ending.
 fn named(reference: &str) -> String {
     let name = match reference.trim().rsplit_once('/') {
-        Some((_, last)) => last
-            .trim_end_matches(".md")
+        Some((_, last)) => kasten_core::note_name::without_ending(last)
             .trim_end_matches(".drawio")
             .trim_end_matches(".canvas"),
         None => reference.trim(),

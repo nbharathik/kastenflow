@@ -52,6 +52,7 @@ const TYPES: Record<string, ReactNode> = {
   down: <path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" />,
   left: <path d="M19 12H5M10.5 6.5 5 12l5.5 5.5" />,
   right: <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />,
+  filter: <path d="M4.5 7h15M7.5 12h9M10.5 17h3" />,
   hide: (
     <>
       <path d="M4 12s3-6 8-6c1.4 0 2.6.4 3.7 1M20 12s-3 6-8 6c-1.4 0-2.6-.4-3.7-1" />

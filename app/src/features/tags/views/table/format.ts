@@ -11,11 +11,23 @@ export function urlLabel(url: string): string {
   return match ? match[1]! : trimmed;
 }
 
-/** Typed text as a number, null when empty, else as typed: the core names the problem. */
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
+const THOUSANDS = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
+
+/** A number as people write one: "1,250.75" too. */
+export function numberOf(text: string): number | null {
+  const t = text.replace(/\s/g, "");
+  const plain = THOUSANDS.test(t) ? t.replaceAll(",", "") : t;
+  if (!NUMBER.test(plain)) return null;
+  const n = Number(plain);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Typed text as a number, null when empty, else as typed. */
 export function numberFrom(text: string): unknown {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  return Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed;
+  return numberOf(trimmed) ?? trimmed;
 }
 
 /** `record[key]` when the record itself has it: never an object's own

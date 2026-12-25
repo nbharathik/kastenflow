@@ -46,6 +46,8 @@ export interface ViewProps extends ViewSource {
   onChange(next: TagView): void;
   /** Where "+ New" makes a note: this project folder, else the library. */
   project?: string | null;
+  /** Pages are looked for in the view, so a view without any says that none was found. */
+  searched?: boolean;
   /** Leaves out the view's own bar, for a view inside a dashboard. */
   bare?: boolean;
   /** More at the foot of a board's columns that is not its pages (to-do lines), by the column's option. Keep it while nothing changed. */
