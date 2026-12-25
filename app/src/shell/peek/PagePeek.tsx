@@ -7,6 +7,7 @@ import { isStandaloneView, openKind } from "../../features/workspace/open-kind";
 import { useWorkspace } from "../../features/workspace/store";
 import { usePresence } from "../../lib/presence";
 import { Modal } from "../../ui/Modal";
+import { backToRow } from "./open-row";
 import { PeekBar } from "./PeekBar";
 import { PeekBody } from "./PeekBody";
 import { SidePeek } from "./SidePeek";
@@ -43,8 +44,20 @@ function DeckInstead({ path }: { path: string }) {
 }
 
 function CenterPeek({ peek }: { peek: Peek }) {
+  const row = usePeek((s) => s.row);
+  const lastRow = useRef(row);
+  if (row !== null) lastRow.current = row;
   const { away, onScroll } = usePeekTitle(peek.path);
   useNeighboursReady(peek.path);
+  // Closed, it gives the keys back itself where it was opened from; what it was opened from may be gone, such as the side peek it was.
+  useEffect(
+    () => () => {
+      const { row } = usePeek.getState();
+      const from = lastRow.current;
+      if (row === null) requestAnimationFrame(() => backToRow(from));
+    },
+    [],
+  );
   return (
     <Modal label="Page peek" onClose={() => usePeek.getState().close()} className="kasten-peek-center">
       <PeekBar peek={peek} titleAway={away} />
