@@ -99,10 +99,8 @@ pub struct RenameTagArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SetTagViewsArgs {
-    /// The tag, with or without the #. It must have a schema already.
     pub tag: String,
-    /// The views, in order, each `{"name": "Pipeline", "type": "kanban", …}`
-    /// with its type's settings (group_by, date, sort, …). They replace the
-    /// views it showed; one left out is taken off, which waits for review.
+    /// In order, each `{"name": "Pipeline", "type": "kanban", …}` with its
+    /// type's settings. They replace the views it had.
     pub views: Vec<Value>,
 }
