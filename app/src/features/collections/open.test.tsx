@@ -46,7 +46,7 @@ describe("reaching Collections", () => {
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     expect(await screen.findByRole("navigation", { name: "Collections" }, LOAD)).toBeTruthy();
     expect(useWorkspace.getState().place.view).toBe("collections");
-    expect(await screen.findByRole("heading", { name: "Keep a search" })).toBeTruthy();
+    expect(await screen.findByText("A collection keeps a search, and follows your notes.")).toBeTruthy();
   }, 120_000);
 
   it("keeps what was searched as a collection, starting the dialog from the search", async () => {

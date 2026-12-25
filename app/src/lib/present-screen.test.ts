@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
   currentMonitor: () => Promise.resolve(mocks.state.monitor ? { size: mocks.state.monitor } : null),
 }));
-vi.mock("./api", () => ({ inTauri: () => mocks.desktop }));
+vi.mock("./api", () => ({ inTauri: () => mocks.desktop, inWindow: () => mocks.desktop }));
 vi.mock("./fullscreen", () => ({
   fillScreen: async (onLeft: () => void) => {
     mocks.plain(onLeft);

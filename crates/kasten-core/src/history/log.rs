@@ -1,6 +1,7 @@
 //! Reading history: the commits that touched a note, and a file's text at
 //! any commit.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use git2::{Oid, Sort};
@@ -130,6 +131,39 @@ impl History {
         let entries = walk_log(&repo, head, path, limit)?;
         kept.keep(head, path, limit, &entries);
         Ok(entries)
+    }
+
+    /// Which of `wanted` a trailer `key` names in any commit up to now, its
+    /// words apart by spaces. The newest commits are looked at first, and no
+    /// more of them than it takes to find all.
+    pub(crate) fn named_in_trailers(
+        &self,
+        key: &str,
+        wanted: &HashSet<&str>,
+    ) -> Result<HashSet<String>> {
+        let mut found = HashSet::new();
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if wanted.is_empty() || walk.push_head().is_err() {
+            return Ok(found);
+        }
+        walk.set_sorting(Sort::TIME)?;
+        let key = format!("{key}:");
+        for id in walk {
+            let commit = repo.find_commit(id?)?;
+            let message = commit.message().unwrap_or_default();
+            if !message.contains(&key) {
+                continue;
+            }
+            let words = trailer_lines(message)
+                .filter_map(|line| line.strip_prefix(&key))
+                .flat_map(str::split_whitespace);
+            found.extend(words.filter(|w| wanted.contains(w)).map(str::to_owned));
+            if found.len() == wanted.len() {
+                break;
+            }
+        }
+        Ok(found)
     }
 
     /// The commit that made the file or folder at `path` as it is now: its

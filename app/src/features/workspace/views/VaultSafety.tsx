@@ -97,7 +97,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
           <PreviewBackup Row={Row} />
         ) : (
           <>
-            {canBackUp() && <GitHubRow Row={Row} />}
+            {canBackUp() && <GitHubRow Row={Row} below />}
             <RemoteRow Row={Row} />
             <LatestRow Row={Row} />
             {canBackUp() && <BackupFileRow Row={Row} />}

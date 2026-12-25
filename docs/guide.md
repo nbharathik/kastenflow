@@ -4,6 +4,7 @@ KastenFlow is a desktop app for notes, whiteboards and a journal. Everything it
 keeps is a plain file in one folder you choose, the *vault*, and every
 change is saved in the vault's history.
 
+- [The first five minutes](#the-first-five-minutes)
 - [Back up to GitHub](#back-up-to-github)
 - [Use on another computer](#use-on-another-computer)
 - [Your vault](#your-vault)
@@ -38,6 +39,22 @@ Longer guides, one for each bigger feature:
 - [Presenting](presenting.md): full screen, two displays, links, the presenter view
 - [Smart pages](smart-pages.md): pages that draw themselves from your notes
 - [MCP tools](mcp-tools.md): everything agents can do
+
+## The first five minutes
+
+The first time, KastenFlow asks one thing: where your notes should be.
+
+- **Make a new folder for my notes** makes a vault, with a starter kit if you like.
+- **Open one I have** takes a KastenFlow vault, an Obsidian or Logseq folder, or
+  any folder of Markdown notes. It says what the folder holds before it opens it.
+- **Look around first** opens an example in memory. Nothing you do there is
+  kept. **Make my own**, in the line at the top, goes back to the choice.
+
+A new vault has **Start here** on Home: write a page, link two, catch a quick
+note, start a project, make a slide, ask the assistant. Each step ticks itself
+when you have done it, and **Show me** points at the place. Nothing is written
+into your pages. The ✕ closes the list for good; the Welcome page stays under
+**Help → Take the tour**, at the foot of the sidebar.
 
 ## Back up to GitHub
 
@@ -181,6 +198,8 @@ again on the new computer. More ways to back up are under
 **From the keyboard.**
 - Ctrl+K finds any page or command; it lists only what can be done where you are. Start with `>` to list commands alone. Start with `+` to keep a quick note without leaving where you are: `+ Call Ana tomorrow 14:00 #work` and Enter puts it in the Inbox, or in the project it names (`>project`); **Add a to-do** below it puts a to-do on that project's page, or else in today's journal. Each row shows the day, tags and project it understood. Ctrl+Enter keeps it and opens it; if it cannot be saved, the words stay in the field. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
 - Search also finds text you removed from a page long ago: **In old versions** lists it under the other hits with its page, the day and who removed it, Enter opens the page's history there, and **Restore** puts it back (Settings → Privacy and safety → **Search in old versions** turns this off).
+- Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` Card Library, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
+- When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
@@ -940,14 +959,16 @@ kastenflow undo-session ID     # revert a session as new commits
 
 ## Backup and restore
 
-KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
-new computer. It isn't live sync. Everything below is in Settings →
-Backup and sync (restoring a point in time is in History), and the menu of the vault's name at the foot of the sidebar (or the status
-bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
+Your notes are files on your computer. Sync keeps a copy in a private
+repository of yours and keeps your computers and your phone the same; the
+[sync guide](backup.md) has the whole of it. Everything below is in Settings →
+Backup and sync (restoring a point in time is in History), and the menu of the
+vault's name at the foot of the sidebar (or the status bar, when it is on) says
+how it stands ("Up to date", "3 changes waiting").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
   and KastenFlow creates a private repository and pushes your vault to it.
-  After that it pushes a few minutes after changes and at least hourly,
+  After that it syncs about 30 seconds after you pause and every few minutes,
   never with force. Sign out removes the token from this computer.
 - **Any other git host.** Give a private repository's address (`https://`
   or SSH) with a token for it, or use SSH keys or git's credential helper.
@@ -962,11 +983,10 @@ bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
   you open a vault: sign in with GitHub and pick the repository, give a
   git address, or pick a backup file. The folder you restore into must be
   empty. The vault comes back with every page and its whole history.
-- **Get latest.** Moving between two computers? **Get latest** brings in
-  the changes made on the other one, from the remote or from a backup
-  file. It never overwrites: if both computers changed a page, their
-  version is kept beside yours as a copy, named after the other computer.
-  KastenFlow tells you when the backup is ahead of this computer.
+- **Get latest.** What another computer sent comes in by itself, or from a
+  backup file when you choose one. It never overwrites: if both computers
+  changed the same lines, the other version is kept beside yours until you
+  choose, side by side, what to keep.
 - **Restore a point in time.** History's **Restore everything to this
   point** puts the whole vault back as it was. Files made since then go
   to the trash, and Undo reverses it.

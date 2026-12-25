@@ -1,6 +1,7 @@
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LazyBoard } from "../features/boards/canvas/LazyBoard";
+import { WithClashLine } from "../features/clashes/ClashLine";
 import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
@@ -97,9 +98,9 @@ function View({ place }: { place: Place }) {
     case "journal":
       return <JournalView path={place.path} />;
     case "boards":
-      return place.path ? <LazyBoard key={place.path} path={place.path} /> : <BoardsHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyBoard path={place.path} /></WithClashLine> : <BoardsHome />;
     case "slides":
-      return place.path ? <LazyDeck key={place.path} path={place.path} /> : <SlidesHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyDeck path={place.path} /></WithClashLine> : <SlidesHome />;
     case "library":
       // Ctrl+click opens a card in a tab, Shift+click on the side stack.
       return <LibraryView onOpen={(path, event) => useWorkspace.getState().openPath(path, howFromView(event))} />;

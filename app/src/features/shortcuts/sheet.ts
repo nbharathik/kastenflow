@@ -6,6 +6,7 @@ import { EDITOR_SHORTCUTS } from "../workspace/overlays/commands";
 import type { Place } from "../workspace/layout";
 import { BOARD_KEYS } from "./board-keys";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "./catalog";
+import { GO_KEYS, goWritten } from "./go-keys";
 import { formatBinding, isMac, type Keymap } from "./keymap";
 
 /** Keys as they are written, and what they do. */
@@ -107,6 +108,7 @@ export function sheetGroups(place: Place, { keymap, overrides, letters, deck, he
     rows: ids.filter((id) => keymap[id]?.length).map((id) => ({ keys: keymap[id]!.map((k) => formatBinding(k, mac)).join(" or "), does: commandLabel(id), changed: id in overrides })),
   }));
   commands[1]!.rows.push(...lines(CLICKS));
+  if (letters) commands[2]!.rows.push(...Object.entries(GO_KEYS).map(([letter, id]) => ({ keys: goWritten(letter), does: commandLabel(id) })));
   if (letters) commands[0]!.rows.push({ keys: "?", does: "This list, when not in a text" });
   const chat = EDITOR_SHORTCUTS.filter((s) => s.title === "Chat");
   const sections: Record<Spot, SheetSection[]> = {

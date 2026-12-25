@@ -56,6 +56,8 @@ pub fn kind_of(dir: &Path) -> &'static str {
         "kasten"
     } else if dir.join(".obsidian").is_dir() {
         "obsidian"
+    } else if kasten_core::is_logseq(dir) {
+        "logseq"
     } else if fs::read_dir(dir).is_ok_and(|entries| {
         entries.flatten().take(1_000).any(|e| {
             e.path()
@@ -193,6 +195,7 @@ mod tests {
         for (folder, marker) in [
             ("Work vault", Some(".kasten/config.yaml")),
             ("obsidian", Some(".obsidian/app.json")),
+            ("graph", Some("logseq/config.edn")),
             ("Notes", Some("idea.md")),
             ("photos", Some("a.png")),
             ("empty", None),
@@ -215,6 +218,7 @@ mod tests {
             found,
             [
                 ("empty".to_owned(), "folder"),
+                ("graph".to_owned(), "logseq"),
                 ("Notes".to_owned(), "notes"),
                 ("obsidian".to_owned(), "obsidian"),
                 ("photos".to_owned(), "folder"),
