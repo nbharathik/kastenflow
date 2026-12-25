@@ -19,9 +19,9 @@ mod collide;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use git2::{DiffOptions, IndexEntry, IndexTime, Oid, Repository};
+use git2::{DiffOptions, IndexEntry, IndexTime, ObjectType, Oid, Repository, Tree};
 
-use super::{Actor, History, full_message, locks::Writing, signature};
+use super::{Actor, History, full_message, in_git_folder, locks::Writing, signature};
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
 use crate::merge_note::{breaks, marks::is_marks, merge_text};
@@ -141,6 +141,41 @@ pub(crate) fn settle(
     }
 }
 
+/// `tree` without the files of a `.git` folder below the vault's own, which
+/// another program can have sent and git takes into no list of files. Folder
+/// by folder, as reading such a tree into a list is refused as well.
+fn without_git_folders<'r>(repo: &'r Repository, tree: Tree<'r>) -> Result<Tree<'r>> {
+    let mut changed = None;
+    for entry in &tree {
+        let instead = if in_git_folder(&String::from_utf8_lossy(entry.name_bytes())) {
+            None
+        } else if entry.kind() == Some(ObjectType::Tree) {
+            let below = without_git_folders(repo, repo.find_tree(entry.id())?)?;
+            if below.id() == entry.id() {
+                continue;
+            }
+            // Git keeps no empty folder.
+            (!below.is_empty()).then(|| below.id())
+        } else {
+            continue;
+        };
+        let builder = match &mut changed {
+            Some(builder) => builder,
+            None => changed.insert(repo.treebuilder(Some(&tree))?),
+        };
+        match instead {
+            Some(id) => {
+                builder.insert(entry.name_bytes(), id, entry.filemode())?;
+            }
+            None => builder.remove(entry.name_bytes())?,
+        }
+    }
+    match changed {
+        Some(builder) => Ok(repo.find_tree(builder.write()?)?),
+        None => Ok(tree),
+    }
+}
+
 /// Adds `bytes` to `index` at `path` as a file with `mode`.
 pub(super) fn add_blob(
     repo: &Repository,
@@ -235,6 +270,15 @@ impl History {
             .to_string())
     }
 
+    /// Whether `commit` holds files of a `.git` folder below the vault's own.
+    /// It is joined, which leaves them out, and never the vault's newest entry.
+    pub(crate) fn holds_git_folders(&self, commit: &str) -> Result<bool> {
+        let repo = self.repo();
+        let tree = repo.find_commit(Oid::from_str(commit)?)?.tree()?;
+        let id = tree.id();
+        Ok(without_git_folders(&repo, tree)?.id() != id)
+    }
+
     /// Joins `theirs` into `ours` in memory, settling every clash: the
     /// tree the joining commit will have. `label` names copies, such as
     /// "from other computer 2026-09-28 10-20".
@@ -248,7 +292,7 @@ impl History {
         let repo = self.repo();
         let (o, t) = (Oid::from_str(ours)?, Oid::from_str(theirs)?);
         let base = repo.merge_base(o, t)?;
-        let tree = |id: Oid| repo.find_commit(id).and_then(|c| c.tree());
+        let tree = |id: Oid| without_git_folders(&repo, repo.find_commit(id)?.tree()?);
         let base_tree = tree(base)?;
         let (our_tree, their_tree) =
             super::twice::apart(&repo, (o, t), (&base_tree, tree(o)?, tree(t)?))?;
@@ -400,7 +444,7 @@ impl History {
             .deltas()
             .flat_map(|d| [d.old_file().path(), d.new_file().path()])
             .flatten()
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .map(|p| p.to_string_lossy().into_owned())
             .collect();
         out.sort();
         out.dedup();

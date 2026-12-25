@@ -200,10 +200,11 @@ impl Kasten {
             if !history.related(&ours, theirs)? {
                 return Err(unrelated());
             }
-            if fast_forward_only && !history.holds(theirs, &ours) {
+            let forward = history.holds(theirs, &ours) && !history.holds_git_folders(theirs)?;
+            if fast_forward_only && !forward {
                 return Ok(None);
             }
-            let journal = if history.holds(theirs, &ours) {
+            let journal = if forward {
                 Journal {
                     tree: history.tree_of(theirs)?,
                     ours,

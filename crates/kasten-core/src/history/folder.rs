@@ -15,7 +15,8 @@ pub(super) const LOCAL_FILES: &str =
 /// Kasten's files that belong to this computer, never to history: the
 /// cache (the index, with every note's text, and the MCP token), the
 /// write lock, a history that was set aside, and a temporary file a write
-/// stopped half way left.
+/// stopped half way left. A repository inside the vault keeps its own files
+/// too, so what another computer sends for one is never taken in.
 pub(crate) fn local_only(path: &str) -> bool {
     path.starts_with(".kasten/cache/")
         || path == ".kasten/write.lock"
@@ -24,6 +25,32 @@ pub(crate) fn local_only(path: &str) -> bool {
             .rsplit('/')
             .next()
             .is_some_and(crate::atomic::is_temp_name)
+        || in_git_folder(path)
+}
+
+/// Whether a folder on the way to `path` is one git keeps its own files in,
+/// under any name a system reads as `.git`: with other letters, dots or
+/// spaces behind it, its short name on Windows, or letters that are not seen.
+pub(crate) fn in_git_folder(path: &str) -> bool {
+    path.split(['/', '\\']).any(|part| {
+        let plain: String = part
+            .chars()
+            .filter(|c| {
+                !matches!(c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}')
+            })
+            .collect();
+        let name = plain.split(':').next().unwrap_or("");
+        let name = name.trim_end_matches(['.', ' ']);
+        name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case("git~1")
+    })
+}
+
+/// Whether this system can have no file at `path`: outside Windows a name may
+/// hold a `:` ("Screenshot 10:30.png"). Such a file stays in history as the
+/// other computer sent it, and is not in the folder here.
+pub(crate) fn cannot_be_here(path: &str) -> bool {
+    cfg!(windows)
+        && (path.contains(['\\', ':']) || path.split('/').any(crate::vault::aliases_on_windows))
 }
 
 /// Whether the vault has a `.git` of its own. It must be a plain folder: a

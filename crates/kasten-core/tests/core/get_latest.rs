@@ -29,10 +29,10 @@ impl Drop for Beside {
 
 /// Two computers with one vault: `a`, the original, and `b`, restored from
 /// the backup remote both push to.
-struct Two {
+pub(crate) struct Two {
     a: Kasten,
-    b: Kasten,
-    b_root: PathBuf,
+    pub(crate) b: Kasten,
+    pub(crate) b_root: PathBuf,
     _t: common::TempVault,
     _beside: Beside,
 }
@@ -45,7 +45,7 @@ fn confirm(k: &Kasten, url: &str) {
     k.confirm_remote(Some(url));
 }
 
-fn two_computers() -> Two {
+pub(crate) fn two_computers() -> Two {
     let t = dev_vault();
     let a = Kasten::open(t.vault.root()).unwrap();
     a.start_history().unwrap();
@@ -70,7 +70,7 @@ fn two_computers() -> Two {
     }
 }
 
-fn page(title: &str) -> NewNote {
+pub(crate) fn page(title: &str) -> NewNote {
     NewNote {
         kind: Kind::Page,
         title: title.into(),
@@ -82,7 +82,7 @@ fn page(title: &str) -> NewNote {
     }
 }
 
-fn at(minutes: u64) -> Instant {
+pub(crate) fn at(minutes: u64) -> Instant {
     Instant {
         millis: NOW.millis + minutes * 60_000,
     }

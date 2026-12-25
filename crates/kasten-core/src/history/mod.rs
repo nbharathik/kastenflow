@@ -62,7 +62,7 @@ pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_b
 pub use changes::FileChange;
 pub(crate) use copying::is_copy;
 pub use fetch::clone_backup;
-pub(crate) use folder::local_only;
+pub(crate) use folder::{cannot_be_here, in_git_folder, local_only};
 use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;

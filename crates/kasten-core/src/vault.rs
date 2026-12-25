@@ -170,15 +170,13 @@ impl Vault {
             return Err(invalid());
         }
         let mut path = self.root.clone();
-        for (i, part) in rel.split('/').enumerate() {
-            let git = i == 0
-                && part
-                    .trim_end_matches(['.', ' '])
-                    .eq_ignore_ascii_case(".git");
+        if crate::history::in_git_folder(rel) {
+            return Err(invalid());
+        }
+        for part in rel.split('/') {
             if part.is_empty()
                 || part == "."
                 || part == ".."
-                || git
                 || (cfg!(windows) && aliases_on_windows(part))
             {
                 return Err(invalid());

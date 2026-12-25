@@ -11,7 +11,7 @@ use git2::{Index, ObjectType, Oid, Repository, StatusOptions};
 
 use super::adding::{GITLINK, SUBMODULE};
 use super::locks::Writing;
-use super::{History, local_only};
+use super::{History, cannot_be_here, local_only};
 use crate::error::Result;
 
 /// The files below the folder `dir` (empty for the vault's own), as far as
@@ -190,6 +190,9 @@ impl History {
                 files_below(&repo, &self.root, &folder, &mut out);
             }
         }
-        Ok(out.into_iter().filter(|p| !local_only(p)).collect())
+        Ok(out
+            .into_iter()
+            .filter(|p| !local_only(p) && !cannot_be_here(p))
+            .collect())
     }
 }
