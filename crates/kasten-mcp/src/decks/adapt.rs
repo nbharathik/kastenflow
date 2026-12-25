@@ -11,7 +11,7 @@ use slides_core::agent::{self, ToolSpec};
 
 const DECK_WORDS: &str = "library/talk.deck or title.";
 
-const PROJECT_WORDS: &str = "Folder under projects/; left out means the library.";
+const PROJECT_WORDS: &str = "Folder under projects/; else the library.";
 
 /// Words a description uses for a folder, and what they say in a vault. The longer phrase comes first.
 const REWORDED: [(&str, &str); 5] = [

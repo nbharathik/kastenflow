@@ -18,6 +18,6 @@ pub struct DiagramToFigureArgs {
     pub name: Option<String>,
     /// The width the `\includegraphics` line gets: `\linewidth` (the default), `0.8\linewidth`, `\textwidth`, `8cm`, `120mm`, `300pt` or `3in`.
     pub width: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }

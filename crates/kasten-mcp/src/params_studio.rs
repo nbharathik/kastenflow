@@ -56,6 +56,6 @@ pub struct StudioArgs {
     pub base_hash: Option<String>,
     /// `write` of several files, at most 40, each made as its own change.
     pub files: Option<Vec<StudioFileArg>>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }

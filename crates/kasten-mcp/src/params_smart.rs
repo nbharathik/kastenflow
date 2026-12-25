@@ -16,13 +16,12 @@ pub struct RequestSmartPagesArgs {
     pub project: Option<String>,
 }
 
-/// One text file of a new smart page.
+// One text file of a new smart page.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
+#[schemars(crate = "rmcp::schemars", inline)]
 pub struct SmartFileArg {
-    /// Its path inside the page's folder (`index.html`, `app.js`, `data/venues.json`).
+    /// Such as `index.html` or `data/venues.json`.
     pub path: String,
-    /// The whole text of the file.
     pub content: String,
 }
 
@@ -30,14 +29,12 @@ pub struct SmartFileArg {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SmartCreateArgs {
-    /// The page's title.
     pub title: String,
     /// The project folder; else the library.
     pub project: Option<String>,
     /// A page to put it inside.
     pub parent: Option<String>,
-    /// Text files (html, js, css, json, svg, txt), at most 200 KB together, with an `index.html`.
-    /// `smart.yaml` is made for you; send your own only if you need more in it.
+    /// Html, js, css, json, svg or txt. A `smart.yaml` of your own only if you need more in it.
     pub files: Vec<SmartFileArg>,
     /// Queries the page reads, by name: `{"venues": {"tag": "venue", "filter": [{"key": "status",
     /// "op": "is", "value": "open"}], "sort": [{"key": "deadline", "dir": "asc"}], "limit": 50}}`.
@@ -50,7 +47,7 @@ pub struct SmartCreateArgs {
     pub settings: Option<Vec<Value>>,
     /// A page to show it in at once, as a block.
     pub into: Option<String>,
-    /// Where in that page: a heading or the text of a block; else its end.
+    /// A heading or a block's text there; else its end.
     pub after: Option<String>,
     /// Why, for the reviewer.
     pub reason: Option<String>,
@@ -66,21 +63,18 @@ pub struct SmartReadArgs {
     pub file: Option<String>,
 }
 
-/// One step of `smart_edit`, made on the file as the steps before it left it.
+// One step of `smart_edit`, made on the file as the steps before it left it.
+// The tool's own description says what the two kinds do.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
+#[schemars(crate = "rmcp::schemars", inline)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum SmartStep {
-    /// Replace one piece of text with another. `search` must be in the file exactly once.
     Replace {
-        /// The exact text to replace, with lines around it if it is not unique.
+        /// With lines around it if it is not unique.
         search: String,
-        /// What to put in its place; may be empty.
         replace: String,
     },
-    /// Replace the whole file.
     Rewrite {
-        /// The new text of the file.
         content: String,
     },
 }
@@ -93,9 +87,8 @@ pub struct SmartEditArgs {
     pub page: String,
     /// The file, in the page's folder.
     pub file: String,
-    /// The file's `hash` from `smart_read`. If it changed since, nothing is written.
     pub base_hash: String,
-    /// The steps, in order; all are made or none.
+    /// All are made or none, each on what the one before left.
     pub steps: Vec<SmartStep>,
     /// Why, for the reviewer.
     pub reason: Option<String>,

@@ -34,7 +34,7 @@ pub struct FindShapesArgs {
 pub struct NewDiagramArgs {
     /// The diagram's title: it names the file.
     pub title: String,
-    /// A project's folder name under projects/; without it the diagram goes to the library.
+    /// Folder under projects/; else the library.
     pub project: Option<String>,
     /// A description: `{preset?, direction?: "LR"|"TB", layout?, title?, groups?: [{id, label, kind?, group?}], nodes: [{id, label, kind?, shape?, group?, x?, y?}], edges: [{from, to, label?, kind?}]}`. Give one of spec, mermaid or template.
     pub spec: Option<Value>,
@@ -58,7 +58,7 @@ pub struct EditDiagramArgs {
     pub page: Option<String>,
     /// The preset kinds are looked up in (default architecture-light).
     pub preset: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 

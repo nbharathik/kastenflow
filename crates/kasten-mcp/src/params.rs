@@ -173,7 +173,7 @@ pub struct CreateTemplateArgs {
     pub icon: Option<String>,
     /// A cover preset, such as gradient-ocean.
     pub cover: Option<String>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -185,7 +185,7 @@ pub struct UpdateTemplateArgs {
     pub name: String,
     /// Its new Markdown body; its frontmatter stays as it is.
     pub body: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -273,7 +273,7 @@ pub struct JournalAppendArgs {
 pub struct TrashArgs {
     /// The note's id, title or vault path.
     pub note: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -285,7 +285,7 @@ pub struct ProposeEditArgs {
     pub note: String,
     /// The whole new body (without frontmatter).
     pub new_body: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -362,7 +362,7 @@ pub struct CreateDiagramArgs {
     pub title: String,
     /// The diagram's source: draw.io's uncompressed `mxfile` XML. Left out, the diagram starts blank.
     pub xml: Option<String>,
-    /// A project's folder name under projects/; without it the diagram goes to the library.
+    /// Folder under projects/; else the library.
     pub project: Option<String>,
 }
 
@@ -374,7 +374,7 @@ pub struct UpdateDiagramArgs {
     pub diagram: String,
     /// The whole new source: `get_diagram`'s XML, changed. Keep the `id` of every cell you do not mean to change.
     pub xml: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 
@@ -384,7 +384,7 @@ pub struct UpdateDiagramArgs {
 pub struct TrashDiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }
 

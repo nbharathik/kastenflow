@@ -52,6 +52,6 @@ pub struct WidgetArgs {
     pub set: Option<Map<String, Value>>,
     /// `set` on a part inside: its title, or its path such as [0, 1].
     pub part: Option<Value>,
-    /// Why, for the person reviewing it.
+    /// Why, for the reviewer.
     pub reason: Option<String>,
 }

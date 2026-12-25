@@ -129,7 +129,7 @@ pub(super) fn spec() -> ToolSpec {
                 "include_linked": { "type": "boolean", "description": "Also make sections of the notes it links to (the first six)." },
                 "title": { "type": "string", "description": "The deck's title, if not the note's (for several, their project's)." },
                 "theme": { "type": "string", "description": "A built-in theme; Light by default." },
-                "project": { "type": "string", "description": "Folder under projects/; left out means the library." },
+                "project": { "type": "string", "description": "Folder under projects/; else the library." },
                 "picture": { "type": "boolean", "description": "false: no picture comes back." },
                 "draft": { "type": "boolean", "description": "Only answer the storyboard; make no deck." },
                 "split": { "type": "integer", "minimum": 0, "maximum": 6, "description": "With `draft`: heading level a slide starts at; 0 chooses." },
