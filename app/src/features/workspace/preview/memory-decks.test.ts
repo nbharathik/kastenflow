@@ -12,7 +12,7 @@ const ready = () => new MemoryVault({ [PROJECT]: "---\ntitle: Trip\n---\n" });
 
 describe("deck envelopes", () => {
   it("reads the head and refuses what is not a deck", () => {
-    expect(deckHead(deck("Tool use", 3))).toEqual({ title: "Tool use", slides: 3 });
+    expect(deckHead(deck("Tool use", 3))).toEqual({ title: "Tool use", slides: 3, kept: false });
     expect(deckHead('{"format":"kasten-deck","formatVersion":7,"slides":[]}')).toEqual({ title: null, slides: 0 });
     for (const [text, why] of [
       ["", "not JSON"],
