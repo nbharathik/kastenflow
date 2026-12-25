@@ -50,6 +50,13 @@ export const BOARD_COMMANDS: Command[] = [
     run: withBoard(async (board) => (await import("./actions")).duplicateBoard(board.path, true)),
   },
   {
+    id: "board-connect",
+    label: "Board: connect what is chosen to…",
+    words: "whiteboard connection line arrow join link",
+    when: onBoard,
+    run: withBoard(async (board) => (await import("./canvas/state/by-keys")).joinByName(board)),
+  },
+  {
     id: "board-outline",
     label: "Board: copy as an outline",
     words: "whiteboard export markdown text clipboard sections list",

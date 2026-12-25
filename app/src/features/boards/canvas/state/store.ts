@@ -55,6 +55,8 @@ export interface BoardState {
   byKeys: boolean;
   /** A connection being made with the keys: where it starts, and the end chosen so far. */
   link: { from: string; to: string | null } | null;
+  /** The thing whose other end is being picked by its name. */
+  joining: string | null;
   /** What is typed while the field it is meant for is still being made. */
   ahead: string | null;
   /** A sticky made to go on writing: the one before it, and its step in the undo history. */
@@ -98,6 +100,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     cursor: null,
     byKeys: false,
     link: null,
+    joining: null,
     ahead: null,
     nextSticky: null,
     viewMoving: false,

@@ -142,9 +142,30 @@ export function finishLink(board: BoardController): void {
   const to = link?.to ? board.node(link.to) : undefined;
   if (!from || !to) return say("Choose the other end with the arrows");
   board.store.setState({ link: null });
+  joinTwo(board, from, to);
+}
+
+/** Connects two things, unless they are already. */
+function joinTwo(board: BoardController, from: BoardNode, to: BoardNode): void {
   if (board.doc.edges.some((e) => (e.from === from.id && e.to === to.id) || (e.from === to.id && e.to === from.id))) return say("They are connected already");
   connect(board, from.id, to.id);
   say(`Connected ${nameOf(from)} to ${nameOf(to)}`);
+}
+
+/** Picks the other end by its name (FindOnBoard), for what is far away or out of view. */
+export function joinByName(board: BoardController, id = cursorOf(board.store.getState())): void {
+  if (!id || !board.node(id)) return board.deps.toast("Choose something to connect first");
+  board.store.setState({ link: null, menu: null, joining: id });
+}
+
+/** The other end was picked: the two are connected, and the keys stay on the first. */
+export function joinTo(board: BoardController, id: string): void {
+  const from = board.node(board.store.getState().joining ?? "");
+  const to = board.node(id);
+  board.store.setState({ joining: null });
+  if (!from || !to) return;
+  goTo(board, from.id);
+  joinTwo(board, from, to);
 }
 
 export function dropLink(board: BoardController): void {

@@ -185,7 +185,9 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
 
   const toggleMinimap = () => useBoardPrefs.getState().set({ minimap: !minimap });
   const showKeys = () => useShell.getState().setShortcuts(true, "board");
+  const joining = useBoardState((s) => s.joining);
   const closeFind = () => {
+    board.store.setState({ joining: null });
     setFinding(false);
     wrapper.current?.focus({ preventScroll: true });
   };
@@ -312,7 +314,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         </>
       )}
       <ContextMenu onMinimap={toggleMinimap} minimap={minimap} onHelp={showKeys} onFind={() => setFinding(true)} />
-      {finding && !presenting && <FindOnBoard onClose={closeFind} />}
+      {(finding || joining) && !presenting && <FindOnBoard key={joining ?? ""} from={joining} onClose={closeFind} />}
     </div>
   );
 }

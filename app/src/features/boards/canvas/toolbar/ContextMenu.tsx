@@ -22,7 +22,7 @@ import { makeNotes, makeStickies, makeTodos, stickiesOf } from "../state/convert
 import { openExport } from "../state/picture/open";
 import { copySelection, duplicateSelection } from "../state/clipboard";
 import { setFocus } from "../state/focus";
-import { addNext, startLink, writeIn } from "../state/by-keys";
+import { addNext, joinByName, writeIn } from "../state/by-keys";
 import { addChild, addSection, addSticky, newCard, openBeside, openFile } from "../state/making";
 import { pasteHere } from "../state/paste";
 import { present } from "../state/present";
@@ -292,7 +292,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           <ColorSwatches value={nodes.length === 1 ? (nodes[0]!.color ?? null) : null} onPick={(color) => run(() => setColor(board, target.ids, color))()} />
         </div>
       )}
-      {single && <Item label="Connect to…" hint="K" onSelect={run(() => startLink(board, single.id))} />}
+      {single && <Item label="Connect to…" onSelect={run(() => joinByName(board, single.id))} />}
       {single && !single.draw && single.kind !== "group" && <Item label="Next sticky" hint="Ctrl+Enter" onSelect={run(() => writeIn(board, () => addNext(board, single.id)))} />}
       {single && !single.draw && single.kind !== "group" && <Item label="Add a joined sticky" hint="Ctrl+Shift+Enter" onSelect={run(() => writeIn(board, () => addChild(board, single.id)))} />}
       {stickies.length > 0 && <Item label={stickies.length > 1 ? "Turn into notes" : "Turn into a note"} hint="N" onSelect={run(() => makeNotes(board, stickies))} />}

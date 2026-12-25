@@ -11,6 +11,8 @@ import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
+import { boardInFront } from "./active";
+import { joinByName } from "./state/by-keys";
 import { rekeyBoard } from "./state/registry";
 import { mockReactFlow } from "./test/flow-mocks";
 import { forgetTrails } from "./trail";
@@ -113,6 +115,16 @@ describe("a board with the keys", () => {
     await press("j");
     await press("Delete");
     await waitFor(async () => expect((await onDisk()).edges).toHaveLength(1));
+  });
+
+  it("connects to a thing picked by its name", async () => {
+    const { press } = await open();
+    await press("Tab");
+    act(() => useWorkspace.getState().go({ view: "boards", path: MAIN }));
+    act(() => joinByName(boardInFront()!));
+    fireEvent.click(await screen.findByRole("option", { name: /two/i }));
+    await waitFor(async () => expect((await onDisk()).edges).toContainEqual(expect.objectContaining({ from: "one", to: "two" })));
+    expect(screen.queryByRole("dialog", { name: "Connect to" })).toBeNull();
   });
 
   it("writes one sticky after the other, without losing a letter, and leaves no empty one", async () => {
