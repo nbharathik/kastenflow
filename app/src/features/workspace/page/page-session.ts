@@ -8,10 +8,10 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { readKeys } from "../../pages/page/page-meta";
 import type { NoteFile, Renamed, VaultClient } from "../../../lib/vault/types";
 import { mark } from "../../../lib/trace";
-import { merge3 } from "../preview/merge";
+import { mergeWords } from "./merge-words";
 import { passTyping } from "./open-page";
 
-export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
+export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";
 export type SaveState = "saved" | "edited" | "saving" | "failed";
 
 export interface SessionEvents {
@@ -20,11 +20,13 @@ export interface SessionEvents {
   onNote(note: NoteFile): void;
   /** The note has a new title, and perhaps a new path. */
   onRenamed(from: string, renamed: Renamed): void;
-  /** The file changed on disk; the editor's version went to `copy`. */
+  /** The file changed on disk; the editor's version went to `copy`. The
+   * session has ended, unless the page goes on with it (`goOn`). */
   onConflict(copy: string, note: NoteFile): void;
   /** The file changed on disk on other lines and both edits are now in
    * `note`. The editor should show it, or `pending` when newer typing is
-   * waiting (merged into it too), and write that next. */
+   * waiting (merged into it too), and write that next. The session has
+   * ended, unless the page goes on with it (`goOn`). */
   onMerged(note: NoteFile, pending: string | null): void;
   onError(message: string): void;
   /** The note's file was gone (moved or deleted outside Kasten) while
@@ -42,12 +44,21 @@ export interface SessionEvents {
   onRecheck?(): void;
 }
 
+/** What a page still had to write when it was closed. */
+export interface LeftOver {
+  body: string | null;
+  /** The hash of the version it was typed on. */
+  base: string;
+  title: string | null;
+  header: ReadonlyMap<HeaderKey, string | null>;
+}
+
 /** Whether a call failed because the file is not there, as both vaults
  * say it, rather than for any other reason. */
 export const missing = (err: unknown) => /^No (?:note|board) at /.test(err instanceof Error ? err.message : String(err));
 
 /** The frontmatter keys a page is drawn from. What else the frontmatter says (a property, a tag) is shown from the lists. */
-const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout"] as const;
+const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout", "slides-theme"] as const;
 
 /** What the page draws of its frontmatter, to tell two of them apart by. */
 function drawn(front: string): string {
@@ -144,6 +155,16 @@ export class PageSession {
     return this.running || this.waiting;
   }
 
+  /** Whether a write is on its way: what the file says is not known until it is answered. */
+  get writing(): boolean {
+    return this.running;
+  }
+
+  /** Whether it takes edits: it has not ended. */
+  get live(): boolean {
+    return !this.stopped;
+  }
+
   /** Whether something typed is not in the file: it waits, is being written, or could not be turned into Markdown. */
   get unsaved(): boolean {
     return this.busy || this.lost !== null;
@@ -154,9 +175,19 @@ export class PageSession {
     return this.retry !== null || this.lost !== null;
   }
 
-  /** What the page is called, as the vault last said it. */
+  /** What a person calls the page: the title they typed, or else the one the vault last said. */
   get called(): string {
-    return this.name;
+    return this.title?.trim() || this.name;
+  }
+
+  /** What would be gone if the app ended now: what is being written counts until the vault has it. */
+  get atRisk(): string | null {
+    return this.keeps ?? this.inflight;
+  }
+
+  /** The text of the file as this page last read or wrote it. */
+  get savedText(): string {
+    return this.savedBody;
   }
 
   get currentHash(): string {
@@ -194,15 +225,54 @@ export class PageSession {
    * waits, or when both changed the same lines. Those words stay here then, and this session's own save keeps them in a copy. */
   handOver(note: NoteFile): string | null {
     if (this.body === null) return null;
-    const theirs = splitFrontmatter(note.text).body;
-    const joined = merge3(this.savedBody, this.body, theirs) ?? (this.inflight === null ? null : merge3(this.inflight, this.body, theirs));
+    const joined = this.with(note);
     if (joined !== null) this.body = null;
     return joined;
   }
 
-  /** Typing done on the text `before`, joined with what this page shows; null when both changed the same lines. */
+  /** Ends a page that was closed before its file took everything: the page that was opened again goes on with what is left, on the
+   * version it was typed on. Null when nothing waits, or while it is being written. */
+  giveOver(): LeftOver | null {
+    if (this.running || !this.waiting) return null;
+    const left = { body: this.body, base: this.hash, title: this.title, header: new Map(this.header) };
+    this.body = null;
+    this.title = null;
+    this.header.clear();
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    if (this.retry) clearTimeout(this.retry);
+    this.timer = this.retry = null;
+    return left;
+  }
+
+  /** What the page would say with `note`, its file as it is now, taken in: the typing that waits joined with it, null when both
+   * changed the same words. */
+  with(note: NoteFile): string | null {
+    const theirs = splitFrontmatter(note.text).body;
+    if (this.body === null) return theirs;
+    return mergeWords(this.savedBody, this.body, theirs) ?? (this.inflight === null ? null : mergeWords(this.inflight, this.body, theirs));
+  }
+
+  /** The page goes on, on the file as `note` has it: the editor shows `body` now, and what that has more than the file is written next. */
+  goOn(note: NoteFile, body: string): void {
+    const { prefix, body: theirs } = splitFrontmatter(note.text);
+    this.hash = note.hash;
+    this.front = prefix;
+    this.savedBody = theirs;
+    this.name = note.meta.title;
+    if (note.meta.id) this.noteId = note.meta.id;
+    this.shown = body;
+    this.stopped = false;
+    this.body = body === theirs ? null : body;
+    if (this.body !== null) {
+      this.events.onUnsaved?.(body, this.hash);
+      this.schedule();
+    } else if (!this.unsaved) this.events.onUnsaved?.(null, this.hash);
+  }
+
+  /** Typing done on the text `before`, joined with what this page shows; null when both changed the same words. */
   join(before: string, typed: string): string | null {
-    return merge3(before, typed, this.shown);
+    return mergeWords(before, typed, this.shown);
   }
 
   editBody(body: string): void {
@@ -345,7 +415,7 @@ export class PageSession {
           // Typing done meanwhile is based on the editor's text: bring the
           // other side's lines into it too. If they overlap, keep the old
           // base so the next save merges in the core or keeps a copy.
-          const pending = this.body === null ? null : merge3(written, this.body, merged);
+          const pending = this.body === null ? null : mergeWords(written, this.body, merged);
           if (this.body !== null && pending === null) return this.events.onState("edited");
           this.hash = saved.note.hash;
           this.front = prefix;
@@ -354,7 +424,7 @@ export class PageSession {
           this.stopped = true;
           this.events.onUnsaved?.(null, this.hash);
           this.events.onMerged(saved.note, pending);
-          return;
+          return this.wroteUnlessOver();
         }
         if (saved.status === "conflict") {
           // Typing done during the save builds on the version that was just
@@ -372,7 +442,7 @@ export class PageSession {
           }
           this.stopped = true;
           this.events.onConflict(saved.copy, saved.note);
-          return;
+          return this.wroteUnlessOver();
         }
         this.hash = saved.note.hash;
         this.follow(saved.note);
@@ -381,14 +451,7 @@ export class PageSession {
         this.savedBody = merged;
         this.events.onNote(saved.note);
       }
-      this.failures = 0;
-      if (this.retry) clearTimeout(this.retry);
-      this.retry = null;
-      if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
-      // Typed meanwhile: it builds on what was just written, and a new page has its path now.
-      else if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
-      // Never "Saved" while words the editor could not write are still only in the crash copy.
-      this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
+      this.wrote();
     } catch (err) {
       // Nothing typed is dropped: it is written with the next try, unless
       // newer edits have taken its place.
@@ -409,6 +472,23 @@ export class PageSession {
         this.events.onRecheck?.();
       }
     }
+  }
+
+  /** A write reached the vault: says what is still left to write, if anything. */
+  private wrote(): void {
+    this.failures = 0;
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
+    if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
+    // Typed meanwhile: it builds on what was just written, and a new page has its path now.
+    else if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
+    // Never "Saved" while words the editor could not write are still only in the crash copy.
+    this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
+  }
+
+  /** The same after a change from outside came with the write: only when the page went on with this session. */
+  private wroteUnlessOver(): void {
+    if (!this.stopped) this.wrote();
   }
 
   /** Puts the typing done while a conflicting save was on its way into the copy that save made, the latest of it too: the copy is

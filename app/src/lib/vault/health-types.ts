@@ -5,6 +5,7 @@
 
 import type { DraftRule } from "./draft-rule";
 import type { Revision } from "./revision-types";
+import type { LeftOut } from "./status-types";
 import type { BackupFileStatus, BackupStatus } from "./types";
 
 /** How many of each kind of file the vault holds. */
@@ -17,6 +18,26 @@ export interface HealthCounts {
   sources: number;
   /** Files in `assets/`. */
   assets: number;
+}
+
+/** A second version of a file, left by a save, Get latest or a sync app. */
+export interface SecondCopy {
+  path: string;
+  /** The file it was made from, while that is still there. */
+  original: string | null;
+  /** What left it, as people know it. */
+  by: string;
+}
+
+/** What is wrong with the history of a vault that is open without it: the rest of "History is off: …". */
+export interface HistoryTrouble {
+  what: string;
+}
+
+/** What changed while the app was closed, as one entry in the history. */
+export interface WhileAway {
+  commit: string;
+  files: number;
 }
 
 /** The last `verify`, which the core keeps in its cache folder. */
@@ -58,14 +79,26 @@ export interface Health {
     lastCommit: number | null;
     /** A git command run by hand is at work: writes wait until it ends. */
     busy: boolean;
+    /** Why it is off though the vault has one. */
+    trouble?: HistoryTrouble | null;
+    /** The backup confirmed on this computer can bring it back. */
+    inBackup?: boolean;
   };
   backup: BackupStatus;
   backupFile: BackupFileStatus | null;
   /** Proposals waiting for review. */
   proposals: number;
   trash: { items: number; bytes: number };
-  /** `(conflict …)` copies the vault holds, by path. */
+  /** The second copies the vault holds, by path. */
   conflicts: string[];
+  /** The same, with what each is a copy of and what left it. */
+  copies?: SecondCopy[];
+  /** Notes that are in no list and no search, and why. */
+  unlisted?: LeftOut[];
+  /** Folders that could not be read. */
+  unread?: string[];
+  /** False while changes made outside do not show by themselves; they are looked for every few minutes then. */
+  watching?: boolean;
   lastCheck: LastCheck | null;
   /** The sync app whose folder holds the vault (OneDrive, Dropbox…), if any. */
   synced: string | null;
@@ -92,6 +125,9 @@ export interface ActivityFacts {
   proposals: number;
   conflicts: string[];
   index: { unindexed: number };
+  historyTrouble?: HistoryTrouble | null;
+  /** What changed while the app was closed, to tell once. */
+  away?: WhileAway | null;
   notices?: string[];
 }
 

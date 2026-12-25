@@ -2,6 +2,7 @@
 //! and `kasten` commands are both this one program: each names itself in
 //! the help and in errors as the person typed it.
 
+mod agent;
 mod agents;
 mod args;
 mod backup;
@@ -70,6 +71,14 @@ const COMMANDS: &[(&str, &str)] = &[
         "hold a trusted session to the limits again: {cmd} stop-trusting ID",
     ),
     (
+        "tools",
+        "for agents: the tools there are, or the ones for a task: {cmd} tools [WORDS]",
+    ),
+    (
+        "tool",
+        "for agents: run a tool by the agent's rules: {cmd} tool NAME [key=value ...] [--json '{...}']",
+    ),
+    (
         "backup-file",
         "write a backup file of the whole vault: {cmd} backup-file FOLDER",
     ),
@@ -108,7 +117,7 @@ fn usage(program: &str) -> String {
         let about = about.replace("{cmd}", program);
         text.push_str(&format!("  {name:<13} {about}\n"));
     }
-    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  -h, --help     print this help\n  -V, --version  print the version\n");
+    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (else KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
     text
 }
 
@@ -139,7 +148,15 @@ pub fn run(program: &'static str) -> ExitCode {
         print!("{}", usage(program));
         return ExitCode::SUCCESS;
     }
-    let outcome = match command.unwrap_or_default() {
+    let command = command.unwrap_or_default();
+    let agent = agent::calling(&args);
+    if let Some(outcome) = agent
+        .as_deref()
+        .and_then(|name| agent::instead(name, command, &args))
+    {
+        return finished(outcome);
+    }
+    let outcome = match command {
         "init" => commands::init(&args),
         "capture" => commands::capture(&args),
         "search" => commands::search(&args),
@@ -157,6 +174,8 @@ pub fn run(program: &'static str) -> ExitCode {
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
         "stop-trusting" => agents::stop_trusting(&args),
+        "tools" => agent::tools(&args),
+        "tool" => agent::tool(&args, agent),
         "backup-file" => backup::backup_file(&args),
         "clone-backup" => backup::clone(&args),
         "get-latest" => backup::get_latest(&args),
@@ -168,10 +187,15 @@ pub fn run(program: &'static str) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    finished(outcome)
+}
+
+/// How the program ends: with the command's own code, or 1 and the reason.
+fn finished(outcome: commands::Outcome) -> ExitCode {
     match outcome {
         Ok(code) => ExitCode::from(code as u8),
         Err(why) => {
-            say_err!("{program}: {why}");
+            say_err!("{}: {why}", program());
             ExitCode::from(1)
         }
     }

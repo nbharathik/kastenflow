@@ -6,14 +6,16 @@
 import "../message-edit.css";
 import "../harness.css";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 
 import { Working } from "../../../ui/BrandMark";
 import { Icon } from "../../../ui/Icon";
 
+import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
+import { wholeText } from "../markdown/half-written";
 import { Markdown } from "../markdown/Markdown";
 import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
@@ -23,7 +25,8 @@ import { EmptyLine, FailureActions, PausedLine } from "./AnswerLines";
 import { AttachmentStrip } from "./AttachmentStrip";
 import { useChatLinks } from "./links";
 import { PartBoundary, plainWords } from "./PartBoundary";
-import { ToolRun } from "./ToolRun";
+import type { ToolPart } from "./step-words";
+import { stepNow, ToolRun } from "./ToolRun";
 import { clock, useElapsed } from "./use-elapsed";
 
 export const MessageRow = memo(function MessageRow({ message, thread, contextShown, enters = false }: { message: Message; thread: string; contextShown: boolean; enters?: boolean }) {
@@ -141,8 +144,6 @@ function EditQuestion({ message, text, thread, onDone }: { message: string; text
   );
 }
 
-type ToolPart = Extract<Part, { kind: "tool" }>;
-
 /** The answer's parts with each unbroken run of tool calls gathered, so a long run can fold. */
 function grouped(parts: Part[]): ({ part: Exclude<Part, { kind: "tool" }>; at: number } | { run: ToolPart[]; at: number })[] {
   const out: ReturnType<typeof grouped> = [];
@@ -155,20 +156,13 @@ function grouped(parts: Part[]): ({ part: Exclude<Part, { kind: "tool" }>; at: n
   return out;
 }
 
-/** The name of the tool the answer is waiting on (its last part, with no result yet), so a long call is never silent. */
-function runningTool(parts: Part[]): string | null {
-  const last = parts[parts.length - 1];
-  return last?.kind === "tool" && last.result === null ? last.call.name : null;
-}
-
-/** The line under a working answer: how long it has worked, and the step it is on. */
-function WorkingLine({ since, step, doing }: { since: number | undefined; step: number | undefined; doing: string | null }) {
+/** The line under a working answer: how long it has worked, and how many steps in it is. What the step does is said by its own line. */
+function WorkingLine({ since, step }: { since: number | undefined; step: number | undefined }) {
   const seconds = useElapsed(since, true);
   return (
     <p className="kasten-chat-step">
-      <span>
-        {doing ?? "Working"} · {clock(seconds)}
-      </span>
+      <span className="kasten-chat-caret" aria-hidden="true" />
+      <span>Working · {clock(seconds)}</span>
       {step !== undefined && (
         <>
           {" · "}
@@ -182,15 +176,22 @@ function WorkingLine({ since, step, doing }: { since: number | undefined; step: 
 function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string; enters: boolean }) {
   const links = useChatLinks();
   const streaming = answer.status === "streaming";
+  const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
+  const items = grouped(answer.parts);
+  const last = items.at(-1);
+  // While a step is under way its own line says it, and the time.
+  const onStep = last !== undefined && "run" in last && stepNow(last.run, streaming) !== undefined;
   return (
     <article className={enters ? "kasten-chat-answer is-entering" : "kasten-chat-answer"} aria-label="Answer" aria-busy={streaming}>
-      {grouped(answer.parts).map((item) =>
+      {items.map((item) =>
         "run" in item ? (
-          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} />
+          <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
-          <Markdown key={item.at} text={item.part.text} onOpenTitle={links.openTitle} />
+          <AnswerScopeContext key={item.at} value={scope}>
+            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+          </AnswerScopeContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />
@@ -206,8 +207,7 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
           <Working>Thinking</Working>
         </p>
       )}
-      {streaming && answer.parts.length > 0 && <span className="kasten-chat-caret" aria-hidden="true" />}
-      {streaming && <WorkingLine since={answer.startedAt} step={step} doing={runningTool(answer.parts)} />}
+      {streaming && !onStep && <WorkingLine since={answer.startedAt} step={step} />}
       {answer.retry && (
         <p className="kasten-chat-retry" role="status">
           {answer.retry}

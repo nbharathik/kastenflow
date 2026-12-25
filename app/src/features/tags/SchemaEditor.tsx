@@ -1,16 +1,18 @@
 // A tag's properties: add, rename, retype,
-// reorder and remove them, and list a select's options. Saved into the tag's
-// YAML in one commit; notes keep the values they have.
+// reorder and remove them, and list a select's options. A new name or type
+// follows into every note as one change with one Undo; when a value cannot be
+// kept that is said first.
 
 import { useState } from "react";
 
-import type { PropDef, TagSchema } from "../../lib/vault/types";
+import type { PropDef, PropertyChange, TagSchema } from "../../lib/vault/types";
 import { Modal } from "../../ui/Modal";
 import { validKey } from "../panel/properties/values";
 import { FormulaField } from "./formula/FormulaField";
 import { useFormulaChecks } from "./formula/use-formula-checks";
 import { joinOptions, splitOptions } from "./option-list";
-import { useTags } from "./store";
+import { applyChange, changeOf, lossesOf } from "./property-changes";
+import { useWorkspace } from "../workspace/store";
 
 const TYPES: { type: string; label: string }[] = [
   { type: "text", label: "Text" },
@@ -27,6 +29,8 @@ const TYPES: { type: string; label: string }[] = [
 const hasOptions = (type: string) => type === "select" || type === "multi_select";
 
 interface Draft {
+  /** The property as it was; null for a new one. */
+  was: PropDef | null;
   key: string;
   type: string;
   /** Options as typed: separated by commas, one holding a comma in quotes. */
@@ -35,7 +39,7 @@ interface Draft {
   formula: string;
 }
 
-const draftOf = (def: PropDef): Draft => ({ key: def.key, type: def.type, options: joinOptions(def.options), formula: def.formula ?? "" });
+const draftOf = (def: PropDef): Draft => ({ was: def, key: def.key, type: def.type, options: joinOptions(def.options), formula: def.formula ?? "" });
 
 /** What is wrong with the drafts, if anything. */
 function problem(drafts: Draft[]): string | null {
@@ -48,6 +52,33 @@ function problem(drafts: Draft[]): string | null {
   return twice ? `Two properties are called “${twice}”.` : null;
 }
 
+const defOf = (d: Draft): PropDef => ({
+  key: d.key.trim(),
+  type: d.type,
+  options: hasOptions(d.type) ? splitOptions(d.options) : [],
+  ...(d.type === "formula" ? { formula: d.formula.trim() } : {}),
+});
+
+/** What the change cannot keep; null when it is refused, which is told. */
+async function lossesIn(tag: string, change: PropertyChange): Promise<string[] | null> {
+  const { client, toast } = useWorkspace.getState();
+  try {
+    return client ? lossesOf(await client.planTagProperties(tag, change)) : null;
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "failed");
+    return null;
+  }
+}
+
+/** Whether a change reaches further than the list of properties itself, which the person has just seen. */
+const tells = (before: TagSchema, change: PropertyChange): boolean =>
+  (change.renamed?.length ?? 0) > 0 ||
+  (change.options?.length ?? 0) > 0 ||
+  before.properties.some((was) => {
+    const now = change.properties.find((p) => p.key === was.key);
+    return !now || now.type !== was.type || was.options.some((o) => !now.options.includes(o));
+  });
+
 export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: TagSchema | null; onClose: () => void }) {
   const [drafts, setDrafts] = useState<Draft[]>(() => (schema?.properties ?? []).map(draftOf));
   const [saving, setSaving] = useState(false);
@@ -59,24 +90,49 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
     setDrafts(next);
   };
-  const save = async () => {
-    if (wrong) return;
+  // What a change cannot keep, asked before it is made; null while there is nothing to ask.
+  const [losses, setLosses] = useState<string[] | null>(null);
+  const save = async (sure: boolean) => {
+    if (wrong || saving) return;
     setSaving(true);
-    const properties: PropDef[] = drafts.map((d) => ({
-      key: d.key.trim(),
-      type: d.type,
-      options: hasOptions(d.type) ? splitOptions(d.options) : [],
-      ...(d.type === "formula" ? { formula: d.formula.trim() } : {}),
-    }));
-    const done = await useTags.getState().saveProperties(tag, properties);
-    setSaving(false);
-    if (done) onClose();
+    try {
+      const change = changeOf(drafts.map((d) => ({ was: d.was, now: defOf(d) })));
+      const before = schema ?? { name: tag, color: null, properties: [], views: [], path: "" };
+      const lost = sure ? [] : await lossesIn(tag, change);
+      if (lost === null) return;
+      if (lost.length > 0) return setLosses(lost);
+      if (await applyChange(before, change, !tells(before, change))) onClose();
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (losses) {
+    return (
+      <Modal plain label={`Properties of #${tag}`} onClose={onClose} className="kasten-schema">
+        <h2>Some values cannot be kept</h2>
+        <ul className="kasten-schema-losses">
+          {losses.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <p className="kasten-schema-note">Everything else is changed as you asked, and Undo takes all of it back.</p>
+        <div className="kasten-schema-actions">
+          <button type="button" autoFocus className="kasten-tagdb-button" onClick={() => setLosses(null)}>
+            Back
+          </button>
+          <button type="button" className="kasten-tagdb-button is-primary" disabled={saving} onClick={() => void save(true)}>
+            {saving ? "Saving…" : "Change it"}
+          </button>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal plain label={`Properties of #${tag}`} onClose={onClose} className="kasten-schema">
       <h2>Properties of #{tag}</h2>
-      <p className="kasten-schema-note">Notes tagged #{tag} show these in their Properties panel. Renaming one leaves values already set under the old name.</p>
+      <p className="kasten-schema-note">Notes tagged #{tag} show these in their Properties panel. A new name follows into every note.</p>
       <ol className="kasten-schema-list">
         {drafts.map((d, i) => (
           <li key={i}>
@@ -108,7 +164,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           </li>
         ))}
       </ol>
-      <button type="button" className="kasten-tagdb-add" onClick={() => setDrafts([...drafts, { key: "", type: "text", options: "", formula: "" }])}>
+      <button type="button" className="kasten-tagdb-add" onClick={() => setDrafts([...drafts, { was: null, key: "", type: "text", options: "", formula: "" }])}>
         + Add a property
       </button>
       {wrong && <p className="kasten-schema-problem">{wrong}</p>}
@@ -116,7 +172,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
         <button type="button" className="kasten-tagdb-button" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="kasten-tagdb-button is-primary" disabled={Boolean(wrong) || saving} onClick={() => void save()}>
+        <button type="button" className="kasten-tagdb-button is-primary" disabled={Boolean(wrong) || saving} onClick={() => void save(false)}>
           {saving ? "Saving…" : "Save"}
         </button>
       </div>

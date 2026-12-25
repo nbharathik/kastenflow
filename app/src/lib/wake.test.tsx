@@ -80,6 +80,38 @@ describe("the wake beat", () => {
   });
 });
 
+describe("the wake beat, when the person is back before it runs", () => {
+  it("tells at the first press, once, and not again at the beat", () => {
+    const woke = vi.fn();
+    const off = onWake(woke);
+    const stop = watchWake();
+    vi.advanceTimersByTime(BEAT_MS * 1.8);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    window.dispatchEvent(new Event("pointerdown"));
+    window.dispatchEvent(new Event("keydown"));
+    expect(woke).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(BEAT_MS * 3);
+    expect(woke).toHaveBeenCalledTimes(1);
+    stop();
+    off();
+  });
+
+  it("says nothing at a press while time passes evenly, nor after it was stopped", () => {
+    const woke = vi.fn();
+    const off = onWake(woke);
+    const stop = watchWake();
+    for (let i = 0; i < 30; i++) {
+      vi.advanceTimersByTime(BEAT_MS / 4);
+      window.dispatchEvent(new Event("pointerdown"));
+    }
+    stop();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    window.dispatchEvent(new Event("focus"));
+    expect(woke).not.toHaveBeenCalled();
+    off();
+  });
+});
+
 describe("polls after a wake", () => {
   it("run at once and keep a full period after it", () => {
     const run = vi.fn();

@@ -106,6 +106,24 @@ fn fill(v: &TempDir, trash_hides: bool) -> (Kasten, Session, Hidden) {
         &format!("{PROJECT}/journal/2026/2026-09-23.md"),
         "---\nid: 01NUMBAT000000000000000003\ntype: journal\ntitle: 2026-09-23\ncreated: 2026-09-23\n---\nZanzibar day.\n",
     );
+    // Two that say the same, and a skill, which agents are told of by name when they begin.
+    for (n, name) in [(5, "one"), (6, "two")] {
+        write(
+            v,
+            &format!("{PROJECT}/pages/numbat-twin-{name}.md"),
+            &page(
+                &format!("01NUMBAT00000000000000000{n}"),
+                &format!("Numbat twin {name}"),
+                "",
+                "The zanzibar visit begins at nine in the morning, and whoever comes brings the letter, the scales and the long list of questions along.",
+            ),
+        );
+    }
+    write(
+        v,
+        &format!("{PROJECT}/pages/numbat-manner.md"),
+        "---\nid: 01NUMBAT000000000000000007\ntype: page\ntitle: Numbat manner\ntags: [skill]\ncreated: 2026-09-23\nstatus: active\n---\nWrite as zanzibar does.\n",
+    );
     let k = Kasten::open(&v.0).unwrap();
     k.reindex().unwrap();
     let now = Instant::now();
@@ -269,6 +287,9 @@ fn names(field: &str, h: &Hidden) -> Vec<String> {
 fn filler(tool: &str, field: &str, schema: &Value) -> Option<Value> {
     let value = match (tool, field) {
         (_, "date") => json!("2026-09-23"),
+        ("use_tool", "tool") => json!("read_note"),
+        ("use_tool", "arguments") => json!({"note": PAGE}),
+        ("find_tools", "query") => json!("notes"),
         ("read_board", "kind") => json!("full"),
         ("skills", "kind") => json!("list"),
         ("studio", "kind") => json!("read"),
@@ -337,7 +358,9 @@ fn calls(spec: &ToolSpec, h: &Hidden) -> Vec<Value> {
         base.insert((*field).to_owned(), value);
     }
     let mut all = vec![Value::Object(base.clone())];
-    for field in fields.keys() {
+    // What `find_tools` looks for is a tool, and it says the words again when it finds none.
+    let looked_in = |field: &str| !(spec.name == "find_tools" && field == "query");
+    for field in fields.keys().filter(|field| looked_in(field)) {
         for name in names(field, h) {
             let mut args = base.clone();
             args.insert(field.clone(), as_asked(field, &name));
@@ -357,6 +380,9 @@ fn calls(spec: &ToolSpec, h: &Hidden) -> Vec<Value> {
                 all.push(args);
             }
         }
+    }
+    if !looked_in("query") {
+        all.push(json!({"query": "notes"}));
     }
     all.dedup();
     all
@@ -515,6 +541,19 @@ fn a_program_over_mcp_is_told_nothing_when_it_connects_reads_or_errs() {
         ("read_note", json!({"note": PAGE})),
         ("get_deck", json!({"deck": h.deck})),
         ("list_decks", json!({})),
+        ("find_tools", json!({"query": "pages"})),
+        (
+            "use_tool",
+            json!({"tool": "read_note", "arguments": {"note": PAGE}}),
+        ),
+        (
+            "use_tool",
+            json!({"tool": "get_history", "arguments": {"note": OPEN}}),
+        ),
+        (
+            "use_tool",
+            json!({"tool": "append", "arguments": {"note": PAGE, "markdown": "x"}}),
+        ),
         ("list_projects", json!({})),
         ("search", json!({"query": "zanzibar"})),
         ("append", json!({"note": PAGE, "markdown": "x"})),

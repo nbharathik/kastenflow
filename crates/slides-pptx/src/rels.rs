@@ -32,6 +32,9 @@ pub const PRES_PROPS: &str = office!("presProps");
 pub const VIEW_PROPS: &str = office!("viewProps");
 pub const TABLE_STYLES: &str = office!("tableStyles");
 pub const IMAGE: &str = office!("image");
+pub const VIDEO: &str = office!("video");
+/// A film or a sound inside the file, as PowerPoint 2010 and later name it.
+pub const MEDIA: &str = "http://schemas.microsoft.com/office/2007/relationships/media";
 pub const HYPERLINK: &str = office!("hyperlink");
 
 #[derive(Clone, Debug, PartialEq)]

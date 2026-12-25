@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reloadPanelPrefs, usePanelPrefs } from "../../../chat/panel-prefs";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../../../chat/test-kit";
+import { blocksField, liveBlocks } from "../../../widgets/ask/live-blocks";
 import { useWorkspace } from "../../store";
 import { ChatPanelSettings } from "./ChatPanelSettings";
 import { ENTRIES } from "./entries";
@@ -37,9 +38,9 @@ const typeInto = (input: HTMLInputElement, value: string) => {
 };
 
 describe("Chat", () => {
-  it("is in the index with the four settings, searchable by plain words", () => {
+  it("is in the index with its settings, searchable by plain words", () => {
     const ids = ENTRIES.filter((e) => e.card === "Chat").map((e) => e.id);
-    expect(ids).toEqual(["ai.selectedText", "ai.onSwitch", "ai.listSize", "ai.maxConcurrent"]);
+    expect(ids).toEqual(["ai.button", "ai.form", "ai.selectedText", "ai.onSwitch", "ai.liveBlocks", "ai.listSize", "ai.maxConcurrent"]);
     const words = (id: string) => `${ENTRIES.find((e) => e.id === id)!.words ?? ""} ${ENTRIES.find((e) => e.id === id)!.help ?? ""}`.toLowerCase();
     expect(words("ai.selectedText")).toContain("selection");
     expect(words("ai.onSwitch")).toContain("tabs");
@@ -61,7 +62,7 @@ describe("Chat", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Selected text" }), { target: { value: "manual" } });
     fireEvent.change(screen.getByRole("combobox", { name: "When I switch pages" }), { target: { value: "bound" } });
     expect(usePanelPrefs.getState()).toMatchObject({ selectedText: "manual", onSwitch: "bound" });
-    expect(JSON.parse(localStorage.getItem("kasten.chat.panel")!)).toEqual({ selectedText: "manual", onSwitch: "bound", assistantLinks: "beside" });
+    expect(JSON.parse(localStorage.getItem("kasten.chat.panel")!)).toEqual({ button: true, form: "popup", selectedText: "manual", onSwitch: "bound", assistantLinks: "beside" });
     expect(screen.getAllByRole("img", { name: "Changed from the usual" })).toHaveLength(2);
     // A new window reads them from storage.
     usePanelPrefs.setState({ selectedText: "auto", onSwitch: "keep" });
@@ -69,6 +70,22 @@ describe("Chat", () => {
     expect(usePanelPrefs.getState()).toMatchObject({ selectedText: "manual", onSwitch: "bound" });
     fireEvent.click(screen.getByRole("button", { name: "Reset Selected text" }));
     expect(usePanelPrefs.getState().selectedText).toBe("auto");
+  });
+
+  it("says whether answers may hold live blocks, and accepts what an earlier version kept", () => {
+    localStorage.setItem("kasten.chat.panel", JSON.stringify({ selectedText: "manual", onSwitch: "keep", assistantLinks: "beside" }));
+    reloadPanelPrefs();
+    render(<ChatPanelSettings />);
+    expect(usePanelPrefs.getState()).toMatchObject({ selectedText: "manual", liveBlocks: "automatic" });
+    expect(liveBlocks()).toBe(true);
+    expect(blocksField()).toEqual({});
+    const off = screen.getByRole("radio", { name: "Off" });
+    fireEvent.click(off);
+    expect(off.getAttribute("aria-checked")).toBe("true");
+    reloadPanelPrefs();
+    expect(usePanelPrefs.getState()).toMatchObject({ selectedText: "manual", liveBlocks: "off" });
+    expect(liveBlocks()).toBe(false);
+    expect(blocksField()).toEqual({ blocks: "off" });
   });
 
   it("opens links from the assistant beside the deck unless told otherwise, and keeps the choice", () => {

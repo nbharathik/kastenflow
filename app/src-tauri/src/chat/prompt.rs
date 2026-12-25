@@ -3,7 +3,45 @@
 //! over MCP follow too) and today's date. A thread writes it once and keeps
 //! it: models that think bind their thinking to the prompt it came from.
 
+use serde::Deserialize;
+
 const SKILL: &str = include_str!("../../../../skills/kasten/SKILL.md");
+
+/// Whether an answer may hold a widget that the chat draws live, as the
+/// person set it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Blocks {
+    #[default]
+    Automatic,
+    Fewer,
+    Off,
+}
+
+impl Blocks {
+    const ALL: [Blocks; 3] = [Blocks::Automatic, Blocks::Fewer, Blocks::Off];
+
+    /// What the model is told of it: one plain line, which may travel on a
+    /// command line. Every provider has the `widget` tool, so how a widget is
+    /// written is read only when one is.
+    pub fn line(self) -> &'static str {
+        match self {
+            Blocks::Automatic => {
+                "Where a live block helps more than words (a calculation to play with, a comparison, a small chart, a checklist), the answer may hold one ```widget fence; call `widget` with action `help` for how to write it. The words stay the answer."
+            }
+            Blocks::Fewer => {
+                "Put a ```widget fence in an answer only when the user asks for one; call `widget` with action `help` for how to write it."
+            }
+            Blocks::Off => "Write no ```widget fence in an answer: plain text and tables only.",
+        }
+    }
+
+    /// What the prompt `system` says of it, if it says anything.
+    pub fn told_in(system: &str) -> Option<Blocks> {
+        let last = system.trim_end();
+        Blocks::ALL.into_iter().find(|b| last.ends_with(b.line()))
+    }
+}
 
 const INTRO: &str = "You are the assistant inside KastenFlow, the user's local-first notes app. \
 The user's notes are a folder of Markdown files, their vault, and you work in it through tools \
@@ -56,6 +94,8 @@ review it and apply it.
 what it reports before you say you are done. What you make or change in a deck is marked with a star \
 until the user accepts it or edits it themselves; you cannot accept it for them. Say what you changed \
 so they can look at it.
+- Small live things in a page (a counter, clock, countdown, progress, list of tasks, calculator or chart) are \
+added and changed with `widget`: action `help` first when you are not sure.
 - Diagrams: make one with `diagram_new` (from a spec, Mermaid or a template) and change it with the steps of \
 `diagram_edit`, never by writing its XML. Run `diagram_lint` after a batch and fix what it reports before you say \
 you are done. Keep a diagram to what the user asked for: short labels, a label on the arrows that need one, \
@@ -100,11 +140,20 @@ fn skill() -> String {
     out.trim_end().to_owned()
 }
 
-/// The prompt for a thread started on `today`, the person's day.
+/// The prompt for a thread started on `today`, the person's day, with live
+/// blocks where they help.
+#[cfg(test)]
 pub fn system(today: &str) -> String {
+    system_with(today, Blocks::default())
+}
+
+/// The prompt for a thread on `today`, whose answers hold live blocks as
+/// `blocks` says (the last line, which `Blocks::told_in` reads).
+pub fn system_with(today: &str, blocks: Blocks) -> String {
     format!(
-        "{INTRO}\n\nToday is {today}.\n\n{LAYOUT}\n\n{}\n\n{HERE}\n",
-        skill()
+        "{INTRO}\n\nToday is {today}.\n\n{LAYOUT}\n\n{}\n\n{HERE}\n- {}\n",
+        skill(),
+        blocks.line()
     )
 }
 
@@ -144,6 +193,8 @@ mod tests {
         assert!(prompt.contains("read it back or check it"), "{prompt}");
         assert!(prompt.contains("`<attachment name="), "{prompt}");
         assert!(prompt.contains("[earlier result left out: call again if needed]"));
+        // Small live things in a page.
+        assert!(prompt.contains("changed with `widget`"), "{prompt}");
         // The skill's setup notes are for people, not for the model.
         assert!(!prompt.contains("claude mcp add"));
         assert!(!prompt.contains("name: kasten"));

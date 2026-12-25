@@ -21,7 +21,34 @@ describe("a PDF of slides", () => {
     const table = Number(/startxref\n(\d+)/.exec(file)?.[1]);
     expect(file.slice(table, table + 4)).toBe("xref");
     const offsets = [...file.slice(table).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
-    expect(offsets).toHaveLength(8);
+    expect(offsets).toHaveLength(10);
     offsets.forEach((offset, i) => expect(file.slice(offset).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  });
+
+  it("holds the words invisibly, says which characters they are, and knows its title and language", () => {
+    const word = { text: "Größe", x: 10, y: 20, w: 50, h: 10 };
+    const file = text(pdfOf([{ ...page, words: [word, { ...word, text: "eö" }] }], 960, 540, { title: "Ü", language: "de" }));
+    expect(file).toContain("3 Tr");
+    expect(file).toMatch(/<0102030405> Tj/);
+    expect(file).toMatch(/<0503> Tj/);
+    expect(file).toContain("<03> <00F6>");
+    expect(file).toContain("/Title <FEFF00DC>");
+    expect(file).toContain("/Lang (de)");
+  });
+
+  it("begins another font when one has no codes left", () => {
+    const letters = Array.from({ length: 300 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join("");
+    const file = text(pdfOf([{ ...page, words: [{ text: letters, x: 0, y: 0, w: 300, h: 10 }] }], 960, 540));
+    expect(file.match(/\/Subtype \/Type3/g)).toHaveLength(2);
+    expect(file).toContain("/F1 8 Tf");
+  });
+
+  it("goes to a web address and to a page, and lists the bookmarks in order", () => {
+    const box = { x: 100, y: 40, w: 200, h: 20 };
+    const file = text(pdfOf([{ ...page, links: [{ ...box, to: "https://example.com/a(b)" }, { ...box, to: 1 }, { ...box, to: 7 }] }, page], 960, 540, { bookmarks: [{ title: "One", page: 0 }, { title: "Two", page: 1 }] }));
+    expect(file).toContain("/Rect [100 480 300 500] /A << /S /URI /URI (https://example.com/a\\(b\\)) >>");
+    expect(file.match(/\/Subtype \/Link/g)).toHaveLength(2);
+    expect(file).toMatch(/\/Type \/Outlines .*\/Count 2/);
+    expect(file.match(/ \/Next /g)).toHaveLength(1);
   });
 });

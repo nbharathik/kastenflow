@@ -37,7 +37,11 @@ fn only_looks(name: &str) -> bool {
 /// nothing. A tool that only looks gets the words as they are, so no answer
 /// tells one name from another.
 pub(crate) fn asked(kasten: &Kasten, name: &str, args: Value) -> Result<Value, String> {
-    if only_looks(name) {
+    // `use_tool` is as the tool it uses.
+    let used = (name == "use_tool")
+        .then(|| args["tool"].as_str().map(str::trim))
+        .flatten();
+    if only_looks(used.unwrap_or(name)) {
         return Ok(args);
     }
     kasten.veil().restore_in(args).map_err(|e| e.to_string())

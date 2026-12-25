@@ -13,9 +13,11 @@ use super::lookup::Lookup;
 use super::*;
 use crate::params::*;
 use crate::params_pages::EditPageArgs;
+use crate::params_parity::{AddCommentArgs, ResolveCommentArgs, SetNoteMetaArgs, SetTaskArgs};
 use crate::params_structure::{
-    ReorderChildrenArgs, SetParentArgs, SetTagViewsArgs, SetViewOrderArgs,
+    ReorderChildrenArgs, SetParentArgs, SetProjectStateArgs, SetTagViewsArgs, SetViewOrderArgs,
 };
+use crate::params_widget::WidgetArgs;
 
 /// How a tool of the batch builds its op from its arguments.
 type Build = fn(&dyn Lookup, Value) -> Result<AgentOp>;
@@ -57,11 +59,17 @@ pub(crate) const BATCHABLE: &[(&str, Build)] = &[
     tool!("connect", ConnectArgs, connect),
     tool!("group_on_board", GroupArgs, group_on_board),
     tool!("edit_page", EditPageArgs, edit_page),
+    tool!("widget", WidgetArgs, widget_op),
     tool!("set_parent", SetParentArgs, set_parent),
     tool!("reorder_children", ReorderChildrenArgs, reorder_children),
     tool!("set_tag_views", SetTagViewsArgs, set_tag_views),
     tool!("set_view_order", SetViewOrderArgs, set_view_order),
     tool!("update_tag_schema", TagSchemaArgs, update_tag_schema),
+    tool!("set_note_meta", SetNoteMetaArgs, set_note_meta),
+    tool!("set_task", SetTaskArgs, set_task),
+    tool!("set_project_state", SetProjectStateArgs, set_project_state),
+    tool!("add_comment", AddCommentArgs, add_comment),
+    tool!("resolve_comment", ResolveCommentArgs, resolve_comment),
 ];
 
 /// The names a batch may hold, for the messages.
@@ -107,7 +115,12 @@ pub(crate) fn batch_op(k: &dyn Lookup, a: BatchArgs) -> Result<AgentOp> {
         let op = build(k, item.args).map_err(|err| {
             Error::Invalid(format!("{place}: {err}. Nothing in the batch was changed."))
         })?;
-        ops.push(op);
+        // Two changes to one widget name it as it is now, so they are made as one.
+        let own = match item.tool.as_str() {
+            "widget" => super::widget::joined(ops.last_mut(), op),
+            _ => Some(op),
+        };
+        ops.extend(own);
     }
     Ok(AgentOp::Batch {
         ops,

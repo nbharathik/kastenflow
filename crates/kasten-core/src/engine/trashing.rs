@@ -61,19 +61,6 @@ fn both_ends(moves: &[Move]) -> Vec<String> {
         .collect()
 }
 
-/// Where a file or a folder (its path ends in `/`) is after `moves`.
-fn after(moves: &[Move], path: &str) -> Option<String> {
-    if !path.ends_with('/') {
-        return moves
-            .iter()
-            .find(|(from, _)| from == path)
-            .map(|(_, to)| to.clone());
-    }
-    moves
-        .iter()
-        .find_map(|(from, to)| to.strip_suffix(from.strip_prefix(path)?).map(str::to_owned))
-}
-
 /// The files to move for the notes, boards, decks and diagrams at `going`,
 /// with the comments and highlights files that belong to them (which the
 /// trash does not list apart), and the folders that go with them whole: a
@@ -89,6 +76,16 @@ pub(super) fn with_companions(vault: &Vault, going: &[String]) -> (Vec<String>, 
         }
     }
     (files, folders)
+}
+
+/// What the change says of links in `files` files elsewhere that were written
+/// anew.
+fn follow(files: usize) -> String {
+    match files {
+        0 => String::new(),
+        1 => ", links to it in 1 other file follow".to_owned(),
+        n => format!(", links to it in {n} other files follow"),
+    }
 }
 
 impl Kasten {
@@ -112,7 +109,8 @@ impl Kasten {
                 paths.extend(companions::members(vault, dir));
             }
             let mut done = Rollback::default();
-            let went = trash::trash_with_folders(vault, &files, &folders, now, &mut done);
+            let went =
+                trash::trash_with_folders(vault, &files, &folders, now, &|_, _| Ok(()), &mut done);
             let stamp = or_put_back(went, done)?;
             let there: Vec<String> = paths.iter().map(|p| format!("{stamp}/{p}")).collect();
             paths.extend(there);
@@ -139,31 +137,30 @@ impl Kasten {
             let Some(folder) = going.project else {
                 return Err(Error::NotFound(path.to_owned()));
             };
-            // The pages filed elsewhere go as they do on their own, and all of
-            // their files are named; the project's folder holds files of every
-            // kind, and only those History has are.
+            // Of all that goes, the change names what History has. The rest
+            // goes along on the disk.
             let (files, mut folders) = with_companions(vault, &going.files);
-            let mut named = files.clone();
+            let mut all = companions::members(vault, &folder);
+            all.extend(files.iter().cloned());
             for dir in &folders {
-                named.extend(companions::members(vault, dir));
+                all.extend(companions::members(vault, dir));
             }
-            let inside = companions::members(vault, &folder);
-            let all: Vec<String> = inside.iter().chain(&named).cloned().collect();
             let contents = ProjectContents::of(&folder, &all);
-            let (held, others) = self.in_history(inside)?;
-            named.extend(held);
+            let mut left_out = self.left_out_of(&folder)?;
+            left_out.add(self.ignored(&files)?);
+            let (named, others) = self.in_history(all)?;
             // It goes first: when another program has a file of it open and it
             // cannot move, nothing else has moved yet.
-            folders.insert(0, folder.clone());
-            let left_out = self.left_out_of(&folder)?;
+            folders.insert(0, folder);
 
             let mut done = Rollback::default();
-            let went = trash::trash_with_folders(vault, &files, &folders, now, &mut done).and_then(
-                |stamp| {
-                    let there: Vec<String> =
-                        left_out.iter().map(|p| format!("{stamp}/{p}")).collect();
-                    self.keep_out(&there).map(|()| stamp)
-                },
+            let went = trash::trash_with_folders(
+                vault,
+                &files,
+                &folders,
+                now,
+                &|stamp, done| self.keep_out(&left_out.under(stamp), done),
+                &mut done,
             );
             let stamp = or_put_back(went, done)?;
             let both = |paths: Vec<String>| -> Vec<String> {
@@ -269,12 +266,11 @@ impl Kasten {
                 .ok_or_else(|| Error::InvalidPath(trashed.to_owned()))?;
             let left_out = self.left_out_of(folder)?;
             let mut done = Rollback::default();
-            let restored = trash::bring_back(vault, trashed, &mut done).and_then(|back| {
-                let there: Vec<String> = left_out
-                    .iter()
-                    .filter_map(|path| after(&back.moves, path))
-                    .collect();
-                self.keep_out(&there)?;
+            let before = |from: &str, to: &str, done: &mut Rollback| {
+                self.keep_out(&left_out.after(from, to), done)
+            };
+            let restored = trash::bring_back(vault, trashed, &before, &mut done).and_then(|back| {
+                self.pages_kept_out(&back.moves, &mut done)?;
                 if let Some((old, new)) = &back.renamed {
                     config = self.agent_mode_goes_along(old, new, &mut done)?;
                 }
@@ -288,12 +284,18 @@ impl Kasten {
             let contents = ProjectContents::of(crate::ops::folder_of(&note.meta.path), &back);
             unnamed = both_ends(&others);
             let mut paths = both_ends(&named);
+            let elsewhere = rewritten.len();
             paths.extend(rewritten);
             if config.is_some() {
                 paths.push(CONFIG_PATH.to_owned());
             }
             Ok(Change {
-                message: format!("restore: {}{}", note.meta.title, holding(&contents)),
+                message: format!(
+                    "restore: {}{}{}",
+                    note.meta.title,
+                    holding(&contents),
+                    follow(elsewhere)
+                ),
                 paths,
                 value: note,
             })

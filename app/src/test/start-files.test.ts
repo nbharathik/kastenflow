@@ -37,3 +37,43 @@ describe("the files a window starts with", () => {
     for (const [id, { needs }] of at) for (const next of info(id)?.importedIds ?? []) expect(at.get(next)!.needs).toBeGreaterThanOrEqual(needs);
   });
 });
+
+describe("the files the views come in", () => {
+  const info = graph({
+    "index.html": { now: ["app"] },
+    "presenter.html": { now: ["show"] },
+    app: { now: ["react"], later: ["page", "deck", "home", "chat"] },
+    show: { now: ["react"], later: ["ink"] },
+    page: { now: ["react", "editor", "title"], later: ["formula"] },
+    deck: { now: ["editor", "slides", "title"] },
+    home: { now: ["title", "list"] },
+    slides: { now: ["ink"] },
+    chat: { now: ["title", "talk"] },
+  });
+  const at = startFileOf({ main: "index.html", presenter: "presenter.html" }, info, { page: ["page"], deck: ["deck"], home: ["home", "list"] });
+  const file = (id: string) => at.get(id)?.file;
+
+  it("holds together what exactly the same views need", () => {
+    expect([file("page"), file("deck"), file("slides"), file("home"), file("list")]).toEqual(["page", "deck", "deck", "home", "home"]);
+    expect([file("editor"), file("title")]).toEqual(["page-deck", "page-deck-home"]);
+  });
+
+  it("leaves a window's start as it is, and what a view loads on demand by itself", () => {
+    expect([file("app"), file("react")]).toEqual(["main", "main-presenter"]);
+    expect([at.has("formula"), at.has("chat"), at.has("talk")]).toEqual([false, false, false]);
+  });
+
+  it("keeps apart what a package only mentions", () => {
+    const apart = startFileOf({ main: "index.html", presenter: "presenter.html" }, info, { deck: ["deck"] }, /^ink$/);
+    expect([apart.has("ink"), apart.get("slides")?.file]).toEqual([false, "deck"]);
+  });
+
+  it("does not make another window load a view for one part of it", () => {
+    expect(file("ink")).toBe("deck-presenter-later");
+  });
+
+  it("puts a module's imports in the same file or in one that comes before it", () => {
+    for (const [id, { file: own, needs }] of at)
+      for (const next of info(id)?.importedIds ?? []) expect(at.get(next)!.file === own || at.get(next)!.needs > needs).toBe(true);
+  });
+});

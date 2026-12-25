@@ -1,0 +1,54 @@
+/* The bar at an animation that waits for a decision (ReplaceBars.tsx), in the editor's own colours so it reads on any slide. */
+.ks-replace-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.ks-replace-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-canvas);
+  color: var(--ks-ink);
+  box-shadow: var(--ks-shadow-pop);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: default;
+}
+.ks-replace-bar button {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--ks-radius);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--ks-fast) var(--ks-ease);
+}
+.ks-replace-bar button:hover {
+  background: var(--ks-hover);
+}
+.ks-replace-bar button.is-main {
+  color: var(--ks-accent);
+}
+.ks-replace-bar button:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
+.ks-replace-look {
+  display: flex;
+  padding-right: 4px;
+  border-right: 1px solid var(--ks-line-strong);
+}
+.ks-replace-look button {
+  color: var(--ks-ink-2);
+}
+.ks-replace-look button[aria-pressed="true"] {
+  background: var(--ks-hover);
+  color: var(--ks-ink);
+}

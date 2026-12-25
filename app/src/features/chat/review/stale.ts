@@ -8,13 +8,14 @@ import { useEffect, useState } from "react";
 import type { Proposal } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { useWorkspace } from "../../workspace/store";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 /** The kinds of proposal that change the text of one page and carry its text before and after. */
 const TEXT_OPS = new Set(["append", "replace_section", "edit"]);
 
 /** Whether a proposal changes a page's text, so its hunks can be told apart and its page compared. */
 export const isTextChange = (p: Proposal): p is Proposal & { before: string; after: string; target: { path: string; title: string } } =>
-  TEXT_OPS.has(p.op.kind) && p.before !== null && p.after !== null && Boolean(p.target?.path.endsWith(".md"));
+  TEXT_OPS.has(p.op.kind) && p.before !== null && p.after !== null && isPagePath(p.target?.path ?? "");
 
 /** Whether a refusal from the core says the page moved on since the agent read it. */
 export const isStaleReason = (reason: string): boolean => /\bchanged\b[^.]*\bsince\b/i.test(reason) || /same lines/i.test(reason);
