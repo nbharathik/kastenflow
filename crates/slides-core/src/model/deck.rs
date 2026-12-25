@@ -138,6 +138,25 @@ model! {
         pub extra: Extra,
     }
 
+    /// The slide of another deck this one was made from.
+    #[serde(rename_all = "camelCase")]
+    pub struct SlideOrigin {
+        /// What the host called that deck when the slide was taken: a vault path in KastenFlow.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        pub deck: String,
+        /// The id inside that deck, which stays when its file is moved or renamed.
+        pub deck_id: String,
+        /// The id of the slide there.
+        pub slide: String,
+        /// The title of that deck when the slide was taken.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        pub title: String,
+        #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
+        #[ts(skip)]
+        #[schemars(skip)]
+        pub extra: Extra,
+    }
+
     #[serde(rename_all = "camelCase")]
     pub struct Slide {
         /// Unique in the deck, and never reused.
@@ -173,6 +192,9 @@ model! {
         /// A hidden title and the reading order, for a person who cannot see the slide.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub access: Option<SlideAccess>,
+        /// Where the slide was taken from, when it came from another deck. A copy of the slide keeps it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub origin: Option<SlideOrigin>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -242,6 +264,7 @@ impl Slide {
             elements: Vec::new(),
             comments: Vec::new(),
             access: None,
+            origin: None,
             extra: Extra::new(),
         }
     }

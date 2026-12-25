@@ -15,6 +15,8 @@ use ts_rs::TS;
 use crate::model::Run;
 
 mod build;
+mod cut;
+mod fit;
 mod inline;
 mod lines;
 mod made;
@@ -27,8 +29,11 @@ mod storyboard;
 mod tests;
 #[cfg(test)]
 mod tests_build;
+#[cfg(test)]
+mod tests_fit;
 
 pub use build::{Sizes, contents, has_media, media_elements, split, text_paragraphs};
+pub use fit::{FitRequest, Made, PageFit, PagePart, fit_on_slide, page_parts};
 pub use inline::page_link;
 pub use made::{is_fingerprint, made_of};
 pub use parse::blocks;

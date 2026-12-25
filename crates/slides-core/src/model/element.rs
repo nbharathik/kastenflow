@@ -55,6 +55,9 @@ model! {
         /// What a person who cannot see the element is told.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub alt: Option<String>,
+        /// What an empty slot asks for on this slide, in place of its layout's own prompt. Shown only while editing, and only while the slot is empty: it is never part of what the slide says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub hint: Option<String>,
         #[serde(default, skip_serializing_if = "is_false")]
         pub locked: bool,
         /// A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.
@@ -325,6 +328,7 @@ impl Base {
             step_fx: BTreeMap::new(),
             name: None,
             alt: None,
+            hint: None,
             locked: false,
             link: None,
             morph_id: None,

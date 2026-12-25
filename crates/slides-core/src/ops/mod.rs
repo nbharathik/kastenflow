@@ -30,6 +30,7 @@ mod engine;
 mod footer;
 pub(crate) mod geometry;
 mod groups;
+mod grow;
 mod guides;
 mod incoming;
 mod layout;
@@ -69,7 +70,7 @@ pub use changes::{Changes, Meta, Scope, Snapshot};
 pub use collapse::similar_runs;
 pub use create::NewDeck;
 pub use engine::{Applied, Engine};
-pub(crate) use layout::{placeholder_element, put_on};
+pub(crate) use layout::{CHART_ROLE, TABLE_ROLE, placeholder_element, put_on};
 pub use steps::{MOST_STEPS, order_of, reading_order, steps_in_use, steps_required};
 pub use templates::template_of;
 pub(crate) use util::{assign_ids, ids_on};
@@ -170,6 +171,7 @@ use diagram::AddDiagram;
 use elements::*;
 use footer::SetHeaderFooter;
 use groups::*;
+use grow::GrowPart;
 use guides::SetGuides;
 use incoming::{AddSlides, ReplaceDeck};
 use layout::*;
@@ -240,6 +242,7 @@ registry![
     SetBackground,
     AddElements,
     AddPart,
+    GrowPart,
     RearrangeSlide,
     SplitSlide,
     AddDiagram,

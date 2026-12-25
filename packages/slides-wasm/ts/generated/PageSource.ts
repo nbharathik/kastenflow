@@ -45,4 +45,24 @@ made?: string | null,
  * The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`
  * is the diagram's fingerprint when the picture was drawn, so the host can offer "Update from diagram" when it has changed.
  */
-diagram?: string | null, };
+diagram?: string | null, 
+/**
+ * For the numbers of a chart: which table of the page it is, from 0. The first when absent.
+ */
+table?: number | null, 
+/**
+ * For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.
+ */
+tag?: string | null, 
+/**
+ * For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.
+ */
+columns?: Array<string>, 
+/**
+ * For some blocks of a page: which block of the page the first of them was, from 0, so that of two that say the same the nearest is taken.
+ */
+at?: number | null, 
+/**
+ * For some blocks of a page: they are a part of a list or of a paragraph, so what stands beside them there is not theirs.
+ */
+part?: boolean, };

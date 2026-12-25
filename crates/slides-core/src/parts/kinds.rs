@@ -68,7 +68,7 @@ fn agenda(pen: &mut Pen, items: &[PartItem]) {
 }
 
 /// The least a date's words need to be read across the slide.
-const LEAST_DATE: f64 = 148.0;
+pub(super) const LEAST_DATE: f64 = 148.0;
 
 /// A line across the room with a dot where each date begins, or down it when there are too many dates
 /// to stand side by side.
@@ -128,11 +128,11 @@ fn steps(pen: &mut Pen, items: &[PartItem]) {
     }
 }
 
-/// Two columns of points, each under its name and a thin line.
+/// Columns of points, two or three, each under its name and a thin line.
 fn comparison(pen: &mut Pen, items: &[PartItem]) {
     let (w, h) = (pen.w, pen.h);
     let line = pen.line(Type::Label);
-    for (item, (x, each)) in items.iter().zip(columns(w, 2, 48.0)) {
+    for (item, (x, each)) in items.iter().zip(columns(w, items.len().max(2), 48.0)) {
         pen.words(Type::Label, &item.title, (x, 0.0, each, line));
         pen.rule((x, line + 8.0), (each, 0.0));
         if !said(item).is_empty() {

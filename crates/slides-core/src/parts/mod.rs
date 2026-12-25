@@ -7,6 +7,7 @@
 //! line, not by boxes.
 
 mod draw;
+pub mod grow;
 mod kinds;
 #[cfg(test)]
 mod tests;
@@ -30,7 +31,7 @@ model! {
         Timeline,
         /// What is done first, second and third.
         Steps,
-        /// Two things side by side.
+        /// Two or three things side by side.
         Comparison,
         /// Four fields around a cross.
         TwoByTwo,
@@ -94,7 +95,7 @@ impl PartKind {
             PartKind::Agenda => 8,
             PartKind::Timeline => 6,
             PartKind::Steps | PartKind::Team => 5,
-            PartKind::Comparison => 2,
+            PartKind::Comparison => 3,
             PartKind::TwoByTwo => 4,
             PartKind::Quote | PartKind::KeyNumber => 1,
         }
