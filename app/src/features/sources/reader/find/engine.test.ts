@@ -35,6 +35,21 @@ describe("comparing words", () => {
     expect(fold("“don’t” – well")).toBe('"don\'t" - well');
   });
 
+  it("matches case and whole words when asked", async () => {
+    const both = { matchCase: true, wholeWord: true };
+    expect(fold("Éclair", true)).toBe("Eclair");
+    const text = "A note, notes and Notes; footnote. NOTE";
+    expect(matchesIn(fold(text), needlesOf("note"))).toHaveLength(5);
+    expect(matchesIn(fold(text), needlesOf("note"), { matchCase: false, wholeWord: true }).map((m) => m.start)).toEqual([2, 35]);
+    expect(matchesIn(fold(text, true), needlesOf("Note", both), both)).toEqual([]);
+    expect(matchBoxes(wordsOf(content(text)), needlesOf("NOTE", both), both)).toHaveLength(1);
+    const { doc } = book(["a Note"], ["a note, noted"]);
+    const news: Findings[] = [];
+    await search(doc, needlesOf("note", both), 1, (f) => news.push(f), new AbortController().signal, both);
+    expect([...news.at(-1)!.counts]).toEqual([0, 1]);
+    expect(firstMatch(doc, news.at(-1)!, needlesOf("note", both), { page: 1, offset: 0 }, both)).toEqual({ page: 2, index: 0 });
+  });
+
   it("finds a hyphenated word that a line's end joined", () => {
     expect(needlesOf("Well-Known")).toEqual(["well-known", "wellknown"]);
     expect(matchesIn("a wellknown and a well-known one", needlesOf("well-known")).map((m) => m.start)).toEqual([2, 18]);

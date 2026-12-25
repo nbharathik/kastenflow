@@ -1,7 +1,8 @@
 # Keys while you write
 
-What Enter, Backspace, Tab, Shift+Tab, Delete, Escape and the arrows do in each kind
-of block. On a Mac, Cmd stands for Ctrl and Option for Alt.
+What Enter, Backspace, Tab, Delete, Escape and the arrows do in each kind of block of a
+[page](pages.md). The keys of the whole app are in [All keys](keys.md). On a Mac, Cmd stands
+for Ctrl and Option for Alt.
 
 One rule holds everywhere: a key never throws words away. Backspace at the start of a
 block first takes off what the block is (a heading becomes text, a list item becomes
@@ -18,6 +19,7 @@ text), and only then joins it to the block above.
 - [Formulas](#formulas)
 - [What you can type](#what-you-can-type)
 - [Copy and paste](#copy-and-paste)
+- [Press anything without the mouse](#press-anything-without-the-mouse)
 
 ## In every block
 
@@ -29,6 +31,7 @@ text), and only then joins it to the block above.
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down**, or **Alt+Shift+Up**, **Alt+Shift+Down** | Move the block up or down. From the first or last place in a toggle, a callout or columns it goes out to just above or below them; from a nested list it goes one level out |
 | **Alt+Enter** at a link | Opens it, a page or a web address; with Shift, to the right |
 | **Ctrl+/** | Opens the menu of the block |
+| **Ctrl+Alt+0** to **Ctrl+Alt+8** | Turn the block into text (0), a heading (1 to 3), a to-do (4), a list (5), a numbered list (6), a toggle (7) or code (8) |
 | **Ctrl+Shift+H** | Gives the selected words the last colour you picked, or **Highlight** (`==words==`), from the colour button over them |
 | **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Ctrl+Alt+M** | Writes a comment on the selected words, or on the block the cursor is in |
@@ -193,3 +196,10 @@ as Markdown in a plain text field.
 Cells pasted into a table fill it from the cell you are in, and the table grows if it needs
 to. In an empty line they become a new table. Cells you copy go into a spreadsheet as cells.
 A web address pasted over picked words links them.
+
+## Press anything without the mouse
+
+Press **F8** (or **Ctrl+;**), also while you write, and everything in view that can be pressed gets
+one or two letters: buttons, links, tabs, rows and fields. Type the letters and it is pressed.
+**Backspace** takes a letter back. **Escape**, a click or a scroll takes the letters away.
+Settings → Keyboard shortcuts changes the key.

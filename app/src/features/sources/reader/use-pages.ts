@@ -39,6 +39,15 @@ function scaleFor(zoom: Zoom, first: PageSize | null, pane: PageSize): number {
   return held(zoom === "width" ? wide : Math.min(wide, (pane.height - 2 * ABOVE) / first.height), 0.3, 3);
 }
 
+/** The room every page is to fit into, when the zoom is fitted to the pane; the page it is reckoned from always does. */
+function roomFor(zoom: Zoom, first: PageSize | null, pane: PageSize, scale: number): PageSize {
+  if (typeof zoom === "number" || !first || !pane.width) return { width: Infinity, height: Infinity };
+  return {
+    width: Math.max(pane.width - 2 * GUTTER, first.width * scale),
+    height: zoom === "page" ? Math.max(pane.height - 2 * ABOVE, first.height * scale) : Infinity,
+  };
+}
+
 interface Options {
   doc: PDFDocumentProxy | null;
   first: PageSize | null;
@@ -73,7 +82,8 @@ export function usePages({ doc, first, scroller, sheet }: Options): Pages {
   if (known.current.doc !== doc) known.current = { doc, sizes: new Map(), pages: new Map() };
   const [read, setRead] = useState(0);
   const scale = scaleFor(zoom, first, pane);
-  const layout = useMemo(() => (doc && first ? layoutOf(doc.numPages, known.current.sizes, first, scale) : null), [doc, first, scale, read]);
+  const { width: wide, height: high } = roomFor(zoom, first, pane, scale);
+  const layout = useMemo(() => (doc && first ? layoutOf(doc.numPages, known.current.sizes, first, scale, { width: wide, height: high }) : null), [doc, first, scale, wide, high, read]);
   const latest = useRef(layout);
   const anchor = useRef<Anchor>({ page: 1, y: 0, under: MARGIN });
   const across = useRef<{ part: number; x: number } | null>(null);
@@ -192,12 +202,13 @@ export function usePages({ doc, first, scroller, sheet }: Options): Pages {
 
   const transformOf = useCallback(
     (number: number): Transform => {
+      const own = layout?.scales[number - 1] ?? scale;
       const page = known.current.pages.get(number);
-      if (page) return page.getViewport({ scale }).transform as unknown as Transform;
-      const size = latest.current?.sizes[number - 1] ?? first;
-      return [scale, 0, 0, -scale, 0, (size?.height ?? 0) * scale];
+      if (page) return page.getViewport({ scale: own }).transform as unknown as Transform;
+      const size = layout?.sizes[number - 1] ?? first;
+      return [own, 0, 0, -own, 0, (size?.height ?? 0) * own];
     },
-    [scale, first],
+    [layout, scale, first],
   );
 
   const go = useCallback(
@@ -209,10 +220,12 @@ export function usePages({ doc, first, scroller, sheet }: Options): Pages {
         const now = latest.current!;
         let down = 0;
         if (y !== undefined) {
-          const t = transformOf(number);
-          down = Math.min(Math.max(0, t[3] * y + t[5]), now.sizes[number - 1]!.height * now.scale);
+          // By this layout: a page just read may have another scale than when this was asked for.
+          const own = now.scales[number - 1]!;
+          const t = known.current.pages.get(number)?.getViewport({ scale: own }).transform ?? transformOf(number);
+          down = Math.min(Math.max(0, t[3]! * y + t[5]!), now.sizes[number - 1]!.height * own);
         }
-        anchor.current = { page: number, y: down / now.scale, under };
+        anchor.current = { page: number, y: down / now.scales[number - 1]!, under };
         scrollTo((sheet.current?.offsetTop ?? 0) + topOf(now, anchor.current));
       };
       to();
@@ -254,7 +267,7 @@ export function usePages({ doc, first, scroller, sheet }: Options): Pages {
     if (!root || !pages) return { page: 1, down: 0 };
     const top = (put.current ?? root.scrollTop) - (sheet.current?.offsetTop ?? 0);
     const page = pageAt(pages, top + root.clientHeight * 0.3);
-    const down = (top - pages.tops[page - 1]!) / (pages.sizes[page - 1]!.height * pages.scale);
+    const down = (top - pages.tops[page - 1]!) / (pages.sizes[page - 1]!.height * pages.scales[page - 1]!);
     return { page, down: Math.min(Math.max(-1, down), 1) };
   }, [scroller, sheet]);
 
