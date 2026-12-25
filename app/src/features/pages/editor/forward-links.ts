@@ -3,7 +3,7 @@
 // the block menu's "Ask AI", "Copy as CSV", "Turn into database") are offered by the editor only when the provider has
 // them, so they are forwarded only when it has them when the editor is made.
 
-import { findLink, type LinkProvider } from "./links";
+import { findLink, type AskBlockSpec, type LinkProvider, type WidgetSpec } from "./links";
 
 /** The provider the editor holds: `current()` is asked at every call, so it is always the page's latest. */
 export function forwardLinks(current: () => LinkProvider | undefined): LinkProvider {
@@ -46,7 +46,10 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     mountProjectView: (host, project, name) => current()?.mountProjectView?.(host, project, name) ?? (() => {}),
     openProjectView: (project, name, how) => current()?.openProjectView?.(project, name, how),
     viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),
+    canAskForBlock: () => current()?.canAskForBlock?.() ?? false,
     // Offered only when the page has them: without one the menu shows no such item.
+    ...(now?.mountAskBlock ? { mountAskBlock: (host: HTMLElement, spec: AskBlockSpec) => (current() ?? now).mountAskBlock?.(host, spec) ?? (() => {}) } : {}),
+    ...(now?.mountWidget ? { mountWidget: (host: HTMLElement, spec: WidgetSpec) => (current() ?? now).mountWidget?.(host, spec) ?? { show: () => {}, unmount: () => {} } } : {}),
     ...(now?.copyLocation ? { copyLocation: (heading: { text: string; nth: number }) => current()?.copyLocation?.(heading) } : {}),
     ...(now?.askAbout ? { askAbout: (block: { text: string; heading?: string }) => current()?.askAbout?.(block) } : {}),
     ...(now?.copyText ? { copyText: (text: string, done: string) => current()?.copyText?.(text, done) } : {}),

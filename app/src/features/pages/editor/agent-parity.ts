@@ -11,6 +11,7 @@
 export type Parity = string;
 
 const EDIT = "tool exists: edit_page, read_page_blocks";
+const WIDGET = "tool exists: widget";
 
 /** The slash menu (`menus/catalog.ts`), by choice key. The colour choices share the key `colour`. */
 export const SLASH: Readonly<Record<string, Parity>> = {
@@ -50,6 +51,19 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   deck: "tool exists: edit_page, create_deck; an embed of the deck",
   citation: "tool exists: edit_page, list_references; [@key] in the text",
   "smart-page": "tool exists: set_note_meta; layout sections",
+  "ask-block": "UI only: asks a model for a block; an outside agent makes one with widget",
+  counter: WIDGET,
+  progress: WIDGET,
+  clock: WIDGET,
+  countdown: WIDGET,
+  timer: WIDGET,
+  habit: WIDGET,
+  button: WIDGET,
+  "task-list": WIDGET,
+  "page-list": WIDGET,
+  "live-number": WIDGET,
+  chart: WIDGET,
+  calculator: WIDGET,
   colour: "tool exists: edit_page; the same span the editor writes around the words",
 };
 

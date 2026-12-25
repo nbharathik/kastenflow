@@ -5,6 +5,7 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 [Keys while you write](writing-keys.md).
 
 - [Columns](#columns)
+- [Widgets](#widgets)
 - [Page width](#page-width)
 - [Fold a page's properties](#fold-a-pages-properties)
 - [Order of sub-pages](#order-of-sub-pages)
@@ -73,6 +74,20 @@ Right column.
 KastenFlow never changes a byte of a page that has no columns, and when you edit one
 column only that column is rewritten. [The vault format](vault-format.md#columns)
 has the details.
+
+## Widgets
+
+A widget is a small live block in a page: a counter, a clock, a list of the to-dos that are due, a calculator. Type `/widget` to see them all, or the name of one, such as `/counter`, and press Enter. No plugin and no AI is needed.
+
+- **Change it.** Click beside its controls, or pick the block and press Enter: its settings open, and every change shows at once. Its values are changed right in the page: plus and minus, a slider, a tick.
+- **Undo.** Ctrl+Z takes a change back. Quick changes one after the other, such as ten clicks on a counter, are one step.
+- **Move it** by its handle, as any block, also into columns.
+- **Edit as text.** A widget is a few lines of text in the page's file ([what they mean](widgets.md)). At the foot of its settings you can change the lines themselves.
+- **Buttons** do one thing when you press them: add a to-do, make a page from a template, write a journal line, or tick or untick a whole list. They never press themselves, and the notice has Undo.
+
+**Ask for a block.** Type `/ask for a block` and say what you need: “a calculator for my loan”, “a chart of my tasks this month”. The block shows as it is made. **Add to page** keeps it; from then on it works without AI and without the internet. The sparkle on a widget changes it the same way (“make it monthly”).
+
+In the chat, an answer can hold a live block too, with **Add to page** under it. Settings → AI → Chat has the choice: Automatic, Fewer or Off.
 
 ## Page width
 

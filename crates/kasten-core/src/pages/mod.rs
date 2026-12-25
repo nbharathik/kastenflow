@@ -26,6 +26,7 @@ mod table;
 mod table_edit;
 mod todo;
 mod tree;
+mod widget;
 mod wrap;
 
 pub(crate) use apply::plain;
