@@ -1,26 +1,19 @@
-// Settings → Home: which sections the Home page shows. The same choice as
+// Settings → Sidebar and Home: which sections the Home page shows. The same choice as
 // Customize on Home; the order is arranged there.
 
-import { Button } from "../../../../ui/Button";
 import { sameList, toggled } from "../../../dashboard/sections";
 import { HOME_DEFAULT, HOME_SECTIONS, homeSections, type HomeSection } from "../../../home/sections";
 import { usePrefs } from "../../prefs";
 import { Group, Switch } from "./parts";
+import { useReset } from "./reset";
 
 const choose = (next: HomeSection[]) => usePrefs.getState().set({ homeSections: sameList(next, HOME_DEFAULT) ? null : next });
 
-/** The header's way back: the sections Home starts with, in their order. */
-export function ResetHome() {
-  const saved = usePrefs((s) => s.homeSections);
-  return (
-    <Button size="sm" icon="undo" disabled={saved === null} onClick={() => usePrefs.getState().set({ homeSections: null })}>
-      Back to the usual
-    </Button>
-  );
-}
-
 export function HomeSettings() {
   const shown = homeSections(usePrefs((s) => s.homeSections));
+  // The order is arranged on Home itself, and goes back with the group.
+  const moved = !sameList(shown.filter((id) => HOME_DEFAULT.includes(id)), HOME_DEFAULT.filter((id) => shown.includes(id)));
+  useReset("home.order", "The order of Home’s sections", moved, () => usePrefs.getState().set({ homeSections: null }));
   return (
     <Group title="Home">
       {HOME_SECTIONS.map((section) => (

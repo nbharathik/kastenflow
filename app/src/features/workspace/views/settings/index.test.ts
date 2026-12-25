@@ -3,13 +3,34 @@
 
 import { describe, expect, it } from "vitest";
 
-import { cardIds, ENTRIES, entryById, GROUPS, groupById, HEADINGS, resolveGroup, rowDomId, searchSettings, sectionId, settingsTarget } from "./index";
+import { cardIds, ENTRIES, entryById, GROUPS, groupById, groupOf, PARTS, rowDomId, searchSettings, sectionId, settingsTarget } from "./index";
 import { hasWords, pieces, wordsOf } from "./search";
 
-/** The groups of the old page, in its words. */
-const OLD_GROUPS = ["Appearance", "Pages", "Sidebar", "Calendar", "Diagrams", "Browser", "Browser extension", "Templates", "AI providers", "Search by meaning", "AI agents", "Vault", "History", "Desktop", "Keyboard shortcuts", "About"];
+/** What had a page of its own before there were 16 groups, and the group it is in now. */
+const OLD_GROUPS: [name: string, group: string][] = [
+  ["Appearance", "appearance"],
+  ["Pages", "pages"],
+  ["Sidebar", "sidebar"],
+  ["Home", "sidebar"],
+  ["Slides", "slides"],
+  ["Whiteboards", "slides"],
+  ["Calendar", "calendar"],
+  ["Diagrams", "plugins"],
+  ["Browser", "browser"],
+  ["Browser extension", "browser"],
+  ["Templates", "pages"],
+  ["AI providers", "ai"],
+  ["Search by meaning", "ai"],
+  ["AI agents", "agents"],
+  ["Vault", "vault"],
+  ["History", "safety"],
+  ["Backup", "backup"],
+  ["Keyboard shortcuts", "shortcuts"],
+  ["Plugins", "plugins"],
+  ["About", "about"],
+];
 
-/** Every control of the old page: its group and its label. */
+/** Every control of the old page: the group it is in now, and its label. */
 const OLD_CONTROLS: [group: string, label: string][] = [
   ["Appearance", "Theme"],
   ["Appearance", "Accent colour"],
@@ -23,8 +44,8 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Pages", "Open pages from views in"],
   ["Pages", "Open links and sub-pages in"],
   ["Pages", "Open to the right"],
-  ["Sidebar", "Show quick notes under projects"],
-  ["Sidebar", "Views in the sidebar"],
+  ["Sidebar and Home", "Show quick notes under projects"],
+  ["Sidebar and Home", "Views and sections"],
   ["Calendar", "Weeks start on"],
   ["Calendar", "Journal"],
   ["Calendar", "Dated notes"],
@@ -33,33 +54,33 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Calendar", "Made that day"],
   ["Calendar", "Subscribed calendars"],
   ["Calendar", "Subscribe to a calendar"],
-  ["Diagrams", "Diagram editor"],
-  ["Diagrams", "Credit"],
+  ["Plugins", "Diagram editor"],
+  ["Plugins", "Licence and credit"],
   ["Browser", "Use the browser"],
   ["Browser", "Search engine"],
   ["Browser", "Add a search engine"],
   ["Browser", "Favourite sites"],
   ["Browser", "Open web links in"],
   ["Browser", "Browsing data"],
-  ["Browser", "Signing in"],
-  ["Browser extension", "Let the browser extension reach KastenFlow"],
-  ["Browser extension", "Port"],
-  ["Browser extension", "Pair an extension"],
-  ["Browser extension", "Paired extensions"],
-  ["Browser extension", "Put the extension in Chrome or Edge"],
-  ["Templates", "Templates"],
-  ["Templates", "Journal days start from"],
-  ["Templates", "Starter kits"],
-  ["Templates", "New starter templates"],
-  ["AI providers", "Providers"],
-  ["AI providers", "Use your ChatGPT plan"],
-  ["Search by meaning", "Provider"],
-  ["Search by meaning", "Embedding model"],
-  ["Search by meaning", "Vectors"],
+  ["Browser", "Sites that refuse sign-in"],
+  ["Browser", "Let the browser extension reach KastenFlow"],
+  ["Browser", "Port the extension uses"],
+  ["Browser", "Pair an extension"],
+  ["Browser", "Paired extensions"],
+  ["Browser", "Put the extension in Chrome or Edge"],
+  ["Pages", "Templates"],
+  ["Pages", "Journal days start from"],
+  ["Pages", "Starter kits"],
+  ["Pages", "New starter templates"],
+  ["AI", "Providers"],
+  ["AI", "Use your ChatGPT plan"],
+  ["AI", "Provider for search"],
+  ["AI", "Embedding model"],
+  ["AI", "Prepare your notes"],
   ["AI agents", "Connect an app"],
   ["AI agents", "Connect Claude Code"],
   ["AI agents", "Claude Desktop, Cursor and other MCP apps"],
-  ["AI agents", "Clients that connect by URL"],
+  ["AI agents", "Apps that connect by address"],
   ["AI agents", "Changes waiting and past sessions"],
   ["AI agents", "Largest removal"],
   ["AI agents", "Notes changed in 10 minutes"],
@@ -73,24 +94,23 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Vault", "Notes live in"],
   ["Vault", "Import notes"],
   ["Vault", "Switch vault"],
-  ["History", "Vault folder"],
-  ["History", "History"],
-  // Backup has its own group now, split from History.
-  ["Backup", "Back up to GitHub"],
-  ["Backup", "Backup remote"],
-  ["Backup", "Get latest"],
-  ["Backup", "Backup files"],
-  ["Backup", "When to back up"],
-  ["Backup", "Changes from other computers"],
-  ["Backup", "Safety"],
-  ["Backup", "What is not in the backup"],
-  ["History", "Check the vault"],
-  ["Desktop", "Keep running when the window closes"],
-  ["Desktop", "Quick capture"],
-  ["Desktop", "Notifications"],
+  ["Privacy and safety", "Vault in a synced folder"],
+  ["Privacy and safety", "History"],
+  ["Backup and sync", "Back up to GitHub"],
+  ["Backup and sync", "Back up to another git host"],
+  ["Backup and sync", "Get latest"],
+  ["Backup and sync", "Backup files"],
+  ["Backup and sync", "When to back up"],
+  ["Backup and sync", "Changes from other computers"],
+  ["Backup and sync", "State of the backup"],
+  ["Backup and sync", "What is not in the backup"],
+  ["Privacy and safety", "Check the vault"],
+  ["Capture and notifications", "Keep running when the window closes"],
+  ["Capture and notifications", "Quick capture"],
+  ["Capture and notifications", "Notifications"],
   ["Keyboard shortcuts", "All shortcuts on one sheet"],
   ["Keyboard shortcuts", "Change a command's keys"],
-  ["About", "KastenFlow"],
+  ["About", "Version"],
   ["About", "Updates"],
   ["About", "Check for new versions"],
   ["About", "Download new versions automatically"],
@@ -98,20 +118,19 @@ const OLD_CONTROLS: [group: string, label: string][] = [
 ];
 
 describe("the index of groups", () => {
-  it("has every group of the old page, under four headings, once each", () => {
-    const titles = GROUPS.map((g) => g.title);
-    for (const old of OLD_GROUPS) expect(titles, old).toContain(old);
+  it("has each group once, and still finds every old one by its name and its id", () => {
     expect(new Set(GROUPS.map((g) => g.id)).size).toBe(GROUPS.length);
-    expect(new Set(titles).size).toBe(titles.length);
-    for (const g of GROUPS) expect(HEADINGS).toContain(g.heading);
-    expect(GROUPS.map((g) => g.heading)).toEqual([...GROUPS.map((g) => g.heading)].sort((a, b) => HEADINGS.indexOf(a) - HEADINGS.indexOf(b)));
-    // General, Connect, Data, System, as the navigation lists them.
-    expect(HEADINGS).toEqual(["General", "Connect", "Data", "System"]);
+    expect(new Set(GROUPS.map((g) => g.title)).size).toBe(GROUPS.length);
+    for (const [name, group] of OLD_GROUPS) {
+      const to = settingsTarget(name);
+      expect(to && groupOf(to.group), name).toBe(group);
+    }
+    for (const id of ["home", "boards", "diagrams", "extension", "templates", "search", "history"]) expect(groupOf(id), id).not.toBeNull();
+    expect(groupOf("nothing like it")).toBeNull();
+    expect(groupOf(4)).toBeNull();
   });
 
-  it("has a Plugins group, under Data, found by name and by a word of its entry", () => {
-    expect(groupById("plugins")).toMatchObject({ title: "Plugins", heading: "Data" });
-    expect(resolveGroup("plugins")).toBe("plugins");
+  it("finds Plugins by name and by a word of its entry", () => {
     expect(settingsTarget("settings/plugins")).toEqual({ group: "plugins" });
     expect(entryById("plugins.list")?.group).toBe("plugins");
     expect([...searchSettings("add-ons", false).ids]).toEqual(["plugins.list"]);
@@ -121,14 +140,12 @@ describe("the index of groups", () => {
     for (const g of GROUPS) {
       expect(g.icon, g.id).toBeTruthy();
       expect(g.blurb.length, g.id).toBeGreaterThan(0);
-      expect(g.blurb.length, g.id).toBeLessThan(60);
-      expect(resolveGroup(g.title), g.title).toBe(g.id);
-      expect(resolveGroup(g.id), g.id).toBe(g.id);
+      expect(g.blurb.length, g.id).toBeLessThan(72);
+      expect(settingsTarget(g.title), g.title).toEqual({ group: g.id });
+      expect(settingsTarget(g.id), g.id).toEqual({ group: g.id });
     }
-    expect(resolveGroup("  history AND backup ")).toBe("history");
-    expect(resolveGroup("backup")).toBe("backup");
-    expect(resolveGroup("Subscribed calendars")).toBe("calendar");
-    expect(resolveGroup("nothing like it")).toBeNull();
+    expect(settingsTarget("  history AND backup ")).toEqual({ group: "safety" });
+    expect(settingsTarget("Subscribed calendars")).toEqual({ group: "calendar" });
   });
 });
 
@@ -140,11 +157,11 @@ describe("the index of settings", () => {
     }
   });
 
-  it("has unique ids that start with their group, and a group for each entry", () => {
+  it("has unique ids that start with the part they belong to, and a group for each entry", () => {
     const ids = ENTRIES.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const e of ENTRIES) {
-      expect(e.id.startsWith(`${e.group}.`), e.id).toBe(true);
+      expect(Object.keys(PARTS), e.id).toContain(e.id.split(".")[0]);
       expect(entryById(e.id)).toBe(e);
       expect(e.label.length, e.id).toBeGreaterThan(0);
     }
@@ -156,7 +173,7 @@ describe("the index of settings", () => {
   });
 
   it("keeps each group's cards: its own, and the sub-cards its page names", () => {
-    expect(cardIds("appearance", "Frequently used")).toEqual(["appearance.theme", "appearance.accent", "appearance.zoom"]);
+    expect(cardIds("appearance", "Theme and sizes")).toEqual(["appearance.theme", "appearance.accent", "appearance.zoom"]);
     expect(cardIds("appearance", "Animation")).toEqual(["appearance.motion"]);
     expect(cardIds("calendar", "Subscribed calendars")).toEqual(["calendar.feeds", "calendar.subscribe"]);
     expect(cardIds("sidebar", "Sidebar")).toEqual(["sidebar.cards", "sidebar.views"]);
@@ -231,7 +248,7 @@ describe("searching Settings", () => {
 
 describe("opening Settings by name", () => {
   it("takes a group's title, id or alias", () => {
-    expect(settingsTarget("History and backup")).toEqual({ group: "history" });
+    expect(settingsTarget("History and backup")).toEqual({ group: "safety" });
     expect(settingsTarget("ai")).toEqual({ group: "ai" });
     expect(settingsTarget("Browser extension")).toEqual({ group: "extension" });
   });
@@ -239,8 +256,8 @@ describe("opening Settings by name", () => {
   it("takes a path, with or without kasten: in front, and a row of that group", () => {
     expect(settingsTarget("settings/appearance")).toEqual({ group: "appearance" });
     expect(settingsTarget("kasten:settings/appearance/appearance.zoom")).toEqual({ group: "appearance", row: "appearance.zoom" });
-    // A row of another group is not followed.
-    expect(settingsTarget("settings/appearance/pages.font")).toEqual({ group: "appearance" });
+    // A setting that moved is still found by a link that names its old group.
+    expect(settingsTarget("settings/pages/pages.keepTabs")).toEqual({ group: "advanced", row: "pages.keepTabs" });
     expect(settingsTarget("kasten:settings/ai")).toEqual({ group: "ai" });
   });
 

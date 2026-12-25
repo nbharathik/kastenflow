@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 
 import { useChat } from "../../../chat/store";
 import type { KeyedProvider, ProviderCheck, ProviderKind } from "../../../chat/types";
+import { leavesOnEscape, useDraft } from "./drafts";
 import { Segmented } from "./parts";
 import { CheckResult } from "./providers/CheckResult";
 import { ModelField } from "./providers/ModelField";
@@ -68,6 +69,8 @@ export function ProviderForm({ provider, taken, onDone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<{ asked: string; result: ProviderCheck } | null>(null);
+
+  useDraft(key.trim() !== "" || model !== (provider?.model ?? "") || (provider ? baseUrl !== provider.baseUrl : named || preset === "custom"));
 
   const clash = !provider && taken.some((t) => t.toLowerCase() === name.trim().toLowerCase());
   const problem = !name.trim()
@@ -159,7 +162,7 @@ export function ProviderForm({ provider, taken, onDone }: Props) {
         event.preventDefault();
         void save();
       }}
-      onKeyDown={(event) => event.key === "Escape" && onDone()}
+      onKeyDown={leavesOnEscape(onDone)}
     >
       {/* Not a <label>: it would name the first choice after itself. */}
       <div className="flex flex-col gap-1">

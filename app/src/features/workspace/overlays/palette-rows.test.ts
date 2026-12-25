@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { SourceInfo } from "../../../lib/vault/types";
 import { useWorkspace } from "../store";
-import { takeSettingsJump } from "../views/settings/jump";
+import { takeSettingsJump, useSettingsJump } from "../views/settings/jump";
 import { keepSearch, pdfRows, recentSearches, settingsRows } from "./palette-rows";
 
 const PDFS = [
@@ -30,7 +30,7 @@ describe("more palette rows", () => {
     // As the row is written: "Settings: Appearance".
     expect(settingsRows("Settings: appear").map((r) => r.label)).toEqual(["Settings: Appearance"]);
     settingsRows("backup")[0]!.run("here");
-    expect(useWorkspace.getState().place.view).toBe("settings");
+    expect(useSettingsJump.getState().open).toBe(true);
     expect(takeSettingsJump()).toEqual({ group: "backup" });
     expect(takeSettingsJump()).toBeNull();
   });

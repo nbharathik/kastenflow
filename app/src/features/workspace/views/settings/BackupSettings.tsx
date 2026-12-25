@@ -1,4 +1,4 @@
-// Settings → Backup: where the backup is, when it happens, what comes in from
+// Settings → Backup and sync: where the backup is, when it happens, what comes in from
 // other computers, the backup files, and how safe it is. The rows that sign in
 // and point at a place are the backup parts' own (VaultSafety); the rest write
 // the vault's settings through the same config the engine reads.
@@ -19,10 +19,14 @@ import { useVaultStatus } from "../../status";
 import { useWorkspace } from "../../store";
 import { VaultSafety } from "../VaultSafety";
 import { NumberBox } from "./NumberBox";
-import { Group, Row, Segmented } from "./parts";
+import { Group, resetOf, Row, Segmented } from "./parts";
 import { SAFETY_ROW } from "./VaultSettings";
 
 type Mode = "auto" | "ask" | "manual";
+
+/** Minutes between looks at the backup, and how many backup files stay. */
+const USUAL_MINUTES = 15;
+const USUAL_KEEP = 7;
 
 const LATEST_WORDS: Record<Mode, string> = {
   auto: "Brought in by itself when it is safe: nothing here is waiting and no page has unsaved typing.",
@@ -35,12 +39,12 @@ function Schedule() {
   if (!config) return null;
   const when = whenOf(config.git);
   const mode: Mode = config.backup?.get_latest ?? "auto";
-  const minutes = config.backup?.fetch_interval ?? 15;
-  const keep = config.backup?.keep_files ?? 7;
+  const minutes = config.backup?.fetch_interval ?? USUAL_MINUTES;
+  const keep = config.backup?.keep_files ?? USUAL_KEEP;
   const setBackup = (patch: NonNullable<typeof config.backup>) => change((c) => ({ ...c, backup: { ...c.backup, ...patch } }));
   return (
     <>
-      <Row id="backup.when" detail={WHEN_WORDS[when]}>
+      <Row id="backup.when" detail={<>{WHEN_WORDS[when]}</>} {...resetOf(when, "work", (next) => change((c) => ({ ...c, git: { ...c.git, ...WHEN[next] } })))}>
         <Segmented
           label="When to back up"
           value={when}
@@ -52,7 +56,7 @@ function Schedule() {
           onChange={(next: When) => void change((c) => ({ ...c, git: { ...c.git, ...WHEN[next] } }))}
         />
       </Row>
-      <Row id="backup.others" detail={LATEST_WORDS[mode]}>
+      <Row id="backup.others" detail={<>{LATEST_WORDS[mode]}</>} modified={mode !== "auto" || minutes !== USUAL_MINUTES} onReset={() => setBackup({ get_latest: "auto", fetch_interval: USUAL_MINUTES })}>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Changes from other computers"
@@ -73,7 +77,7 @@ function Schedule() {
           )}
         </div>
       </Row>
-      <Row id="backup.keep" detail="Backup files in the folder you chose: the newest ones from this computer are kept; an older one goes only when the newest holds all of its history.">
+      <Row id="backup.keep" {...resetOf(keep, USUAL_KEEP, (keep_files) => setBackup({ keep_files }))} detail="Backup files in the folder you chose: the newest ones from this computer are kept; an older one goes only when the newest holds all of its history.">
         <label className="flex items-center gap-1.5 text-13 text-muted">
           Keep
           <NumberBox label="How many backup files to keep" value={keep} min={3} max={60} onSave={(next) => void setBackup({ keep_files: next })} />
@@ -108,18 +112,28 @@ export function BackupSettings() {
   const client = useWorkspace((s) => s.client);
   const preview = client?.kind === "preview" && !inDemo();
   return (
-    <Group title="Backup">
+    <>
+      <Group title="Backup" sub>
+        {!preview && (
+          <Row id="backup.setup">
+            <Button size="sm" tone="primary" icon="upload" onClick={() => void openWizard()}>
+              Set up backup…
+            </Button>
+          </Row>
+        )}
+        <VaultSafety Row={SAFETY_ROW} part="backup" />
+        {!preview && canBackUp() && <SignIn />}
+      </Group>
       {!preview && (
-        <Row id="backup.setup">
-          <Button size="sm" tone="primary" icon="upload" onClick={() => void openWizard()}>
-            Set up backup…
-          </Button>
-        </Row>
+        <>
+          <Group title="When it happens" sub>
+            <Schedule />
+          </Group>
+          <Group title="How safe it is" sub>
+            <SafetyRows />
+          </Group>
+        </>
       )}
-      <VaultSafety Row={SAFETY_ROW} part="backup" />
-      {!preview && canBackUp() && <SignIn />}
-      {!preview && <Schedule />}
-      {!preview && <SafetyRows />}
-    </Group>
+    </>
   );
 }

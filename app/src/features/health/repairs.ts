@@ -57,7 +57,7 @@ function createPage(title: string, project: string | null): RepairPlan {
 }
 
 function redrawPicture(diagram: string, title: string, { editorInstalled }: RepairContext): RepairPlan {
-  const blocked = editorInstalled === false ? "Install the diagram editor first (Settings, Diagrams): it draws the picture." : null;
+  const blocked = editorInstalled === false ? "Install the diagram editor first (Settings, Plugins): it draws the picture." : null;
   return {
     will: [`Draw the picture of “${title}” again from the diagram.`],
     leaves: "The diagram itself is not changed; only its picture file is drawn again.",

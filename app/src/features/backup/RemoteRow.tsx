@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import type { VaultConfig } from "../../lib/vault/types";
 import { useVaultStatus } from "../workspace/status";
+import { useDraft } from "../workspace/views/settings/drafts";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp, gitTokenSave } from "./api";
 import { BUTTON, FIELD, httpsOrigin, message, type RowComponent } from "./parts";
@@ -17,6 +18,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<{ username: string; secret: string } | null>(null);
   const { toast } = useWorkspace.getState();
+  useDraft((config !== null && remote.trim() !== (config.git.remote ?? "")) || Boolean(token?.secret || token?.username));
 
   useEffect(() => {
     client?.getConfig().then(
@@ -62,7 +64,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
 
   return (
     <>
-      <Row label="Backup remote" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent 2 minutes after you make them, and at least once an hour. Nothing on the server is ever overwritten.">
+      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent 2 minutes after you make them, and at least once an hour. Nothing on the server is ever overwritten.">
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {
@@ -70,7 +72,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
             if (config) void save();
           }}
         >
-          <input value={remote} onChange={(e) => setRemote(e.target.value)} placeholder="https://git.example.com/you/notes.git" aria-label="Backup remote" className={`${FIELD} w-[220px]`} />
+          <input value={remote} onChange={(e) => setRemote(e.target.value)} placeholder="https://git.example.com/you/notes.git" aria-label="Back up to another git host" className={`${FIELD} w-[220px]`} />
           <button type="submit" className={BUTTON} disabled={busy || !config || remote.trim() === (saved ?? "")}>
             Save
           </button>

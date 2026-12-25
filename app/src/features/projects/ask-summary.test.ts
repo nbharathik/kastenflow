@@ -5,10 +5,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { metaFor } from "../workspace/preview/note-meta";
-import { takeProvidersJump } from "../chat/actions";
 import { useChat } from "../chat/store";
 import { resetChat, scriptedChat, type Scripted } from "../chat/test-kit";
 import { useWorkspace } from "../workspace/store";
+import { useSettingsJump } from "../workspace/views/settings/jump";
 import { askForSummary } from "./ask-summary";
 
 const project = metaFor("projects/trip/_project.md", "---\ntitle: Trip\ntype: project\n---\n", 0);
@@ -50,7 +50,6 @@ describe("asking for a project's summary", () => {
     expect(notice.text).toBe("Set up an AI provider in Settings to ask for a summary");
     expect(notice.action?.label).toBe("Set up");
     notice.action!.run();
-    expect(useWorkspace.getState().place.view).toBe("settings");
-    expect(takeProvidersJump()).toBe(true);
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai" } });
   });
 });

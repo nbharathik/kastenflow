@@ -71,11 +71,10 @@ describe("the sidebar's settings", () => {
   it("goes back to the usual arrangement", () => {
     usePrefs.setState({ navPinned: ["trash"], sidebarSections: ["Pages"], sidebarOff: ["Projects"] });
     render(<SidebarSettings />);
-    const reset = () => screen.getByRole("button", { name: "Reset to the usual" }) as HTMLButtonElement;
-    expect(reset().disabled).toBe(false);
-    act(() => reset().click());
+    const reset = () => screen.queryByRole("button", { name: "Reset Views and sections" });
+    act(() => reset()!.click());
     const { navPinned, sidebarSections, sidebarOff } = usePrefs.getState();
     expect([navPinned, sidebarSections, sidebarOff]).toEqual([null, null, null]);
-    expect(reset().disabled).toBe(true);
+    expect(reset()).toBeNull();
   });
 });

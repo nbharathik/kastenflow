@@ -8,13 +8,13 @@ import { relativeTime } from "../../lib/dates";
 import type { Health } from "../../lib/vault/health-types";
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import type { SaveState } from "../workspace/page/page-session";
-import type { GroupId } from "../workspace/views/settings/index";
+import type { GroupId, PartId } from "../workspace/views/settings/index";
 
 export type Level = "ok" | "info" | "warn" | "fail";
 export type SectionId = "saving" | "backup" | "external" | "proposals" | "references" | "linked" | "meaning" | "capability";
 
 /** Where an issue opens: a note, board, deck or diagram; the Review view; or a place in Settings. */
-export type Goto = { path: string } | { view: "review" } | { settings: GroupId; row?: string };
+export type Goto = { path: string } | { view: "review" } | { settings: GroupId | PartId; row?: string };
 
 /** A repair on offer. Each is an operation the app already has; the page shows what it would do before it does it. */
 export type Repair =
@@ -120,7 +120,9 @@ function backup({ health, now }: HealthInput): Section {
     level = "info";
     summary = `${history} Backup is off: your notes have a history on this computer and no copy anywhere else.`;
   }
-  const issues: Issue[] = level === "ok" ? [] : [{ id: "backup", text: "Backup and history settings", go: { settings: "history" } }];
+  // History first: there is nothing to back up without it.
+  const go: Goto = health.history.on ? { settings: "backup" } : { settings: "history", row: "history.history" };
+  const issues: Issue[] = level === "ok" ? [] : [{ id: "backup", text: health.history.on ? "Backup settings" : "History is off", go }];
   return { id: "backup", title: "History and backup", level, summary, issues };
 }
 
@@ -163,7 +165,7 @@ const MISSING_NOTE = /^\[\[(.+?)\]\] points to no note$/;
 
 function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[]): Issue {
   const id = `${problem.kind}:${problem.path ?? ""}:${index}`;
-  const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history" } }) };
+  const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history", row: "history.check" } }) };
   if (problem.kind === "unresolved-link" && problem.path) {
     const title = MISSING_NOTE.exec(problem.detail)?.[1]?.split("#")[0]?.trim();
     if (title) return { ...base, repair: { kind: "create-page", title, project: notes.find((n) => n.path === problem.path)?.project ?? null } };

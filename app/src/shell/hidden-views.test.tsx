@@ -38,7 +38,6 @@ const PATHS: Record<Exclude<CoreViewId, "web">, (string | undefined)[]> = {
   library: [undefined],
   tasks: [undefined],
   trash: [undefined],
-  settings: [undefined],
   boards: [undefined, "projects/photo-organiser/boards/brainstorm.canvas"],
   slides: [undefined, "library/tool-use-in-language-models.deck"],
   tags: [undefined, "#project"],

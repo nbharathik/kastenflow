@@ -6,6 +6,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { editorKeys } from "../features/shortcuts/editor-keys";
 import { goToSlides } from "../features/slides/return-to-slides";
 import { useWorkspace, type OpenHow } from "../features/workspace/store";
+import { openSettingsAt } from "../features/workspace/views/settings/jump";
 import { Icon } from "../ui/Icon";
 import { placeOfNav, showsNav, type NavItem } from "./nav";
 import type { NavPins } from "./nav-pins";
@@ -24,6 +25,8 @@ export function useActive(id: string): boolean {
 export function openView(id: string, how: OpenHow = "here"): void {
   // With a deck open in a tab, Slides brings that tab forward rather than replacing it with the list of decks.
   if (id === "slides") return goToSlides(how);
+  // Settings is a window over the app, so there is no tab or pane to open it in.
+  if (id === "settings") return openSettingsAt();
   useWorkspace.getState().go(placeOfNav(id), how);
 }
 

@@ -1,55 +1,87 @@
 // The right pane of Settings: one group under its header, or, while a
 // search is on, every group with a match, each showing only what was found.
 
-import type { ComponentType } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-import { Button } from "../../../../ui/Button";
+import { Button, IconButton } from "../../../../ui/Button";
+import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { Icon } from "../../../../ui/Icon";
 import { HelpTip } from "./HelpTip";
-import { GROUP_ACTIONS, GROUP_VIEWS, type GroupProps } from "./groups";
+import { GROUP_VIEWS } from "./groups";
 import { GROUPS, groupById, type Found, type GroupId, type GroupInfo } from "./index";
+import { useResets } from "./reset";
 import { hasWords } from "./search";
 import { IDLE, SettingsViewContext } from "./view";
 
-function Header({ icon, title, blurb, about, Actions }: { icon: GroupInfo["icon"]; title: string; blurb: string; about?: string; Actions?: ComponentType }) {
+interface HeaderProps {
+  title: string;
+  blurb: string;
+  about?: string;
+  /** Back to the list, in a narrow window. */
+  onBack?: () => void;
+  children?: ReactNode;
+}
+
+function Header({ title, blurb, about, onBack, children }: HeaderProps) {
   return (
     <header className="kasten-set-head">
-      <span className="kasten-set-head-icon">
-        <Icon name={icon} className="size-5" />
-      </span>
+      {onBack && <IconButton icon="chevron-left" label="All settings" onClick={onBack} />}
       <div className="kasten-set-head-text">
         <div className="kasten-set-title-row">
-          <h1 className="kasten-set-title">{title}</h1>
+          <h2 className="kasten-set-title">{title}</h2>
           {about && <HelpTip label={title}>{about}</HelpTip>}
         </div>
         <p className="kasten-set-blurb">{blurb}</p>
       </div>
-      {Actions && (
-        <div className="kasten-set-head-actions">
-          <Actions />
-        </div>
-      )}
+      {children}
     </header>
   );
 }
 
-interface PageProps extends GroupProps {
+interface PageProps {
   flash: string | null;
   open(id: string): void;
 }
 
-/** One group: its header, then what it has. */
-export function GroupPage({ group, flash, open, onSwitchVault }: PageProps & { group: GroupId }) {
-  const info = groupById(group);
+/** One group: its header, with the way back to the usual while something in it differs, then what it has. */
+export function GroupPage({ group, flash, open, onBack }: PageProps & { group: GroupId; onBack?: () => void }) {
+  const { title, blurb, about } = groupById(group);
   const View = GROUP_VIEWS[group];
+  const { way, all, labels } = useResets();
+  const [asking, setAsking] = useState(false);
+  const view = useMemo(() => ({ ...IDLE, group, flash, open, way }), [group, flash, open, way]);
   return (
-    <SettingsViewContext.Provider value={{ ...IDLE, group, flash, open }}>
+    <SettingsViewContext.Provider value={view}>
       <div className="kasten-set-page" data-group={group}>
-        <Header icon={info.icon} title={info.title} blurb={info.blurb} about={info.about} Actions={GROUP_ACTIONS[group]} />
+        <Header title={title} blurb={blurb} about={about} onBack={onBack}>
+          {labels.length > 0 && (
+            <Button size="sm" tone="quiet" icon="undo" onClick={() => setAsking(true)}>
+              Reset this group
+            </Button>
+          )}
+        </Header>
         <div className="kasten-set-content">
-          <View onSwitchVault={onSwitchVault} />
+          <View />
         </div>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title={`Put ${title} back to the usual?`}
+          confirm="Reset"
+          onClose={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            void all();
+          }}
+        >
+          <p>{labels.length === 1 ? "This goes back to how it comes:" : "These go back to how they come:"}</p>
+          <ul className="kasten-set-resets">
+            {labels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
     </SettingsViewContext.Provider>
   );
 }
@@ -58,7 +90,7 @@ export function GroupPage({ group, flash, open, onSwitchVault }: PageProps & { g
 export const resultsId = (group: GroupId) => `settings-results-${group}`;
 
 /** What a search found, group by group, with the words marked. */
-export function Results({ found, query, words, flash, open, onSwitchVault, onClear }: PageProps & { found: Found; query: string; words: readonly string[]; onClear(): void }) {
+export function Results({ found, query, words, flash, open, onClear }: PageProps & { found: Found; query: string; words: readonly string[]; onClear(): void }) {
   // Groups named by the words come first, the rest in the navigation's order.
   const named = (g: GroupInfo) => hasWords(words, g.title);
   const groups = GROUPS.filter((g) => (found.byGroup.get(g.id) ?? 0) > 0).sort((a, b) => Number(named(b)) - Number(named(a)));
@@ -69,7 +101,7 @@ export function Results({ found, query, words, flash, open, onSwitchVault, onCle
   const blurb = found.total === 0 ? "Nothing found" : `${counted} in ${groups.length} ${groups.length === 1 ? "group" : "groups"}`;
   return (
     <div className="kasten-set-page" data-group="results">
-      <Header icon="search" title="Search results" blurb={blurb} />
+      <Header title="Search results" blurb={blurb} />
       <div className="kasten-set-content">
         {found.total === 0 ? (
           <div className="kasten-set-empty" role="status">
@@ -82,13 +114,13 @@ export function Results({ found, query, words, flash, open, onSwitchVault, onCle
           groups.map((g) => {
             const View = GROUP_VIEWS[g.id];
             return (
-              <SettingsViewContext.Provider key={g.id} value={{ group: g.id, words, matching: found.ids, flash, open }}>
+              <SettingsViewContext.Provider key={g.id} value={{ ...IDLE, group: g.id, words, matching: found.ids, flash, open }}>
                 <section id={resultsId(g.id)} aria-label={`${g.title} results`} className="kasten-set-result">
-                  <h2 className="kasten-set-result-head">
+                  <h3 className="kasten-set-result-head">
                     <Icon name={g.icon} className="size-4" />
                     {g.title}
-                  </h2>
-                  <View onSwitchVault={onSwitchVault} />
+                  </h3>
+                  <View />
                 </section>
               </SettingsViewContext.Provider>
             );

@@ -198,8 +198,8 @@ describe("the rest of the window with draw.io off", () => {
     turnOff();
     expect(settingsSections()).toEqual([]);
     expect(treeRows()).toEqual([]);
-    const Group = GROUP_VIEWS.diagrams;
-    render(<Group onSwitchVault={() => {}} />);
+    const Group = GROUP_VIEWS.plugins;
+    render(<Group />);
     expect(screen.getByText(/Diagrams are off/)).toBeTruthy();
     expect(screen.getByText(/pictures still show/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Turn on draw.io" })).toBeTruthy();

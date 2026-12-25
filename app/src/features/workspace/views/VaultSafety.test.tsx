@@ -28,7 +28,7 @@ describe("the backup remote", () => {
     const vault = new DesktopVault({});
     await useWorkspace.getState().connect({ client: vault });
     render(<VaultSafety Row={Row} />);
-    const field = await screen.findByRole("textbox", { name: "Backup remote" });
+    const field = await screen.findByRole("textbox", { name: "Back up to another git host" });
     await act(async () => {});
     // Another part of Settings changes the config after this was drawn.
     const config = await vault.getConfig();

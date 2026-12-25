@@ -68,7 +68,6 @@ describe("the registry of views", () => {
   it("names every view for a tab, there or not", () => {
     expect(findNav("trash")?.label).toBe("Trash");
     expect(findNav("review")?.label).toBe("Review");
-    expect(findNav("settings")?.label).toBe("Settings");
     expect(findNav("home")).toBeUndefined();
   });
 });
