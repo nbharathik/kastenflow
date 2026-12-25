@@ -19,7 +19,7 @@ import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
-import { redoNewest, undoNewest } from "./undo";
+import { redoNewest, stepOnPage, undoNewest } from "./undo";
 import { openSettingsAt } from "./views/settings/jump";
 
 function editable(target: EventTarget | null): boolean {
@@ -155,6 +155,17 @@ function stepAgain(event: KeyboardEvent): void {
   if (!event.repeat) runFor(id!)?.();
 }
 
+/** Ctrl+Z in a page's text after its title, a property or its picture was changed takes that back, unless the text was
+ * changed since. The text has the key first, so this looks before it does. */
+function undoBesideText(event: KeyboardEvent): void {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey) || !(event.target as Element | null)?.closest?.(".kasten-page .ProseMirror")) return;
+  const id = idFor(bindingOf(event, isMac()));
+  if ((id !== "undo" && id !== "redo") || !stepOnPage(id)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  runFor(id)?.();
+}
+
 export function useGlobalShortcuts(): void {
   useEffect(() => {
     // A key pressed while the vault is still opening (Ctrl+N the moment the
@@ -180,6 +191,7 @@ export function useGlobalShortcuts(): void {
       action();
     });
     window.addEventListener("keydown", stepAgain, true);
+    window.addEventListener("keydown", undoBesideText, true);
     window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
     // The commands load once the window is quiet, so the first key finds them
@@ -189,6 +201,7 @@ export function useGlobalShortcuts(): void {
     const timer = early && idle === null ? setTimeout(() => void loadCommands(), 1500) : null;
     return () => {
       window.removeEventListener("keydown", stepAgain, true);
+      window.removeEventListener("keydown", undoBesideText, true);
       window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);
       if (idle !== null) cancelIdleCallback(idle);
