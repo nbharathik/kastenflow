@@ -101,7 +101,10 @@ export function describeBackup(status: VaultStatus, now = Date.now()): Said {
   return RANK[file.tone] > RANK[remote.tone] ? file : remote;
 }
 
-/** Follows the core's events and checks the status each minute; returns how to stop. */
+/** The core tells of every commit, push and backup file; the status is read on this beat all the same, as a backup grows old by itself. */
+const STATUS_MS = 5 * 60_000;
+
+/** Follows the core's events and checks the status now and then; returns how to stop. */
 export function startLive(client: VaultClient): () => void {
   void useVaultStatus.getState().refresh();
   void useBoards.getState().load();
@@ -147,7 +150,7 @@ export function startLive(client: VaultClient): () => void {
     revised: applyRevision,
   });
   loadRevision(client);
-  const stopEvery = startInterval(() => void useVaultStatus.getState().refresh(), 60_000);
+  const stopEvery = startInterval(() => void useVaultStatus.getState().refresh(), STATUS_MS);
   // After a sleep the watcher may not have reported what changed meanwhile (a sync, another computer): the core reads the vault again first (its index and the lists it keeps), then the window reads the lists and looks at the open pages again.
   const stopWake = onWake(() => {
     // A vault that cannot rescan (the preview) is read as before.
