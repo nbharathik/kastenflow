@@ -7,6 +7,7 @@ import type { Transaction } from "@milkdown/kit/prose/state";
 import type { Mapping } from "@milkdown/kit/prose/transform";
 import { DecorationSet } from "@milkdown/kit/prose/view";
 
+import { insideOneBlock } from "../changed-span";
 import { foldDecorations, NONE } from "./decorate";
 import { readFolds } from "./folds";
 import { touched } from "./guards";
@@ -58,6 +59,13 @@ function applyMeta(folded: Set<number>, meta: SectionsMeta, doc: Node): void {
   }
 }
 
+/** Where the first divider is after `tr`. Words typed in a block neither add one nor take one away: it only moves along. */
+function dividerAfter(first: number | null, tr: Transaction): number | null {
+  if (!tr.docChanged) return first;
+  if (insideOneBlock(tr)) return first === null ? null : tr.mapping.map(first);
+  return firstDivider(tr.doc);
+}
+
 const sameKeys = (a: ReadonlySet<number>, b: ReadonlySet<number>) => a.size === b.size && [...a].every((key) => b.has(key));
 
 /** An edit away from every folded section leaves them as they were: their
@@ -75,7 +83,7 @@ function moved(prev: SectionsState, tr: Transaction, folded: Set<number>): Secti
   if (hidden.some((range) => range === null)) return null;
   const ranges = hidden as HiddenRange[];
   if (touched([tr], ranges).length > 0) return null;
-  return { folded, first: firstDivider(tr.doc), hidden: ranges, decorations: prev.decorations.map(tr.mapping, tr.doc), rev: prev.rev, smart: prev.smart };
+  return { folded, first: dividerAfter(prev.first, tr), hidden: ranges, decorations: prev.decorations.map(tr.mapping, tr.doc), rev: prev.rev, smart: prev.smart };
 }
 
 /** The state after `tr`: the folds (below), then the sections layout and the presentation (smart.ts), which are drawn for the folds as they are now. */
@@ -101,7 +109,7 @@ function nextFolds(prev: SectionsState, tr: Transaction, page: () => string | nu
   const changed = !sameKeys(folded, prev.folded) && (loaded || meta !== undefined || folded.size !== prev.folded.size);
   return {
     folded,
-    first: tr.docChanged ? firstDivider(tr.doc) : prev.first,
+    first: dividerAfter(prev.first, tr),
     hidden: built.hidden,
     decorations: built.decorations,
     rev: changed ? prev.rev + 1 : prev.rev,
