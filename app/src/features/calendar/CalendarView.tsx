@@ -103,7 +103,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const schemas = useSchemas(client);
   const colors = useTagColors(schemas);
   const allTasks = useDatedTasks(client, notes);
-  const allJournals = useJournalPages(notes);
+  // Only the days, before the list is put in order: a tag's pages have no tree of their own yet.
+  const allJournals = useJournalPages(useMemo(() => (notes === everything ? notes : notes.filter((n) => n.kind === "journal")), [notes, everything]));
   const tasks = show.tasks ? allTasks : allTasks && NO_TASKS;
   const journals = show.journal ? allJournals : NO_JOURNALS;
   const moves = useMoves();

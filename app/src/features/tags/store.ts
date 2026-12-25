@@ -24,6 +24,17 @@ interface TagsState {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** `next`, with each schema that says the same as before kept as the same object: a database reads them again whenever it opens, and need not be drawn again for it. */
+function steady(before: TagSchema[] | null, next: TagSchema[]): TagSchema[] {
+  if (!before) return next;
+  const old = new Map(before.map((schema) => [schema.path, schema]));
+  const kept = next.map((schema) => {
+    const was = old.get(schema.path);
+    return was && JSON.stringify(was) === JSON.stringify(schema) ? was : schema;
+  });
+  return kept.length === before.length && kept.every((schema, i) => schema === before[i]) ? before : kept;
+}
+
 /** Loads cross: the newest one's answer wins. */
 let latest = 0;
 
@@ -45,7 +56,7 @@ export const useTags = create<TagsState>()((set, get) => {
       if (!client) return;
       const mine = ++latest;
       const schemas = await client.tagSchemas().catch(() => null);
-      if (mine === latest && schemas) set({ schemas });
+      if (mine === latest && schemas) set({ schemas: steady(get().schemas, schemas) });
     },
     async saveViews(tag, views) {
       const client = useWorkspace.getState().client;

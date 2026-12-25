@@ -20,6 +20,11 @@ const NONE = new Map<string, never[]>();
  * notes and schemas) is not worked out again for nothing. */
 const known = new WeakMap<VaultClient, TagSchema[]>();
 
+/** Schemas someone else has read already, for a first visit that need not wait for them. */
+export function knowSchemas(client: VaultClient, schemas: TagSchema[]): void {
+  if (!known.has(client)) known.set(client, schemas);
+}
+
 /** The vault's tag schemas, fetched once per visit; null until the first
  * answer, so dated notes are gathered once, with them. */
 export function useSchemas(client: VaultClient | null): TagSchema[] | null {
