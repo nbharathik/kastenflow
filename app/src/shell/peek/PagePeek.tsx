@@ -78,7 +78,8 @@ function SidePeek({ peek, state }: { peek: Peek; state: "open" | "closing" }) {
     const onDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (isStepButton(event.button) || target?.closest?.("[data-steps]")) return;
-      if (target?.closest?.("[data-peek-closes]")) usePeek.getState().close();
+      // The chat over the page is asked about what the peek shows.
+      if (target?.closest?.("[data-peek-closes]") && !target.closest(".kasten-chat-dock, .kasten-ai-corner")) usePeek.getState().close();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) usePeek.getState().close();
