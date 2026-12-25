@@ -13,7 +13,7 @@ import { useListField, useListKeys } from "../../../ui/useListKeys";
 import { DashCard, DashEmpty } from "../../dashboard/DashCard";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import type { ProjectParts } from "../project-data";
-import { findIn } from "./data";
+import { findIn, MOST_FOUND } from "./data";
 
 /** The search waits for a pause in the typing. */
 const WAIT_MS = 150;
@@ -21,19 +21,38 @@ const WAIT_MS = 150;
 const ASKED = 100;
 const NOTHING: readonly Hit[] = [];
 
+/** What the search did not look at or does not show, in one quiet line. */
+function leftOut(more: number, cut: boolean, failed: boolean): string {
+  const said = [
+    more > 0 ? `${more} more ${more === 1 ? "is" : "are"} not shown.` : "",
+    failed ? "The text of the pages could not be searched, only names." : cut ? `The text was looked for in the vault’s ${ASKED} best matches, so a page may be missing.` : "",
+    "PDFs belong to no project and are not searched here.",
+  ];
+  return said.filter(Boolean).join(" ");
+}
+
 export function Find({ parts, folder }: { parts: ProjectParts; folder: string }) {
   const client = useWorkspace((s) => s.client);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<readonly Hit[]>(NOTHING);
+  const [failed, setFailed] = useState(false);
   const text = query.trim();
   useEffect(() => {
     if (!client || !text) return setHits(NOTHING);
     let live = true;
     const timer = setTimeout(() => {
       client.search(text, ASKED).then(
-        (found) => live && setHits(found),
+        (found) => {
+          if (!live) return;
+          setHits(found);
+          setFailed(false);
+        },
         // The names are found all the same.
-        () => live && setHits(NOTHING),
+        () => {
+          if (!live) return;
+          setHits(NOTHING);
+          setFailed(true);
+        },
       );
     }, WAIT_MS);
     return () => {
@@ -41,7 +60,8 @@ export function Find({ parts, folder }: { parts: ProjectParts; folder: string })
       clearTimeout(timer);
     };
   }, [client, text]);
-  const found = useMemo(() => findIn(parts, hits, folder, text), [parts, hits, folder, text]);
+  const all = useMemo(() => findIn(parts, hits, folder, text), [parts, hits, folder, text]);
+  const found = useMemo(() => all.slice(0, MOST_FOUND), [all]);
   const rows = useMemo(() => found.map((f) => f.path), [found]);
   const keys = useListKeys({ rows, onOpen: (path, event) => useWorkspace.getState().openPath(path, howFrom(event)) });
   const field = useListField(keys);
@@ -54,6 +74,7 @@ export function Find({ parts, folder }: { parts: ProjectParts; folder: string })
           <Row key={f.path} id={f.path} title={f.title} mark={<IconOrEmoji icon={f.icon} />} facts={f.kind} detail={f.around ?? undefined} />
         ))}
       </RowList>
+      {text !== "" && <p className="mt-1 text-12 text-muted">{leftOut(all.length - found.length, hits.length >= ASKED, failed)}</p>}
     </DashCard>
   );
 }

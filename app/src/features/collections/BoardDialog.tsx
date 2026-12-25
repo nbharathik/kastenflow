@@ -8,6 +8,8 @@ import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
+import { ErrorLine } from "../../ui/States";
+import { Wait } from "../../ui/Wait";
 import { useWorkspace } from "../workspace/store";
 import { addNotesToBoard } from "./actions";
 
@@ -17,19 +19,22 @@ export function BoardDialog({ notes, onClose }: { notes: readonly NoteMeta[]; on
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [problem, setProblem] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    setProblem(null);
     useWorkspace
       .getState()
       .client?.boards()
       .then(
         (list) => !cancelled && setBoards(list),
-        () => !cancelled && setBoards([]),
+        (err: unknown) => !cancelled && setProblem(err instanceof Error ? err.message : String(err)),
       );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [round]);
 
   const q = text.trim().toLowerCase();
   const shown = (boards ?? []).filter((b) => !q || b.title.toLowerCase().includes(q));
@@ -62,7 +67,9 @@ export function BoardDialog({ notes, onClose }: { notes: readonly NoteMeta[]; on
           }}
         />
         <ul className="max-h-64 overflow-y-auto" aria-label="Whiteboards">
-          {boards === null && <li className="py-2 text-13 text-muted">Loading the whiteboards…</li>}
+          {boards === null && (
+            <li>{problem ? <ErrorLine message={`The whiteboards could not be read: ${problem}`} onRetry={() => setRound((n) => n + 1)} /> : <Wait label="Reading the whiteboards" />}</li>
+          )}
           {boards !== null && shown.length === 0 && <li className="py-2 text-13 text-muted">{q ? "No whiteboard has that name." : "No whiteboards yet."}</li>}
           {shown.map((board) => (
             <li key={board.path}>

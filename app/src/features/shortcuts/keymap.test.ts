@@ -122,4 +122,11 @@ describe("assign", () => {
     expect(resolveKeymap(overrides, false).calendar).toEqual([]);
     expect(lookupFor(resolveKeymap(overrides, false)).get("Mod+J")).toBe("journal");
   });
+
+  it("leaves a key the person gave to a command there, whatever default a later version brings", () => {
+    const keymap = resolveKeymap({ trash: ["Mod+Alt+E"] }, false);
+    expect(keymap["last-typed"]).toEqual([]);
+    expect(lookupFor(keymap).get("Mod+Alt+E")).toBe("trash");
+    expect(resolveKeymap({}, false)["last-typed"]).toEqual(["Mod+Alt+E"]);
+  });
 });

@@ -64,6 +64,13 @@ function Bar({ keys, asking, ask, chosen }: Props & { chosen: NoteMeta[] }) {
         {PutInView && <PickAction icon="list-plus" label="Put in a view" {...button("view")} />}
         <PickAction icon="page-plus" label="Put inside a page" {...button("page")} />
         <PickAction icon="move-to" label="Move to a project (M)" {...button("move")} />
+        <PickAction
+          iconOnly
+          icon="layers"
+          label="Merge into a page"
+          disabled={busy !== null}
+          onPress={() => void import("../../features/workspace/page/merge-pages").then((m) => m.mergePages(paths)).then((done) => done && keys.clear())}
+        />
         <PickAction icon="tag" label="Tag (T)" {...button("tag")} />
         <PickAction icon="board" label="Add to a whiteboard" {...button("board")} />
         <PickAction iconOnly icon="trash" label="Move to trash (Del)" disabled={busy !== null} onPress={() => ask("trash")} />

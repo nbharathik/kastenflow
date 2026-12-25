@@ -15,11 +15,15 @@ beforeEach(() => {
 });
 
 describe("the comment calls", () => {
-  it("list, add, resolve and move a comment", async () => {
+  it("list, add, answer, correct, resolve and move a comment", async () => {
     await tauriAnnotations.comments("library/a.md");
     expect(invoke).toHaveBeenLastCalledWith("comments", { page: "library/a.md" });
     await tauriAnnotations.addComment("library/a.md", { anchor: { section: "Method", nth: 1, quote: "words" }, text: "Check" });
     expect(invoke).toHaveBeenLastCalledWith("add_comment", { page: "library/a.md", comment: { anchor: { section: "Method", nth: 1, quote: "words" }, text: "Check" } });
+    await tauriAnnotations.replyComment("library/a.md", "c-1", "Yes");
+    expect(invoke).toHaveBeenLastCalledWith("reply_comment", { page: "library/a.md", to: "c-1", text: "Yes" });
+    await tauriAnnotations.editComment("library/a.md", "c-1", "Check it");
+    expect(invoke).toHaveBeenLastCalledWith("edit_comment", { page: "library/a.md", id: "c-1", text: "Check it" });
     await tauriAnnotations.resolveComment("library/a.md", "c-1", true);
     expect(invoke).toHaveBeenLastCalledWith("resolve_comment", { page: "library/a.md", id: "c-1", resolved: true });
     await tauriAnnotations.reanchorComment("library/a.md", "c-1", { section: "Results", nth: 2 });
