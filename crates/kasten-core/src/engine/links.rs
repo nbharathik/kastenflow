@@ -22,7 +22,9 @@ impl Kasten {
             let key = path_key(&note.path);
             out.extend(index.linking(&note.title)?);
             out.extend(index.linking(&key)?);
-            out.extend(index.linking(&format!("{key}.md"))?);
+            for ending in crate::note_name::ENDINGS {
+                out.extend(index.linking(&format!("{key}{ending}"))?);
+            }
         }
         for title in titles {
             out.extend(index.linking(title)?);

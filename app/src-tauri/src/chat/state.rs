@@ -32,7 +32,7 @@ pub struct ChatState {
     keys: Arc<dyn KeyStore>,
     /// Made on first use, so starting the app loads no TLS, and made again
     /// after a connection failed in a way that says the old one is no good.
-    http: Arc<clients::Shared>,
+    http: clients::Pair,
     /// The client for web pages, which follows redirects (clients::web_client).
     web: OnceLock<Result<reqwest::Client, String>>,
     /// The one for a page asked for on the local network.
@@ -68,7 +68,7 @@ impl ChatState {
             chats: Chats::default(),
             chatgpt: Arc::new(chatgpt::Account::new(Arc::clone(&keys))),
             keys,
-            http: clients::shared(),
+            http: clients::Pair::standard(),
             web: OnceLock::new(),
             local_web: OnceLock::new(),
             origins: Mutex::new(Origins::default()),
@@ -181,15 +181,20 @@ impl ChatState {
         Arc::clone(&self.keys)
     }
 
-    /// The client for providers' APIs.
+    /// The client for ChatGPT, GitHub and other addresses outside this computer.
     pub(crate) fn http(&self) -> Result<reqwest::Client, String> {
-        self.http.client()
+        self.http_to("")
+    }
+
+    /// The client for a provider's API at `url`, which may be on this computer.
+    pub(crate) fn http_to(&self, url: &str) -> Result<reqwest::Client, String> {
+        self.http.to(url).client()
     }
 
     /// Where the providers' client comes from, for models that make it again
     /// after a connection failed.
-    pub(crate) fn clients(&self) -> Arc<clients::Shared> {
-        Arc::clone(&self.http)
+    pub(crate) fn clients_to(&self, url: &str) -> Arc<clients::Shared> {
+        self.http.to(url)
     }
 
     /// The client for web pages: the clipper, a picture on the web and the
@@ -247,7 +252,7 @@ impl ChatState {
             }
             return Ok(HttpModel::new(self.http()?, provider, None, model)?
                 .with_account(account)
-                .with_clients(self.clients()));
+                .with_clients(self.clients_to("")));
         }
         let key = match (kind, self.key(provider).await) {
             (_, Ok(key)) => key,
@@ -255,9 +260,11 @@ impl ChatState {
             (Kind::OpenAi, Err(_)) => None,
             (_, Err(err)) => return Err(err),
         };
-        let model = HttpModel::new(self.http()?, provider, key, model)?;
+        let model = HttpModel::new(self.http_to(&provider.base_url)?, provider, key, model)?;
         let model = self.knowing(model).await;
-        Ok(model.with_facts(self.facts()).with_clients(self.clients()))
+        Ok(model
+            .with_facts(self.facts())
+            .with_clients(self.clients_to(&provider.base_url)))
     }
 
     /// `model` with what its server says of it, when that is the person's

@@ -8,6 +8,7 @@ import { useWorkspace } from "../workspace/store";
 import type { UndoNotice } from "../workspace/notices";
 import { remember, undoCommitted } from "../workspace/undo";
 import { useTags } from "./store";
+import { undoKept } from "./undo-kept";
 
 const notes = (n: number) => `${n.toLocaleString()} ${n === 1 ? "note" : "notes"}`;
 
@@ -109,7 +110,7 @@ function undoOf(tag: string, before: TagSchema, change: PropertyChange, report: 
   const whole = undoCommitted(report.commit);
   if (whole) return whole;
   const back = inverse(before, change, report);
-  if (!back) return undefined;
+  if (!back) return undoKept(report.undo);
   const after = JSON.stringify(report.schema.properties);
   return {
     label: "Undo",

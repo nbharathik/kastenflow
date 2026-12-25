@@ -66,6 +66,15 @@ Some things need KastenFlow open, such as building a PDF or drawing a slide
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 | Reading, changing or moving what you hid from AI, and showing it again | Never | Never | Never |
 
+A change counts for all it reaches. A rename also rewrites the links in other pages, so it
+waits when one of them is a skill, or is in a project where changes wait. An agent that is
+turned off reads nothing, by its tools or from the command line.
+
+Some files are new and change nothing you have, so they are made at once in every mode, also
+in Review everything: a picture or file an agent adds (`add_asset`, `latex_add_asset`) and
+what it exports (`export`, `diagram_export`). They are in History under the agent's name and
+its session's undo takes them out again.
+
 Waiting means the change appears in **Review**, drawn as the page will look. Accept it
 and it is made; reject it and nothing changes. A change to a page's text also shows
 [in the page itself](#suggestions-in-the-page).

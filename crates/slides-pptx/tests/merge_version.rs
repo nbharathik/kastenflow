@@ -46,10 +46,18 @@ fn ids(list: &[Element], out: &mut Vec<String>) {
     }
 }
 
+/// Every slide goes in the file, the hidden ones too.
+fn whole() -> Options {
+    Options {
+        include_hidden: true,
+        ..Options::default()
+    }
+}
+
 /// The deck exported and imported, then merged back into itself.
 fn back(deck: &Deck, files: Files) -> (Deck, Vec<String>) {
     let files = pictures_for(deck, files);
-    let exported = export(deck, &files, &Options::default()).unwrap_or_else(|e| panic!("{e}"));
+    let exported = export(deck, &files, &whole()).unwrap_or_else(|e| panic!("{e}"));
     // The markers say which slide each page is.
     let options = ImportOptions {
         markers: true,
@@ -128,10 +136,26 @@ fn numbered() -> Deck {
 }
 
 #[test]
+fn hidden_slides_that_stayed_out_of_the_file_are_still_there_when_it_comes_back() {
+    let deck = numbered();
+    let file =
+        export(&deck, &Files::default(), &Options::default()).unwrap_or_else(|e| panic!("{e}"));
+    let options = ImportOptions {
+        markers: true,
+        ..ImportOptions::default()
+    };
+    let read = import(&file.bytes, &options).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read.deck.slides.len(), deck.slides.len() - 1);
+    let merged = merge_with_report(&deck, read.deck).deck;
+    let names = |d: &Deck| -> Vec<String> { d.slides.iter().map(|s| s.id.clone()).collect() };
+    assert_eq!(names(&merged), names(&deck));
+    assert!(merged.slides[1].hidden);
+}
+
+#[test]
 fn a_number_is_a_number_again_and_no_extra_box_where_the_pages_are_counted_otherwise() {
     let deck = numbered();
-    let exported =
-        export(&deck, &Files::default(), &Options::default()).unwrap_or_else(|e| panic!("{e}"));
+    let exported = export(&deck, &Files::default(), &whole()).unwrap_or_else(|e| panic!("{e}"));
     let imported =
         import(&exported.bytes, &ImportOptions::default()).unwrap_or_else(|e| panic!("{e}"));
     let is_number = |e: &&Element| slides_core::shows_field(e, "slideNumber");

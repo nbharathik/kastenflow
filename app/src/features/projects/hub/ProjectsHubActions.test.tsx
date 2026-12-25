@@ -223,6 +223,19 @@ describe("the keyboard", () => {
     expect(usePrefs.getState().pinnedProjects).toEqual([]);
   });
 
+  it("opens a project beside on Space and closes it again, and asks before Delete takes one", async () => {
+    setup([garden, photos]);
+    await mountHub();
+    card("Garden").focus();
+    fireEvent.keyDown(card("Garden"), { key: " " });
+    expect((await screen.findByRole("complementary")).textContent).toContain("Garden");
+    fireEvent.keyDown(card("Garden"), { key: " " });
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    fireEvent.keyDown(card("Garden"), { key: "Delete" });
+    expect(useTrashRequest.getState().request).toEqual({ path: "projects/garden/_project.md" });
+    act(() => useTrashRequest.getState().close());
+  });
+
   it("opens the menu on the menu key, and Escape gives the focus back to the card", async () => {
     setup([photos]);
     await mountHub();

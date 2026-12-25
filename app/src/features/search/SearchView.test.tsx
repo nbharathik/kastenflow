@@ -45,6 +45,18 @@ describe("searching everything", () => {
     expect(rows()).not.toContain("Line 5 of the tent.");
   });
 
+  it("picks pages, not their sentences, for one thing done to all", async () => {
+    render(<SearchView />);
+    type("tent");
+    await expect.poll(() => rows().length).toBe(6);
+    const boxes = screen.getAllByRole("checkbox", { name: /^Pick / });
+    expect(boxes.length).toBeLessThan(6);
+    fireEvent.click(boxes[0]!);
+    expect(await screen.findByRole("toolbar", { name: /picked|selected|page/i })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("grid", { name: "Found" }), { key: "Escape" });
+    expect(boxes[0]!.getAttribute("aria-checked")).toBe("false");
+  });
+
   it("opens a hit at its sentence from the field, and keeps the search", async () => {
     render(<SearchView />);
     type("tent");

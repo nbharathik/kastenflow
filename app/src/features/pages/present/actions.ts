@@ -3,7 +3,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { pageFor } from "../../workspace/page/open-page";
-import { setLayout, usePageLayouts } from "../../workspace/page/page-layout";
+import { layoutBeforeSmart, noteLayoutBeforeSmart, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { useWorkspace } from "../../workspace/store";
 import { isTalk, presentTalkPage } from "../../talk/state";
 import { currentProject } from "../../projects/overview/open";
@@ -49,18 +49,27 @@ export function toggleSmartLayout(note: NoteMeta): void {
   setLayout(session, "layout", on ? null : "sections");
 }
 
+/** Whether the open page `note` is a smart page (`layout: smart`), as it stands now. */
+export function isSmartPage(note: NoteMeta): boolean {
+  const session = pageFor(note.path);
+  return session !== undefined && usePageLayouts.getState().of.get(session)?.layout === "smart";
+}
+
 /** Whether `path`'s page is a smart page (`layout: smart`), kept up to date for the menu. */
 export function useSmartPage(path: string): boolean {
   const session = pageFor(path);
   return usePageLayouts((s) => (session ? s.of.get(session)?.layout === "smart" : false));
 }
 
-/** Makes `note` a smart page or an ordinary one again: its `layout` key, which nothing else in the file depends on. A page with no view of its own yet says so, with its notes one click away. */
+/** Makes `note` a smart page or an ordinary one again: its `layout` key, which nothing else in the file depends on. One that was drawn as sections or a talk before is so again. A page with no view of its own yet says so, with its notes one click away. */
 export function toggleSmartPage(note: NoteMeta): void {
   const session = pageFor(note.path);
   if (!session) return;
-  const on = usePageLayouts.getState().of.get(session)?.layout === "smart";
-  setLayout(session, "layout", on ? null : "smart");
+  if (isSmartPage(note)) setLayout(session, "layout", layoutBeforeSmart(session));
+  else {
+    noteLayoutBeforeSmart(session);
+    setLayout(session, "layout", "smart");
+  }
   setSmartSide(pageKeyOf(note), "smart");
 }
 

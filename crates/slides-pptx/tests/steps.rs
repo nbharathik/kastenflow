@@ -184,7 +184,13 @@ fn hidden_and_backup_flags_go_to_every_page_of_a_slide() {
     } = fixture();
     let at = deck.index_of(&stepped).unwrap_or_default();
     deck.slides[at].hidden = true;
-    let package = export(&deck, &Options::default());
+    let package = export(
+        &deck,
+        &Options {
+            include_hidden: true,
+            ..Options::default()
+        },
+    );
     let hidden: Vec<bool> = inspect::slide_names(&package)
         .iter()
         .map(|part| {

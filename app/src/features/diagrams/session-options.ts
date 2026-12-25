@@ -25,6 +25,10 @@ export interface SessionOptions {
   xml: string;
   hash: string;
   dark: boolean;
+  /** Its picture is missing or older than the source: it is drawn as soon as the editor has the diagram. */
+  undrawn?: boolean;
+  /** That picture was kept. */
+  onDrawn?(): void;
   client: DiagramStore;
   /** Sends a message to the editor. */
   post(action: EditorAction): void;

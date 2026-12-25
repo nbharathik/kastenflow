@@ -149,14 +149,27 @@ impl Kasten {
             return Err(Error::Invalid(format!("Not a tag name: “{name}”")));
         }
         check_views(name, views)?;
-        if !self
-            .tag_schemas()?
+        let schemas = self.tag_schemas()?;
+        let Some(schema) = schemas
             .iter()
-            .any(|schema| schema.name.eq_ignore_ascii_case(name))
-        {
+            .find(|schema| schema.name.eq_ignore_ascii_case(name))
+        else {
             return Err(Error::Invalid(format!(
                 "There is no schema for the tag “{name}” yet. update_tag_schema makes one, and it waits for review"
             )));
+        };
+        // A board or calendar of a property that is not there would show
+        // another one, or nothing.
+        let known: Vec<&str> = schema.properties.iter().map(|p| p.key.as_str()).collect();
+        // A view that stays as it is may name one that is gone.
+        for view in views.iter().filter(|view| !schema.views.contains(view)) {
+            if let Some((setting, key)) = crate::tags::follow::unknown_name(view, &known) {
+                return Err(Error::Invalid(format!(
+                    "“{}” has “{key}” as its {setting}, which #{name} has no property for. It has: {}",
+                    view["name"].as_str().unwrap_or("A view"),
+                    known.join(", ")
+                )));
+            }
         }
         Ok(())
     }

@@ -2,6 +2,8 @@
 // rows put these ahead of their own (Rename, Move to, …), every other
 // surface shows just these.
 
+import { embedOf } from "../../features/diagrams/names";
+import { useDiagrams } from "../../features/diagrams/store";
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { isOnHome } from "../../features/home/home-pins";
 import { setOnHome } from "../../features/home/show-on-home";
@@ -28,7 +30,7 @@ export function linkText(target: OpenTarget): string | null {
   const day = /^journal\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1];
   if (day) return `[[${day}]]`;
   // A diagram is shown in a page by an embed, named by its file.
-  if (path.endsWith(".drawio")) return `![[${path.slice(path.lastIndexOf("/") + 1)}]]`;
+  if (path.endsWith(".drawio")) return embedOf(path, useDiagrams.getState().list.map((d) => d.path));
   return /\.(canvas|deck|pdf)$/i.test(path) ? `[[${path}]]` : null;
 }
 

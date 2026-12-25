@@ -33,7 +33,7 @@ pub(crate) fn trashed_path(k: &Kasten, reference: &str) -> Result<String> {
     let found: Vec<String> = k
         .list_trash()?
         .into_iter()
-        .filter(|t| t.original.ends_with(".md"))
+        .filter(|t| kasten_core::note_name::is_note(&t.original))
         .filter(|t| {
             t.trashed == wanted || t.original == wanted || t.title.eq_ignore_ascii_case(wanted)
         })

@@ -94,7 +94,9 @@ mod init;
 mod journals;
 mod keep_one;
 mod keep_pictures;
+mod kept_change;
 mod kits;
+mod last_look;
 mod latest;
 mod latest_apply;
 mod latex_agent;
@@ -400,6 +402,8 @@ pub struct Kasten {
     /// The newest thing the person changed in each project, and the commit
     /// that was read at (engine/own_work.rs).
     kept_own_work: Mutex<Option<own_work::KeptOwn>>,
+    /// The last change of a tag in a vault without history (engine/kept_change.rs).
+    kept_change: Mutex<Option<kept_change::KeptChange>>,
     /// What the commit and backup workers sleep on (engine/wake.rs).
     wakes: wake::Wakes,
 }
@@ -493,6 +497,7 @@ impl Kasten {
             kept_project_rows: Mutex::new(None),
             followed: Mutex::default(),
             kept_own_work: Mutex::new(None),
+            kept_change: Mutex::new(None),
             wakes: wake::Wakes::default(),
         };
         kasten.load_backup();
@@ -710,6 +715,12 @@ impl Kasten {
             let mut underway = self.note_change(actor, op);
             let mut change =
                 run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
+            // What an agent really changed may be more than it asked for.
+            if !in_batch && let Some(why) = self.last_look(actor) {
+                self.change_failed(underway.take());
+                self.state().held_back = Some(why.clone());
+                return Err(Error::Invalid(why));
+            }
             self.expect_echoes(&change.paths);
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,

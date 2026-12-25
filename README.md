@@ -96,7 +96,7 @@ See [GitHub sync and backup](docs/backup.md) and the [security policy](docs/comm
 | Start here | [User guide](docs/guide.md), [What is new](docs/whats-new.md), [All keys](docs/keys.md), [Coming from another app](docs/import.md) |
 | Write | [Pages](docs/pages.md), [Keys while you write](docs/writing-keys.md), [Tables and databases](docs/databases.md), [Widgets](docs/widgets.md), [Smart pages](docs/smart-pages.md) |
 | Plan and find | [Your day](docs/day.md), [Projects](docs/projects.md), [Whiteboards and diagrams](docs/whiteboards.md), [Find things again](docs/search.md) |
-| Show and share | [Slides](docs/slides.md), [Presenting](docs/presenting.md), [Animations](docs/animations.md), [Publish a page](docs/publishing.md) |
+| Show and share | [Slides](docs/slides.md), [Presenting](docs/presenting.md), [Animations](docs/animations.md), [Publish a page](docs/publishing.md), [What each export keeps](docs/exports.md) |
 | Read | [Papers and references](docs/papers.md), [Keep things from the web](docs/captures.md), [LaTeX](docs/latex.md) |
 | Safe and everywhere | [GitHub sync and backup](docs/backup.md), [On your phone](docs/on-your-phone.md) |
 | AI and plugins | [Chat](docs/chat.md), [Agents](docs/agents.md), [Automations](docs/automations.md), [MCP tools](docs/mcp-tools.md), [Plugins](docs/plugins.md) |

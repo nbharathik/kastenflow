@@ -7,6 +7,7 @@
 import { useReactFlow, type Viewport } from "@xyflow/react";
 import { useEffect, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 
+import { holdForShow } from "../../../browser/show";
 import { fillScreen } from "../../../../lib/fullscreen";
 import { motionMs } from "../../../../lib/motion";
 import { presentAction } from "../../../../lib/present-keys";
@@ -47,6 +48,8 @@ export function usePresentation(board: BoardController, wrapper: RefObject<HTMLD
     ownView.current = view;
     const el = wrapper.current;
     el?.focus({ preventScroll: true });
+    // The chat's button, notices and web pages in other panes keep out of the show.
+    const letGo = holdForShow();
     let over = false;
     let giveBack: (() => void) | null = null;
     void fillScreen(() => stopPresenting(board)).then((back) => (over ? back() : (giveBack = back)));
@@ -61,6 +64,7 @@ export function usePresentation(board: BoardController, wrapper: RefObject<HTMLD
     if (el) resized.observe(el);
     return () => {
       over = true;
+      letGo();
       giveBack?.();
       resized.disconnect();
       // Still on: the board's tab was hidden, or the board was closed. The talk ends there, and nobody sees the view fly back.

@@ -44,7 +44,7 @@ This list is made from the app's own.
 | `Ctrl+Shift+Z or Ctrl+Y` | Do it again |
 | `F6` | Go to the next part of the window |
 | `Shift+F6` | Go to the previous part of the window |
-| `F8 or Ctrl+;` | Letters on everything that can be pressed |
+| `F4 or Ctrl+;` | Letters on everything that can be pressed |
 | `Ctrl+Shift+/` | Keyboard shortcuts |
 | `?` | This list, when not in a text |
 
