@@ -10,7 +10,6 @@ import { type ExportJob, eachOf } from "./job.ts";
 import { type FontReader, readFont } from "./katex-css.ts";
 import { posterPaths } from "./posters.ts";
 import { fontFamiliesIn, fontStacksIn, readSlideSheet } from "./slide-css.ts";
-import { handedOn } from "./stills.ts";
 
 // ---- pictures ----
 
@@ -57,7 +56,7 @@ export async function readPictures(host: Pick<SlidesHost, "imageUrl" | "readImag
         if (response?.ok) bytes = new Uint8Array(await response.arrayBuffer());
       }
       const mime = bytes ? mimeOf(path, bytes) : null;
-      return bytes && mime ? dataUrl(handedOn(path, bytes), mime) : null;
+      return bytes && mime ? dataUrl(bytes, mime) : null;
     } catch {
       return null;
     }

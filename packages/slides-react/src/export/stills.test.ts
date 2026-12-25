@@ -24,13 +24,15 @@ describe("an animation in a file that is handed on", () => {
     expect(() => handedOn("a.animation.svg", bytes("<svg><metadata>half a program"))).toThrow();
   });
 
-  it("goes into an exported web page as its picture", async () => {
-    const deck = { slides: [{ elements: [{ type: "image", src: "a.animation.svg" }] }], theme: {} };
-    const { found } = await readPictures({ imageUrl: () => null, readImage: async () => animation } as never, deck as never);
-    expect(found.size).toBe(1);
-    for (const blob of found.values()) {
-      const url = JSON.parse(await blob.text()) as string;
-      expect(atob(url.split(",")[1]!)).not.toContain("secret plan");
-    }
+  it("is never read into the pictures of an exported web page, which draws its still itself", async () => {
+    const deck = { slides: [{ elements: [{ type: "image", src: "a.animation.svg" }, { type: "image", src: "b.svg" }] }], theme: {} };
+    const asked: string[] = [];
+    const readImage = async (path: string) => {
+      asked.push(path);
+      return bytes("<svg xmlns='http://www.w3.org/2000/svg'/>");
+    };
+    const { found } = await readPictures({ imageUrl: () => null, readImage } as never, deck as never);
+    expect(asked).toEqual(["b.svg"]);
+    expect([...found.keys()]).toEqual(["b.svg"]);
   });
 });
