@@ -26,12 +26,20 @@ const key = new PluginKey<Last>("KASTEN_INPUT_RULES");
 /** How much of the line before the caret a rule may look at. */
 const REACH = 500;
 
+/** An opening back tick with its closing one still to come: a pair of them is code already. */
+const OPEN_CODE = /(?:^|[\s([{"'*_~=])`(?![`\s])[^`]*$/;
+
+/** Whether the words at the end of `before` are code being typed, in which `[[x]]`, `__x__` and `->` stay as they are. */
+export const inOpenCode = (before: string): boolean => OPEN_CODE.test(before.replace(/`[^`]+`/g, "x"));
+
 function run(view: EditorView, from: number, to: number, text: string, rules: readonly RuleParts[]): boolean {
   if (view.composing) return false;
   const { state } = view;
   const $from = state.doc.resolve(from);
   if ($from.parent.type.spec.code) return false;
-  const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - REACH), $from.parentOffset, undefined, "\ufffc") + text;
+  const line = $from.parent.textBetween(Math.max(0, $from.parentOffset - REACH), $from.parentOffset, undefined, "\ufffc");
+  if (text !== "`" && inOpenCode(line)) return false;
+  const before = line + text;
   for (const rule of rules) {
     const match = rule.match.exec(before);
     if (!match?.[0]) continue;
@@ -42,8 +50,8 @@ function run(view: EditorView, from: number, to: number, text: string, rules: re
     const tr = rule.handler(view.state, match, start, from + typed + (typed === 0 ? to - from : 0));
     // The rule passed with the text about to be typed; should it not with the text there, that text simply stays.
     if (!tr) return true;
-    const line = tr.selection.$from;
-    const inline = line.depth === $from.depth && line.parent.hasMarkup($from.parent.type, $from.parent.attrs, $from.parent.marks);
+    const $now = tr.selection.$from;
+    const inline = $now.depth === $from.depth && $now.parent.hasMarkup($from.parent.type, $from.parent.attrs, $from.parent.marks);
     view.dispatch(closeHistory(tr).setMeta(key, tr.getMeta(DIVIDER_META) ? "divider" : inline ? "inline" : null));
     return true;
   }

@@ -55,6 +55,24 @@ describe("words typed around a mark", () => {
     expect(typed("run snake_case_name on items[0] now")).toBe("run snake_case_name on items[0] now\n");
   });
 
+  it.each(["__init__", "**kw** and a -> b", "[[Plan]]", "~~x~~", "$HOME$", "[a](b.c)"])("are code between back ticks, as typed: %s", (code) => {
+    expect(typed(`see \`${code}\` and **more**`)).toBe(`see \`${code}\` and **more**\n`);
+  });
+
+  it("lose no page link to the marks typed round it", () => {
+    editor.open("see [[Plan]]\n").caret("see ").type("`");
+    editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.atEnd(editor.doc)));
+    editor.type("`");
+    expect(editor.save()).toContain("[[Plan]]");
+    editor.open("$5 for [[Plan]] and 6").caret("and 6", true).type("$");
+    expect(editor.save()).toContain("[[Plan]]");
+  });
+
+  it("have arrows, but none with a longer line", () => {
+    expect(typed("a -> b <- c <-> d")).toBe("a → b ← c ↔ d\n");
+    expect(typed("a --> b <-- c")).toBe("a --> b <-- c\n");
+  });
+
   it("are formatted when the marks hug them", () => {
     expect(typed("an *open* and ~~old~~ **thing**")).toBe("an *open* and ~~old~~ **thing**\n");
   });

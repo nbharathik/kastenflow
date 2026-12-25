@@ -31,6 +31,8 @@ const DROPPED = new Set([
   String.raw`^\s*(\d+)\.\s$`,
   "^```(?<language>[a-z]*)?[\\s\\n]$",
   String.raw`^(?<hashes>#+)\s$`,
+  // Took a page link or an equation between the back ticks away.
+  "(?:`)([^`]+)(?:`)$",
 ]);
 
 /** Swaps Milkdown's input rules plugin for Kasten's, without the dropped rules. */
@@ -129,6 +131,7 @@ export const markRules = [
   hugging(/(?<![\w:/*\\])\*\*(?![*\s])([^*]*[^*\s])\*\*$/, "strong", () => ({ marker: "*" })),
   hugging(/(?<![\w:/\\])__(?![_\s])([^_]*[^_\s])__$/, "strong", () => ({ marker: "_" })),
   hugging(/(?<![\w:/~\\])~~(?![~\s])((?:[^~]|~(?!~))*?[^~\s])~~$/, "strike_through"),
+  hugging(/`([^`\ufffc]+)`$/, "inlineCode"),
   hugging(/(?<![=\\])==(?![=\s])((?:[^=]|=(?!=))*?[^=\s])==$/, "highlight"),
 ];
 
@@ -145,8 +148,9 @@ const symbolRule = (pattern: RegExp, symbol: string) =>
       }),
   );
 
-/** `<->` arrives as `←` and `>`, the first two characters having become an arrow already. */
+/** `<->` arrives as `←` and `>`, the first two characters having become an arrow already; `<--` is no arrow after all, as `-->` is none. */
 export const arrowRules = [
+  symbolRule(/()←-$/, "<--"),
   symbolRule(/()(?:<-|←)>$/, "↔"),
   symbolRule(/(^|[^<-])->$/, "→"),
   symbolRule(/(^|[^-])<-$/, "←"),
@@ -156,7 +160,7 @@ export const arrowRules = [
 /** Typing `]]` after `[[Title` makes the link, as when picked from the menu. */
 export const wikiLinkInputRule = $inputRule(
   () =>
-    new InputRule(/\[\[([^[\]\n]+)\]\]$/, (state, match, start, end) => {
+    new InputRule(/\[\[([^[\]\n\ufffc]+)\]\]$/, (state, match, start, end) => {
       const type = state.schema.nodes.wiki_link;
       if (!type || inCode(state, start)) return null;
       return state.tr.replaceWith(start, end, type.create({ value: match[1]!, embed: false }));
