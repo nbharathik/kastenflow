@@ -29,6 +29,7 @@ mod instructions;
 mod look;
 mod make_room;
 mod memory;
+mod missing;
 mod newer;
 mod place;
 mod raw;
