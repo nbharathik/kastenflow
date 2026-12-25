@@ -5,7 +5,7 @@
 /** The port Kasten listens on unless its Settings say otherwise. */
 export const DEFAULT_PORT = 7434;
 
-/** Where a capture goes: a card in the Captures table (the Inbox), a card in a
+/** Where a capture goes: a note in the Captures table (the Inbox), a note in a
  * project, or a quote added to the end of a page (or of its section under a heading). */
 export type Target = { kind: "inbox" } | { kind: "project"; project: string } | { kind: "page"; path: string; heading?: string };
 
@@ -27,6 +27,10 @@ export interface CaptureRequest {
   text?: string;
   target?: Target;
   tags?: string[];
+  /** The person's own words, from the popup. Only when there are any: a KastenFlow from before notes refuses a field it does not know. */
+  note?: string;
+  /** When they were written, on this computer's clock (`2026-12-25T10:00`): a clip can wait for days, and its "tomorrow" is the day after it was made. */
+  noted?: string;
   /** Keep the page even though it is saved already: a snapshot that points back at the first card. Sent only after Kasten said the page is saved. */
   again?: boolean;
   /** "Save as paper": the page's own tags. Nothing is kept for it; KastenFlow shows a form to check and add the paper from. */

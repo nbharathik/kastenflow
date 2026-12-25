@@ -137,6 +137,7 @@ async fn fetched(chat: &ChatState, url: &Url) -> Result<WebCapture, String> {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
+        note: None,
     })
 }
 
@@ -201,6 +202,7 @@ pub async fn browser_capture(
                 via: "browser".to_owned(),
                 tags: Vec::new(),
                 snapshot_of: None,
+                note: None,
             };
             (capture, "selection")
         }
@@ -219,6 +221,7 @@ pub async fn browser_capture(
                         via: "browser".to_owned(),
                         tags: Vec::new(),
                         snapshot_of: None,
+                        note: None,
                     }
                 }
             };

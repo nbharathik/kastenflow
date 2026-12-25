@@ -13,6 +13,7 @@ mod capture_schema;
 mod dedupe;
 mod escape;
 mod html;
+mod own_words;
 mod writer;
 
 pub(crate) use address::note_url_key;
@@ -20,6 +21,7 @@ pub use address::{front_url, site_of, url_key};
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
 pub(crate) use html::{Element, Node, decode, parse};
+pub use own_words::{MAX_NOTE, OwnWords};
 pub(crate) use writer::Writer;
 
 use crate::agent::is_invisible;

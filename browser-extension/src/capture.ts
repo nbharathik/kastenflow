@@ -11,6 +11,8 @@ export const MAX_BYTES = 1_900_000;
 /** The most tags a capture carries, and the longest tag. */
 export const MAX_TAGS = 8;
 export const MAX_TAG = 40;
+/** The longest note, in characters. */
+export const MAX_NOTE = 2000;
 
 export type What = "selection" | "page" | "link";
 
@@ -49,6 +51,12 @@ export function fit(text: string, room: number): { text: string; cut: boolean } 
   return { text: head.trimEnd(), cut: true };
 }
 
+/** `now` on this computer's clock, to the minute: `2026-12-25T10:00`. */
+export function minuteOf(now: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}:${two(now.getMinutes())}`;
+}
+
 export interface Built {
   request: CaptureRequest;
   /** What went in: the selection, the page's markup, the page's plain text, or the link alone. */
@@ -66,12 +74,18 @@ export interface BuildOptions {
   what: What;
   target: Target;
   tags: string[];
+  /** What the person typed, never anything the page holds. */
+  note?: string;
 }
 
 /** The capture for `what`: the page's markup if it fits, else its text, else the start of that; a link when there is nothing to take. */
-export function build({ url, title, read, what, target, tags }: BuildOptions): Built {
+export function build({ url, title, read, what, target, tags, note = "" }: BuildOptions): Built {
   const base: CaptureRequest = { url, title: title.trim().slice(0, 300), target };
   if (tags.length > 0) base.tags = tags;
+  if (note.trim()) {
+    base.note = note.trim();
+    base.noted = minuteOf(new Date());
+  }
   const markup = what === "selection" ? read?.selectionHtml : what === "page" ? read?.html : "";
   const plain = what === "selection" ? read?.selectionText : what === "page" ? read?.text : "";
   const options: { request: CaptureRequest; kept: Built["kept"] }[] = [];

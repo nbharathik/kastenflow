@@ -10,6 +10,7 @@ use serde_json::{Map, json};
 use super::address::{address, extra_tags, site_of};
 use super::capture_schema::schema;
 use super::escape::{plain, target as link_target};
+use super::own_words::{OwnWords, Understood};
 use super::{MAX_MARKDOWN, clip, shown_title};
 use crate::engine::{Change, Kasten};
 use crate::error::{Error, Result};
@@ -42,6 +43,9 @@ const SCHEMA: &str = "tags/capture.yaml";
 /// (or, for a snapshot, the id it was a snapshot of) in `props.snapshot_of`.
 /// The first card is only read, never written. A quote added to a page has no
 /// card to mark and ignores it.
+///
+/// `note` is what the person says about it. It is written above what the page
+/// held, and its tags go on the card.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WebCapture {
     pub url: String,
@@ -51,6 +55,7 @@ pub struct WebCapture {
     pub via: String,
     pub tags: Vec<String>,
     pub snapshot_of: Option<String>,
+    pub note: Option<OwnWords>,
 }
 
 /// Where a capture goes.
@@ -270,10 +275,22 @@ impl Kasten {
     ) -> Result<NoteFile> {
         let checked = capture.check()?;
         let day = &now.day();
+        let card = !matches!(target, Target::Page { .. });
+        let note = match &capture.note {
+            Some(note) => note.read(now, card)?,
+            None => None,
+        };
+        let Understood {
+            markdown: own,
+            tags: own_tags,
+        } = note.unwrap_or_default();
         let project = match target {
             Target::Page { path, heading } => {
                 let heading = heading.as_deref().filter(|h| !h.trim().is_empty());
                 let mut text = quote(&checked, day);
+                if !own.is_empty() {
+                    text = format!("{own}\n\n{text}");
+                }
                 // After a list or a paragraph, a quote starts a block of its own.
                 if heading.is_some() {
                     text.insert(0, '\n');
@@ -314,7 +331,7 @@ impl Kasten {
                 if !tags.iter().any(|t| t.eq_ignore_ascii_case(TAG)) {
                     tags.push(TAG.to_owned());
                 }
-                for tag in &checked.tags {
+                for tag in checked.tags.iter().chain(&own_tags) {
                     if !tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
                         tags.push(tag.clone());
                     }
@@ -339,6 +356,13 @@ impl Kasten {
                 let body = match &checked.markdown {
                     Some(markdown) => format!("{markdown}\n{source}"),
                     None => source,
+                };
+                // A line keeps the page's text apart: a list it starts with
+                // would run on from a to-do in the note.
+                let body = match (own.is_empty(), &checked.markdown) {
+                    (true, _) => body,
+                    (false, Some(_)) => format!("{own}\n\n---\n\n{body}"),
+                    (false, None) => format!("{own}\n\n{body}"),
                 };
                 // The file `create_note` made is ours: put back if a later step fails.
                 undo.write(

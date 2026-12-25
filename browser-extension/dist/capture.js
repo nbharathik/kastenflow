@@ -7,6 +7,8 @@ export const MAX_BYTES = 1_900_000;
 /** The most tags a capture carries, and the longest tag. */
 export const MAX_TAGS = 8;
 export const MAX_TAG = 40;
+/** The longest note, in characters. */
+export const MAX_NOTE = 2000;
 const bytes = (text) => new TextEncoder().encode(text).length;
 const size = (request) => bytes(JSON.stringify(request));
 /** Tags typed as words (`reading, #rust async`): the ones that can be tags, and those that cannot. */
@@ -45,11 +47,20 @@ export function fit(text, room) {
         head = head.slice(0, -1);
     return { text: head.trimEnd(), cut: true };
 }
+/** `now` on this computer's clock, to the minute: `2026-12-25T10:00`. */
+export function minuteOf(now) {
+    const two = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}:${two(now.getMinutes())}`;
+}
 /** The capture for `what`: the page's markup if it fits, else its text, else the start of that; a link when there is nothing to take. */
-export function build({ url, title, read, what, target, tags }) {
+export function build({ url, title, read, what, target, tags, note = "" }) {
     const base = { url, title: title.trim().slice(0, 300), target };
     if (tags.length > 0)
         base.tags = tags;
+    if (note.trim()) {
+        base.note = note.trim();
+        base.noted = minuteOf(new Date());
+    }
     const markup = what === "selection" ? read?.selectionHtml : what === "page" ? read?.html : "";
     const plain = what === "selection" ? read?.selectionText : what === "page" ? read?.text : "";
     const options = [];
