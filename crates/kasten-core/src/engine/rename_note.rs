@@ -29,7 +29,7 @@ impl Kasten {
         base_hash: Option<&str>,
         now: Instant,
     ) -> Result<Renamed> {
-        let renamed = self.apply(actor, "rename_note", false, now.millis, |vault| {
+        let run = |vault: &Vault| {
             super::base_hash::require(vault, path, base_hash)?;
             let old = title_of(vault, path);
             let before = self.index().notes()?;
@@ -51,7 +51,10 @@ impl Kasten {
                     Err(err)
                 }
             }
-        })?;
+        };
+        let (mut renamed, commit) =
+            self.apply_committing(actor, "rename_note", false, now.millis, &[], run)?;
+        renamed.commit = commit;
         // The editor goes on from this version, so a save can merge with it.
         self.remember(&renamed.note.hash, &renamed.note.text);
         Ok(renamed)

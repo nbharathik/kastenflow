@@ -66,6 +66,37 @@ fn a_move_or_a_nesting_goes_back_to_its_folder_and_bytes() {
     }
 }
 
+/// A page without a header, and one whose title is written in another way
+/// than the vault writes it: naming them back would change both.
+#[test]
+fn a_rename_goes_back_to_its_bytes_also_after_the_page_was_named_twice() {
+    let (t, k) = vault();
+    for (path, text) in [
+        ("library/my-own-name.md", "Only words. [[Hub]]\n"),
+        (
+            "library/odd-one.md",
+            "---\ntitle: 'Odd: one'   # kept\ncustom:   [1,  2]\n---\nBody [[my-own-name|alias]]\n",
+        ),
+    ] {
+        fs::write(t.vault.root().join(path), text).unwrap();
+    }
+    k.reindex().unwrap();
+    k.commit_external().unwrap();
+    let before = snapshot(t.vault.root());
+    for path in ["library/my-own-name.md", "library/odd-one.md"] {
+        let once = k.rename(&Actor::Human, path, "New name", NOW).unwrap();
+        let twice = k
+            .rename(&Actor::Human, &once.note.meta.path, "Newer name", NOW)
+            .unwrap();
+        assert_ne!(snapshot(t.vault.root()), before, "{path}: it was renamed");
+        for renamed in [twice, once] {
+            let undone = k.undo_commit(&renamed.commit.unwrap(), NOW).unwrap();
+            assert!(undone.conflict.is_none(), "{path}: {undone:?}");
+        }
+        assert_eq!(snapshot(t.vault.root()), before, "{path}: back to the byte");
+    }
+}
+
 fn page_of_project(k: &Kasten) -> String {
     k.create_project(&Actor::Human, "Garden", None, NOW)
         .unwrap()

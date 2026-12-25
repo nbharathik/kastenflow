@@ -130,6 +130,8 @@ export interface Renamed {
   relinked: string[];
   /** Notes whose links could not be rewritten (held open, read-only): they still name the old title. */
   notRelinked?: string[];
+  /** As in `Placed`. */
+  commit?: string | null;
 }
 
 /** What a project holds besides its own page, as the trash takes it. */

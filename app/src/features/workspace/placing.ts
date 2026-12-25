@@ -2,10 +2,10 @@
 // inside another as in Notion, and putting a note back where it sat, so a
 // move or a nest can be undone from its notice.
 
-import type { NoteMeta, Placed } from "../../lib/vault/types";
+import type { NoteMeta, Placed, Renamed } from "../../lib/vault/types";
 import { titleOf } from "./names";
 import { followMoved } from "../pick/follow-moved";
-import { flushOpenPage } from "./page/open-page";
+import { flushOpenPage, pagesMoved } from "./page/open-page";
 import { useWorkspace } from "./store";
 import { NoLongerFits, takeBack } from "./take-back";
 import { isWithin, noteAt, treeOf } from "./tree";
@@ -74,19 +74,39 @@ export async function nestNote(path: string, parent: string | null, undo = true,
 /** Takes a move or a nesting back. Its commit gives back every byte and the folder it came from; without one, or when
  * the page was changed since in the same lines, it is placed where it sat once more. */
 export async function takeBackPlaced(placed: Placed, spot: Spot, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  return (await takeBackMoves(placed.commit, placed.moves)) || putBack(placed.meta.path, spot, say);
+}
+
+/** Takes a rename back, of the note that was at `from` under the title `was`: by its commit, as a move, and else by the old title. */
+export async function takeBackRename({ note, commit }: Renamed, from: string, was: string, say: Say = useWorkspace.getState().toast): Promise<boolean> {
+  const { title } = note.meta;
+  if (!(await takeBackMoves(commit, [[from, note.meta.path]]))) return useWorkspace.getState().rename(note.meta.path, was, say);
+  // As a rename back says it, with the way to the new title again.
+  say(`Renamed “${title}” to “${was || "Untitled"}”`, {
+    label: "Undo",
+    run: (say) => useWorkspace.getState().rename(from, title, say),
+    fits: () => noteAt(useWorkspace.getState().notes, from)?.title === was,
+  });
+  return true;
+}
+
+/** Takes `commit`, which made these moves, back to the byte. False when there is none, or it no longer fits. */
+async function takeBackMoves(commit: string | null | undefined, moves: readonly [string, string][]): Promise<boolean> {
   const { client } = useWorkspace.getState();
-  if (client && placed.commit) {
-    // Typing waiting to be written is a change like any other, so it is seen as one.
-    await flushOpenPage();
-    try {
-      await takeBack(client, placed.commit);
-      await followMoved(new Map(placed.moves.map(([from, to]) => [to, from]))).catch(() => {}); // It is back; what shows it is read again at the next change on disk.
-      return true;
-    } catch (err) {
-      if (!(err instanceof NoLongerFits)) throw err;
-    }
+  if (!client || !commit) return false;
+  // Typing waiting to be written is a change like any other, so it is seen as one.
+  await flushOpenPage();
+  try {
+    await takeBack(client, commit);
+  } catch (err) {
+    if (err instanceof NoLongerFits) return false;
+    throw err;
   }
-  return putBack(placed.meta.path, spot, say);
+  const back = new Map(moves.map(([from, to]) => [to, from]));
+  // What is typed from here on goes to the files where they are now.
+  pagesMoved(back);
+  await followMoved(back).catch(() => {}); // It is back; what shows it is read again at the next change on disk.
+  return true;
 }
 
 /** Puts the note now at `path` back at `spot`, without a notice of its own but for what went wrong, and for a folder it
