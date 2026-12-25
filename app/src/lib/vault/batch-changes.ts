@@ -12,6 +12,7 @@ export interface NewPage {
   title: string;
   tags?: string[];
   props?: Record<string, unknown>;
+  body?: string;
   /** A page's path (or a reference to a note an earlier change makes): the new page is its sub-page. */
   parent?: string | BatchRef;
   /** A project's folder name. */
@@ -26,6 +27,7 @@ export function createPage(page: NewPage): BatchChange {
     title: page.title,
     tags: page.tags ?? [],
     props: page.props ?? {},
+    ...(page.body ? { body: page.body } : {}),
     ...(page.parent === undefined ? {} : { parent: page.parent }),
     ...(page.project ? { project: page.project } : {}),
   };

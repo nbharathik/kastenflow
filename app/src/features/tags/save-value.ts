@@ -60,18 +60,20 @@ export async function setInOneCommit(path: string, key: string, value: unknown):
   }
 }
 
-/** Sets `key` of `note`; false when the core refused, which is told. */
-export async function saveValue(note: NoteMeta, key: string, value: unknown): Promise<boolean> {
+/** Sets `key` of `note`; false when the core refused, which is told. With `said`, a notice says so with its Undo, as for a page dragged to another place. */
+export async function saveValue(note: NoteMeta, key: string, value: unknown, said?: string): Promise<boolean> {
   const before = note.props[key] ?? null;
   const title = titleOf(note);
   const { toast } = useWorkspace.getState();
-  const gone = `Cleared ${key} of “${title}”`;
+  const cleared = `Cleared ${key} of “${title}”`;
+  const changed = said ?? `Changed ${key} of “${title}”`;
+  const loud = said !== undefined;
   const stray = defsOf(note, key).some((def) => strays(def, before));
   const commit = stray ? await setInOneCommit(note.path, key, value) : null;
   if (commit) {
     const undo = undoCommitted(commit)!;
-    if (isEmpty(value)) toast(gone, undo);
-    else remember(`Changed ${key} of “${title}”`, undo);
+    if (loud || isEmpty(value)) toast(said ?? cleared, undo);
+    else remember(changed, undo);
     return true;
   }
   const saved = await setValue(note.path, key, value);
@@ -80,18 +82,18 @@ export async function saveValue(note: NoteMeta, key: string, value: unknown): Pr
   if (JSON.stringify(now) === JSON.stringify(before)) return true;
   // Without history nothing can write it again, so the notice says what it was.
   if (stray) {
-    toast(`${isEmpty(now) ? gone : `Changed ${key} of “${title}”`}. It was “${wordsOf(before)}”`);
+    toast(`${isEmpty(now) ? (said ?? cleared) : changed}. It was “${wordsOf(before)}”`);
     return true;
   }
   const undo = undoValues(saved.meta, { [key]: before }, async (values, say) => (await setValue(note.path, key, values[key], say)) !== null);
-  if (isEmpty(now)) toast(gone, undo);
-  else remember(`Changed ${key} of “${title}”`, undo);
+  if (loud || isEmpty(now)) toast(said ?? cleared, undo);
+  else remember(changed, undo);
   return true;
 }
 
 /** Sets one cell of a table, on top of what still waits to be written for its page. False when it was refused. */
-export async function setCell(path: string, key: string, value: unknown): Promise<boolean> {
+export async function setCell(path: string, key: string, value: unknown, said?: string): Promise<boolean> {
   await waiting(path);
   const note = noteAt(useWorkspace.getState().notes, path);
-  return note ? saveValue(note, key, value) : (await setValue(path, key, value)) !== null;
+  return note ? saveValue(note, key, value, said) : (await setValue(path, key, value)) !== null;
 }

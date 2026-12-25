@@ -379,7 +379,7 @@ function Table(props: ViewProps) {
             label="Options for the groups"
             onClose={() => setMenuAt(null)}
             items={[
-              { label: "Collapse all groups", hint: "Ctrl+Shift+↑", onSelect: () => grouped.setAll(true) },
+              { label: "Collapse all groups", onSelect: () => grouped.setAll(true) },
               { label: "Expand all groups", hint: "Ctrl+Shift+↓", onSelect: () => grouped.setAll(false) },
             ]}
           />
