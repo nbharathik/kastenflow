@@ -12,6 +12,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 - [Group rows and calculate](#group-rows-and-calculate)
 - [Select rows and change many at once](#select-rows-and-change-many-at-once)
 - [Put rows in your own order](#put-rows-in-your-own-order)
+- [Add pages with a form](#add-pages-with-a-form)
 - [Sub-items](#sub-items)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
 - [Charts](#charts)
