@@ -34,6 +34,7 @@ describe("what changed since", () => {
 
 it("a public repository keeps what was in it, and taking back says so", () => {
   expect(takenBackWords(true)).toContain("public");
+  expect(takenBackWords(true)).toContain("delete the repository");
   expect(takenBackWords(false)).not.toContain("public");
 });
 

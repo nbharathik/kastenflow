@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kasten_core::publish::{ItemPage, PublishSource};
+use sha2::{Digest, Sha256};
 
 use super::contract::{PublishSend, SiteFile};
 use super::html::{self, About};
@@ -286,11 +287,25 @@ fn bytes_of(
     }
 }
 
+/// The name of a picture with these bytes, as the window gives it: the first
+/// eight bytes of the SHA-256.
+pub fn picture_name(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest[..8].iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn picture(
     file: &SiteFile,
     read: &dyn Fn(&str) -> Result<Vec<u8>, String>,
 ) -> Result<Vec<u8>, String> {
     let bytes = bytes_of(file, read)?;
+    // One of the vault is read only now, and its name says what was seen.
+    if file.asset.is_some() && !file.path.contains(&format!("/{}.", picture_name(&bytes))) {
+        return Err(format!(
+            "The picture {} has changed since the preview. Look at the preview again before it goes out",
+            name_of(file)
+        ));
+    }
     let (kind, bytes) = slides_core::photo::clean(&bytes)
         .map_err(|why| format!("The picture {} cannot go out: {why}", name_of(file)))?;
     let ext = file.path.rsplit('.').next().unwrap_or_default();

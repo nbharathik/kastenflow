@@ -81,7 +81,7 @@ function Dialog({ request }: { request: PublishRequest }) {
       <header className="kasten-publish-head">
         <div className="min-w-0 flex-1">
           <h2 className="truncate">{heading}</h2>
-          <p className="text-muted">{account.site?.public ? "Visible to anyone with the link, and in a public repository on GitHub" : "Visible to anyone with the link"}</p>
+          <p className="text-muted">Visible to anyone with the link{account.site && `. Kept in ${account.site.repo}, a ${account.site.public ? "public" : "private"} repository on GitHub`}</p>
         </div>
         {item && link && (
           <>

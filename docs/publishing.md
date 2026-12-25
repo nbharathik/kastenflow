@@ -72,8 +72,8 @@ or move the page.
 
 **Take back** removes the pages and pictures from the site, and the link stops working within
 a few minutes. KastenFlow keeps no earlier versions in the repository's history. What it cannot
-take back is what others saved or copied, and GitHub may keep earlier versions of a repository
-for a while. A page you move to the trash stays on the web until you take it back.
+take back is what others saved or copied, and earlier versions may still be opened on GitHub. To
+be sure, delete the repository. A page you move to the trash stays on the web until you take it back.
 
 ## When something does not work
 

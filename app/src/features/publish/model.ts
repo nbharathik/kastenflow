@@ -48,12 +48,12 @@ const WHY: Record<LeftOutWhy, string> = {
 export const whyWords = (left: LeftOut): string => WHY[left.why];
 
 /** What stays behind after a page is taken back, said before it goes out and before it goes away. */
-export const PUBLIC_WORDS = "Anything you publish can also be read in this public repository, and in copies others make of it. GitHub may keep earlier versions for a while after you take a page back.";
+export const PUBLIC_WORDS = "Anything you publish can also be read in this public repository, and in copies others make of it. Earlier versions may still be opened on GitHub after you take a page back. To be sure, delete the repository.";
 export const PRIVATE_WORDS = "The repository stays private. Only its pages are on the web.";
 
 export const takenBackWords = (publicly: boolean): string =>
   publicly
-    ? "Its link stops working in a few minutes. The repository is public, so copies that others made stay with them, and GitHub may keep earlier versions for a while."
+    ? "Its link stops working in a few minutes. The repository is public, so copies that others made stay with them. Earlier versions may still be opened on GitHub. To be sure, delete the repository."
     : "Its link stops working in a few minutes. Search engines and people who saved the page may keep their own copy.";
 
 /** Whether `text` could be a repository of somebody: `owner/name`. */

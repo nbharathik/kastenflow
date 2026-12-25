@@ -132,3 +132,9 @@ it("a picture that changed under the same name can be sent", async () => {
     BUILD.pictures = [];
   }
 });
+
+it("names the repository the pages are kept in", async () => {
+  state.site = { ...SITE, public: true };
+  render(<PublishDialog />);
+  expect(await screen.findByText(/Kept in ada\/pages, a public repository/)).toBeTruthy();
+});

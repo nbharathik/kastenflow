@@ -4,7 +4,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use kasten_core::publish::{ItemPage, PublishSource, SourcePage};
 
-use super::super::check::{Checked, can_be_recorded, check, plain_path, same_as_vault};
+use super::super::check::{
+    Checked, can_be_recorded, check, picture_name, plain_path, same_as_vault,
+};
 use super::super::contract::{PublishSend, SiteFile};
 use super::pictures::small_png;
 use super::{SITE, page};
@@ -99,7 +101,9 @@ fn only_files_of_the_item_and_the_look_have_a_place() {
 
 #[test]
 fn a_picture_is_one_by_its_content_and_stands_on_a_page() {
-    const AT: &str = "trip/files/0123456789abcdef.png";
+    let at = |bytes: &[u8]| format!("trip/files/{}.png", picture_name(bytes));
+    let (at, of_note) = (at(&small_png(&[])), at(b"# A note\n"));
+    let at = at.as_str();
     let with = |path: &str, asset: Option<&str>, base64: Option<&[u8]>| {
         let mut send = send(vec![SiteFile {
             path: path.into(),
@@ -112,19 +116,28 @@ fn a_picture_is_one_by_its_content_and_stands_on_a_page() {
         go(&send)
     };
     assert_eq!(
-        with(AT, Some("assets/view.png"), None).unwrap().files.len(),
+        with(at, Some("assets/view.png"), None).unwrap().files.len(),
         2
     );
-    assert!(with(AT, None, Some(&small_png(&[]))).is_ok());
-    let why = with(AT, Some("assets/note.png"), None).unwrap_err();
+    assert!(with(at, None, Some(&small_png(&[]))).is_ok());
+    let why = with(&of_note, Some("assets/note.png"), None).unwrap_err();
     assert!(why.contains("assets/note.png"), "{why}");
-    assert!(with(AT, Some("private/a.md"), None).is_err());
-    assert!(with(AT, Some("assets/view.png"), Some(b"x")).is_err());
-    assert!(with(AT, None, Some(b"<svg/>")).is_err());
-    let jpg = AT.replace(".png", ".jpg");
-    assert!(with(&jpg, Some("assets/view.png"), None).is_err());
+    assert!(!why.contains("changed"), "{why}");
+    // Another picture stands there now than the one that was looked at.
+    let old = "trip/files/0123456789abcdef.png";
+    let why = with(old, Some("assets/view.png"), None).unwrap_err();
+    assert!(why.contains("changed since the preview"), "{why}");
+    assert!(with(at, Some("private/a.md"), None).is_err());
+    assert!(with(at, Some("assets/view.png"), Some(b"x")).is_err());
+    assert!(with(at, None, Some(b"<svg/>")).is_err());
+    let jpg = at.replace(".png", ".jpg");
+    assert!(
+        with(&jpg, Some("assets/view.png"), None)
+            .unwrap_err()
+            .contains("not what its name says")
+    );
     // One that no page shows would go out unseen.
-    let unseen = send(vec![packed(AT, &small_png(&[]))]);
+    let unseen = send(vec![packed(at, &small_png(&[]))]);
     assert!(go(&unseen).unwrap_err().contains("none of the pages"));
 }
 
