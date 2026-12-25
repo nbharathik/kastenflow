@@ -61,7 +61,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
       const next = { ...current, git: { ...current.git, remote: wanted } };
       await client.setConfig(next);
       setConfig(next);
-      toast(wanted ? "Backup remote saved" : "Backup turned off");
+      toast(wanted ? "The address is saved" : "The address is removed. Nothing is sent any more");
     });
   const keep = (url: string, given: { username: string; secret: string }) =>
     run(async () => {
