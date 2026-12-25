@@ -13076,6 +13076,17 @@
               "items": {
                 "$ref": "#/$defs/DeckFont"
               }
+            },
+            "talkDay": {
+              "description": "The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TalkDay"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -13206,6 +13217,94 @@
           "required": [
             "family",
             "src"
+          ]
+        },
+        "TalkDay": {
+          "description": "The day the deck is given as a talk.",
+          "type": "object",
+          "properties": {
+            "day": {
+              "description": "`YYYY-MM-DD`, as the calendar of the place says.",
+              "type": "string"
+            },
+            "time": {
+              "description": "When it starts, `HH:MM` on 24 hours.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "description": "How many minutes there are for it.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "place": {
+              "description": "Where it is given: a room, a town, a link.",
+              "type": "string"
+            },
+            "audience": {
+              "description": "Whom it is given to.",
+              "type": "string"
+            },
+            "first": {
+              "description": "For a talk that is given again: the id of the deck it was given from first. The decks that name one id are one talk.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handIn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HandIn"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "day"
+          ]
+        },
+        "HandIn": {
+          "description": "A file of the deck that somebody asked for, and what became of it.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "description": "The name asked for, with its ending: `.pdf` or `.pptx`.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The last day to hand it in, `YYYY-MM-DD`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "at": {
+              "description": "When the file was made, as an ISO time in UTC; absent until it was.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mark": {
+              "description": "What the deck was when the file was made, to tell later whether it changed. The host's own words.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "file"
           ]
         },
         "ArchivedSlide": {

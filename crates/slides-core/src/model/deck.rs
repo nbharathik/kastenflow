@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::PageTalk;
 use super::{
     ArchivedSlide, DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter,
-    MotionDirection, SlideAccess, Theme, is_false, is_zero,
+    MotionDirection, SlideAccess, TalkDay, Theme, is_false, is_zero,
 };
 
 model! {
@@ -133,6 +133,9 @@ model! {
         /// Font files the deck carries, drawn with in the editor, the show and the HTML export.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub fonts: Vec<DeckFont>,
+        /// The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub talk_day: Option<TalkDay>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -247,6 +250,7 @@ impl Default for Present {
             guides: None,
             dictionary: Vec::new(),
             fonts: Vec::new(),
+            talk_day: None,
             extra: Extra::new(),
         }
     }

@@ -4,6 +4,7 @@ import type { DeckFont } from "./DeckFont";
 import type { Effect } from "./Effect";
 import type { Guides } from "./Guides";
 import type { HeaderFooter } from "./HeaderFooter";
+import type { TalkDay } from "./TalkDay";
 import type { Transition } from "./Transition";
 
 /**
@@ -49,4 +50,8 @@ dictionary?: Array<string>,
 /**
  * Font files the deck carries, drawn with in the editor, the show and the HTML export.
  */
-fonts?: Array<DeckFont>, };
+fonts?: Array<DeckFont>, 
+/**
+ * The day this deck is given as a talk. A copy of the deck, and a template made of it, start without one.
+ */
+talkDay?: TalkDay | null, };

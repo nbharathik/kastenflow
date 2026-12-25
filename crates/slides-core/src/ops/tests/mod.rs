@@ -50,6 +50,7 @@ mod table_ops;
 mod table_style;
 mod tables;
 mod talk;
+mod talk_day;
 mod templates;
 mod transition;
 mod undo;
