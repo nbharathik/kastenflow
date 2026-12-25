@@ -93,6 +93,7 @@ export interface MathMacros {
 /** `changed`: the file was changed since it was read, so nothing was written; `file` is what it says now. */
 export type MathMacrosSaved = { kind: "saved" | "changed"; file: MathMacros };
 
+/** What was said on each slide of a deck, by the slide's id: the sound's file, its length and when the clicks came, in milliseconds. */
 export interface DeckVoice {
   slides: Record<string, { file: string; ms: number; clicks?: number[] }>;
 }

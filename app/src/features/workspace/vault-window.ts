@@ -5,6 +5,7 @@
 // by its folder, in this browser's storage: conveniences, not content.
 
 import type { NoteMeta } from "../../lib/vault/types";
+import { inOwnWindow } from "./own-window";
 import { names, readSaved, type Saved } from "./saved";
 import { readSets, type TabSet } from "./tab-sets";
 
@@ -88,6 +89,8 @@ function shared(): Saved | null {
  * opened since each has its own takes all they shared; for a later one
  * `fresh` says to look for its part of it, once its notes are known. */
 export function openVaultWindow(folder: string): { kept: Saved | null; fresh: boolean } {
+  // A page's own window has no tabs to keep, and what the main window keeps is not its to change.
+  if (inOwnWindow) return { kept: null, fresh: false };
   const key = PREFIX + folder;
   if (open === key) return { kept: null, fresh: false };
   const another = open !== null;

@@ -16,9 +16,13 @@ import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
+import { inOwnWindow } from "../workspace/own-window";
 import "./slides.css";
 
 type Loaded = { status: "failed"; message: string } | { status: "ready"; text: string; host: KastenHost };
+
+/** In a window of its own a deck is edited and exported; the show and its displays belong to the main window. */
+const ALONE_ACTIONS = { ...DECK_ACTIONS, present: undefined };
 
 /** A deck open in a tab: the editor on the file, saving through the vault. */
 export function DeckView({ path }: { path: string }) {
@@ -93,7 +97,7 @@ export function DeckView({ path }: { path: string }) {
         key={path}
         text={loaded.text}
         host={loaded.host}
-        actions={DECK_ACTIONS}
+        actions={inOwnWindow ? ALONE_ACTIONS : DECK_ACTIONS}
         autoFocus={autoFocus}
         focusKey={focusKey}
         routeOrphanKeys={routeOrphanKeys}

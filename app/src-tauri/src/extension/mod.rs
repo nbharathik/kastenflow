@@ -122,8 +122,8 @@ pub fn start(app: &AppHandle) {
     let mut built = Shared::new(
         Box::new(move || vault.state::<OpenVault>().require()),
         Box::new(move |paths| {
-            // To the main window only, as the watcher does.
-            let _ = told.emit_to(MAIN, "vault-changed", &paths);
+            // To the app's own windows only, as the watcher does.
+            crate::page_window::tell(&told, "vault-changed", &paths);
         }),
         Store::load(dir),
         Pairing::new(pairing::TTL, pairing::TRIES),

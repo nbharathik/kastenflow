@@ -6,7 +6,7 @@
 import { create } from "zustand";
 
 import { relativeTime } from "../../lib/dates";
-import type { VaultClient, VaultStatus } from "../../lib/vault/types";
+import type { VaultClient, VaultEvents, VaultStatus } from "../../lib/vault/types";
 import { boardFilesChanged } from "../boards/events";
 import { assetFilesChanged, bibFilesChanged, deckFilesChanged, pageFilesChanged } from "../slides/events";
 import { useDecks } from "../slides/store";
@@ -15,6 +15,7 @@ import { sourceFilesChanged } from "../sources/events";
 import { useBoards } from "../boards/store";
 import { forgetSchemas } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
+import { hearOtherWindows } from "./own-window";
 import { checkOpenPages, filesChanged } from "./page/open-page";
 import { startInterval } from "../../lib/use-interval";
 import { onWake } from "../../lib/wake";
@@ -114,29 +115,31 @@ export function startLive(client: VaultClient): () => void {
     void reloadLists();
     checkOpenPages();
   };
-  const stop = client.watch?.({
+  /** `said`: a page that changed under the reader says so; what the person saved in another window needs no word. */
+  const changed = (paths: string[], said: boolean): void => {
+    filesChanged(paths, said);
+    boardFilesChanged(paths);
+    deckFilesChanged(paths);
+    diagramFilesChanged(paths);
+    assetFilesChanged(paths);
+    bibFilesChanged(paths);
+    pageFilesChanged(paths);
+    sourceFilesChanged(paths);
+    if (paths.some((p) => p.startsWith("tags/") && p.endsWith(".yaml"))) {
+      forgetSchemas();
+      void useTags.getState().load();
+    }
+    for (const path of paths) waiting.add(path);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      const all = [...waiting];
+      waiting = new Set();
+      void useWorkspace.getState().filesChanged(all);
+    }, 150);
+  };
+  const events: VaultEvents = {
     rescanned: readAgain,
-    changed(paths) {
-      filesChanged(paths);
-      boardFilesChanged(paths);
-      deckFilesChanged(paths);
-      diagramFilesChanged(paths);
-      assetFilesChanged(paths);
-      bibFilesChanged(paths);
-      pageFilesChanged(paths);
-      sourceFilesChanged(paths);
-      if (paths.some((p) => p.startsWith("tags/") && p.endsWith(".yaml"))) {
-        forgetSchemas();
-        void useTags.getState().load();
-      }
-      for (const path of paths) waiting.add(path);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        const changed = [...waiting];
-        waiting = new Set();
-        void useWorkspace.getState().filesChanged(changed);
-      }, 150);
-    },
+    changed: (paths) => changed(paths, true),
     committed() {
       useVaultStatus.setState({ error: null });
       void useVaultStatus.getState().refresh();
@@ -145,6 +148,12 @@ export function startLive(client: VaultClient): () => void {
       useVaultStatus.setState({ error: message });
     },
     revised: applyRevision,
+  };
+  const stop = client.watch?.(events);
+  const stopHearing = hearOtherWindows((paths) => {
+    (client as { catchUp?(): void }).catchUp?.();
+    if (paths.length > 0) changed(paths, false);
+    else readAgain();
   });
   loadRevision(client);
   const stopEvery = startInterval(() => void useVaultStatus.getState().refresh(), 60_000);
@@ -155,6 +164,7 @@ export function startLive(client: VaultClient): () => void {
   });
   return () => {
     stop?.();
+    stopHearing();
     stopEvery();
     stopWake();
     if (timer) clearTimeout(timer);

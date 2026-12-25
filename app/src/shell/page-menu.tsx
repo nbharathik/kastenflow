@@ -15,6 +15,7 @@ import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
 import { titleOf } from "../features/workspace/names";
+import { openInOwnWindow } from "../features/workspace/own-window";
 import { copyAsMarkdown, showInFolder } from "../features/workspace/page/page-file";
 import { setLocked } from "../features/workspace/page/page-lock";
 import { foldKey, foldProperties, isFolded, propertyCount } from "../features/workspace/page/properties-fold";
@@ -53,6 +54,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "New tab": "new-tab",
   "Split view": "split",
   "Side peek": "peek-page",
+  "Own window": "own-window",
   "Open links from this page in…": "page-opens",
   Duplicate: "duplicate",
   "Move to…": "move",
@@ -204,6 +206,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
+    ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
     "divider",
     { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
   ];

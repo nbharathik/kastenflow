@@ -28,6 +28,7 @@ import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
+import { hasOwnWindow, openInOwnWindow } from "../own-window";
 import { showKeptWords } from "../page/kept-words";
 import { notSavedWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
@@ -154,6 +155,7 @@ export const COMMANDS: Command[] = [
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
   { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },
+  { id: "own-window", label: "Open in its own window", words: "second screen separate detach pop out monitor", needs: "place", run: () => onOpenPlace((place) => (hasOwnWindow(place.path) ? void openInOwnWindow(place.path) : workspace().toast("Only a page, a whiteboard or a deck can have a window of its own"))) },
   { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage((path) => usePrefs.getState().togglePinnedPage(path)) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },

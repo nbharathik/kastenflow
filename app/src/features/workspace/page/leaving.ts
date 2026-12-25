@@ -38,7 +38,10 @@ export async function beforeClosing(then: Follows): Promise<void> {
     place = placeOf(document.activeElement);
     document.activeElement.blur();
   }
-  const written = await writeWaiting();
+  // The pages in windows of their own write and close first, before the app goes.
+  const left = then === "hide" ? [] : ((await invoke<string[] | undefined>("close_page_windows").catch(() => [])) ?? []);
+  const here = await writeWaiting();
+  const written = { ...here, files: [...here.files, ...left.map((path) => ({ path, title: path.slice(path.lastIndexOf("/") + 1).replace(/\.[a-z]+$/, "") }))] };
   last = { written, place };
   say(allWritten(written) ? "written" : "unsaved");
 }

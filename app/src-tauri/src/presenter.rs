@@ -50,14 +50,14 @@ pub struct Rect {
 }
 
 impl Rect {
-    fn contains(&self, point: (i32, i32)) -> bool {
+    pub(crate) fn contains(&self, point: (i32, i32)) -> bool {
         point.0 >= self.x
             && point.1 >= self.y
             && i64::from(point.0) < i64::from(self.x) + i64::from(self.w)
             && i64::from(point.1) < i64::from(self.y) + i64::from(self.h)
     }
 
-    fn centre(&self) -> (i32, i32) {
+    pub(crate) fn centre(&self) -> (i32, i32) {
         (self.x + (self.w / 2) as i32, self.y + (self.h / 2) as i32)
     }
 }
@@ -118,7 +118,7 @@ fn too_large() -> Value {
     json!({ "type": "toolarge" })
 }
 
-fn rect_of(window: &WebviewWindow) -> Option<Rect> {
+pub(crate) fn rect_of(window: &WebviewWindow) -> Option<Rect> {
     let at = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     Some(Rect {

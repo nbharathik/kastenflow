@@ -11,6 +11,7 @@
 
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
 import { nowAt } from "./drafts";
+import { pathsOf, tellOtherWindows } from "./own-window";
 import { NotSavedError } from "./page/not-saved";
 import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
 import type { MethodName } from "./with-drafts";
@@ -138,6 +139,7 @@ export function withSaves(client: VaultClient): VaultClient {
       if (first) await first(args[0] as string);
       const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
       if (first && isNote(answer)) takeIn(answer);
+      tellOtherWindows(pathsOf(args, answer));
       return answer;
     };
   }

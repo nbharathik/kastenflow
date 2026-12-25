@@ -208,6 +208,7 @@ export function tauriVault(label: string): VaultClient {
     saveBrandKit: (project, text) => invoke<BrandKitSaved>("save_brand_kit", { project, text }),
     voice: (deck) => invoke<DeckVoice>("voice", { deck }),
     voiceSound: async (deck, slide) => new Uint8Array(await invoke<ArrayBuffer>("voice_sound", { deck, slide })),
+    saveVoice: (said, sound) => invoke<DeckVoice>("save_voice", sound, { headers: { "x-voice": encodeURIComponent(JSON.stringify(said)) } }),
     removeVoice: (deck, slide) => invoke<DeckVoice>("remove_voice", { deck, slide }),
     mathMacros: () => invoke<MathMacros>("math_macros"),
     saveMathMacros: (baseHash, text) => invoke<MathMacrosSaved>("save_math_macros", { baseHash, text }),

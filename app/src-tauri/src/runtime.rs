@@ -12,9 +12,8 @@ use std::time::Duration;
 use kasten_core::history::BackupState;
 use kasten_core::watch::{VaultWatcher, watch};
 use kasten_core::{Instant, Kasten};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
-use crate::closing::MAIN;
 use crate::crash;
 
 /// Starts the watcher and the clock; the watcher stops when dropped.
@@ -23,7 +22,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
     // window's views watch. The core calls this once its write lock is free.
     let counted = app.clone();
     kasten.on_revision(move |revision| {
-        let _ = counted.emit_to(MAIN, "vault-revision", &revision);
+        crate::page_window::tell(&counted, "vault-revision", &revision);
     });
     let events = app.clone();
     let for_watch = Arc::clone(&kasten);
@@ -46,12 +45,12 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
             Ok(()) => {
                 // To the main window only: the browser tab's webviews hear nothing.
                 if changes.rescan {
-                    let _ = events.emit_to(MAIN, "vault-rescanned", ());
+                    crate::page_window::tell(&events, "vault-rescanned", ());
                 }
-                let _ = events.emit_to(MAIN, "vault-changed", &paths);
+                crate::page_window::tell(&events, "vault-changed", &paths);
             }
             Err(problem) => {
-                let _ = events.emit_to(MAIN, "vault-error", problem);
+                crate::page_window::tell(&events, "vault-error", problem);
             }
         }
     })
@@ -74,7 +73,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
             if let Err(problem) =
                 crash::caught(|| kasten.untrack_local_files().map_err(|err| err.to_string()))
             {
-                let _ = clock.emit_to(MAIN, "vault-error", problem);
+                crate::page_window::tell(&clock, "vault-error", problem);
             }
             let mut last = std::time::Instant::now();
             loop {
@@ -91,11 +90,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 });
                 match ticked {
                     Ok(tick) if tick.edits.is_some() || tick.external.is_some() || tick.pushed => {
-                        let _ = clock.emit_to(MAIN, "vault-committed", &tick);
+                        crate::page_window::tell(&clock, "vault-committed", &tick);
                     }
                     Ok(_) => {}
                     Err(problem) => {
-                        let _ = clock.emit_to(MAIN, "vault-error", problem);
+                        crate::page_window::tell(&clock, "vault-error", problem);
                     }
                 }
                 // Sleep until the quiet spell of what waits for a commit is
@@ -134,7 +133,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                         crate::notify::tell(&backup, crate::notify::Notice::BackupPublic);
                     }
                     // Whether backups wait or go on is in the status the window shows.
-                    let _ = backup.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+                    crate::page_window::tell(
+                        &backup,
+                        "vault-committed",
+                        kasten_core::Tick::default(),
+                    );
                 }
                 // The daily backup file, looked at once a minute at most.
                 if file_look.elapsed() >= FILE_LOOK
@@ -153,15 +156,15 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                                     crate::notify::Notice::BackupFileFailing,
                                 );
                             }
-                            let _ = backup.emit_to(
-                                MAIN,
+                            crate::page_window::tell(
+                                &backup,
                                 "vault-committed",
                                 kasten_core::Tick::default(),
                             );
                         }
                         Ok(None) => {}
                         Err(problem) => {
-                            let _ = backup.emit_to(MAIN, "vault-error", problem);
+                            crate::page_window::tell(&backup, "vault-error", problem);
                         }
                     }
                 }
@@ -184,12 +187,12 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                             pushed: true,
                             ..Default::default()
                         };
-                        let _ = backup.emit_to(MAIN, "vault-committed", &tick);
+                        crate::page_window::tell(&backup, "vault-committed", &tick);
                     }
                     // A failed push is in the backup status the window reads.
                     Ok(_) => {}
                     Err(problem) => {
-                        let _ = backup.emit_to(MAIN, "vault-error", problem);
+                        crate::page_window::tell(&backup, "vault-error", problem);
                     }
                 }
                 // Sleep until the next look at the repository, push or daily

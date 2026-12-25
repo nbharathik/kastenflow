@@ -304,9 +304,11 @@ export interface VaultClient
   saveBrandKit?(project: string | null, text: string): Promise<BrandKitSaved>;
   /** The person's own maths commands, which pages, slides and LaTeX documents share. */
   mathMacros?(): Promise<MathMacros>;
+  /** What was said on the slides of the deck with this id, and the sound of one slide. */
   voice?(deck: string): Promise<DeckVoice>;
   voiceSound?(deck: string, slide: string): Promise<Uint8Array>;
   /** Keeps a sound for a slide in place of the one it had. `kind` is the ending of its file. */
+  saveVoice?(said: { deck: string; slide: string; kind: string; ms: number; clicks: number[] }, sound: Uint8Array): Promise<DeckVoice>;
   removeVoice?(deck: string, slide: string): Promise<DeckVoice>;
   /** Keeps `text` as the maths commands, written against the file with `baseHash`. */
   saveMathMacros?(baseHash: string, text: string): Promise<MathMacrosSaved>;

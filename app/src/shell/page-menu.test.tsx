@@ -38,6 +38,7 @@ describe("the page menu's structure", () => {
       "  New tab",
       "  Split view",
       "  Side peek",
+      "  Own window",
       "-",
       "  Open links from this page in…",
       "-",
