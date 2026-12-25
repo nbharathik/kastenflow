@@ -158,6 +158,8 @@ mod tests {
             .map(|t| t.name)
             .collect();
         decks.insert("deck_from_note".to_owned());
+        // On a slide it is `animation` that runs it.
+        decks.remove("place_animation");
         decks
     }
 

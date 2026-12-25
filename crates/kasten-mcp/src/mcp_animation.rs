@@ -1,6 +1,9 @@
 //! The `animation` tool over MCP: its description and schema for `tools/list`, run by its implementation in `tools`.
 //! One tool with an `action`, so the tool list stays short.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use kasten_core::Instant;
 use kasten_core::agent::Session;
 use rmcp::handler::server::wrapper::Parameters;
@@ -16,7 +19,7 @@ use crate::tools;
 #[tool_router(router = animation_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Animations people can step through and drag, on pages and slides: a small JavaScript program kept as a picture. `help` first (how to write one; examples). `make` writes one and puts it on a page or slide in one call; `change` edits it; `look` shows it. Answers with mistakes, warnings and pictures: fix what they show."
+        description = "Animations people can step through and drag, on pages and slides: a small JavaScript program kept as a picture. `help` first (how to write one; examples). `make` writes one and puts it on a page or slide; `change` edits it; `look` shows it. New code waits for the person's \"Allow to run\"; then you get mistakes, warnings and pictures: fix what they show."
     )]
     async fn animation(
         &self,
@@ -30,9 +33,21 @@ impl KastenServer {
                 .peek_session(&context)
                 .unwrap_or_else(|| Session::start("agent", Instant::now())),
         };
-        let kasten = std::sync::Arc::clone(&self.kasten);
-        let work = move || tools::animation(&kasten, &session, tools::Writes::Direct, a);
-        match tokio::task::spawn_blocking(work).await {
+        let kasten = Arc::clone(&self.kasten);
+        // The client may withdraw the request while the program waits to be run.
+        let withdrawn = Arc::new(AtomicBool::new(false));
+        let watch = {
+            let (token, withdrawn) = (context.ct.clone(), Arc::clone(&withdrawn));
+            tokio::spawn(async move {
+                token.cancelled().await;
+                withdrawn.store(true, Ordering::SeqCst);
+            })
+        };
+        let direct = tools::Writes::Direct;
+        let work = move || tools::animation(&kasten, &session, direct, Some(&withdrawn), a);
+        let worked = tokio::task::spawn_blocking(work).await;
+        watch.abort();
+        match worked {
             Ok(Ok(called)) => {
                 let mut result = done(&called.value);
                 result.content.extend(

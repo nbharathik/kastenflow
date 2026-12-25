@@ -3,7 +3,11 @@
 //! A program is run and looked at by the app, out of sight, before anything is written, so its code, its still, its
 //! steps and its place are one change. When the app is closed or does not answer the file is written with a plain
 //! picture, noted in the list of `sent`, and drawn when the app opens next.
+//!
+//! On a slide it is slides-core's `place_animation` that runs: there a program that does not run is not placed, and what
+//! belongs to the slide (its box, when it starts, its steps) is said in `on_slide`.
 
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use kasten_core::agent::{AgentOp, Session};
@@ -18,7 +22,7 @@ use super::Called;
 use super::lookup::{Lookup, Staged, Writes, locked};
 use super::write::agent_in;
 use crate::bridge::mailbox_of;
-use crate::decks::placing;
+use crate::decks;
 use crate::params_animation::{AnimationAction, AnimationArgs, CodeEdit};
 use crate::sent;
 
@@ -28,6 +32,7 @@ const CHECK_WAIT: Duration = Duration::from_secs(190);
 const MOST_STILL: usize = 1_000_000;
 
 const HELP: &str = include_str!("../../../../packages/animation/short-help.md");
+const ON_SLIDE_HELP: &str = include_str!("on_slide.md");
 
 macro_rules! examples {
     ($($name:literal),* $(,)?) => {
@@ -79,10 +84,14 @@ pub(crate) fn animation(
     k: &Kasten,
     s: &Session,
     writes: Writes,
+    cancel: Option<&AtomicBool>,
     a: AnimationArgs,
 ) -> Result<Called> {
     match a.action {
         AnimationAction::Help => help(given(a.example.as_deref())).map(Called::plain),
+        AnimationAction::Make | AnimationAction::Change if is_on_slide(&a) => {
+            on_slide(k, s, writes, cancel, a)
+        }
         AnimationAction::Make => make(k, s, writes, a),
         AnimationAction::Change => change(k, s, writes, a),
         AnimationAction::Look => look(k, s, writes, &a),
@@ -92,7 +101,7 @@ pub(crate) fn animation(
 fn help(example: Option<&str>) -> Result<Value> {
     let names: Vec<&str> = EXAMPLES.iter().map(|(name, _)| *name).collect();
     let Some(wanted) = example else {
-        return Ok(json!({ "help": HELP, "examples": names }));
+        return Ok(json!({ "help": HELP, "on_slide": ON_SLIDE_HELP, "examples": names }));
     };
     let (_, file) = EXAMPLES
         .iter()
@@ -220,50 +229,99 @@ fn with_found(mut settings: Map<String, Value>, found: Map<String, Value>) -> Ma
     settings
 }
 
-/// The op that puts the picture `file` at `path` where the arguments say.
-fn place_of(
+fn is_on_slide(a: &AnimationArgs) -> bool {
+    a.on_slide.is_some()
+        || given(a.deck.as_deref()).is_some()
+        || given(a.slide.as_deref()).is_some()
+}
+
+/// Makes one on a slide, or changes the one that is there: the arguments as slides-core's `place_animation` takes them.
+fn on_slide(
     k: &Kasten,
     s: &Session,
     writes: Writes,
-    a: &AnimationArgs,
-    title: &str,
-    (path, file): (&str, &str),
-) -> Result<Option<Box<AgentOp>>> {
-    match (given(a.page.as_deref()), given(a.deck.as_deref())) {
-        (Some(_), Some(_)) => Err(invalid("Give a page or a deck, not both")),
-        (None, None) if given(a.under.as_deref()).is_some() => {
-            Err(invalid("`under` is a heading of a `page`: say which page"))
+    cancel: Option<&AtomicBool>,
+    a: AnimationArgs,
+) -> Result<Called> {
+    if given(a.page.as_deref()).is_some() || given(a.under.as_deref()).is_some() {
+        return Err(invalid("Give a page or a slide, not both"));
+    }
+    if given(a.path.as_deref()).is_some() || a.base.is_some() || !a.edits.is_empty() {
+        return Err(invalid(
+            "On a slide an animation is named by its `id` in `on_slide` and changed with its whole `code`. For `edits` give only `path`: that changes the file, wherever it is shown",
+        ));
+    }
+    let slide = given(a.slide.as_deref())
+        .ok_or_else(|| invalid("Say which `slide` of the deck: its id or its number"))?;
+    let mut args = a.on_slide.unwrap_or_default();
+    let has = |key: &str| args.get(key).is_some_and(|value| !value.is_null());
+    match a.action {
+        AnimationAction::Change if !has("id") => {
+            return Err(invalid(
+                "Say which one of the slide to change: its `id`, in `on_slide`",
+            ));
         }
-        (None, None) => Ok(None),
-        (Some(page), None) => {
-            let page = match writes {
-                Writes::Direct => k.resolve(page)?,
-                Writes::Staged(set) => Staged {
-                    kasten: k,
-                    set: &locked(set),
-                }
-                .resolve(page)?,
-            };
-            Ok(Some(Box::new(AgentOp::Append {
-                markdown: animation::markdown_for(Some(&page), title, path),
-                path: page,
-                heading: given(a.under.as_deref()).map(str::to_owned),
-            })))
+        AnimationAction::Make
+            if !["id", "box", "placeholder", "auto", "replaces"]
+                .into_iter()
+                .any(has) =>
+        {
+            args.insert("auto".to_owned(), json!(true));
         }
-        (None, Some(deck)) => {
-            let slide = given(a.slide.as_deref())
-                .ok_or_else(|| invalid("Say which `slide` of the deck: its id or its number"))?;
-            let slide = match slide.parse::<u32>() {
-                Ok(number) => json!(number),
-                Err(_) => json!(slide),
-            };
-            let alt = given(a.description.as_deref()).unwrap_or(title);
-            let args = json!({ "deck": deck, "slide": slide, "alt": alt, "auto": true });
-            placing(k, s, writes, (path, file.as_bytes()), args)
-                .map(|op| Some(Box::new(op)))
-                .map_err(invalid)
+        _ => {}
+    }
+    args.insert(
+        "slide".to_owned(),
+        slide
+            .parse::<u32>()
+            .map_or_else(|_| json!(slide), |number| json!(number)),
+    );
+    for (key, value) in [
+        ("deck", a.deck.map(Value::from)),
+        ("title", a.title.map(Value::from)),
+        ("description", a.description.map(Value::from)),
+        ("code", a.code.map(Value::from)),
+        ("inputs", a.inputs.map(|list| json!(list))),
+    ] {
+        if let Some(value) = value {
+            args.insert(key.to_owned(), value);
         }
     }
+    let reply =
+        decks::place_animation(k, s, writes, cancel, Value::Object(args)).map_err(invalid)?;
+    Ok(Called {
+        value: reply.value,
+        images: reply.images,
+    })
+}
+
+/// The op that puts the picture at `path` on the page the arguments name.
+fn place_of(
+    k: &Kasten,
+    writes: Writes,
+    a: &AnimationArgs,
+    title: &str,
+    path: &str,
+) -> Result<Option<Box<AgentOp>>> {
+    let Some(page) = given(a.page.as_deref()) else {
+        return match given(a.under.as_deref()) {
+            Some(_) => Err(invalid("`under` is a heading of a `page`: say which page")),
+            None => Ok(None),
+        };
+    };
+    let page = match writes {
+        Writes::Direct => k.resolve(page)?,
+        Writes::Staged(set) => Staged {
+            kasten: k,
+            set: &locked(set),
+        }
+        .resolve(page)?,
+    };
+    Ok(Some(Box::new(AgentOp::Append {
+        markdown: animation::markdown_for(Some(&page), title, path),
+        path: page,
+        heading: given(a.under.as_deref()).map(str::to_owned),
+    })))
 }
 
 fn make(k: &Kasten, s: &Session, writes: Writes, a: AnimationArgs) -> Result<Called> {
@@ -287,7 +345,7 @@ fn make(k: &Kasten, s: &Session, writes: Writes, a: AnimationArgs) -> Result<Cal
         Writes::Direct => k.new_animation_path(&title, None)?,
         Writes::Staged(set) => k.new_animation_path(&title, Some(&locked(set)))?,
     };
-    let place = place_of(k, s, writes, &a, &title, (&asset, &file))?;
+    let place = place_of(k, writes, &a, &title, &asset)?;
     let checked = check(k, s, &file, None, (None, None))?;
     let found = drawn_of(&checked);
     let drawn = found.is_some();

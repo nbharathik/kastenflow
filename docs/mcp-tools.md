@@ -425,7 +425,7 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
-- **Animations:** `place_animation` (the assistant writes a small program that people step through and
+- **Animations:** the tool `animation` ([above](#animations)) puts one on a slide (the assistant writes a small program that people step through and
   change live, for a slot, a box or in the place of what a slide has, or changes one that is there:
   its program, its words, when it starts and which steps the slide goes through). KastenFlow must be
   open on the vault: its window runs the program once, and the assistant gets the steps, each mistake

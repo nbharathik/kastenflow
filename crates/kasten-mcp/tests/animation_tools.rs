@@ -127,20 +127,20 @@ fn one_call_makes_it_checked_drawn_and_placed_and_one_undo_takes_it_back() {
 }
 
 #[test]
-fn it_goes_on_a_slide_in_the_same_change() {
+fn on_a_slide_a_place_that_is_not_there_leaves_nothing() {
     let (v, k, s) = open();
     let deck = "library/tool-use-in-language-models.deck";
     let before = text(&v, deck);
-    let made = make(&k, &s, json!({ "deck": deck, "slide": "1" })).unwrap();
-    assert_eq!(made.value["result"]["in"], deck);
-    assert!(text(&v, deck).contains(FILE));
-    k.undo_session(&s.id, Instant::now()).unwrap();
-    assert_eq!(text(&v, deck), before);
-    assert!(!v.0.join(FILE).exists());
-    // A slide that is not there leaves nothing.
     assert!(make(&k, &s, json!({ "deck": deck, "slide": "999" })).is_err());
-    assert!(make(&k, &s, json!({ "deck": deck })).is_err());
+    let why = make(&k, &s, json!({ "deck": deck })).err().unwrap();
+    assert!(why.contains("`slide`"), "{why}");
+    // The app is closed, so its program cannot be run, and one that was not run is not placed.
+    let why = make(&k, &s, json!({ "deck": deck, "slide": "1" }))
+        .err()
+        .unwrap();
+    assert!(why.contains("open KastenFlow"), "{why}");
     assert!(!v.0.join(FILE).exists());
+    assert_eq!(text(&v, deck), before);
 }
 
 #[test]
