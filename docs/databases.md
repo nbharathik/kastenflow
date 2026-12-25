@@ -188,8 +188,8 @@ A plain table in a page can become a real database.
    checkboxes are recognised from the cells; the rest are text.
 
 A table can have up to 98 rows for this. It is one change in the vault, and **Undo** in
-the editor puts the table back. The same menu also has **Add row below**, **Add column
-to the right**, **Align column** and **Copy as CSV**. Tab in the last cell adds a row.
+the editor puts the table back. The same menu also adds, moves
+and removes rows and columns, aligns a column and has **Copy as CSV**. Tab in the last cell adds a row.
 Changing a column's alignment rewrites only the line under the header.
 
 ## Rename, retype and undo

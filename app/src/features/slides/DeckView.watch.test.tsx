@@ -29,6 +29,9 @@ vi.mock("./events", () => ({
     watchers.add(listener);
     return () => void watchers.delete(listener);
   },
+  onAssetFiles: () => () => {},
+  assetFilesChanged: () => {},
+  assetVersion: () => 0,
 }));
 
 const A = "decks/a.deck";

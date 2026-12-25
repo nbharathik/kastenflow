@@ -1,7 +1,7 @@
 // A staged page layout (an edit_page call), looked at as the page's own text before and after: the callout the chat
 // added is a plain line of the diff, and the step reads in words.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -35,9 +35,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("a staged page layout", () => {
-  it("shows the page's diff, with the lines the layout added, and the step in words", async () => {
+  it("shows the change as the page reads, its diff with the lines the layout added, and the step in words", async () => {
     const article = await show([page], ["Edit “Launch” (1 change)"]);
     expect(article.getAttribute("aria-label")).toBe("Changed note Launch");
+    // Taken out as a paragraph, put in inside a callout with its title.
+    const as = within(within(article).getByRole("group", { name: "Changes to Launch" }));
+    expect(as.getByText("In short").closest("ins")).toBeTruthy();
+    fireEvent.click(within(article).getByRole("button", { name: "Line by line" }));
     const diff = within(article).getByRole("table", { name: "Changes to Launch" });
     expect(within(diff).getByText(/\[!tip\] In short/)).toBeTruthy();
     // The paragraph is written again inside the callout, with the same words.

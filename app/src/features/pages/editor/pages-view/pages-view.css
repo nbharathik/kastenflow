@@ -9,6 +9,6 @@
   &.ProseMirror-selectednode {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 }

@@ -31,6 +31,7 @@ fn serve(s: &super::Smart, frame: &str, path: &str) -> Response<Vec<u8>> {
             kasten: Some(s.k()),
             frame_page: &|nonce| live_frame(Some(s.k()), Some(&s.rt), nonce),
             web_images: &|_| false,
+            frame_code: &|nonce| s.rt.frame_code(nonce),
             studio_code: &|_| None,
         },
         &request,

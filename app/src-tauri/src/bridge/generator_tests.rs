@@ -20,14 +20,14 @@ use crate::plugins::latex::service::Outcome;
 
 mod allow;
 
-struct Window {
-    payload: Option<Vec<u8>>,
+pub(super) struct Window {
+    pub(super) payload: Option<Vec<u8>>,
     allowed: bool,
     /// Where a person's "Allow to run" is kept, as the app keeps it; none: `allowed` says.
     store: Option<std::path::PathBuf>,
     permission: Result<String, Failed>,
-    run: Result<String, Failed>,
-    asked: Mutex<Vec<(String, Value, Duration)>>,
+    pub(super) run: Result<String, Failed>,
+    pub(super) asked: Mutex<Vec<(String, Value, Duration)>>,
 }
 
 impl Side for Window {
@@ -83,7 +83,7 @@ fn silent(why: &str) -> Failed {
     }
 }
 
-fn said(why: &str) -> Failed {
+pub(super) fn said(why: &str) -> Failed {
     Failed {
         why: why.to_owned(),
         answered: true,
@@ -91,7 +91,7 @@ fn said(why: &str) -> Failed {
 }
 
 /// The first bytes of a PNG `w` by `h` pixels, as base64: its signature and header chunk.
-fn png(w: u32, h: u32) -> String {
+pub(super) fn png(w: u32, h: u32) -> String {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
     bytes.extend_from_slice(b"IHDR");
     bytes.extend_from_slice(&w.to_be_bytes());
@@ -116,7 +116,7 @@ fn payload_bytes() -> Vec<u8> {
     .unwrap()
 }
 
-fn window(
+pub(super) fn window(
     allowed: bool,
     permission: Result<String, Failed>,
     run: Result<String, Failed>,

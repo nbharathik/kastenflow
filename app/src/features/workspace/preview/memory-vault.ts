@@ -9,6 +9,8 @@ import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/pr
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
+  AgentMode,
+  AgentsNow,
   Backlink,
   BatchChange,
   BatchRun,
@@ -45,6 +47,7 @@ import type {
   VaultStatus,
   VerifyReport,
 } from "../../../lib/vault/types";
+import { agentsIn } from "./agents-at-work";
 import { splitCapture } from "./capture-split";
 import { dayMentionsIn } from "./day-mentions";
 import { dueAt } from "../../../lib/due";
@@ -90,7 +93,7 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
 
   async history(path: string | null, limit = 100): Promise<CommitInfo[]> {
     const entries = Object.entries(this.data.versions ?? {})
-      .filter(([p]) => path === null || p === path)
+      .filter(([p]) => path === null || p === path || p.startsWith(`${path}/`))
       .flatMap(([, list]) => [...list].reverse());
     return entries
       .sort(newestFirst)
@@ -469,5 +472,27 @@ export class MemoryVault extends MemoryMarks implements VaultClient {
       return [{ path, before: version.before !== undefined ? version.before : at > 0 ? list[at - 1]!.text : null, after: version.text }];
     }
     return [];
+  }
+
+  async agentsNow(since: number): Promise<AgentsNow> {
+    const [sessions, proposals, policy] = await Promise.all([this.sessions(200), this.proposals(), this.agentPolicy()]);
+    const pages = await this.pagesBySession();
+    const modeFor = (project: string | null): AgentMode => {
+      const own = project === null ? undefined : policy.projects[project];
+      return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
+    };
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held });
+  }
+
+  /** The pages each session changed, the latest first. */
+  private async pagesBySession(): Promise<Map<string, string[]>> {
+    const pages = new Map<string, string[]>();
+    for (const commit of await this.history(null, 500)) {
+      if (!commit.session) continue;
+      const list = pages.get(commit.session) ?? [];
+      for (const { path } of await this.commitChanges(commit.id)) if (!path.startsWith(".kasten/") && !list.includes(path)) list.push(path);
+      pages.set(commit.session, list);
+    }
+    return pages;
   }
 }

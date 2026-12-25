@@ -24,6 +24,9 @@ import { pageScript, revealSource } from "./html-runtime.ts";
 import { ExportTree } from "./html-tree.tsx";
 import { fontsForPage } from "./html-fonts.ts";
 import { type ExportJob, drawn, roomFor } from "./job.ts";
+import type { VoiceHost } from "../voice/voice.ts";
+import voiceCss from "./html-voice.css?raw";
+import { readVoice } from "./html-sounds.ts";
 import { katexStyles } from "./katex-css.ts";
 
 export interface HtmlOptions {
@@ -31,6 +34,8 @@ export interface HtmlOptions {
   name?: string;
   /** Whether the speaker notes go in the file (for the page that scrolls). Off when left out: a page that is handed on is for an audience. */
   notes?: boolean;
+  /** Where the person's voice on each slide is kept: with it the page plays it. */
+  voice?: VoiceHost;
   /** For tests: the style sheets to read the renderer's rules and fonts from, instead of the page's. */
   sheets?: ArrayLike<CSSStyleSheet>;
 }
@@ -73,7 +78,7 @@ function embedAddresses(value: unknown): string[] {
   return [...own, ...Object.values(record).flatMap((inner) => (inner !== null && typeof inner === "object" ? embedAddresses(inner) : []))];
 }
 
-const TOO_LARGE = "The pictures in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
+const TOO_LARGE = "The pictures and sounds in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
 
 /** The deck as a web page. `host` gives the pictures the deck names, and its animations where it has them (without, they are pictures); `job` hears how far it is, and can stop it. */
 export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage" | "animations">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
@@ -84,6 +89,8 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   const weigh = roomFor(TOO_LARGE);
   const { found, missing } = await readPictures(host, deck, job, weigh);
   const animations = await readAnimations(deck, plan.columns.flatMap((column) => column.slides), host, job, weigh);
+  const voice = options.voice ? await readVoice(options.voice, deck.id, plan, job, weigh) : null;
+  if (voice && voice.quiet > 0) warnings.push(told(`${voice.quiet === 1 ? "One slide has" : `${voice.quiet} slides have`} no recording: the page shows ${voice.quiet === 1 ? "it" : "each"} for five seconds.`));
   for (const path of [...missing, ...(animations?.missing ?? [])]) warnings.push(told(`The picture ${path} could not be read, so its place is grey.`));
   for (const note of animations?.warnings ?? []) warnings.push(told(note));
 
@@ -125,7 +132,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   job.signal?.throwIfAborted();
   const pieces = pagePieces({
     title: deck.title,
-    css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? "", ...(animations?.frames ? [LIVING_CSS] : [])].join("\n"),
+    css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? "", ...(animations?.frames ? [LIVING_CSS] : []), voice ? voiceCss : ""].join("\n"),
     slides,
     script,
     data: {
@@ -136,6 +143,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
       loop: deck.present.loop === true,
       autoAdvance: deck.present.autoAdvance ?? 0,
       count: plan.count,
+      ...(voice ? { voice: voice.slides } : {}),
       slides: plan.columns.flatMap((column, h) =>
         column.slides.map((slide, v) => {
           // The effects a slide names for its steps; a slide with none says nothing.
@@ -146,6 +154,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
       ...(animations?.frames ? { animations: animations.frames } : {}),
     },
     pictures,
+    ...(voice ? { sounds: voice.sounds } : {}),
   });
   // Put together as a Blob too, piece by piece: the page is never in memory as one long string.
   const bytes = new Uint8Array(await new Blob(pieces).arrayBuffer());

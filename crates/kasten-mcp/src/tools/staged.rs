@@ -16,7 +16,7 @@ use super::lookup::{Staged, locked};
 use super::pages::listed as blocks_listed;
 use super::part::{Wanted, part};
 use super::read::{list_notes, search};
-use super::{parse, today};
+use super::{happened, parse, today};
 use crate::params::*;
 use crate::params_diagram::DiagramPageArgs;
 use crate::params_pages::ReadPageBlocksArgs;
@@ -66,6 +66,9 @@ fn read_note(k: &Kasten, set: &ChangeSet, a: ReadNoteArgs) -> Result<Value> {
 }
 
 fn get_journal(k: &Kasten, set: &ChangeSet, a: JournalArgs) -> Result<Value> {
+    if let Some(happened) = happened::asked(k, &a) {
+        return listed(set, happened);
+    }
     let date = a.date.unwrap_or_else(today);
     let project = a.project.as_deref().filter(|p| !p.trim().is_empty());
     let path = kasten_core::journal_path_in(k.vault(), project, &date)?;

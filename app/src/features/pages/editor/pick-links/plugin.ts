@@ -20,6 +20,7 @@ import { usePrefs } from "../../../workspace/prefs";
 import { findLink, foundPage, isFileTarget, linksOf, parseWikiTarget } from "../links";
 import { pressGutter } from "../menus/gutter";
 import { composing } from "../ui/ime";
+import { TICKABLE } from "./tickable";
 import { lineAt, linesOfSelection, pickLines, type PickLine } from "./lines";
 
 interface Picks {
@@ -48,7 +49,7 @@ function marksOf(ctx: Ctx, doc: Node, ticked: readonly number[]): DecorationSet 
   const lines = pickLines(doc).filter((line) => on.has(line.pos) || pageOf(ctx, line) !== null);
   return DecorationSet.create(
     doc,
-    lines.map(({ pos }) => Decoration.node(pos, pos + 1, { role: "checkbox", "aria-checked": String(on.has(pos)) })),
+    lines.map(({ pos }) => Decoration.node(pos, pos + 1, { "aria-checked": String(on.has(pos)) }, TICKABLE)),
   );
 }
 

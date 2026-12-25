@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import { inTauri } from "../../lib/api";
-import type { BuildError, BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, SendRequest, Sent, SourceFile, SourceSaved, SyncHit, SyncSpot } from "./types";
+import type { BuildError, BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, LatexTemplate, PackReport, SendRequest, Sent, SourceFile, SourceSaved, SyncHit, SyncSpot } from "./types";
 
 export interface LatexBackend {
   docs(): Promise<LatexDoc[]>;
@@ -23,6 +23,10 @@ export interface LatexBackend {
   readPdf(folder: string): Promise<Uint8Array>;
   /** Keeps the last built PDF in the vault; answers its path. */
   exportPdf(folder: string): Promise<string>;
+  /** What a zip of the paper would hold, and what to look at first. */
+  packCheck(folder: string): Promise<PackReport>;
+  /** Puts the paper in a zip in the Downloads folder; answers where it went. */
+  packSave(folder: string, withoutComments: boolean): Promise<string>;
   engines(folder: string): Promise<EnginesView>;
   syncForward(folder: string, file: string, line: number): Promise<SyncHit[]>;
   syncInverse(folder: string, page: number, x: number, y: number): Promise<SyncSpot>;
@@ -42,6 +46,8 @@ const desktop: LatexBackend = {
   cancel: (folder) => invoke<void>("latex_cancel", { folder }),
   readPdf: async (folder) => new Uint8Array(await invoke<ArrayBuffer>("latex_read_pdf", { folder })),
   exportPdf: (folder) => invoke<string>("latex_export_pdf", { folder }),
+  packCheck: (folder) => invoke<PackReport>("latex_pack_check", { folder }),
+  packSave: (folder, withoutComments) => invoke<string>("latex_pack_save", { folder, withoutComments }),
   engines: (folder) => invoke<EnginesView>("latex_engines", { folder }),
   syncForward: (folder, file, line) => invoke<SyncHit[]>("latex_sync_forward", { folder, file, line }),
   syncInverse: (folder, page, x, y) => invoke<SyncSpot>("latex_sync_inverse", { folder, page, x, y }),

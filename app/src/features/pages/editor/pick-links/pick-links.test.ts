@@ -62,6 +62,7 @@ describe("ticking", () => {
     editor.press("Escape");
     expect(picked()).toEqual([]);
     expect(editor.view.dom.querySelector('.kasten-mention[role="checkbox"]')).toBeNull();
+    expect(link("A").getAttribute("role")).toBe("link");
     expect(editor.save()).toBe(LINKS);
   });
 

@@ -50,12 +50,12 @@ import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
-import { CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
+import { BelongsHere, CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
-import { SmartOffLine, SmartTabs } from "../../smart/SmartTabs";
+import { SmartNotesBar, SmartOffLine } from "../../smart/SmartTabs";
 import { useSmartSide } from "../../smart/use-smart-side";
 import { useStudios } from "../../studio/studios";
 
@@ -262,9 +262,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             <ProjectTabs project={live} current="page" />
           </Suspense>
         )}
-        {smartOn && (
+        {smartOn && !smartOff && <SmartNotesBar onSide={setSide} />}
+        {smartOff && (
           <div className="kasten-smart-notes-bar">
-            {smartOff ? <SmartOffLine page={session.path} /> : <SmartTabs side="notes" onSide={setSide} />}
+            <SmartOffLine page={session.path} />
           </div>
         )}
         {conflict && <ConflictBanner copy={conflict} onDismiss={onDismissConflict} />}
@@ -308,6 +309,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
           <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
+          {showProps && !peek && !smartOn && <BelongsHere note={live} client={client} body={typed} root={bodyRoot} />}
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
@@ -328,7 +330,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
       {captured && <HighlightPopHost model={highlights} page={frame} />}
-      <PagePresenter root={frame} scroller={scroller} />
+      <PagePresenter root={frame} scroller={scroller} place={tab === null ? null : `${tab}:${live.id || live.path}`} />
     </div>
   );
 }

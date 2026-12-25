@@ -49,7 +49,7 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
 const grid = () => screen.getByRole("listbox", { name: "Cards" });
 const card = (title: string) => within(grid()).getByRole("option", { name: title });
 // Plain DOM queries: role queries get slow on hundreds of cards in jsdom.
-const titles = () => [...grid().querySelectorAll('[role="option"]')].map((o) => document.getElementById(o.getAttribute("aria-labelledby")!)?.textContent);
+const titles = () => [...grid().querySelectorAll('[role="option"]')].map((o) => o.getAttribute("aria-label") ?? o.querySelector("h3")?.textContent);
 
 beforeEach(() => {
   localStorage.clear();

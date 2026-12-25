@@ -6,13 +6,16 @@
 
 mod activity;
 mod agent;
+mod agent_access;
 mod agent_assets;
 mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
+mod agent_reads;
 mod agent_refusals;
 mod agent_removed;
 mod agent_review;
+mod agents;
 mod ai_actions;
 mod animations;
 mod annotations;
@@ -46,6 +49,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_picture;
 mod deck_scripts;
 mod decks;
 mod diagram_agent;
@@ -62,6 +66,7 @@ mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
+mod happened;
 mod health;
 mod highlight_cards;
 mod history_rescue;
@@ -79,6 +84,7 @@ mod latex_export;
 mod latex_figures;
 mod latex_files;
 mod latex_more;
+mod latex_pack;
 mod latex_preview;
 mod latex_send;
 mod latex_send_agent;
@@ -90,6 +96,7 @@ mod link_checks;
 mod links;
 mod live_config;
 mod marks;
+mod math_macros;
 mod ops;
 mod packing;
 mod page_edit;
@@ -134,6 +141,7 @@ mod smart_create;
 mod smart_history;
 mod smart_request;
 mod smart_search;
+mod smart_settings;
 mod smart_switch;
 mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
@@ -161,6 +169,7 @@ mod trash_agent;
 mod trashing;
 mod underway;
 mod undo;
+mod undo_page;
 mod undo_projects;
 mod undo_refusals;
 mod undo_steps;
@@ -171,6 +180,7 @@ mod verify;
 mod verify_names;
 mod versions;
 mod view_order;
+mod voice;
 mod wake;
 mod walk_memo;
 
@@ -191,6 +201,7 @@ use crate::vault::Vault;
 
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
+pub use agents::{AgentNow, AgentState, AgentsNow, Together};
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -205,12 +216,14 @@ pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
+pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
@@ -231,9 +244,11 @@ pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
+pub use voice::{Voice, VoiceTake};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
 /// How long typing or outside edits must pause before they are committed.
@@ -536,6 +551,11 @@ impl Kasten {
         run: impl FnOnce(&Vault) -> Result<Change<T>>,
     ) -> Result<(T, Option<String>)> {
         let mut counted = None;
+        // A person's word on an agent holds on every way into the vault, also
+        // for a write no mode weighs (a picture added, a proposal kept).
+        if let Actor::Agent { client, .. } = actor {
+            self.agent_may_write(client)?;
+        }
         // An op of a batch in this thread (engine/batch_apply.rs): the batch
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
@@ -564,6 +584,13 @@ impl Kasten {
                     self.outside_goes_first(history);
                 }
             }
+            // Weighed under the lock, once for a batch: what the agent read is
+            // still what it is about to change (engine/agent_reads.rs).
+            let read = if in_batch {
+                None
+            } else {
+                self.pages_read(actor)?
+            };
             // A mode set for a project that is gone is not one for a new
             // project of its name (engine/left_modes.rs).
             let left = self.modes_left_behind(op);
@@ -580,6 +607,9 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
+            if let Some(read) = read {
+                self.pages_written(&read, &change.paths, now);
+            }
             if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.

@@ -100,6 +100,18 @@ export interface LinkProvider {
   openDiagram?(path: string, how?: LinkHow): void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
+  /** Why no smart page can be made on this page now, with what turns them on; null when they are on. */
+  smartOff?(): SmartOff | null;
+  /** The starters and the person's own templates for a new smart page: those known now, and `then` is called once there are more. */
+  smartStarters?(then: () => void): readonly SmartStarter[];
+  /** The smart pages of the vault, the last changed first, read as `smartStarters` is. */
+  smartPages?(then: () => void): readonly SmartPageLink[];
+  /** Makes a smart page from the starter with this id beside this page (in its project); null when it was refused, which has been said. */
+  createSmart?(starter: string): Promise<SmartEmbed | null>;
+  /** Opens the gallery of blocks for a spot in this page; `closed` is called as it closes, before a pick is placed. */
+  blockGallery?(spot: BlockSpot, closed: () => void): void;
+  /** Starts a chat that makes a smart page of what this page is about. */
+  askSmart?(): void;
   /** Draws a widget of the page into `host`, live; without it the editor shows its text. */
   mountWidget?(host: HTMLElement, spec: WidgetSpec): MountedWidget;
   /** Whether a model can be asked for a block here ("/ask for a block"). */
@@ -339,6 +351,45 @@ export function isFileTarget(target: string): boolean {
 export interface EmbedSource {
   stamp: string;
   load(): Promise<EmbeddedPage>;
+}
+
+/** Smart pages are off here: one sentence, what the button says, and what turns them on (false when that did not work, which has been said). */
+export interface SmartOff {
+  text: string;
+  label: string;
+  open(): Promise<boolean>;
+}
+
+export interface SmartStarter {
+  id: string;
+  name: string;
+  summary: string;
+  /** The name of one of the app's icons. */
+  icon: string;
+  /** More words that find it. */
+  words: string;
+}
+
+export interface SmartPageLink {
+  /** What stands in its embed, from this page. */
+  embed: string;
+  title: string;
+  /** Where it lives, such as its project. */
+  hint?: string;
+}
+
+/** Something just made to be shown in the page. */
+export interface SmartEmbed {
+  /** What stands between `![[` and `]]`. */
+  embed: string;
+  /** Told once it stands in the page, with how to take it out again (false when this editor has gone); null when there was no place left for it. */
+  placed(takeOut: (() => boolean) | null): void;
+}
+
+/** A spot in the page that a pick of the gallery goes to. */
+export interface BlockSpot {
+  insert(embed: string): void;
+  insertMade(made: Promise<SmartEmbed | null>, waiting: string): void;
 }
 
 /** A smart page shown as a block: its path and id, and the view asked for. */

@@ -140,13 +140,17 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
-      # Includes the page-editor round trip over every fixture.
+      # Includes the page-editor round trip over every fixture. Every
+      # package is tested even after one fails, and so are the steps below,
+      # so a run names every failure at once.
       - name: Test
         run: pnpm test
       - name: Test the release scripts
+        if: ${{ !cancelled() }}
         run: node --test "scripts/*.test.mjs"
       - name: Build
+        if: ${{ !cancelled() }}
         run: pnpm -C app exec vite build
       - name: First-page bundle size
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: node scripts/check-bundle.mjs app/dist

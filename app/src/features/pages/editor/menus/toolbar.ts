@@ -1,11 +1,13 @@
-// Notion's selection toolbar on top of Crepe's: "Ask AI" first, then bold,
-// italic, underline and strikethrough, code and link, then colour ("A")
-// and Turn into. Crepe's
-// inline-math button is dropped: Kasten's own maths replaces it.
+// The buttons of the bar over picked words, in Notion's order: "Ask AI" first,
+// then bold, italic, underline and strikethrough, code and link, then colour
+// ("A"), Turn into and what else can be done with the words. How the bar comes
+// and goes is in toolbar-view.ts.
 
-import type { ToolbarFeatureConfig } from "@milkdown/crepe/feature/toolbar";
-import { editorViewCtx, schemaCtx } from "@milkdown/kit/core";
+import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
+import { commandsCtx, editorViewCtx, schemaCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
+import { toggleEmphasisCommand, toggleInlineCodeCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
+import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 
 import { selectionTools } from "../../../../plugins/contributions";
 import { addHighlightItems } from "../../../annotations/toolbar-items";
@@ -18,6 +20,7 @@ import { colorSections, openBlockMenu } from "./block-menu";
 import { currentBlock } from "./block-nav";
 import { blocksOfSelection } from "./block-range";
 import { selectionMarkdown } from "./selection-markdown";
+import { ToolbarBuilder, type ToolbarGroup, type ToolbarItem } from "./toolbar-groups";
 
 const COLOR_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 16 12 5l4.5 11M9.2 12h5.6"/><path d="M5.5 20h13" stroke-width="2.4"/></svg>';
@@ -38,8 +41,18 @@ const EXPLAIN_ICON =
 const CHAT_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>';
 
+/** A line icon in the bar's size, from the paths in it. */
+const drawn = (paths: string) =>
+  `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+const BOLD_ICON = drawn('<path stroke-width="2.4" d="M7.5 12H13a3.5 3.5 0 0 1 0 7H7.5V5H12a3.5 3.5 0 0 1 0 7"/>');
+const ITALIC_ICON = drawn('<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>');
+const STRIKE_ICON = drawn('<path d="M16 7.5C15.5 6 14 5 12 5c-2.2 0-4 1.2-4 3.2 0 1.6 1.2 2.6 3 3.3M8 16.5C8.5 18 10 19 12 19c2.3 0 4.2-1.2 4.2-3.3 0-.7-.2-1.2-.5-1.7M5 12h14"/>');
+const CODE_ICON = drawn('<path d="m16.5 16 4-4-4-4M7.5 8l-4 4 4 4M13.5 5.5l-3 13"/>');
+const LINK_ICON = drawn('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
+
 const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const shortcut = (keys: string) => (mac ? keys.replace("Ctrl+", "⌘").replace("Shift+", "⇧") : keys);
+const shortcut = (keys: string) => (mac ? keys.replace("Ctrl+", "⌘").replace("Alt+", "⌥").replace("Shift+", "⇧") : keys);
 
 let menu: Popover | null = null;
 
@@ -84,8 +97,13 @@ function openTurnInto(ctx: Ctx): void {
   menu = openBlockMenu(view, spanned?.from ?? block.pos, () => (button ?? view.dom).getBoundingClientRect(), spanned && spanned.count > 1 ? spanned : undefined);
 }
 
-/** Reshapes Crepe's toolbar into Notion's. */
-export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (builder) => {
+/** An item that turns a mark on and off. */
+function markItem(mark: string, command: CmdKey<unknown>, icon: string, label: string, keys: string): Omit<ToolbarItem, "key"> {
+  return { icon, label, shortcut: shortcut(keys), toggles: true, active: (ctx) => markActive(ctx, mark), onRun: (ctx) => void ctx.get(commandsCtx).call(command) };
+}
+
+/** Adds everything to a builder that has the groups "formatting" and "function". */
+export function buildToolbar(builder: ToolbarBuilder): void {
   const formatting = builder.getGroup("formatting").group.items;
   const italic = formatting.findIndex((item) => item.key === "italic");
   formatting.splice(italic + 1, 0, {
@@ -93,6 +111,7 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
     icon: UNDERLINE_ICON,
     label: "Underline",
     shortcut: shortcut("Ctrl+U"),
+    toggles: true,
     active: (ctx) => markActive(ctx, "underline"),
     onRun: (ctx) => {
       const view = ctx.get(editorViewCtx);
@@ -103,9 +122,6 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
       view.dispatch(tr);
     },
   });
-  const functions = builder.getGroup("function").group.items;
-  const latex = functions.findIndex((item) => item.key === "latex");
-  if (latex >= 0) functions.splice(latex, 1);
 
   builder
     .addGroup("kasten-ai", "AI")
@@ -117,8 +133,8 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
 
   const kastenGroup = builder
     .addGroup("kasten", "Colour")
-    .addItem("kasten-color", { icon: COLOR_ICON, label: "Colour", shortcut: shortcut("Ctrl+Shift+H"), active: hasColor, onRun: openColorMenu })
-    .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), active: () => false, onRun: openTurnInto })
+    .addItem("kasten-color", { icon: COLOR_ICON, label: "Colour", shortcut: shortcut("Ctrl+Shift+H"), menu: true, active: hasColor, onRun: openColorMenu })
+    .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), menu: true, active: () => false, onRun: openTurnInto })
     // Keeps the selection with the chat (loaded on demand: the chat is not part of the editor).
     .addItem("kasten-to-chat", { icon: CHAT_ICON, label: "Add to chat", shortcut: shortcut("Ctrl+Alt+L"), active: () => false, onRun: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) });
   // The highlight colours and a comment: shown on a page kept from the web only.
@@ -127,5 +143,20 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
   const kasten = builder.getGroup("kasten");
   for (const tool of selectionTools()) {
     kasten.addItem(`kasten-plugin-${tool.id}`, { icon: tool.icon, label: tool.label, active: () => false, onRun: (ctx: Ctx) => tool.run(selectionMarkdown(ctx)) });
-  }
-};
+  }}
+
+/** The bar's groups of buttons, in order. */
+export function toolbarGroups(): ToolbarGroup[] {
+  const builder = new ToolbarBuilder();
+  builder
+    .addGroup("formatting", "Formatting")
+    .addItem("bold", markItem("strong", toggleStrongCommand.key, BOLD_ICON, "Bold", "Ctrl+B"))
+    .addItem("italic", markItem("emphasis", toggleEmphasisCommand.key, ITALIC_ICON, "Italic", "Ctrl+I"))
+    .addItem("strikethrough", markItem("strike_through", toggleStrikethroughCommand.key, STRIKE_ICON, "Strikethrough", "Ctrl+Shift+S"));
+  builder
+    .addGroup("function", "Code and link")
+    .addItem("code", markItem("inlineCode", toggleInlineCodeCommand.key, CODE_ICON, "Inline code", "Ctrl+E"))
+    .addItem("link", { ...markItem("link", toggleLinkCommand.key, LINK_ICON, "Link", "Ctrl+K"), toggles: false });
+  buildToolbar(builder);
+  return builder.build();
+}
