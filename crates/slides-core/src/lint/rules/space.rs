@@ -100,6 +100,6 @@ pub fn half_empty(scene: &Scene, sink: &mut Sink) {
         rank: 0.0,
         element: None,
         message: format!("Everything on this slide ends {} percent of the way down, and the rest of it is empty.", units(share)),
-        hint: "Show the point as well as saying it: a picture (place_image), a chart, or a ready-made part such as steps or a timeline (add_part). rearrange_slide gives what is there a look that fills the slide; or join it with the slide before.",
+        hint: "Show the point as well as saying it: a picture (place_image), a chart, or a ready-made part such as steps or a timeline (add_part). Or give what is there a look that fills the slide (rearrange_slide), or join it with the slide before.",
     });
 }

@@ -324,3 +324,39 @@ fn word_count_leaves_out_code_and_what_is_looked_up_in_a_table() {
     b.add(table("a sentence set in a cell"));
     assert_eq!(count(&b, "word-count"), 1);
 }
+
+/// The hint with everything in brackets left out: what the editor shows a person, who has no tools.
+fn without_brackets(hint: &str) -> String {
+    let mut depth = 0;
+    hint.chars()
+        .filter(|c| {
+            depth += i32::from(*c == '(');
+            let keep = depth == 0;
+            depth -= i32::from(*c == ')');
+            keep
+        })
+        .collect()
+}
+
+#[test]
+fn a_hint_names_tools_only_in_brackets() {
+    let mut b = bench();
+    b.add_slide("title-image", json!({ "title": "A picture is missing" }));
+    for _ in 0..4 {
+        points(&mut b, "The same again", "title-body");
+    }
+    let mut reports = vec![b.report()];
+    for (_, text) in fixtures() {
+        reports.push(lint_deck(&canonical::parse(&text).unwrap(), None));
+    }
+    let hints: Vec<_> = reports
+        .iter()
+        .flat_map(|r| r.issues.iter())
+        .filter_map(|i| i.hint.as_deref().map(without_brackets))
+        .collect();
+    assert!(hints.len() > 5);
+    for hint in hints {
+        let tool = |word: &str| word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+        assert!(!hint.split_whitespace().any(tool), "{hint}");
+    }
+}
