@@ -9,6 +9,7 @@ import "./page-properties.css";
 
 import { useEffect, useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { focusIsLost } from "../../../ui/place";
@@ -19,6 +20,7 @@ import { TagEditor } from "../../panel/properties/TagEditor";
 import { usePropertyEdits } from "../../panel/properties/use-property-edits";
 import { propOf } from "../../panel/properties/values";
 import { useFoldedHome } from "../../projects/home-fold";
+import { VIEW_KEYS } from "./properties-fold";
 import { FoldBar, useFolded } from "./PropertiesFold";
 
 interface PagePropertiesProps {
@@ -43,20 +45,27 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
     if (focusIsLost()) list.current?.querySelector<HTMLElement>(`[aria-label="${added}"]`)?.focus();
     setAdded(null);
   }, [here, added]);
+  // Folded by a shortcut from inside a row: the keyboard stays, on the line that took the rows' place.
+  const toggle = useRef<HTMLButtonElement>(null);
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    if (folded && held.current && !held.current.isConnected && focusIsLost()) toggle.current?.focus({ preventScroll: true });
+    held.current = null;
+  }, [folded]);
   const home = useFoldedHome(note);
-  const none = !adding && tags.length === 0 && Object.keys(props).length === 0;
+  const none = !adding && tags.length === 0 && Object.keys(props).every((key) => VIEW_KEYS.has(key));
   if (none && !home) return null;
   // One row per key, though two tags' schemas may both name it.
   const seen = new Set<string>();
   const typed = groups.flatMap(({ tag, schema }) => schema.properties.filter((def) => !seen.has(def.key) && seen.add(def.key)).map((def) => ({ tag, def })));
 
   return (
-    <section className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
-      <FoldBar note={note} defs={typed.map((t) => t.def)} folded={folded} none={none} />
+    <FoldBox as="section" open={!folded} className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
+      <FoldBar note={note} defs={typed.map((t) => t.def)} folded={folded} none={none} toggle={toggle} />
       {!folded && !none && (
-      <>
-      <dl ref={list} className="kasten-props">
-        <div className="kasten-prop">
+      <div data-fold-body="">
+      <dl ref={list} className="kasten-props" onFocus={(e) => void (held.current = e.target)} onBlur={() => void (held.current = null)}>
+        <div className="kasten-prop is-tags">
           <dt>
             <Icon name="tag" className="size-4" /> Tags
           </dt>
@@ -94,8 +103,8 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
           <Icon name="plus" className="size-4" /> Add property
         </button>
       )}
-      </>
+      </div>
       )}
-    </section>
+    </FoldBox>
   );
 }

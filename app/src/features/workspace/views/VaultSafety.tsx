@@ -14,6 +14,7 @@ import { syncedWords } from "../../vaults/SyncedNote";
 import { useVaultStatus } from "../status";
 import { useWorkspace } from "../store";
 import { openSettingsAt } from "./settings/jump";
+import { Words } from "../../../ui/Words";
 
 const button = "ui-btn";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -97,7 +98,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
           <PreviewBackup Row={Row} />
         ) : (
           <>
-            {canBackUp() && <GitHubRow Row={Row} />}
+            {canBackUp() && <GitHubRow Row={Row} below />}
             <RemoteRow Row={Row} />
             <LatestRow Row={Row} />
             {canBackUp() && <BackupFileRow Row={Row} />}
@@ -106,7 +107,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
       {history && (
       <Row label="Check the vault" detail="Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.">
         <button type="button" className={button} disabled={busy !== null} onClick={() => void run("verify", check)}>
-          {busy === "verify" ? "Checking…" : "Check now"}
+          <Words room="Checking…">{busy === "verify" ? "Checking…" : "Check now"}</Words>
         </button>
       </Row>
       )}

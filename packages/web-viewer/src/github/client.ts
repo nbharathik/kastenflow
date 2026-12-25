@@ -2,7 +2,7 @@
 // nowhere else; every answer is asked for afresh and kept out of the
 // browser's own cache, which signing out could not empty.
 
-import { GitHubError, type Trouble } from "./errors";
+import { GitHubError, troubleOf, type Trouble } from "./errors";
 
 export const API = "https://api.github.com";
 
@@ -119,8 +119,9 @@ export class GitHub {
     });
     const { data, errors } = (await json(answer)) as { data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null }; errors?: { type?: string; message?: string }[] };
     const least = this.now() + LEAST_WAIT;
-    if (errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubError("wait", Math.max(least, Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000));
-    if (errors?.some((error) => slowDown(error.message))) throw new GitHubError("wait", least);
+    // The hour's limit is told by its name or by the count; being too quick only by words, and then the hour's end says nothing.
+    const usedUp = answer.headers.get("x-ratelimit-remaining") === "0" || errors?.some((error) => error.type === "RATE_LIMITED");
+    if (errors?.some((error) => error.type === "RATE_LIMITED" || slowDown(error.message))) throw new GitHubError("wait", usedUp ? Math.max(least, Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000) : least);
     const files = data?.repository;
     if (!files) throw new GitHubError("odd");
     const out = new Map<string, string>();
@@ -144,9 +145,10 @@ export class GitHub {
     return content?.sha ?? "";
   }
 
-  /** Whether any commit on the branch ever had this file: then it was sent, even if the computer has moved it since. */
+  /** Whether any commit on the branch ever had this file: then it was sent, even if the computer has moved it since. A branch that is gone has none. */
   async wasSent(repo: Repo, branch: string, file: string): Promise<boolean> {
-    const answer = await this.call(`/repos/${path(repo.owner, repo.name)}/commits?path=${encodeURIComponent(file)}&sha=${encodeURIComponent(branch)}&per_page=1`);
+    const answer = await unlessMissing(this.call(`/repos/${path(repo.owner, repo.name)}/commits?path=${encodeURIComponent(file)}&sha=${encodeURIComponent(branch)}&per_page=1`));
+    if (!answer) return false;
     const commits = await json(answer);
     return Array.isArray(commits) && commits.length > 0;
   }
@@ -161,14 +163,18 @@ export class GitHub {
     return Array.isArray(list) ? list.map(repoOf).sort((a, b) => Number(b.private) - Number(a.private)) : [];
   }
 
+  /** Whether there is a branch of this name. Asked for one that was renamed, GitHub answers with the new one, which files cannot be read by the old name from. */
   async hasBranch(repo: Repo, branch: string): Promise<boolean> {
-    try {
-      await this.call(`/repos/${path(repo.owner, repo.name)}/branches/${encodeURIComponent(branch)}`);
-      return true;
-    } catch (error) {
-      if (error instanceof GitHubError && error.trouble === "missing") return false;
-      throw error;
-    }
+    const answer = await unlessMissing(this.call(`/repos/${path(repo.owner, repo.name)}/branches/${encodeURIComponent(branch)}`));
+    return answer !== null && ((await json(answer)) as { name?: unknown }).name === branch;
+  }
+
+  /** Whether a branch holds a vault: the desktop app keeps its settings for one in `.kasten`. */
+  async holdsVault(repo: Repo, branch: string): Promise<boolean> {
+    const answer = await unlessMissing(this.call(`/repos/${path(repo.owner, repo.name)}/git/trees/${encodeURIComponent(branch)}`));
+    if (!answer) return false;
+    const { tree } = (await json(answer)) as { tree?: TreeItem[] };
+    return Array.isArray(tree) && tree.some((item) => item.type === "tree" && item.path === ".kasten");
   }
 
   /** Whether the token may write. It stores an empty text that belongs to no file and no commit, the only way to ask without changing anything. */
@@ -177,7 +183,10 @@ export class GitHub {
       await this.call(`/repos/${path(repo.owner, repo.name)}/git/blobs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: "", encoding: "utf-8" }) });
       return true;
     } catch (error) {
-      if (error instanceof GitHubError && (error.trouble === "forbidden" || error.trouble === "missing")) return false;
+      const trouble = troubleOf(error);
+      if (trouble === "forbidden" || trouble === "missing") return false;
+      // GitHub looks at the permission first, so whatever it finds wrong with the text itself is a yes.
+      if (trouble === "odd" || trouble === "conflict" || trouble === "refused") return true;
       throw error;
     }
   }
@@ -215,7 +224,20 @@ export class GitHub {
   }
 }
 
-const slowDown = (message = ""): boolean => /rate limit|abuse detection/i.test(message);
+const slowDown = (message = ""): boolean => /rate limit|abuse detection|number of login attempts/i.test(message);
+
+/** What a request brings, or null when there is nothing of that name. */
+async function unlessMissing(asked: Promise<Response>): Promise<Response | null> {
+  try {
+    return await asked;
+  } catch (error) {
+    if (troubleOf(error) === "missing") return null;
+    throw error;
+  }
+}
+
+/** Words of a rule that will say no each time: against secrets in files, or for changes by pull request only. */
+const RULE = /rule violation|protected branch|through a pull request|required status check/i;
 
 async function messageOf(answer: Response): Promise<string> {
   const { message } = (await answer.json().catch(() => ({}))) as { message?: unknown };
@@ -226,11 +248,10 @@ function troubleIn(status: number, message: string): Trouble {
   if (status === 401) return "token";
   if (status === 403) return "forbidden";
   // An empty repository has no branch yet, and says 409 when it is read.
-  if (status === 404) return "missing";
-  // A rule of the repository, such as one against secrets in files, will say no each time.
-  if ((status === 409 || status === 422) && /rule violation/i.test(message)) return "refused";
+  if (status === 404 || (status === 409 && /repository is empty/i.test(message))) return "missing";
+  if ((status === 409 || status === 422) && RULE.test(message)) return "refused";
   if (status === 409) return "conflict";
-  if (status === 422) return /sha/i.test(message) ? "exists" : "odd";
+  if (status === 422) return /\bsha\b.*wasn't supplied/i.test(message) ? "exists" : "odd";
   return status >= 500 ? "server" : "odd";
 }
 

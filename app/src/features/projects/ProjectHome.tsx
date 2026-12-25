@@ -11,7 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { Customize } from "../dashboard/Customize";
 import { DashEmpty, DashGrid } from "../dashboard/DashCard";
 import { howFrom } from "../workspace/store";
-import { foldHome, useHomeFolded } from "./home-fold";
+import { pressFoldHome, useHomeFolded } from "./home-fold";
 import { PROJECT_DEFAULT, PROJECT_SECTIONS, projectHome } from "./home";
 import { saveHome } from "./home-actions";
 import { openOverview } from "./overview/open";
@@ -32,7 +32,7 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
   return (
     <section className="kasten-project-home" aria-label="Project home">
       <div className="kasten-dash-bar">
-        <button type="button" className="kasten-dash-fold" aria-expanded="true" onClick={() => foldHome(folder, true)}>
+        <button type="button" className="kasten-dash-fold" aria-expanded="true" onClick={(event) => pressFoldHome(folder, true, event.currentTarget)}>
           <Icon name="chevron-down" className="size-[14px]" />
           <Icon name="dashboard" className="size-[15px]" />
           Project home

@@ -35,7 +35,7 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** One note as a card: icon and title, first lines, tags, and where and when. */
 export const LibraryCard = memo(function LibraryCard({ row, index, selected, selecting, current, stats, snippet, words, tagColors, marked, onClick, onCheck, onFocus, onDragStart }: CardProps) {
-  const text = snippet ? readable(snippet) : row.note.excerpt;
+  const text = snippet ? readable(snippet, true) : row.note.excerpt;
   const backlinks = stats?.backlinks ?? 0;
   const boards = stats?.boards ?? 0;
   return (
@@ -47,6 +47,7 @@ export const LibraryCard = memo(function LibraryCard({ row, index, selected, sel
       tabIndex={current ? 0 : -1}
       data-index={index}
       data-library-item=""
+      data-flip={row.path}
       onClick={(event) => onClick(index, event)}
       // Right-click shows the Open menu, middle-click opens a tab.
       {...openMenuHandlers(row.path)}

@@ -22,12 +22,14 @@ import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { FilterBar, GroupControl, SortControl } from "./FilterBar";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
+import { usePeekOrder } from "../peek/order";
 import { groupRows, limitGroups, shownRows } from "./groups";
 import { isMac } from "../shortcuts/keymap";
 import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
 
@@ -78,6 +80,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
   const shown = useMemo(() => shownRows(groups), [groups]);
+  usePeekOrder(useMemo(() => shown.map((row) => row.path), [shown]));
   const tags = useMemo(() => tagCounts(rows), [rows]);
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
 
@@ -174,7 +177,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const modes = useMemo(() => <Segmented<Mode> label="Show as" value={mode} choices={MODES} iconsOnly onChange={(m) => setPrefs({ mode: m })} />, [mode, setPrefs]);
 
   return (
-    <ViewFrame title="Card Library" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
+    <ViewFrame title="All notes" className="flex min-h-full flex-col" count={rows.length} middle={modes}>
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-canvas pb-3 transition-[border-color] ${stuck ? "border-line" : "border-transparent"}`}>
         <div className="space-y-3">
@@ -222,9 +225,9 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
-              <p className="text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-13 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <button
               type="button"

@@ -10,6 +10,7 @@ import { useDraft } from "../workspace/views/settings/drafts";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp, gitTokenSave } from "./api";
 import { BUTTON, FIELD, httpsOrigin, message, type RowComponent } from "./parts";
+import { Words } from "../../ui/Words";
 
 export function RemoteRow({ Row }: { Row: RowComponent }) {
   const client = useWorkspace((s) => s.client);
@@ -64,7 +65,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
 
   return (
     <>
-      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent 2 minutes after you make them, and at least once an hour. Nothing on the server is ever overwritten.">
+      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent about 30 seconds after you pause, and at least once an hour. Nothing on the server is ever overwritten.">
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {
@@ -97,7 +98,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
             )}
             <input type="password" value={token.secret} onChange={(e) => setToken({ ...token, secret: e.target.value })} placeholder="Token" aria-label="Token" autoComplete="off" className={`${FIELD} w-[160px]`} />
             <button type="submit" className={BUTTON} disabled={busy || !token.secret.trim()}>
-              {busy ? "Checking…" : "Save"}
+              <Words room="Checking…">{busy ? "Checking…" : "Save"}</Words>
             </button>
             <button type="button" className={BUTTON} disabled={busy} onClick={() => setToken(null)}>
               Cancel

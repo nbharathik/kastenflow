@@ -77,11 +77,12 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 /** The page menu ("Page options"), by the row's label. */
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
-  "Open links from this page in…": "UI only: where a click opens a page",
+  "Opens in": "UI only: where a click opens a page",
+  "Pages inside open in": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
-  "Own window": "UI only: windows and tabs",
   "Side peek": "UI only: windows and tabs",
+  "Own window": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
   "Save as template": "tool exists: create_template; waits for review",
@@ -180,6 +181,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
 export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
+  Highlight: "tool exists: edit_page; ==words== around the words",
   "Group into toggle": "tool exists: edit_page; the toggle step",
   "Turn into columns": "tool exists: edit_page; the wrap_columns step",
   Columns: "UI only: opens the entries for the columns a block is in",

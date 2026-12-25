@@ -1,11 +1,12 @@
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LazyBoard } from "../features/boards/canvas/LazyBoard";
+import { WithClashLine } from "../features/clashes/ClashLine";
 import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { AgentsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { AgentsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SearchView, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -19,6 +20,7 @@ export function ViewOutlet({ place }: { place: Place }) {
   return (
     <ViewBoundary place={`${place.view}:${place.path ?? ""}`}>
       <Hold.Provider value={setCover}>
+        {/* The app's own views hold their place by themselves; the boundary is for a plugin's made with React's `lazy`. */}
         <Suspense fallback={<Pending place={place} />}>
           <View place={place} />
         </Suspense>
@@ -77,9 +79,10 @@ function View({ place }: { place: Place }) {
   usePluginsVersion();
   const choice = usePlugins((s) => s.on[place.view.replace(/^plugin:/, "")]);
   if (!client) return null;
+  const waiting = <Pending place={place} />;
   if (place.view.startsWith("plugin:")) {
     const plugin = viewById(place.view);
-    if (plugin) return <plugin.lazy place={place} />;
+    if (plugin) return <plugin.lazy waiting={waiting} place={place} />;
     // A plugin that was turned off shows its file as a row with the button that turns it on; one just turned on is on its way; one that is gone leaves its tabs on Home.
     if (choice === false) return <PluginOffView view={place.view} path={place.path} />;
     return choice === true ? null : <Home />;
@@ -93,58 +96,60 @@ function View({ place }: { place: Place }) {
       return <LazyNotePage client={client} path={place.path!} />;
     case "inbox":
       // The path "triage" opens the Inbox in triage mode.
-      return <Inbox triage={place.path === "triage"} />;
+      return <Inbox waiting={waiting} triage={place.path === "triage"} />;
     case "journal":
-      return <JournalView path={place.path} />;
+      return <JournalView waiting={waiting} path={place.path} />;
     case "boards":
-      return place.path ? <LazyBoard key={place.path} path={place.path} /> : <BoardsHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyBoard path={place.path} /></WithClashLine> : <BoardsHome waiting={waiting} />;
     case "slides":
-      return place.path ? <LazyDeck key={place.path} path={place.path} /> : <SlidesHome />;
+      return place.path ? <WithClashLine key={place.path} path={place.path}><LazyDeck waiting={waiting} path={place.path} /></WithClashLine> : <SlidesHome waiting={waiting} />;
     case "library":
       // Ctrl+click opens a card in a tab, Shift+click on the side stack.
-      return <LibraryView onOpen={(path, event) => useWorkspace.getState().openPath(path, howFromView(event))} />;
+      return <LibraryView waiting={waiting} onOpen={(path, event) => useWorkspace.getState().openPath(path, howFromView(event))} />;
     case "tasks":
-      return <Tasks />;
+      return <Tasks waiting={waiting} />;
     case "calendar":
-      return <CalendarView />;
+      return <CalendarView waiting={waiting} />;
     case "highlights":
-      return place.path ? <PdfReader key={place.path} path={place.path} /> : <HighlightsHome />;
+      return place.path ? <PdfReader waiting={waiting} key={place.path} path={place.path} /> : <HighlightsHome waiting={waiting} />;
     case "tags":
-      return place.path ? <TagDatabase key={place.path} tag={place.path.replace(/^#/, "")} /> : <TagsHome />;
+      return place.path ? <TagDatabase waiting={waiting} key={place.path} tag={place.path.replace(/^#/, "")} /> : <TagsHome waiting={waiting} />;
     case "chat":
-      return <ChatView />;
+      return <ChatView waiting={waiting} />;
     case "trash":
-      return <Trash />;
+      return <Trash waiting={waiting} />;
     case "import":
-      return <ImportView />;
+      return <ImportView waiting={waiting} />;
     case "review":
-      return <Review />;
+      return <Review waiting={waiting} />;
     case "history":
-      return <History />;
+      return <History waiting={waiting} />;
     case "graph":
       // Around the page it was opened from, when it names one.
-      return <GraphView key={place.path ?? ""} path={place.path} />;
+      return <GraphView waiting={waiting} key={place.path ?? ""} path={place.path} />;
     case "overview":
-      return place.path ? <ProjectOverview key={place.path} path={place.path} /> : <Home />;
+      return place.path ? <ProjectOverview waiting={waiting} key={place.path} path={place.path} /> : <Home />;
     case "projects":
-      return <ProjectsHub />;
+      return <ProjectsHub waiting={waiting} />;
     case "web":
       // Not keyed by address: the page moves the tab's address as it goes, and keeps its view.
-      return <BrowserView place={place} />;
+      return <BrowserView waiting={waiting} place={place} />;
     case "collections":
       // Not keyed by file: a rename moves the open collection, and the list keeps its place.
-      return <CollectionsView path={place.path} />;
+      return <CollectionsView waiting={waiting} path={place.path} />;
+    case "search":
+      return <SearchView waiting={waiting} query={place.query} />;
     case "references":
-      return <ReferencesView />;
+      return <ReferencesView waiting={waiting} />;
     case "published":
-      return <PublishedView />;
+      return <PublishedView waiting={waiting} />;
     case "agents":
-      return <AgentsView />;
+      return <AgentsView waiting={waiting} />;
     case "reviews":
       // The path is the kind of review: "daily" (the default), "weekly" or `project:<folder>`.
-      return <ReviewScreens path={place.path} />;
+      return <ReviewScreens waiting={waiting} path={place.path} />;
     case "skills":
-      return <SkillsView />;
+      return <SkillsView waiting={waiting} />;
     default:
       return <Home />;
   }

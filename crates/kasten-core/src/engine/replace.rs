@@ -1,9 +1,14 @@
-//! Find and replace across a page and its sub-pages. `find_under` only
-//! reads: it lists the pages with matches, each with the hash of the text
-//! it looked at. `replace_under` takes what that preview showed (path,
-//! hash and count per page) and, inside the write lock, changes every page
-//! or none of them: if any page differs from the preview, nothing is
-//! written. One commit, so one undo.
+//! Find and replace across many pages: a page and its sub-pages, a project,
+//! a set of pages or the whole vault (`place.rs`). `find_under` and
+//! `find_within` only read (`look.rs`): they list the pages with matches,
+//! each with the hash of the text they looked at. `replace_under` and
+//! `replace_within` take what that preview showed (path, hash and count per
+//! page) and, inside the write lock, change every page or none of them: if
+//! any page differs from the preview, nothing is written. One commit, so one
+//! undo.
+
+mod look;
+mod place;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -14,19 +19,18 @@ use super::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::frontmatter::{split, still_readable};
 use crate::history::Actor;
-use crate::replace::{
-    FindSpec, MatchSample, check_with, find_in_body, replace_in_body, samples_of, title_matches,
-};
+use crate::replace::{FindSpec, MatchSample, check_with, replace_in_body};
 use crate::rollback::Rollback;
 use crate::time::Instant;
-use crate::vault::in_templates;
+use crate::vault::Vault;
+
+use place::Place;
+pub use place::ReplaceScope;
 
 /// Pages one replace may change.
 pub const MAX_REPLACE_NOTES: usize = 200;
 /// Matches one replace may change.
 pub const MAX_REPLACEMENTS: usize = 5_000;
-/// Samples shown for each page.
-const SAMPLES: usize = 3;
 
 /// What the preview showed for a page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +49,17 @@ pub struct Expected {
 #[serde(rename_all = "camelCase")]
 pub struct ReplaceRequest {
     pub root: String,
+    pub spec: FindSpec,
+    pub with: String,
+    pub expect: Vec<Expected>,
+}
+
+/// A replace in a wider place: every match of `spec` in the pages `expect`
+/// lists, all in `scope`, becomes `with`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WideReplace {
+    pub scope: ReplaceScope,
     pub spec: FindSpec,
     pub with: String,
     pub expect: Vec<Expected>,
@@ -95,10 +110,18 @@ fn shortened(text: &str) -> String {
     }
 }
 
+/// Either request, as the one replace takes it.
+struct Asked<'a> {
+    place: Place<'a>,
+    spec: &'a FindSpec,
+    with: &'a str,
+    expect: &'a [Expected],
+}
+
 /// What can be refused before any page is read.
-fn check_request(req: &ReplaceRequest) -> Result<()> {
+fn check_request(req: &Asked<'_>) -> Result<()> {
     req.spec.check()?;
-    check_with(&req.with)?;
+    check_with(req.with)?;
     if req.expect.is_empty() {
         return Err(Error::Invalid(
             "Nothing to replace: look first, then replace what was found".to_owned(),
@@ -119,7 +142,7 @@ fn check_request(req: &ReplaceRequest) -> Result<()> {
         ));
     }
     let mut seen = HashSet::new();
-    for e in &req.expect {
+    for e in req.expect {
         if !seen.insert(e.path.as_str()) {
             return Err(Error::Invalid(format!("{} is listed twice", e.path)));
         }
@@ -136,17 +159,57 @@ struct Edit {
     count: usize,
 }
 
-impl Kasten {
-    /// The page `root` (an id or a path) and every page below it, by path,
-    /// templates aside.
-    fn scope_of(&self, root: &str) -> Result<Vec<String>> {
-        let paths = self.index().under(root)?;
-        if paths.is_empty() {
-            return Err(Error::Invalid(format!("No page “{root}” to look under")));
-        }
-        Ok(paths.into_iter().filter(|p| !in_templates(p)).collect())
+/// The page as it will be, or why the replace is refused.
+fn plan(vault: &Vault, req: &Asked<'_>, expected: &Expected) -> Result<Edit> {
+    let file = vault.path_of(&expected.path)?;
+    let note = vault.read(&expected.path).map_err(|_| stale())?;
+    if note.hash != expected.hash {
+        return Err(stale());
     }
+    if note.meta.locked {
+        return Err(Error::Invalid(format!(
+            "“{}” is locked, so nothing was replaced. Unlock it, or leave it out",
+            note.meta.title
+        )));
+    }
+    let parts = split(&note.text);
+    let (body, count) = replace_in_body(parts.body, req.spec, req.with)?;
+    if count != expected.count {
+        return Err(stale());
+    }
+    let new = format!("{}{body}", parts.prefix);
+    // The frontmatter is what it was, to the byte.
+    let after = split(&new);
+    if after.prefix != parts.prefix {
+        return Err(Error::Invalid(format!(
+            "That would change the frontmatter of {}, so nothing was replaced",
+            expected.path
+        )));
+    }
+    still_readable(parts.prefix, after.prefix)?;
+    Ok(Edit {
+        path: expected.path.clone(),
+        file,
+        old: note.text,
+        new,
+        count,
+    })
+}
 
+/// Writes every page, or, when one cannot be written, puts back those that were.
+fn write_all(edits: &[Edit]) -> Result<()> {
+    let mut done = Rollback::default();
+    for edit in edits {
+        let before = Some(edit.old.clone().into_bytes());
+        if let Err(err) = done.write(&edit.file, edit.new.as_bytes(), before) {
+            done.put_back();
+            return Err(err.into());
+        }
+    }
+    Ok(())
+}
+
+impl Kasten {
     /// The pages under `root` (the page itself and its sub-pages, all the
     /// way down) whose text, or title, holds the search text, with their
     /// hash and match count, at most `max_notes` of them (ask for one more
@@ -159,32 +222,22 @@ impl Kasten {
         spec: &FindSpec,
         max_notes: usize,
     ) -> Result<Vec<NoteMatches>> {
+        self.find_at(Place::Under(root), spec, max_notes)
+    }
+
+    /// `find_under` for a project, a set of pages or the whole vault.
+    pub fn find_within(
+        &self,
+        scope: &ReplaceScope,
+        spec: &FindSpec,
+        max_notes: usize,
+    ) -> Result<Vec<NoteMatches>> {
+        self.find_at(Place::Within(scope), spec, max_notes)
+    }
+
+    fn find_at(&self, place: Place<'_>, spec: &FindSpec, most: usize) -> Result<Vec<NoteMatches>> {
         spec.check()?;
-        let mut out = Vec::new();
-        for path in self.scope_of(root)? {
-            if out.len() >= max_notes {
-                break;
-            }
-            let Ok(note) = self.vault.read(&path) else {
-                continue;
-            };
-            let body = split(&note.text).body;
-            let found = find_in_body(body, spec);
-            let title_hit = title_matches(&note.meta.title, spec);
-            if found.is_empty() && !title_hit {
-                continue;
-            }
-            out.push(NoteMatches {
-                samples: samples_of(body, &found, SAMPLES),
-                count: found.len(),
-                title: note.meta.title,
-                hash: note.hash,
-                locked: note.meta.locked,
-                title_hit,
-                path,
-            });
-        }
-        Ok(out)
+        Ok(self.look_among(&self.pages_of(place)?, spec, most))
     }
 
     /// Replaces the search text in the pages the preview showed, in one
@@ -199,6 +252,38 @@ impl Kasten {
         req: &ReplaceRequest,
         now: Instant,
     ) -> Result<Replaced> {
+        let asked = Asked {
+            place: Place::Under(&req.root),
+            spec: &req.spec,
+            with: &req.with,
+            expect: &req.expect,
+        };
+        self.replace_at(actor, "replace_under", &asked, now)
+    }
+
+    /// `replace_under` for what `find_within` showed, with the same rules.
+    pub fn replace_within(
+        &self,
+        actor: &Actor,
+        req: &WideReplace,
+        now: Instant,
+    ) -> Result<Replaced> {
+        let asked = Asked {
+            place: Place::Within(&req.scope),
+            spec: &req.spec,
+            with: &req.with,
+            expect: &req.expect,
+        };
+        self.replace_at(actor, "replace_within", &asked, now)
+    }
+
+    fn replace_at(
+        &self,
+        actor: &Actor,
+        op: &str,
+        req: &Asked<'_>,
+        now: Instant,
+    ) -> Result<Replaced> {
         if actor.is_agent() {
             return Err(Error::Invalid(
                 "Find and replace across pages is for a person, not an agent".to_owned(),
@@ -206,65 +291,27 @@ impl Kasten {
         }
         check_request(req)?;
         let (mut replaced, commit) =
-            self.apply_committing(actor, "replace_under", false, now.millis, &[], |vault| {
-                let scope: HashSet<String> = self.scope_of(&req.root)?.into_iter().collect();
-                let mut edits: Vec<Edit> = Vec::new();
-                for expected in &req.expect {
+            self.apply_committing(actor, op, false, now.millis, &[], |vault| {
+                let inside: HashSet<String> = self.pages_of(req.place)?.into_iter().collect();
+                let mut edits = Vec::new();
+                for expected in req.expect {
                     // Only plain notes: never the trash or a private folder.
-                    let file = vault.path_of(&expected.path)?;
-                    if !scope.contains(&expected.path) {
-                        return Err(Error::Invalid(format!(
-                            "{} is not under that page, so it is not replaced",
-                            expected.path
-                        )));
+                    vault.path_of(&expected.path)?;
+                    if !inside.contains(&expected.path) {
+                        return Err(req.place.refuses(&expected.path));
                     }
-                    let note = vault.read(&expected.path).map_err(|_| stale())?;
-                    if note.hash != expected.hash {
-                        return Err(stale());
-                    }
-                    if note.meta.locked {
-                        return Err(Error::Invalid(format!(
-                            "“{}” is locked, so nothing was replaced. Unlock it, or leave it out",
-                            note.meta.title
-                        )));
-                    }
-                    let parts = split(&note.text);
-                    let (body, count) = replace_in_body(parts.body, &req.spec, &req.with)?;
-                    if count != expected.count {
-                        return Err(stale());
-                    }
-                    let new = format!("{}{body}", parts.prefix);
-                    // The frontmatter is what it was, to the byte.
-                    let after = split(&new);
-                    if after.prefix != parts.prefix {
-                        return Err(Error::Invalid(format!(
-                            "That would change the frontmatter of {}, so nothing was replaced",
-                            expected.path
-                        )));
-                    }
-                    still_readable(parts.prefix, after.prefix)?;
-                    edits.push(Edit {
-                        path: expected.path.clone(),
-                        file,
-                        old: note.text,
-                        new,
-                        count,
-                    });
+                    edits.push(plan(vault, req, expected)?);
                 }
-                // Every new text is worked out: now the writes, put back if
-                // one fails.
-                let mut done = Rollback::default();
-                for edit in edits.iter().filter(|e| e.new != e.old) {
-                    let before = Some(edit.old.clone().into_bytes());
-                    if let Err(err) = done.write(&edit.file, edit.new.as_bytes(), before) {
-                        done.put_back();
-                        return Err(err.into());
-                    }
+                // Every new text is worked out. What another program wrote and
+                // no commit holds goes in first, so undo gives it back too.
+                edits.retain(|edit| edit.new != edit.old);
+                if let Some(history) = self.history.get().filter(|_| !edits.is_empty()) {
+                    self.commit_external_held(history)?;
                 }
-                let changed: Vec<&Edit> = edits.iter().filter(|e| e.new != e.old).collect();
+                write_all(&edits)?;
                 let notes: Vec<(String, usize)> =
-                    changed.iter().map(|e| (e.path.clone(), e.count)).collect();
-                let pages = match changed.len() {
+                    edits.iter().map(|e| (e.path.clone(), e.count)).collect();
+                let pages = match edits.len() {
                     1 => "1 page".to_owned(),
                     n => format!("{n} pages"),
                 };
@@ -272,7 +319,7 @@ impl Kasten {
                     message: format!(
                         "replace: “{}” → “{}” in {pages}",
                         shortened(&req.spec.query),
-                        shortened(&req.with)
+                        shortened(req.with)
                     ),
                     paths: notes.iter().map(|(path, _)| path.clone()).collect(),
                     value: Replaced {
@@ -284,5 +331,49 @@ impl Kasten {
             })?;
         replaced.commit = commit;
         Ok(replaced)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_write_that_fails_half_way_puts_the_others_back() {
+        let dir = std::env::temp_dir().join(format!("kasten-replace-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let olds = ["\u{feff}old one\r\n", "old two", "old three\n"];
+        let edits: Vec<Edit> = olds
+            .iter()
+            .enumerate()
+            .map(|(i, old)| Edit {
+                path: format!("{i}.md"),
+                file: dir.join(format!("{i}.md")),
+                old: (*old).to_owned(),
+                new: old.replace("old", "new"),
+                count: 1,
+            })
+            .collect();
+        for edit in &edits {
+            fs::write(&edit.file, &edit.old).unwrap();
+        }
+        // The last one is a folder by now, which no file can take the place of.
+        fs::remove_file(&edits[2].file).unwrap();
+        fs::create_dir(&edits[2].file).unwrap();
+        fs::write(edits[2].file.join("kept.md"), "kept").unwrap();
+        assert!(write_all(&edits).is_err());
+        for edit in &edits[..2] {
+            assert_eq!(fs::read(&edit.file).unwrap(), edit.old.as_bytes());
+        }
+        assert_eq!(
+            fs::read_to_string(edits[2].file.join("kept.md")).unwrap(),
+            "kept"
+        );
+        // Without it the rest are written.
+        write_all(&edits[..2]).unwrap();
+        assert_eq!(fs::read_to_string(&edits[1].file).unwrap(), "new two");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

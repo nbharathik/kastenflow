@@ -48,7 +48,7 @@ describe("the health page's sections", () => {
     for (const s of sections) expect(s.title.length, s.id).toBeGreaterThan(0);
     for (const id of ["saving", "backup", "external", "proposals", "linked"] as const) expect(section(sections, id).level, id).toBe("ok");
     expect(section(sections, "saving").summary).toBe("All changes are saved.");
-    expect(section(sections, "backup").summary).toContain("Backed up 2 hours ago");
+    expect(section(sections, "backup").summary).toContain("Synced 2 hours ago");
     expect(section(sections, "backup").summary).toContain("History is on");
   });
 
@@ -80,8 +80,8 @@ describe("the health page's sections", () => {
   it("describes the backup: off is a choice, stale warns, failing fails", () => {
     const off = section(sectionsOf(input({ health: report({ backup: { state: "off", lastPush: null, failures: 0, lastError: null } }) })), "backup");
     expect(off.level).toBe("info");
-    expect(off.summary).toContain("Backup is off");
-    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 3 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
+    expect(off.summary).toContain("Sync is off");
+    const stale = section(sectionsOf(input({ health: report({ backup: { state: "stale", lastPush: NOW - 2 * 86_400_000, failures: 0, lastError: null } }) })), "backup");
     expect(stale.level).toBe("warn");
     const failing = section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "no route" } }) })), "backup");
     expect(failing.level).toBe("fail");
@@ -108,6 +108,19 @@ describe("the health page's sections", () => {
     expect(external.issues[1]!.repair).toMatchObject({ kind: "trash-copy", original: null });
   });
 
+  it("lists the pages two computers changed under Sync, with the choice between them", () => {
+    const copy = "library/Plan (from other computer 2026-10-11 09-30).md";
+    const sections = sectionsOf(input({ health: report({ conflicts: [copy] }), notes: [note("library/Plan.md"), note(copy)] }));
+    const sync = section(sections, "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues).toHaveLength(1);
+    expect(sync.issues[0]).toMatchObject({ choose: copy, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
+    expect(section(sections, "external").level).toBe("ok");
+    // Its page is gone: there is nothing to choose between, and it is still listed.
+    const alone = section(sectionsOf(input({ health: report({ conflicts: [copy] }) })), "backup");
+    expect(alone.issues[0]!.choose).toBeUndefined();
+  });
+
   it("says when changes from outside are only looked for now and then", () => {
     const external = section(sectionsOf(input({ health: report({ watching: false }) })), "external");
     expect(external.level).toBe("info");
@@ -123,6 +136,8 @@ describe("the health page's sections", () => {
     expect(backup.level).toBe("warn");
     expect(backup.summary).toContain("History is off: its files are damaged.");
     expect(backup.summary).toContain("Your pages open and save as always");
+    const unsent = section(sectionsOf(input({ health: report({ history: { ...off, on: true, trouble: { what: "a version is damaged", off: false } } }) })), "backup");
+    expect(unsent.summary).toBe("Nothing is backed up: a version is damaged. New versions are kept on this computer only.");
   });
 
   it("names what is in no backup, even when the backup is fine", () => {
@@ -130,6 +145,14 @@ describe("the health page's sections", () => {
     expect(backup.level).toBe("warn");
     expect(backup.issues.at(-1)).toMatchObject({ text: "Not in the history or the backup: a/b.md", go: { path: "a/b.md" } });
     expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
+  });
+
+  it("names what is too big for GitHub, and what to do about it", () => {
+    const backup = { skipped: [{ path: "library/talk.mp4", size: 200 * 1024 * 1024, since: "" }] } as unknown as HealthInput["backup"];
+    const sync = section(sectionsOf(input({ backup })), "backup");
+    expect(sync.level).toBe("warn");
+    expect(sync.issues.at(-1)).toMatchObject({ text: "Too big for the backup: library/talk.mp4", go: { path: "library/talk.mp4" } });
+    expect(sync.issues.at(-1)!.detail).toContain("100 MB");
   });
 
   it("names the pages and folders that are in no list, and has no such part when there are none", () => {

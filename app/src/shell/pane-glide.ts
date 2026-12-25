@@ -1,33 +1,32 @@
 // Splitting and closing panes: the panes take their new widths at once, and
-// glide from where they stood to where they stand. Only `translate` and
-// `opacity` change, so a page is laid out once and never on the way.
+// what is in them glides from where it stood (lib/room-glide.ts). A new pane
+// comes in from its right. Only `translate` and `opacity` change, so a page is
+// laid out once and never on the way.
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-import { motionMs } from "../lib/motion";
+import { motionKind, slide } from "../lib/flip";
+import { useRoomGlide } from "../lib/room-glide";
 
-const GLIDE_MS = 200;
 /** How far a new pane comes in from. */
 const FROM = 32;
 
-const lefts = (row: HTMLElement) => new Map([...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")].map((el) => [el.dataset.paneId!, el.getBoundingClientRect().left]));
+const panesOf = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")];
 
-/** Glides the panes in `row` whenever `order` (their ids) changes. `still` names panes that must not move: a browser tab is a window of its own over them. */
-export function usePaneGlide(row: RefObject<HTMLElement | null>, order: string, still: readonly string[] = []): void {
-  const last = useRef<{ order: string; before: Map<string, number> | null }>({ order, before: null });
-  // While drawing, the window still shows the panes as they were.
-  if (last.current.order !== order) last.current = { order, before: row.current && motionMs(GLIDE_MS) > 0 ? lefts(row.current) : null };
+/** Glides the panes in `row` whenever `order` (their ids) changes. One marked `data-glide="still"` does not move: a browser tab is a window of its own over it. */
+export function usePaneGlide(row: RefObject<HTMLElement | null>, order: string): void {
+  useRoomGlide(row, order);
+  const known = useRef<Set<string> | null>(null);
   useLayoutEffect(() => {
-    const { before } = last.current;
-    last.current.before = null;
-    const el = row.current;
-    if (!el || !before || typeof el.animate !== "function") return;
-    for (const [id, now] of lefts(el)) {
-      const was = before.get(id);
-      if (still.includes(id) || (was !== undefined && Math.abs(was - now) < 2)) continue;
-      const frames = was === undefined ? [{ translate: `${FROM}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }] : [{ translate: `${was - now}px 0` }, { translate: "0 0" }];
-      el.querySelector<HTMLElement>(`:scope > [data-pane-id="${CSS.escape(id)}"]`)?.animate(frames, { duration: motionMs(GLIDE_MS), easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    if (!row.current) return;
+    const panes = panesOf(row.current);
+    const before = known.current;
+    known.current = new Set(panes.map((pane) => pane.dataset.paneId!));
+    const how = motionKind();
+    if (!before || !how) return;
+    for (const pane of panes) {
+      if (before.has(pane.dataset.paneId!) || pane.dataset.glide === "still") continue;
+      slide(pane, how === "fade" ? [{ opacity: 0 }, { opacity: 1 }] : [{ translate: `${FROM}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }], how);
     }
-    // `still` matters only when the panes change.
   }, [row, order]);
 }

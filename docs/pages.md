@@ -1,15 +1,84 @@
-# Pages: columns, width, folded properties and order
+# Pages: how they open, columns, width, folded properties, dates and order
 
 A few ways to shape a page and its place in the sidebar. The basics of writing are in
 [A tour of the app](guide.md#a-tour-of-the-app), and what each key does in
 [Keys while you write](writing-keys.md).
 
+- [How pages open](#how-pages-open)
 - [Columns](#columns)
 - [Widgets](#widgets)
 - [Page width](#page-width)
 - [Fold a page's properties](#fold-a-pages-properties)
+- [Dates in the text](#dates-in-the-text)
 - [Order of sub-pages](#order-of-sub-pages)
+- [Pictures from the web](#pictures-from-the-web)
 - [The page menu](#the-page-menu)
+
+## How pages open
+
+A click opens a page as the full page, in the tab you are in: from a link, a sub-page, the
+sidebar, a table, a board or the calendar. **Back** brings you to where you were.
+
+A click with a key opens it elsewhere this once: **Ctrl** in a new tab, **Ctrl+Alt** to the
+right, **Shift** in the side stack and **Alt** in a split. A right-click has the same ways
+by name, with the side peek and the center peek.
+
+### Beside a list
+
+A **side peek** shows a page beside the list you picked it in. The list makes room for it
+and goes on working, so you can read through many pages without leaving it.
+
+- **Open one:** move to a row with the arrow keys and press **Space** (in a list of to-dos,
+  where Space ticks, press **→**), or choose **Open in side peek** in the row's menu.
+- **Go on to another:** press another row, or go through the list with **↑** and **↓**; the
+  peek follows. While you are in the page itself, **Ctrl+Shift+J** is the next page of the
+  list and **Ctrl+Shift+K** the one before.
+- **Follow a link** in it, and that page shows in the peek too. **Back** goes through the
+  pages you saw in it, then closes it.
+- **Make it wider or narrower:** drag its edge.
+- **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
+  in the bar.
+- **Close it:** **Esc**, or a press on empty space beside it.
+
+A **center peek** shows the page over the middle of the window instead. Decks and diagrams
+have no peek: they open in full.
+
+### The open button
+
+Point at a page in a list, or at a link to one, and a small button shows that opens it
+beside. It is there for the keyboard too, and Settings can turn it off.
+
+### Opens in: for one page or project
+
+**Opens in**, in the ••• menu of a page or a project, says how it opens: **Full page**,
+**Side peek**, **Center peek**, **To the right** or **New tab**.
+
+- On a page it counts for that page and every page inside it, at any depth.
+- On a project it counts for all of the project's pages. The project's own page always
+  opens in full.
+- The nearest choice wins: the page's own, then that of the page it is in, then the
+  project's. **Same as above** takes a page's own choice away.
+
+It is kept in the page's header as `opens`, so it goes with the page. A click with a key
+and the ways in the Open menu still do what they say, and in an open peek a link stays in
+the peek.
+
+### For everything else
+
+**Settings → Pages → How pages open** has the ways for all other pages:
+
+| Setting | What it is for | To begin with |
+|---|---|---|
+| Links and sub-pages | A click on a link or a sub-page | Full page |
+| Pages in views | A page picked in the calendar, a table, a board of cards or Tasks | Full page |
+| Pages in the sidebar | A click on a page in the sidebar | As links do |
+| Project overview | **Project overview** in a project's menu and in the palette | The page's panel |
+| Open button on pages | The small button under the pointer | On |
+| Open to the right | Whether that adds a tab to the pane there or replaces the one shown | Adds a tab |
+| Pages open in new tabs | What you click gets a tab of its own | Off |
+
+**Reset**, beside the group's title, shows when something in it differs and puts all of it
+back at once, with **Undo** in the notice.
 
 ## Columns
 
@@ -120,9 +189,30 @@ A page with a lot of tags and properties can fold them into one line.
   every page* (which clears every page's own choice). The page's ••• menu has the same
   under View.
 - **Add property** unfolds the line so you see what you are adding.
+- **Customize layout**, among the words that show above the title when you point there, has the
+  page's font, text size and width, and whether its properties are shown or folded.
 
 Folding only changes how the page looks. The file is not touched, so nothing is
 written and Undo has nothing to take back.
+
+## Dates in the text
+
+A link to a day, such as `[[2027-01-01]]`, reads as a date: **Today**, **Tomorrow** or
+**Yesterday**, else the weekday and the day, with the year when it is another one. The day needs
+no page of its own. Point at it for the full date. A link with its own words
+(`[[2027-01-01|the launch]]`) keeps them.
+
+- **Write one:** type `@` and a day (`@tomorrow`, `@next fri 3pm`), or `@2027-01-01` and a space.
+- **Change it:** click it, or pick it with the arrow keys and press **Enter**. A small calendar
+  opens on it. Click a day, move with the arrow keys and **Page Up** or **Page Down** and press
+  **Enter**, or type a day in words ("in 3 weeks"). **Escape** leaves it as it was. One Undo
+  takes the change back.
+- **Open the day:** choose *Open the day* in the calendar, or **Ctrl+click** the date for a new
+  tab. A journal page is made when you write in it, not when you look.
+
+The file keeps the plain date, so it means the same in every app and on every day. `@2027-01-01`
+in a file from elsewhere is shown the same way and stays as it is written; put the cursor beside
+it to edit it by hand.
 
 ## Sub-pages
 
@@ -148,10 +238,38 @@ a page that is not inside another page, you get one sentence saying why nothing
 moved. The order is stored in the parent page's header, and the page footer's
 sub-page list follows it.
 
+## Pictures from the web
+
+A page never loads a picture from the web by itself, because that would tell the site
+that you are reading it, and when. In its place is a quiet box with the picture's
+description, its site, and what you can do:
+
+- **Show once** fetches the picture and shows it until you close the page. Nothing is saved.
+- **Keep in my notes** saves it in the vault's `assets/` folder and changes the link in the
+  page to that file. The description, the caption and the size stay as they are, and one
+  Ctrl+Z takes the change back.
+- **Keep all** (on a page with several) does that for each of them. Those that cannot be
+  loaded stay as they are.
+- **Open** opens the picture's address in the browser.
+
+A picture inside a line of text is a small chip with the same choices in a menu. With the
+keyboard, pick the picture with the arrow keys and press Enter or Tab. In a page shown inside
+another there are only **Show once** and **Open**: open that page to keep its pictures.
+
+When you paste an article that has pictures from the web, one line offers to keep them. Go
+on typing to leave them on the web. An address you type or paste into an empty picture is
+kept at once.
+
+The desktop app fetches the picture directly, without cookies and without saying which page
+it is for. The site still sees your internet address, as with any visit. Pictures up to 20 MB
+are fetched (PNG, JPEG, GIF, WebP, AVIF and SVG, whose scripts and outside links are taken
+out), and never from this computer or the local network.
+
 ## The page menu
 
-The ••• menu groups the actions. First **Copy link** and **Open in** (a new tab, a split
-view, the side peek, and where the page's own links open), then the style (font, size and
+The ••• menu groups the actions. First **Copy link**, **Open in** (a new tab, a split
+view, the side peek) for this once and [**Opens in**](#opens-in-for-one-page-or-project) for
+every time, then the style (font, size and
 width), then what you do with the page (duplicate, move, save as a template, lock for
 agents), then submenus: **View** (fold sections, the sections layout, folding properties,
 turning a page into a smart page) and **Present & export** (present, turn sections into a

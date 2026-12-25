@@ -384,3 +384,17 @@ describe("how often a thread is written", () => {
     expect(saves).toEqual([]);
   });
 });
+
+describe("look only, what was used and why it failed", () => {
+  it("come back with a saved chat, and an older one is without them", () => {
+    let t: Thread = { ...finished(), look: true, used: { input: 10, output: 2, cached: 1, requests: 1 } };
+    t = turnStarted(startTurn(t, "Again", "Claude", "model-small"), { ...TURN, turn: "t2" });
+    t = applyEvent(t, event({ turn: "t2", seq: 6, kind: "error", error: "Not running", errorKind: "notRunning", errorDetail: "connection refused" }));
+    const back = restore("c1", loaded({}, JSON.parse(JSON.stringify(savedOf(t)))))!;
+    expect(back).toMatchObject({ look: true, used: { input: 10, output: 2, cached: 1, requests: 1 } });
+    expect(back.messages.at(-1)).toMatchObject({ errorKind: "notRunning", errorDetail: "connection refused" });
+    const old = restore("c1", loaded({}, JSON.parse(JSON.stringify(savedOf(finished())))))!;
+    expect(old.look).toBeUndefined();
+    expect(old.used).toBeUndefined();
+  });
+});

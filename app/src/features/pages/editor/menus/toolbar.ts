@@ -12,8 +12,8 @@ import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 import { selectionTools } from "../../../../plugins/contributions";
 import { addHighlightItems } from "../../../annotations/toolbar-items";
 import { openAi } from "../ai/ai";
+import { applyColor, type LastColor, type NotionColor } from "../blocks/color";
 import { openAskMenu } from "../ai/ask-menu";
-import { applyColor } from "../blocks/color";
 import { closesWith } from "../ui/close-with-editor";
 import { Popover } from "../ui/popover";
 import { colorSections, openBlockMenu } from "./block-menu";
@@ -60,20 +60,23 @@ function hasColor(ctx: Ctx): boolean {
   const { state } = ctx.get(editorViewCtx);
   const { marks } = ctx.get(schemaCtx);
   const { from, to } = state.selection;
-  return [marks.text_color, marks.bg_color].some((type) => type !== undefined && state.doc.rangeHasMark(from, to, type));
+  return [marks.text_color, marks.bg_color, marks.highlight].some((type) => type !== undefined && state.doc.rangeHasMark(from, to, type));
 }
 
 function openColorMenu(ctx: Ctx): void {
   const view = ctx.get(editorViewCtx);
   const button = view.dom.parentElement?.querySelector<HTMLElement>('[data-toolbar-item="kasten-color"]');
   menu?.close();
+  const apply = (mark: LastColor["mark"], color: NotionColor | null) => {
+    const type = ctx.get(schemaCtx).marks[mark];
+    if (type) view.dispatch(applyColor(view.state, type, color));
+  };
+  const marked = markActive(ctx, "highlight");
+  const highlight = { key: "highlight", label: "Highlight", hint: "==words==", icon: "A", iconClass: "kasten-swatch kasten-bg_color-yellow", active: marked, onPick: () => apply("highlight", marked ? null : "yellow") };
   menu = closesWith(
     view,
     new Popover(
-      colorSections((mark, color) => {
-        const type = ctx.get(schemaCtx).marks[mark];
-        if (type) view.dispatch(applyColor(view.state, type, color));
-      }),
+      [{ items: [highlight] }, ...colorSections(apply)],
       { anchor: () => (button ?? view.dom).getBoundingClientRect(), ownKeys: true, label: "Colour" },
     ),
   );

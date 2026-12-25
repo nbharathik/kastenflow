@@ -270,7 +270,7 @@ pub async fn check(
     full: &str,
     ids: &[String],
 ) -> Result<RepoCheck, BackupError> {
-    let Some((row, _)) = get_row(http, ep, token, full).await? else {
+    let Some((row, writable)) = get_row(http, ep, token, full).await? else {
         return Ok(RepoCheck::default());
     };
     let commits = send(
@@ -303,6 +303,7 @@ pub async fn check(
         protection: protection_of(http, ep, token, full).await,
         empty,
         content,
+        writable,
     })
 }
 

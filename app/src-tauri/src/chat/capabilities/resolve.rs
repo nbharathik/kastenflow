@@ -4,7 +4,8 @@
 //! nothing applied, and every body is then built exactly as it was before
 //! settings existed.
 
-use super::table::{lookup, route_of};
+#[cfg(test)]
+use super::table::lookup;
 use super::{Effort, GenerationSettings, ModelCapabilities, Range, Route};
 use crate::chat::http::{ANTHROPIC_MAX_TOKENS, HttpModel};
 
@@ -24,6 +25,11 @@ pub struct Applied {
     /// A Claude 5 model's effort: with it the request thinks adaptively (never
     /// with a budget) and asks for the edited-history option.
     pub claude_effort: Option<&'static str>,
+    /// The model ties its thinking to the conversation it came from, so the
+    /// request says what to do when an edited history no longer fits it.
+    pub claude_bound: bool,
+    /// Tokens a local model is to read at once, as the person set them.
+    pub context: Option<u32>,
 }
 
 /// The longest answer of a Claude 5 model: its thinking counts against the
@@ -98,6 +104,19 @@ pub fn resolve(caps: &ModelCapabilities, settings: &GenerationSettings) -> Resul
         applied.max_output = Some(tokens);
     }
 
+    if let Some(tokens) = settings.context_tokens {
+        let Some(range) = &caps.context_range else {
+            return Err(format!("{name} takes no context size"));
+        };
+        if !in_range(range, tokens) {
+            return Err(format!(
+                "The context size of {name} is between {} and {} tokens",
+                range.min, range.max
+            ));
+        }
+        applied.context = Some(tokens);
+    }
+
     // A thinking budget has to leave room for the answer: the request's
     // `max_tokens` must be above it.
     if let Some(budget) = applied.thinking_budget {
@@ -124,7 +143,7 @@ pub fn apply(
     settings: Option<&GenerationSettings>,
     effort_refused: bool,
 ) -> Result<HttpModel, String> {
-    let mut caps = lookup(route_of(model.kind(), model.url()), model.model_name());
+    let mut caps = super::of(&model);
     caps.effort_refused = effort_refused;
     let applied = match settings.filter(|s| !s.is_empty()) {
         Some(settings) => resolve(&caps, settings)?,
@@ -141,8 +160,17 @@ pub fn apply(
 /// answer, and for a Claude 5 model adaptive thinking at its own effort.
 /// What the person set is kept.
 pub(super) fn with_defaults(caps: &ModelCapabilities, mut applied: Applied) -> Applied {
-    if caps.claude_effort.is_some() {
-        applied.claude_effort = caps.claude_effort;
+    if caps.route == Route::AnthropicMessages {
+        // The effort the person chose, else the one the family starts at.
+        applied.claude_effort = applied
+            .effort
+            .take()
+            .map(Effort::as_str)
+            .or(caps.claude_effort);
+        // Only the Claude 5 models tie their thinking to the conversation.
+        applied.claude_bound = caps.claude_effort.is_some();
+    }
+    if applied.claude_effort.is_some() {
         applied.max_output.get_or_insert(CLAUDE_5_MAX_TOKENS);
     }
     if applied.max_output.is_none() {

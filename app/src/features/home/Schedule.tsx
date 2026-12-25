@@ -8,7 +8,7 @@
 
 import "../calendar/external/external.css";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
@@ -19,6 +19,7 @@ import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
 import { useExternalFeed, useFeeds } from "../calendar/external/store";
 import { useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { Fold, FoldToggle } from "./Fold";
 import { roveKeys } from "./roving";
 import { AllDayChip, EventRow } from "./ScheduleRows";
@@ -35,9 +36,9 @@ export function Schedule() {
   const rows = useTaskList();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
-  const [earlierOpen, setEarlierOpen] = useState(false);
-  const [meetingsOpen, setMeetingsOpen] = useState(false);
-  const [dueOpen, setDueOpen] = useState(false);
+  const [earlierOpen, setEarlierOpen] = usePlaceState("earlier", false);
+  const [meetingsOpen, setMeetingsOpen] = usePlaceState("meetings", false);
+  const [dueOpen, setDueOpen] = usePlaceState("due", false);
   const calendar = () => useWorkspace.getState().go({ view: "calendar" });
 
   const meetingRows = (list: readonly Meeting[], past = false) =>

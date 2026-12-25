@@ -74,13 +74,13 @@ export function fieldActions(update: Update): Fields {
     },
 
     setDirect(id, direct) {
-      update(id, (t) => ((t.direct ?? false) === direct && !t.auto ? t : { ...t, direct, auto: false }));
+      update(id, (t) => ((t.direct ?? false) === direct && !t.auto && !t.look ? t : { ...t, direct, auto: false, look: false }));
     },
 
     setWrites(id, choice) {
       update(id, (t) => {
         const next = fieldsOf(choice);
-        return (t.direct ?? false) === next.direct && (t.auto ?? false) === next.auto ? t : { ...t, ...next };
+        return (t.direct ?? false) === next.direct && (t.auto ?? false) === next.auto && (t.look ?? false) === next.look ? t : { ...t, ...next };
       });
     },
 
