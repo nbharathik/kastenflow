@@ -85,20 +85,31 @@ impl Kasten {
     /// The notes a merge or a split only rewrites the links of, which the
     /// limits do not count (`touches`).
     fn links_follow(&self, op: &AgentOp) -> Vec<String> {
-        let (paths, cuts) = match op {
+        let (paths, titles) = match op {
             AgentOp::MergeNotes { from, .. } => (from.clone(), Vec::new()),
             AgentOp::SplitPage {
                 path,
                 headings,
                 level,
+                blocks,
+                title,
+                ..
             } => {
-                let cuts = self.split_sections(path, headings, *level);
-                (vec![path.clone()], cuts.unwrap_or_default())
+                let titles = if blocks.is_empty() {
+                    let cuts = self.split_sections(path, headings, *level);
+                    cuts.unwrap_or_default()
+                        .into_iter()
+                        .map(|c| c.title)
+                        .collect()
+                } else {
+                    title.iter().cloned().collect()
+                };
+                (vec![path.clone()], titles)
             }
             _ => return Vec::new(),
         };
         let notes = self.notes_at(&paths).unwrap_or_default();
-        let titles: Vec<&str> = cuts.iter().map(|c| c.title.as_str()).collect();
+        let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
         self.linking_any(&notes.iter().collect::<Vec<_>>(), &titles)
             .unwrap_or_default()
     }

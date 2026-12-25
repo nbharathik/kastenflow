@@ -5,6 +5,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { Wait } from "../../../ui/Wait";
 import { useChat } from "../store";
 import type { ChatProvider } from "../types";
 
@@ -105,9 +106,7 @@ export function ModelList({ provider, value, fallback, onPick }: ModelListProps)
         />
       </label>
       {models === null && (
-        <p className="kasten-chat-model-note" role="status">
-          Loading models…
-        </p>
+        <Wait className="kasten-chat-model-note" label="Loading models" />
       )}
       {problem && (
         <p className="kasten-chat-model-note" role="status">

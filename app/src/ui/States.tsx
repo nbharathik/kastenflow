@@ -44,20 +44,54 @@ export function EmptyState({ title, icon, picture, text, action }: EmptyProps) {
 }
 
 interface ErrorProps {
+  /** What happened. */
   title?: string;
+  /** Why, in the words of what failed. */
   message: string;
+  /** What is safe: "Your notes are unchanged." */
+  safe?: string;
   onRetry?: () => void;
 }
 
-export function ErrorState({ title = "Something went wrong", message, onRetry }: ErrorProps) {
+export function ErrorState({ title = "Something went wrong", message, safe, onRetry }: ErrorProps) {
   return (
     <div role="alert" className="ui-state is-error">
       <Icon name="alert" className="ui-state-icon size-6" />
       <p className="ui-state-title">{title}</p>
       <p className="ui-state-text">{message}</p>
+      {safe && <p className="ui-state-text">{safe}</p>}
       {onRetry && (
         <Button tone="primary" size="sm" onClick={onRetry}>
           Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface ErrorLineProps {
+  /** What happened and why, in one line: "The links could not be read: …". */
+  message: string;
+  /** What is safe, where a person may wonder. */
+  safe?: string;
+  /** The one button: "Try again", or what `action` names it. */
+  onRetry?: () => void;
+  action?: string;
+  className?: string;
+}
+
+/** The same for a part of a view, such as a panel or a list: a line or two at the left, with its button. */
+export function ErrorLine({ message, safe, onRetry, action = "Try again", className = "" }: ErrorLineProps) {
+  return (
+    <div role="alert" className={`ui-error-line ${className}`}>
+      <Icon name="alert" className="ui-error-line-icon size-4" />
+      <div className="ui-error-line-text">
+        <p>{message}</p>
+        {safe && <p>{safe}</p>}
+      </div>
+      {onRetry && (
+        <Button size="sm" onClick={onRetry}>
+          {action}
         </Button>
       )}
     </div>

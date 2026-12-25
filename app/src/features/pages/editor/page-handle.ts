@@ -11,6 +11,8 @@ import { scrollMotion } from "../../../lib/motion";
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import { findNamed } from "./blocks/block-names";
+import { commentMarksOf, type CommentMarks } from "../comments/comment-marks";
 import type { Clip } from "../page/title-paste";
 import { findMatches, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
@@ -52,6 +54,8 @@ export interface PageEditorHandle {
    * is in; false when the page has none. With `smooth` it moves there, unless
    * motion is off. */
   showHeading(text: string, nth?: number, smooth?: boolean): boolean;
+  /** The same for the block called `name` (`^name` in the file). */
+  showBlock(name: string): boolean;
   /** The page's headings (levels 1 to 3), from the document: the outline. */
   outline(): OutlineItem[];
   /** The page's own words, one block to a line, for the counts. */
@@ -108,6 +112,8 @@ export interface PageEditorHandle {
   paint(list: readonly Painted[]): void;
   /** The page as a talk: where the caret is in its sections, and what is chosen for their slides. */
   talk(): TalkEditor;
+  /** The lines under the words that open comments are about. */
+  comments: CommentMarks;
 }
 
 /** The most of a line that is kept to know it by. */
@@ -208,6 +214,15 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
       view.focus();
       return true;
     },
+    showBlock: (name) => {
+      const at = findNamed(view.state.doc, name);
+      if (at === null) return false;
+      revealPos(view, at);
+      select((now) => TextSelection.near(now.doc.resolve(Math.min(at + 1, now.doc.content.size))));
+      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
+      view.focus();
+      return true;
+    },
     outline: () => outlineOf(view.state.doc),
     pageWords: () => wordsOfPage(view.state.doc),
     find: (queries, { near, quiet } = {}) => {
@@ -254,5 +269,6 @@ export function handleFor(view: EditorView, { ctx, openFind, ...ways }: PageWays
     },
     paint: (list) => setPainted(view, list),
     talk: () => talkEditorOf(view.dom)!,
+    comments: commentMarksOf(() => view),
   };
 }

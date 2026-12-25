@@ -6,7 +6,7 @@ import { readBib, type Work } from "../core/bib";
 import { Directory } from "../core/directory";
 import { byFit, filesIn, namedBy, type FileInfo } from "../core/files";
 import { splitNote } from "../core/frontmatter";
-import { changedAt, languageOf, readNote, type NoteInfo } from "../core/note";
+import { changedAt, readNote, type NoteInfo } from "../core/note";
 import { isNote, isVisible } from "../core/paths";
 import { captioned, readable } from "../core/readable";
 import { sectionOf } from "../core/section";
@@ -55,6 +55,8 @@ export interface Drawn {
   info: NoteInfo;
   page: Page;
   backlinks: { path: string; title: string; icon: string; context: string }[];
+  /** The code of its language when its author says one, else "". */
+  language: string;
   /** The person's own maths commands, for a page with formulas. */
   maths: string;
 }
@@ -234,8 +236,8 @@ export class Library {
   async page(path: string, text?: string): Promise<Drawn | null> {
     const kept = text === undefined ? await this.store.get<Kept>("texts", path) : { path, sha: "", text };
     if (!kept) return null;
-    const { info, body } = readNote(path, kept.sha, kept.text);
-    const page = { ...readPage(body, await this.resolver(info, body)), lang: languageOf(kept.text) };
+    const { info, body, language } = readNote(path, kept.sha, kept.text);
+    const page = readPage(body, await this.resolver(info, body));
     const known = this.notes.get(path);
     const directory = this.directoryNow();
     const backlinks = known
@@ -247,7 +249,7 @@ export class Library {
           .map(({ note, context }) => ({ path: note.path, title: note.title, icon: note.icon, context }))
       : [];
     const maths = (await this.store.get<Kept>("texts", MATHS))?.text ?? "";
-    return { info, page, backlinks, maths };
+    return { info, page, backlinks, maths, language };
   }
 
   /** A note, or one section of it, to show inside another. Null when it is not here. */
@@ -256,7 +258,7 @@ export class Library {
     if (!kept) return null;
     const { info, body } = readNote(path, kept.sha, kept.text);
     const part = heading ? sectionOf(body, heading) : body;
-    return part === null ? null : { ...readPage(part, await this.resolver(info, part)), lang: languageOf(kept.text) };
+    return part === null ? null : readPage(part, await this.resolver(info, part));
   }
 
   async search(text: string, most: number): Promise<Results> {

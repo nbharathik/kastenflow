@@ -17,6 +17,9 @@ front of you. What each key does is in [Keys while you write](writing-keys.md).
 - [Split a page into sections](#split-a-page-into-sections)
 - [The panel beside a page](#the-panel-beside-a-page)
 - [Comment on a page](#comment-on-a-page)
+- [Links to one block](#links-to-one-block)
+- [Move blocks to another page](#move-blocks-to-another-page)
+- [Merge pages](#merge-pages)
 - [Read aloud](#read-aloud)
 - [Pictures from the web](#pictures-from-the-web)
 - [The page menu](#the-page-menu)
@@ -265,6 +268,9 @@ Comments are notes about a page that stay out of its text. Open the **Comments**
 or choose **Comments on this page** in the command palette. Select some words first if the comment
 is about them, and write in the field of a section or of the whole page.
 
+- **In the page itself**, select words and press **Ctrl+Alt+M**, or choose **Comment** in the bar
+  over them. The words get a soft line, and the margin counts the comments of a line. A click opens
+  a card to read, answer, correct your own words or resolve. **F8** goes to the next one.
 - **Resolve** puts a comment away, and **Show resolved** brings it back. Comments are not deleted.
 - When the words a comment was about are rewritten, it moves to **Detached**. **Attach here** pins
   it to the words you have selected now.
@@ -272,6 +278,54 @@ is about them, and write in the field of a section or of the whole page.
 
 Comments are kept in a small file beside the page, and go with the page when it is renamed, moved
 or put in the trash.
+
+## Links to one block
+
+A link can go to one paragraph, list item, table or quote of a page, not only to the page
+or one of its headings.
+
+- **Copy a link:** *Copy link to this block* in the block's menu, or **Ctrl+Alt+K** with
+  the cursor in the block. Paste it anywhere as text.
+- **Write one:** type `[[`, the page's title and `#^`. The page's blocks are listed by
+  their words; keep typing to find one. `[[#^` lists the blocks of the page you are on.
+- **Show the block itself:** paste a copied link on an empty line and pick *Show the block
+  here*, or write `![[Page#^name]]` on a line of its own. A list item comes with the items
+  in it. It changes when its page does, and the arrow beside it opens that page.
+
+The link goes to a short name that is written after the block in the file, `^k3x9ab`, as
+Obsidian does it. You do not see it on the page, only a small mark beside the block while
+you point at it. The name stays with the block as you edit, split or move it, and a copy of
+the block does not take it along. When a block is gone, its links still open the page and
+say so.
+
+## Move blocks to another page
+
+When part of a page has grown into something of its own, pick its blocks (one, or several
+with Shift) and open their menu from the handle or with **Ctrl+/**:
+
+- **Turn into → Page** makes a sub-page of them, named after their first heading or
+  their first words. From a journal day or a card it is a page of its own.
+- **Move to page…** puts them at the end of a page you choose. Type to find it; the pages
+  you opened last come first, and the last row makes a new page of the words you typed.
+
+A link to that page stands where the blocks were, and links to a heading that moved follow
+it. The text is moved exactly as it is written in the file. **Undo** in the notice, or
+**Ctrl+Z** outside the text, puts everything back in one step.
+
+This works for blocks on the page, in a toggle and in a column, and for items of a list.
+Blocks inside a callout or a quote have no such entries: move the whole box, or take the
+blocks out first. A footnote or a reference link the text uses goes along, and stays on the
+page too if it is still needed there.
+
+## Merge pages
+
+**Merge into…** in a page's ••• menu puts its text at the end of another page, under a
+heading with its title. Links to the page follow, the page itself goes to the trash, and the
+other page opens. **Undo** takes it all back.
+
+To merge several pages at once, pick them in the sidebar and press *Merge into a page* in
+the bar. Journal days, projects and smart pages cannot be merged, nor can a page that has
+sub-pages: move those first.
 
 ## Read aloud
 
@@ -322,7 +376,7 @@ this computer or the local network.
 ## The page menu
 
 The ••• menu at the top right has everything that can be done with the page. **Copy link**, **Open
-in** and **Opens in** come first, then font, text size and width, then **Duplicate**, **Move to…**,
+in** and **Opens in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
 **Save as template** and **Lock for agents**. **View** has ways to look at the page, among them its
 **Markdown file**. **Present & export** has **Copy as Markdown**, **Print or save as PDF** and
 **Export…**, which makes a PDF, a Word file, a web page or a Markdown file of the page ([What each export

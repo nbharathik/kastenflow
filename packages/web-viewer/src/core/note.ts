@@ -39,7 +39,7 @@ export interface NoteInfo {
 }
 
 /** Reads a note. Also gives its body and its headings, which the search index takes. */
-export function readNote(path: string, sha: string, text: string): { info: NoteInfo; body: string; headings: string[] } {
+export function readNote(path: string, sha: string, text: string): { info: NoteInfo; body: string; headings: string[]; language: string } {
   const { front, body } = splitNote(text);
   const ownTitle = textOf(front.title);
   const title = ownTitle || nameOf(path);
@@ -71,13 +71,9 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
     links: found.links,
     tasks: found.tasks,
   };
-  return { info, body, headings: found.headings };
-}
-
-/** The language a note names in its head (`language: da`); none when it names none, or something that is no language. */
-export function languageOf(text: string): string | undefined {
-  const tag = textOf(splitNote(text).front.language).trim();
-  return /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(tag) ? tag : undefined;
+  // Its language, when its author says it with a code.
+  const language = textOf(front.language);
+  return { info, body, headings: found.headings, language: /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language) ? language : "" };
 }
 
 const plain = (value: Yaml): string | string[] => (Array.isArray(value) ? textsOf(value) : textOf(value));

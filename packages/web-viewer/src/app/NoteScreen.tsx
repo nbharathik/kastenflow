@@ -69,7 +69,7 @@ export function NoteScreen({ id, heading, shown }: { id: string; heading: string
               </div>
             </div>
           )}
-          <PageView page={drawn.page} path={id} />
+          <PageView page={drawn.page} path={id} language={drawn.language} />
           <Under note={drawn.info} />
           <Backlinks drawn={drawn} />
         </article>
@@ -85,7 +85,7 @@ export function NoteScreen({ id, heading, shown }: { id: string; heading: string
   );
 }
 
-function Head({ drawn: { info, page } }: { drawn: Drawn }) {
+function Head({ drawn: { info } }: { drawn: Drawn }) {
   const vault = useSession((s) => s.vault);
   const today = useToday();
   const picture = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i.test(info.cover) ? vaultPath(info.path, info.cover) : null;
@@ -102,7 +102,7 @@ function Head({ drawn: { info, page } }: { drawn: Drawn }) {
           <NoteIcon note={info} />
         </div>
       )}
-      <h1 lang={page.lang}>
+      <h1>
         <Title of={info.title} />
       </h1>
       <p className="head-facts">

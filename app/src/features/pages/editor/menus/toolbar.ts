@@ -10,7 +10,8 @@ import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 
 import { selectionTools } from "../../../../plugins/contributions";
 import { readAloud } from "../../../aloud/registry";
-import { addHighlightItems } from "../../../annotations/toolbar-items";
+import { addHighlightItems, COMMENT_ICON } from "../../../annotations/toolbar-items";
+import { commentAt } from "../../comments/comment-registry";
 import { askAboutSelection } from "../ai/ask-here";
 import { applyColor, type LastColor, type NotionColor } from "../blocks/color";
 import { openAskMenu } from "../ai/ask-menu";
@@ -147,6 +148,7 @@ export function buildToolbar(builder: ToolbarBuilder): void {
     .addGroup("kasten", "Colour")
     .addItem("kasten-color", { icon: COLOR_ICON, label: "Colour", shortcut: shortcut("Ctrl+Shift+H"), menu: true, active: hasColor, onRun: openColorMenu })
     .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), menu: true, active: () => false, onRun: openTurnInto })
+    .addItem("kasten-comment", { icon: COMMENT_ICON, label: "Comment", shortcut: shortcut("Ctrl+Alt+M"), active: () => false, onRun: (ctx: Ctx) => commentAt(ctx.get(editorViewCtx).dom) })
     // Keeps the selection with the chat (loaded on demand: the chat is not part of the editor).
     .addItem("kasten-to-chat", { icon: CHAT_ICON, label: "Add to chat", shortcut: shortcut("Ctrl+Alt+L"), active: () => false, onRun: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) });
   // Hidden while this computer has no voice of its own (aloud-mark.css).

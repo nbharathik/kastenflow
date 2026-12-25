@@ -94,8 +94,6 @@ export interface Page {
   footnotes: Footnote[];
   /** Whether a formula is in it, so that the maths code is only loaded then. */
   math: boolean;
-  /** What it is written in (`da`), when its note says: for the voice that reads it. */
-  lang?: string | undefined;
 }
 
 /** What the renderer asks about the world outside the page's text. Every answer is plain data. */

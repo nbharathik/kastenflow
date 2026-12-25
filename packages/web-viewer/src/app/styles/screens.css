@@ -305,13 +305,32 @@ input::placeholder {
   counter-reset: slide;
 }
 .outline li {
-  display: flex;
-  gap: 14px;
-  padding: 8px var(--edge);
+  position: relative;
+  padding: 10px var(--edge) 10px calc(var(--edge) + 1.25rem + 14px);
   counter-increment: slide;
 }
+.outline h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.outline p {
+  margin-top: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.slide-notes {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .outline li::before {
-  min-width: 1.25rem;
+  position: absolute;
+  left: var(--edge);
+  width: 1.25rem;
   color: var(--faint);
   content: counter(slide);
   font-variant-numeric: tabular-nums;
@@ -361,4 +380,72 @@ input::placeholder {
 }
 .notes-name {
   margin-top: 12px;
+}
+
+/* The slides of a deck */
+.deck-frame {
+  margin-bottom: 20px;
+}
+.deck-frame iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--well);
+}
+.deck-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px var(--edge);
+}
+.deck-bar span {
+  min-width: 6rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.deck-bar button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+.deck-bar button:last-child {
+  margin-left: 12px;
+}
+.deck-bar button:disabled {
+  opacity: 0.35;
+}
+.deck-bar .back {
+  transform: scaleX(-1);
+}
+.deck-frame.large {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #000;
+  color: #fff;
+}
+.deck-frame.large iframe {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto !important;
+  background: #000;
+}
+.deck-frame.large span {
+  color: inherit;
+}
+.deck-trouble {
+  padding: 0 var(--edge) 16px;
+  color: var(--muted);
 }

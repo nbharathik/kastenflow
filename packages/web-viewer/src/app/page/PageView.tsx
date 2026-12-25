@@ -4,7 +4,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { isDay, noon } from "../../core/dates";
-import type { Block, Footnote, Inline, Item, Page, Target } from "../../render/index";
+import { pageLanguage, type Block, type Footnote, type Inline, type Item, type Page, type Target } from "../../render/index";
 import { useApp } from "../context";
 import { Icon } from "../parts";
 import type { Route } from "../routes";
@@ -25,7 +25,7 @@ export const HereContext = createContext<Here>({ path: "", depth: 0, footnotes: 
 const FIRST = 60;
 const STEP = 240;
 
-export function PageView({ page, path, depth = 0, whole = false }: { page: Page; path: string; depth?: number; whole?: boolean }) {
+export function PageView({ page, path, depth = 0, whole = false, language }: { page: Page; path: string; depth?: number; whole?: boolean; language?: string }) {
   const [most, setMost] = useState(whole ? Infinity : FIRST);
   const more = page.blocks.length > most;
   useEffect(() => {
@@ -34,10 +34,11 @@ export function PageView({ page, path, depth = 0, whole = false }: { page: Page;
     const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(() => setMost((n) => n + STEP), { timeout: 400 }) : setTimeout(() => setMost((n) => n + STEP), 30);
     return () => (typeof cancelIdleCallback === "function" ? cancelIdleCallback(idle as number) : clearTimeout(idle));
   }, [more, most]);
+  const found = useMemo(() => language || pageLanguage(page), [language, page]);
   const here = useMemo(() => ({ path, depth, footnotes: page.footnotes }), [path, depth, page.footnotes]);
   return (
     <HereContext.Provider value={here}>
-      <div className="page" lang={page.lang} data-growing={more || undefined}>
+      <div className="page" lang={found} data-growing={more || undefined}>
         <Blocks blocks={more ? page.blocks.slice(0, most) : page.blocks} />
         {!more && page.footnotes.length > 0 && (
           <section className="footnotes" aria-label="Footnotes">
