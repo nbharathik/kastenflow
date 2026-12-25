@@ -16,16 +16,40 @@ pub(crate) fn blob_id(bytes: &[u8]) -> Result<String> {
     Ok(Oid::hash_object(ObjectType::Blob, bytes)?.to_string())
 }
 
+/// Takes `path` out of `index` where git2 reads its backslash as a slash and
+/// finds nothing to remove: the list is made anew without it.
+fn remove_named(index: &mut Index, path: &str) -> Result<()> {
+    let entries: Vec<IndexEntry> = index.iter().collect();
+    if entries.iter().all(|entry| entry.path != path.as_bytes()) {
+        return Ok(());
+    }
+    index.clear()?;
+    for entry in entries.iter().filter(|e| e.path != path.as_bytes()) {
+        index.add(entry)?;
+    }
+    Ok(())
+}
+
 impl History {
     /// The id of the file `tree` holds at `path`, or None when it holds no
     /// file there (a folder or another repository counts as none).
     pub(crate) fn blob_id_at(&self, tree: &str, path: &str) -> Result<Option<String>> {
         let repo = self.repo();
-        let tree = repo.find_tree(Oid::from_str(tree)?)?;
-        let Ok(entry) = tree.get_path(Path::new(path)) else {
-            return Ok(None);
-        };
-        Ok((entry.kind() == Some(ObjectType::Blob)).then(|| entry.id().to_string()))
+        let mut tree = repo.find_tree(Oid::from_str(tree)?)?;
+        // Name by name: asked for as a path, git2 turns a backslash into a
+        // slash on Windows, and a name with one would not be found.
+        let mut parts = path.split('/').peekable();
+        while let Some(part) = parts.next() {
+            let Some((kind, id)) = tree.get_name(part).map(|e| (e.kind(), e.id())) else {
+                return Ok(None);
+            };
+            match (kind, parts.peek()) {
+                (Some(ObjectType::Blob), None) => return Ok(Some(id.to_string())),
+                (Some(ObjectType::Tree), Some(_)) => tree = repo.find_tree(id)?,
+                _ => return Ok(None),
+            }
+        }
+        Ok(None)
     }
 
     /// Whether the vault's file system takes `a.md` and `A.md` for one
@@ -51,6 +75,10 @@ impl History {
         let mut index = Self::fresh_index(&repo)?;
         for (path, kept) in paths.iter().filter(|(p, _)| !local_only(p)) {
             let rel = Path::new(path);
+            if !*kept && cfg!(windows) && path.contains('\\') {
+                remove_named(&mut index, path)?;
+                continue;
+            }
             if *kept {
                 index.add_path(rel)?;
             } else if index.get_path(rel, 0).is_some() {

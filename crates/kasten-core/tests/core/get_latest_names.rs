@@ -82,6 +82,24 @@ fn send(remote: &Path, files: &[(&str, &str)], pointer: Option<&str>) {
         .unwrap();
 }
 
+/// Takes a folder at the top out of the backup itself.
+fn take_away(remote: &Path, folder: &str) {
+    let repo = Repository::open(remote).unwrap();
+    let branch = repo
+        .references()
+        .unwrap()
+        .flatten()
+        .find(|r| r.is_branch())
+        .unwrap();
+    let parent = branch.peel_to_commit().unwrap();
+    let mut left = repo.treebuilder(Some(&parent.tree().unwrap())).unwrap();
+    left.remove(folder).unwrap();
+    let tree = repo.find_tree(left.write().unwrap()).unwrap();
+    let who = Signature::now("Other", "other@example.com").unwrap();
+    repo.commit(branch.name().ok(), &who, &who, "gone", &tree, &[&parent])
+        .unwrap();
+}
+
 /// The backup both computers of `two` push to.
 fn backup(two: &Two) -> std::path::PathBuf {
     two.b_root.with_extension("remote.git")
@@ -96,8 +114,20 @@ fn backed_up(k: &Kasten, remote: &Path, path: &str) -> bool {
         .flatten()
         .find(|r| r.is_branch())
         .unwrap();
-    let tree = branch.peel_to_tree().unwrap();
-    tree.get_path(Path::new(path)).is_ok()
+    // Name by name: asked for as a path, git2 turns a backslash into a slash
+    // on Windows and looks for another file.
+    let mut id = branch.peel_to_tree().unwrap().id();
+    for name in path.split('/') {
+        let entry = repo
+            .find_tree(id)
+            .ok()
+            .and_then(|tree| tree.get_name(name).map(|e| e.id()));
+        let Some(entry) = entry else {
+            return false;
+        };
+        id = entry;
+    }
+    true
 }
 
 const HOOKED: &str = "[core]\n\tfsmonitor = \"touch ran\"\n";
@@ -172,6 +202,17 @@ fn a_name_windows_does_not_have_stops_no_sync_and_is_lost_nowhere() {
     two.b.commit_external().unwrap();
     for name in names {
         assert!(backed_up(&two.b, &remote, name), "{name}");
+    }
+    // Once the others take them away, they are gone here as well.
+    take_away(&remote, "assets");
+    two.b.get_latest(at(2)).unwrap();
+    two.b
+        .create(&kasten_core::history::Actor::Human, &page("Later"), NOW)
+        .unwrap();
+    two.b.commit_edits().unwrap();
+    for name in names {
+        assert!(!two.b_root.join(name).exists(), "{name}");
+        assert!(!backed_up(&two.b, &remote, name), "{name}");
     }
 }
 
