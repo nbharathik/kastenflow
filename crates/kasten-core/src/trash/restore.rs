@@ -231,6 +231,9 @@ pub fn restore_animation(
     })
 }
 
+/// Asked with every (trashed, restored) move before the first is made.
+type BeforeMoves<'a> = dyn Fn(&[(String, String)], &mut Rollback) -> Result<()> + 'a;
+
 /// Puts a trashed PDF back with the highlights file that went with it, under
 /// the name `free` gives for where it was; returns every (trashed, restored)
 /// move, the PDF's first. Every step is noted in `done`: the caller puts them
@@ -240,7 +243,7 @@ pub(crate) fn restore_pdf(
     vault: &Vault,
     trashed: &str,
     free: impl FnOnce(&str) -> Result<String>,
-    before: &dyn Fn(&[(String, String)], &mut Rollback) -> Result<()>,
+    before: &BeforeMoves<'_>,
     done: &mut Rollback,
 ) -> Result<Vec<(String, String)>> {
     use crate::companions::HIGHLIGHTS;
