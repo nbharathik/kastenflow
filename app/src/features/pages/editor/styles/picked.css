@@ -28,13 +28,15 @@
   --picked-reach: 10px;
   --picked-inside: 0 0 transparent;
   --picked-up: 0 0 transparent;
+  --picked-line: 0 0 transparent;
   outline: none;
   border-radius: var(--picked-corner);
   background-color: var(--picked-paint);
   box-shadow:
     var(--picked-inside),
     0 0 0 var(--picked-room) var(--picked-paint),
-    var(--picked-up);
+    var(--picked-up),
+    var(--picked-line);
   animation: kasten-picked var(--motion-fast) var(--ease-standard);
 
   &.kasten-range-picked:not(.is-first-picked) {
@@ -106,6 +108,19 @@
   }
 }
 
+/* Picked with the keyboard there is no pointer beside it, and the tint alone is faint: a thin line of the accent down its
+   side, in the room beside the text, all the way up to the block before it. */
+:root[data-by-keys] .kasten-page-editor .milkdown .ProseMirror :is(.kasten-range-picked, .ProseMirror-selectednode:not(span, a, img, .list-item), .milkdown-list-item-block.selected, .milkdown-code-block.selected, .milkdown-image-block.selected) {
+  --picked-line: calc(-2px - var(--picked-room)) 0 var(--color-accent);
+
+  &.kasten-range-picked:not(.is-first-picked) {
+    --picked-line:
+      calc(-2px - var(--picked-room)) 0 var(--color-accent),
+      calc(-2px - var(--picked-room)) calc(-0.5 * var(--picked-reach)) var(--color-accent),
+      calc(-2px - var(--picked-room)) calc(-1 * var(--picked-reach)) var(--color-accent);
+  }
+}
+
 /* A list item picked whole is marked on its block (above), not on the row in it. */
 .kasten-page-editor .milkdown .ProseMirror li.list-item.ProseMirror-selectednode {
   outline: none;
@@ -135,6 +150,11 @@
 .kasten-page-editor .milkdown .ProseMirror :is(.kasten-embed.ProseMirror-selectednode, img.ProseMirror-selectednode, .milkdown-image-inline.selected:not(.empty)) {
   outline: none;
   box-shadow: 0 0 0 3px var(--notion-selection);
+}
+
+/* By keyboard the ring is a thin line that can be found. */
+:root[data-by-keys] .kasten-page-editor .milkdown .ProseMirror :is(.kasten-embed.ProseMirror-selectednode, img.ProseMirror-selectednode, .milkdown-image-inline.selected:not(.empty), :is(span, a).ProseMirror-selectednode:not(.kasten-embed), .kasten-math:is(.is-selected, .is-open)) {
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 /* High Contrast draws no tints or shadows: a line in the system's own colour. */

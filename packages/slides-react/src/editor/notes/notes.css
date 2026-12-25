@@ -126,11 +126,11 @@
   min-height: 0;
 }
 
-/* On the strip, at its end. A long name is cut short, so that the strip stays one line. */
+/* On the strip, near its end, before the button that reads the notes aloud. A long name is cut short, so that the strip stays one line. */
 .ks-notes-tools {
   position: absolute;
   top: 1px;
-  right: 8px;
+  right: 42px;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -154,4 +154,20 @@
   max-width: 220px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Read aloud, at the end of the strip over the notes. */
+.ks-notes-aloud.ks-btn {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  z-index: 6;
+  height: 26px;
+}
+/* At the window's edge: its words go to the left of it. */
+.ks-notes-aloud[data-tip]:hover::after,
+.ks-notes-aloud[data-tip]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
 }

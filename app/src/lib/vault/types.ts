@@ -141,6 +141,13 @@ export interface TaskSet {
   takenBack: boolean;
 }
 
+/** An AI action just kept, with the name it got. */
+export interface SavedAiAction {
+  path: string;
+  title: string;
+  commit: string | null;
+}
+
 export interface VaultClient
   extends SourceOps,
     ImportOps,
@@ -356,6 +363,8 @@ export interface VaultClient
   /** Keeps a sound for a slide in place of the one it had. `kind` is the ending of its file. */
   saveVoice?(said: { deck: string; slide: string; kind: string; ms: number; clicks: number[] }, sound: Uint8Array): Promise<DeckVoice>;
   removeVoice?(deck: string, slide: string): Promise<DeckVoice>;
+  /** Keeps `instruction` as an AI action of the vault, a new file; each of `fields` stands in it as `{{name}}`. */
+  saveAiAction?(title: string, instruction: string, fields: string[]): Promise<SavedAiAction>;
   /** Keeps `text` as the maths commands, written against the file with `baseHash`. */
   saveMathMacros?(baseHash: string, text: string): Promise<MathMacrosSaved>;
   proposals(): Promise<Proposal[]>;

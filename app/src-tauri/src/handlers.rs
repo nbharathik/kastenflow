@@ -469,6 +469,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         chat::write::ai_write,
         chat::write::ai_write_stop,
         chat::actions::commands::ai_actions,
+        chat::actions::commands::save_ai_action,
         chat::actions::commands::ai_action_run,
         chat::commands::chat_send,
         chat::cli::commands::agents_list,

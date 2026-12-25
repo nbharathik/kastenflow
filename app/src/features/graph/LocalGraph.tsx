@@ -61,6 +61,7 @@ export function LocalGraph({ note, onClose }: { note: Pick<NoteMeta, "path" | "t
     },
     createAt: () => {},
     linkTo: () => {},
+    linkOnto: () => {},
   };
 
   const others = Math.max(0, model.nodes.length - 1);

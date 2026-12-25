@@ -9,20 +9,8 @@ import { useEffect, useState } from "react";
 import { Icon } from "../../../../ui/Icon";
 import { ICONS, type IconName } from "../../../../ui/icons";
 import { useChat } from "../../../chat/store";
-import type { ActionCatalog, ActionNeed, AiAction } from "../../../chat/types";
-
-/** What the editor has to give an action. */
-export interface Have {
-  selection: boolean;
-  project: boolean;
-}
-
-/** Whether the editor can run `action` with `have`. */
-export function runnable(action: AiAction, have: Have): boolean {
-  if (!action.where.includes("editor")) return false;
-  const available: Record<ActionNeed, boolean> = { selection: have.selection, page: true, nearby: true, sources: false, pdf: false, highlights: false, project: have.project, journal: true };
-  return action.needs.every((need) => available[need]);
-}
+import type { ActionCatalog, AiAction } from "../../../chat/types";
+import { runnable, type Have } from "./ask-here";
 
 export const iconOf = (action: AiAction): IconName => (action.icon in ICONS ? (action.icon as IconName) : "sparkle");
 

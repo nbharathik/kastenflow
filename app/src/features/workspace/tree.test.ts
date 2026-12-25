@@ -73,6 +73,9 @@ describe("tree", () => {
     expect(projectNotes(notes, study).map((n) => n.title)).toEqual(["Draft 2", "Draft 10", "card"]);
     expect(inboxCards(notes).map((n) => n.title)).toEqual(["b", "a"]);
     expect(journalDays(notes).map((n) => n.title)).toEqual(["2026-09-02", "2026-09-01"]);
+    // A project's own journal is not the vault's.
+    const theirs = note("projects/trip/journal/2026/2026-09-03.md", { kind: "journal", project: "trip", title: "2026-09-03" });
+    expect(journalDays([...notes, theirs]).map((n) => n.title)).toEqual(["2026-09-02", "2026-09-01"]);
     expect(templates(notes).map((n) => n.path)).toEqual(["templates/paper.md"]);
     expect(openable(notes)).toHaveLength(notes.length - 1);
   });

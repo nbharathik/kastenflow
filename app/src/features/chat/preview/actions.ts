@@ -3,6 +3,8 @@
 // are files; this is the same twenty-three, so the editor's and the reader's menus can
 // be tried without it.
 
+import type { VaultClient } from "../../../lib/vault/types";
+import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import type { ActionCatalog, AiAction } from "../types";
 
 const base = { version: 1, builtIn: true, path: null } as const;
@@ -286,4 +288,15 @@ export const BUILT_IN_ACTIONS: AiAction[] = [
   },
 ];
 
-export const BUILT_IN_CATALOG: ActionCatalog = { actions: BUILT_IN_ACTIONS, problems: [] };
+
+/** The actions kept in the preview's own vault after them, read as they are written there: a title and fields as JSON on a line. */
+export async function previewCatalog(vault: VaultClient | null): Promise<ActionCatalog> {
+  const files = (await (vault as { aiActionFiles?(): Promise<{ path: string; text: string }[]> } | null)?.aiActionFiles?.()) ?? [];
+  const own = files.map(({ path, text }): AiAction => {
+    const { prefix, body } = splitFrontmatter(text);
+    const line = (key: string): unknown => JSON.parse(new RegExp(`^${key}: (["[].*)$`, "m").exec(prefix)?.[1] ?? "null");
+    const slug = path.slice(path.lastIndexOf("/") + 1, -3);
+    return { slug, title: String(line("title") ?? slug), icon: "sparkle", needs: [], optional: ["selection", "page"], writes: "insert", where: ["editor", "chat"], version: 1, fields: (line("fields") as string[] | null) ?? [], instruction: body.trim(), builtIn: false, path };
+  });
+  return { actions: [...BUILT_IN_ACTIONS, ...own], problems: [] };
+}
