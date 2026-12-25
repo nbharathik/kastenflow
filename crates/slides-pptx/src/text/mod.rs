@@ -7,7 +7,7 @@ pub mod lists;
 pub mod metrics;
 mod para;
 pub mod resolve;
-mod run;
+pub mod run;
 
 pub use para::write_level;
 

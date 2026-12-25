@@ -113,12 +113,7 @@ pub fn convert(cx: &mut Cx, pic: &Node, out: &mut Vec<Element>) {
 
 /// The animation a picture was made from, when an export of a deck left its name in the picture's tags.
 fn animation_of(cx: &mut Cx, props: &Node) -> Option<(String, Option<Value>)> {
-    let id = props
-        .at(&["p:custDataLst", "p:tags"])
-        .and_then(|tags| tags.attr("r:id"))?;
-    let rel = cx.part.rels.get(id)?.clone();
-    let part = cx.imp.pkg.target(&cx.part.name, &rel)?;
-    film::read(&cx.imp.pkg.dom(&part).ok()?.root)
+    film::read(&cx.tags_of(props)?.root)
 }
 
 /// A shape that is a picture cut to a shape, as some programs save a picture with rounded corners.

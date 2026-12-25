@@ -65,7 +65,7 @@ fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
     }
     let numbers = deck.theme.master.iter();
     numbers
-        .filter(|element| shows_field(element, "slideNumber"))
+        .filter(|element| shows_field(element, crate::numbers::FIELD))
         .cloned()
         .collect()
 }
@@ -102,13 +102,13 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     }
     if !footer.is_empty() {
         cx.ids.assign(&footer);
+        cx.theme_drawn = true;
         write_all(&mut x, cx, &footer, &Env::default());
+        cx.theme_drawn = false;
     }
     x.close();
     if let Some(tags) = &cx.tags {
-        x.open("p:custDataLst");
-        x.leaf("p:tags", &[("r:id", tags)]);
-        x.close();
+        crate::markers::write_link(&mut x, tags);
     }
     x.close();
     x.open("p:clrMapOvr");
