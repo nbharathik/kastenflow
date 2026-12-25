@@ -9,37 +9,42 @@ import { lengthWords, sentence, usedWords, waitingWords } from "./words";
 const draft = (part: Partial<Draft>): Draft => ({ ...emptyDraft(), title: "One", ...part });
 
 describe("an automation in a sentence", () => {
-  it("says when, what, and that it waits", () => {
+  it("says when, what, and that it only proposes", () => {
     expect(STARTERS.map(({ draft }) => sentence(draft))).toEqual([
-      "Every Friday at 16:00, fills a weekly review page and waits for your look.",
-      "Every day at 17:00, asks the built-in chat and waits for your look.",
-      "Every Monday at 09:00, lists the projects that sleep in the journal and waits for your look.",
-      "Every Sunday at 10:00, lists links you could make on a page and waits for your look.",
-      "Every day at 18:00, sums up the day in the journal and waits for your look.",
+      "Every Friday at 16:00: gather your week and propose a review page.",
+      "Every day at 17:00: ask the built-in chat and propose its changes.",
+      "Every Monday at 09:00: find the projects that sleep and propose a list for the journal.",
+      "Every Sunday at 10:00: find links you could make and propose a page of them.",
+      "Every day at 18:00: gather your day and propose a summary for the journal.",
     ]);
   });
 
   it("names the steps in their order, and projects by their title", () => {
     const reading = draft({ when: { kind: "tag", tag: "#read-later" }, steps: [{ kind: "move", project: "reading" }, { kind: "journal", text: "{{link}}" }] });
-    expect(sentence(reading, () => "Reading")).toBe("When a note gets #read-later, moves it to project Reading, adds a line to the journal and waits for your look.");
+    expect(sentence(reading, () => "Reading")).toBe("When a note gets #read-later: propose to move it to project Reading and add a line to the journal.");
+  });
+
+  it("tells an agent after the steps before it", () => {
+    const both = draft({ when: { kind: "tag", tag: "paper" }, steps: [{ kind: "journal", text: "{{link}}" }, { kind: "ask", engine: "codex" }] });
+    expect(sentence(both)).toBe("When a note gets #paper: propose to add a line to the journal, then ask Codex and propose its changes.");
   });
 
   it("says honestly when nothing is looked at first", () => {
     const direct = draft({ when: { kind: "capture" }, steps: [{ kind: "add-tag", tag: "new" }, { kind: "journal", text: "x" }], withoutReview: true });
-    expect(sentence(direct)).toBe("When something is captured, gives it #new and adds a line to the journal. This is written at once, without your look.");
+    expect(sentence(direct)).toBe("When something is captured: give it #new and add a line to the journal, without asking you.");
   });
 
   it("has words for every start, and for what is not filled in yet", () => {
     const starts = (when: Draft["when"]) => sentence(draft({ when }));
     const week = (...days: string[]) => starts({ kind: "time", every: "week", at: "08:00", days: days as never });
-    expect(week("wednesday", "monday")).toBe("Every Monday and Wednesday at 08:00. It does nothing yet.");
+    expect(week("wednesday", "monday")).toBe("Every Monday and Wednesday at 08:00: nothing yet.");
     expect(week("monday", "tuesday", "wednesday", "thursday", "friday")).toMatch(/^Every weekday at/);
     expect(week()).toMatch(/^Every week at/);
-    expect(starts({ kind: "time", every: "month", at: "08:00", day: 2 })).toMatch(/^On the 2nd of every month at 08:00\./);
+    expect(starts({ kind: "time", every: "month", at: "08:00", day: 2 })).toMatch(/^On the 2nd of every month at 08:00:/);
     expect(starts({ kind: "time", every: "month", at: "08:00", day: 31 })).toMatch(/^On the 31st of every month \(or its last day\) at/);
     expect(starts({ kind: "time", every: "month", at: "08:00", day: 11 })).toMatch(/^On the 11th/);
-    expect(starts({ kind: "button" })).toMatch(/^When you press Run\./);
-    expect(starts({ kind: "tag", tag: "" })).toMatch(/^When a note gets a tag\./);
+    expect(starts({ kind: "button" })).toMatch(/^When you press Run:/);
+    expect(starts({ kind: "tag", tag: "" })).toMatch(/^When a note gets a tag:/);
   });
 });
 
