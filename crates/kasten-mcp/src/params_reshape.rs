@@ -9,9 +9,9 @@ use serde_json::{Map, Value};
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct MergeNotesArgs {
-    /// The page that stays: its id, title or path.
+    /// The page that stays.
     pub into: String,
-    /// The pages to put at its end, in this order (at most 20). They go to the trash.
+    /// Put at its end in this order, at most 20, then trashed.
     pub from: Vec<String>,
 }
 
@@ -19,12 +19,12 @@ pub struct MergeNotesArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct SplitPageArgs {
-    /// The page's id, title or path.
+    /// Id, title or path.
     pub note: String,
-    /// Only the sections under these headings.
+    /// Only these sections.
     #[serde(default)]
     pub headings: Vec<String>,
-    /// Or every section at this heading level, 1 to 6. With neither: the highest level the page has more than one of.
+    /// Or all at this level, 1 to 6. With neither: the highest it has more than one of.
     pub level: Option<u8>,
 }
 
@@ -32,11 +32,11 @@ pub struct SplitPageArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct FindDuplicatesArgs {
-    /// Only pages like this one: its id, title or path.
+    /// Only pages like this one.
     pub note: Option<String>,
-    /// Only in this project (its folder name or title).
+    /// Only in this project.
     pub project: Option<String>,
-    /// At most this many pairs (default 20, at most 200).
+    /// Most pairs: 20, up to 200.
     pub limit: Option<usize>,
 }
 
@@ -46,12 +46,12 @@ pub struct FindDuplicatesArgs {
 pub struct ProjectOutlineArgs {
     /// The project's title or folder name.
     pub project: String,
-    /// Leave the headings out and list only the pages.
+    /// Without headings.
     #[serde(default)]
     pub pages_only: bool,
-    /// Only this page and those below it: its id, title or path.
+    /// Only this page and those below it.
     pub page: Option<String>,
-    /// Start at this page of the list: a long one says where the next part begins.
+    /// Where to go on: a long outline says.
     pub from: Option<usize>,
 }
 
