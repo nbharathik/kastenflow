@@ -648,14 +648,14 @@ AI is optional, and you bring the model.
   the chat's steps on the files as they are now and lists any step it had
   to leave out. A rename, a move, the trash, a rewrite of a whole note, a
   tag schema or a template is never run in a preview: it goes to Review as
-  a proposal for you to accept or reject. Choose **Apply directly** under
-  the message box to have its changes saved as it makes them. Changes you
+  a proposal for you to accept or reject. Choose **Apply directly** in the
+  chat's ••• menu to have its changes saved as it makes them. Changes you
   have not applied are kept with the chat, so they are still waiting
   after you close and open KastenFlow (they live in the vault's cache
   folder, never in your notes), and the search and the chips see your
   notes as they are, not the waiting changes. Agents connected over MCP
   are not affected.
-- **Look only.** The same menu under the message box has **Look only**:
+- **Look only.** The chat's ••• menu also has **Look only**:
   the chat reads your notes and has no tool that changes anything, a
   coding agent such as Claude Code included. Changes that were waiting
   stay for you to apply or discard.
