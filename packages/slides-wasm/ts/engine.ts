@@ -3,9 +3,9 @@
 
 import init, { type InitInput, SlidesEngine, builtInLayouts as layoutNames, expandElement, formatVersion, pageSizes as sizes, readingOrder as orderOf, specs, themeNames, warmUp as warm } from "../pkg/slides_wasm.js";
 import { applyChanges } from "./changes.ts";
-import { SlidesError } from "./errors.ts";
+import { guard } from "./errors.ts";
 import { type ExportOptions, type ExportWarning, type PptxExport, packPictures } from "./export.ts";
-import type { Changes, Deck, Element, Measures, OpMap, OpName, Probe, Report, Theme } from "./generated/index.ts";
+import type { Changes, Deck, Element, Look, Measures, OpMap, OpName, Probe, Report, Slide, Theme } from "./generated/index.ts";
 import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
@@ -53,23 +53,23 @@ export interface OpSpec {
 /** `joined` says that the change is part of the last step of undo rather than one of its own (`applyIntoLast`). */
 export type Listener = (deck: Deck, changes: Changes, joined: boolean) => void;
 
+/** Another way to show what is on a slide, made of its own content: its name, a line on it, and the slide as it would be. */
+export interface SlideIdea {
+  look: Look;
+  label: string;
+  hint: string;
+  slide: Slide;
+}
+
 /** What a new deck is made of besides its title and theme. */
 export interface NewDeckOptions {
   /** The size of its slides in slide units (1/96 inch); 960 by 540 when left out. */
   size?: { w: number; h: number };
-  /** Start with the theme's example slides (a title, a section, a list, two columns, a picture beside words, a quote and a closing slide) instead of a title slide alone. */
+  /** Start with the example slides, a short talk that uses the theme's layouts, instead of a title slide alone. */
   examples?: boolean;
 }
 
 const randomSeed = (): number => Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
-
-function guard<T>(run: () => T): T {
-  try {
-    return run();
-  } catch (thrown) {
-    throw SlidesError.from(thrown);
-  }
-}
 
 /** The operations that put words on a slide, or make the box they are in. */
 const WRITES: ReadonlySet<OpName> = new Set<OpName>(["set_text", "set_rich_text", "add_elements", "set_layout"]);
@@ -126,6 +126,11 @@ export class DeckEngine {
   /** The deck as it is now. A new object after every change; slides that did not change are the same objects. */
   get deck(): Deck {
     return this.current;
+  }
+
+  /** The other looks the slide could have, best first, each with the slide as it would be. `rearrange_slide` gives it one. */
+  ideas(slide: string): SlideIdea[] {
+    return JSON.parse(guard(() => this.raw.ideas(slide))) as SlideIdea[];
   }
 
   /** The deck as a Markdown outline: a heading for each slide, its text, and its notes. */

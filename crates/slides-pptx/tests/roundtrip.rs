@@ -126,7 +126,7 @@ fn every_template_with_its_example_slides_comes_back_at_every_page_size() {
                 (w, h),
                 "{name} comes back at its own size"
             );
-            assert_eq!(back.deck.slides.len(), 7, "{name}");
+            assert_eq!(back.deck.slides.len(), deck.slides.len(), "{name}");
         }
     }
 }

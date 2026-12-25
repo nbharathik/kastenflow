@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../preview/memory-vault";
@@ -82,23 +82,20 @@ describe("NotePage", () => {
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.path)).toEqual(["library/links.md", "library/welcome.md"]);
   });
 
-  it("folds sub-pages, the pages that link here and details into toggles", async () => {
+  it("lists its sub-pages, and folds the pages that link here and its details into one line", async () => {
     await open("library/welcome.md");
     const footer = screen.getByRole("contentinfo", { name: "About this page" });
-    // Closed until asked: only the toggles show.
-    expect(footer.textContent).not.toContain("First steps");
-    const subpages = screen.getByRole("button", { name: /Sub-pages/ });
-    expect(subpages.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(subpages);
-    expect(footer.textContent).toContain("First steps");
-    fireEvent.click(await screen.findByRole("button", { name: "1 page links here" }));
+    expect(within(footer).getByRole("region", { name: "Sub-pages" }).textContent).toContain("First steps");
+    const line = await screen.findByRole("button", { name: "1 link, details" });
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(footer.textContent).not.toContain("library/welcome.md");
+    fireEvent.click(line);
     expect(footer.textContent).toContain("Links");
     expect(footer.textContent).toContain("Start at Welcome today.");
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(footer.textContent).toContain("library/welcome.md");
-    // A toggle left open stays open on the next page.
+    // A line left open stays open on the next page.
     cleanup();
     await open("library/links.md");
-    expect(screen.getByRole("button", { name: "Details" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: /[Dd]etails$/ }).getAttribute("aria-expanded")).toBe("true");
   });
 });

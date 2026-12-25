@@ -2,7 +2,7 @@
 // on, table or gallery, the sort and the filters of the All tab. A convenience:
 // the saved tables themselves live in the project page.
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { readDateFilter } from "../../library/date-filter";
 import { DEFAULT_SORT, NO_FILTERS, type ItemFilters, type Sort, type SortKey } from "./items";
@@ -49,9 +49,30 @@ function load(folder: string): OverviewPrefs {
   }
 }
 
+/** What a tab is asked to be shown on, from outside the overview: `showOverviewTab`. */
+const ASKED = "kasten-overview-tab";
+
+/** Makes the overview of the project in `folder` show `tab`, whether it is open already or opens next. */
+export function showOverviewTab(folder: string, tab: string): void {
+  try {
+    localStorage.setItem(KEY(folder), JSON.stringify({ ...load(folder), tab }));
+  } catch {
+    // An overview that is open hears it below.
+  }
+  window.dispatchEvent(new CustomEvent(ASKED, { detail: { folder, tab } }));
+}
+
 /** The project's overview preferences and a way to change some of them. */
 export function useOverviewPrefs(folder: string): [OverviewPrefs, (patch: Partial<OverviewPrefs>) => void] {
   const [prefs, setPrefs] = useState<OverviewPrefs>(() => load(folder));
+  useEffect(() => {
+    const hear = (event: Event) => {
+      const asked = (event as CustomEvent<{ folder: string; tab: string }>).detail;
+      if (asked.folder === folder) setPrefs((current) => ({ ...current, tab: asked.tab }));
+    };
+    window.addEventListener(ASKED, hear);
+    return () => window.removeEventListener(ASKED, hear);
+  }, [folder]);
   const patch = useCallback(
     (change: Partial<OverviewPrefs>) => {
       setPrefs((current) => {

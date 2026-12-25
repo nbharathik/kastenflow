@@ -23,6 +23,8 @@ export interface UpdatePrefs {
   asked?: boolean;
   /** The version that ran last, to say what is new after an update. */
   ran?: string;
+  /** The version this one was updated to, until its "What's new" has been opened. */
+  news?: string;
 }
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
@@ -38,6 +40,7 @@ export function loadUpdates(): UpdatePrefs {
       skipped: text(saved?.skipped),
       asked: saved?.asked === true,
       ran: text(saved?.ran),
+      news: text(saved?.news),
     };
   } catch {
     return { auto: false, download: true, checked: 0 };

@@ -15,4 +15,8 @@ base: string,
  * that cannot be broken; `text` is laid out in the room to find how tall it comes out. Absent when
  * no word is such.
  */
-narrow?: Text | null, };
+narrow?: Text | null, 
+/**
+ * The width this piece is laid out in, when it is not the element's: the columns of a table's cell.
+ */
+areaWidth?: number | null, };

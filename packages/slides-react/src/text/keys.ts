@@ -2,7 +2,7 @@
 // and indent, plus what the arrow, delete and select-all keys do already.
 
 import { baseKeymap, chainCommands, deleteSelection, joinBackward, selectNodeBackward } from "prosemirror-commands";
-import { redo, undo } from "prosemirror-history";
+import { redo, undo, undoDepth } from "prosemirror-history";
 import { keydownHandler } from "prosemirror-keymap";
 import { Plugin } from "prosemirror-state";
 
@@ -41,6 +41,8 @@ export interface BoxKeys {
   tab(back: boolean): boolean;
   /** Enter, wherever the caret is. */
   enter(): boolean;
+  /** Undo in a box that is empty and has nothing of its own to undo. */
+  undo(): boolean;
 }
 
 /** Whether the selection begins in an item of a list. */
@@ -86,7 +88,11 @@ export function keyBindings(ctx: EditorContext, hooks: KeyHooks): Record<string,
   bind(["Backspace"], chainCommands(deleteSelection, backspaceStart(ctx), joinBackward, selectNodeBackward));
   // Local history: while the box is being edited, undo is the box's own, even when it has nothing left to undo,
   // so the host's undo never acts on the deck under the words being typed.
-  bind(["Mod-z"], (state, dispatch) => undo(state, dispatch) || true);
+  // An empty box with nothing of its own to undo has no such words: there it may be the host's.
+  bind(["Mod-z"], (state, dispatch) => {
+    if (undoDepth(state) === 0 && state.doc.textContent === "" && hooks.boxKeys?.undo()) return true;
+    return undo(state, dispatch) || true;
+  });
   bind(["Mod-y", "Mod-Shift-z", "Mod-Shift-Z"], (state, dispatch) => redo(state, dispatch) || true);
   letter("a", (state, dispatch) => {
     dispatch?.(state.tr.setSelection(wholeText(state)));

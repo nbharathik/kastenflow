@@ -1,7 +1,7 @@
 // The status bar's backup item: how fresh the backup is, and a popover with
 // what to do about it. In the browser preview there is no backup to show.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { inDemo } from "../../demo/flag";
 import { useInterval } from "../../lib/use-interval";
@@ -24,10 +24,6 @@ export function BackupStatusButton() {
   const [, setNow] = useState(0);
   const anchor = useRef<HTMLButtonElement>(null);
 
-  // Read again when the vault's status moves (a commit, a push) and each minute, so "2 minutes ago" stays true.
-  useEffect(() => {
-    void useBackupStatus.getState().refresh();
-  }, [vault?.backup.lastPush, vault?.backup.state, vault?.pending]);
   useInterval(() => setNow((n) => n + 1), 60_000);
 
   if (!client || (client.kind !== "vault" && !inDemo()) || !canBackUp() || !vault) return null;

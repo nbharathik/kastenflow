@@ -170,6 +170,7 @@ fn a_folder_that_is_not_a_bundle_is_not_taken_for_one() {
     let options = ImportOptions {
         kind: Some(ImportKind::Bundle),
         project: None,
+        ..ImportOptions::default()
     };
     let err = into
         .k
@@ -195,6 +196,7 @@ fn a_bundle_can_still_be_read_as_markdown_when_the_person_says_so() {
     let options = ImportOptions {
         kind: Some(ImportKind::Markdown),
         project: None,
+        ..ImportOptions::default()
     };
     let plan = case
         .into

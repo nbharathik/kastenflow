@@ -3,33 +3,10 @@
    dashboard's. */
 
 .kasten-review {
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 40px 24px 96px;
-}
-@media (min-width: 640px) {
-  .kasten-review {
-    padding-inline: 48px;
-  }
-}
-
-.kasten-review-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-.kasten-review-head h1 {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-28);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  padding-bottom: 96px;
 }
 
 .kasten-review-sub {
-  margin-top: 4px;
   color: var(--color-muted);
   font-size: var(--text-14);
   line-height: 1.5;

@@ -35,21 +35,20 @@ pub fn space_points(spacing: Spacing, size: f64) -> f64 {
 /// The style a level describes, with the file's colour and font kept as they are.
 pub fn text_style(level: &Level) -> TextStyle {
     let size = level.run.size.unwrap_or(DEFAULT_SIZE);
+    let color = level
+        .run
+        .color
+        .as_ref()
+        .map_or("text1", |c| c.value.as_str());
+    let font = level.run.font.as_deref().unwrap_or("body");
     TextStyle {
-        size,
-        color: level
-            .run
-            .color
-            .as_ref()
-            .map_or_else(|| "text1".to_owned(), |c| c.value.clone()),
-        font: level.run.font.clone().unwrap_or_else(|| "body".to_owned()),
         bold: level.run.bold.unwrap_or(false),
         italic: level.run.italic.unwrap_or(false),
         align: level.align.clone().filter(|a| *a != Align::Left),
         line_spacing: level.line.map(|s| line_multiple(s, size)),
         space_before: level.before.map(|s| space_points(s, size)),
         space_after: level.after.map(|s| space_points(s, size)),
-        extra: slides_core::Extra::new(),
+        ..TextStyle::new(size, color, font)
     }
 }
 
@@ -83,7 +82,7 @@ impl StyleBook {
     /// The built-in styles, for the names an editor expects to find in a deck.
     pub fn new() -> StyleBook {
         StyleBook {
-            styles: slides_core::themes::light().text_styles,
+            styles: slides_core::themes::plain_text_styles(),
         }
     }
 
@@ -96,7 +95,7 @@ impl StyleBook {
 
     /// Adds the built-in styles the deck has no style of the name of.
     pub fn fill_missing(&mut self) {
-        for (name, style) in slides_core::themes::light().text_styles {
+        for (name, style) in slides_core::themes::plain_text_styles() {
             self.styles.entry(name).or_insert(style);
         }
     }

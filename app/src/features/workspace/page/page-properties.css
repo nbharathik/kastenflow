@@ -5,7 +5,7 @@
   margin-bottom: 12px;
   /* The interface's font, whatever the page's own. */
   font-family: var(--notion-font);
-  font-size: var(--text-14);
+  font-size: var(--text-13);
 
   & .kasten-prop {
     grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
@@ -21,25 +21,26 @@
   }
 }
 
-/* The fold line: a chevron and a count, then the tags as small links. */
+/* The line: the first values, how many more, then the tags as small links. */
 .kasten-props-fold {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 6px;
-  margin: 0 0 2px -6px;
-  color: var(--notion-text-3);
+  gap: 2px 4px;
+  margin: 0 0 2px -4px;
+  color: var(--notion-text-2);
 }
 
 .kasten-props-fold-toggle,
 .kasten-props-fold-tag {
-  padding: 4px 6px;
+  min-height: 24px;
+  padding: 2px 6px;
   border-radius: var(--radius);
-  color: var(--notion-text-3);
+  color: var(--notion-text-2);
 
   &:hover {
     background: var(--notion-hover);
-    color: var(--notion-text-2);
+    color: var(--notion-text);
   }
 
   &:focus-visible {
@@ -51,15 +52,42 @@
 .kasten-props-fold-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 14px;
 
+  /* Its arrow waits for the pointer or the keyboard; its room is kept. */
   & .kasten-props-fold-chevron {
+    margin-left: -10px;
+    opacity: 0;
     transition: transform var(--motion-fast) var(--ease-standard);
+  }
+
+  &:is(:hover, :focus-visible) .kasten-props-fold-chevron {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    & .kasten-props-fold-chevron {
+      opacity: 1;
+    }
   }
 
   &[aria-expanded="true"] .kasten-props-fold-chevron {
     transform: rotate(90deg);
   }
+}
+
+.kasten-props-fold-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--notion-text);
+}
+
+.kasten-props-fold-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
 }
 
 .kasten-page-props-add {
@@ -70,7 +98,7 @@
   padding: 4px 6px;
   border-radius: var(--radius);
   color: var(--notion-text-3);
-  font-size: var(--text-14);
+  font-size: var(--text-13);
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 

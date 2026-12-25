@@ -28,6 +28,9 @@ export interface MarkdownCodec<N> {
    * editor adds to a document that would otherwise be empty. Defaults to
    * serializing it. */
   isBlank?(node: N): boolean;
+  /** Whether an empty line after the node ends it, whatever comes next: then the two never run into each other, and a long one (a
+   * table) need not be read again with every change beside it. Optional. */
+  ends?(node: N): boolean;
   /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */
   contentOf?(node: N): string;
   /** Offered a block the editor changed. Returns what `written` says in the old source's own bytes, once it has

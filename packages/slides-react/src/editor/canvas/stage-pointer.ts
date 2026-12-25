@@ -9,6 +9,7 @@ import type { useEdgeScroll } from "./edge-scroll.ts";
 import { clearSelection } from "./outside.ts";
 import type { usePan } from "./pan.ts";
 import type { useStageZoom } from "./stage-zoom.ts";
+import { isOnIt } from "./press-target.ts";
 import { spendReady } from "./ready.ts";
 
 /** The keys and place of a pointer event, as the gesture reads them. */
@@ -41,6 +42,7 @@ export function useStagePointer({ session, controller, stage, pan, glide, edge, 
   const fromStage = useRef(false);
   return {
     onPointerDown(event: PointerEvent<HTMLDivElement>): void {
+      if (!isOnIt(event)) return;
       if (pan.wants(event)) return pan.press(event);
       // A press on the grey round the slide (not on the slide itself, which has its own) clears what is selected, ends the text
       // being written, and leaves the keys with the stage.

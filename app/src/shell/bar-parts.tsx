@@ -1,0 +1,151 @@
+// What a page, a whiteboard and the journal put in their pane's row. The
+// quiet ones (the star, the journal, the AI panel) show under the pointer and
+// are always in "more" as well.
+
+import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
+
+import { mapKey } from "../features/boards/map-sync";
+import { useBoards } from "../features/boards/store";
+import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
+import { dayOfPath } from "../features/journal/feed";
+import { pickDay } from "../features/journal/pick-day";
+import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { keyHint } from "../features/shortcuts/store";
+import { usePrefs } from "../features/workspace/prefs";
+import { useWorkspace } from "../features/workspace/store";
+import { movable } from "../features/workspace/tree";
+import { addDays } from "../lib/dates";
+import { useShell } from "../lib/store";
+import { useToday } from "../lib/use-today";
+import type { NoteMeta } from "../lib/vault/types";
+import { Icon } from "../ui/Icon";
+import type { PaneAction } from "../ui/PaneBar";
+import { useAfter } from "../ui/Wait";
+import type { MenuEntry } from "./menu-types";
+import { pageMenuEntries } from "./page-menu";
+import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
+
+/** Loaded when they are first asked for, not with the window. */
+const MapChip = lazy(() => import("../features/boards/MapChip").then((m) => ({ default: m.MapChip })));
+const ProjectJournalPeek = lazy(() => import("../features/journal/project/ProjectJournalPeek").then((m) => ({ default: m.ProjectJournalPeek })));
+
+export interface BarParts {
+  middle?: ReactNode;
+  aside?: ReactNode;
+  actions?: PaneAction[];
+  more?: MenuEntry[];
+  moreLabel?: string;
+  panel?: { open: boolean; onToggle: () => void; keys?: string; quiet?: boolean };
+  /** What one of them opened, drawn beside the row. */
+  opened?: ReactNode;
+}
+
+const NONE: BarParts = {};
+
+/** The star, the same for whatever can be starred. */
+function star(path: string, on: boolean): PaneAction {
+  const label = on ? "Remove from Favourites" : "Add to Favourites";
+  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, onSelect: () => usePrefs.getState().toggleFavourite(path) };
+}
+
+/** Saving is quick: only work that waits longer than this is said to be unsaved. */
+const UNSAVED_MS = 1000;
+
+/** Nothing while a page is saved. What waits shows after a moment, what failed at once. */
+function PageSaved({ path }: { path: string }) {
+  const state = useShell((s) => s.saveStates[path] ?? "saved");
+  return state === "saved" ? null : <Unsaved key={state} failed={state === "failed"} />;
+}
+
+function Unsaved({ failed }: { failed: boolean }) {
+  const late = useAfter(UNSAVED_MS);
+  if (!failed && !late) return null;
+  return <span className={`mr-1 rounded-sm px-1.5 py-0.5 text-12 ${failed ? "bg-danger/10 text-danger" : "text-muted"}`}>{failed ? "Not saved" : "Saving…"}</span>;
+}
+
+/** A page's own parts, or none without a page. */
+export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: RefObject<HTMLElement | null>): BarParts {
+  const path = note?.path ?? "";
+  const key = note ? panelKey(note) : "";
+  const panelOpen = useShell((s) => s.panels.includes(paneId));
+  const sourceOpen = useShell((s) => s.sourceOpen);
+  const favourite = usePrefs((s) => s.favourites.includes(path));
+  const aiOpen = usePanels((s) => s.list.some((p) => p.key === key));
+  const client = useWorkspace((s) => s.client);
+  const smart = useSmartLayout(path);
+  const smartPage = useSmartPage(path);
+  // A page has one mind map: the menu opens it once it exists.
+  const hasMap = useBoards((s) => note !== undefined && s.list.some((b) => b.source !== undefined && (b.source === mapKey(note) || b.source === path)));
+  /** What is open: the list of where links open, or the project's journal, for the page it was asked for. */
+  const [open, setOpen] = useState<{ what: "opens" | "journal"; path: string } | null>(null);
+  const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
+  const close = useCallback(() => setOpen(null), []);
+  useAskedPageOpens(path, bar, choose);
+  if (!note) return NONE;
+
+  const shell = useShell.getState();
+  const opened = open?.path === path ? open.what : null;
+  const project = note.kind === "project" && note.project ? note : null;
+  const actions: PaneAction[] = [
+    ...(movable(note) && !note.project && !note.parent ? [{ id: "add-to-project", label: "Add to project", icon: "move-to", quiet: true, onSelect: () => shell.setMoving(path) } as const] : []),
+    star(path, favourite),
+    ...(project ? [{ id: "journal", label: "Project journal", icon: "journal", quiet: true, active: opened === "journal", onSelect: () => (opened === "journal" ? close() : setOpen({ what: "journal", path })) } as const] : []),
+    { id: "ai", label: "AI panel", icon: "sparkle", quiet: true, active: aiOpen, keys: keyHint("ai-panel"), onSelect: () => (aiOpen ? closeAiPanel(key) : void openAiPanel(note)) },
+  ];
+  return {
+    aside: <PageSaved path={path} />,
+    actions,
+    panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
+    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }),
+    moreLabel: "Page options",
+    opened: (
+      <>
+        {opened === "opens" && <PageOpensMenu path={path} anchor={bar} onClose={close} />}
+        {opened === "journal" && project && client && (
+          <Suspense fallback={null}>
+            <ProjectJournalPeek client={client} project={project} onClose={close} />
+          </Suspense>
+        )}
+      </>
+    ),
+  };
+}
+
+/** A whiteboard's: its star and menu, and on a page's map what brings it in step with the page. */
+export function useBoardParts(path: string | null): BarParts {
+  const favourite = usePrefs((s) => path !== null && s.favourites.includes(path));
+  if (path === null) return NONE;
+  const { go, openPath, trash } = useWorkspace.getState();
+  return {
+    aside: (
+      <Suspense fallback={null}>
+        <MapChip path={path} />
+      </Suspense>
+    ),
+    actions: [star(path, favourite)],
+    more: [
+      { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, onSelect: () => openPath(path, "tab") },
+      { label: "All whiteboards", icon: <Icon name="board" className="size-4" />, onSelect: () => go({ view: "boards" }) },
+      "divider",
+      { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(path) },
+    ],
+    moreLabel: "Board actions",
+  };
+}
+
+/** The journal's: a day back or forward, today, the calendar, and the list of days. */
+export function useJournalParts(path: string | undefined, shown: boolean): BarParts {
+  const today = useToday();
+  const listOpen = usePrefs((s) => s.journalDays);
+  if (!shown) return NONE;
+  const day = dayOfPath(path, today);
+  return {
+    actions: [
+      { id: "prev-day", label: "Previous day", icon: "chevron-left", keys: keyHint("prev-day"), onSelect: () => pickDay(addDays(day, -1)) },
+      { id: "next-day", label: "Next day", icon: "chevron", keys: keyHint("next-day"), onSelect: () => pickDay(addDays(day, 1)) },
+      { id: "today", label: "Today", icon: "calendar-check", quiet: true, disabled: day === today, onSelect: () => pickDay(today) },
+      { id: "calendar", label: "Calendar", icon: "calendar", quiet: true, onSelect: () => useWorkspace.getState().go({ view: "calendar" }) },
+      { id: "days", label: listOpen ? "Hide the days" : "Show the days", icon: listOpen ? "peek-close" : "peek-side", quiet: true, onSelect: () => usePrefs.getState().set({ journalDays: !listOpen }) },
+    ],
+  };
+}

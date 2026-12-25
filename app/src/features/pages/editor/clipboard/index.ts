@@ -9,8 +9,8 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { milkdownCodec } from "../milkdown-codec";
-import { copiedText, copySerializer } from "./copy";
-import { asOneLine, fitted, holdsOneLine } from "./fit";
+import { copiedText, copySerializer, inTheirList } from "./copy";
+import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
 import { tabbedRows, tableOf } from "./tables";
 import { isOwnHtml, languageName, tidyHtml } from "./tidy-html";
 import { wordsAlone } from "./words-alone";
@@ -81,7 +81,8 @@ export const clipboardPlugin = $prose((ctx) => {
       clipboardTextParser: (text, _$context, plain) => new Slice(plain ? plainLines(schema, text) : read(ctx, text), 0, 0),
       // By now the editor has opened both ends as far as they go. A block dragged within the page keeps its own.
       transformPasted(slice, view, plain) {
-        const refit = foreign || plain;
+        const list = slice.openStart === 0 && slice.openEnd === 0 && isList(slice.content.firstChild);
+        const refit = foreign || plain || list;
         foreign = false;
         return refit ? fitted(slice.content, view.state.selection.$from) : slice;
       },
@@ -100,6 +101,7 @@ export const clipboardPlugin = $prose((ctx) => {
         view.dispatch(state.tr.replaceSelection(line).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste"));
         return true;
       },
+      transformCopied: (slice, view) => inTheirList(slice, view.state.selection.$from.parent),
       clipboardSerializer: copySerializer(schema),
       clipboardTextSerializer: (slice) => copiedText(ctx, slice),
     },

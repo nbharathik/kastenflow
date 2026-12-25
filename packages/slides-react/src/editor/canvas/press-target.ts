@@ -1,6 +1,14 @@
 // What a press on the slide is on: one of the handles drawn over it, or the slide itself.
 
+import type { SyntheticEvent } from "react";
+
 import type { Target } from "./controller.ts";
+
+/**
+ * Whether an event is on the element that hears of it. A card or a menu opened from something on the slide (the link card of an open box)
+ * is drawn at the end of the page, but React tells the slide of what happens in it all the same: that is the card's, not the slide's.
+ */
+export const isOnIt = (event: SyntheticEvent<Element>): boolean => event.target instanceof Node && event.currentTarget.contains(event.target);
 
 export const targetOf = (element: EventTarget | null): Target => {
   if (!(element instanceof Element)) return { kind: "surface" };

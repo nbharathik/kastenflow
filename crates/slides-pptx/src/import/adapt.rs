@@ -103,18 +103,20 @@ fn fit_geometry(list: &mut [Element], scale: f64, shift: (f64, f64)) {
 /// would run out of the box. Words in a slot follow the deck they land in.
 fn keep_sizes(list: &mut [Element], from: &Theme, to: &Theme) {
     for e in list.iter_mut().filter(|e| e.base().placeholder.is_none()) {
-        let base = if matches!(e, Element::Connector(_)) {
-            "caption"
-        } else {
-            "body"
+        let base = |theme: &Theme| match e {
+            Element::Connector(_) => "caption",
+            Element::Table(_) => theme.cell_style(),
+            _ => "body",
         };
+        let (base_was, base_now) = (base(from), base(to));
         for paragraph in texts_mut(e).into_iter().flat_map(|t| &mut t.paragraphs) {
             let own = paragraph.style.clone();
-            let was = style_for(from, own.as_deref(), base);
+            let level = slides_core::list::level(paragraph);
+            let was = style_for(from, own.as_deref(), base_was, level);
             if own.is_some_and(|name| to.text_style(&name).is_none()) {
                 paragraph.style = None;
             }
-            let now = style_for(to, paragraph.style.as_deref(), base);
+            let now = style_for(to, paragraph.style.as_deref(), base_now, level);
             let kept = |own: Option<f64>, was: f64, now: f64| {
                 own.or_else(|| ((was - now).abs() > 0.01).then_some(was))
             };

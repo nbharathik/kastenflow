@@ -19,6 +19,8 @@ const FOOTER_NAME: &str = "citations";
 const SIDE: f64 = 64.0;
 const HEIGHT: f64 = 24.0;
 const BELOW: f64 = 24.0;
+/// The height of that line in the designs, whose smallest type is larger.
+const CALM_HEIGHT: f64 = 28.0;
 /// The room kept clear of whatever the theme draws in the footer, such as the slide number.
 const CLEAR: f64 = 8.0;
 /// The longest a key is.
@@ -97,18 +99,28 @@ fn footer_of(slide: &Slide) -> Option<String> {
 /// Where a new footer citation goes: along the bottom margin, stopping short of what the theme draws there.
 fn footer_box(deck: &Deck) -> (f64, f64, f64, f64) {
     let (width, height) = (deck.size.w, deck.size.h);
-    let y = (height - HEIGHT - BELOW).max(0.0);
+    let calm = deck.theme.is_calm();
+    let tall = if calm { CALM_HEIGHT } else { HEIGHT };
+    let mut y = (height - tall - BELOW).max(0.0);
+    if calm {
+        // Over what a design writes along the left of its foot: a rule, the name of the talk.
+        let foot = deck.theme.master.iter().filter_map(|e| e.base().rect());
+        y = foot
+            .filter(|(x, top, ..)| *x <= SIDE && *top > height / 2.0 && *top < y + tall)
+            .map(|(_, top, ..)| (top - tall).max(0.0))
+            .fold(y, f64::min);
+    }
     let mut right = width - SIDE;
     for element in &deck.theme.master {
         if let Some((x, top, _, h)) = element.base().rect()
-            && top < y + HEIGHT
+            && top < y + tall
             && top + h > y
             && x > SIDE
         {
             right = right.min(x - CLEAR);
         }
     }
-    (SIDE, y, (right - SIDE).max(SIDE), HEIGHT)
+    (SIDE, y, (right - SIDE).max(SIDE), tall)
 }
 
 impl Op for AddCitation {

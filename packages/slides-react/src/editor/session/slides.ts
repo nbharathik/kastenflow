@@ -5,8 +5,8 @@ import type { Background, Deck, Transition } from "@kasten-slides/wasm";
 import type { EditorSession } from "./session.ts";
 import type { EditorState } from "./types.ts";
 
-/** Layouts a new slide does not repeat: after a title slide comes a title and body. */
-const OPENING = new Set(["title", "section"]);
+/** Layouts a new slide does not repeat, since a talk has one of each in a row: after a title slide comes a title and body. */
+const OPENING = new Set(["title", "section", "agenda", "thanks"]);
 
 /** The layout a new slide has when none is asked for: nothing on it, no boxes to fill or to delete. */
 export const BLANK = "blank";
@@ -34,6 +34,13 @@ export class SlideCommands {
   /** The slides a command acts on: those selected in the filmstrip. */
   private get chosen(): string[] {
     return [...this.s.state.slideSelection];
+  }
+
+  /** Moves the second half of a text or a table that is too much for its slide to a new slide after it, and shows that one. */
+  split(slide: string, element: string): string | undefined {
+    const done = this.s.run(() => this.s.core.apply("split_slide", { slide, element }));
+    if (done) this.s.goTo(done.output.slide);
+    return done?.output.slide;
   }
 
   /**

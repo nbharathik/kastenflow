@@ -17,7 +17,9 @@ use super::front::{Keys, with_keys};
 use super::notion_body::{file_values, page_body, shown_files, without_values};
 use super::notion_db;
 use super::notion_read::{Export, Page, Role};
-use super::plan::{Context, Names, Plan, Written, parent_folder, stamp, unique_titles};
+use super::plan::{
+    Context, Names, Plan, Written, loses_marks, parent_folder, stamp, unique_titles,
+};
 use super::resolve::{Resolver, rewrite_body};
 use super::warnings::{Warn, Warnings};
 use super::watch::ImportStage;
@@ -118,6 +120,11 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
             Standing::Changed(e) => Some(e.written.clone()),
             _ => continue,
         };
+        if over.is_none()
+            && let Some(title) = export.title_of(page).filter(|t| loses_marks(t))
+        {
+            plan.warnings.add_words(Warn::Titles, &page.key, title);
+        }
         let (body, tags, props) = match page.role {
             Role::Page => (
                 page_body(page, &place.path, &place.title, &resolver),
@@ -139,8 +146,16 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
                     kasten_id.get(id).map(|id| (*id).to_owned())
                 });
                 for detail in &row.inexact {
+                    let words = format!("{}: {detail}", place.title);
+                    plan.warnings.add_words(Warn::DateDetails, &page.key, words);
+                }
+                let mut lost = String::new();
+                for (column, names) in &row.lost {
+                    let names = names.join(", ");
+                    let words = format!("{}: {column} {names}", place.title);
                     plan.warnings
-                        .add(Warn::DateDetails, format!("{}: {detail}", place.title));
+                        .add_words(Warn::LostRelations, &page.key, words);
+                    lost.push_str(&format!("**{column}:** {names}\n\n"));
                 }
                 let mut values = row.props;
                 let mut body = String::new();
@@ -160,7 +175,11 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
                 );
                 let text = page_body(page, &place.path, &place.title, &resolver);
                 let text = without_values(&text, &db.headers);
-                (format!("{body}{text}"), vec![db.tag.clone()], Some(values))
+                (
+                    format!("{lost}{body}{text}"),
+                    vec![db.tag.clone()],
+                    Some(values),
+                )
             }
         };
         let modified = page.file.as_ref().map(|f| f.modified);

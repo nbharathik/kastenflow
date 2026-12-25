@@ -96,6 +96,23 @@ fn the_route_picks_the_connector_geometry() {
 }
 
 #[test]
+fn an_elbow_from_a_bottom_to_a_top_is_the_preset_turned_a_quarter() {
+    let down =
+        json!({ "from": { "el": "a", "side": "bottom" }, "to": { "el": "b", "side": "top" } });
+    let out = with_connector("elbow", down);
+    assert!(out.contains(r#"prst="bentConnector3""#), "{out}");
+    // From (50, 50) to (350, 100): 300 across and 50 down, on its side about the same centre.
+    assert!(
+        out.contains(
+            r#"<a:xfrm rot="5400000" flipV="1"><a:off x="1666875" y="-714375"/><a:ext cx="476250" cy="2857500"/></a:xfrm>"#
+        ),
+        "{out}"
+    );
+    let corner = json!({ "to": { "el": "b", "side": "top" } });
+    assert!(with_connector("elbow", corner).contains(r#"prst="bentConnector2""#));
+}
+
+#[test]
 fn a_connector_names_the_shapes_and_sites_it_joins() {
     let out = with_connector("straight", json!({}));
     // a is a rectangle (its right side is site 3), b an ellipse (its left side is site 2).

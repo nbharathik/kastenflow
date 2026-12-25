@@ -160,28 +160,41 @@
     margin-top: var(--space-2);
   }
 
-  /* A view's frame: a width, a top edge and the side gutter. */
+  /* A view's frame (ViewFrame.tsx). Lists start at one left edge and stay there however wide the window is; what is read stands in the middle. */
   .ui-frame {
     width: 100%;
-    margin: 0 auto;
-    padding: var(--space-6) var(--gutter) 0;
-  }
-  .ui-frame.is-page {
-    max-width: calc(var(--frame-page) + 2 * var(--gutter));
+    padding: var(--space-4) var(--gutter) 0;
   }
   .ui-frame.is-view {
     max-width: calc(var(--frame-view) + 2 * var(--gutter));
   }
-  .ui-frame.is-wide {
-    max-width: calc(var(--frame-wide) + 2 * var(--gutter));
+  .ui-frame.is-page {
+    max-width: calc(var(--frame-page) + 2 * var(--gutter));
+    margin: 0 auto;
+    padding-top: var(--space-6);
   }
   .ui-frame.is-full {
-    max-width: none;
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    padding: 0;
   }
-  @media (max-width: 640px) {
-    .ui-frame {
+  @container pane (max-width: 640px) {
+    .ui-frame:not(.is-full) {
       padding-inline: var(--space-4);
     }
+  }
+  .ui-frame-head {
+    display: flex;
+    min-height: var(--bar-pane);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .ui-frame-head > h1 {
+    font-size: var(--text-15);
+    font-weight: 600;
   }
 
   /* Skeleton shapes: still blocks, so nothing moves under reduced motion. */

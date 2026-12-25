@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultActions } from "../actions.ts";
 import { type Kit, mountDialogs } from "../dialogs/test-kit.tsx";
 import { lintOf } from "../lint/service.ts";
-import { askOf, checkShow, checkThen } from "./gate.ts";
+import { askOf, asksFirst, checkShow } from "./gate.ts";
 
 let kit: Kit | null = null;
 afterEach(() => {
@@ -35,12 +35,18 @@ async function open(elements: Element[]): Promise<Kit> {
 
 const dialog = (name: RegExp | string) => screen.findByRole("dialog", { name });
 
-describe("checkThen", () => {
-  it("goes on at once, with no dialog, when there is nothing to look at", async () => {
+/** A host that takes its time to read a picture, until it is told what comes of it. */
+function slowly(here: Kit): { answer(bytes: Uint8Array | undefined): void; fail(why: string): void } {
+  let settle!: { resolve(bytes: Uint8Array | undefined): void; reject(why: Error): void };
+  const reading = new Promise<Uint8Array | undefined>((resolve, reject) => (settle = { resolve, reject }));
+  here.host.readImage = () => reading;
+  return { answer: (bytes) => settle.resolve(bytes), fail: (why) => settle.reject(new Error(why)) };
+}
+
+describe("asksFirst", () => {
+  it("asks nothing, and opens no dialog, when there is nothing to look at", async () => {
     const here = await open([fine]);
-    const go = vi.fn();
-    await checkThen(here.session, here.ui, "pptx", go);
-    expect(go).toHaveBeenCalledTimes(1);
+    expect(await asksFirst(here.session, here.ui, "pptx", vi.fn())).toBe(false);
     expect(here.ui.state.dialog).toBeNull();
     expect(askOf(here.ui)).toBeUndefined();
   });
@@ -48,7 +54,7 @@ describe("checkThen", () => {
   it("asks first when there is something, and does not go on until the person says so", async () => {
     const here = await open([missing]);
     const go = vi.fn();
-    await checkThen(here.session, here.ui, "pptx", go);
+    expect(await asksFirst(here.session, here.ui, "pptx", go)).toBe(true);
     expect(go).not.toHaveBeenCalled();
     expect(here.ui.state.dialog).toBe("preflight");
     const box = await dialog("Before you export");
@@ -58,12 +64,11 @@ describe("checkThen", () => {
     expect(here.ui.state.dialog).toBeNull();
   });
 
-  it("goes on when the check itself cannot be made", async () => {
+  it("asks nothing when the check itself cannot be made", async () => {
     const here = await open([fine]);
-    const go = vi.fn();
     const broken = Object.create(here.session, { host: { get: () => { throw new Error("no host"); } } });
-    await checkThen(broken, here.ui, "pptx", go);
-    expect(go).toHaveBeenCalledTimes(1);
+    expect(await asksFirst(broken, here.ui, "pptx", vi.fn())).toBe(false);
+    expect(here.ui.state.dialog).toBeNull();
   });
 });
 
@@ -86,6 +91,19 @@ describe("checkShow", () => {
     expect(present).toHaveBeenCalledWith("start");
   });
 
+  it("opens on a check that takes long, and says what it found when it is done", async () => {
+    const here = await open([missing]);
+    const reading = slowly(here);
+    await checkShow(here.session, here.ui);
+    const box = await dialog("Before you present");
+    expect(within(box).getByText("Checking the deck…")).toBeTruthy();
+    // Nothing is known to be wrong yet, so nothing is done "anyway".
+    expect(within(box).getByRole("button", { name: "Present" })).toBeTruthy();
+    reading.answer(undefined);
+    expect(await within(box).findByText(/gone\.png/)).toBeTruthy();
+    expect(within(box).getByRole("button", { name: "Present anyway" })).toBeTruthy();
+  });
+
   it("opens too when there is nothing to fix, since it was asked for", async () => {
     const here = await open([fine]);
     await checkShow(here.session, here.ui);
@@ -101,7 +119,7 @@ describe("the dialog", () => {
     const go = vi.fn();
     const slide = here.session.state.slideId;
     act(() => here.session.goTo(here.session.deck.slides[0]!.id));
-    await checkThen(here.session, here.ui, "pdf", go);
+    await asksFirst(here.session, here.ui, "pdf", go);
     const box = await dialog("Before you export");
     fireEvent.click(within(box).getByRole("button", { name: /^Show on slide 2/ }));
     expect(here.session.state.slideId).toBe(slide);
@@ -113,7 +131,7 @@ describe("the dialog", () => {
   it("lists only the missing pictures for an export, not what the format changes or what was not looked at", async () => {
     const embed = { type: "embed", id: "e", url: "https://example.com", poster: "assets/gone.png", x: 100, y: 200, w: 300, h: 200 } as Element;
     const here = await open([embed]);
-    await checkThen(here.session, here.ui, "pptx", vi.fn());
+    await asksFirst(here.session, here.ui, "pptx", vi.fn());
     const box = await dialog("Before you export");
     expect(within(box).getByText(/gone\.png/)).toBeTruthy();
     expect(within(box).queryByRole("region", { name: "What changes in the file" })).toBeNull();
@@ -138,6 +156,20 @@ describe("the default actions of a window", () => {
     defaultActions(here.session, here.host, here.ui).exportAs?.("markdown");
     await waitFor(() => expect(here.host.delivered).toHaveLength(1));
     expect(here.ui.state.dialog).toBeNull();
+  });
+
+  it("shows the look at the pictures as a part of the export, which can be cancelled then: nothing is asked, and no file is made", async () => {
+    const here = await open([missing]);
+    const reading = slowly(here);
+    defaultActions(here.session, here.host, here.ui).exportAs?.("markdown");
+    const now = here.ui.exporting.getSnapshot();
+    expect(now).toMatchObject({ doing: "Checking the pictures", done: 0, total: 1 });
+    now?.cancel?.();
+    await waitFor(() => expect(here.ui.exporting.getSnapshot()).toBeNull());
+    reading.answer(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(here.ui.state.dialog).toBeNull();
+    expect(here.host.delivered).toHaveLength(0);
   });
 
   it("export is not asked about where there is no window to ask in", async () => {

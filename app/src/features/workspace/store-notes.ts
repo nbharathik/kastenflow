@@ -23,6 +23,7 @@ import * as tabs from "./tabs";
 import type { Layout } from "./tabs";
 import { goingWith, noteAt, projectFolder } from "./tree";
 import { still, untouched } from "./undo";
+import { followOpenRow } from "../../shell/sidebar/tree-state";
 
 type SetState = (partial: Partial<WorkspaceState> | ((s: WorkspaceState) => Partial<WorkspaceState>)) => void;
 type GetState = () => WorkspaceState;
@@ -259,6 +260,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       for (const [path, to] of moved) {
         dropStats(path);
         usePrefs.getState().moveFavourite(path, to);
+        followOpenRow(path, to);
       }
       const recent = get().recent.map((p) => moved.get(p) ?? p);
       saveRecent(recent);

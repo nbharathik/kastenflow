@@ -54,11 +54,17 @@ export interface ListOptions {
   /** The picked rows, when the view keeps them itself. */
   picked?: readonly string[];
   onPicked?(ids: string[]): void;
+  /** Rows that can be picked, where some of them cannot (a "Show more" among the pages). */
+  mayPick?(id: string): boolean;
+  /** A picked row that is out of sight and not gone: in a tree, under a row that was folded. It stays picked. */
+  staysPicked?(id: string): boolean;
   /** Makes a new one; `near` is the row or header the keys are on. */
   onNew?(near: string | null): void;
   onFilter?(): void;
   /** Folds or opens a group. */
   onFold?(group: string, folded: boolean): void;
+  /** For a tree, whose rows hold rows: what → (`right`) and ← do on a row or a header. The row to go to, or null when it folded, unfolded or did nothing. */
+  onSide?(id: string, right: boolean): string | null;
   /** What the letters, Del and Ctrl+K do. Only the keys of the actions given here are taken. */
   actions?: Partial<Record<ListAction, (ids: string[]) => void>>;
   /** A row's own menu, on right-click and the menu key. */
@@ -128,6 +134,8 @@ export class ListKeys {
   /** Takes the state, tells the rows it touches, and says what changed. */
   set(next: ListState): void {
     const was = this.state;
+    const { mayPick } = this.options;
+    if (mayPick && next.picked !== was.picked && ![...next.picked].every(mayPick)) next = { ...next, picked: new Set([...next.picked].filter(mayPick)) };
     if (next === was) return;
     this.state = next;
     for (const listener of [...this.listeners]) listener();
@@ -175,7 +183,7 @@ export class ListKeys {
     if (shape === this.shape) return;
     const was = this.shape;
     this.shape = shape;
-    const next = settle(this.state, shape, was);
+    const next = settle(this.state, shape, was, this.options.staysPicked);
     if (next !== this.state) this.set(next);
     else for (const listener of [...this.listeners]) listener();
   }
@@ -277,6 +285,12 @@ export class ListKeys {
       default: {
         if (command.type === "peek" && options.onTick && shape.where.has(state.current ?? "")) {
           options.onTick(this.subjects());
+          return true;
+        }
+        if (options.onSide && command.type === "go" && (command.to === "left" || command.to === "right")) {
+          if (state.current === null) return false;
+          const to = options.onSide(state.current, command.to === "right");
+          if (to !== null) this.goTo(to, false);
           return true;
         }
         const paged = "to" in command && command.to.startsWith("page") ? this.page() : undefined;
@@ -411,7 +425,7 @@ export function useListState<T>(keys: ListKeys, read: (state: ListState) => T): 
 }
 
 /** For the text field that filters or drives a list: spread it on the input. ↑ ↓ move in the list, Enter opens, the current row shows, and screen readers hear it while the focus stays in the field. */
-export function useListField(keys: ListKeys, popup: "listbox" | "grid" = "listbox") {
+export function useListField(keys: ListKeys, popup: "listbox" | "grid" | "tree" = "listbox") {
   const current = useListState(keys, (s) => s.current);
   const some = useListState(keys, () => keys.drawn.order.length > 0);
   return {

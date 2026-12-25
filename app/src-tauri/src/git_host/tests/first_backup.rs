@@ -39,10 +39,15 @@ impl Place {
         self.base.join("settings")
     }
 
-    /// Where the engine stands: `Unconfirmed` sends nothing.
+    /// What the person is told of the backup.
     fn state(&self) -> BackupState {
         self.kasten.backup_status(Instant::now().millis).state
     }
+}
+
+/// Whether the engine would send to the backup by itself.
+fn sends(kasten: &Kasten) -> bool {
+    kasten.push_wait(Instant::now().millis).is_some()
 }
 
 impl Drop for Place {
@@ -83,16 +88,13 @@ fn back_up_into(
     run(async {
         let made = create_backup(&client(), &ep, "tok", "ada", name).await?;
         let kasten = Arc::clone(&place.kasten);
-        first_backup(
-            made,
-            token(),
-            place.settings(),
-            kasten,
-            |kasten| match kasten.backup_status(Instant::now().millis).state {
-                BackupState::Unconfirmed => Err("The engine sends nothing there yet".into()),
-                _ => then,
-            },
-        )
+        first_backup(made, token(), place.settings(), kasten, |kasten| {
+            if sends(kasten) {
+                then
+            } else {
+                Err("The engine sends nothing there yet".into())
+            }
+        })
         .await
     })
 }
@@ -117,7 +119,7 @@ fn a_first_backup_that_did_not_go_through_leaves_the_repository_linked() {
     let place = Place::new("offline");
     let made = back_up_into(&place, "first-offline", Err("No connection".into())).unwrap();
     assert_eq!(made.problem.as_deref(), Some("No connection"));
-    assert_ne!(place.state(), BackupState::Unconfirmed);
+    assert!(sends(&place.kasten));
 }
 
 #[test]
@@ -129,18 +131,15 @@ fn a_repository_github_made_public_gets_nothing() {
 }
 
 /// Linking a repository that was looked at goes on with it at once (Get latest
-/// comes next); one nobody looked at waits, and so does a public one.
+/// comes next). One nobody looked at yet waits for the look, which is nothing the
+/// person has to do; a public one waits for them.
 #[test]
 fn a_linked_repository_is_used_once_it_was_looked_at() {
     let place = Place::new("linked");
-    for (name, found, state) in [
-        ("linked-new", None, BackupState::Unconfirmed),
-        ("linked-seen", Some(Visibility::Private), BackupState::Stale),
-        (
-            "linked-public",
-            Some(Visibility::Public),
-            BackupState::Unconfirmed,
-        ),
+    for (name, found, goes, waits_for_them) in [
+        ("linked-new", None, false, false),
+        ("linked-seen", Some(Visibility::Private), true, false),
+        ("linked-public", Some(Visibility::Public), false, true),
     ] {
         if let Some(found) = found {
             visibility::remember(&format!("ada/{name}"), found, None);
@@ -154,7 +153,9 @@ fn a_linked_repository_is_used_once_it_was_looked_at() {
             })
             .unwrap();
         confirm_in(&place.settings(), &place.kasten, Some(&url)).unwrap();
-        assert_eq!(place.state(), state, "{name}");
+        assert_eq!(sends(&place.kasten), goes, "{name}");
+        let asked = place.state() == BackupState::Unconfirmed;
+        assert_eq!(asked, waits_for_them, "{name}");
     }
 }
 

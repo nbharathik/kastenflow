@@ -9,9 +9,10 @@ use super::read::slide_title;
 use super::session::Agent;
 use super::store::Store;
 use super::{ToolError, ToolOutput, ToolResult};
+use crate::arrange::{Pick, Piece, as_lead, pick, repeats};
 use crate::canonical;
 use crate::markdown::{self, escape_inline};
-use crate::model::{Paragraph, PlaceholderKind};
+use crate::model::{Paragraph, PlaceholderKind, Theme};
 use crate::ops::Engine;
 use crate::outline::{self, OutlineSlide};
 use crate::themes;
@@ -49,27 +50,31 @@ fn words(b: &Block) -> &str {
     }
 }
 
-/// The layout for a slide that names none, from what is on it.
-fn layout_for(blocks: &[Block]) -> &'static str {
-    let images = blocks
+/// What a block is as far as its layout goes.
+fn piece<'a>(block: &Block, paragraphs: &'a [Paragraph]) -> Piece<'a> {
+    match block {
+        Block::Text(_) => Piece::Words(paragraphs),
+        Block::Quote(_) => Piece::Quote(paragraphs),
+        Block::Code(_) => Piece::Code,
+        Block::Image { .. } => Piece::Picture,
+    }
+}
+
+/// The layout for a slide that names none, from what is on it. A theme without that layout (a deck's
+/// own, or an earlier one) has the words under a title.
+fn layout_for(theme: &Theme, title: &str, blocks: &[Block], from: &[&Vec<Paragraph>]) -> Pick {
+    let pieces: Vec<Piece> = blocks
         .iter()
-        .filter(|b| matches!(b, Block::Image { .. }))
-        .count();
-    let others = blocks.len() - images;
-    if images == 1 && others == 0 {
-        "image-caption"
-    } else if images >= 1 {
-        "title-image"
-    } else if blocks.iter().any(|b| matches!(b, Block::Code(_))) && blocks.len() == 1 {
-        "code"
-    } else if blocks.is_empty() {
-        "section"
-    } else if blocks.len() == 1 && matches!(blocks[0], Block::Quote(_)) {
-        "quote"
-    } else if blocks.len() == 2 {
-        "two-columns"
-    } else {
-        "title-body"
+        .zip(from)
+        .map(|(block, paragraphs)| piece(block, paragraphs))
+        .collect();
+    let picked = pick(title, &pieces);
+    if theme.layout(picked.layout).is_some() {
+        return picked;
+    }
+    Pick {
+        layout: "title-body",
+        part: None,
     }
 }
 
@@ -106,7 +111,7 @@ fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError
     };
     let mut used = texts.len();
     match layout {
-        "title" | "section" => {
+        "title" | "section" | "thanks" => {
             put("title", title);
             put("subtitle", join(&texts));
         }
@@ -125,13 +130,21 @@ fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError
             );
             put("body2", join(texts.get(1..).unwrap_or_default()));
         }
-        "title-image" => {
+        "title-image" | "image-left" => {
             put("title", title);
             put("body", join(&texts));
         }
         "image-caption" => {
             put("caption", title);
             used = 0;
+        }
+        "image-full" => {
+            put("title", title);
+            used = 0;
+        }
+        "table" | "chart" => {
+            put("title", title);
+            put("caption", join(&texts));
         }
         "code" => {
             put("title", title);
@@ -175,7 +188,10 @@ fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError
     } else {
         0
     };
-    let dropped = if matches!(layout, "title-only" | "image-caption" | "blank") {
+    let dropped = if matches!(
+        layout,
+        "title-only" | "image-caption" | "image-full" | "blank"
+    ) {
         texts.len()
     } else {
         unused
@@ -271,7 +287,11 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         json!({ "n": 1, "id": cover_id, "layout": "title", "title": title, "why": "the deck's cover" }),
     ];
     for (i, s) in rest.iter().enumerate() {
-        let blocks: Vec<Block> = s.blocks.iter().map(|b| classify(b)).collect();
+        // A sentence that only says the title again takes room and tells nobody anything.
+        let from: Vec<&Vec<Paragraph>> =
+            s.blocks.iter().filter(|b| !repeats(&s.title, b)).collect();
+        let blocks: Vec<Block> = from.iter().map(|b| classify(b)).collect();
+        let mut part = None;
         let (layout, why) = match &s.layout {
             Some(name) if engine.deck().theme.layout(name).is_some() => {
                 (name.clone(), "named in the outline".to_owned())
@@ -292,7 +312,9 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 )));
             }
             None => {
-                let layout = layout_for(&blocks);
+                let picked = layout_for(&engine.deck().theme, &s.title, &blocks, &from);
+                let layout = picked.layout;
+                part = picked.part;
                 if blocks.is_empty() {
                     warnings.push(format!("Slide {} (\"{}\") has nothing under its title, so it is a section divider. If it is to hold a diagram, a picture or words, put a layout after its title, such as `<!-- layout: title-only -->`, or change it later with apply_layout.", i + 2, s.title));
                 }
@@ -306,7 +328,10 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 )
             }
         };
-        let filled = fill(&layout, &s.title, &blocks)?;
+        let mut filled = fill(&layout, &s.title, &blocks)?;
+        if part.is_some() {
+            filled.dropped = 0;
+        }
         if filled.dropped > 0 {
             warnings.push(format!("Slide {} (\"{}\"): the {layout} layout has no place for {} block{}, so they were left out; pick another layout with `<!-- layout: name -->`.", i + 2, s.title, filled.dropped, if filled.dropped == 1 { "" } else { "s" }));
         }
@@ -343,6 +368,19 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
             if !known.iter().any(|a| &a.path == src) {
                 warnings.push(format!("Slide {} uses the picture `{src}`, which is not in the store; add_asset puts it there.", i + 2));
             }
+        }
+        if let Some((kind, items)) = part {
+            engine.apply(
+                "add_part",
+                json!({ "slide": slide, "part": kind, "items": items }),
+            )?;
+        }
+        // One sentence is not a list of one point, and it can be larger than a point.
+        if layout == "title-body"
+            && let ([only], Some(id)) = (from.as_slice(), added["elements"]["body"].as_str())
+            && let Some(paragraphs) = as_lead(&engine.deck().theme, only)
+        {
+            engine.apply("patch_elements", json!({ "slide": slide, "patches": [{ "id": id, "patch": { "text": { "paragraphs": paragraphs } } }] }))?;
         }
         if s.hidden || s.backup {
             engine.apply(

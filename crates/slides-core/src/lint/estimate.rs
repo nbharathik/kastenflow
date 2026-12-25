@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use crate::citations::Refs;
+use crate::list::level;
 use crate::model::{Deck, Element, Paragraph, Run, Slide, Text, Theme};
 
 use super::model::{Measure, Measures};
@@ -89,7 +90,7 @@ fn paragraph(theme: &Theme, base: &str, p: &Paragraph, available: f64, scale: f6
     } else if let (true, Some(mark)) = (shown.is_empty(), p.runs.first()) {
         to_units(size_of(theme, base, p, mark)) * scale
     } else {
-        to_units(style.map_or(18.0, |s| s.size)) * scale
+        to_units(style.map_or(18.0, |s| s.size_at(level(p)))) * scale
     };
     let tallest = shown
         .iter()
@@ -164,13 +165,10 @@ fn marker_points(theme: &Theme, base: &str, p: &Paragraph) -> f64 {
         .find(|r| !r.t.is_empty())
         .or_else(|| p.runs.first());
     let size = first.map_or_else(
-        || style_of(theme, base, p).map_or(18.0, |s| s.size),
+        || style_of(theme, base, p).map_or(18.0, |s| s.size_at(level(p))),
         |run| size_of(theme, base, p, run),
     );
-    size * p
-        .bullet_size
-        .filter(|s| s.is_finite() && *s > 0.0)
-        .unwrap_or(1.0)
+    size * crate::list::bullet_scale(p, style_of(theme, base, p))
 }
 
 /// The room `text` needs in a box `box_w` wide, set in the theme text style `base`.
@@ -300,22 +298,31 @@ fn measure_of(scene: &Scene, leaf: &Leaf) -> Option<Measure> {
         if is_blank(part.text) {
             continue;
         }
-        let size = text_size(&scene.deck.theme, &part.base, part.text, area_w);
+        let width = part.width.unwrap_or(area_w);
+        let size = text_size(&scene.deck.theme, &part.base, part.text, width);
+        let one = Measure {
+            text_width: size.width,
+            text_height: size.height,
+            area_width: Some(width),
+            area_height: Some(area_h),
+        };
         all = Some(match all {
-            Some(m) => Measure {
-                text_width: m.text_width.max(size.width),
-                text_height: m.text_height.max(size.height),
-                ..m
-            },
-            None => Measure {
-                text_width: size.width,
-                text_height: size.height,
-                area_width: Some(area_w),
-                area_height: Some(area_h),
-            },
+            Some(before) => worse(before, one),
+            None => one,
         });
     }
     all
+}
+
+/// Two pieces of one element as one measure: the taller height, and the width that is shortest of room.
+fn worse(a: Measure, b: Measure) -> Measure {
+    let short = |m: &Measure| m.text_width / m.area_width.unwrap_or(1.0).max(1.0);
+    let text_height = a.text_height.max(b.text_height);
+    let wide = if short(&b) > short(&a) { b } else { a };
+    Measure {
+        text_height,
+        ..wide
+    }
 }
 
 /// Estimated measures of every text of a slide, by element id.
@@ -374,9 +381,9 @@ mod tests {
             &Text::plain("Hello world this is a longer line of words that wraps"),
             200.0,
         );
-        // 22 pt is 29.3 units; one line of 1.15 and 6 pt after, plus the insets.
+        // 22 pt is 29.3 units; one line of 1.32 and 9 pt after, plus the insets.
         assert!(
-            (one.height - (29.33 * 1.15 + 8.0 + 9.6)).abs() < 1.0,
+            (one.height - (29.33 * 1.32 + 12.0 + 9.6)).abs() < 1.0,
             "{one:?}"
         );
         assert!(two.height > one.height * 2.0, "{two:?} {one:?}");

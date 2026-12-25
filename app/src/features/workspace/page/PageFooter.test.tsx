@@ -52,7 +52,7 @@ const state = () => useWorkspace.getState();
 const paneTabs = (pane: number) => state().layout.panes[pane]!.tabs.map((t) => t.place.path ?? t.place.view);
 
 async function footer() {
-  localStorage.setItem("kasten.disclosure.page.subpages", "1");
+  // Left open before the two toggles became one.
   localStorage.setItem("kasten.disclosure.page.backlinks", "1");
   useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "page", path: PARENT.path })), stack: [], stackOpen: false, recent: [], toasts: [] });
   render(
@@ -70,6 +70,22 @@ beforeEach(() => {
   usePeek.setState({ peek: null });
 });
 afterEach(cleanup);
+
+describe("the page footer", () => {
+  it("lists only the sub-pages the text does not link to, and counts the links in one line", async () => {
+    await footer();
+    expect(await screen.findByRole("button", { name: "1 link, details" })).toBeTruthy();
+    cleanup();
+    let text = "See [[Child]].";
+    const heard = new Set<() => void>();
+    const body = { get: () => text, set() {}, subscribe: (one: () => void) => (heard.add(one), () => void heard.delete(one)) };
+    render(<PageFooter note={PARENT} client={client} body={body} />);
+    expect(screen.queryByRole("region", { name: "Sub-pages" })).toBeNull();
+    text = "Nothing.";
+    heard.forEach((one) => one());
+    expect(await screen.findByRole("region", { name: "Sub-pages" })).toBeTruthy();
+  });
+});
 
 describe("the page footer's links", () => {
   it("opens a sub-page or a backlink in place on a plain click", async () => {

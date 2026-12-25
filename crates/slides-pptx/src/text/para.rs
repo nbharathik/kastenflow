@@ -79,6 +79,7 @@ impl Setting {
     /// The settings a style gives a list of `list` at `level`: each level of the first sits under the words of the one above.
     pub fn of_style(style: &resolve::Style, list: Option<ListKind>, level: usize) -> Setting {
         let listed = list.is_some();
+        let bulleted = list == Some(ListKind::Bullet);
         let style_of_list = list.as_ref().map(|kind| list::default_style(kind, level));
         let number = matches!(list, Some(ListKind::Number)).then(|| Number {
             scheme: lists::scheme(&list::default_style(&ListKind::Number, level)),
@@ -103,8 +104,9 @@ impl Setting {
                 margin,
                 indent: if listed { -list::LIST_INDENT } else { 0.0 },
             },
-            marker_color: None,
-            marker_size: None,
+            marker_color: style.bullet_color.as_deref().and_then(Color::parse),
+            // A number is as large as its words.
+            marker_size: style.bullet_size.filter(|_| bulleted),
             hidden: None,
         }
     }
@@ -154,13 +156,25 @@ pub fn open_settings(x: &mut Xml, tag: &str, s: &Setting, with_level: bool) {
             ink.write(x, None);
             x.close();
         }
-        if let Some(share) = s.marker_size {
-            x.open("a:buSzPct")
-                .int("val", thousandths(share).clamp(25_000, 400_000))
-                .close();
-        }
     }
-    match (&s.list, s.number, s.style.as_ref().and_then(lists::bullet)) {
+    let bullet = s
+        .style
+        .as_ref()
+        .and_then(|style| lists::bullet(style, s.marker_size.unwrap_or(1.0)));
+    let share = bullet
+        .map(|b| b.share)
+        .or(s.marker_size)
+        .filter(|_| s.list.is_some());
+    // The number of an item is as large as its words, also where the slide's master sets its bullets smaller.
+    let share = share.or((s.list == Some(ListKind::Number)).then_some(1.0));
+    if let Some(share) = share
+        && ((share - 1.0).abs() > 0.005 || s.list == Some(ListKind::Number))
+    {
+        x.open("a:buSzPct")
+            .int("val", thousandths(share).clamp(25_000, 400_000))
+            .close();
+    }
+    match (&s.list, s.number, bullet.map(|b| (b.glyph, b.face))) {
         (Some(ListKind::Bullet), _, Some((glyph, face))) => {
             x.leaf("a:buFont", &[("typeface", face)]);
             x.leaf("a:buChar", &[("char", glyph)]);
@@ -183,7 +197,7 @@ pub fn open_settings(x: &mut Xml, tag: &str, s: &Setting, with_level: bool) {
 /// its one empty run) when it has no words, or its style's when it has not even that.
 /// A line is as tall as the largest type on it.
 pub fn size_of(theme: &Theme, para: &Paragraph, base: &str) -> f64 {
-    let style = resolve::style_for(theme, para.style.as_deref(), base);
+    let style = resolve::style_of(theme, para, base);
     let shown = para
         .runs
         .iter()
@@ -200,25 +214,31 @@ pub fn size_of(theme: &Theme, para: &Paragraph, base: &str) -> f64 {
 /// shows something, which is how the editor draws it and PowerPoint sets a bullet, and the
 /// marker's own scale of it when the paragraph names one.
 pub fn marker_size(theme: &Theme, para: &Paragraph, base: &str) -> f64 {
-    let style = resolve::style_for(theme, para.style.as_deref(), base);
+    let style = resolve::style_of(theme, para, base);
     let first = para
         .runs
         .iter()
         .find(|r| !r.t.is_empty())
         .or_else(|| para.runs.first());
     let size = first.map_or(style.size, |r| run::run_size(r, &style));
-    size * marker_share(para).unwrap_or(1.0)
+    size * marker_share(para, &style).unwrap_or(1.0)
 }
 
-/// The share of the words' size a paragraph's marker is set at, when it says.
-fn marker_share(para: &Paragraph) -> Option<f64> {
-    para.bullet_size.filter(|s| s.is_finite() && *s > 0.0)
+/// The share of the words' size a paragraph's marker is set at, when it or its text style says.
+fn marker_share(para: &Paragraph, style: &resolve::Style) -> Option<f64> {
+    let own = para.bullet_size.filter(|s| s.is_finite() && *s > 0.0);
+    let styled = || {
+        style
+            .bullet_size
+            .filter(|_| para.list == Some(ListKind::Bullet))
+    };
+    own.or_else(styled)
 }
 
 /// Writes one paragraph. `base` is the text style of the box; the paragraph may
 /// name another. `item` says how a list item is numbered and where it sits.
 pub fn write(x: &mut Xml, cx: &mut Cx, para: &Paragraph, base: &str, item: Item, opacity: f64) {
-    let style = resolve::style_for(&cx.deck.theme, para.style.as_deref(), base);
+    let style = resolve::style_of(&cx.deck.theme, para, base);
     // A paragraph of a step that has not come keeps its place and shows nothing.
     let later = matches!((cx.step, para.step), (Some(shown), Some(at)) if at > shown);
     let opacity = if later { 0.0 } else { opacity };
@@ -260,8 +280,12 @@ pub fn write(x: &mut Xml, cx: &mut Cx, para: &Paragraph, base: &str, item: Item,
         level: lists::level(para),
         number,
         geometry,
-        marker_color: para.bullet_color.as_deref().and_then(Color::parse),
-        marker_size: marker_share(para),
+        marker_color: para
+            .bullet_color
+            .as_deref()
+            .or(style.bullet_color.as_deref())
+            .and_then(Color::parse),
+        marker_size: marker_share(para, &style),
         hidden,
     };
     x.open("a:p");
@@ -282,10 +306,11 @@ pub fn write_level(
     x: &mut Xml,
     cx: &mut Cx,
     tag: &str,
-    style: &resolve::Style,
+    name: &str,
     list: Option<ListKind>,
     level: usize,
 ) {
+    let style = &resolve::style_for(&cx.deck.theme, None, name, level);
     open_settings(x, tag, &Setting::of_style(style, list, level), false);
     run::props(cx, style, &Run::plain(""), 1.0).write(x, "a:defRPr", None);
     x.close();

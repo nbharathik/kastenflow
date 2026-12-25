@@ -3,7 +3,7 @@
 // examples in `fixtures/animations/`): a change writes only the part it changes, and settings this version does not know are kept.
 
 import { cleanStill } from "./clean";
-import { cdata, escapeXml, findElement, fromCdata, type Span, XmlFault } from "./xml";
+import { cdata, escapeXml, findAttribute, findElement, fromCdata, type Span, XmlFault } from "./xml";
 
 /** What an animation's file ends with. */
 export const EXTENSION = ".animation.svg";
@@ -119,7 +119,9 @@ function partsOf(text: string): Parts {
   if (text.length > LIMITS.file) throw fault("This animation is too large.");
   try {
     if (!/^\ufeff?\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/.test(text)) throw fault("This is not an SVG picture.");
-    const [settings, code, metadata] = [findElement(text, "kasten:settings"), findElement(text, "kasten:code"), findElement(text, "metadata")];
+    const [settings, code] = [findElement(text, "kasten:settings"), findElement(text, "kasten:code")];
+    // A drawing program may keep a `<metadata>` of its own in the same file.
+    const metadata = settings && findElement(text, "metadata", (at) => at.start < settings.start && at.end > settings.end);
     if (!settings || !code || !metadata) throw fault("This picture holds no animation.");
     return { settings, code, metadata };
   } catch (error) {
@@ -183,6 +185,53 @@ export interface AnimationEdit {
   still?: string;
 }
 
+/** The top of a file with what changed in the settings: the name, the words about it and the size stand there as well, where every other
+ * program reads them. Whatever else another program keeps there stays as it is. */
+function editHead(text: string, before: AnimationSettings, next: AnimationSettings): string {
+  let out = text;
+  const put = (from: number, to: number, words: string): void => {
+    out = out.slice(0, from) + words + out.slice(to);
+  };
+  const [was, now] = [before, next].map((s) => ({ w: checkedSide(s.width, 960), h: checkedSide(s.height, 540), title: s.title.trim(), about: s.description?.trim() ?? "" })) as [Head, Head];
+  const root = (): Span => findElement(out, "svg", (_, depth) => depth === 0)!;
+  const child = (name: string): Span | null => findElement(out, name, (_, depth) => depth === 1);
+  /** Other words in an element, its own tag as it is. */
+  const say = (at: Span, name: string, words: string): void => {
+    if (at.innerFrom < at.end) put(at.innerFrom, at.innerTo, escapeXml(words));
+    else put(at.start, at.end, `<${name}>${escapeXml(words)}</${name}>`);
+  };
+  for (const [name, value, changed] of [
+    ["width", now.w, now.w !== was.w],
+    ["height", now.h, now.h !== was.h],
+    ["viewBox", `0 0 ${now.w} ${now.h}`, now.w !== was.w || now.h !== was.h],
+  ] as const) {
+    if (!changed) continue;
+    const at = findAttribute(out, root(), name);
+    put(at.from, at.to, at.known ? String(value) : ` ${name}="${value}"`);
+  }
+  if (now.title !== was.title) {
+    const at = child("title");
+    if (at) say(at, "title", now.title);
+    else put(root().innerFrom, root().innerFrom, `\n<title>${escapeXml(now.title)}</title>`);
+  }
+  if (now.about !== was.about) {
+    const at = child("desc");
+    if (at && now.about) say(at, "desc", now.about);
+    else if (at) put(at.start, at.end + (out[at.end] === "\n" ? 1 : 0), "");
+    else {
+      const after = child("title")?.end ?? root().innerFrom;
+      put(after, after, `\n<desc>${escapeXml(now.about)}</desc>`);
+    }
+  }
+  return out;
+}
+interface Head {
+  w: number;
+  h: number;
+  title: string;
+  about: string;
+}
+
 /** The file with a change made: every part that is not named stays byte for byte. */
 export function editAnimation(text: string, edit: AnimationEdit): string {
   let out = text;
@@ -207,9 +256,8 @@ export function editAnimation(text: string, edit: AnimationEdit): string {
     checkSettings(next);
     const words = settingsText(next);
     if (words.length > LIMITS.settings) throw fault("The settings and inputs of this animation are too large. Keep large tables in a file of assets/.");
-    const { settings, metadata } = partsOf(out);
-    // The name, the words about it and the size stand at the top as well, where every other program reads them.
-    out = headOf(next) + out.slice(metadata.start, settings.innerFrom) + cdata(words) + out.slice(settings.innerTo);
+    const { settings } = partsOf(out);
+    out = editHead(out.slice(0, settings.innerFrom) + cdata(words) + out.slice(settings.innerTo), before.settings, next);
   }
   if (out.length > LIMITS.file) throw fault("This animation is too large.");
   return out;

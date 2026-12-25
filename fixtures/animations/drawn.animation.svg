@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Drawn again by another program -->
+<svg
+   width="960"
+   data-from='a drawing program'
+   viewBox="0 0 960 540"
+   xmlns:other="https://example.com/other" xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" >
+<!-- kept -->
+<metadata id="theirs"><other:work>Not ours</other:work></metadata>
+<title
+   id="t">Ball</title>
+<defs><linearGradient id="sky"><title>Sky</title><stop offset="0" stop-color="#fff"/></linearGradient></defs>
+<g id="drawn"><rect width="10" height="10"/></g>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Ball",
+  "loop": false
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+circle();
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<circle r="4"/>
+</svg>

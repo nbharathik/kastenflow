@@ -49,10 +49,10 @@ describe("Whiteboards", () => {
   it("narrows the boards by title", async () => {
     await open();
     await screen.findByRole("button", { name: "Open Route ideas" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a whiteboard" }), { target: { value: "read" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Find a whiteboard" }), { target: { value: "read" } });
     expect(screen.queryByRole("button", { name: "Open Route ideas" })).toBeNull();
     expect(screen.getByRole("button", { name: "Open Reading map" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a whiteboard" }), { target: { value: "zzz" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Find a whiteboard" }), { target: { value: "zzz" } });
     expect(screen.getByText("No whiteboard is called “zzz”.")).toBeTruthy();
   });
 

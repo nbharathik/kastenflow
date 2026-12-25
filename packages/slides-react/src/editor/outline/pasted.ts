@@ -22,9 +22,9 @@ interface Line {
   text: string;
 }
 
-/** How far in each line is: headings first, then lines without a mark, then the list items by their space. */
-function linesOf(text: string): Line[] {
-  const read = text
+/** The lines with words on them: how far down a heading each is (0 for none), the space before it, whether it has a mark, and its words. */
+const readLines = (text: string) =>
+  text
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .filter((line) => line.trim() !== "")
@@ -33,9 +33,22 @@ function linesOf(text: string): Line[] {
       if (heading) return { heading: heading[1]?.length ?? 1, space: 0, marked: false, text: heading[2] ?? "" };
       const [, space = "", mark, words = ""] = LINE.exec(line) ?? [];
       return { heading: 0, space: space.replaceAll("\t", "    ").length, marked: mark !== undefined, text: words };
-    });
+    })
+    .filter((line) => line.text !== "");
+
+/** How far in each line is: headings first, then lines without a mark, then the list items by their space. */
+function linesOf(text: string): Line[] {
   // An item is further in than a plain line at the same space, and everything is further in than a heading.
-  return read.filter((line) => line.text !== "").map((line) => ({ depth: line.heading > 0 ? line.heading : 10 + line.space * 2 + (line.marked ? 1 : 0), text: line.text }));
+  return readLines(text).map((line) => ({ depth: line.heading > 0 ? line.heading : 10 + line.space * 2 + (line.marked ? 1 : 0), text: line.text }));
+}
+
+/**
+ * Whether lines pasted in a title that has words on it are a list: a heading, or a line under the first that has a mark or is further in
+ * than the one above it. Without any of these they are one heading that was broken in two where it was copied from (a page of a PDF).
+ */
+export function isList(text: string): boolean {
+  const read = readLines(text);
+  return read.some((line, i) => line.heading > 0 || (i > 0 && (line.marked || line.space >= (read[i - 1]?.space ?? 0) + 2)));
 }
 
 /** The slides a pasted list makes; none when it is a single line, which is words for the title. */

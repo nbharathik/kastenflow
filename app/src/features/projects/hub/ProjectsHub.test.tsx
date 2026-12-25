@@ -80,7 +80,7 @@ describe("finding projects", () => {
     setup([trip, photos, old]);
     await mountHub();
     expect(titles()).toEqual(["Photo organiser", "Trip"]);
-    expect(screen.getByText("2 projects")).toBeTruthy();
+    expect(document.querySelector(".ui-panebar-count")?.textContent).toBe("2");
   });
 
   it("narrows to a status with the chips, which count what they would show", async () => {

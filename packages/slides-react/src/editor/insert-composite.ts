@@ -44,7 +44,7 @@ export function putIn(session: EditorSession, place: Placed, make: (box: Box) =>
   if (!slot) return session.elements.insert([element])[0];
   const slide = session.state.slideId;
   const at = session.slide.elements.findIndex((e) => e.id === slot.id) + 1;
-  // A group is where its parts are, so it cannot stand for the slot; anything else does, and a change of layout moves it as it moves the slot.
+  // A group is where its parts are, so it cannot stand for the slot; anything else does, and goes with the slot when the layout changes.
   const filled = element.type === "group" ? element : ({ ...element, placeholder: slot.role } as Element);
   const done = session.run(() =>
     session.core.applyBatch([

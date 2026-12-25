@@ -6,6 +6,7 @@ import { longDay, shortDay } from "../../../lib/dates";
 import { useNews } from "../../../lib/use-kept";
 import { lineIconName } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
+import { useTitleInSight } from "../../../shell/pane-bar";
 import { composing } from "../editor/ui/ime";
 import { CoverPicker } from "./CoverPicker";
 import { coverBackground, randomCover } from "./covers";
@@ -52,6 +53,8 @@ export interface PageHeaderProps {
 export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
+  const titleRow = useRef<HTMLDivElement>(null);
+  useTitleInSight(titleRow);
   const glyph = iconGlyph(meta.icon);
   // One of the app's line icons ("icon:project"), drawn; else the emoji.
   const line = lineIconName(glyph);
@@ -129,7 +132,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
             </button>
           )}
         </div>
-        <div className={`kasten-page-title-row${date ? " has-date" : ""}`}>
+        <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
           <TitleField
             value={meta.title}
             onChange={(title) => onChange("title", title)}

@@ -272,12 +272,23 @@ function brokenRegions<N>(
     return got.length === expected.length && got.every((n, x) => codec.typeOf(n) === codec.typeOf(expected[x]!));
   };
   const isVisibleVerbatim = (s: Segment<N> | undefined): s is Extract<Segment<N>, { kind: "verbatim" }> => s?.kind === "verbatim" && s.unit.nodes.length > 0;
+  /** An empty line left where a block was taken away, or nothing at all: the blocks on both sides of it stand together. */
+  const isNothing = (s: Segment<N>) => s.kind === "fresh" && write(s).text === "";
+  /** Whether an empty line after the pieces up to `b` ends them, so that what follows it cannot run into them. */
+  const ended = (a: number, b: number) => {
+    const last = current.slice(segments[a]!.from, segments[b]!.to).findLast((n) => !isBlank(codec, n));
+    return last !== undefined && codec.ends?.(last) === true;
+  };
 
   const broken: [number, number][] = [];
   for (let i = 0; i < segments.length; i++) {
     if (segments[i]!.kind !== "fresh") continue;
     let j = i;
     while (segments[j + 1]?.kind === "fresh") j++;
+    if (segments.slice(i, j + 1).every(isNothing)) {
+      i = j;
+      continue;
+    }
     const only = i === j ? (segments[i] as Fresh<N>) : null;
     const sure = only !== null && write(only).checked;
     /** Beside the block it always stood beside, with the same line there: nothing new can fuse. */
@@ -289,8 +300,8 @@ function brokenRegions<N>(
       if (j > i) broken.push([i, j]);
     } else {
       const [before, after] = [segments[i - 1], segments[j + 1]];
-      if (isVisibleVerbatim(before) && !settled(before.unit, -1) && !reopensSame(i - 1, j)) broken.push([i - 1, j]);
-      if (isVisibleVerbatim(after) && !settled(after.unit, 1) && !reopensSame(i, j + 1)) broken.push([i, j + 1]);
+      if (isVisibleVerbatim(before) && !ended(i - 1, i - 1) && !settled(before.unit, -1) && !reopensSame(i - 1, j)) broken.push([i - 1, j]);
+      if (isVisibleVerbatim(after) && !ended(i, j) && !settled(after.unit, 1) && !reopensSame(i, j + 1)) broken.push([i, j + 1]);
     }
     i = j;
   }
@@ -299,14 +310,16 @@ function brokenRegions<N>(
   let before = -1;
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i]!;
-    // Nothing is written for a piece with no nodes.
-    if (seg.kind === "fresh" && seg.from === seg.to) continue;
+    if (isNothing(seg)) continue;
     if (!isVisibleVerbatim(seg)) {
       before = -1;
       continue;
     }
     const prev = segments[before];
-    if (prev && isVisibleVerbatim(prev) && order.get(seg.unit) !== (order.get(prev.unit) ?? -2) + 1 && !reopensSame(before, i)) broken.push([before, i]);
+    if (prev && isVisibleVerbatim(prev) && order.get(seg.unit) !== (order.get(prev.unit) ?? -2) + 1) {
+      const apart = prev.unit.from !== seg.unit.from || ensureBlankLine(seg.unit.gap, snapshot.eol) === seg.unit.gap;
+      if (!(apart && ended(before, before)) && !reopensSame(before, i)) broken.push([before, i]);
+    }
     before = i;
   }
   return broken;

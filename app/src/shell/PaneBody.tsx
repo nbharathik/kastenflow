@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { TabContext } from "../features/workspace/pane-context";
 import { PlaceContext, placeIn } from "../features/workspace/place-state";
-import { useWorkspace } from "../features/workspace/store";
-import type { Pane as PaneData, Tab } from "../features/workspace/tabs";
+import type { Tab } from "../features/workspace/tabs";
 import { focusIsFree } from "../lib/focus";
 import { scrollBack, type Scrolled } from "../lib/scroll-back";
-import { TAB_DRAG } from "./TabStrip";
+import { useFocusOnOpen } from "./page-focus";
 import { useViewEnter } from "./view-enter";
 import { ViewOutlet } from "./ViewOutlet";
 
@@ -82,44 +81,26 @@ function useFocusMemory(scroller: { current: HTMLElement | null }) {
 }
 
 interface PaneBodyProps {
-  pane: PaneData;
   tab: Tab;
   /** The pane was already showing something when this tab mounted: it fades in. */
   fadeOnMount: boolean;
-  /** Dragging a tab near the right edge shows where it would split. */
-  setDropping: (dropping: boolean) => void;
 }
 
 /** One tab's scroller and view. A tab kept ready is this, hidden, with its state. */
-export function PaneBody({ pane, tab, fadeOnMount, setDropping }: PaneBodyProps) {
+export function PaneBody({ tab, fadeOnMount }: PaneBodyProps) {
   const place = placeIn(tab.id, tab.place);
   const scroller = useScrollMemory(place);
   // The journal's days are one place as you move between them.
   useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, { view: "journal" }) : place, fadeOnMount);
   usePauseWhenHidden(scroller);
   const remember = useFocusMemory(scroller);
+  useFocusOnOpen(scroller, place, tab.place.view === "page", fadeOnMount);
   return (
     <div
       ref={scroller}
       className="min-h-0 flex-1 overflow-auto"
       data-scroll-root
       onFocus={remember}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(TAB_DRAG)) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        const near = e.clientX > box.right - 96;
-        setDropping(near);
-        if (near) e.preventDefault();
-      }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={(e) => {
-        setDropping(false);
-        const data = e.dataTransfer.getData(TAB_DRAG);
-        if (!data) return;
-        e.preventDefault();
-        const { paneId, tabId } = JSON.parse(data) as { paneId: string; tabId: string };
-        useWorkspace.getState().splitTab(paneId, tabId, pane.id);
-      }}
     >
       <TabContext value={tab.id}>
         <PlaceContext value={place}>

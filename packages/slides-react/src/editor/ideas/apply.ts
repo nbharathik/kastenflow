@@ -1,21 +1,44 @@
-// Doing an idea, and putting a block on the slide: each is one engine call, so each is one step of undo.
+// Doing an idea, and putting a ready-made part on the slide: each is one engine call, so each is one step of undo.
 
+import type { DeckEngine, Element } from "@kasten-slides/wasm";
+
+import { shownSlide } from "../insert-composite.ts";
+import { type Placed, placeNew } from "../placement.ts";
 import type { EditorSession } from "../session/session.ts";
-import { putIn, shownSlide } from "../insert-composite.ts";
-import { placeNew } from "../placement.ts";
-import { type BlockKind, blockElement, blockSpec } from "./blocks.ts";
+import { type BlockKind, blockSpec } from "./blocks.ts";
+import { isEmptySlot } from "./content.ts";
 import type { Idea } from "./ideas.ts";
 
 /** Lays the idea on the slide it was worked out for. Answers whether it was done. */
 export function applyIdea(session: EditorSession, idea: Idea): boolean {
-  const done = session.run(() => session.core.applyBatch(idea.operations));
-  return done !== undefined;
+  return session.run(() => session.core.applyBatch(idea.operations)) !== undefined;
 }
 
-/** Puts a block on the shown slide, in an empty slot for text or a picture or else in the free place, selected; answers the id of the group. */
-export function insertBlock(session: EditorSession, kind: BlockKind): string | undefined {
-  const spec = blockSpec(kind);
+/** Whether something other than the title is on the slide. A slot nobody filled is nothing. */
+const holdsMore = (elements: readonly Element[]): boolean => elements.some((element) => element.placeholder !== "title" && !isEmptySlot(element));
+
+/**
+ * The place for a part beside other things: the empty slot it suits, or else the free place. Undefined when the room under the title is its
+ * own, unless the person has picked a slot for it.
+ */
+function placeBeside(session: EditorSession, kind: BlockKind): Placed | undefined {
   const { w, h } = session.deck.size;
-  const size = { w: Math.round(w * spec.size.w), h: Math.round(h * spec.size.h) };
-  return putIn(session, placeNew(shownSlide(session), size, { slots: "block", fit: "fill" }), (box) => blockElement(kind, box, w));
+  const { size } = blockSpec(kind);
+  const place = placeNew(shownSlide(session), { w: Math.round(w * size.w), h: Math.round(h * size.h) }, { slots: "block", fit: "fill" });
+  return holdsMore(session.slide.elements) || (place.slot && session.state.selection.includes(place.slot.id)) ? place : undefined;
+}
+
+/** Puts a part on the shown slide, selected. Answers its id. */
+export function insertBlock(session: EditorSession, kind: BlockKind): string | undefined {
+  const slide = session.slide.id;
+  const place = placeBeside(session, kind);
+  const steps: Parameters<DeckEngine["applyBatch"]>[0] = [["add_part", { slide, part: kind, ...(place ? { area: place.box } : {}) }]];
+  // A group is where its parts are, so it cannot stand for the slot: the slot it is put in goes.
+  if (place?.slot) steps.unshift(["delete_elements", { slide, ids: [place.slot.id] }]);
+  const done = session.run(() => session.core.applyBatch(steps));
+  const id = (done?.at(-1)?.output as { id?: string } | undefined)?.id;
+  if (id === undefined) return undefined;
+  session.setTool("select");
+  session.select([id]);
+  return id;
 }

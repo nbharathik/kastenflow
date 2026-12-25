@@ -3,14 +3,14 @@
 //!
 //! A bar or line chart has a scale on the left (round numbers, with a line across at each, and the zero line stronger),
 //! the names of the categories under it, the title over it and, for more than one series, a legend under that. A pie is
-//! the first series as slices of a circle, with the legend at its side. The slices of a pie are many thin wedges (a
-//! triangle for each few degrees), since the shapes a slide has include no arc; they are one colour to a slice.
+//! the first series as slices of a circle (one shape to a slice), with the legend at its side.
 //!
 //! The kinds that came after: stacked columns (`bands`), areas (a rectangle and a right triangle for each interval,
-//! `bands`), a doughnut (a pie whose slices are thin rectangles from the hole to the rim), scatter (`dots`) and columns
+//! `bands`), a doughnut (a pie with a hole), scatter (`dots`) and columns
 //! with lines (`combo`). A chart may have the titles of its axes, a way of writing numbers and a legend at any side
 //! (`notes`); the parts these add are numbered after all the others, so a chart without them keeps every part id.
 
+pub use self::look::{ChartLook, chart_look};
 use super::Ctx;
 use super::build::{
     ParaExt, Parts, RunExt, StyleExt, filled, insets, outlined, para, run, text_of,
@@ -33,10 +33,6 @@ const MOST_CATEGORIES: usize = ChartShape::MOST_CATEGORIES;
 /// The most points of a scatter chart.
 const MOST_POINTS: usize = ChartShape::MOST_POINTS;
 const MOST_SERIES: usize = ChartShape::MOST_SERIES;
-/// The degrees a thin wedge of a pie covers.
-const WEDGE: f64 = 3.0;
-/// The degrees a piece of a doughnut's ring covers.
-const RING_STEP: f64 = 2.0;
 
 /// The words a person who cannot see the chart is told.
 pub fn alt_of(element: &ChartEl) -> String {
@@ -112,7 +108,7 @@ fn clip(text: &str, n: usize) -> String {
     text.chars().take(n).collect()
 }
 
-fn data_of(element: &ChartEl) -> Data {
+fn data_of(element: &ChartEl, palette: &[String]) -> Data {
     let widest = element
         .series
         .iter()
@@ -146,7 +142,7 @@ fn data_of(element: &ChartEl) -> Data {
                 .color
                 .as_deref()
                 .filter(|c| is_color(c))
-                .map_or_else(|| PALETTE[i % PALETTE.len()].to_owned(), str::to_owned);
+                .map_or_else(|| palette[i % palette.len()].clone(), str::to_owned);
             let values = (0..count)
                 .map(|c| {
                     let v = finite(s.values.get(c).copied().unwrap_or(0.0));
@@ -705,8 +701,8 @@ fn lines_on(parts: &mut Parts, found: &Axes, element: &ChartEl, data: &Data, whi
     }
 }
 
-/// The wedges of one slice of a pie: thin isosceles triangles with their points at the middle, turned to face along the slice.
-/// With a `hole` (a doughnut: the share of the radius left empty) they are thin rectangles from the hole to the rim.
+/// One slice of a pie, from an angle clockwise from the top: one shape, so its edge is smooth and nothing
+/// shows through it. With a `hole` (the share of the radius left empty) it is a piece of a ring.
 fn slice(
     parts: &mut Parts,
     (cx, cy): (f64, f64),
@@ -716,55 +712,21 @@ fn slice(
     color: &str,
     hole: f64,
 ) {
-    if hole > 0.0 {
-        let inner = radius * hole;
-        let count = ((sweep / RING_STEP).ceil() as usize).max(1);
-        let each = sweep / count as f64;
-        for n in 0..count {
-            let middle = from + each * (n as f64 + 0.5);
-            let rad = middle.to_radians();
-            let halfway = (radius + inner) / 2.0;
-            let (x, y) = (cx + rad.sin() * halfway, cy - rad.cos() * halfway);
-            let breadth = 2.0 * radius * (each.to_radians() / 2.0).sin() * 1.08;
-            let length = radius - inner;
-            let piece = parts.shape(
-                "rect",
-                Rect {
-                    x: x - breadth / 2.0,
-                    y: y - length / 2.0,
-                    w: breadth,
-                    h: length + 0.5,
-                },
-                filled(color),
-                None,
-            );
-            // A rectangle stands upright; this one lies along the radius, which is turned by the angle of the slice.
-            piece.base_mut().rotation = Some(middle.rem_euclid(360.0));
-        }
-        return;
-    }
-    let count = ((sweep / WEDGE).ceil() as usize).max(1);
-    let each = sweep / count as f64;
-    for n in 0..count {
-        let middle = from + each * (n as f64 + 0.5);
-        let rad = middle.to_radians();
-        let (dx, dy) = (rad.sin(), -rad.cos());
-        let height = radius * (each.to_radians() / 2.0).cos();
-        let base = 2.0 * radius * (each.to_radians() / 2.0).sin() * 1.06;
-        let (x, y) = (cx + dx * height / 2.0, cy + dy * height / 2.0);
-        let wedge = parts.shape(
-            "triangle",
-            Rect {
-                x: x - base / 2.0,
-                y: y - height / 2.0,
-                w: base,
-                h: height + 0.5,
-            },
-            filled(color),
-            None,
-        );
-        // A triangle points up; this one points at the middle of the pie, which is the other way from the slice.
-        wedge.base_mut().rotation = Some((middle + 180.0).rem_euclid(360.0));
+    // PowerPoint counts from three o'clock in 60,000ths of a degree, and a whole ring as nearly whole.
+    let angle = |deg: f64| ((deg - 90.0).rem_euclid(360.0) * 60_000.0).round() as i64;
+    let at = Rect {
+        x: cx - radius,
+        y: cy - radius,
+        w: radius * 2.0,
+        h: radius * 2.0,
+    };
+    let piece = parts.shape("blockArc", at, filled(color), None);
+    if let Element::Shape(shape) = piece {
+        shape.adjust = vec![
+            angle(from),
+            angle(from + sweep.min(359.99)),
+            ((1.0 - hole) * 50_000.0).round() as i64,
+        ];
     }
 }
 
@@ -918,8 +880,11 @@ fn pie(parts: &mut Parts, room: Rect, element: &ChartEl, data: &Data, legend: bo
 pub fn expand(cx: &Ctx, element: &ChartEl) -> Vec<Element> {
     let rect = sane(cx.rect);
     let mut parts = Parts::new(cx.id, rect);
-    let data = data_of(element);
+    let data = data_of(element, &PALETTE.map(str::to_owned));
     let nothing = data.series.is_empty() || data.categories.is_empty();
+    if cx.theme.is_calm() && !nothing {
+        return calm::expand(cx, element);
+    }
     let shape = element.shape();
     let legend = element
         .legend
@@ -1012,8 +977,11 @@ fn combo(parts: &mut Parts, room: Rect, element: &ChartEl, data: &Data) {
 }
 
 mod bands;
+mod calm;
 mod dots;
+mod look;
 mod notes;
+mod ring;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

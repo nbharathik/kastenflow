@@ -76,6 +76,11 @@
   max-width: calc(100% - 48px);
   box-shadow: var(--ks-shadow-pop);
 }
+/* The slide is then at the left of its room, not in the middle of what the panel covers, and there is room at its right to scroll the rest of it clear of the panel. */
+.ks-body.is-panel-over .ks-page-wrap {
+  margin-left: 0;
+  padding-right: calc(24px + var(--ks-panel-width, 0px));
+}
 /* Each tab is its icon; the one that is open says its name too. The name of the others stays for a screen reader. */
 .ks-sp-tab {
   display: inline-flex;

@@ -1,5 +1,5 @@
-import type { Deck } from "@kasten-slides/wasm";
-import { type JSX, useEffect, useRef, useState } from "react";
+import type { Deck, Theme } from "@kasten-slides/wasm";
+import { Fragment, type JSX, useEffect, useRef, useState } from "react";
 
 import type { ImageUrl } from "../../../render/index.ts";
 import { SlideThumb } from "../../filmstrip/SlideThumb.tsx";
@@ -11,7 +11,7 @@ import { PanelCommands } from "../../layouts/PanelCommands.tsx";
 import { PanelSection } from "../format/PanelSection.tsx";
 import { applyLayout } from "../format/layout.ts";
 import { stopAt, walkOptions } from "../format/roving.ts";
-import { knownThemeChoices, themeChoices, themeNames } from "../format/themes.ts";
+import { type ThemeChoice, isChosen, knownThemeChoices, themeChoices, themeGroups, themeNames } from "../format/themes.ts";
 import type { PanelProps } from "../format/types.ts";
 import { Wireframe } from "../format/Wireframe.tsx";
 import "./themes.css";
@@ -34,6 +34,36 @@ function ThemeThumb({ sample }: { sample: Deck }): JSX.Element | null {
   );
 }
 
+/** Some themes as cards, two to a row, so a design and its dark version stand side by side. */
+function ThemeCards({ label, choices, theme, onPick }: { label: string; choices: readonly ThemeChoice[]; theme: Theme; onPick(name: string): void }): JSX.Element {
+  const chosen = choices.findIndex((choice) => isChosen(choice, theme));
+  return (
+    <div className="ks-th-grid" role="listbox" aria-label={label} onKeyDown={(event) => walkOptions(event, 2)}>
+      {choices.map((choice, i) => {
+        const on = i === chosen;
+        return (
+          <button
+            key={choice.name}
+            type="button"
+            role="option"
+            aria-selected={on}
+            title={choice.about || undefined}
+            tabIndex={stopAt(i, chosen)}
+            className={`ks-btn ks-th-card${on ? " is-on" : ""}`}
+            onClick={() => !on && onPick(choice.name)}
+          >
+            {choice.sample ? <ThemeThumb sample={choice.sample} /> : <span className="ks-th-thumb is-pending" aria-hidden="true" />}
+            <span className="ks-th-line">
+              <span className="ks-th-name">{choice.name}</span>
+              {on ? <Icon name="check" size={14} /> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Themes and layouts, as Google Slides' side panel has them: every built-in theme as a small drawing of its title slide (picking one
  * restyles the deck and keeps every slide's words), and the layouts of the deck's theme as drawings of where their slots sit.
@@ -51,34 +81,17 @@ export function ThemesPanel({ session, ui }: PanelProps): JSX.Element {
     const timer = window.setTimeout(() => setChoices(themeChoices()), 40);
     return () => window.clearTimeout(timer);
   }, []);
-  const chosenTheme = choices.findIndex((choice) => choice.name === theme.name);
   const chosenLayout = theme.layouts.findIndex((layout) => layout.name === current);
 
   return (
     <>
       <PanelSection id="themes" title="Themes">
-        <div className="ks-th-grid" role="listbox" aria-label="Themes" onKeyDown={(event) => walkOptions(event, 2)}>
-          {choices.map((choice, i) => {
-            const on = choice.name === theme.name;
-            return (
-              <button
-                key={choice.name}
-                type="button"
-                role="option"
-                aria-selected={on}
-                tabIndex={stopAt(i, chosenTheme)}
-                className={`ks-btn ks-th-card${on ? " is-on" : ""}`}
-                onClick={() => !on && session.slides.applyTheme(choice.name)}
-              >
-                {choice.sample ? <ThemeThumb sample={choice.sample} /> : <span className="ks-th-thumb is-pending" aria-hidden="true" />}
-                <span className="ks-th-line">
-                  <span className="ks-th-name">{choice.name}</span>
-                  {on ? <Icon name="check" size={14} /> : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {themeGroups(choices).map((group) => (
+          <Fragment key={group.label}>
+            {group.label === "Themes" ? null : <h4 className="ks-th-group">{group.label}</h4>}
+            <ThemeCards label={group.label} choices={group.choices} theme={theme} onPick={(name) => session.slides.applyTheme(name)} />
+          </Fragment>
+        ))}
         <div className="ks-sp-actions">
           <TextButton onClick={() => ui.openDialog("theme")}>Colours, fonts and logo…</TextButton>
         </div>

@@ -84,3 +84,17 @@
 .ks-pf-what-it-is {
   color: var(--ks-ink);
 }
+
+/* A long list scrolls between the title and the buttons, which stay in view: the dialog opens on a button at its end, and the list
+   itself from its beginning. */
+.ks-dialog:has(.ks-pf) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ks-dialog:has(.ks-pf) > .ks-dialog-body {
+  min-height: 0;
+  margin-inline: -20px;
+  padding-inline: 20px;
+  overflow: auto;
+}

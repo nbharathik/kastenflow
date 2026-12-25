@@ -6,7 +6,7 @@ import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
 import { dayOfPath } from "../../journal/feed";
-import { pickDay } from "../../journal/JournalBar";
+import { pickDay } from "../../journal/pick-day";
 import { commands as pluginCommands } from "../../../plugins/contributions";
 import { pluginManageCommands } from "../../../plugins/manage-commands";
 import { AGENT_MODE_COMMANDS } from "../../agents/commands";
@@ -50,6 +50,7 @@ import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import type { Need } from "./needs";
+import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
@@ -162,6 +163,7 @@ export const COMMANDS: Command[] = [
   // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
   { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
+  ...WINDOW_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,
   { id: "zoom-in", label: "Zoom in", words: "bigger larger scale magnify", run: () => void zoomBy(1).then(sayZoom) },
@@ -255,6 +257,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
+      ["Ctrl+Shift+V", "Paste the words alone"],
+      ["Esc, then Tab", "Leave the text"],
     ],
   },
   {
@@ -281,12 +285,13 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ["# ## ### + space", "Headings"],
       ["- or 1. + space", "Lists"],
-      ["[] + space", "To-do"],
+      ["[] or [x] + space", "To-do, open or done"],
       ["> + space", "Toggle"],
       ['" + space', "Quote"],
       ["---", "Divider"],
       ["```", "Code block"],
-      ["-> <- =>", "→ ← ⇒"],
+      ["==words==", "Highlight"],
+      ["-> <- <-> =>", "→ ← ↔ ⇒"],
     ],
   },
   {

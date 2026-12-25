@@ -18,7 +18,7 @@ import { IconButton } from "../ui/Button";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import type { MenuItem } from "./menu-types";
 import { PointMenu } from "./PointMenu";
-import { tabFace } from "./TabStrip";
+import { tabFace } from "./tab-face";
 
 /** A press this long is a hold: it lists the pages instead of stepping. */
 const HOLD_MS = 450;

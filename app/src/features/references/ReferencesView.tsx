@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { useSources } from "../sources/store";
 import { openCompare } from "../sources/compare/compare-state";
 import { usePlaceState } from "../workspace/place-state";
@@ -30,8 +31,6 @@ const FILTERS: { value: RowFilter; label: string }[] = [
   { value: "incomplete", label: "Incomplete" },
   { value: "duplicate", label: "Repeated" },
 ];
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function ReferencesView() {
   const { bib, error, reload } = useBibliography();
@@ -80,36 +79,28 @@ export function ReferencesView() {
   const externalCount = rows.length - managedCount;
   const problems = bib ? [bib.managed, ...bib.external].filter((f) => f.problem) : [];
   const pickedRows = rows.filter((r) => ticked.has(r.id));
+  const add = () =>
+    openAddPaper({
+      then: (key) => {
+        reload();
+        selectKey(key);
+      },
+    });
 
   return (
-    <div className="flex h-full min-h-0">
+    <ViewFrame
+      title="References"
+      width="full"
+      count={bib ? rows.length : undefined}
+      aside={bib ? (externalCount > 0 ? `${managedCount} managed, ${externalCount} from other files` : undefined) : error ? undefined : "Reading your bibliography…"}
+      actions={[
+        { id: "compare", label: `Compare${pickedRows.length >= 2 ? ` ${pickedRows.length}` : ""}…`, icon: "compose", disabled: pickedRows.length < 2, onSelect: () => openCompare({ keys: pickedRows.map((r) => r.key) }) },
+        // An empty list says it in the middle.
+        ...(bib && rows.length === 0 ? [] : [{ id: "add", label: "Add a paper…", icon: "plus" as const, text: true, onSelect: add }]),
+      ]}
+    >
+      <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col bg-canvas">
-        <header className="flex flex-wrap items-center gap-3 px-6 pt-5">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-20 font-semibold">References</h1>
-            <p className="mt-0.5 text-13 text-muted" role="status">
-              {bib ? `${plural(rows.length, "reference")}: ${managedCount} managed${externalCount > 0 ? `, ${externalCount} from other files` : ""}` : error ? "" : "Reading your bibliography…"}
-            </p>
-          </div>
-          <Button icon="compose" disabled={pickedRows.length < 2} title={pickedRows.length < 2 ? "Tick two or more references to compare them" : undefined} onClick={() => openCompare({ keys: pickedRows.map((r) => r.key) })}>
-            Compare{pickedRows.length >= 2 ? ` ${pickedRows.length}` : ""}…
-          </Button>
-          <Button
-            tone="primary"
-            icon="plus"
-            onClick={() =>
-              openAddPaper({
-                then: (key) => {
-                  reload();
-                  selectKey(key);
-                },
-              })
-            }
-          >
-            Add a paper…
-          </Button>
-        </header>
-
         {error && (
           <p role="alert" className="mx-6 mt-3 text-13 text-danger">
             {error}
@@ -130,7 +121,7 @@ export function ReferencesView() {
             <Segmented<RowFilter> label="Filter references" value={filter} choices={FILTERS} onChange={setFilter} />
             <span className="text-12 text-muted" role="status">
               {shown.length === rows.length ? "" : `${shown.length} shown`}
-              {ticked.size > 0 ? `${shown.length === rows.length ? "" : " · "}${ticked.size} ticked` : ""}
+              {ticked.size > 0 ? `${shown.length === rows.length ? "" : ", "}${ticked.size} ticked` : ""}
             </span>
           </div>
         )}
@@ -167,7 +158,8 @@ export function ReferencesView() {
       </div>
 
       {bib && selected && <ReferencePanel key={selected.id} row={selected} bib={bib} uses={uses.get(selected.key)} onChanged={reload} onSelectKey={selectKey} onClose={() => setSelectedId(null)} />}
-    </div>
+      </div>
+    </ViewFrame>
   );
 }
 

@@ -433,7 +433,7 @@ play(ball.to({ r: 120 }));
 - **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
 - **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
 - **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
-- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
+- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
 - The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
 - An animation has a companion file in `assets/.meta/` like every picture, goes to the trash and comes back with it. The check of the vault names a file that cannot be read and an input whose file is missing.
 - Which programs may start without a click is kept on each computer, outside the vault.
@@ -596,6 +596,8 @@ Notes from another app come in as a project, in one change:
 - a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
 
 `.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
+
+While an import writes, `.kasten/cache/import.json` lists the files it is about to write. If the app or the computer stops before it is done, the next start takes back those that are still as the import wrote them.
 
 ## Versions
 

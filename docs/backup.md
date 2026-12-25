@@ -21,7 +21,8 @@ or when it is safe.
 
 You can start from any of these:
 
-- the **Set up backup** button in the status bar, when backup is off;
+- the vault's name at the foot of the sidebar, then **Backup off** and **Set up
+  backup** (with the status bar on, **Backup off** stands there too);
 - the **Keep your notes safe** notice that appears after you create a vault, the
   card on Home while backup is off (**Not now** hides it for a week), or the
   line "History is on this computer only" in History (**Back it up**);
@@ -71,7 +72,7 @@ gives you the link to revoke it on GitHub.
 
 ## See how the backup is doing
 
-The status bar shows one line, for example **Backed up 2 minutes ago** or
+The foot of the sidebar (or the status bar, when it is on) shows one line, for example **Backed up 2 minutes ago** or
 **Backed up · 3 waiting**. Click it for the details:
 
 - how many changes are waiting, and whether the copy on GitHub was checked;
@@ -88,7 +89,7 @@ window is closed.
 
 ## When a backup does not go through
 
-The notice, and the panel behind the status bar's backup item, say what
+The notice, and the panel behind that line, say what
 happened and what to do. Nothing is ever forced, and your notes stay safe on
 this computer meanwhile.
 
@@ -154,7 +155,7 @@ Your notes are private, so the backup must be too. KastenFlow checks the
 repository when you link it, shortly after you open the vault, once a day, and
 before each **Back up now** and **Get latest**, from the tray too. If it finds it
 public, **backup pauses**: nothing is sent anywhere until you decide, also after a
-restart without a connection. The status bar says **Backup paused**, and the panel
+restart without a connection. The line says **Backup paused**, and the panel
 behind it and Settings → Backup offer:
 
 - **Make it private** (one click), or
