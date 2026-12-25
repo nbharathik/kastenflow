@@ -69,10 +69,10 @@ describe("icons and blocks", () => {
 });
 
 describe("the assistant and the brand kit", () => {
-  it("are left out of Tools where the host has neither", async () => {
+  it("are left out of Tools where the host has neither, but for the design of a slide, which the engine helps with", async () => {
     const c = await context();
     const tools = flattenMenus(barMenus(c)).filter((hit) => hit.path[0] === "Tools");
-    expect(tools.some((hit) => hit.id === "deck.brand-kit" || hit.id?.startsWith("ai."))).toBe(false);
+    expect(tools.some((hit) => hit.id === "deck.brand-kit" || (hit.id?.startsWith("ai.") && hit.id !== "ai.design-slide"))).toBe(false);
     expect(isEnabled(commandOf("deck.brand-kit"), c)).toBe(false);
   });
 

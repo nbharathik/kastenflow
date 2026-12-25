@@ -115,6 +115,7 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
                 SEPARATOR,
                 commandItem("view.present-scroll", ctx) as MenuItem,
                 commandItem("view.rehearsals", ctx) as MenuItem,
+                ...(session.host.voice ? [commandItem("view.voice", ctx) as MenuItem] : []),
                 commandItem("view.presenting-help", ctx) as MenuItem,
               ], "settings"),
             ].filter((item): item is Row => item !== false),

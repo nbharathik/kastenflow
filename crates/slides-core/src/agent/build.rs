@@ -5,9 +5,11 @@
 
 use serde_json::{Value, json};
 
+use super::build_design;
 use super::build_spec::{Steps, text};
 pub(super) use super::build_spec::{Wanted, read_slide};
 use super::edit::apply_all;
+use super::glance;
 use super::read::slide_title;
 use super::session::Agent;
 use super::store::Store;
@@ -21,7 +23,7 @@ use crate::themes;
 const MOST_SLIDES: usize = 100;
 /// The most problems told one by one.
 const MOST_TOLD: usize = 20;
-const DECK_FIELDS: [&str; 4] = ["title", "theme", "slides", "project"];
+const DECK_FIELDS: [&str; 5] = ["title", "theme", "slides", "picture", "project"];
 
 /// The ids a recipe works on when the spec names none: everything but the title, the subtitle and the lines.
 fn default_ids(deck: &Deck, slide: &str) -> Vec<String> {
@@ -83,6 +85,19 @@ pub(super) fn build_slide(
             json!({ "slide": "$1.slide", "patches": [{ "id": "$1.elements.image", "patch": patch }] }),
         ));
     }
+    if let Some(shown) = &wanted.shown {
+        operations.extend(build_design::operations(
+            engine.deck(),
+            &wanted.layout,
+            shown,
+        )?);
+    }
+    if let Some(paragraphs) = &wanted.lead {
+        operations.push((
+            "patch_elements".to_owned(),
+            json!({ "slide": "$1.slide", "patches": [{ "id": "$1.elements.body", "patch": { "text": { "paragraphs": paragraphs } } }] }),
+        ));
+    }
     if !wanted.elements.is_empty() {
         operations.push((
             "add_elements".to_owned(),
@@ -133,7 +148,7 @@ fn read_deck_fields(args: &Value, errors: &mut Vec<String>) -> (String, String) 
     let object = args.as_object().cloned().unwrap_or_default();
     for key in object.keys().filter(|k| !DECK_FIELDS.contains(&k.as_str())) {
         errors.push(format!(
-            "`{key}` is not a field of the spec. The fields are: title, theme, slides"
+            "`{key}` is not a field of the spec. The fields are: title, theme, slides, picture"
         ));
     }
     let title = text(&object, "title", "", errors)
@@ -147,11 +162,12 @@ fn read_deck_fields(args: &Value, errors: &mut Vec<String>) -> (String, String) 
 }
 
 pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
+    let picture = glance::wanted(args)?;
     let mut errors: Vec<String> = Vec::new();
     let (title, theme) = read_deck_fields(args, &mut errors);
     let list = args.get("slides").and_then(Value::as_array);
     match list {
-        None => errors.push("`slides` is missing: a list of {layout, slots, elements?, notes?, steps?}, one for each slide".to_owned()),
+        None => errors.push("`slides` is missing: a list of {layout?, slots, design?, notes?, ...}, one for each slide".to_owned()),
         Some(list) if list.is_empty() => errors.push("`slides` is empty: a deck has at least one slide".to_owned()),
         Some(list) if list.len() > MOST_SLIDES => {
             errors.push(format!("`slides` has {} slides; one call builds at most {MOST_SLIDES}", list.len()));
@@ -171,10 +187,12 @@ pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Too
     let mut made = 0;
     for (i, item) in list.into_iter().flatten().take(MOST_SLIDES).enumerate() {
         let at = format!("slides[{i}]");
-        let Some(wanted) = read_slide(item, &at, &mut errors) else {
+        let Some(mut wanted) = read_slide(item, &at, &mut errors) else {
             continue;
         };
-        match build_slide(&mut engine, &wanted, None) {
+        let made_of = build_design::settle(engine.deck(), &mut wanted, i == 0)
+            .and_then(|()| build_slide(&mut engine, &wanted, None));
+        match made_of {
             Ok(_) => made += 1,
             Err(e) => errors.push(format!("`{at}` ({}): {}", wanted.layout, e.message)),
         }
@@ -204,7 +222,7 @@ pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Too
         .enumerate()
         .map(|(n, s)| json!({ "n": n + 1, "id": s.id, "layout": s.layout, "title": slide_title(&deck, s) }))
         .collect();
-    Ok(ToolOutput::json(json!({
+    let answer = json!({
         "deck": created.name,
         "hash": created.hash,
         "title": deck.title,
@@ -212,8 +230,12 @@ pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Too
         "slides": lines,
         "warnings": warnings,
         "lint": problems,
-        "next": "get_deck shows the slides and their ids; render_grid shows them all; lint_deck says what to fix.",
-    })))
+    });
+    Ok(if picture {
+        glance::with_glance(store, &deck, answer)
+    } else {
+        ToolOutput::json(answer)
+    })
 }
 
 /// Every problem of the spec in one answer; nothing was written.

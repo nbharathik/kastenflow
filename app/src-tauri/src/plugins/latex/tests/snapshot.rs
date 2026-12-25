@@ -392,3 +392,15 @@ fn a_folder_too_big_to_mirror_is_refused_with_a_sentence() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn the_vaults_maths_commands_are_laid_beside_a_document_without_its_own() {
+    let s = setup();
+    fs::create_dir_all(s.root.join("templates")).unwrap();
+    fs::write(s.root.join("templates/macros.tex"), "vault").unwrap();
+    s.sync(&[], None).unwrap();
+    assert_eq!(s.read("kasten-macros.tex"), "vault");
+    fs::write(s.src().join("kasten-macros.tex"), "own").unwrap();
+    s.sync(&[], None).unwrap();
+    assert_eq!(s.read("kasten-macros.tex"), "own");
+}

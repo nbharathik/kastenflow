@@ -32,6 +32,9 @@ pub(super) struct State {
         crate::backup::BackupExtras,
         u64,
     )>,
+    /// Highlights taken out of PDFs lately, by PDF: putting one back gives it
+    /// its place and every key it had (engine/source_marks.rs).
+    pub(super) removed_highlights: VecDeque<(String, crate::sources::Removed)>,
     /// The remote the person confirmed on this computer, the only one
     /// scheduled pushes go to.
     pub(super) confirmed_remote: Option<String>,

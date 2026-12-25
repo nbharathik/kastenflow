@@ -185,6 +185,17 @@ impl KastenServer {
     }
 
     #[tool(
+        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it.",
+        annotations(read_only_hint = true)
+    )]
+    async fn list_highlights(
+        &self,
+        Parameters(a): Parameters<ListHighlightsArgs>,
+    ) -> CallToolResult {
+        self.run(move |k| tools::list_highlights(k, a)).await
+    }
+
+    #[tool(
         description = "Adds a reference to the vault's bibliography. A work that is there already (same key, DOI or arXiv number) is refused. It always waits for the user's review unless they let you work on your own."
     )]
     async fn add_reference(
