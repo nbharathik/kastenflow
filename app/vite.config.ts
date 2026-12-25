@@ -25,7 +25,9 @@ const views = {
   page: at("workspace/page/NotePage"),
   deck: at("slides/DeckView"),
   board: at("boards/canvas/BoardCanvas"),
-  home: at("home/Schedule", "home/ExtraCards", "home/AgentsToday"),
+  home: at("home/Home"),
+  // The cards of Home that a person adds.
+  cards: at("home/Schedule", "home/ExtraCards", "home/AgentsToday"),
   thumbs: at("home/ThumbCards"),
   inbox: at("inbox/Inbox"),
   calendar: at("calendar/CalendarView"),

@@ -5,7 +5,7 @@ import { longDay } from "../../lib/dates";
 import { useKeptList } from "../../lib/kept-list";
 import { useToday } from "../../lib/use-today";
 import { useWidth } from "../../lib/use-width";
-import type { DeckInfo } from "../../lib/vault/types";
+import type { DeckInfo, VaultClient } from "../../lib/vault/types";
 import { PointMenu } from "../../shell/PointMenu";
 import { EmptyState, ErrorState } from "../../ui/States";
 import { useListKeys } from "../../ui/useListKeys";
@@ -26,6 +26,10 @@ import { DeckGrid } from "./DeckGrid";
 import { DeckPickBar } from "./DeckPickBar";
 import { DeckTools } from "./DeckTools";
 import { DropDecks } from "./DropDecks";
+import { FoundSlides } from "./find/FoundSlides";
+import { canKeepGiven, givenVersions, keepGiven } from "./find/given";
+import { KeptSlides } from "./find/KeptSlides";
+import { FoundPlace } from "./FoundPlace";
 import { GoOn } from "./GoOn";
 import { type DeckView, readHomeSort, readView, writeView } from "./home-prefs";
 import { KEPT_DECKS } from "./kept-decks";
@@ -42,6 +46,9 @@ import "./home.css";
 
 const failed = (error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed");
 
+const keepAsGiven = (client: VaultClient, deck: DeckInfo, name?: string) => keepGiven(client, deck.path, name);
+const givenOf = (client: VaultClient, deck: DeckInfo) => givenVersions(client, deck.path);
+
 const pathOf = (deck: DeckInfo) => deck.path;
 
 const start = () => useDecks.setState({ creating: true, draftProject: null });
@@ -51,7 +58,8 @@ export function SlidesHome() {
   const client = useWorkspace((s) => s.client);
   const read = useDecks((s) => (s.loaded && (s.of === undefined || s.of === client) ? s.list : null));
   // The page is there in its first frame, as it was last time.
-  const live = useMemo(() => read && sortDecks(read, "recent"), [read]);
+  // The deck that holds the kept slides has a section of its own.
+  const live = useMemo(() => read && sortDecks(read.filter((deck) => !deck.kept), "recent"), [read]);
   const { items: list, total, state: known } = useKeptList(live, { ...KEPT_DECKS, vault: client?.label ?? null });
   const problem = useDecks((s) => s.failed);
   const creating = useDecks((s) => s.creating);
@@ -154,6 +162,7 @@ export function SlidesHome() {
     ),
     [fromPages],
   );
+  const keeps = client && canKeepGiven(client) ? client : null;
   const begin = <StartSection onDesigns={start} onPages={fromPages} onFilter={toFilter} onLeave={onLeave} />;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "n" || creating) return;
@@ -178,12 +187,13 @@ export function SlidesHome() {
                   <div className="sh-page">
                     <EmptyState icon="present" title="No decks yet" action={{ label: "New deck", run: start, keys: "C" }} />
                     {begin}
+                    <KeptSlides />
                   </div>
                 ) : (
                   <div className="sh-page">
                     <GoOn decks={list} idle={() => keys.state.current === null} menuOf={menuFor} onFilter={toFilter} onLeave={onLeave} />
-                    <NextTalk decks={list} onFilter={toFilter} onLeave={onLeave} />
-                    <KeepGiven decks={list} />
+                    <NextTalk decks={list} {...(keeps ? { keepGiven: keepAsGiven, givenVersions: givenOf } : {})} onFilter={toFilter} onLeave={onLeave} />
+                    <KeepGiven decks={list} {...(keeps ? { onKeep: (deck, name) => keepGiven(keeps, deck.path, name) } : {})} />
                     {begin}
                     <div>
                       <DeckTools
@@ -209,6 +219,8 @@ export function SlidesHome() {
                         </div>
                       )}
                     </div>
+                    <FoundPlace find={find} slides={FoundSlides} />
+                    <KeptSlides />
                   </div>
                 )}
               </Loading>

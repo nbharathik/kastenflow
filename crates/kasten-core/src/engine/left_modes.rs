@@ -14,7 +14,13 @@ use crate::time::Instant;
 
 /// The ops that bring a project back, or over from another computer, rather
 /// than make one.
-const COMING_BACK: [&str; 4] = ["undo", "restore_note", "restore_vault", "get_latest"];
+const COMING_BACK: [&str; 5] = [
+    "undo",
+    "restore_note",
+    "restore_vault",
+    "restore_project",
+    "get_latest",
+];
 
 impl Kasten {
     /// Whether the project folder `name` has its page, however it is spelled.

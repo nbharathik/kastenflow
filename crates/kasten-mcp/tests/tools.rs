@@ -70,6 +70,7 @@ fn lists_every_tool_with_an_object_schema() {
         "edit_page",
         "set_parent",
         "reorder_children",
+        "split_page",
         "create_project",
         "save_project_setup",
         "list_setups",

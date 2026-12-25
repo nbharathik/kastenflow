@@ -16,7 +16,7 @@ export function FileRow({ file, place = false }: { file: FileInfo; /** Say where
       to={{ at: "file", id: file.path }}
       icon={<Icon name={FILE_ICONS[file.kind]} className="soft" />}
       title={file.title}
-      under={OWN_KINDS.has(file.kind) ? `${FILE_WORDS[file.kind]}, on your computer` : file.kind === "pdf" ? FILE_WORDS.pdf : undefined}
+      under={file.kind === "deck" ? FILE_WORDS.deck : OWN_KINDS.has(file.kind) ? `${FILE_WORDS[file.kind]}, on your computer` : file.kind === "pdf" ? FILE_WORDS.pdf : undefined}
       side={where || undefined}
     />
   );

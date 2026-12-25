@@ -195,7 +195,7 @@ export function Trash() {
       )}
       {items?.length === 0 && (
         <div ref={none} tabIndex={-1} className="outline-none">
-          <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations and collections you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />
+          <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations, collections and whole projects you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and every file in a project, go and come back with it." />
         </div>
       )}
       {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
@@ -219,7 +219,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
   const [text, setText] = useState<string | null>(null);
   const board = item.original.endsWith(".canvas");
   const deck = item.original.endsWith(".deck");
-  const diagram = item.original.endsWith(".drawio");
+  const diagram = /\.drawio(\.svg)?$/.test(item.original);
   const animation = item.original.endsWith(".animation.svg");
   const collection = item.original.endsWith(".yaml");
   // An animation, and a diagram's picture on its own, are drawings: their text is nothing to read.

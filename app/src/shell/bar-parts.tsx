@@ -53,7 +53,7 @@ const NONE: BarParts = {};
 /** The star, the same for whatever can be starred. */
 function star(path: string, on: boolean): PaneAction {
   const label = on ? "Remove from Favourites" : "Add to Favourites";
-  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, onSelect: () => usePrefs.getState().toggleFavourite(path) };
+  return { id: "star", label, icon: "star", iconClass: `size-[17px] ${on ? "fill-current text-favourite" : ""}`, active: on, quiet: true, keys: path.endsWith(".md") ? keyHint("favourite-page") : undefined, onSelect: () => usePrefs.getState().toggleFavourite(path) };
 }
 
 /** Saving is quick: only work that waits longer than this is said to be unsaved. */

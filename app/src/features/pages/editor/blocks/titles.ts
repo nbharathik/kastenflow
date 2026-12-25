@@ -33,7 +33,7 @@ const TAG_PAIRS: HtmlPair<{ type: string }>[] = Object.entries(TAGS).map(([tag, 
 }));
 
 /** Text put before a title while it is read, so that `1. Plan` or `# Plan` is no list or heading. */
-const GUARD = ". ";
+export const TITLE_GUARD = ". ";
 
 function dropPositions(node: MdNode): void {
   delete node.position;
@@ -47,12 +47,12 @@ export function inlineMarkdown(processor: RemarkProcessor, text: string): MdNode
   const plain = [{ type: "text", value: line }];
   // Letters, digits and plain punctuation need no reading: most titles.
   if (/^[\p{L}\p{N} ,.?'’()/-]*$/u.test(line) && !/www\.|@/i.test(line)) return plain;
-  const source = GUARD + line;
+  const source = TITLE_GUARD + line;
   const tree = processor.runSync(processor.parse(source), source) as MdNode;
   const first = tree.children?.length === 1 ? tree.children[0] : undefined;
-  if (first?.type !== "paragraph" || first.children?.[0]?.type !== "text" || !first.children[0].value?.startsWith(GUARD)) return plain;
+  if (first?.type !== "paragraph" || first.children?.[0]?.type !== "text" || !first.children[0].value?.startsWith(TITLE_GUARD)) return plain;
   const [lead, ...rest] = first.children;
-  const kids = lead!.value === GUARD ? rest : [{ ...lead!, value: lead!.value!.slice(GUARD.length) }, ...rest];
+  const kids = lead!.value === TITLE_GUARD ? rest : [{ ...lead!, value: lead!.value!.slice(TITLE_GUARD.length) }, ...rest];
   const holder: MdNode = { type: "paragraph", children: kids };
   eachParent(holder, (parent) => {
     if (parent.children.some((child) => child.type === "html")) for (const pair of TAG_PAIRS) parent.children = groupHtmlPairs(parent.children, pair);

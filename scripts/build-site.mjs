@@ -64,13 +64,31 @@ export function secureDemo(folder) {
 export function checkViewerPage(html) {
   if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error("the viewer's page has an inline script");
   if (!/<meta name="referrer" content="no-referrer"/.test(html)) throw new Error("the viewer's page does not hold its address back");
-  const policies = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]+)"/g)].map((m) => m[1]);
-  if (policies.length !== 1) throw new Error("the viewer's page needs one policy");
-  const rules = new Map(policies[0].split(";").map((rule) => rule.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
-  const needed = { "default-src": "'none'", "script-src": "'self'", "style-src": "'self'", "connect-src": "https://api.github.com", "form-action": "'none'", "base-uri": "'none'", "require-trusted-types-for": "'script'" };
+  const rules = policyOf(html);
+  const needed = { "frame-src": "'self'", "default-src": "'none'", "script-src": "'self'", "style-src": "'self'", "connect-src": "https://api.github.com", "form-action": "'none'", "base-uri": "'none'", "require-trusted-types-for": "'script'" };
   for (const [name, value] of Object.entries(needed)) if (rules.get(name) !== value) throw new Error(`the viewer's policy must say ${name} ${value}`);
   // Pictures may stand in their own address: a drawing opened alone then belongs to no origin.
   for (const [name, value] of rules) if (/\*|unsafe|data:|https?:/.test(name === "img-src" ? value.replace(/\bdata:/, "") : value) && name !== "connect-src") throw new Error(`the viewer's policy is too open: ${name} ${value}`);
+}
+
+/** A page's one policy, by the name of each rule. */
+function policyOf(html) {
+  const policies = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]+)"/g)].map((m) => m[1]);
+  if (policies.length !== 1) throw new Error("the viewer's page needs one policy");
+  return new Map(policies[0].split(";").map((rule) => rule.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
+}
+
+/**
+ * The frame that draws the slides of a deck runs an engine (WebAssembly) and
+ * shares its address with the page that holds the token, so it may run only
+ * the site's own scripts and send nothing anywhere else.
+ */
+export function checkDeckFrame(html) {
+  if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error("the slides' frame has an inline script");
+  const rules = policyOf(html);
+  const needed = { "default-src": "'none'", "script-src": "'self' 'wasm-unsafe-eval'", "connect-src": "'self'", "form-action": "'none'", "base-uri": "'none'" };
+  for (const [name, value] of Object.entries(needed)) if (rules.get(name) !== value) throw new Error(`the policy of the slides' frame must say ${name} ${value}`);
+  for (const [name, value] of rules) if (/\*|https?:/.test(value)) throw new Error(`the policy of the slides' frame is too open: ${name} ${value}`);
 }
 
 /** Runs a pnpm command; on Windows pnpm is a .cmd shim, which Node starts only through a shell. */
@@ -125,6 +143,7 @@ function main() {
 
     pnpm("-C", "packages/web-viewer", "exec", "vite", "build", "--outDir", `../../${out}/app`, "--emptyOutDir");
     checkViewerPage(readFileSync(join(out, "app", "index.html"), "utf8"));
+    checkDeckFrame(readFileSync(join(out, "app", "deck", "index.html"), "utf8"));
   }
 
   // The page: site/index.html with its sections put in place.

@@ -33,5 +33,5 @@ export function outlineOf(doc: Node): OutlineItem[] {
 
 /** The page's words as a reader sees them: blocks on lines of their own, no embedded page's text. */
 export function wordsOfPage(doc: Node): string {
-  return doc.textBetween(0, doc.content.size, "\n", (leaf) => (leaf.type.name === "wiki_link" && !leaf.attrs.embed ? String(leaf.attrs.value) : " "));
+  return doc.textBetween(0, doc.content.size, "\n", (leaf) => (leaf.type.name.startsWith("block_name") ? "" : leaf.type.name === "wiki_link" && !leaf.attrs.embed ? String(leaf.attrs.value) : " "));
 }

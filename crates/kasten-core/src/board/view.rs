@@ -133,7 +133,7 @@ pub fn file_title(vault: &Vault, file: &str) -> Option<String> {
     if crate::note_name::is_note(file) {
         return vault.read(file).ok().map(|note| note.meta.title);
     }
-    if !plain(file) || !vault.root().join(file).is_file() {
+    if !plain(file) || vault.named_file(file).is_none() {
         return None;
     }
     if file.ends_with(".canvas") {

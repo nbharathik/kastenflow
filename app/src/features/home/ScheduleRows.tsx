@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { EventPopover } from "../calendar/external/EventPopover";
 import { hoursOf } from "../calendar/external/external";
+import { openMeetingNote } from "../calendar/external/meeting-note";
 import { useFeeds } from "../calendar/external/store";
 import type { EventPart } from "../calendar/external/types";
 import { toneStyle } from "../calendar/actions";
@@ -22,6 +23,7 @@ function useEvent(part: EventPart) {
 
 /** `caption` marks the meeting on now or the next one ("Next up · in 12 min"). */
 export function EventRow({ meeting, past = false, caption = null }: { meeting: Meeting; past?: boolean; caption?: string | null }) {
+  const making = useRef(false);
   const { part } = meeting;
   const { event } = part;
   const { calendar, open, setOpen, anchor, tone } = useEvent(part);
@@ -31,7 +33,23 @@ export function EventRow({ meeting, past = false, caption = null }: { meeting: M
   const full = [hours ?? "All day", event.title, calendar?.name, event.location, span, overlaps ? `Overlaps with ${meeting.overlaps.join(", ")}` : ""].filter(Boolean).join(" · ");
   return (
     <li className={`kasten-today-event${caption ? " is-next" : ""}${past ? " is-past" : ""}`}>
-      {caption && <span className="kasten-next-cap">{caption}</span>}
+      {caption && (
+        <span className="kasten-next-cap">
+          {caption}
+          <button
+            type="button"
+            className="kasten-dash-link"
+            title={`The note of “${event.title}”, made when there is none`}
+            onClick={() => {
+              if (making.current) return;
+              making.current = true;
+              void openMeetingNote(event).finally(() => (making.current = false));
+            }}
+          >
+            Notes
+          </button>
+        </span>
+      )}
       <button ref={anchor} type="button" data-rove="" className="kasten-dash-row" aria-haspopup="dialog" aria-expanded={open} title={full} onClick={() => setOpen((o) => !o)}>
         <span className="kasten-dash-row-icon" aria-hidden="true">
           <span className="kasten-feed-dot kasten-ext-dot" style={{ background: swatch(calendar?.color)?.fg ?? "var(--color-accent)" }} />

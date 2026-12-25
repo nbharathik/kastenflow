@@ -5,7 +5,7 @@
 import type { Ctx } from "@milkdown/kit/ctx";
 import { $ctx } from "@milkdown/kit/utils";
 
-import type { TagViewKind } from "../../../lib/vault/types";
+import type { BlockLines, TagViewKind } from "../../../lib/vault/types";
 import type { DatabasePlan, TableSpot } from "./tables/database";
 
 export interface PageLink {
@@ -62,6 +62,14 @@ export interface LinkProvider {
   /** The headings of `page`, for `[[Title#`: null while they are read,
    * and `then` is called once they are. */
   headings?(page: PageLink, then: () => void): readonly string[] | null;
+  /** The blocks of `page`, for `[[Title#^`: "own" for the page being written, null while they are read, and `then` is called once they are. */
+  blocks?(page: PageLink, then: () => void): PageBlockList | "own" | null;
+  /** Gives the block on `line` of a saved page a name and resolves to it; null when that was refused, which the host says. */
+  nameBlock?(page: PageLink, base: string, line: number): Promise<string | null>;
+  /** The first words of the block called `name` on the page `target` names, when they are known already; nothing is read for them. */
+  blockWords?(target: string, name: string): string | null;
+  /** Copies a link to the block of this page called `name`. */
+  copyBlock?(name: string): void;
   /** Creates a page called `title`, and opens it when `open` is set;
    * resolves to the page, or null when it was not made. */
   create?(title: string, open?: boolean): Promise<PageLink | null> | void;
@@ -172,6 +180,33 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+  /** Moves blocks of this page to a new page (`new`) or to one the person chooses, with a link in their place: one commit that one Undo
+   * takes back. The host does it all, as for a table: it saves what was typed, has the core write both pages, shows the saved page again
+   * and says what was done or why not. Without it the block menu offers nothing. */
+  moveBlocks?(blocks: PickedBlocks, to: "new" | "choose"): Promise<void> | void;
+}
+
+/** A block a link can go to. */
+export interface BlockChoice {
+  /** The line it starts on in the page's body, from 0. */
+  line: number;
+  name: string | null;
+  words: string;
+}
+
+export interface PageBlockList {
+  /** The version of the page they were read in. */
+  base: string;
+  blocks: readonly BlockChoice[];
+}
+
+/** Blocks picked in the editor, to be moved. */
+export interface PickedBlocks {
+  /** What a new page of them is called. */
+  title: string;
+  count: number;
+  /** The lines they stand on in `body`, the page as saved, or the sentence saying why they cannot be told. */
+  lines(body: string): { lines: BlockLines } | { error: string };
 }
 
 /** A view of picked pages in the page, for what draws it: its text (features/pages-view/form.ts) and how to change it. */

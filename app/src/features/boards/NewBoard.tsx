@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { BoardTemplate } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
@@ -46,7 +47,13 @@ export function NewBoard() {
   const [project, setProject] = useState(() => useBoards.getState().draftProject ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The button it was opened with has the focus again when nothing is made.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => useBoards.setState({ creating: false, draftProject: null });
+  const giveUp = () => {
+    flushSync(close);
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  };
   // A template names the board when the person does not.
   const from = templates.find((t) => t.id === template);
   const name = title.trim() || (from?.title ?? "");
@@ -74,7 +81,7 @@ export function NewBoard() {
         e.preventDefault();
         void create();
       }}
-      onKeyDown={(e) => e.key === "Escape" && close()}
+      onKeyDown={(e) => e.key === "Escape" && giveUp()}
       className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas p-3 shadow-card"
     >
       {/* In a box of its own: the field shows its place itself, not the frame around the whole form. */}
@@ -99,7 +106,7 @@ export function NewBoard() {
       <button type="submit" disabled={!name || busy} className="h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110 disabled:opacity-50">
         Create
       </button>
-      <button type="button" onClick={close} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
+      <button type="button" onClick={giveUp} className="h-9 rounded-lg px-3 text-13 text-muted hover:bg-hover hover:text-ink">
         Cancel
       </button>
       {templates.length > 0 && (
