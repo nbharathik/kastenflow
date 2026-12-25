@@ -5,6 +5,7 @@
 // come in before anything does.
 
 import { dropPiece, inTauri, startDrop } from "../../lib/api";
+import { holdsFolder } from "../../lib/dropped-folder";
 import { useWorkspace } from "../workspace/store";
 import { lookAt, openImport, useImportJob } from "./job";
 
@@ -15,7 +16,7 @@ const EXPORT = /\.(enex|zip|bear2bk|json)$/i;
 /** Whether a drop holds notes to import: a folder, Markdown files, or an app's export. */
 export function carriesNotes(data: DataTransfer): boolean {
   if ([...(data.files ?? [])].some((file) => NOTE.test(file.name))) return true;
-  return [...(data.items ?? [])].some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
+  return holdsFolder(data);
 }
 
 /** The types under which a folder, Markdown or an app's export is dragged: while it is, a file's name is hidden. */
