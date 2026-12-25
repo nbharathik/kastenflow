@@ -28,7 +28,7 @@ import { howFrom, useWorkspace } from "../workspace/store";
 import { noteAt } from "../workspace/tree";
 import { openCompare } from "./compare/compare-state";
 import { FilterBar, type Layout } from "./highlights/FilterBar";
-import { openMark, removeMarks } from "./highlights/mark-actions";
+import { draggedMark, openMark, removeMarks } from "./highlights/mark-actions";
 import { markMenuItems } from "./highlights/mark-menu";
 import { MarkPicks } from "./highlights/MarkPicks";
 import { MarkRow, TIGHT_ROW } from "./highlights/MarkRow";
@@ -143,7 +143,7 @@ export function HighlightsHome() {
   const onDragStart = (event: DragEvent<HTMLElement>) => {
     const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
     const dragged = id === undefined ? [] : marksOf(aboutOf(id));
-    if (dragged.length > 0) dragHighlights(event, dragged.map((m) => ({ source: m.path, id: m.highlight.id })));
+    if (dragged.length > 0) dragHighlights(event, dragged.map(draggedMark));
   };
   const onComment = (m: Mark) => {
     const row = document.getElementById(keys.domId(m.id));

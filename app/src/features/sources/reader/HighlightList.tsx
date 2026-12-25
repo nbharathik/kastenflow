@@ -7,6 +7,7 @@ import "./reader-marks.css";
 
 import { useCallback, useMemo, useState, type DragEvent } from "react";
 
+import { pdfLink } from "../../../lib/kasten-links";
 import type { HighlightColor } from "../../../lib/vault/source-types";
 import type { Highlight } from "../../../lib/vault/types";
 import { RowList } from "../../../ui/RowList";
@@ -16,7 +17,7 @@ import { ColorFilter, HighlightRow, LONG_ROW, MANY_ROWS } from "../../annotation
 import { wholeOf } from "../../annotations/target";
 import { dragHighlights } from "../../workspace/drag";
 import { colorOf } from "../colors";
-import { rootOf, useSources } from "../store";
+import { rootOf, useSources, useSourceTitle } from "../store";
 
 /** Reading order: by page, then down the page (PDF y grows upwards). */
 export function readingOrder(list: readonly Highlight[]): Highlight[] {
@@ -63,8 +64,16 @@ export function HighlightList({ source, highlights, onPick, current = null }: Pr
     actions: { trash: ([id]) => id !== undefined && void useSources.getState().remove(source, id) },
     textOf: (id) => byId.get(id)?.text ?? "",
   });
-  // Onto a board it goes as its card, made if need be.
-  const onDrag = useCallback((event: DragEvent, id: string) => dragHighlights(event, [{ source, id }]), [source]);
+  // Onto a board it goes as its card, made if need be; into a page as a quotation.
+  const title = useSourceTitle(source);
+  const unread = useSources((s) => s.problems[source] !== undefined);
+  const onDrag = useCallback(
+    (event: DragEvent, id: string) => {
+      const h = byId.get(id);
+      if (h) dragHighlights(event, [{ source, id, text: h.text, from: `${title}, p. ${h.page}`, link: pdfLink(source, h.page, id) }]);
+    },
+    [source, title, byId],
+  );
   const row = (id: string) => {
     const h = byId.get(id);
     return h && <HighlightRow key={id} id={id} text={h.text} color={colorOf(h.color)} comment={h.comment} place={`Page ${h.page}${h.card ? " · Card" : ""}`} onDrag={onDrag} />;
@@ -75,12 +84,12 @@ export function HighlightList({ source, highlights, onPick, current = null }: Pr
     <aside className="kasten-reader-list" aria-label="Highlights in this PDF">
       <div className="kasten-reader-list-head">
         <span>
-          Highlights <span className="kasten-reader-list-count">{all.length}</span>
+          Highlights {!unread && <span className="kasten-reader-list-count">{all.length}</span>}
         </span>
         <ColorFilter colors={colors} only={only} onOnly={setOnly} />
       </div>
       {all.length === 0 ? (
-        <p className="kasten-reader-list-empty">Select text on a page to highlight it.</p>
+        <p className="kasten-reader-list-empty">{unread ? "They cannot be read." : "Select text on a page to highlight it."}</p>
       ) : ids.length === 0 ? (
         <p className="kasten-reader-list-empty">None in this colour.</p>
       ) : (
