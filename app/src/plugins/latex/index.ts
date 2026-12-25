@@ -15,7 +15,7 @@ import type { Command } from "../../features/workspace/overlays/commands";
 import { Icon } from "../../ui/Icon";
 import type { PluginContributions } from "../types";
 import { activeActions, newDocument, type ViewActions } from "./actions";
-import { inLatexFolder, refreshDocs } from "./docs-cache";
+import { docTitle, inLatexFolder, refreshDocs } from "./docs-cache";
 import { LATEX_VIEW } from "./manifest";
 import { LatexSection } from "./settings";
 
@@ -44,12 +44,6 @@ const onPage = (): boolean => {
 const SIGMA =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></svg>';
 
-/** The folder's name, for a tab: the document is its folder. */
-const titleOf = (path: string): string => {
-  const parts = path.split("/");
-  return parts.length > 1 ? parts[parts.length - 2]! : (parts[0] ?? "LaTeX");
-};
-
 void refreshDocs();
 
 export const latexContributions: PluginContributions = {
@@ -59,7 +53,7 @@ export const latexContributions: PluginContributions = {
       title: "LaTeX",
       icon: "sigma",
       lazy: lazy(() => import("./view")),
-      face: (place) => (place.path ? { icon: "sigma", title: titleOf(place.path) } : null),
+      face: (place) => (place.path ? { icon: "sigma", title: docTitle(place.path) } : null),
     },
   ],
   // The LaTeX file kinds always open here; a .bib only inside a LaTeX folder (the vault's own reference list is not one).
