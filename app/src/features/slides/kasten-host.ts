@@ -1,7 +1,7 @@
 // The Slides editor's host inside Kasten: a deck is a file in the vault, saved
 // through the core with the hash it was read with; images are vault files.
 
-import type { SaveOutcome, SlidesHost } from "@kasten-slides/react";
+import { type SaveOutcome, type SlidesHost, isAnimationPath, readStillWith } from "@kasten-slides/react";
 import { createElement } from "react";
 
 import { inDemo } from "../../demo/flag";
@@ -15,6 +15,7 @@ import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPic
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
+import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
 import { brandHost } from "./brand-host";
 import { deckHistory } from "./deck-history";
@@ -88,6 +89,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     diagramRevision: (source) => diagramRevision(client, source),
     drawDiagram: (source) => drawDiagramPicture(client, source),
     watchDiagrams,
+    // Living animations: Insert → Animation…, played in their place, kept in assets/.
+    ...animationHost(client, path, notify),
     // Code pictures: the code is run in the window's sandbox (no network, no vault), and what an agent wrote waits for Allow to run.
     ...(inTauri() ? generatorHost(client, path) : {}),
     // Scripts saved beside the deck (File, Scripts…): run in the same sandbox, applied to the deck as one commit.
@@ -120,7 +123,12 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     // The vault's `.bib` files are the bibliography citations are looked up in; a change to one is told to the editor.
     references: () => client.references(),
     watchReferences: (onChange) => onBibFiles(onChange),
-    imageUrl: (image) => fileUrl(image) ?? undefined,
+    imageUrl(image) {
+      const url = fileUrl(image) ?? undefined;
+      // The window's policy lets a picture's address be shown, not read: the still's text comes through the vault.
+      if (url && isAnimationPath(image)) readStillWith(url, async () => (await client.animation(image)).text);
+      return url;
+    },
     readImage: (image) => client.readAsset(image).catch(() => undefined),
     // The desktop app saves into Downloads under a name that is free; the preview downloads.
     async deliver(file) {

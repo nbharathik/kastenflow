@@ -8,8 +8,9 @@ use slides_core::{Deck, Element};
 
 use crate::backing::{Backings, Behind};
 use crate::color::Color;
+use crate::film::Film;
 use crate::kept::Kept;
-use crate::media::{Images, Media, Picture};
+use crate::media::{Images, Media, Picture, Stored};
 use crate::rels::{self, Rels};
 
 /// Something an export could not do exactly, and what it did instead.
@@ -31,6 +32,8 @@ pub struct Shared<'m> {
     pub slide_parts: HashMap<String, String>,
     /// The parts that `raw` elements from an import keep, to be added to the package.
     pub kept: Kept,
+    /// The tags of pictures that were animations, a part each.
+    pub animation_tags: Vec<Vec<u8>>,
 }
 
 impl<'m> Shared<'m> {
@@ -41,6 +44,7 @@ impl<'m> Shared<'m> {
             warnings: Vec::new(),
             slide_parts: HashMap::new(),
             kept: Kept::default(),
+            animation_tags: Vec::new(),
         }
     }
 }
@@ -120,6 +124,8 @@ pub struct Cx<'a, 'm> {
     pub backdrop: Behind,
     /// How far the texts of the slide that are set at one size shrink, by element id.
     pub shared_scales: HashMap<String, f64>,
+    /// The films on the page, for its timing.
+    pub films: Vec<Film>,
     fields: u32,
 }
 
@@ -143,6 +149,7 @@ impl<'a, 'm> Cx<'a, 'm> {
             under: Behind::Page,
             backdrop: Behind::Page,
             shared_scales: HashMap::new(),
+            films: Vec::new(),
             fields: 0,
         }
     }
@@ -151,6 +158,12 @@ impl<'a, 'm> Cx<'a, 'm> {
     pub fn picture(&mut self, path: &str) -> Result<Picture, String> {
         let Shared { media, images, .. } = &mut *self.shared;
         images.load(*media, path)
+    }
+
+    /// The film a deck names by `path`, kept once however often it is used.
+    pub fn film(&mut self, path: &str) -> Result<Stored, String> {
+        let Shared { media, images, .. } = &mut *self.shared;
+        images.film(*media, path)
     }
 
     /// Records something the export could not do exactly.

@@ -1,3 +1,4 @@
+import { hasAnimations } from "../../animation/use.ts";
 import type { Command } from "./types.ts";
 
 type Format = "pptx" | "pdf" | "png" | "markdown" | "html";
@@ -19,6 +20,13 @@ export const fileCommands: Command[] = [
     run: ({ ui }) => ui.openDialog("page"),
   },
   download("pptx", "Microsoft PowerPoint (.pptx)"),
+  {
+    id: "file.pptx-animations",
+    label: "PowerPoint with animations as…",
+    icon: "file-down",
+    enabled: ({ deck }) => hasAnimations(deck.slides),
+    run: ({ ui }) => ui.openDialog("pptx"),
+  },
   download("pdf", "PDF document (.pdf)"),
   download("png", "PNG images (.png)"),
   download("markdown", "Markdown outline (.md)"),

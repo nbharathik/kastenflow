@@ -6,6 +6,7 @@
 
 import type { Deck, Issue } from "@kasten-slides/wasm";
 
+import { hasAnimations, isAnimationPath } from "../../animation/use.ts";
 import { type ExportJob, eachOf } from "../../export/job.ts";
 import { lintOf } from "../lint/service.ts";
 import type { SlidesHost } from "../host.ts";
@@ -72,13 +73,14 @@ async function missingPictures(host: SlidesHost, uses: readonly PictureUse[], { 
   const issues: PreflightIssue[] = [];
   for (const use of local) {
     if (!gone.has(use.path)) continue;
-    const where = use.slide === null ? "The theme's picture" : use.poster ? "The still" : "The picture";
+    const where = use.slide === null ? "The theme's picture" : use.poster ? "The still" : isAnimationPath(use.path) ? "The animation" : "The picture";
     issues.push({
       id: `missing-image|${use.slide ?? ""}|${use.element ?? ""}|${use.path}`,
       severity: "error",
       rule: "missing-image",
       slide: use.slide,
       element: use.element,
+      file: use.path,
       message: `${where} “${nameOf(use.path)}” is not there any more.`,
       hint: use.poster ? `Choose another still, or take the poster off: ${result} would show a panel with the address instead.` : `Put the picture back, choose another, or delete the box: ${result} would show a grey box.`,
       ...(use.poster ? { about: "still" as const } : {}),
@@ -192,6 +194,12 @@ export async function runPreflight(session: EditorSession, host: SlidesHost, for
   }
 
   found.push(...(await missingPictures(host, picturesOf(deck), { format, job: options.job })));
+  // Its own part is loaded with the first deck that has any. An export keeps their pictures, so only a talk asks more of them.
+  if (format === "present" && hasAnimations(deck.slides)) {
+    const { animationIssues } = await import("./animations.ts");
+    const gone = new Set(found.flatMap((issue) => (issue.rule === "missing-image" && issue.file ? [issue.file] : [])));
+    found.push(...(await animationIssues(host, deck, { whole: options.animations === true, gone })));
+  }
   found.push(...(await missingPages(host, deck, unchecked)));
   found.push(...needPosters(deck, format));
   found.push(...(await unreachable(deck, options, unchecked)));

@@ -11,6 +11,7 @@ import type { PrintOptions } from "../export/print.tsx";
 import { ExportWatch } from "./exporting/watch.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
+import type { AnimationsAs } from "../export/animation-pictures.ts";
 import { LINT_BADGES_KEY, NEW_SLIDES_KEY, NEW_SLIDES_MODE_KEY, readChoice, readFlag, writeChoice, writeFlag } from "./ui-prefs.ts";
 
 export type ViewMode = "edit" | "outline" | "grid";
@@ -44,6 +45,8 @@ export type DialogName =
   | "png"
   // File → Download → Web page: whether the speaker notes go in the file.
   | "web"
+  // File → Download → PowerPoint, for a deck with living animations: what they become there.
+  | "pptx"
   | "about"
   | "import"
   | "lint"
@@ -75,6 +78,13 @@ export type DialogName =
   | "deck-scripts"
   // Insert → Code picture… and Edit code: the program kept inside a picture, its inputs, Run, and the library.
   | "code-picture"
+  // Insert → Animation…: the living animations of the vault and the ready examples.
+  | "animation"
+  // An animation of what is picked, written by the assistant.
+  | "animate-this"
+  // Edit the code and Save as a film… of a picked animation.
+  | "animation-code"
+  | "animation-film"
   | "header-footer"
   | "guides"
   // Sound for a slide, Mermaid text drawn as shapes, the deck's fonts, and the check of its spelling.
@@ -209,8 +219,11 @@ export interface ZoomIntent {
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
   present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
+  /**
+   * `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). `animations` is for PowerPoint: what
+   * living animations become there; the person is asked the first time, and the answer is remembered.
+   */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; animations?: AnimationsAs }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge. */

@@ -2,6 +2,7 @@
 // drop). Placing is one step of undo; a picture that comes from a paper then
 // cites it, which is a second step (see `citeImage`).
 
+import { isAnimationPath } from "../../animation/use.ts";
 import { citeImage } from "../citations/cite-image.ts";
 import type { HostImage } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -45,7 +46,10 @@ export function altOf(image: HostImage): string {
 }
 
 /** The picture as `insertPictures` takes it. */
-const pictureOf = async (session: EditorSession, image: HostImage): Promise<Picture> => ({ path: image.path, size: await naturalSize(session, image), alt: altOf(image) });
+async function pictureOf(session: EditorSession, image: HostImage): Promise<Picture> {
+  const picture = { path: image.path, size: await naturalSize(session, image), alt: altOf(image) };
+  return isAnimationPath(image.path) ? (await import("../animation/insert.ts")).asAnimation(session, picture) : picture;
+}
 
 /**
  * Adds the picture to the shown slide, in the empty slot or the free place `placement.ts` gives it, or with its middle at `at` (a drop).

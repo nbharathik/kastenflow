@@ -4,6 +4,8 @@
 
 import { agentCommands } from "./agent.ts";
 import { aiCommands } from "./ai.ts";
+import { insertAnimationCommands } from "./animation-insert.ts";
+import { panelAnimationCommands } from "./animation-panel.ts";
 import { arrangeCommands } from "./arrange.ts";
 import { chromeCommands } from "./chrome.ts";
 import { codePictureCommands } from "./code-picture.ts";
@@ -60,6 +62,8 @@ const ALL: Command[] = [
   ...compositesCommands,
   ...diagramCommands,
   ...codePictureCommands,
+  ...insertAnimationCommands,
+  ...panelAnimationCommands,
   ...cropCommands,
   ...pageCommands,
   ...stepsCommands,

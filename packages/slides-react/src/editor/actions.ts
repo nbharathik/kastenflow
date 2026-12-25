@@ -7,9 +7,11 @@
 // on; one that has nothing to ask goes on at once and the person sees nothing. A presentation never asks: people are waiting for it, so it
 // starts, and what is missing is said to the person presenting (see present/start.ts).
 
+import { hasAnimations } from "../animation/use.ts";
 import type { ExportJob } from "../export/job.ts";
 import { showDeck } from "../present/custom-show.ts";
 import { nothingToShow } from "../present/plan.ts";
+import { keptAnimations } from "./exporting/animations-choice.ts";
 import { makeFile } from "./exporting/make-file.ts";
 import { type ExportCheck, asksFirst } from "./preflight/gate.ts";
 import type { SlidesHost } from "./host.ts";
@@ -58,7 +60,12 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
       unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.png(options, job), "png"));
     },
     exportAs(format, options) {
-      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html(options, job), format));
+      if (format === "pptx" && hasAnimations(session.deck.slides)) {
+        const animations = options?.animations ?? keptAnimations();
+        // Asked once, where there is a window to ask in; without an answer the pictures go in.
+        if (animations === null && ui) ui.openDialog("pptx");
+        else hand((job) => session.exports.pptx({ animations: animations ?? "still" }, job), format);
+      } else if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html(options, job), format));
       else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx({}, job) : session.exports.markdown()), format);
       else tell(`Export as ${format} is not available here yet.`);
     },

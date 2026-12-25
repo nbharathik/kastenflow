@@ -4,6 +4,7 @@ import { CodePictureSection } from "../../code-picture/CodePictureSection.tsx";
 import { AccessSection } from "./AccessSection.tsx";
 import { ArrowsSection } from "./ArrowsSection.tsx";
 import { BorderSection } from "./BorderSection.tsx";
+import { AnimationSection } from "../../animation/panel/AnimationSection.tsx";
 import { CompositeSections } from "./composites/CompositeSections.tsx";
 import { PageSourceSection } from "./composites/PageSourceSection.tsx";
 import { FillSection } from "./FillSection.tsx";
@@ -51,6 +52,7 @@ export function ElementOptions({ session, ui, elements, theme }: SectionProps) {
   return (
     <>
       <p className="ks-sp-summary">{describe(elements)}</p>
+      <AnimationSection {...all} />
       <CompositeSections {...all} />
       {fromPage ? <PageSourceSection {...fromPage} /> : null}
       <SizeSection {...all} />

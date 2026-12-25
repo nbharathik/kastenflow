@@ -69,7 +69,7 @@ const SOON_MS = 150;
  * addresses too, and starts the talk from there.
  */
 export async function checkShow(session: EditorSession, ui: EditorUi): Promise<void> {
-  const looking = runPreflight(session, session.host, "present", ON_THE_WAY_OUT);
+  const looking = runPreflight(session, session.host, "present", { ...ON_THE_WAY_OUT, animations: true });
   const soon = new Promise<null>((resolve) => setTimeout(resolve, SOON_MS, null));
   // One that failed is given to the dialog too, which says why.
   const report = (await Promise.race([looking, soon]).catch(() => null)) ?? looking;
