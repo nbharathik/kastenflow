@@ -16,6 +16,8 @@ export interface Jump {
   nth?: number;
   /** What was searched for: the first of these the page holds is marked. */
   find?: string[];
+  /** Puts the cursor in the text, for a page just made with its title. */
+  write?: boolean;
   /** When it was asked for; a jump left waiting goes stale. */
   at: number;
 }
@@ -25,7 +27,7 @@ const STALE_MS = 10_000;
 export const usePageJump = create<{ jump: Jump | null }>(() => ({ jump: null }));
 
 /** Opens the page at `path` and goes to the heading, or marks the words. */
-export function openAt(path: string, spot: { heading?: string; nth?: number; find?: string[] }, how?: OpenHow): void {
+export function openAt(path: string, spot: { heading?: string; nth?: number; find?: string[]; write?: boolean }, how?: OpenHow): void {
   usePageJump.setState({ jump: { path, ...spot, at: Date.now() } });
   useWorkspace.getState().openPath(path, how);
 }
@@ -73,6 +75,7 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
     if (Date.now() - jump.at > STALE_MS) return;
     if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find);
+    else if (jump.write) handle.focusStart();
     letGo.current?.();
     letGo.current = holdPlace(body?.current ?? null);
   }, [jump, ready, editor, body]);
