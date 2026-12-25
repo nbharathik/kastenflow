@@ -32,7 +32,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   if (rows && groups.length === 0) {
     return (
       <p className="py-12 text-center text-14 text-muted">
-        {filtered ? "No to-dos match these filters." : `Nothing to do. Type [] and a space on any page to add a to-do. @${today} gives it a day, and “every monday” at its end brings it back.`}
+        {filtered ? "No to-dos match these filters." : `Nothing to do. Add one above, or type [] and a space on any page. @${today} gives it a day.`}
       </p>
     );
   }

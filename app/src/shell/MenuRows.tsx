@@ -60,7 +60,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
               item.icon !== undefined && <span className="flex w-5 justify-center text-muted">{item.icon}</span>
             )}
             <span data-menu-label="" className={`flex-1 ${item.title ? "max-w-80 truncate" : "whitespace-nowrap"}`}>{item.label}</span>
-            {hint && <span className="whitespace-nowrap pl-3 text-12 text-muted">{hint}</span>}
+            {hint && <span data-keys="" className="whitespace-nowrap pl-3 text-12 text-muted">{hint}</span>}
           </button>
         );
       })}
