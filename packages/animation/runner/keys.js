@@ -11,9 +11,10 @@
     const at = document.activeElement;
     return Boolean(at && (at.isContentEditable || at.nodeName === "TEXTAREA" || at.nodeName === "SELECT" || (at.nodeName === "INPUT" && !/^(?:button|checkbox|radio|range|submit|reset|color)$/.test(at.type))));
   };
-  const KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Escape", " ", "Enter", "b", "B", ".", "w", "W", "f", "F", "n", "N", "p", "P"]);
+  // What a show has a use for: its letters, its figures (a slide's number) and the marks that clickers type.
+  const KEYS = new Set([..."aAbBeEgGhHlLnNoOpPrRsStTvVwWfF0123456789?.,:;/", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Escape", " ", "Enter"]);
   real.listen.call(window, "keydown", (e) => {
-    if (e.taken || typing() || e.ctrlKey || e.metaKey || e.altKey || !KEYS.has(e.key)) return;
+    if (e.taken || e.defaultPrevented || typing() || e.ctrlKey || e.metaKey || e.altKey || !KEYS.has(e.key)) return;
     e.preventDefault();
     post({ type: "key", key: e.key, shift: e.shiftKey });
   });

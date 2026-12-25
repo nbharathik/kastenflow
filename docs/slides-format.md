@@ -810,9 +810,38 @@ and the evidence, not the heading). With `keepEdits`, one that was changed by ha
 says `edited`; `acknowledge_source` then sets its `hash` to the page as it reads now, so the slide is kept as it is
 until the page changes again.
 
+### Living animations
+
+A picture whose `src` ends in `.animation.svg` is an [animation](animations.md): the file in the
+image store holds a small program, its inputs and settings, and a still. The element is an ordinary
+`image`, and an `animation` field says how it behaves on this slide:
+
+```json
+{ "type": "image", "id": "e-ball", "x": 96, "y": 120, "w": 768, "h": 432,
+  "src": "assets/falling-ball.animation.svg", "alt": "A ball falls and bounces lower each time",
+  "animation": { "start": "click", "steps": [0, 1, 2], "values": { "height": "4" } } }
+```
+
+- `start`: `auto` (as the slide comes, when left out), `click` (with a click of its own) or `never`
+  (a picture until somebody plays it).
+- `at`: the step of the slide it begins at. Left out, it is 0, and 1 for `click`.
+- `steps`: the animation's own steps, counted from 0, that the slide goes through: the first when it
+  begins and one with each later step of the slide. Left out, it plays through by itself.
+- `loop`: begins again when it has come to its end; as the file says when left out.
+- `values`: values for its inputs on this slide only, as text, by name.
+
+All of it may be left out, and fields the block does not list are kept. The still in the file is
+drawn in plain colours; a slide shows it in the theme's colours and letters. An animation an
+assistant made in the place of other elements names them in `x-replaces`; they stay where they are
+until you decide.
+
+An older build shows the still and keeps the field. PDF and PNG show the still. PowerPoint gets the
+still, a slide for each step or a film, as you choose. The web page plays the animation.
+
 ### Steps follow content
 
-A code block with three `focus` entries needs three steps. The operations that
+A code block with three `focus` entries needs three steps, and an animation that goes through three
+steps from the start of its slide needs two. The operations that
 change what is on a slide (`add_elements`, `patch_elements`, `paste_elements`
 and `duplicate_elements`) raise the slide's `steps` to what its composites need,
 up to the 50 a slide can have, and never lower them.
@@ -896,5 +925,8 @@ operation can be undone exactly.
 - **archive** (added without a new version): the deck's `archive` list of slides put aside. An
   older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
   none of those slides, which is what archived means.
+- **animation** (added without a new version): how a living animation behaves on its slide, and
+  `x-replaces` beside it. An older build shows the animation's still, which is what its file is as
+  a picture, and keeps both fields and writes them back.
 - **x-script** (added without a new version): the mark on a slide that a saved script made. An
   older build keeps the field it does not know and writes it back.

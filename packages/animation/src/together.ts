@@ -43,6 +43,6 @@ export function follow(stage: Stage, told: unknown): void {
     const [step, time, carried, play] = [num(told.at.step), num(told.at.time), num(told.at.carried), told.play === true];
     const own = stage.state.phase === "live" ? stage.state.player : null;
     if (own && own.step === step && own.playing === play && Math.abs(own.time - time) < APART) return;
-    stage.goTo(step, time, { play, carried });
+    stage.goTo(step, time, { play, carried, keep: own?.step === step });
   }
 }

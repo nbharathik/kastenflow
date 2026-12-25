@@ -18749,7 +18749,7 @@
   },
   {
     "name": "set_slide_steps",
-    "about": "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps a code block's lines in focus need.",
+    "about": "Set how many clicks a slide has after it appears, from 0 to 50. State 0 is what shows when the slide appears and each click moves one step on. Raising the number adds empty steps. Lowering it moves what the removed steps did onto the last one, so the slide ends up looking as it did at the end. It cannot go below the steps that a code block's lines in focus or an animation's own steps need.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SetSlideSteps",
