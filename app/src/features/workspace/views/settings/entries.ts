@@ -228,7 +228,7 @@ export const ENTRIES: SettingEntry[] = [
     ...LIMIT_SPECS.map((spec): Spec => [spec[0], spec[1], spec[2], spec[3], { card: "Review limits" }]),
   ]),
   ...make("calendar", [
-    ["weekStart", "Weeks start on", "For the Calendar and the journal's month.", "monday sunday saturday week first day"],
+    ["weekStart", "Weeks start on", "For every calendar, and for words such as “this week”.", "monday sunday saturday week first day"],
     ...SHOW_OPTIONS.map((o): Spec => [`show.${o.key}`, o.label, o.detail, "show days calendar"]),
     ["feeds", "Subscribed calendars", "Their events show in the Calendar and on Home, read-only. Nothing is written to your notes and nothing is sent back to the calendar.", "google outlook ics ical feed subscribe refresh", { card: "Subscribed calendars", jump: true, only: "desktop" }],
     ["subscribe", "Subscribe to a calendar", "Paste the calendar's address; KastenFlow checks it before keeping it.", "google outlook ics ical webcal url", { card: "Subscribed calendars" }],
