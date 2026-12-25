@@ -31,6 +31,8 @@ export interface Stored {
   /** Diagram sources (`.drawio` XML) by path, and the pictures beside them (`.drawio.svg`, stamped) by their own path. */
   diagrams?: Record<string, string>;
   drawings?: Record<string, string>;
+  /** When a board or deck the preview started with was last changed, while it still says `text`. */
+  ages?: Record<string, { text: string; at: number }>;
   tags?: Record<string, string>;
   /** Highlight sidecars (`sources/*.highlights.json`) by path. */
   sidecars?: Record<string, string>;

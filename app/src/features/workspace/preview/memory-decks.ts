@@ -58,7 +58,7 @@ export class MemoryDecks extends MemoryBoards {
 
   private fileOf(path: string): DeckFile {
     const text = this.deckText(path);
-    return { path, text, hash: contentHash(text), modified: this.now() };
+    return { path, text, hash: contentHash(text), modified: this.changedAt(path, text) };
   }
 
   /** The decks of the vault, templates apart (kasten-core's `Kasten::decks` and `deck_templates`). */
@@ -70,9 +70,9 @@ export class MemoryDecks extends MemoryBoards {
         const size = new TextEncoder().encode(text).length;
         try {
           const head = deckHead(text);
-          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.now(), size, problem: null };
+          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.changedAt(path, text), size, problem: null };
         } catch (err) {
-          return { path, title: stemOf(path), project, slides: 0, modified: this.now(), size, problem: err instanceof Error ? err.message : String(err) };
+          return { path, title: stemOf(path), project, slides: 0, modified: this.changedAt(path, text), size, problem: err instanceof Error ? err.message : String(err) };
         }
       });
     return out.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.path.localeCompare(b.path));
