@@ -351,7 +351,9 @@ impl Turn<'_> {
             let calls = reply.calls.clone();
             keep(messages, reply, true);
             self.checkpoint(messages, plan);
-            let (outputs, pause) = self.run_calls(&calls, &mut meter, &mut watch, plan).await;
+            let (outputs, pause) = self
+                .run_calls(messages, &calls, &mut meter, &mut watch, plan)
+                .await;
             messages.push(Message::Results(outputs));
             self.checkpoint(messages, plan);
             if self.stopped() {
