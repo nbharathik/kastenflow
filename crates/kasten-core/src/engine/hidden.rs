@@ -88,7 +88,14 @@ impl Kasten {
         let diagrams = diagrams.into_iter().map(|d| (d.path, d.title));
         let latex = self.latex_docs().unwrap_or_default();
         let latex = latex.into_iter().map(|d| (d.main_path, d.title));
-        decks.chain(boards).chain(diagrams).chain(latex).collect()
+        let papers = self.sources().unwrap_or_default();
+        let papers = papers.into_iter().map(|p| (p.path, p.title));
+        decks
+            .chain(boards)
+            .chain(diagrams)
+            .chain(latex)
+            .chain(papers)
+            .collect()
     }
 
     /// Runs `work` with the eyes of an AI: files, lists, search and history
