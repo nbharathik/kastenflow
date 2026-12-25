@@ -9,7 +9,7 @@ import { useBackupPopover } from "../features/backup/popover-state";
 import { ActivityStatus } from "../features/health/ActivityStatus";
 import type { ActivityState } from "../features/health/activity";
 import { useActivity } from "../features/health/activity-now";
-import { ImportStatus } from "../features/import/ImportStatus";
+import { ImportStatus } from "../features/import/ImportNow";
 import { UpdatePill } from "../features/updates/UpdatePill";
 import { useUpdates } from "../features/updates/store";
 import { NoticesList } from "../features/workspace/overlays/NoticeList";
