@@ -378,8 +378,9 @@ this computer or the local network.
 The ••• menu at the top right has everything that can be done with the page. **Copy link**, **Open
 in** and **Opens in** come first, then font, text size and width, then **Duplicate**, **Move to…**, **Merge into…**,
 **Save as template** and **Lock for agents**. **View** has ways to look at the page, among them its
-**Markdown file**. **Present & export** has **Copy as Markdown** and **Print or save as PDF**. Every
-action is also in the command palette.
+**Markdown file**. **Present & export** has **Copy as Markdown**, **Print or save as PDF** and
+**Export…**, which makes a PDF, a Word file, a web page or a Markdown file of the page ([What each export
+keeps](exports.md)). Every action is also in the command palette.
 
 ## When something cannot be saved
 
