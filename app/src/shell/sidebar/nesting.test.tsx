@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { NOTE_DRAG } from "../../features/workspace/drag";
 import { usePrefs } from "../../features/workspace/prefs";
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
@@ -81,6 +82,20 @@ describe("pages inside pages in the sidebar", () => {
     await act(async () => void dragAt("drop", row("Beta"), out, 0));
     await waitFor(async () => expect((await pathOf("Stops"))?.parent ?? null).toBeNull());
     expect((await pathOf("Stops"))?.path).toBe("projects/beta/pages/stops.md");
+  });
+
+  it("moves several dropped on a project as one, with one Undo", async () => {
+    await renderShell(vault);
+    const drag = transfer();
+    act(() => void fireEvent.dragStart(row("Route"), { dataTransfer: drag }));
+    drag.setData(NOTE_DRAG, "library/route.md\nlibrary/stops.md");
+    useWorkspace.setState({ toasts: [] });
+    await act(async () => void dragAt("drop", row("Beta"), drag, 0));
+    await waitFor(() => expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual(["Moved 2 pages to Beta"]));
+    expect((await pathOf("Route"))?.path).toBe("projects/beta/pages/route.md");
+    await act(async () => useWorkspace.getState().toasts[0]!.action!.run(useWorkspace.getState().toast));
+    expect((await pathOf("Route"))?.path).toBe("library/route.md");
+    expect((await pathOf("Stops"))?.path).toBe("library/stops.md");
   });
 
   it("offers a sub-page only on rows that hold pages", async () => {
