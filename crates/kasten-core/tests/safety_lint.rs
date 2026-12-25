@@ -65,12 +65,7 @@ const RULES: &[Rule] = &[
                 "checks out into the fresh folder of a copy Kasten just made for an agent, never the vault",
             ),
             (
-                "crates/kasten-core/src/history/bundle.rs",
-                1,
-                "checks out into a fresh hidden folder Kasten just made, before it becomes the vault",
-            ),
-            (
-                "crates/kasten-core/src/history/fetch.rs",
+                "crates/kasten-core/src/history/writing_out.rs",
                 1,
                 "checks out into a fresh hidden folder Kasten just made, before it becomes the vault",
             ),

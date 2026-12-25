@@ -11,7 +11,7 @@
 //!   what history does.
 //! - Git's index follows, so the next commit builds on what came in.
 //! - What the folder cannot or must not hold never stops the others: a name
-//!   this system does not have stays in history, and the files of a `.git`
+//!   this system does not have, or one behind a link, stays in history, and the files of a `.git`
 //!   folder within the vault are not taken in.
 
 use std::collections::HashSet;
@@ -22,7 +22,7 @@ use std::path::Path;
 use super::Kasten;
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
-use crate::history::{History, blob_id, cannot_be_here, local_only};
+use crate::history::{History, behind_link, blob_id, cannot_be_here, local_only};
 
 /// Why the files could not all be written.
 pub(super) enum Stopped {
@@ -79,12 +79,24 @@ impl Kasten {
         let changed = history
             .changed_between(from, to)
             .map_err(Stopped::InTheWay)?;
+        let (passed, changed): (Vec<String>, Vec<String>) = changed
+            .into_iter()
+            .filter(|path| !local_only(path))
+            .partition(|path| cannot_be_here(path) || behind_link(self.root(), path));
         let steps = self
             .plan(history, from, to, &changed)
             .map_err(Stopped::InTheWay)?;
         self.write_steps(history, to, &steps)
             .map_err(Stopped::PartWay)?;
-        let index: Vec<(String, bool)> = steps.iter().map(|s| (s.path.clone(), s.keep)).collect();
+        let mut index: Vec<(String, bool)> =
+            steps.iter().map(|s| (s.path.clone(), s.keep)).collect();
+        // Not here, but the other computer took it away: it goes from history.
+        for path in passed {
+            let there = history.blob_id_at(to, &path).map_err(Stopped::PartWay)?;
+            if there.is_none() {
+                index.push((path, false));
+            }
+        }
         history.index_paths(to, &index).map_err(Stopped::PartWay)
     }
 
@@ -98,10 +110,7 @@ impl Kasten {
         changed: &[String],
     ) -> Result<Vec<Step>> {
         let mut steps = Vec::new();
-        for path in changed
-            .iter()
-            .filter(|p| !local_only(p) && !cannot_be_here(p))
-        {
+        for path in changed {
             let want = history.blob_id_at(to, path)?;
             let was = history.blob_id_at(from, path)?;
             // A repository of its own, or a name that is not text: no file to write.

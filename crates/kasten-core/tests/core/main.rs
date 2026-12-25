@@ -226,6 +226,7 @@ mod parity_stress;
 mod parity_stress_pages;
 mod path_links;
 mod paths;
+mod paths_from_elsewhere;
 mod placing_rollback;
 mod placing_undo;
 mod plain_copy;

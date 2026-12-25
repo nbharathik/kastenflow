@@ -39,7 +39,7 @@ fn with(repo: &Repository, base: Option<Oid>, name: &str, mode: &str, id: Oid) -
     });
     let mut bytes = Vec::new();
     for (name, mode, id) in entries {
-        bytes.extend(mode.bytes().chain([b' ']).chain(name).chain([0]));
+        bytes.extend(mode.bytes().chain(*b" ").chain(name).chain([0]));
         bytes.extend(id.as_bytes());
     }
     repo.odb().unwrap().write(ObjectType::Tree, &bytes).unwrap()

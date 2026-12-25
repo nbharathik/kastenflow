@@ -9,7 +9,7 @@ use std::path::Path;
 use git2::{ErrorClass, Index};
 use serde::Serialize;
 
-use super::{History, local_only};
+use super::{History, behind_link, local_only};
 use crate::error::Result;
 
 /// A file no entry could take in, and why, as the rest of a sentence.
@@ -60,6 +60,8 @@ fn take(root: &Path, index: &mut Index, path: &str) -> Result<Option<String>> {
         Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
             return match fs::symlink_metadata(&file) {
                 Ok(_) => Ok(Some("it is a link to a file that is not there".to_owned())),
+                // Nobody deleted what a link hides.
+                Err(_) if behind_link(root, path) => Ok(Some(LINKED.to_owned())),
                 Err(_) => gone(index),
             };
         }
