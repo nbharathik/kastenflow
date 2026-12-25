@@ -3,7 +3,7 @@
 //! talks to the app through a small message bridge. This module holds the
 //! types and the limits, how the folder is read (`files`), the words its
 //! `index.html` shows for search (`index_text`), the checks every write makes
-//! (`limits`) and the write ops themselves (`ops`). The engine wraps those in
+//! (`limits`), the settings a person changes without code (`settings`) and the write ops themselves (`ops`). The engine wraps those in
 //! changes (`Kasten::smart_*`); the folder travels with its page as a sidecar
 //! (`companions`).
 
@@ -13,6 +13,7 @@ mod index_text;
 mod limits;
 mod manifest;
 pub mod ops;
+mod settings;
 
 #[cfg(test)]
 mod tests;
@@ -30,6 +31,10 @@ pub use limits::{MAX_FILES, check_listed, check_path, is_text_file};
 pub use manifest::{
     FilterOp, QuerySpec, SmartFilter, SmartManifest, SmartSize, SmartSort, SmartView, SortDir,
 };
+pub use settings::{
+    MAX_SETTINGS, PageSetting, SETTING_COLORS, SETTINGS_FILE, SettingType, SmartSetting,
+};
+pub(crate) use settings::{page_settings, set_value};
 
 /// The folder beside a page `<name>.md` is `<name>.smart`.
 pub const SMART_DIR_SUFFIX: &str = ".smart";

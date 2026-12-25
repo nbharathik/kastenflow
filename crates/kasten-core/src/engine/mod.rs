@@ -128,6 +128,7 @@ mod smart_create;
 mod smart_history;
 mod smart_request;
 mod smart_search;
+mod smart_settings;
 mod smart_switch;
 mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
