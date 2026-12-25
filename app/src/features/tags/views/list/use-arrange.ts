@@ -7,6 +7,7 @@
 
 import { useMemo, useRef, type DragEvent, type KeyboardEvent } from "react";
 
+import { droppedAt } from "../../../../lib/drop";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import type { ListKeys } from "../../../../ui/useListKeys";
 import { dragNotes, draggedNotes } from "../../../workspace/drag";
@@ -141,8 +142,13 @@ export function useArrange(args: Args): ListHandlers {
         event.stopPropagation();
         const land = landing(event);
         mark(null);
+        const path = mine![0]!;
         mine = null;
-        land?.run();
+        if (!land) return;
+        // It slides to its place from where it was let go.
+        const box = event.currentTarget.querySelector(`[data-row="${CSS.escape(path)}"]`)?.getBoundingClientRect();
+        if (box) droppedAt(path, { x: land.el.hasAttribute("data-card") ? event.clientX - box.width / 2 : undefined, y: event.clientY - box.height / 2 });
+        land.run();
       },
       onDragEnd() {
         mark(null);

@@ -40,6 +40,8 @@ pub struct CommitInfo {
     pub merge: bool,
     /// The name a person or an agent gave a version, from `Kasten-Version`: set on the commit that names it.
     pub label: Option<String>,
+    /// The commit whose version that name is for, from `Kasten-Version-At`; none when it is for the file as it stood then.
+    pub label_at: Option<String>,
 }
 
 /// A commit message's trailer lines: its last paragraph, when it has more
@@ -90,6 +92,7 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
         undoes: trailer(&message, "Kasten-Undo:"),
         merge: commit.parent_count() > 1,
         label: trailer(&message, "Kasten-Version:").filter(|label| !label.is_empty()),
+        label_at: trailer(&message, "Kasten-Version-At:").filter(|id| !id.is_empty()),
         message,
         author,
         time: u64::try_from(commit.time().seconds())

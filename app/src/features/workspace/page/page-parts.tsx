@@ -9,7 +9,7 @@ import { whenIdle } from "../../../lib/idle";
 import { fetchPutOff, laterPart } from "../../../lib/later";
 import { lazyNow } from "../../../lib/lazy-now";
 import { usePresence } from "../../../lib/presence";
-import { ROOM_MS, useSidePanel } from "../../../lib/room-glide";
+import { ROOM_MS, useSidePanel, useTakesOver } from "../../../lib/room-glide";
 import { editorReady } from "../../pages/editor/pool";
 import { PANEL_SHARE, usePanelWidth } from "../../panel/panel-store";
 import { usePaneId } from "../pane-context";
@@ -35,6 +35,7 @@ export function PanelRoom({ open, children }: { open: boolean; children: ReactNo
     () => (box.current?.firstElementChild as HTMLElement | null) ?? null,
     open,
   );
+  useTakesOver(box);
   return (
     <div ref={box} className="kasten-panel-room" data-state={state} inert={state === "closing"}>
       {present && children}

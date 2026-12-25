@@ -159,6 +159,7 @@ pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
 pub use engine::{PaperFile, PaperPack};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
+pub use engine::{ProposalPart, SettledPart};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use engine::{SourceChapter, SourceNotes};
 pub use engine::{Voice, VoiceTake};

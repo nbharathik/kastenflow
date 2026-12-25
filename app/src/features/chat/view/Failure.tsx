@@ -17,6 +17,7 @@ import { Details } from "./Details";
 import { useChatLinks } from "./links";
 import { chooseModel } from "./ModelPicker";
 import { useNewest } from "./use-newest";
+import { Words } from "../../../ui/Words";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -128,7 +129,7 @@ function StartAgain({ server, answer, thread }: { server: LocalServer; answer: A
   return (
     <>
       <button type="button" disabled={state === "starting"} onClick={() => void start()}>
-        <span aria-live="polite">{state === "starting" ? "Starting…" : "Start again"}</span>
+        <span aria-live="polite"><Words room="Start again">{state === "starting" ? "Starting…" : "Start again"}</Words></span>
       </button>
       {typeof state === "object" && (
         <span className="order-last basis-full text-12 text-danger" role="alert">

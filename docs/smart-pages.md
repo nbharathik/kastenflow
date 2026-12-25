@@ -164,6 +164,9 @@ block follows the size the page asks for (never taller than 1,200 pixels).
 - **Print** uses the printing style of the page.
 - **Present & export → Export as HTML file** saves one file with the page and its data
   as they are right now. It works in any browser, offline, and cannot change anything.
+  In the file the page runs in a sealed frame too: it cannot open an address or a window
+  of its own, so it cannot send the notes in the copy anywhere. A link to a website shows
+  its address and does not open.
   Show the Smart view once first, so there is something to save. What the page only
   reads after a click is not in the copy.
 
