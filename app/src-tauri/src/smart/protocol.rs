@@ -376,7 +376,12 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
         .as_deref()
         .is_some_and(|id| (serving.web_images)(id));
     let kind = media_type(&found.name);
-    let body = with_kit_at(&found.name, found.bytes, &base, frame);
+    // The app's own runner pages are whole as they are: they close the peer connection themselves, and their frame is given no kit.
+    let body = if owner == super::generator::ID {
+        found.bytes
+    } else {
+        with_kit_at(&found.name, found.bytes, &base, frame)
+    };
     let mut response = answer(
         StatusCode::OK,
         kind,
