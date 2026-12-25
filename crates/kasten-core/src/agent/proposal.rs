@@ -108,9 +108,11 @@ impl Proposal {
             return Err(Error::Invalid(format!("Not a proposal id: {id}")));
         }
         let rel = Proposal::pending_path(id);
-        // Decided in another window or on the command line, most likely.
-        let text = fs::read_to_string(root.join(&rel)).map_err(|_| {
-            Error::Invalid("This change does not wait for review any more".to_owned())
+        let text = fs::read_to_string(root.join(&rel)).map_err(|err| match err.kind() {
+            std::io::ErrorKind::NotFound => {
+                Error::Invalid(format!("No proposal {id} is waiting for review"))
+            }
+            _ => Error::Invalid(format!("{rel} could not be read: {err}")),
         })?;
         let proposal: Proposal =
             serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("{rel}: {e}")))?;

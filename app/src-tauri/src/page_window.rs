@@ -289,16 +289,31 @@ pub fn open_page_window(app: AppHandle, path: String) -> Result<(), String> {
     }
 }
 
-/// A window saved these files, or, with none named, may have changed any: the others look at them again.
+/// What a window did to files, for the others.
+#[derive(Serialize, Clone)]
+struct Told {
+    paths: Vec<String>,
+    /// Where a file was, and where it is now.
+    moves: Vec<(String, String)>,
+}
+
+/// A window saved these files, or, with none named, may have changed any: the others look at them again. A page of `moves` that
+/// is open in another window goes on there at its new place.
 #[tauri::command]
-pub fn tell_windows(app: AppHandle, window: Window, paths: Vec<String>) {
+pub fn tell_windows(
+    app: AppHandle,
+    window: Window,
+    paths: Vec<String>,
+    moves: Vec<(String, String)>,
+) {
     let mut others = labels();
     if others.is_empty() {
         return;
     }
     others.push(MAIN.to_owned());
+    let told = Told { paths, moves };
     for label in others.iter().filter(|label| *label != window.label()) {
-        let _ = app.emit_to(label.as_str(), SAVED, &paths);
+        let _ = app.emit_to(label.as_str(), SAVED, &told);
     }
 }
 

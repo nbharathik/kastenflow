@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { dueOf, groupProjects, landing, neighbour, whenOf } from "./hub-groups";
-import { NOW, old, photos, summary, taxes, TODAY, trip } from "./test-support";
+import { dueOf, groupProjects, landing, neighbour } from "./hub-groups";
+import { old, photos, summary, taxes, trip } from "./test-support";
 
 describe("the groups of the list", () => {
   it("leave out what is empty, and keep a status of the person's own", () => {
@@ -27,18 +27,10 @@ describe("where a dropped project lands", () => {
   });
 });
 
-describe("the day of a row", () => {
-  it("is when it is due, else its review, else its last change", () => {
+describe("a project's deadline", () => {
+  it("is when it is due, or else its end", () => {
     expect(dueOf({ due: "2026-10-02T09:00", end: "2026-11-01" })).toBe("2026-10-02");
     expect(dueOf({ due: "soon", end: "2026-11-01" })).toBe("2026-11-01");
     expect(dueOf(undefined)).toBeNull();
-    expect(whenOf(photos, "2026-10-10", TODAY, NOW)).toMatchObject({ text: "due yesterday", tone: "danger" });
-    expect(whenOf(photos, null, TODAY, NOW)).toMatchObject({ text: "review due", tone: "warning" });
-    expect(whenOf(summary("a", { reviewAfter: "2026-10-12" }), null, TODAY, NOW).text).toBe("review tomorrow");
-    expect(whenOf(summary("a"), null, TODAY, NOW).text).toBe("2 h ago");
-  });
-
-  it("does not call a finished project late", () => {
-    expect(whenOf(taxes, "2026-10-10", TODAY, NOW).tone).toBeUndefined();
   });
 });

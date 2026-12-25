@@ -203,7 +203,7 @@ fn the_program_gets_the_environment_it_is_given_and_nothing_else() {
     let worker = crate::terminal::env::Worker {
         client: "claude-code",
         session: "s-1",
-        safe: false,
+        copy_of: None,
     };
     let held = [
         ("HOME", "/people/ada"),

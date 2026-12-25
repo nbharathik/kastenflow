@@ -72,7 +72,7 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     },
     exportAs(format, options) {
       session.commitOpen();
-      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true, voice: options?.voice !== false }, job), format));
+      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true, voice: options?.voice !== false, cutCropped: options?.cutCropped !== false }, job), format));
       else if (format === "pptx" && options?.scope !== "current" && options?.includeHidden !== true && session.deck.slides.every(isAway)) tell(ALL_AWAY);
       else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx(options, job) : session.exports.markdown()), format);
       else tell(`Export as ${format} is not available here yet.`);

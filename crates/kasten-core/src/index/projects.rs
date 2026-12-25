@@ -4,11 +4,12 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
 
 use super::Index;
 use crate::error::Result;
+use crate::standing::{self, Standing};
 
 /// A project's page as the index holds it.
 #[derive(Debug, Clone)]
@@ -20,6 +21,8 @@ pub struct ProjectRow {
     pub title: String,
     pub icon: Option<String>,
     pub props: Value,
+    /// The newest line under "Updates".
+    pub standing: Option<Standing>,
 }
 
 /// How many of something are open, done, and open with a day before today.
@@ -163,14 +166,21 @@ impl Index {
         };
 
         let mut stmt = self.conn.prepare_cached(&format!(
-            "SELECT n.path, n.project, n.id, n.title, n.icon, n.props FROM notes n
+            "SELECT n.path, n.project, n.id, n.title, n.icon, n.props, n.num FROM notes n
              WHERE n.kind = 'project' AND n.project IS NOT NULL
                AND n.path = 'projects/' || n.project || '/_project.md'{one}
              ORDER BY n.title_key, n.path"
         ))?;
         let mut rows = stmt.query(rusqlite::params_from_iter(&args))?;
+        // The page's text is in the index already, for search.
+        let mut body = self
+            .conn
+            .prepare_cached("SELECT body FROM fts WHERE rowid = ?1")?;
         while let Some(r) = rows.next()? {
             let props: String = r.get(5)?;
+            let text: Option<String> = body
+                .query_row([r.get::<_, i64>(6)?], |r| r.get(0))
+                .optional()?;
             out.pages.push(ProjectRow {
                 path: r.get(0)?,
                 folder: r.get(1)?,
@@ -178,6 +188,7 @@ impl Index {
                 title: r.get(3)?,
                 icon: r.get(4)?,
                 props: serde_json::from_str(&props).unwrap_or(Value::Null),
+                standing: text.as_deref().and_then(standing::newest),
             });
         }
 

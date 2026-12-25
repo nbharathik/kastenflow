@@ -212,7 +212,13 @@ impl Config {
         if text.trim().is_empty() {
             return Ok(Config::default());
         }
-        serde_saphyr::from_str(text).map_err(|e| Error::Invalid(format!("{CONFIG_PATH}: {e}")))
+        serde_saphyr::from_str(text).map_err(|e| {
+            // Where and what, without the lines of the file it quotes below.
+            let why = e.to_string();
+            let why = why.lines().next().unwrap_or_default();
+            let why = why.strip_prefix("error: ").unwrap_or(why);
+            Error::Invalid(format!("{CONFIG_PATH}: {why}"))
+        })
     }
 
     /// The format a config file names on a line of its own, for a file that
@@ -292,6 +298,16 @@ mod tests {
         assert_eq!(partial.guardrails.max_trash_per_session, 2);
         assert_eq!(partial.guardrails.max_write_bytes, 204_800);
         assert_eq!(partial.git.push_delay_seconds, 30);
+    }
+
+    #[test]
+    fn a_file_that_does_not_read_is_said_in_one_line() {
+        let said = Config::parse(b"name: [x\n").unwrap_err().to_string();
+        assert!(
+            said.starts_with(".kasten/config.yaml: line 1 column "),
+            "{said}"
+        );
+        assert!(!said.contains('\n'), "{said}");
     }
 
     #[test]

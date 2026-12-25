@@ -11,9 +11,57 @@ use crate::open_vault::OpenVault;
 use crate::programs::system_command;
 use crate::web::run_detached;
 
-/// The kinds of file a person may ask to see: notes, boards, PDFs, tag
-/// schemas.
-const KINDS: [&str; 4] = [".md", ".canvas", ".pdf", ".yaml"];
+/// What Windows' file manager is given to mark the file at `path`. In quotes
+/// also without a space: it reads a comma in a name as the start of another
+/// argument. A name there cannot hold a quote.
+#[cfg(any(windows, test))]
+fn marked(path: &str) -> String {
+    format!("/select,\"{path}\"")
+}
+
+/// The address of the file at `path`, with every byte of its name that is not
+/// a plain letter, a digit or one of `-._~` as `%XX`.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn file_address(path: &Path) -> String {
+    use std::fmt::Write;
+    use std::os::unix::ffi::OsStrExt;
+    let mut address = "file://".to_owned();
+    for &byte in path.as_os_str().as_bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            address.push(char::from(byte));
+        } else {
+            // Writing to a string cannot fail.
+            let _ = write!(address, "%{byte:02X}");
+        }
+    }
+    address
+}
+
+/// Asks the desktop's file manager to show the folder of `file` with the file
+/// marked, as most of them can. False when there is none that does.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn mark(file: &Path) -> bool {
+    let mut command = system_command("dbus-send");
+    command
+        .args([
+            "--session",
+            "--print-reply",
+            "--reply-timeout=5000",
+            "--dest=org.freedesktop.FileManager1",
+            "/org/freedesktop/FileManager1",
+            "org.freedesktop.FileManager1.ShowItems",
+        ])
+        .arg(format!("array:string:{}", file_address(file)))
+        .arg("string:")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command.status().is_ok_and(|status| status.success())
+}
+
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn mark(_file: &Path) -> bool {
+    false
+}
 
 /// The system's way to show `target`: selected in its folder where the
 /// file manager can do that, else the folder that holds it.
@@ -29,17 +77,21 @@ pub(crate) fn reveal(target: &Path, select: bool) -> Command {
     };
     #[cfg(windows)]
     let command = {
+        use std::os::windows::process::CommandExt;
+        // The file manager does not take the long form `\\?\C:\…` of a path.
+        let target = crate::chat::cli::mcp::plain(target);
         let mut command = system_command("explorer.exe");
         if select {
-            command.arg("/select,");
+            command.raw_arg(marked(&target));
+        } else {
+            command.arg(target);
         }
-        command.arg(target);
         command
     };
     #[cfg(all(unix, not(target_os = "macos")))]
     let command = {
-        // No file manager call selects a file everywhere, so it opens the
-        // folder that holds it.
+        // Where no file manager could mark the file (`mark`), the folder
+        // that holds it opens.
         let mut command = system_command("xdg-open");
         command.arg(if select {
             target.parent().unwrap_or(target)
@@ -83,7 +135,8 @@ pub fn reveal_in_folder(
             let kasten = state.require()?;
             let file = kasten
                 .vault()
-                .file_of(rel, &KINDS)
+                // Any kind of file: nothing is opened but its folder.
+                .file_of(rel, &[""])
                 .map_err(|e| e.to_string())?;
             if !file.is_file() {
                 return Err(format!("{rel} is not in the vault"));
@@ -91,12 +144,25 @@ pub fn reveal_in_folder(
             (file, true)
         }
     };
+    if select && mark(&target) {
+        return Ok(());
+    }
     run_detached(reveal(&target, select)).map_err(|e| format!("Could not open the folder: {e}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_odd_name_is_handed_over_whole() {
+        assert_eq!(marked("C:\\v\\a, b.md"), "/select,\"C:\\v\\a, b.md\"");
+        #[cfg(all(unix, not(target_os = "macos")))]
+        assert_eq!(
+            file_address(Path::new("/v/a, é #1%.md")),
+            "file:///v/a%2C%20%C3%A9%20%231%25.md"
+        );
+    }
 
     #[test]
     fn hands_the_path_over_as_one_argument() {

@@ -14,7 +14,7 @@ import { slugify } from "./vault-text";
 
 export const SAVED_PREFIX = "saved:";
 /** The properties of a project page that say how far along it is: a new project starts without them. */
-const STATE_KEYS = ["status", "health", "next_action", "last_review", "review_after"];
+const STATE_KEYS = ["status", "health", "next_action", "last_review", "review_after", "paused_until", "paused_for"];
 const MAX_PAGES = 60;
 const MAX_NAME = 100;
 

@@ -11,6 +11,7 @@ mod backup_now;
 mod commands;
 mod import;
 mod remotes;
+mod search;
 mod show;
 
 use std::process::ExitCode;
@@ -18,6 +19,9 @@ use std::sync::OnceLock;
 
 use args::Args;
 use show::{say, say_err};
+
+/// Commands that make a vault, so none has to be there already.
+const WITHOUT_VAULT: [&str; 3] = ["init", "clone-backup", "dev-generate"];
 
 /// Each command and what it does; `{cmd}` stands for the command as typed.
 const COMMANDS: &[(&str, &str)] = &[
@@ -118,7 +122,7 @@ fn usage(program: &str) -> String {
         let about = about.replace("{cmd}", program);
         text.push_str(&format!("  {name:<13} {about}\n"));
     }
-    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (or KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
+    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (or KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n\nExit codes: 0 done, 1 not done or a problem found, 2 an unknown command or option, or no vault.\nWith --json a failure prints {\"error\": \"why\"}.\n");
     text
 }
 
@@ -140,12 +144,11 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         say!("{program} {}", kasten_core::VERSION);
         return ExitCode::SUCCESS;
     }
+    // For `tool`, --json holds what the tool is given.
+    let json = raw.iter().any(|arg| arg == "--json") && raw.first().is_some_and(|c| c != "tool");
     let args = match Args::parse(raw) {
         Ok(args) => args,
-        Err(why) => {
-            say_err!("{program}: {why}");
-            return ExitCode::from(2);
-        }
+        Err(why) => return failed(&why, json, 2),
     };
     let command = args.positional.first().map(String::as_str);
     if command.is_none() || matches!(command, Some("help")) || args.has("--help") || args.has("-h")
@@ -154,22 +157,37 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let command = command.unwrap_or_default();
+    // Not the agent's check, which holds nothing up when it is asked in an odd way.
+    if COMMANDS.iter().any(|(name, _)| *name == command) || command == "dev-generate" {
+        let usable = args.check(command).and_then(|()| {
+            if WITHOUT_VAULT.contains(&command) {
+                return Ok(());
+            }
+            match args.vault()? {
+                vault if vault.is_dir() => Ok(()),
+                vault => Err(format!("No vault folder at {}", vault.display())),
+            }
+        });
+        if let Err(why) = usable {
+            return failed(&why, json, 2);
+        }
+    }
     let agent = match agent::calling(&args) {
         Ok(agent) => agent,
-        Err(why) => return finished(Err(why)),
+        Err(why) => return finished(Err(why), json),
     };
     if let Some(outcome) = agent
         .as_deref()
         .and_then(|name| agent::instead(name, command, &args))
     {
-        return finished(outcome);
+        return finished(outcome, json);
     }
     let outcome = match command {
         // Not in the help: an agent's own tool asks it.
         agent_check::NAME => agent_check::check(&args),
         "init" => commands::init(&args),
         "capture" => commands::capture(&args),
-        "search" => commands::search(&args),
+        "search" => search::search(&args),
         "verify" => commands::verify(&args),
         "history" => commands::history(&args),
         "restore" => commands::restore(&args),
@@ -197,18 +215,27 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    finished(outcome)
+    finished(outcome, json)
 }
 
 /// How the program ends: with the command's own code, or 1 and the reason.
-fn finished(outcome: commands::Outcome) -> ExitCode {
+fn finished(outcome: commands::Outcome, json: bool) -> ExitCode {
     match outcome {
         Ok(code) => ExitCode::from(code as u8),
-        Err(why) => {
-            say_err!("{}: {why}", program());
-            ExitCode::from(1)
-        }
+        Err(why) => failed(&why, json, 1),
     }
+}
+
+/// Says why nothing was done, and as JSON too where that is what is read.
+fn failed(why: &str, json: bool, code: u8) -> ExitCode {
+    say_err!("{}: {why}", program());
+    if json {
+        say!(
+            "{}",
+            commands::json_text(serde_json::json!({ "error": why }))
+        );
+    }
+    ExitCode::from(code)
 }
 
 #[cfg(test)]

@@ -40,11 +40,11 @@ describe("Export", () => {
     pick("PowerPoint");
     pick("A slide for every step");
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false });
+    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false, cutCropped: true });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false, cutCropped: true });
   });
 
   it("leaves hidden and backup slides out of a PowerPoint file, says how many, and asks anew each time", async () => {
@@ -82,11 +82,11 @@ describe("Export", () => {
     pick("Web page");
     fireEvent.click(screen.getByRole("checkbox", { name: "Speaker notes in the page" }));
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true, voice: true });
+    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true, voice: true, cutCropped: true });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false, voice: true });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false, voice: true, cutCropped: true });
   });
 
   it("opens at Print when that was asked for, and closes for the system's window", async () => {

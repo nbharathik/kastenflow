@@ -6,7 +6,7 @@ use crate::common;
 use std::fs;
 
 use common::dev_vault;
-use kasten_core::Kasten;
+use kasten_core::{Kasten, Problem};
 
 #[test]
 fn reports_broken_notes_duplicate_ids_links_and_boards() {
@@ -137,4 +137,67 @@ fn embedded_whiteboards_and_databases_resolve_to_their_files() {
             "[[tags/gone.yaml]] points to no file"
         ]
     );
+}
+
+/// What a check says about the page at `path`, by kind and words.
+fn said(problems: &[Problem], path: &str) -> Vec<(String, String)> {
+    problems
+        .iter()
+        .filter(|p| p.path.as_deref() == Some(path))
+        .map(|p| (p.kind.clone(), p.detail.clone()))
+        .collect()
+}
+
+/// A vault from Obsidian names its pictures and PDFs by the file name alone.
+#[test]
+fn a_picture_that_is_there_is_no_broken_link_and_a_missing_one_is_named() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    fs::create_dir_all(root.join("assets")).unwrap();
+    fs::create_dir_all(root.join("sources")).unwrap();
+    fs::write(root.join("assets/Shed plan.png"), "x").unwrap();
+    fs::write(root.join("sources/permit.pdf"), "x").unwrap();
+    fs::write(
+        root.join("library/there.md"),
+        "![[Shed plan.png]] ![[assets/Shed plan.png|300]] [[permit.pdf]] ![](../assets/Shed%20plan.png) ![](https://example.com/a.png)\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("library/gone.md"),
+        "![[old.png]] [[old.pdf]] ![](../assets/older.png) ![](../assets/older.png)\n",
+    )
+    .unwrap();
+
+    let report = Kasten::open(&root).unwrap().verify().unwrap();
+    assert!(
+        said(&report.problems, "library/there.md").is_empty(),
+        "{:?}",
+        said(&report.problems, "library/there.md")
+    );
+    let pair = |kind: &str, detail: &str| (kind.to_owned(), detail.to_owned());
+    assert_eq!(
+        said(&report.problems, "library/gone.md"),
+        [
+            pair("unresolved-link", "[[old.png]] points to no file"),
+            pair("unresolved-link", "[[old.pdf]] points to no file"),
+            pair("note-image", "Picture is missing: assets/older.png"),
+        ]
+    );
+}
+
+/// Only Linux lets both folders be made.
+#[cfg(target_os = "linux")]
+#[test]
+fn folders_that_differ_only_in_case_are_named() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    for (folder, page) in [("Trips", "one.md"), ("trips", "two.md")] {
+        fs::create_dir_all(root.join("library").join(folder)).unwrap();
+        fs::write(root.join("library").join(folder).join(page), "x\n").unwrap();
+    }
+    let report = Kasten::open(&root).unwrap().verify().unwrap();
+    let twins = said(&report.problems, "library/trips/two.md");
+    assert_eq!(twins.len(), 1, "{:?}", report.problems);
+    assert_eq!(twins[0].0, "case-twin");
+    assert!(twins[0].1.contains("library/Trips"), "{twins:?}");
 }

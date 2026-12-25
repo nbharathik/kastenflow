@@ -15,6 +15,7 @@ use super::shape::corner;
 use crate::cx::Cx;
 use crate::film::{self, Living};
 use crate::media::Picture;
+use crate::photo;
 use crate::rels;
 use crate::style::{combined, write_effects, write_line};
 use crate::units::thousandths;
@@ -23,30 +24,9 @@ use crate::xml::Xml;
 /// The corner radius of a rounded mask when the style names none.
 const DEFAULT_MASK_RADIUS: f64 = 12.0;
 
-/// The most of a picture a crop may cut, so a crop that cuts everything still shows a sliver.
-const MOST_CUT: f64 = 0.99;
-
 /// The four cuts of a crop, as fractions of the whole picture that keep something showing.
 fn cuts(crop: &Crop) -> [f64; 4] {
-    let cut = |v: f64| {
-        if v.is_finite() {
-            v.clamp(0.0, MOST_CUT)
-        } else {
-            0.0
-        }
-    };
-    let [left, top, right, bottom] = [
-        cut(crop.left),
-        cut(crop.top),
-        cut(crop.right),
-        cut(crop.bottom),
-    ];
-    [
-        left,
-        top,
-        right.min(MOST_CUT - left),
-        bottom.min(MOST_CUT - top),
-    ]
+    photo::cuts(crop.left, crop.top, crop.right, crop.bottom)
 }
 
 /// What the picture shows of itself once cropped, as a width and a height in pixels.
@@ -100,7 +80,8 @@ fn write_touched_up(
     opacity: f64,
     touched: Option<&Adjust>,
 ) {
-    let embed = cx.rels.add(rels::IMAGE, &picture.raster.target());
+    let target = cx.target_of(&picture.raster);
+    let embed = cx.rels.add(rels::IMAGE, &target);
     x.open(tag);
     x.open("a:blip").attr("r:embed", &embed);
     if let Some(alpha) = combined(None, opacity) {
@@ -112,7 +93,8 @@ fn write_touched_up(
         adjust::write_effects(x, adjust);
     }
     if let Some(svg) = &picture.svg {
-        let id = cx.rels.add(rels::IMAGE, &svg.target());
+        let target = cx.target_of(svg);
+        let id = cx.rels.add(rels::IMAGE, &target);
         x.open("a:extLst");
         x.open("a:ext")
             .attr("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}");
@@ -355,6 +337,22 @@ fn place(
         Ok(picture) => {
             if let Some(caution) = &picture.caution {
                 cx.warn(caution.clone());
+            }
+            // A film is cropped as its picture is, so there the crop stays one.
+            let cropped = fit
+                .crop
+                .filter(|_| cx.shared.cut_cropped && !fit.living.is_some_and(Living::is_film))
+                .map(cuts)
+                .filter(|cuts| cuts.iter().any(|cut| *cut > 0.0));
+            if let Some(cuts) = cropped {
+                if let Some(rest) = cx.cut_picture(path, cuts) {
+                    let fit = Fit { crop: None, ..fit };
+                    write_pic(x, cx, base, site, &rest, fit, mask);
+                    return;
+                }
+                cx.warn(format!(
+                    "the part of `{path}` that was cropped away is still in the file: the picture moves or cannot be read"
+                ));
             }
             // The size of a picture is only known here, so the cuts that make it fill its box are worked out now.
             let [left, top, right, bottom] = cover(&picture, site.frame.rect.w, site.frame.rect.h);

@@ -7,8 +7,8 @@ export interface GuardBackend {
   info(): Promise<TerminalInfo>;
   /** The files for agents as they are and as they would be. */
   guardPreview(): Promise<GuardFile[]>;
-  /** Writes them, and remembers the yes for this vault. */
-  agree(): Promise<unknown>;
+  /** Writes them, and remembers the yes for this vault with `seen`, the mark of what it was shown to start itself. */
+  agree(seen?: string): Promise<unknown>;
   /** Takes KastenFlow's part out of them again. */
   guardRemove(): Promise<unknown>;
   sessions(): Promise<GuardSession[]>;

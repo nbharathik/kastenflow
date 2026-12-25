@@ -74,6 +74,8 @@ export class MemoryDecks extends MemoryBoards {
 
   /** When the deck was last edited: the time kept for it, or now when it has none or reads differently than before. */
   private editedAt(path: string, text: string): number {
+    const age = this.data.ages?.[path];
+    if (age && age.text === text) return age.at;
     const at = this.data.deckTimes?.[path];
     const before = this.timed.get(path);
     this.timed.set(path, text);

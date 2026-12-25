@@ -159,7 +159,12 @@ pub(crate) fn fix_links(body: &str, old: &str, target: &Target) -> Option<String
         if path_key(parts(inner).target) != old {
             continue;
         }
-        let rest = &inner[inner.find(['|', '#']).unwrap_or(inner.len())..];
+        let mut rest = inner.find(['|', '#']).unwrap_or(inner.len());
+        // In a table the bar before the words is written `\|`.
+        if inner[rest..].starts_with('|') && inner[..rest].ends_with('\\') {
+            rest -= 1;
+        }
+        let rest = &inner[rest..];
         out.push_str(&body[last..span.start]);
         out.push_str(&target.0);
         out.push_str(rest);
@@ -312,6 +317,10 @@ mod tests {
         assert_eq!(
             fix_links("[[Old]]\n\n| [[Old]] |\n", "Old", &far).unwrap(),
             "[[library/new|New]]\n\n| [[library/new]] |\n"
+        );
+        assert_eq!(
+            fix_links("| [[Old\\|this]] |\n", "Old", &far).unwrap(),
+            "| [[library/new\\|this]] |\n"
         );
         assert!(fix_links(body, "Oldest", &to("New")).is_none());
     }

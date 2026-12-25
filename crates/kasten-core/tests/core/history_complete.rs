@@ -143,6 +143,33 @@ fn what_changed_while_the_app_was_closed_is_one_entry_that_can_be_undone() {
 }
 
 #[test]
+fn a_program_that_never_stops_writing_keeps_no_change_out_of_history() {
+    let (_t, k) = open();
+    k.take_in_while_away(NOW).unwrap();
+    fs::write(k.root().join("library/new.md"), "New\n").unwrap();
+    k.outside_changes(&["library/new.md".into()], NOW.millis);
+    let mut now = NOW.millis;
+    let made = (0..40).find_map(|n| {
+        now += QUIET_MS / 3;
+        fs::write(k.root().join("library/log.md"), format!("Line {n}\n")).unwrap();
+        k.outside_changes(&["library/log.md".into()], now);
+        k.commit_tick(now).unwrap().external
+    });
+    assert!(made.is_some(), "nothing in {} s", (now - NOW.millis) / 1000);
+    assert_eq!(newest(&k).1, ["library/log.md", "library/new.md"]);
+
+    // What went in before a person's change does not hurry the next ones.
+    fs::write(k.root().join("library/log.md"), "One more\n").unwrap();
+    k.outside_changes(&["library/log.md".into()], now);
+    let at = kasten_core::Instant { millis: now };
+    k.set_tags(&Actor::Human, PAGE, &["kept".into()], &[], at)
+        .unwrap();
+    now += 60 * 60_000;
+    k.outside_changes(&["library/log.md".into()], now);
+    assert_eq!(k.commit_tick(now).unwrap().external, None);
+}
+
+#[test]
 fn what_was_typed_before_a_crash_is_not_told_as_a_change_from_outside() {
     let (t, k) = open();
     let note = k.read(PAGE).unwrap();
@@ -259,4 +286,21 @@ fn undoing_a_change_never_takes_away_what_another_program_wrote_just_before() {
     let entry = k.log(None, 1).unwrap().remove(0);
     k.undo_commit(&entry.id, NOW).unwrap();
     assert_eq!(fs::read_to_string(k.root().join(quiet)).unwrap(), text);
+}
+
+#[test]
+fn typing_that_never_pauses_goes_into_history_after_a_while() {
+    let (_t, k) = open();
+    k.take_in_while_away(NOW).unwrap();
+    let mut now = NOW.millis;
+    let made = (0..40).find_map(|n| {
+        now += QUIET_MS / 3;
+        let page = k.read(PAGE).unwrap();
+        let at = kasten_core::Instant { millis: now };
+        k.save_body(&Actor::Human, PAGE, &format!("Word {n}\n"), &page.hash, at)
+            .unwrap();
+        k.commit_tick(now).unwrap().edits
+    });
+    assert!(made.is_some(), "nothing in {} s", (now - NOW.millis) / 1000);
+    assert!(now - NOW.millis > 4 * 60_000, "and not at every word");
 }

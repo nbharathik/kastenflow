@@ -81,6 +81,8 @@ flate2 = "1.1.10"
 portable-pty = "0.9.0"
 # The `kasten` command inside the app, for the agents that work in its terminal.
 kasten-cli = { path = "../../crates/kasten-cli" }
+# Takes the place, the time and the camera out of the pictures that leave the app.
+slides-core.workspace = true
 
 
 [lints]

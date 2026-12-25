@@ -69,7 +69,7 @@ impl Kasten {
             let mut state = self.state();
             for path in left.into_iter().filter(|path| waiting.contains(path)) {
                 state.edits.insert(path, now.millis);
-                state.last_edit = Some(now.millis);
+                state.edited(now.millis);
             }
         }
         self.commit_edits()?;

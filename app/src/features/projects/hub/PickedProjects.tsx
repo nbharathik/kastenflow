@@ -25,7 +25,7 @@ export function PickedBar({ count, total, onPickAll, onClear, onAsk, onPin, onTr
   return (
     <PickBar label="Picked projects" count={count} total={total} onPickAll={onPickAll} onClear={onClear}>
       <PickAction label="Status" keys="S" onPress={() => onAsk("status")} />
-      <PickAction label="Review day" keys="D" onPress={() => onAsk("date")} />
+      <PickAction label="Deadline" keys="D" onPress={() => onAsk("date")} />
       <PickAction label="Pin" keys="P" onPress={onPin} />
       <PickDivider />
       <PickAction label="Trash" keys="Del" danger onPress={onTrash} />
