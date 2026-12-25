@@ -1,15 +1,13 @@
-// Under a capture's title: where it came from and when, as it was written
-// when it was caught (triage changes neither), and its reading state, which
-// is its own: independent of the project it is filed in or any task made
-// from it.
+// Under an item's title: how it was caught and when, as it was written then
+// (sorting changes neither). What was kept from a web page names the site and
+// links to it. A `source` or `via` property says when it came another way:
+// "from the phone".
 
-import { stampDay } from "../../lib/dates";
 import { openUrl } from "../../lib/api";
+import { CLOCK_STYLE, dayFrom, dayOf, momentOf, nearDay, soonDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
-import { Icon } from "../../ui/Icon";
-import { capturedDay } from "./DuplicateNotice";
-import { READING_STATES, readingOf } from "./queue";
-import { setReading } from "./triage-actions";
+import { caughtDay } from "../workspace/capture";
+import { deferredUntil, readingOf } from "./queue";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
 
@@ -22,36 +20,51 @@ function hostOf(url: string): string {
   }
 }
 
+/** The day a card was caught: its `captured` property, else the day it was made. */
+export function capturedDay(note: Pick<NoteMeta, "props" | "created">): string | null {
+  return dayOf(note.props.captured) ?? dayOf(note.created);
+}
+
+const CLOCK = new Intl.DateTimeFormat(undefined, CLOCK_STYLE);
+
+/** "09:12", when a card was caught. */
+export const clockOf = (note: Pick<NoteMeta, "created" | "modified">): string => CLOCK.format(momentOf(note.created) ?? note.modified);
+
+/** How it came, where it says so in a word or two of its own. */
+function wayOf(note: Pick<NoteMeta, "props">): string | null {
+  const way = text(note.props.via) ?? text(note.props.source);
+  // A `source` is often an address or a reference: those are no way.
+  if (!way || way.length > 24 || /[/[\]:]/.test(way)) return null;
+  return /^(?:phone|browser|chat|web|mail|share sheet)$/i.test(way) ? `from the ${way.toLowerCase()}` : `from ${way}`;
+}
+
 export function SourceLine({ card }: { card: NoteMeta }) {
   const url = text(card.props.url);
   // Only a web address is a link: a note edited by hand may say anything.
   const web = url !== null && /^https?:\/\//i.test(url) ? url : null;
-  const day = capturedDay(card);
   const site = text(card.props.site) ?? (web ? hostOf(web) : null);
+  const today = dayFrom(0);
+  const near = nearDay(capturedDay(card) ?? caughtDay(card), today);
+  // A month keeps its capital; "today" stands inside a sentence here.
+  const day = /\d/.test(near) ? near : near.toLowerCase();
+  const until = deferredUntil(card);
+  const way = wayOf(card);
   const reading = readingOf(card);
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 text-muted">
-      {day && <span>{site ? `Captured ${stampDay(day)} from ${site}` : `Caught ${stampDay(day)}`}</span>}
-      {web && (
-        <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline" title={web} onClick={() => void openUrl(web)}>
-          <Icon name="external" className="size-3.5" />
-          Open the page
-        </button>
-      )}
-      <span role="group" aria-label="Reading state" className="ml-auto inline-flex items-center gap-1">
-        {READING_STATES.map((state) => (
-          <button
-            key={state}
-            type="button"
-            aria-pressed={reading === state}
-            title={reading === state ? `Marked ${state}: press to clear` : `Mark ${state}`}
-            onClick={() => void setReading(card, reading === state ? null : state)}
-            className={`rounded-md px-2 py-0.5 text-12 ring-1 ring-line transition-colors ${reading === state ? "bg-soft font-medium text-ink" : "hover:bg-hover"}`}
-          >
-            {state}
+    <p className="inbox-source">
+      {site ? "Saved from " : card.kind === "page" ? "Page" : "Quick note"}
+      {site &&
+        (web ? (
+          <button type="button" title={web} aria-label={`Open the page at ${site}`} onClick={() => void openUrl(web)}>
+            {site}
           </button>
+        ) : (
+          site
         ))}
-      </span>
-    </div>
+      {way && ` ${way}`}
+      {`, ${day}, ${clockOf(card)}`}
+      {reading && ` · ${reading}`}
+      {until !== null && until > today && ` · Back on ${soonDay(until, today)}`}
+    </p>
   );
 }

@@ -7,6 +7,7 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
+import { LazyMovePicker } from "../features/workspace/overlays/LazyMovePicker";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { useWindowTitle } from "./window-title";
@@ -86,9 +87,8 @@ const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestio
 const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
-// The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
+// The template gallery (with the starter kits and its previews) loads when it is opened, as the "Move to" picker does (LazyMovePicker.tsx).
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
-const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
 // What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
 // so the first press is not slow), the vault chooser, the side stack and a page peek.
 const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
@@ -282,11 +282,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <ShortcutsHelp />
         </Suspense>
       )}
-      {moving && (
-        <Suspense fallback={null}>
-          <MovePicker path={moving} />
-        </Suspense>
-      )}
+      {moving && <LazyMovePicker path={moving} />}
       {gallery && (
         <Suspense fallback={null}>
           <TemplateGallery />

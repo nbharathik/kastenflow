@@ -12,11 +12,11 @@ import { goTo, placesFor, type Place } from "./move-places";
 
 /** "Move to": Pages, any project or, for a page, another page to go inside,
  * filtered as you type, or a new project named by what is typed. A loose
- * page is "added to a project". */
-export function MovePicker({ path }: { path: string }) {
+ * page is "added to a project". `typed` is what was typed before it was there. */
+export function MovePicker({ path, typed }: { path: string; typed?: () => string }) {
   const notes = useWorkspace((s) => s.notes);
   const note = noteAt(notes, path);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => typed?.() ?? "");
   const [selected, setSelected] = useState(0);
   const close = () => useShell.getState().setMoving(null);
   const loose = Boolean(note && !note.project && !note.parent);
@@ -26,8 +26,10 @@ export function MovePicker({ path }: { path: string }) {
 
   const pick = (place: Place) => {
     if (place.here) return;
+    const { movingBy } = useShell.getState();
     close();
-    void goTo(path, place.go);
+    if (movingBy) movingBy(place.go);
+    else void goTo(path, place.go);
   };
 
   return (
