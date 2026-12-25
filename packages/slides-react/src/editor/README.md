@@ -92,7 +92,8 @@ Every region is a component taking `{ session, ui }` and nothing else.
 * `session.core` is the WebAssembly engine, for the commands in `session/` only.
 
 Everything that changes the deck is one engine operation, so it is one step of undo. A view never
-edits the deck itself. The one exception to "one operation, one step" is a text box made just now: the first words typed
+edits the deck itself. The deck's file changed from outside (an assistant, a sync) is one step too, with the steps before it kept (`receive`,
+`DeckEngine.takeIn`); with changes that are not saved the two stand side by side as a conflict. The one exception to "one operation, one step" is a text box made just now: the first words typed
 into it are applied with `applyIntoLast`, which keeps them in the step that made the box, so one undo takes both back.
 
 ### `EditorUi` (`ui-state.ts`) — the window
