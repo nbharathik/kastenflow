@@ -6,6 +6,7 @@
 
 mod animation;
 mod batch;
+mod batch_animations;
 mod board;
 mod board_edit;
 mod diagram;
@@ -57,9 +58,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 pub(crate) use animation::animation;
-pub(crate) use batch::batch_op;
 #[cfg(test)]
 pub(crate) use batch::batchable_names;
+pub(crate) use batch_animations::batch;
 pub(crate) use board::*;
 pub(crate) use board_edit::board_edit;
 pub(crate) use diagram::*;
@@ -345,8 +346,7 @@ fn call_seeing(
             agent_in(k, s, writes, |l| journal_append(l, a))
         }
         "batch" => {
-            let a = parse(args)?;
-            agent_in(k, s, writes, |l| batch_op(l, a))
+            return batch(k, s, writes, cancel, parse(args)?).map_err(|e| e.to_string());
         }
         "read_page_blocks" => read_page_blocks(k, parse(args)?),
         "edit_page" => {
@@ -569,7 +569,7 @@ fn call_seeing(
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
         "animation" => {
-            return animation(k, s, writes, parse(args)?).map_err(|e| e.to_string());
+            return animation(k, s, writes, cancel, parse(args)?).map_err(|e| e.to_string());
         }
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),

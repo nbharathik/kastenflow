@@ -99,7 +99,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
             { value: "all", label: "All" },
             { value: "page", label: "Pages" },
             { value: "card", label: "Cards" },
-            { value: "board", label: "Boards" },
+            { value: "board", label: "Whiteboards" },
             { value: "deck", label: "Decks" },
             { value: "diagram", label: "Diagrams" },
           ]}

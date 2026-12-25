@@ -130,7 +130,11 @@ impl KastenServer {
         context: RequestContext<RoleServer>,
         Parameters(a): Parameters<BatchArgs>,
     ) -> CallToolResult {
-        self.agent(&context, move |k| tools::batch_op(k, a)).await
+        let session = self.session(&context);
+        self.drawing(&context, move |k, cancel| {
+            tools::batch(k, &session, tools::Writes::Direct, cancel, a)
+        })
+        .await
     }
 
     #[tool(

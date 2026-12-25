@@ -3,6 +3,8 @@ import type { MenuEntry } from "../../shell/Menu";
 import { Icon, type IconName } from "../../ui/Icon";
 import { hiddenItem } from "../hidden-from-ai/switch";
 import { publishItem } from "../publish/request";
+import { exportDeck, presentDeckAt, rehearseDeck } from "./cards/deck-show";
+import { talkDayItem } from "./talk-day/ask";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
@@ -30,12 +32,28 @@ export function deckMenu(info: DeckInfo, { starred, hasNotes, projects }: { star
   return [
     { label: "Open", icon: icon("present"), hint: "Enter", onSelect: () => deeds.open("here") },
     { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => deeds.open("tab") },
-    { label: "Open beside", icon: icon("split"), hint: "Space", onSelect: deeds.beside },
+    { label: "Open beside", icon: icon("split"), onSelect: deeds.beside },
     { label: hasNotes ? "Deck notes" : "Start deck notes", icon: icon("notebook"), onSelect: deeds.notes },
     "divider",
+    ...(info.problem
+      ? []
+      : ([
+          { label: "Present", icon: icon("present"), hint: "P", onSelect: () => void presentDeckAt(info.path) },
+          { label: "Rehearse", icon: icon("clock"), hint: "R", onSelect: () => void rehearseDeck(info.path) },
+          {
+            label: "Export",
+            icon: icon("download"),
+            submenu: [
+              { label: "As PDF", onSelect: () => void exportDeck(info, "pdf") },
+              { label: "As PowerPoint", onSelect: () => void exportDeck(info, "pptx") },
+            ],
+          },
+          "divider",
+        ] satisfies MenuEntry[])),
     { label: starred ? "Remove from Favourites" : "Add to Favourites", icon: icon("star"), onSelect: deeds.star },
     { label: "Rename", icon: icon("edit"), onSelect: deeds.rename },
     { label: "Duplicate", icon: icon("copy"), onSelect: deeds.duplicate },
+    talkDayItem(info, icon("calendar")),
     publishItem({ path: info.path, kind: "deck", title: info.title }, icon("globe")),
     hiddenItem(info.path, info.title),
     ...(projects.length > 0
