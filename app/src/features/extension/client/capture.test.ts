@@ -121,6 +121,7 @@ describe("the right-click menu", () => {
       ["kasten-link", "link"],
       ["kasten-image", "image"],
       ["kasten-page", "page"],
+      ["kasten-area", "page"],
     ]);
   });
 

@@ -18,7 +18,7 @@ interface Extras {
 
 const isObject = (value: unknown): value is Item => typeof value === "object" && value !== null && !Array.isArray(value);
 
-function extras(canvas: Canvas): Extras {
+export function extras(canvas: Canvas): Extras {
   const found = canvas["x-kasten"];
   if (found === undefined) return (canvas["x-kasten"] = {}) as Extras;
   if (!isObject(found)) throw new Error("`x-kasten` on this board is not an object");

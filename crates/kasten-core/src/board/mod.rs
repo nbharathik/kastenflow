@@ -20,6 +20,7 @@ mod files;
 mod geometry;
 mod lint;
 mod locks;
+mod moving;
 mod outline;
 mod picture;
 mod removals;
@@ -39,12 +40,15 @@ use crate::error::{Error, Result};
 
 pub use change::BoardChange;
 pub use edit::{Added, FileItem, Layout};
+pub(crate) use files::checked_title;
 pub(crate) use files::relink_boards_with;
 pub use files::{
     board_text, boards_referencing, create_board, plan_board, read_board, relink_boards,
     write_board,
 };
 pub use lint::{Finding, Lint, lint};
+pub use moving::{BoardMoved, duplicate_board, move_board, rename_board};
+pub(crate) use moving::{locked_words_naming, names_in_links};
 pub use outline::outline;
 pub use picture::svg as picture;
 pub use removals::{Taken, removed_by};
@@ -183,6 +187,19 @@ impl Canvas {
             };
             if new != old {
                 node["file"] = new.into();
+                changed += 1;
+            }
+        }
+        changed
+    }
+
+    /// Gives each text card's words to `change`, and takes what it answers.
+    /// Returns how many cards changed.
+    pub(crate) fn change_texts(&mut self, change: impl Fn(&str) -> Option<String>) -> usize {
+        let mut changed = 0;
+        for node in self.list_mut("nodes") {
+            if let Some(text) = field(node, "text").and_then(&change) {
+                node["text"] = text.into();
                 changed += 1;
             }
         }

@@ -28,6 +28,7 @@ import { useWebTitles } from "./titles";
 import { useBounds } from "./use-bounds";
 import { useCapture } from "./use-capture";
 import { useSavePaper } from "./use-save-paper";
+import { useKeepPdf } from "./use-keep-pdf";
 import { useFullScreen } from "./use-full-screen";
 import { startBrowserEvents, useWebTabs } from "./web-state";
 import type { Bounds } from "./types";
@@ -70,7 +71,9 @@ export function BrowserView({ place }: { place: Place }) {
     if (!hasUrl && takeAddressFocus()) address.current?.focus();
   }, [tabId]);
 
-  const capture = useCapture(tabId, (saved) => useWorkspace.getState().toast(`Kept in ${saved.place}`, { label: "Open", run: () => useWorkspace.getState().openPath(saved.path) }));
+  const pdf = useKeepPdf(url);
+  const keepPdf = pdf.keep;
+  const capture = useCapture(tabId, (saved) => useWorkspace.getState().toast(`Kept in ${saved.place}`, { label: "Open", run: () => useWorkspace.getState().openPath(saved.path) }), (at) => void keepPdf(at));
   const paper = useSavePaper(tabId);
 
   // What the native view does is asked of the app one thing at a time, so a
@@ -158,12 +161,15 @@ export function BrowserView({ place }: { place: Place }) {
   // The palette's commands for the browser tab in focus.
   const startCapture = capture.start;
   const savePaper = paper.start;
+  const isPdf = pdf.shown;
   useEffect(() => {
     const onCommand = (event: Event) => {
       if (useWorkspace.getState().layout.focus !== paneId) return;
       const command = (event as CustomEvent<BrowserCommand>).detail;
       if (command === "address") address.current?.focus();
-      else if (command === "save-paper") {
+      else if (isPdf) {
+        if (live) void keepPdf();
+      } else if (command === "save-paper") {
         if (live) void savePaper();
       } else if (live) {
         setPicking(false);
@@ -172,7 +178,7 @@ export function BrowserView({ place }: { place: Place }) {
     };
     window.addEventListener(BROWSER_EVENT, onCommand);
     return () => window.removeEventListener(BROWSER_EVENT, onCommand);
-  }, [paneId, live, startCapture, savePaper]);
+  }, [paneId, live, startCapture, savePaper, isPdf, keepPdf]);
 
   const panel = capture.phase !== "idle" || picking || capture.error !== null;
   const stageNote = !backend.available ? (
@@ -204,7 +210,7 @@ export function BrowserView({ place }: { place: Place }) {
         fullScreen={full}
         address={address}
         target={capture.target}
-        reading={capture.phase === "reading" || capture.phase === "saving" || paper.busy}
+        reading={capture.phase === "reading" || capture.phase === "saving" || paper.busy || pdf.busy}
         onGo={go}
         onNav={(action) => run(() => backend.nav(tabId, { action }))}
         onNewTab={openWebTab}
@@ -215,6 +221,7 @@ export function BrowserView({ place }: { place: Place }) {
           void capture.start(kind);
         }}
         onSavePaper={() => void paper.start()}
+        onKeepPdf={pdf.shown ? () => void pdf.keep() : undefined}
         onSendTo={() => setPicking(true)}
       />
       {(notice ?? (live ? error : null)) && (

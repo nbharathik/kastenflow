@@ -21,7 +21,7 @@ use kasten_core::latex::LatexConfig;
 use kasten_core::{Kasten, content_hash};
 use serde_json::json;
 
-const LEDGER: &str = "# Costs\n\nSee [[Budget]] and ![[flow.drawio]].\n\n## Rent\n\n- [ ] Pay the rent\n\nOld words.\n";
+const LEDGER: &str = "# Costs\n\nSee [[Budget]], [[map.canvas]] and ![[flow.drawio]].\n\n## Rent\n\n- [ ] Pay the rent\n\nOld words.\n";
 const DAY: &str = "2026-09-23";
 const DAY_PATH: &str = "journal/2026/2026-09-23.md";
 const PROJECT: &str = "projects/note-taking-study/_project.md";
@@ -41,6 +41,7 @@ struct Things {
     receipts: String,
     budget: String,
     flow: String,
+    board: String,
     comment: String,
     empty: String,
     smart: String,
@@ -77,6 +78,7 @@ fn things(locked: bool) -> Things {
     let budget = page(&k, "Budget", None, None).meta.path;
     k.append(me, &budget, "Rent and food.", None, NOW).unwrap();
     let flow = k.create_diagram(me, "Flow", None, None, NOW).unwrap();
+    let board = k.create_board(me, "Map", None, NOW).unwrap();
     let ledger = page(&k, "Ledger", None, Some(&books)).meta.path;
     k.append(me, &ledger, LEDGER, None, NOW).unwrap();
     let receipts = page(&k, "Receipts", None, Some(&ledger)).meta.id.unwrap();
@@ -115,6 +117,7 @@ fn things(locked: bool) -> Things {
         receipts,
         budget,
         flow,
+        board,
         comment,
         empty,
         smart,

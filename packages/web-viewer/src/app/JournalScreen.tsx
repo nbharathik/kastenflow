@@ -8,6 +8,7 @@ import type { NoteInfo } from "../core/note";
 import { dayName } from "../core/vault";
 import type { Drawn } from "../engine/library";
 import { useApp, useSession, useToday } from "./context";
+import { setCommands } from "./page/maths";
 import { PageView } from "./page/PageView";
 import { Empty, Go, Icon, Long, Row, Unsent } from "./parts";
 import { Screen, StatusLine } from "./Screen";
@@ -134,6 +135,7 @@ export function useDrawn(path: string): Drawn | null | undefined {
     const show = async () => {
       let found = await session.engine.page(path, text);
       if (!found && (await session.fetchNote(path))) found = await session.engine.page(path);
+      if (found) setCommands(found.maths);
       if (!gone) setDrawn(found);
     };
     show().catch(() => !gone && setDrawn((before) => before ?? null));

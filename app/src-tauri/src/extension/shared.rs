@@ -1,6 +1,6 @@
 //! What the server and the commands share: the paired list, the code waiting,
-//! the limits, whether the door is open, and the two things the app lends
-//! (the open vault, and a way to tell the window something was written).
+//! the limits, whether the door is open, and what the app lends (the open
+//! vault, a way to tell the window something was written, and the web).
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::limit::Limits;
 use super::pairing::Pairing;
+use super::pdfs::{PdfFn, Pdfs};
 use super::repeats::Repeats;
 use super::store::Store;
 
@@ -21,16 +22,25 @@ pub(super) type ChangedFn = Box<dyn Fn(Vec<String>) + Send + Sync>;
 /// check and add; nothing is written for it.
 pub(super) type PaperFn = Box<dyn Fn(Value) + Send + Sync>;
 
+/// Keeps the pictures of what was just saved: the note's path, the page's
+/// address and the pictures' own. It returns at once and they come later.
+pub(super) type PicturesFn = Box<dyn Fn(Arc<Kasten>, &str, &str, Vec<String>) + Send + Sync>;
+
 pub(super) struct Shared {
     pub vault: VaultFn,
     pub changed: ChangedFn,
     /// Where a paper goes; none until the app lends it (and in tests that do not need it).
     pub papers: Option<PaperFn>,
+    /// Fetches a PDF, and the pictures of a capture; none until the app lends them.
+    pub pdfs: Option<PdfFn>,
+    pub pictures: Option<PicturesFn>,
     pub store: Mutex<Store>,
     pub pairing: Mutex<Pairing>,
     pub limits: Mutex<Limits>,
     /// The clips that came in lately, to know one that is sent twice.
     pub repeats: Mutex<Repeats>,
+    /// The PDFs being fetched, and how the last ones went.
+    pub fetching: Mutex<Pdfs>,
     /// The switch in Settings: while off, every request is refused.
     pub on: AtomicBool,
 }
@@ -47,10 +57,13 @@ impl Shared {
             vault,
             changed,
             papers: None,
+            pdfs: None,
+            pictures: None,
             store: Mutex::new(store),
             pairing: Mutex::new(pairing),
             limits: Mutex::new(limits),
             repeats: Mutex::default(),
+            fetching: Mutex::default(),
             on: AtomicBool::new(false),
         }
     }

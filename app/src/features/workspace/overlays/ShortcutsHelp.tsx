@@ -30,6 +30,7 @@ export function ShortcutsHelp() {
   const overrides = useKeys((s) => s.overrides);
   const letters = usePrefs((s) => s.singleKeys);
   const place = useWorkspace((s) => s.place);
+  const here = useShell((s) => s.shortcutsHere);
   const [query, setQuery] = useState("");
   const [deck, setDeck] = useState<SheetSection[]>([]);
   const wantsDeck = spotOf(place) === "deck" || query.trim() !== "";
@@ -43,7 +44,7 @@ export function ShortcutsHelp() {
     };
   }, [wantsDeck]);
 
-  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck }), [place, keymap, overrides, letters, deck]);
+  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck, here }), [place, keymap, overrides, letters, deck, here]);
   const shown = useMemo(() => searchSheet(groups, query), [groups, query]);
   const close = () => useShell.getState().setShortcuts(false);
   return (

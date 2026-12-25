@@ -16,18 +16,38 @@ import { eolOf } from "./memory-notes";
 import type { PreviewStorage } from "./stored";
 import { newId, stamps } from "./vault-text";
 
-type Item = Record<string, unknown>;
-type Doc = Record<string, unknown> & { highlights: Item[] };
+export type Item = Record<string, unknown>;
+export type Doc = Record<string, unknown> & { highlights: Item[] };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/** The entry a new highlight gets in its file. */
+export function newItem(id: string, h: NewHighlight, created: string): Item {
+  const comment = h.comment?.trim();
+  return { id, page: h.page, rects: h.rects.map((r) => r.map(round)), text: h.text, color: h.color, ...(comment ? { comment } : {}), created };
+}
+
+/** The parts of the passage that `id` belongs to, the first one first; a highlight of its own is its only part. */
+export function partsOf(doc: Doc, id: string): Item[] {
+  const own = doc.highlights.find((h) => h.id === id);
+  if (!own) throw new Error(`No highlight ${id} in this source`);
+  const group = typeof own.group === "string" ? own.group : id;
+  const first = group === id ? own : doc.highlights.find((h) => h.id === group);
+  const rest = doc.highlights.filter((h) => h !== first && (h.group === group || h === own));
+  return first ? [first, ...rest] : rest;
+}
+
+/** The passages of a file: parts over several pages count once. */
+const passages = (doc: Doc) => new Set(doc.highlights.flatMap((h) => (highlightOf(h) ? [h.group ?? h.id] : []))).size;
+
 /** A highlight from its JSON; null for an entry without an id or page. */
-function highlightOf(item: Item): Highlight | null {
+export function highlightOf(item: Item): Highlight | null {
   const text = (key: string) => (typeof item[key] === "string" ? (item[key] as string) : null);
   const page = item.page;
   if (!text("id") || typeof page !== "number" || !Number.isInteger(page) || page < 1) return null;
   const rects = Array.isArray(item.rects) ? item.rects.filter((r): r is [number, number, number, number] => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === "number")) : [];
-  return { id: text("id")!, page, rects, text: text("text") ?? "", color: text("color") ?? "yellow", comment: text("comment"), cardId: text("card_id"), created: text("created"), card: null };
+  const group = text("group");
+  return { id: text("id")!, page, rects, text: text("text") ?? "", color: text("color") ?? "yellow", comment: text("comment"), cardId: text("card_id"), created: text("created"), card: null, ...(group ? { group } : {}) };
 }
 
 /** The sidecar in the core's layout: one highlight per line. */
@@ -39,8 +59,8 @@ function writeDoc(doc: Doc): string {
 }
 
 export class MemorySources extends MemoryAgents {
-  private readonly pdfs = new Map<string, Uint8Array>();
-  private readonly samples = new Map<string, () => Promise<Uint8Array>>();
+  protected readonly pdfs = new Map<string, Uint8Array>();
+  protected readonly samples = new Map<string, () => Promise<Uint8Array>>();
 
   constructor(seed: Record<string, string>, storage?: PreviewStorage, now: () => number = Date.now) {
     super(seed, storage, now);
@@ -53,28 +73,28 @@ export class MemorySources extends MemoryAgents {
     this.samples.set(path, load);
   }
 
-  private has(source: string): boolean {
+  protected has(source: string): boolean {
     return this.pdfs.has(source) || this.samples.has(source);
   }
 
-  private doc(source: string): Doc {
+  protected doc(source: string): Doc {
     const text = this.data.sidecars?.[sidecarOf(source)];
     const parsed = text ? (JSON.parse(text) as Record<string, unknown>) : { title: stemOf(source) };
     return { ...parsed, highlights: Array.isArray(parsed.highlights) ? (parsed.highlights as Item[]) : [] };
   }
 
-  private saveDoc(source: string, doc: Doc): void {
+  protected saveDoc(source: string, doc: Doc): void {
     (this.data.sidecars ??= {})[sidecarOf(source)] = writeDoc(doc);
     this.persist();
   }
 
-  private existing(source: string): Doc {
+  protected existing(source: string): Doc {
     sidecarOf(source);
     if (!this.has(source)) throw new Error(`No source at ${source}`);
     return this.doc(source);
   }
 
-  private async withCards(list: Highlight[]): Promise<Highlight[]> {
+  protected async withCards(list: Highlight[]): Promise<Highlight[]> {
     if (!list.some((h) => h.cardId)) return list;
     const byId = new Map((await this.list()).flatMap((n) => (n.id ? [[n.id, n.path] as const] : [])));
     return list.map((h) => ({ ...h, card: h.cardId ? (byId.get(h.cardId) ?? null) : null }));
@@ -115,7 +135,7 @@ export class MemorySources extends MemoryAgents {
     const infos = paths.map((path) => {
       const doc = this.doc(path);
       const title = typeof doc.title === "string" && doc.title.trim() ? doc.title.trim() : stemOf(path);
-      return { path, title, highlights: doc.highlights.filter((h) => highlightOf(h)).length, bytes: this.pdfs.get(path)?.length ?? 0, modified: this.now() };
+      return { path, title, highlights: passages(doc), bytes: this.pdfs.get(path)?.length ?? 0, modified: this.now(), ...(typeof doc.url === "string" ? { url: doc.url } : {}) };
     });
     const key = (s: SourceInfo) => `${s.title.toLowerCase()}\u0000${s.path.slice(0, -4)}`;
     return infos.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
@@ -132,10 +152,7 @@ export class MemorySources extends MemoryAgents {
   async addHighlight(source: string, h: NewHighlight): Promise<Highlight> {
     checkNew(h);
     const doc = this.existing(source);
-    const item: Item = { id: newId(this.now()), page: h.page, rects: h.rects.map((r) => r.map(round)), text: h.text, color: h.color };
-    const comment = h.comment?.trim();
-    if (comment) item.comment = comment;
-    item.created = stamps(this.now()).rfc3339;
+    const item = newItem(newId(this.now()), h, stamps(this.now()).rfc3339);
     doc.highlights.push(item);
     this.saveDoc(source, doc);
     return highlightOf(item)!;
@@ -144,30 +161,33 @@ export class MemorySources extends MemoryAgents {
   async editHighlight(source: string, id: string, edit: HighlightEdit): Promise<Highlight> {
     if (edit.color !== undefined) checkColor(edit.color);
     const doc = this.existing(source);
-    const item = doc.highlights.find((h) => h.id === id);
-    if (!item) throw new Error(`No highlight ${id} in this source`);
-    if (edit.color !== undefined) item.color = edit.color;
-    if (edit.comment !== undefined) {
-      if (edit.comment.trim()) item.comment = edit.comment.trim();
-      else delete item.comment;
+    const parts = partsOf(doc, id);
+    const [first] = parts;
+    if (edit.color !== undefined) for (const part of parts) part.color = edit.color;
+    if (edit.comment !== undefined && first) {
+      if (!first.comment) for (const part of parts) delete part.comment;
+      if (edit.comment.trim()) first.comment = edit.comment.trim();
+      else delete first.comment;
     }
+    const item = parts.find((part) => part.id === id)!;
     this.saveDoc(source, doc);
     return (await this.withCards([highlightOf(item)!]))[0]!;
   }
 
   async removeHighlight(source: string, id: string): Promise<void> {
     const doc = this.existing(source);
-    const at = doc.highlights.findIndex((h) => h.id === id);
-    if (at < 0) throw new Error(`No highlight ${id} in this source`);
-    doc.highlights.splice(at, 1);
+    const parts = new Set(partsOf(doc, id));
+    doc.highlights = doc.highlights.filter((h) => !parts.has(h));
     this.saveDoc(source, doc);
   }
 
   async highlightCard(source: string, id: string, date: string): Promise<NoteFile> {
     const doc = this.existing(source);
-    const item = doc.highlights.find((h) => h.id === id);
-    const h = item && highlightOf(item);
-    if (!item || !h) throw new Error(`No highlight ${id} in this source`);
+    const parts = partsOf(doc, id);
+    const read = parts.flatMap((part) => highlightOf(part) ?? []);
+    if (!read[0]) throw new Error(`No highlight ${id} in this source`);
+    // One over several pages gives one card, with all its words and the way back to where it starts.
+    const h: Highlight = { ...read[0], text: read.map((part) => part.text).join(" ") };
     const [known] = await this.withCards([h]);
     if (known?.card) return this.read(known.card);
     const made = await this.create({ kind: "highlight", title: cardTitle(h.text), date });
@@ -175,7 +195,7 @@ export class MemorySources extends MemoryAgents {
     const from = `{file: ${writeFlow(source)}, page: ${h.page}, highlight: ${h.id}}`;
     const title = typeof doc.title === "string" && doc.title.trim() ? doc.title.trim() : stemOf(source);
     const card = this.put(made.meta.path, setFrontmatterKey(prefix, "source", from, eolOf(made.text), true) + cardBody(h, title, source, made.meta.path));
-    item.card_id = card.meta.id;
+    for (const part of parts) part.card_id = card.meta.id;
     this.saveDoc(source, doc);
     return card;
   }

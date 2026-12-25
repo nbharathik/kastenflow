@@ -7,6 +7,7 @@ use rmcp::service::{RequestContext, RoleServer};
 use rmcp::{tool, tool_router};
 
 use crate::params::*;
+use crate::params_parity::*;
 use crate::server::KastenServer;
 use crate::tools;
 
@@ -68,6 +69,39 @@ impl KastenServer {
         Parameters(a): Parameters<GroupArgs>,
     ) -> CallToolResult {
         self.agent(&context, move |k| tools::group_on_board(k, a))
+            .await
+    }
+
+    #[tool(
+        description = "Gives a whiteboard a new title; its file, links, embeds and cards on other boards follow. Refused when a locked note names it."
+    )]
+    async fn rename_board(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<RenameBoardArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::rename_board(k, a))
+            .await
+    }
+
+    #[tool(
+        description = "Moves a whiteboard into a project, or into the library when no project is given. Links to it keep working. Refused when a locked note names it."
+    )]
+    async fn move_board(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<MoveBoardArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::move_board(k, a)).await
+    }
+
+    #[tool(description = "Copies a whiteboard next to it, with everything on it.")]
+    async fn duplicate_board(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<DuplicateBoardArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::duplicate_board(k, a))
             .await
     }
 }

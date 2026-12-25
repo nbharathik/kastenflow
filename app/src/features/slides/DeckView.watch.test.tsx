@@ -31,6 +31,7 @@ vi.mock("./events", () => ({
   },
   onAssetFiles: () => () => {},
   assetFilesChanged: () => {},
+  assetVersion: () => 0,
 }));
 
 const A = "decks/a.deck";

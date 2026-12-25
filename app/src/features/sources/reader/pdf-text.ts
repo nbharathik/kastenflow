@@ -1,5 +1,4 @@
-// Reading a PDF beyond its pages: its outline, and the pages that hold a
-// word, for going to a chapter or finding text in the reader.
+// A PDF's outline, for going to a chapter.
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
@@ -41,33 +40,4 @@ async function pageOf(doc: PDFDocumentProxy, dest: unknown): Promise<number | nu
     // A broken link in the outline goes nowhere.
   }
   return null;
-}
-
-const texts = new WeakMap<PDFDocumentProxy, Promise<string[]>>();
-
-/** Every page's text, lower-cased, read once per document. */
-function pageTexts(doc: PDFDocumentProxy): Promise<string[]> {
-  let found = texts.get(doc);
-  if (!found) {
-    found = Promise.all(
-      Array.from({ length: doc.numPages }, async (_, i) => {
-        const content = await (await doc.getPage(i + 1)).getTextContent();
-        return content.items.map((item) => ("str" in item ? item.str : "")).join(" ").replace(/\s+/g, " ").toLowerCase();
-      }),
-    );
-    texts.set(doc, found);
-  }
-  return found;
-}
-
-/** The pages holding `query`, with how often each does. */
-export async function findPages(doc: PDFDocumentProxy, query: string): Promise<{ page: number; count: number }[]> {
-  const q = query.trim().replace(/\s+/g, " ").toLowerCase();
-  if (!q) return [];
-  const pages = await pageTexts(doc);
-  return pages.flatMap((text, i) => {
-    let count = 0;
-    for (let at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + q.length)) count++;
-    return count ? [{ page: i + 1, count }] : [];
-  });
 }

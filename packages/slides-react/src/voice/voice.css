@@ -1,0 +1,33 @@
+/* The switch and the level of a recording, in the presenter's view and in the editor's dialog. */
+
+.ks-voice-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+[aria-checked="true"] > .ks-voice-dot {
+  border-color: #e5484d;
+  background: #e5484d;
+}
+
+.ks-voice-level {
+  display: inline-block;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.ks-voice-level > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #30a46c;
+  transform-origin: left;
+  transition: transform 90ms linear;
+}
