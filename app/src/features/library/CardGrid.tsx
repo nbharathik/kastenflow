@@ -1,5 +1,6 @@
 import type { Hit, NoteStats } from "../../lib/vault/types";
 import { matchesWords } from "./filters";
+import { GroupBox } from "./GroupBox";
 import { GroupHeading } from "./GroupHeading";
 import type { Group } from "./groups";
 import { LibraryCard } from "./LibraryCard";
@@ -34,12 +35,12 @@ export function CardGrid({ groups, grouped, stats, hits, words, tagColors, marke
   return (
     <div role="presentation" className="space-y-6">
       {groups.map((group) => (
-        <div key={group.key} role="rowgroup" aria-label={group.label}>
+        <GroupBox key={group.key} open={!group.folded} label={group.label}>
           <div className="mb-2">
             <GroupHeading group={group} tagColors={tagColors} />
           </div>
           {!group.folded && group.rows.length > 0 && cardsOf(group)}
-        </div>
+        </GroupBox>
       ))}
     </div>
   );

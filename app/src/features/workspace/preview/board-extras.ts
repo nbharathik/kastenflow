@@ -4,6 +4,7 @@
 // nodes and edges for undo, and cards following notes that move.
 
 import type { BoardSource } from "../../../lib/vault/types";
+import { putInOrder } from "../../boards/canvas/model/stacking";
 import { restoreExtras } from "./board-drawing";
 import { readCanvas, writeCanvas, type Canvas } from "./memory-extras";
 
@@ -148,7 +149,7 @@ export function takenOff(before: Canvas, after: Canvas): { nodes: Item[]; edges:
 
 /** Puts back nodes and edges as they were; sections go to the back. What
  * `x-kasten` said about each may come with it under its own `x-kasten`. */
-export function restore(canvas: Canvas, givenNodes: Item[], givenEdges: Item[]) {
+export function restore(canvas: Canvas, givenNodes: Item[], givenEdges: Item[], order: readonly string[] = []) {
   const said: [string, Item][] = [];
   const plain = (item: Item): Item => {
     const { "x-kasten": extra, ...rest } = item;
@@ -160,14 +161,18 @@ export function restore(canvas: Canvas, givenNodes: Item[], givenEdges: Item[]) 
   const taken = new Set([...canvas.nodes, ...canvas.edges].map((item) => String(item.id)));
   // Sections go to the back in the order given, so their stacking holds.
   let back = 0;
+  const known = new Set(order);
+  const placed: (Item & { id: string })[] = [];
   for (const node of nodes) {
     const id = typeof node.id === "string" ? node.id : "";
     if (!id || typeof node.type !== "string" || typeof node.x !== "number" || typeof node.y !== "number") throw new Error(`Not a board node: ${JSON.stringify(node)}`);
     if (taken.has(id)) throw new Error(`Node ${id} is already on this board`);
     taken.add(id);
-    if (node.type === "group") canvas.nodes.splice(back++, 0, { ...node });
+    if (known.has(id)) placed.push({ ...node, id });
+    else if (node.type === "group") canvas.nodes.splice(back++, 0, { ...node });
     else canvas.nodes.push({ ...node });
   }
+  canvas.nodes = putInOrder(canvas.nodes as (Item & { id: string })[], placed, order);
   for (const edge of edges) {
     const id = typeof edge.id === "string" ? edge.id : "";
     if (!id) throw new Error(`Not a board edge: ${JSON.stringify(edge)}`);

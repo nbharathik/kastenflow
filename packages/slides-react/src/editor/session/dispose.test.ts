@@ -67,14 +67,16 @@ describe("disposing a session", () => {
     expect(told).toEqual([]);
   });
 
-  it("frees the engine that was replaced when a changed file is loaded, and the new one when it ends", async () => {
-    const first = await newDeck("Talk");
-    const session = new EditorSession(first, new MemoryHost(), { saveDelay: 60_000 });
-    const freedFirst = vi.spyOn(first, "dispose");
+  it("keeps its one engine when a changed file is loaded, and frees it once when it ends", async () => {
+    const engine = await newDeck("Talk");
+    const session = new EditorSession(engine, new MemoryHost(), { saveDelay: 60_000 });
+    const freed = vi.spyOn(engine, "dispose");
     const other = await newDeck("Other");
-    session.load(other.save());
-    expect(freedFirst).toHaveBeenCalledTimes(1);
+    expect(session.load(other.save())).toBe(true);
+    expect(session.core).toBe(engine);
+    expect(session.deck.title).toBe("Other");
+    expect(freed).not.toHaveBeenCalled();
     await session.dispose();
-    expect(freedFirst).toHaveBeenCalledTimes(1);
+    expect(freed).toHaveBeenCalledTimes(1);
   });
 });

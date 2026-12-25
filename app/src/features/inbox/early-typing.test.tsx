@@ -59,7 +59,7 @@ afterEach(cleanup);
 describe("letters typed right after M", () => {
   it("are not the list's keys: D after M trashes nothing", async () => {
     render(<Window triage={false} />);
-    act(() => document.querySelector<HTMLElement>("[data-capture]")!.focus());
+    act(() => screen.getByRole("grid", { name: "Inbox" }).focus());
     await press("m");
     await press("d");
     expect(await idea()).toBeDefined();

@@ -80,4 +80,10 @@ describe("a deck from a PowerPoint file", () => {
     expect(summary({ path: "p", title: "Talk", slides: 9, pictures: 2, kept: 0, notes: 0 })).toBe("Imported “Talk”: 9 slides.");
     expect(summary({ path: "p", title: "Talk", slides: 1, pictures: 0, kept: 3, notes: 2 })).toContain("3 things were kept as pictures");
   });
+
+  it("says in words what is not as it was in the file", () => {
+    const done = { path: "p", title: "Talk", slides: 2, pictures: 0, kept: 0, notes: 5 };
+    expect(summary({ ...done, changed: ["the slide's animations were not imported"] })).toBe("Imported “Talk”: 2 slides. The slide's animations were not imported.");
+    expect(summary({ ...done, changed: ["a", "b", "c", "d", "e"] })).toBe("Imported “Talk”: 2 slides. A; b; c, and 2 more.");
+  });
 });

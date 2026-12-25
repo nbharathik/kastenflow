@@ -60,6 +60,9 @@ export const kept = (): Saved | null => (open ? readSaved(open) : null);
 /** Whether a vault is open to keep things for. */
 export const keeps = (): boolean => open !== null;
 
+/** Which vault's record is open, to tell one vault's things in memory from another's. */
+export const openRecord = (): string | null => open;
+
 /** Whether some vault keeps something under `name`. */
 export function keptSomewhere(name: string): boolean {
   try {

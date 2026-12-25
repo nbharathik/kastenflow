@@ -13,6 +13,7 @@ import type { Say } from "../workspace/undo";
 import { trailFollows } from "./canvas/trail";
 import { boardFilesChanged } from "./events";
 import { boardTitle, projectTitle, useBoards } from "./store";
+import { isPagePath } from "../../lib/vault/note-name";
 
 const toast: Say = (text, how) => useWorkspace.getState().toast(text, how);
 const known = (path: string) => useBoards.getState().list.find((b) => b.path === path);
@@ -43,7 +44,7 @@ async function follow(from: string, moved: BoardMoved): Promise<void> {
     useWorkspace.setState({ recent });
   }
   useWorkspace.getState().followMoves(map);
-  for (const path of moved.relinked) if (path.endsWith(".md")) reloadOpenPage(path);
+  for (const path of moved.relinked) if (isPagePath(path)) reloadOpenPage(path);
   boardFilesChanged([from, moved.path, ...moved.relinked]);
   // Its title and project are read from the list, by the notice and its Undo too.
   await useBoards.getState().load();
@@ -90,4 +91,12 @@ export async function duplicateBoard(path: string, open = false): Promise<string
   if (open) useWorkspace.getState().openPath(copy);
   toast(`Made “${boardTitle(useBoards.getState().list, copy)}”`, { label: "Undo", run: (say) => useWorkspace.getState().trash(copy, false, say), fits: () => known(copy) !== undefined });
   return copy;
+}
+
+/** Keeps a board as a template under `title`, for new boards to start from. */
+export async function saveTemplate(path: string, title: string): Promise<string | null> {
+  const template = await attempt((c) => c.saveBoardTemplate(path, title.trim()), toast, () => saveTemplate(path, title));
+  if (!template) return null;
+  toast(`Saved “${title.trim()}” as a template`, { label: "Undo", run: (say) => useWorkspace.getState().trash(template, false, say) });
+  return template;
 }

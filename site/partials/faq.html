@@ -12,31 +12,43 @@
               </details>
               <details>
                 <summary>Where are my notes kept?</summary>
-                <p>In a folder you choose, as Markdown, YAML and JSON Canvas files, with their history. If you set up backup, a copy also goes to a private GitHub repository of your own. Saved chats and app settings stay in the app's own data on your computer, and API keys stay in your system's keychain.</p>
+                <p>In a folder you choose, as Markdown, YAML, JSON Canvas and deck files, with their history. If you set up backup, a copy also goes to a private GitHub repository of your own. Chats and app settings stay in the app's own data on your computer, and API keys stay in your system's keychain.</p>
               </details>
               <details>
                 <summary>Does it work offline?</summary>
-                <p>Yes. Writing, linking, whiteboards, search and history all work without a connection. Only AI, backups to GitHub or another git host, Get latest and the update check need the network. A backup file to a folder works offline too.</p>
+                <p>Yes. Writing, slides, whiteboards, search and history all work without a connection. Only AI services on the internet, backup, publishing, web pages, plugin downloads and the update check need the network.</p>
               </details>
               <details>
-                <summary>Can I use it alongside Obsidian?</summary>
-                <p>Yes. KastenFlow opens an Obsidian vault as it is, with its folders kept as folders, or imports it into KastenFlow's own layout as one change you can undo. Links, embeds and tags work in both.</p>
+                <summary>Can I use my PowerPoint files?</summary>
+                <p>Yes. KastenFlow opens a .pptx file as a deck and lists what it could not keep exactly. It also exports PowerPoint: steps become animations, a slide each, or only their last state, as you choose.</p>
               </details>
               <details>
-                <summary>Which AI can I use?</summary>
-                <p>Anthropic's API, any OpenAI-compatible server, or a model running on your own computer. AI agents such as Claude Code connect over MCP. All of it is optional.</p>
+                <summary>What happens to an animation when I export?</summary>
+                <p>PowerPoint and PDF get its still picture. A deck exported as a web page keeps it alive, as in the talk on this page. You can also save an animation by itself as a GIF, or as an MP4 or WebM film where your system can write one.</p>
               </details>
               <details>
-                <summary>How do I back up my notes?</summary>
-                <p>In Settings → Backup and sync. Sign in with GitHub (or use a token or the GitHub command line), and KastenFlow makes a private repository, or you pick one. Every change is backed up within minutes, and the app says when a backup did not work. What is backed up: your notes, whiteboards and their full history. What is not: saved chats and app settings. Files over 100 MB are left out and listed. The repository stays private: if it is made public, backup pauses until you make it private again. Nothing is ever force-pushed. Or paste a token for any other git host, or choose a folder that Dropbox, Google Drive or OneDrive keeps in sync: KastenFlow writes a checked backup file there each day and keeps the newest seven. Backup files aren't encrypted, so keep them somewhere private.</p>
+                <summary>Can I read my notes on my phone?</summary>
+                <p>Yes, in the browser, from the private repository you back up to. You can read, search and add quick notes there. To change a note, use the app on your computer.</p>
               </details>
               <details>
                 <summary>Does it sync between computers?</summary>
-                <p>KastenFlow is desktop-first: backup keeps your notes safe and moves them to a new computer, but it isn't live sync. On a second computer, restore from your backup, then use Get latest when you switch. It never overwrites: if both computers changed a page, the other version is kept beside yours as a copy.</p>
+                <p>Yes, through your private repository on GitHub. Changes go out soon after you pause and come in every few minutes. If two computers change the same line, both versions are kept until you choose. Two people cannot type in one page at the same time.</p>
+              </details>
+              <details>
+                <summary>Can I use it alongside Obsidian?</summary>
+                <p>Yes. KastenFlow opens an Obsidian vault as it is, with its folders kept as folders, or imports it as one change you can undo. Links, embeds and tags work in both.</p>
+              </details>
+              <details>
+                <summary>Which AI can I use?</summary>
+                <p>Anthropic's API, any OpenAI-compatible server, or a model running on your own computer. Agents such as Claude Code and Codex connect over MCP, or run in a terminal inside the app. All of it is optional.</p>
+              </details>
+              <details>
+                <summary>What if I don't want my backup on GitHub?</summary>
+                <p>Use a token for any other git host, or choose a folder that a cloud drive keeps in sync. KastenFlow writes a checked backup file there each day and keeps the newest seven. Backup files are not encrypted, so keep them somewhere private.</p>
               </details>
               <details>
                 <summary>What happens to what I write in the demo?</summary>
-                <p>The demo runs entirely in your browser, on sample notes. What you write stays in this browser only.</p>
+                <p>It stays in this browser. The demo runs on sample notes and sends nothing anywhere.</p>
               </details>
             </div>
           </div>

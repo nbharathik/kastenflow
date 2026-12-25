@@ -2,28 +2,38 @@
 // occupies, and the slide it came from. The system clipboard is written and read by `clipboard/` (the copy, cut and paste events,
 // and the menus); this is what a copy holds and what a paste does to the slide: one operation, so one step of undo.
 
-import type { Element } from "@kasten-slides/wasm";
+import type { Element, Theme } from "@kasten-slides/wasm";
 
 import { type ElementsClip, legacy, newStamp } from "../clipboard/format.ts";
 import { countPaste, latest, recall, remember } from "../clipboard/store.ts";
 import { wordsOf } from "../clipboard/words.ts";
 import { clickBox } from "../factory.ts";
-import { freeBox } from "../insert-composite.ts";
+import { freeBox, shownSlide } from "../insert-composite.ts";
+import { promptsUnder } from "../placement.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
 
 /** Slide units a copy lands down and right of what it was copied from, and each paste after the first of the same copy further. */
 export const STEP = 16;
 
+/** What lies on a slide freely: it is not what a slot was waiting for. */
+const LOOSE: ReadonlySet<string> = new Set(["text", "shape", "line", "connector", "group", "raw", "citation", "step-label", "timer", "audio", "math"]);
+
 /** The widest a text box made from pasted words is, and the room left round it. */
 const WIDEST = 640;
 const MARGIN = 40;
 
-/** A text box's size for these lines of words: wide, and as tall as the lines are likely to run. */
-function sizeFor(lines: readonly string[], room: { w: number; h: number }): { w: number; h: number } {
+/** Slide units to a point. */
+const UNITS = 96 / 72;
+
+/** A text box's size for these lines of words in the theme's type: wide, and as tall as the lines are likely to run. */
+function sizeFor(lines: readonly string[], room: { w: number; h: number }, theme: Theme): { w: number; h: number } {
   const w = Math.min(WIDEST, Math.max(room.w - 2 * MARGIN, 80));
-  const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * 13) / w)), 0);
-  return { w, h: Math.min(Math.max(rows * 36 + 16, 60), Math.max(room.h - 2 * MARGIN, 60)) };
+  const { size = 20, lineSpacing, spaceBefore, spaceAfter } = theme.textStyles.body ?? {};
+  // A letter is a little under half as wide as the type is tall, and a line a quarter taller than it.
+  const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * size * UNITS * 0.48) / w)), 0);
+  const h = rows * size * UNITS * 1.25 * (lineSpacing ?? 1) + lines.length * ((spaceBefore ?? 0) + (spaceAfter ?? 0)) * UNITS + 16;
+  return { w, h: Math.min(Math.max(Math.ceil(h), 60), Math.max(room.h - 2 * MARGIN, 60)) };
 }
 
 export class Clipboard {
@@ -62,25 +72,36 @@ export class Clipboard {
   /**
    * Puts the elements of a copy on the slide shown, on top, and selects them. A paste on the slide they came from is 16 units down and
    * right of them, and each further paste of the same copy 16 more; on another slide, or in another deck, they land where they were
-   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. Resolves to the new ids.
+   * (the first time); a cut is put back exactly where it was. `inPlace` keeps the place every time. A table, a chart or the like takes the
+   * place of an empty slot it lies on, whose prompt would show round it. Resolves to the new ids.
    */
   pasteElements(clip: ElementsClip, options: { inPlace?: boolean } = {}): string[] {
     const slide = this.s.state.slideId;
     const before = countPaste(clip.stamp, slide);
     const steps = options.inPlace ? 0 : before + (clip.from === slide && !clip.cut ? 1 : 0);
     const offset = STEP * steps;
-    const done = this.s.run(() => this.s.core.apply("paste_elements", { slide, elements: structuredClone(clip.elements), dx: offset, dy: offset }));
-    if (!done) return [];
+    const on = shownSlide(this.s);
+    const covered = new Set(
+      clip.elements.flatMap((element) => {
+        const box = LOOSE.has(element.type) ? null : this.s.elements.boxOf(element);
+        return box ? promptsUnder(on, { ...box, x: box.x + offset, y: box.y + offset }).map((slot) => slot.id) : [];
+      }),
+    );
+    const operations: Parameters<EditorSession["core"]["applyBatch"]>[0] = [["paste_elements", { slide, elements: structuredClone(clip.elements), dx: offset, dy: offset }]];
+    if (covered.size > 0) operations.push(["delete_elements", { slide, ids: [...covered] }]);
+    const done = this.s.run(() => this.s.core.applyBatch(operations));
+    const ids = (done?.[0]?.output as { ids?: string[] } | undefined)?.ids;
+    if (!ids) return [];
     this.s.setTool("select");
-    this.s.select(done.output.ids);
-    return done.output.ids;
+    this.s.select(ids);
+    return ids;
   }
 
   /** A text box with these words, its middle at `at` and kept on the slide, or in the free place without it. Resolves to its id. */
   pasteText(words: string, at?: { x: number; y: number }): string[] {
     const lines = words.replace(/\r\n?/g, "\n").split("\n");
     const room = this.s.deck.size;
-    const size = sizeFor(lines, room);
+    const size = sizeFor(lines, room, this.s.deck.theme);
     const box = at ? clickBox(at, size) : freeBox(this.s, size);
     const kept: Box = { ...box, x: Math.min(Math.max(box.x, 0), Math.max(room.w - box.w, 0)), y: Math.min(Math.max(box.y, 0), Math.max(room.h - box.h, 0)) };
     const text = { paragraphs: lines.map((line) => ({ runs: [{ t: line }] })), fit: "resize" as const };

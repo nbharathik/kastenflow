@@ -55,8 +55,12 @@
   .ui-list:not([data-by-keys]) .ui-row:hover,
   :not(.ui-list, .ui-list *) > .ui-row:hover {
     background: var(--color-hover);
+    transition-duration: 0s;
   }
   .ui-row[data-open] {
+    background: var(--color-selected);
+  }
+  .ui-list[data-wash] .ui-row[data-current]:not([data-picked]) {
     background: var(--color-selected);
   }
   .ui-row[data-picked],
@@ -73,6 +77,12 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-inset);
     border-radius: var(--radius-md);
+  }
+
+  /* Its wash says it already. The ring shows it after Tab, and among picked rows, which have a wash of their own. */
+  :root:not([data-tabbed]) .ui-list[data-wash][data-by-keys]:not([data-picking]):is(:focus-within, [data-led]) .ui-row[data-current] {
+    outline: none;
+    border-radius: 0;
   }
 
   /* The checkbox: under the pointer, on the keyboard's row, and on every row once one is picked. */
@@ -260,7 +270,9 @@
     margin-right: -6px;
     visibility: hidden;
     opacity: 0;
-    transition: opacity var(--motion-fast) var(--ease-standard);
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      visibility var(--motion-fast);
   }
   .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
   :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
@@ -269,6 +281,7 @@
   .ui-row-actions:has([aria-expanded="true"]) {
     visibility: visible;
     opacity: 1;
+    transition-duration: 0s;
   }
 
   /* A group's header. */

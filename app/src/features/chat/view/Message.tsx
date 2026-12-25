@@ -15,8 +15,10 @@ import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
+import { AnswerPlaceContext } from "../markdown/answer-place";
 import { wholeText } from "../markdown/half-written";
 import { Markdown } from "../markdown/Markdown";
+import { askToSaveAction } from "../saved-actions/dialogs";
 import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
 import { viewingEarlier } from "../thread-versions";
@@ -51,8 +53,16 @@ const editable = (thread: string, id: string) => (s: ReturnType<typeof useChat.g
   return at >= 0 && (!next || (next.role === "assistant" && next.status !== "streaming"));
 };
 
+/** Whether a finished answer follows the question: it worked, so it may be worth keeping. */
+const answered = (thread: string, id: string) => (s: ReturnType<typeof useChat.getState>) => {
+  const messages = s.threads[thread]?.messages ?? [];
+  const next = messages[messages.findIndex((m) => m.id === id) + 1];
+  return next?.role === "assistant" && next.status === "done";
+};
+
 function Question({ message, thread, contextShown, enters }: { message: UserMessage; thread: string; contextShown: boolean; enters: boolean }) {
   const can = useChat(editable(thread, message.id));
+  const worked = useChat(answered(thread, message.id));
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   // The up arrow in an empty message box asks for the newest question to open.
@@ -88,6 +98,11 @@ function Question({ message, thread, contextShown, enters }: { message: UserMess
         {can && (
           <button type="button" className="kasten-chat-edit" aria-label="Edit and resend" title="Edit this question and ask it again" onClick={() => setEditing(true)}>
             <Icon name="edit" className="size-3.5" />
+          </button>
+        )}
+        {worked && message.text.trim() && (
+          <button type="button" className="kasten-chat-edit" aria-label="Save as action" title="Keep this question as an AI action" onClick={() => askToSaveAction(message.text)}>
+            <Icon name="bookmark" className="size-3.5" />
           </button>
         )}
       </div>
@@ -181,6 +196,7 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
   const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
+  const place = useMemo(() => ({ thread, answer: answer.id, live: streaming }), [thread, answer.id, streaming]);
   const items = grouped(answer.parts);
   const last = items.at(-1);
   // While a step is under way its own line says it, and the time.
@@ -191,9 +207,11 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
         "run" in item ? (
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
-          <AnswerScopeContext key={item.at} value={scope}>
-            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
-          </AnswerScopeContext>
+          <AnswerPlaceContext key={item.at} value={place}>
+            <AnswerScopeContext value={scope}>
+              <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+            </AnswerScopeContext>
+          </AnswerPlaceContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />

@@ -36,6 +36,7 @@ export const LibraryCard = memo(function LibraryCard({ row, stats, snippet, word
     <div
       id={keys.domId(row.path)}
       data-row={row.path}
+      data-flip={row.path}
       data-ahead={row.path}
       role="row"
       aria-selected={picked}

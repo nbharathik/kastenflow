@@ -2,9 +2,10 @@
 // shows and what is said to it, and a maker draws the slides of a plan in one theme. A slide whose hash has not changed need not be
 // made again, so typing costs one slide, however long the talk is.
 
-import { TalkEngine, isSpoken as spoken, talkPlan as planOf } from "../pkg/slides_wasm.js";
+import type { TalkEngine } from "../pkg/slides_wasm.js";
 import { guard } from "./errors.ts";
 import type { Deck, Slide, TalkSlide } from "./generated/index.ts";
+import { glue } from "./glue.ts";
 
 /** The sizes of pictures in pixels, by the path the page names them with. */
 export type PictureSizes = Readonly<Record<string, readonly [number, number]>>;
@@ -26,11 +27,11 @@ export interface TalkPage {
 
 /** The slides the page `markdown`, called `title`, makes. Nothing is drawn. */
 export function talkPlan(markdown: string, title: string): TalkSlide[] {
-  return JSON.parse(guard(() => planOf(markdown, title))) as TalkSlide[];
+  return JSON.parse(guard(() => glue.talkPlan(markdown, title))) as TalkSlide[];
 }
 
 /** Whether a paragraph with these words is said and not shown, when the page does not say otherwise. */
-export const isSpoken = (text: string): boolean => spoken(text);
+export const isSpoken = (text: string): boolean => glue.isSpoken(text);
 
 /** Makes the slides of talks in one theme. Call `loadSlides` first, and `dispose` when done. */
 export class TalkMaker {
@@ -42,12 +43,12 @@ export class TalkMaker {
 
   /** In a built-in theme, by its name. */
   static create(theme: string): TalkMaker {
-    return new TalkMaker(guard(() => TalkEngine.create(theme)));
+    return new TalkMaker(guard(() => glue.TalkEngine.create(theme)));
   }
 
   /** In the theme and page size of a deck, given as the text of its file. */
   static fromTemplate(deckText: string): TalkMaker {
-    return new TalkMaker(guard(() => TalkEngine.fromTemplate(deckText)));
+    return new TalkMaker(guard(() => glue.TalkEngine.fromTemplate(deckText)));
   }
 
   /** An empty deck in this theme, to put slides in. */

@@ -12,6 +12,9 @@ use std::time::Duration;
 use super::backup_file::{DAY, IDLE};
 use super::{Kasten, QUIET_MS};
 
+/// How often the clock looks after the history while an agent works.
+const GUARD_LOOK_MS: u64 = 5_000;
+
 /// The change counter the workers sleep on, and how often they woke.
 #[derive(Debug, Default)]
 pub(super) struct Wakes {
@@ -61,7 +64,8 @@ impl Kasten {
 
     /// Milliseconds until `commit_tick` has something to commit: typing or an
     /// outside change waits for its quiet spell. Some(0) when that is over,
-    /// None when nothing is pending.
+    /// None when nothing is pending. While an agent works in the vault's
+    /// terminal it is never long: a history that is deleted says nothing.
     pub fn commit_wait(&self, now: u64) -> Option<u64> {
         let state = self.state();
         let edits = state
@@ -69,7 +73,8 @@ impl Kasten {
             .filter(|_| !state.edits.is_empty())
             .map(|t| t.saturating_add(QUIET_MS));
         let outside = state.outside_due_at();
-        [edits, outside]
+        let look = (!state.guards.is_empty()).then(|| now.saturating_add(GUARD_LOOK_MS));
+        [edits, outside, look]
             .into_iter()
             .flatten()
             .min()

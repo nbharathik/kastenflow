@@ -62,6 +62,11 @@
     place-items: center;
     border-radius: 50%;
   }
+  /* The press shows at once, before the mark has drawn itself anew. */
+  .ui-status-button:active > .ui-status:not([data-status="done"], [data-status="doing"]) {
+    color: var(--color-ink);
+    transition-duration: 0s;
+  }
   .ui-status-button::after {
     content: "";
     position: absolute;

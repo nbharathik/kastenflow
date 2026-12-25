@@ -11,7 +11,7 @@ import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
-import { GRACE_MS, heldBoards } from "./state/registry";
+import { heldBoards } from "./state/registry";
 import { mockReactFlow } from "./test/flow-mocks";
 import { forgetTrails, viewOf } from "./trail";
 
@@ -56,10 +56,7 @@ describe("a whiteboard whose tab was hidden", () => {
     fireEvent.keyDown(board, { key: "Delete" });
     await waitFor(() => expect(nodes()).toEqual(["s1"]));
 
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await hide();
-    await act(async () => void vi.advanceTimersByTime(GRACE_MS + 1));
-    vi.useRealTimers();
     await vault.boardApply(MAIN, [{ kind: "sticky", text: "From elsewhere", x: 0, y: 400 }]);
     await show();
     await waitFor(() => expect(nodes()).toHaveLength(2));
@@ -99,13 +96,17 @@ describe("a whiteboard whose tab was hidden", () => {
     expect(viewOf(MAIN)).toEqual(expect.objectContaining({ zoom: Number(/scale\((.+)\)/.exec(before)![1]) }));
   });
 
-  it("lets go of the board when the tab is closed, also a hidden one", async () => {
-    const { view, hide } = await open();
+  it("keeps the board, and with it the undo, after the tab is closed", async () => {
+    const { view, board, nodes, hide } = await open();
+    await act(async () => fireEvent.keyDown(board, { key: "a", ctrlKey: true }));
+    await act(async () => fireEvent.keyDown(board, { key: "Delete" }));
+    await waitFor(() => expect(nodes()).toHaveLength(0));
     await hide();
-    expect(heldBoards()).toBe(1);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => view.unmount());
-    await act(async () => void vi.advanceTimersByTime(GRACE_MS + 1));
-    expect(heldBoards()).toBe(0);
+    expect(heldBoards()).toBe(1);
+    const again = render(<BoardCanvas path={MAIN} />);
+    const back = await again.findByLabelText(/^Whiteboard:/);
+    await act(async () => fireEvent.keyDown(back, { key: "z", ctrlKey: true }));
+    await waitFor(() => expect(again.container.querySelectorAll(".react-flow__node")).toHaveLength(2));
   });
 });

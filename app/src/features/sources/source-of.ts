@@ -6,6 +6,7 @@
 
 import { readFlow, type Flow } from "../../lib/flow-yaml";
 import type { Spot } from "./highlight-request";
+import { isPagePath } from "../../lib/vault/note-name";
 
 const text = (value: Flow | undefined) => (value === null || value === undefined || typeof value === "object" ? "" : String(value));
 
@@ -37,7 +38,7 @@ export function sourceOf(frontmatter: string): Spot | PageSource | null {
   }
   const source = fields.get("file");
   const highlight = fields.get("highlight");
-  if (source && highlight && /\.md$/i.test(source)) return { file: source, highlight, note: fields.get("note") || null };
+  if (source && highlight && isPagePath(source)) return { file: source, highlight, note: fields.get("note") || null };
   if (!source || !/^sources\/.+\.pdf$/i.test(source)) return null;
   const page = Number(fields.get("page"));
   return { source, ...(Number.isInteger(page) && page > 0 ? { page } : {}), ...(highlight ? { highlight } : {}) };

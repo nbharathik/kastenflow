@@ -11,7 +11,7 @@ import { isTalkComment } from "../talk/model";
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { sourceText } from "./source-text";
-import { toggleOf } from "./transform";
+import { oneLine, toggleOf } from "./transform";
 import { isList } from "./units";
 
 /** A block's text to retype, or a block to leave as it is. */
@@ -65,18 +65,19 @@ function listOf(schema: Schema, kind: "bullet" | "numbered" | "todo", run: reado
 /** The block `kind` made of one text. */
 function one(schema: Schema, kind: BlockKind, text: Fragment): Node {
   const { paragraph, heading, code_block, math_block } = schema.nodes;
-  const plain = text.textBetween(0, text.size, " ");
   switch (kind) {
     case "h1":
     case "h2":
     case "h3":
-      return heading!.create({ level: Number(kind[1]) }, text);
+      return heading!.create({ level: Number(kind[1]) }, oneLine(schema, text));
     case "code": {
       const source = sourceText(text);
       return code_block!.create(null, source ? schema.text(source) : null);
     }
-    case "math":
-      return math_block!.create(null, plain ? schema.text(plain) : null);
+    case "math": {
+      const source = sourceText(text, true);
+      return math_block!.create(null, source ? schema.text(source) : null);
+    }
     case "toggle":
       return toggleOf(schema, text);
     default:

@@ -16,6 +16,8 @@ export interface Asked {
   words: string[];
   /** Whether a note passes the filters. */
   fits(note: NoteMeta): boolean;
+  /** Whether it asks for more than words. */
+  filtered: boolean;
 }
 
 /** Takes the filters the preview knows out of a query. */
@@ -40,5 +42,5 @@ export function readQuery(query: string): Asked {
       else tests.push((n) => (kind !== "created" && within(changedOn(n))) || (kind !== "updated" && within(dayOf(n.created))));
     } else words.push(fold(all));
   }
-  return { words: words.filter(Boolean), fits: (note) => tests.every((test) => test(note)) };
+  return { words: words.filter(Boolean), fits: (note) => tests.every((test) => test(note)), filtered: tests.length > 0 };
 }

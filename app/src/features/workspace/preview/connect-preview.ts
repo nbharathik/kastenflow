@@ -12,7 +12,7 @@ import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
 import { PREVIEW_KEY } from "./fresh-start";
 import { readStored } from "./stored";
-import { devSources, loadDevSamples, loadSamples } from "./samples";
+import { devSources, loadAnimations, loadDevSamples, loadSamples } from "./samples";
 
 /** The preview's notes in this browser's storage, so edits survive reloads. */
 export const browserStorage: PreviewStorage = {
@@ -49,8 +49,12 @@ export function resetPreview(): void {
 async function connectExample(): Promise<Connection> {
   const client = new MemoryVault(await loadSamples()).datedAsWritten();
   await client.setConfig({ ...(await client.getConfig()), name: "Example" });
+  void leaveDeck();
   return { client };
 }
+
+/** Loaded later: it needs the store, which waits for this vault. */
+const leaveDeck = async () => (await import("./sample-left")).leaveSampleDeck();
 
 export async function connectPreview(): Promise<Connection> {
   if (exampleOpen()) return connectExample();
@@ -64,14 +68,39 @@ export async function connectPreview(): Promise<Connection> {
   // `?samples=dev&week` has a week of work in those samples, for the reviews.
   const week = dev && new URLSearchParams(location.search).has("week") ? await import("./demo-week") : null;
   const clock = week && new week.SetClock();
-  const samples = dev ? await loadDevSamples() : await loadSamples();
+  const animations = await loadAnimations();
+  const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
   const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage).datedAsWritten();
   client.atWork = standInsFor(samples);
+  if (!dev) void leaveDeck();
   // Only the vault that is gone on a reload gets changes nobody made.
   if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
+  // In a development build the console can have an agent propose a change: `kastenPropose("library/a.md", { after: "New text\n" })`.
+  if (import.meta.env.DEV) proposeFromConsole(client);
+  // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
+  for (const [name, text] of animations.files) {
+    const { path } = await client.addAsset(name, new TextEncoder().encode(text));
+    await client.allowAnimation((await client.animation(path)).codeHash);
+  }
   if (week && clock) await week.liveAWeek(client, clock);
   // `?demo=1.2.2` puts canned stand-ins behind the real screens of the 1.2.2 promo video; its code loads only then.
   if (inDemo()) await (await import("../../../demo")).installDemo(client);
   return { client };
+}
+
+// A development build connects twice (React's strict mode), and the window keeps one of the two: the proposal goes to every vault that has the page.
+const vaults: MemoryVault[] = [];
+function proposeFromConsole(client: MemoryVault): void {
+  vaults.push(client);
+  const propose = (...[path, wants]: Parameters<MemoryVault["propose"]>) =>
+    vaults.flatMap((vault) => {
+      try {
+        return [vault.propose(path, wants)];
+      } catch {
+        // Not in this one.
+        return [];
+      }
+    });
+  Object.assign(window, { kastenPropose: propose });
 }

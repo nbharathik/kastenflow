@@ -4,22 +4,12 @@
 // never stands in memory, and Import looks at the copy and shows what would
 // come in before anything does.
 
-import { dropPiece, inTauri, startDrop } from "../../lib/api";
+import { dropPiece, startDrop } from "../../lib/api";
 import { useWorkspace } from "../workspace/store";
 import { lookAt, openImport, useImportJob } from "./job";
 
-const NOTE = /\.(md|markdown|enex|zip|bear2bk|json)$/i;
 /** One file that holds many notes, which Import reads by itself. */
 const EXPORT = /\.(enex|zip|bear2bk|json)$/i;
-
-/** Whether a drop holds notes to import: a folder, Markdown files, or an app's export. */
-export function carriesNotes(data: DataTransfer): boolean {
-  if ([...(data.files ?? [])].some((file) => NOTE.test(file.name))) return true;
-  return [...(data.items ?? [])].some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
-}
-
-/** The types under which a folder, Markdown or an app's export is dragged: while it is, a file's name is hidden. */
-export const NOTE_TYPES = /^(|text\/(markdown|plain|x-markdown|xml)|application\/(zip|x-zip-compressed|x-zip|json|xml|enex\+xml))$/;
 
 interface Picked {
   rel: string;
@@ -94,18 +84,12 @@ export async function copyDrop(files: readonly Picked[], hand: (rel: string, fir
   if (next < files.length || done < total) throw new Error("The copy was stopped");
 }
 
-/** Takes the entries now, while the drop event lets them be read, then opens Import, which copies them and looks at them. */
-export function importDrop(data: DataTransfer): void {
-  const { toast } = useWorkspace.getState();
-  if (!inTauri()) {
-    toast("Drop a folder of notes on the desktop app to import it");
-    return;
-  }
+/** Opens Import, which copies what was dropped and looks at it. */
+export function importEntries(entries: FileSystemEntry[]): void {
   if (useImportJob.getState().busy) {
-    toast("Another import is under way. Drop this again when it is done", { label: "Open Import", run: openImport });
+    useWorkspace.getState().toast("Another import is under way. Drop this again when it is done", { label: "Open Import", run: openImport });
     return;
   }
-  const entries = [...data.items].map((item) => item.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => Boolean(e));
   const reading = readDrop(entries);
   openImport();
   void lookAt(entries.length === 1 ? entries[0]!.name : "Dropped notes", async (step) => {

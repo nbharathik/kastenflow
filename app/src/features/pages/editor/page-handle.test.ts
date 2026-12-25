@@ -45,7 +45,7 @@ describe("headings found by their text", () => {
   });
 });
 
-const handle = () => handleFor(editor.view, { flush: () => {}, words: () => "", show: () => false, openFind: () => {} });
+const handle = () => handleFor(editor.view, { ctx: editor.ctx, flush: () => {}, words: () => "", show: () => false, openFind: () => {}, takeIn: () => false, caretBlock: () => null, blocksAt: () => [] });
 
 describe("the caret of a page that comes back", () => {
   it("is where it was put, and stays there once the page's lists are drawn", async () => {
@@ -118,4 +118,12 @@ describe("the handle's part for comments and highlights", () => {
     handle().paint([]);
     expect(editor.view.dom.querySelector(".kasten-text-hl")).toBeNull();
   });
+});
+
+it("a heading in closed toggles opens them, so that nothing is typed where nobody sees it", () => {
+  editor.open("<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\n## Plan\n\n</details>\n\n</details>\n");
+  const open = () => [...editor.view.dom.querySelectorAll("[aria-expanded]")].map((el) => el.getAttribute("aria-expanded"));
+  expect(open()).toEqual(["false", "false"]);
+  expect(handle().showHeading("Plan")).toBe(true);
+  expect(open()).toEqual(["true", "true"]);
 });

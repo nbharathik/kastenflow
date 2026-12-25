@@ -34,12 +34,36 @@ export function cellText(cell: Node): string {
   return cell.textBetween(0, cell.content.size, " ", leafText).replace(/\s+/g, " ").trim();
 }
 
+/** An address after the words it stands behind; alone where they are the address. */
+const withAddress = (words: string, href: string): string => (!href || words === href || `https://${words}` === href || `http://${words}` === href ? href || words : `${words} (${href})`);
+
+/** A cell's text with the addresses its links and pictures hold, for where the cell itself goes away. */
+export function cellValue(cell: Node): string {
+  let out = "";
+  let open = { href: "", words: "" };
+  const close = () => {
+    out += withAddress(open.words, open.href);
+    open = { href: "", words: "" };
+  };
+  cell.descendants((node) => {
+    if (!node.isLeaf) return true;
+    const href = String(node.marks.find((mark) => mark.type.name === "link")?.attrs.href ?? "");
+    if (href !== open.href) close();
+    open.href = href;
+    open.words += node.isText ? node.text : node.type.name === "image" ? withAddress(leafText(node), String(node.attrs.src ?? "")).trim() : leafText(node);
+    return false;
+  });
+  close();
+  return out.replace(/\s+/g, " ").trim();
+}
+
 const alignment = (cell: Node): Align => {
   const value = cell.attrs.alignment;
   return value === "left" || value === "center" || value === "right" ? value : null;
 };
 
-export function gridOf(table: Node): Grid {
+/** `read` says what a cell under the header reads as. */
+export function gridOf(table: Node, read = cellText): Grid {
   const lines: Node[][] = [];
   table.forEach((row) => {
     const cells: Node[] = [];
@@ -47,5 +71,5 @@ export function gridOf(table: Node): Grid {
     lines.push(cells);
   });
   const [head = [], ...body] = lines;
-  return { header: head.map(cellText), rows: body.map((cells) => cells.map(cellText)), align: head.map(alignment) };
+  return { header: head.map(cellText), rows: body.map((cells) => cells.map(read)), align: head.map(alignment) };
 }

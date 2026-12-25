@@ -7,7 +7,11 @@
   flex-shrink: 0;
   min-height: 0;
   border-left: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-panel) 70%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 70%, var(--color-canvas));
+}
+
+.kasten-stack[data-state="closing"] {
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
 }
 
 .kasten-stack-card {

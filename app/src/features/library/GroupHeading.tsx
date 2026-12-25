@@ -13,7 +13,7 @@ export function GroupHeading({ group, tagColors }: { group: Group; tagColors: Re
   const { current } = useRowState(group.key);
   const [mode, value = ""] = [group.key.slice(0, group.key.indexOf(":")), group.key.slice(group.key.indexOf(":") + 1)];
   return (
-    <div id={keys.domId(group.key)} data-row={group.key} role="row" data-current={current ? "" : undefined} className="ui-own-row kasten-library-item rounded-md">
+    <div id={keys.domId(group.key)} data-row={group.key} data-flip={group.key} role="row" data-current={current ? "" : undefined} className="ui-own-row kasten-library-item rounded-md">
       <span role="gridcell">
         <button
           type="button"

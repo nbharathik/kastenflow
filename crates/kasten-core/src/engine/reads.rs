@@ -14,11 +14,12 @@ impl Kasten {
         self.with_index(|index| index.related(path, limit))
     }
 
-    /// Every note, from the index. AI actions are not among them: they are
-    /// not notes to open or link, and `ai_actions` lists them.
+    /// Every note, from the index. AI actions and automations are not among
+    /// them: they are not notes to open or link, and `ai_actions` and
+    /// `automations` list them.
     pub fn list(&self) -> Result<Vec<NoteMeta>> {
         let mut notes = self.with_index(|index| index.notes())?;
-        notes.retain(|note| note.kind != crate::note::AI_ACTION);
+        notes.retain(|note| !crate::note::is_run(&note.kind));
         Ok(notes)
     }
 
@@ -35,7 +36,7 @@ impl Kasten {
         let mut out = Vec::with_capacity(paths.len());
         for path in paths {
             if let Some(meta) = index.note(path)?
-                && meta.kind != crate::note::AI_ACTION
+                && !crate::note::is_run(&meta.kind)
             {
                 out.push(meta);
             }
@@ -50,26 +51,16 @@ impl Kasten {
         Ok(note)
     }
 
+    /// The notes that fit `query`, the best first, for agents and commands:
+    /// forgiving as the search box is (engine/finding.rs).
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut hits = self.with_index(|index| index.search(query, limit))?;
-        // With the LaTeX plugin on, the words of documents' .tex files are found too,
-        // after the notes. A document that cannot be read only goes unfound.
-        if hits.len() < limit && self.config().plugin_enabled("latex") {
-            let more = self
-                .latex_hits(query, limit - hits.len())
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        // The words a smart page's index.html shows lead to the page, after the rest.
-        if hits.len() < limit {
-            let seen: std::collections::HashSet<String> =
-                hits.iter().map(|hit| hit.path.clone()).collect();
-            let more = self
-                .smart_hits(query, limit - hits.len(), &seen)
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        Ok(hits)
+        let (found, _) = self.find(&crate::index::Asked {
+            query,
+            limit,
+            recent: &[],
+            typing: false,
+        })?;
+        Ok(crate::index::hits(found))
     }
 
     /// Notes whose links go to the note at `path`.
@@ -146,9 +137,12 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit.
+    /// A file's text at a commit; a deck's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
+            Some(history) if path.ends_with(".deck") => {
+                history.file_at(rev, &history.path_at(rev, path)?)
+            }
             Some(history) => history.file_at(rev, path),
             None => Ok(None),
         }

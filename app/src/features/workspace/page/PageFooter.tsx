@@ -5,6 +5,7 @@ import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { localStamp } from "../../templates/template-vars";
 import { Disclosure } from "../../../ui/Disclosure";
 import { DayActivity } from "../../journal/DayActivity";
+import { dayOfNote } from "../../journal/feed";
 import { linksOut } from "../../panel/links/links-out";
 import { iconOf, readable, titleOf } from "../names";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
@@ -61,7 +62,7 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
           {canHoldPages(note) && <NewSubPage under={note} />}
         </section>
       )}
-      {note.kind === "journal" && <DayActivity day={note.title} />}
+      {note.kind === "journal" && <DayActivity day={dayOfNote(note) ?? note.title} />}
       <Disclosure id="page.about" defaultOpen={leftOpen()} title={links > 0 ? `${links} ${links === 1 ? "link" : "links"}, details` : "Details"}>
         {links > 0 && (
           <section aria-label="Pages that link here">
@@ -110,7 +111,7 @@ type Linked = Pick<NoteMeta, "path" | "title" | "icon" | "kind">;
 function FooterLink({ note, from, detail }: { note: Linked; from: string; detail?: string }) {
   const openPath = useWorkspace((s) => s.openPath);
   return (
-    <button type="button" className="kasten-footer-link" onClick={(e: MouseEvent) => openPath(note.path, howFromPage(e, from))} {...openMenuHandlers(note.path)}>
+    <button type="button" className="kasten-footer-link" onClick={(e: MouseEvent) => openPath(note.path, howFromPage(e, from, note.path))} {...openMenuHandlers(note.path)}>
       <span className="kasten-footer-link-title">
         <IconOrEmoji icon={iconOf(note)} /> {titleOf(note)}
       </span>

@@ -4,6 +4,7 @@
 import { TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { glideFold } from "../../../../lib/fold-glide";
 import { sectionsKey, SMART_META, type SectionsMeta, type SmartMeta } from "./key";
 import { keyOf, sectionTitle, sectionsOf, START, type Section } from "./model";
 import { slideAt, slidesOf } from "./slides";
@@ -36,7 +37,26 @@ export function setFolded(view: EditorView, keys: readonly number[], folded: boo
 
 /** Folds the section if it is open, unfolds it if it is folded. */
 export function toggleFold(view: EditorView, key: number): void {
-  setFolded(view, [key], !(sectionsKey.getState(view.state)?.folded.has(key) ?? false));
+  const folded = !(sectionsKey.getState(view.state)?.folded.has(key) ?? false);
+  // The line or the bar that starts the section stays, and what is under it slides. A bar is drawn anew by the fold.
+  // Before the first divider neither stands: the page's first line, or the row that says what is folded, has that place.
+  const start = () => {
+    const line = key === START ? null : view.nodeDOM(key);
+    if (line instanceof HTMLElement && line.getBoundingClientRect().height > 0) return line;
+    const { index } = sectionAt(view.state, key === START ? 0 : key);
+    return view.dom.querySelector<HTMLElement>(`.kasten-sec-head[data-section="${index}"]`) ?? (view.dom.firstElementChild as HTMLElement | null);
+  };
+  glideFold(start, !folded, () => setFolded(view, [key], folded), { head: () => (key === START ? view.dom : start()), body: () => blocksOf(view, key) });
+}
+
+/** What is drawn for the blocks of a section, from the first. */
+function* blocksOf(view: EditorView, key: number): Generator<HTMLElement> {
+  const { doc } = view.state;
+  const { from, to } = sectionAt(view.state, key === START ? 0 : key);
+  for (let pos = from; pos < to; pos += doc.nodeAt(pos)!.nodeSize) {
+    const block = view.nodeDOM(pos);
+    if (block instanceof HTMLElement) yield block;
+  }
 }
 
 /** Folds or unfolds every section; returns how many there are to fold, 0 when the page has no divider. */

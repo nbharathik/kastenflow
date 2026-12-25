@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {"id": "s1", "type": "group", "label": "This week", "x": 0, "y": 0, "width": 1960, "height": 220, "color": "5"},
+    {"id": "s3", "type": "group", "label": "Monday", "x": 0, "y": 260, "width": 360, "height": 520},
+    {"id": "s4", "type": "group", "label": "Tuesday", "x": 400, "y": 260, "width": 360, "height": 520},
+    {"id": "s5", "type": "group", "label": "Wednesday", "x": 800, "y": 260, "width": 360, "height": 520},
+    {"id": "s6", "type": "group", "label": "Thursday", "x": 1200, "y": 260, "width": 360, "height": 520},
+    {"id": "s7", "type": "group", "label": "Friday", "x": 1600, "y": 260, "width": 360, "height": 520},
+    {"id": "s8", "type": "group", "label": "Weekend", "x": 0, "y": 820, "width": 960, "height": 260},
+    {"id": "s9", "type": "group", "label": "Later", "x": 1000, "y": 820, "width": 960, "height": 260},
+    {"id": "n2", "type": "text", "text": "The one thing that matters most", "x": 40, "y": 60, "width": 260, "height": 120, "color": "5"}
+  ],
+  "edges": [],
+  "x-kasten": {"title": "Weekly plan"}
+}

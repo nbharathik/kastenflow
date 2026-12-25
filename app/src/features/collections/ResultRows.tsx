@@ -46,6 +46,7 @@ function useResultRow(keys: ListKeys, path: string) {
   const row = {
     id: keys.domId(path),
     "data-row": path,
+    "data-flip": path,
     role: "row",
     "aria-selected": picked,
     "aria-current": open ? ("true" as const) : undefined,
@@ -77,7 +78,7 @@ function TableRow({ note, keys, columns, defs }: RowProps & { columns: readonly 
       </td>
       {columns.map((key) =>
         key === "title" ? (
-          <td key={key} role="gridcell" className="max-w-0 px-2 py-1.5">
+          <td key={key} role="gridcell" className="w-1/2 max-w-0 px-2 py-1.5">
             <span className="flex min-w-0 items-center gap-2 font-medium">
               <IconOrEmoji icon={iconOf(note)} />
               <span className="truncate">{titleOf(note)}</span>

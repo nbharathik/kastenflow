@@ -16,6 +16,8 @@ export interface AssistBinding {
   main: string;
   /** The file shown in the editor (full path), or null. */
   currentFile(): string | null;
+  /** References were cited in the text: their entries are kept with the document. `shown`: the text loads its bibliography. */
+  cited(keys: string[], shown: boolean): void;
   /** Ctrl+click on a line: show it in the PDF. */
   syncToPdf(path: string, line: number): void;
 }

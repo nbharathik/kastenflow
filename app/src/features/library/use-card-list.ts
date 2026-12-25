@@ -39,7 +39,7 @@ export interface CardList {
   /** The right-click menu of a card, while it is open. */
   menuAt: { paths: string[]; x: number; y: number } | null;
   closeMenu(): void;
-  /** Ctrl+click picks here; for RowList. */
+  /** Ctrl+click picks here, and with Alt it opens to the right as elsewhere; for RowList. */
   onClick(event: MouseEvent<HTMLElement>): void;
 }
 
@@ -89,7 +89,7 @@ export function useCardList({ box, mode, groups, grouped, picked, shown, setSele
   const onClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
-      if (row === undefined || !(event.ctrlKey || event.metaKey) || keys.shape.heads.has(row)) return;
+      if (row === undefined || !(event.ctrlKey || event.metaKey) || event.altKey || keys.shape.heads.has(row)) return;
       event.preventDefault();
       keys.pick(row);
     },

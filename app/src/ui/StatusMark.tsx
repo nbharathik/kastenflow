@@ -43,11 +43,11 @@ export function StatusMark({ status, size = 14, label = STATUS_NAMES[status], cl
 }
 
 /** The mark as a button: a press goes to the next state (or opens the choice of them). Its name says the state and what the press does. */
-export function StatusButton({ status, size, label, does, onPress }: StatusMarkProps & { does: string; onPress: () => void }) {
-  // In a list with keys the letter S does this, so Tab does not stop at every row's mark.
+export function StatusButton({ status, size, label, does, onPress, tabIndex }: StatusMarkProps & { does: string; onPress: () => void; tabIndex?: number }) {
+  // In a list with keys the letter S does this, so Tab does not stop at every row's mark. (A grid of its own says so by `tabIndex`.)
   const inList = useRowList() !== null;
   return (
-    <button type="button" tabIndex={inList ? -1 : undefined} aria-label={`${label ?? STATUS_NAMES[status]}. ${does}`} title={does} className="ui-status-button" onClick={onPress}>
+    <button type="button" tabIndex={inList ? -1 : tabIndex} aria-label={`${label ?? STATUS_NAMES[status]}. ${does}`} title={does} className="ui-status-button" onClick={onPress}>
       <StatusMark status={status} size={size} label="" />
     </button>
   );

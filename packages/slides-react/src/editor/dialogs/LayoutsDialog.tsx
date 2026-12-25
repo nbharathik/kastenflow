@@ -1,5 +1,9 @@
 import type { JSX } from "react";
 
+import { useImageUrl } from "../filmstrip/SlideThumb.tsx";
+import { applyLibraryLayout, copyOf } from "../layouts/library-ops.ts";
+import { useLibrary } from "../layouts/library-state.ts";
+import { LibraryPicker } from "../layouts/LibraryPicker.tsx";
 import { Wireframe } from "../panels/format/Wireframe.tsx";
 import { applyLayout } from "../panels/format/layout.ts";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
@@ -17,6 +21,10 @@ export function LayoutsDialog({ session, onClose }: DialogProps): JSX.Element {
   const { deck, slideId } = useEditor(session);
   const current = deck.slides.find((slide) => slide.id === slideId)?.layout;
   const tries = useTryLook(session, (name) => layoutLook(session, name));
+  const imageUrl = useImageUrl(session);
+  const library = useLibrary(session);
+  // The layouts kept for every deck, those apart that this deck has a copy of: they are in the list above.
+  const others = { ...library, items: library.items.filter((item) => copyOf(deck, item.entry.id) === undefined) };
   return (
     <Dialog
       title="Layouts"
@@ -59,6 +67,18 @@ export function LayoutsDialog({ session, onClose }: DialogProps): JSX.Element {
           );
         })}
       </div>
+      {others.items.length > 0 ? (
+        <LibraryPicker
+          deck={deck}
+          imageUrl={imageUrl}
+          view={others}
+          thumbWidth={118}
+          onPick={(item) => {
+            applyLibraryLayout(session, item.layout);
+            onClose();
+          }}
+        />
+      ) : null}
       {tries.said}
     </Dialog>
   );

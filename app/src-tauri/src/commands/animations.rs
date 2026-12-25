@@ -82,6 +82,25 @@ pub fn animation_allow(app: AppHandle, hash: String) -> Result<(), String> {
     settings::set_generator_allowed(&dir, SCOPE, &hash)
 }
 
+/// The animations an agent of this computer wrote while the app was closed,
+/// for the window to draw, once a person has allowed the program. Any other
+/// that is not drawn waits for Play.
+#[tauri::command(async)]
+pub fn animations_to_draw(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<Vec<String>, String> {
+    let dir = settings::dir_for(&app);
+    state.run(|k| {
+        let mut paths = kasten_mcp::sent::to_draw(k);
+        paths.retain(|path| {
+            k.animation(path)
+                .is_ok_and(|doc| settings::generator_allowed(dir.as_deref(), SCOPE, &doc.code_hash))
+        });
+        Ok(paths)
+    })
+}
+
 /// Not being able to note it costs a click on Play, not the change.
 fn know(app: &AppHandle, made: &AnimationDoc) {
     if let Some(dir) = settings::dir_for(app) {

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CommitInfo } from "../../../lib/vault/types";
 import { Disclosure } from "../../../ui/Disclosure";
 import { Wait } from "../../../ui/Wait";
+import { Words } from "../../../ui/Words";
 import { useDecisions } from "../../review/decide";
 import { useReview } from "../../review/store";
 import { BUTTON, Callout, ConfirmBar, QUIET } from "../../review/ui";
@@ -154,7 +155,7 @@ export function SessionStory({ session, client, onChanged, compact = false, log,
           )}
           {canUndo > 0 && !asking && (
             <button type="button" className={BUTTON} disabled={steer.busy !== null} onClick={() => setAsking(true)}>
-              {steer.busy === ALL ? "Undoing…" : "Undo session"}
+              <Words room="Undo session">{steer.busy === ALL ? "Undoing…" : "Undo session"}</Words>
             </button>
           )}
         </div>

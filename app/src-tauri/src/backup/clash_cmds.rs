@@ -6,10 +6,9 @@
 use kasten_core::Instant;
 use kasten_core::clashes::{Clash, ClashSide, ClashView, Settled};
 use kasten_core::history::Actor;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::blocking;
-use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 
 /// Every page and file with another version beside it that waits for a choice.
@@ -53,6 +52,6 @@ pub async fn settle_clash(
     .await?;
     // The window that asked reads both files again itself: told of a change, it
     // would say that somebody else made it.
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     Ok(settled)
 }

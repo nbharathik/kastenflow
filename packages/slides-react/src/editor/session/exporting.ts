@@ -15,8 +15,10 @@ import { DRAWING, deckPdf } from "../../export/pdf-pages.ts";
 import { DEFAULT_PNG, type PngOptions, dataUrlOf, slidePictures } from "../../export/png.ts";
 import { posterPaths } from "../../export/posters.ts";
 import { DEFAULT_PRINT, type PrintOptions, isHandout, mountPrintLayout, printDeck } from "../../export/print.tsx";
+import { handedOn } from "../../export/stills.ts";
 import { officePictures, svgTwins } from "../../export/svg-twins.ts";
 import { zipStored } from "../../export/zip.ts";
+import { formatDate } from "../../render/footer.ts";
 import type { DeliveredFile } from "../host.ts";
 import type { EditorSession } from "./session.ts";
 
@@ -96,7 +98,11 @@ export class Exports {
       const bytes = await this.read(path);
       if (!bytes) return;
       weigh(bytes.length);
-      found.set(path, bytes);
+      try {
+        found.set(path, handedOn(path, bytes));
+      } catch {
+        // An animation that cannot be read is a grey box in the file, and a warning.
+      }
     }, job);
     await officePictures(found, undefined, job);
     for (const [path, bytes] of made) found.set(path, bytes);
@@ -126,7 +132,7 @@ export class Exports {
       }
       const pictures = await this.pictures(engine.deck, pictured.pictures, job);
       await writing(job);
-      const written = engine.exportPptx(pictures, options);
+      const written = engine.exportPptx(pictures, { today: formatDate("yyyy-MM-dd", new Date()), ...options });
       const { bytes } = written;
       const warnings = [...pictured.warnings, ...written.warnings];
       return { file: { name: fileNameOf(engine.deck.title, "pptx"), bytes, type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }, warnings };

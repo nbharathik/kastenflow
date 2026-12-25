@@ -1,4 +1,4 @@
-// Making a deck from a template and opening it: what the cards of the Start row do in one press.
+// Making a deck from a template and opening it: what every way to start one on the Slides home comes to.
 
 import { DeckEngine, UNTITLED, loadSlides } from "@kasten-slides/wasm";
 

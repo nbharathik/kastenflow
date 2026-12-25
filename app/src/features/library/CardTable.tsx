@@ -6,6 +6,7 @@ import { useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { useListState } from "../../ui/useListKeys";
 import { kindLabel, type Row, type Sort, type SortKey } from "./filters";
+import { GroupBox } from "./GroupBox";
 import { GroupHeading } from "./GroupHeading";
 import { shownRows, type Group } from "./groups";
 import { AgentStar, Glyph, Marked, TagChips, fullDate } from "./parts";
@@ -94,7 +95,7 @@ export function CardTable({ groups, grouped, selected, stats, tagColors, marked,
           </tr>
         </thead>
         {groups.map((group) => (
-          <tbody key={group.key} role="rowgroup" aria-label={group.label || undefined}>
+          <GroupBox as="tbody" key={group.key} open={!group.folded} label={group.label || undefined}>
             {grouped && (
               <tr role="presentation">
                 <th role="presentation" colSpan={COLUMNS.length + 1} className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
@@ -105,7 +106,7 @@ export function CardTable({ groups, grouped, selected, stats, tagColors, marked,
             {group.rows.map((row) => (
               <TableRow key={row.path} row={row} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} />
             ))}
-          </tbody>
+          </GroupBox>
         ))}
       </table>
     </div>
@@ -128,6 +129,7 @@ const TableRow = memo(function TableRow({ row, stats, tagColors, marked, words }
     <tr
       id={keys.domId(row.path)}
       data-row={row.path}
+      data-flip={row.path}
       data-ahead={row.path}
       role="row"
       aria-selected={picked}

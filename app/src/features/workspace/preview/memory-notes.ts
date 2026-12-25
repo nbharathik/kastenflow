@@ -6,6 +6,7 @@
 
 import { bodyUnder, splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { isLanguageCode } from "../../pages/page/language-code";
 import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Saved, TaskSet, Trashed } from "../../../lib/vault/types";
 import { isLayoutKey, LAYOUT_VALUES } from "../page/page-layout";
 import { dayAndTime, fillTemplate } from "../../templates/template-vars";
@@ -26,7 +27,7 @@ export type { PreviewStorage, Stored, Version } from "./stored";
 
 export { metaFor };
 
-const HEADER_KEYS = ["title", "icon", "cover", "slides-theme"];
+const HEADER_KEYS = ["title", "icon", "cover", "slides-theme", "language"];
 /** Texts kept by hash, as merge bases (the core keeps 64). */
 const MAX_BASES = 64;
 const OWN_KEYS = ["id", "title", "type", "created", "updated", "parent", "icon", "cover"];
@@ -70,9 +71,14 @@ export class MemoryNotes {
     };
   }
 
+  /** Whether this browser kept the preview from an earlier visit. */
+  protected keptBefore(): boolean {
+    return readStored(this.storage?.load()) !== null;
+  }
+
   /** Dates the samples by what they say themselves (`updated`), so that a list of what is recent has an order. Notes kept from an earlier visit stay as they are. */
   datedAsWritten(): this {
-    if (readStored(this.storage?.load())) return this;
+    if (this.keptBefore()) return this;
     for (const [path, file] of Object.entries(this.data.files)) {
       const at = Date.parse(metaFor(path, file.text, file.modified).updated ?? "");
       if (at < file.modified) file.modified = at;
@@ -265,6 +271,7 @@ export class MemoryNotes {
     const layout = key === "locked" ? ["true"] : isLayoutKey(key) ? (LAYOUT_VALUES[key] as readonly string[]) : null;
     if (!HEADER_KEYS.includes(key) && !layout) throw new Error(`The page header cannot change \`${key}\``);
     if (layout && value !== null && !layout.includes(value)) throw new Error(`A page's ${key} is one of: ${layout.join(", ")}`);
+    if (key === "language" && value !== null && !isLanguageCode(value)) throw new Error("A page's language is its code; Danish is `da`, for one");
     const current = this.get(path);
     const { prefix, body } = splitFrontmatter(current.text);
     const eol = eolOf(current.text);

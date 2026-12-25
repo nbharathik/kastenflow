@@ -127,6 +127,19 @@ describe("the collections place", () => {
     expect(screen.queryByRole("toolbar", { name: "Picked pages" })).toBeNull();
   });
 
+  it("keeps the ticks when the previewed note alone goes on a whiteboard", async () => {
+    await setup();
+    render(<CollectionsView />);
+    const rows = within(await table());
+    fireEvent.click(rows.getByRole("checkbox", { name: "Pick Alpha" }));
+    fireEvent.click(rows.getByText("Beta"));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("button", { name: "Add to a whiteboard" }));
+    expect(await screen.findByRole("dialog", { name: "Add the note to a whiteboard" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(rows.getByRole("checkbox", { name: "Pick Alpha" }).getAttribute("aria-checked")).toBe("true");
+    expect(rows.getByRole("checkbox", { name: "Pick Beta" }).getAttribute("aria-checked")).toBe("false");
+  });
+
   it("starts from an example, which is then an ordinary collection that opens", async () => {
     await setup();
     render(<CollectionsView />);
@@ -146,14 +159,16 @@ describe("the collections place", () => {
     expect(await screen.findByText("A collection keeps a search, and follows your notes.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New collection" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByRole("heading", { name: "Save as collection" })).toBeTruthy();
+    expect(dialog.getByRole("heading", { name: "New collection" })).toBeTruthy();
     const save = dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Everything" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: /^Search/ }), { target: { value: " tag:reading " } });
     fireEvent.click(save);
     await waitFor(() => expect(go).toHaveBeenCalledWith({ view: "collections", path: "views/everything.yaml" }));
-    expect(toast).toHaveBeenCalledWith("Saved the collection “Everything”", expect.objectContaining({ label: "Open" }));
-    expect((await vault.collections()).map((c) => c.name)).toEqual(["Everything"]);
+    // It opens by itself, so the notice offers nothing to press.
+    expect(toast).toHaveBeenCalledWith("Saved the collection “Everything”", undefined);
+    expect((await vault.collections()).map((c) => [c.name, c.query])).toEqual([["Everything", "tag:reading"]]);
   });
 
   it("opens the dialog already filled in for a search kept from elsewhere", async () => {

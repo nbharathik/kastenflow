@@ -1,6 +1,6 @@
 // The cards Home keeps in reserve: the week ahead and the journal.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dayFrom } from "../../lib/dates";
@@ -106,17 +106,20 @@ describe("Home's week", () => {
 });
 
 describe("Home's journal", () => {
-  it("lists the latest four days, newest first, with a line of what they hold", () => {
-    useWorkspace.setState({ notes: [day("2026-10-01", "First"), day("2026-10-05"), day("2026-10-03", "Third"), day("2026-10-06", "Sixth"), day("2026-10-02", "Second")] });
+  it("has today's page first, written or not, then the last three days with a line of what they hold", () => {
+    useWorkspace.setState({ notes: [day("2020-10-01", "First"), day("2020-10-05"), day("2020-10-03", "Third"), day("2020-10-06", "Sixth"), day("2020-10-02", "Second")] });
     render(<ExtraCard id="journal" />);
-    const rows = within(screen.getByRole("region", { name: "Journal" })).getAllByRole("button").filter((b) => b.className.includes("kasten-dash-row"));
-    expect(rows.map((r) => r.querySelector(".kasten-dash-row-detail")?.textContent)).toEqual(["Sixth", "No entry", "Third", "Second"]);
-    fireEvent.click(screen.getByRole("button", { name: "Write today" }));
+    const lines = () => within(screen.getByRole("region", { name: "Journal" })).getAllByRole("button").filter((b) => b.className.includes("kasten-dash-row"));
+    const words = () => lines().map((r) => r.querySelector(".kasten-dash-row-title")?.textContent);
+    expect(words()).toEqual(["Write about today", "Sixth", "Nothing written", "Third"]);
+    fireEvent.click(lines()[0]!);
     expect(openJournal).toHaveBeenCalled();
+    act(() => useWorkspace.setState({ notes: [day(dayFrom(0), "Slept well")] }));
+    expect(words()).toEqual(["Slept well"]);
   });
 
-  it("says so, in one line, while no day is written", () => {
+  it("is one line while no day is written", () => {
     render(<ExtraCard id="journal" />);
-    expect(screen.getByRole("region", { name: "Journal" }).textContent).toContain("No days written yet.");
+    expect(screen.getByRole("region", { name: "Journal" }).textContent).toContain("Write about today");
   });
 });

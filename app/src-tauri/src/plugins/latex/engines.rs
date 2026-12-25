@@ -163,6 +163,23 @@ pub fn find_program(name: &str, path_var: &OsStr) -> Option<PathBuf> {
     None
 }
 
+/// Where MacTeX puts its programs. An app started from the Dock or Finder has a
+/// `PATH` without it, whatever the person's terminal says.
+#[cfg(target_os = "macos")]
+const MACTEX: &str = "/Library/TeX/texbin";
+
+/// The person's `PATH`, with the places a TeX installation is at that an app
+/// is not told of.
+pub fn search_path() -> Option<OsString> {
+    let path = std::env::var_os("PATH");
+    #[cfg(target_os = "macos")]
+    let path = std::env::join_paths(
+        std::env::split_paths(&path.unwrap_or_default()).chain([PathBuf::from(MACTEX)]),
+    )
+    .ok();
+    path
+}
+
 /// What was found on this computer.
 #[derive(Debug, Clone, Default)]
 pub struct Found {

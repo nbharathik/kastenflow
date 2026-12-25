@@ -4,6 +4,7 @@
 // app in a browser.
 
 import type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "../../../lib/vault/search-types";
+import type { Hit } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { MemoryMarks } from "./memory-marks";
 import { oldSamples } from "./old-samples";
@@ -41,6 +42,18 @@ export class MemorySearch extends MemoryMarks implements SearchOps {
 
   private bodyOf(path: string): string {
     return splitFrontmatter(this.data.files[path]?.text ?? "").body;
+  }
+
+  /** The search collections run: filters narrow what the words find, and alone they find every note that fits. */
+  override async search(query: string, limit = 20): Promise<Hit[]> {
+    const { words, fits, filtered } = readQuery(query);
+    if (!filtered) return super.search(query, limit);
+    const notes = new Map((await this.list()).filter((note) => note.kind !== "template" && fits(note)).map((note) => [note.path, note]));
+    if (words.length > 0) return (await super.search(words.join(" "), Infinity)).filter((hit) => notes.has(hit.path)).slice(0, limit);
+    return [...notes.values()]
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .slice(0, limit)
+      .map(({ path, title, icon }) => ({ path, title, icon, snippet: "", score: 0 }));
   }
 
   async findNotes({ query, limit = 20, recent = [] }: FindRequest): Promise<FoundNotes> {
