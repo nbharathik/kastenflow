@@ -97,17 +97,20 @@ describe("the deck's name", () => {
   });
 });
 
+/** The small mark. It is no live region: read out with every change, it would talk over what the change was. */
+const mark = () => document.querySelector<HTMLElement>(".ks-save-mark:not([role])")!;
+
 describe("where saving stands", () => {
   it("says Saved when there is nothing to save, and Saving after an edit, in a mark that keeps its room", async () => {
     const { session } = await setup();
-    const status = screen.getByRole("status");
+    const status = mark();
     expect(status.textContent).toBe("Saved");
     expect(status.querySelector("svg")).toBeTruthy();
     act(() => void session.slides.add());
-    expect(screen.getByRole("status").textContent).toBe("Saving…");
-    expect(screen.getByRole("status").querySelector("svg")).toBeTruthy();
+    expect(mark().textContent).toBe("Saving…");
+    expect(mark().querySelector("svg")).toBeTruthy();
     await act(async () => session.flush());
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says Saving… while the host writes", async () => {
@@ -118,12 +121,12 @@ describe("where saving stands", () => {
     act(() => {
       done = session.flush();
     });
-    expect(screen.getByRole("status").textContent).toBe("Saving…");
+    expect(mark().textContent).toBe("Saving…");
     await act(async () => {
       host.release();
       await done;
     });
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says why it could not save and tries again on Retry", async () => {
@@ -136,7 +139,7 @@ describe("where saving stands", () => {
     host.mode = "ok";
     await act(async () => click(button("Retry")));
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
     expect(host.saved).not.toBeNull();
   });
 
@@ -155,7 +158,7 @@ describe("where saving stands", () => {
     expect(session.deck.title).toBe("Their talk");
     expect(session.deck.slides).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
     expect(document.querySelector(".ks-titlebar")?.classList.contains("is-conflict")).toBe(false);
   });
 
@@ -172,7 +175,7 @@ describe("where saving stands", () => {
     expect(session.deck.slides).toHaveLength(2);
     expect(host.saved).toContain('"title": "Talk"');
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("still offers Keep mine after the person changes the deck again, and then keeps the latest", async () => {
@@ -188,7 +191,7 @@ describe("where saving stands", () => {
     expect(host.asked.at(-1)?.overwrite).toBe(true);
     expect(session.deck.slides).toHaveLength(3);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(mark().textContent).toBe("Saved");
   });
 
   it("says where the host kept the person's version, when it did", async () => {
