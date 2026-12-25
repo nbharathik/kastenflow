@@ -115,6 +115,11 @@
   background: var(--color-hover);
   transition-duration: 0s;
 }
+/* An empty line looks like any row, so after Tab a ring shows where you are. */
+[data-tabbed] .kasten-tasks-add:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
 
 .kasten-tasks-day {
   flex-shrink: 0;
