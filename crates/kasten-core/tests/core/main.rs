@@ -18,6 +18,7 @@ mod agent_removed;
 mod agent_templates;
 mod agents_now;
 mod ai_actions;
+mod animation_agent;
 mod animations;
 mod asset_clips;
 mod asset_meta;

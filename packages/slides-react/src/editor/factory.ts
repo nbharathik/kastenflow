@@ -17,6 +17,11 @@ export function textBox(box: Box, words = ""): Element {
   return { type: "text", id: "", ...box, text: plainText(words) } as Element;
 }
 
+/** A text box nobody gave a size: it starts one line high and is as tall as its words from then on, so its frame always holds them. */
+export function growingTextBox(box: Box): Element {
+  return { type: "text", id: "", ...box, text: { ...plainText(""), fit: "resize" } } as Element;
+}
+
 /** Shapes start filled with accent 1 and outlined a shade darker, like Google Slides. */
 export function shape(preset: string, box: Box): Element {
   return {

@@ -69,6 +69,26 @@ fn an_svg_is_cleaned_kept_and_flagged() {
 }
 
 #[test]
+fn an_animation_is_kept_as_its_still_without_the_program() {
+    let (t, k, s) = open();
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/animations/ball.animation.svg"
+    );
+    let bytes = std::fs::read(file).unwrap();
+    let told = done(
+        k.agent_run(&s, &picture(ARTICLE, "ball.svg", &bytes), NOW)
+            .unwrap(),
+    );
+    assert_eq!(told["kind"], "svg");
+    let kept = text_of(&t, &format!("{FIGURES}/ball.svg"));
+    assert!(kept.contains("<circle"), "{kept}");
+    for gone in ["ball.to", "metadata", "kasten:settings", "CDATA"] {
+        assert!(!kept.contains(gone), "{gone} in {kept}");
+    }
+}
+
+#[test]
 fn a_program_an_unknown_kind_and_a_wrong_name_are_refused_and_nothing_is_written() {
     let (t, k, s) = open();
     let before = snapshot(t.vault.root());

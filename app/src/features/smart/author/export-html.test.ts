@@ -55,6 +55,19 @@ describe("the saved copy", () => {
     expect(html).toContain("kasten.watch");
   });
 
+  it("shows the still of an animation and leaves its program behind", () => {
+    const animation = '<svg xmlns:kasten="k"><metadata><kasten:code>const secretWord = 1</kasten:code></metadata><rect/></svg>';
+    const files = { "index.html": '<img src="a.animation.svg"><img src="b.animation.svg"><img src="c.animation.svg">', "a.animation.svg": animation, "b.animation.svg": new TextEncoder().encode(animation), "c.animation.svg": "<svg><metadata>secretWord" };
+    const { html, left } = buildExportHtml(input({ files }));
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const shown = [...page.querySelectorAll("img")].map((img) => decodeURIComponent(img.getAttribute("src") ?? ""));
+    expect(shown[0]).toContain("<rect/>");
+    expect(shown[1]).toBe(shown[0]);
+    // One that cannot be read is left out, not handed on.
+    expect(left).toEqual(["c.animation.svg"]);
+    expect(decodeURIComponent(shown.join())).not.toContain("secretWord");
+  });
+
   it("allows nothing from the network", () => {
     const { html } = buildExportHtml(input());
     const doc = new DOMParser().parseFromString(html, "text/html");

@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useAnimation } from "./use-animation";
 
 /** The page's own colours and letters, light or dark as the app is. */
-function usePageTheme(): AnimationTheme {
+export function usePageTheme(): AnimationTheme {
   const [theme, setTheme] = useState(() => themeFromPage(document.body));
   useEffect(() => {
     const watch = new MutationObserver(() => setTheme(themeFromPage(document.body)));
