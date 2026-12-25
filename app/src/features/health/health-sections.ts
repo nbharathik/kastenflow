@@ -12,6 +12,7 @@ import { fromOtherComputer, originalOf } from "../backup/copies";
 import { syncStateOf } from "../backup/sync-state";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
+import { missingTitle, stillThere } from "./problems";
 
 export type Level = "ok" | "info" | "warn" | "fail";
 export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "references" | "linked" | "meaning" | "capability";
@@ -203,14 +204,11 @@ function proposals({ health }: HealthInput): Section {
   return { id: "proposals", title: "Proposed changes", level: n > 0 ? "info" : "ok", summary: n > 0 ? `${plural(n, "change is", "changes are")} waiting for your review.` : "Nothing is waiting for review.", issues };
 }
 
-/** The file named by a link that points to no file, or the note it points to no note. */
-const MISSING_NOTE = /^\[\[(.+?)\]\] points to no note$/;
-
 function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[]): Issue {
   const id = `${problem.kind}:${problem.path ?? ""}:${index}`;
   const base: Issue = { id, text: problem.detail, ...(problem.path ? { detail: problem.path, go: { path: problem.path } } : { go: { settings: "history", row: "history.check" } }) };
-  if (problem.kind === "unresolved-link" && problem.path) {
-    const title = MISSING_NOTE.exec(problem.detail)?.[1]?.split("#")[0]?.trim();
+  if (problem.path) {
+    const title = missingTitle(problem);
     if (title) return { ...base, repair: { kind: "create-page", title, project: notes.find((n) => n.path === problem.path)?.project ?? null } };
   }
   if (problem.kind === "diagram-picture" && problem.path) {
@@ -222,13 +220,15 @@ function problemIssue(problem: Problem, index: number, notes: readonly NoteMeta[
 
 function references({ health, report, notes, now }: HealthInput): Section {
   if (report) {
-    const n = report.problems.length;
+    const problems = stillThere(report.problems, notes);
+    const n = problems.length;
     return {
       id: "references",
       title: "References and files",
       level: n > 0 ? "warn" : "ok",
       summary: n > 0 ? `${plural(n, "problem", "problems")} in ${plural(report.notes, "note", "notes")}.` : `All ${plural(report.notes, "note", "notes")} look fine.`,
-      issues: report.problems.map((problem, i) => problemIssue(problem, i, notes)),
+      // By their place in the report, so a line keeps what it said when one before it is put right.
+      issues: problems.map((problem) => problemIssue(problem, report.problems.indexOf(problem), notes)),
     };
   }
   const last = health.lastCheck;

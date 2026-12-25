@@ -36,6 +36,8 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
+  /** What the fix did, for one that leaves the row standing for a while. */
+  const [done, setDone] = useState<string | null>(null);
   const plan = issue.repair ? planRepair(issue.repair, context) : null;
 
   const apply = async () => {
@@ -43,7 +45,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
     setBusy(true);
     setProblem(null);
     try {
-      await plan.apply(typed);
+      setDone(await plan.apply(typed));
       setPreviewing(false);
       onRepaired();
     } catch (err) {
@@ -59,6 +61,11 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
         {issue.detail && <span className="kasten-health-issue-detail">{issue.detail}</span>}
+        {done && !previewing && (
+          <span role="status" className="kasten-health-issue-detail">
+            {done}
+          </span>
+        )}
         {plan && previewing && (
           <div className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>
