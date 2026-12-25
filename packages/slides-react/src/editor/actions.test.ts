@@ -17,9 +17,10 @@ function setup(slides: Slide[], shows: { id: string; name: string; slides: strin
   const exports = { png: vi.fn(async () => made), pdf: vi.fn(async () => made), html: vi.fn(async () => made), pptx: vi.fn(async () => made), markdown: vi.fn(() => made), print: vi.fn(async () => {}) };
   const notify = vi.fn();
   const host = { notify, deliver: vi.fn(async () => {}) } as unknown as SlidesHost;
-  const session = { deck: { ...deck, slides, present: { ...deck.present, shows } }, state: { slideId: "a" }, exports, host } as unknown as EditorSession;
+  const commitOpen = vi.fn();
+  const session = { deck: { ...deck, slides, present: { ...deck.present, shows } }, state: { slideId: "a" }, exports, host, commitOpen } as unknown as EditorSession;
   present.mockClear();
-  return { actions: defaultActions(session, host), exports, notify };
+  return { actions: defaultActions(session, host), exports, notify, commitOpen };
 }
 
 const HIDDEN = "Every slide in this deck is hidden. Turn off “Skip slide” on at least one of them and try again.";
@@ -57,5 +58,17 @@ describe("a deck with every slide hidden", () => {
     actions.present?.("start", { show: "short" });
     await vi.waitFor(() => expect(present).toHaveBeenCalledTimes(1));
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("words typed a moment ago", () => {
+  it("are in the deck before anything is shown, printed or made of it", () => {
+    const { actions, commitOpen } = setup([slide("a")]);
+    actions.present?.("start");
+    actions.print?.();
+    actions.pdf?.({ steps: "final", notes: false });
+    actions.png?.({ scope: "current", scale: 1, steps: "final" });
+    actions.exportAs?.("pptx");
+    expect(commitOpen).toHaveBeenCalledTimes(5);
   });
 });

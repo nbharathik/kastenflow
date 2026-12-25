@@ -173,6 +173,9 @@ impl Kasten {
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => {
                 self.smart_execute(actor, op, now)?
             }
+            AgentOp::MakeAnimation { .. } | AgentOp::EditAnimation { .. } => {
+                self.animation_execute(actor, op, now)?
+            }
             AgentOp::DeckScript { .. } => self.deck_script_execute(actor, op, now)?,
             AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
                 self.studio_execute(actor, op, now)?

@@ -64,6 +64,13 @@ impl Kasten {
         {
             return self.writable(source);
         }
+        // An animation has no lock of its own; the pages that show it do (`animation_refusals`).
+        if crate::animation::is_path(path) {
+            return match super::animations::file_of(&self.vault, path)?.is_file() {
+                true => Ok(()),
+                false => Err(Error::NotFound(path.to_owned())),
+            };
+        }
         // Decks and diagrams have no lock, and a board has them on its nodes (board_refusals.rs): the folders and the file being
         // there are all that is asked.
         if let Some(ext) = [".canvas", ".deck", crate::diagrams::EXT]
@@ -229,6 +236,13 @@ impl Kasten {
             AgentOp::ExportLatexPdf { .. } => self.latex_export_refusals(op)?,
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => self.smart_refusals(op)?,
             AgentOp::DeckScript { .. } => self.deck_script_refusals(op)?,
+            AgentOp::MakeAnimation { place, .. } => {
+                self.animation_refusals(op)?;
+                if let Some(place) = place {
+                    self.refusals_with(place, staged_new, pages)?;
+                }
+            }
+            AgentOp::EditAnimation { .. } => self.animation_refusals(op)?,
             AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
                 self.studio_refusals(op)?
             }

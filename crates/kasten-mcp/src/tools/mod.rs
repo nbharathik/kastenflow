@@ -4,6 +4,7 @@
 //! implementation: the chat acts through the same core ops and guardrails
 //! as MCP.
 
+mod animation;
 mod batch;
 mod board;
 mod board_edit;
@@ -55,6 +56,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+pub(crate) use animation::animation;
 pub(crate) use batch::batch_op;
 #[cfg(test)]
 pub(crate) use batch::batchable_names;
@@ -534,6 +536,9 @@ pub fn call_full(
         }
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
         // Studios: no plugin; the tool is the person's kind of project, written by an agent.
+        "animation" => {
+            return animation(k, s, writes, parse(args)?).map_err(|e| e.to_string());
+        }
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),
         "widget" => widget(k, s, writes, parse(args)?),

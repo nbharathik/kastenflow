@@ -66,6 +66,17 @@ fn empty_still(settings: &Map<String, Value>) -> Result<String> {
     ))
 }
 
+/// The same with a line that says why there is no picture: for a program that
+/// was written while nothing could run it.
+pub fn undrawn_still(settings: &Map<String, Value>) -> Result<String> {
+    let (w, h) = settings::size(settings)?;
+    let (x, y) = (f64::from(w) / 2.0, f64::from(h) / 2.0 + 40.0);
+    Ok(format!(
+        "{}\n<text x=\"{x}\" y=\"{y}\" font-family=\"Inter, Helvetica, Arial, sans-serif\" font-size=\"20\" text-anchor=\"middle\" fill=\"#64615c\">Not drawn yet</text>",
+        empty_still(settings)?
+    ))
+}
+
 /// The still with only what a drawing needs: nothing that runs, nothing from outside.
 fn clean_still(still: &str) -> Result<String> {
     if length(still) > limits::STILL {
