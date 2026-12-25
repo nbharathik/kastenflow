@@ -65,7 +65,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
 
   return (
     <>
-      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent 2 minutes after you make them, and at least once an hour. Nothing on the server is ever overwritten.">
+      <Row label="Back up to another git host" detail="A private git repository on any host, such as GitLab, Gitea or your own server. Changes are sent about 30 seconds after you pause, and at least once an hour. Nothing on the server is ever overwritten.">
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {

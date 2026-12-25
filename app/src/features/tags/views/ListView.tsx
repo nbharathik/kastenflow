@@ -1,25 +1,64 @@
-// A tag's notes as a list: icon, title, first line and the values of its
-// first few properties. Click opens (Ctrl for a tab, Shift for the side stack).
+// A view's pages as a list: one quiet line each, with its icon and title, and
+// the properties the view shows in grey at the right. The line opens the page;
+// "New" is the last one. Grouped, the pages stand under headers that stick.
 
-import { useShallow } from "zustand/shallow";
+import "./list/list.css";
 
-import { useFlip } from "../../../lib/flip";
+import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { readableDate } from "../../../lib/dates";
-import type { NoteMeta, PropDef, TagSchema } from "../../../lib/vault/types";
-import { CALCULATED, CalculatedCue, ProblemChip } from "../formula/FormulaMark";
-import { formulaText, isFormula } from "../formula/rows";
-import { useCellProblem } from "../formula/use-formula-rows";
-import { relatedNote } from "../../panel/links/related";
-import { asList } from "../../panel/properties/values";
-import { chipStyle, optionSwatch } from "../../panel/properties/schemas";
-import { iconOf, titleOf } from "../../workspace/names";
-import { usePlaceState } from "../../workspace/place-state";
-import { howFromView, useWorkspace } from "../../workspace/store";
-import { valueOf } from "../model";
-import { ParentChip } from "../sub-items";
+import { RowGroup } from "../../../ui/RowGroup";
+import { RowList } from "../../../ui/RowList";
+import { RowWindow } from "../../../ui/RowWindow";
+import { usePrefs } from "../../workspace/prefs";
+import { ALL } from "./list/groups";
+import { GroupMark } from "./list/GroupMark";
+import { NewLine } from "./list/NewLine";
+import { NoPages, PageFoot } from "./list/PageFoot";
+import { PageRow } from "./list/PageRow";
+import { usePageList } from "./list/use-page-list";
 import type { ViewProps } from "./types";
-import { IconOrEmoji } from "../../../ui/IconOrEmoji";
-import { useRef } from "react";
+import { hasValue, ValueText } from "./value-text";
+
+/** The rows' height in each density (`--row-list`). */
+const ROW = { comfortable: 34, compact: 28 } as const;
+
+export function ListView(props: ViewProps) {
+  // Another view is another list: its own current row, picks and half-typed words.
+  return <Pages key={`${props.tag} ${props.view.name}`} {...props} />;
+}
+
+function Pages(props: ViewProps) {
+  const list = usePageList(props);
+  const { keys, byPath, defs, groups, typing, api } = list;
+  const height = ROW[usePrefs((s) => s.contentDensity)];
+  const row = (path: string) => <PageRow note={byPath.get(path)!} defs={defs} api={api} />;
+  const lines = (ids: readonly string[]) => (
+    <RowWindow ids={ids} height={height}>
+      {row}
+    </RowWindow>
+  );
+  return (
+    <div ref={list.root} className="kasten-pages">
+      {list.empty ? (
+        <NoPages list={list} props={props} />
+      ) : (
+        <RowList label={list.label} keys={keys} still={typing.at !== null} {...list.handlers}>
+          {groups
+            ? groups.map((group) => (
+                <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={props.schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
+                  {lines(group.paths)}
+                  {list.canMakeIn && <NewLine head={group.head} group={group.label} typing={typing} keys={keys} onOpen={list.newIn} />}
+                </RowGroup>
+              ))
+            : lines(list.paths)}
+          {list.plain && <NewLine head={ALL} typing={typing} keys={keys} onOpen={list.newIn} />}
+        </RowList>
+      )}
+      <PageFoot list={list} props={props} noun="page" />
+      {list.menu}
+    </div>
+  );
+}
 
 /** A value as a short label: lists joined, dates in words, ticks as ✓. */
 export function shortValue(value: unknown, def: PropDef | undefined): string {
@@ -29,87 +68,16 @@ export function shortValue(value: unknown, def: PropDef | undefined): string {
   return def?.type === "date" ? readableDate(value) : String(value);
 }
 
-/** A relation's note ids as the notes' titles, as the table's relation cell
- * shows them (an id no note has stays as it is). Redrawn only when a title changes. */
-function useRelationTitles(def: PropDef, value: unknown): string[] | null {
-  const items = def.type === "relation" ? asList(value) : null;
-  return useWorkspace(useShallow((s) => items?.map((item) => { const found = relatedNote(s.notes, item); return found ? titleOf(found) : item; }) ?? null));
-}
-
-/** A calculated value: its number or text with the "calculated" cue, or why it has none. */
-function FormulaValue({ note, def }: { note: NoteMeta; def: PropDef }) {
-  const why = useCellProblem(note.path, def.key);
-  const text = formulaText(valueOf(note, def.key));
-  if (why) return <ProblemChip sentence={why} />;
-  if (!text) return null;
-  return (
-    <span title={`${def.key}: ${CALCULATED}`} className="kasten-tag-value is-formula">
-      <CalculatedCue />
-      {text}
-    </span>
-  );
-}
-
-function Value({ note, def }: { note: NoteMeta; def: PropDef }) {
-  const value = valueOf(note, def.key);
-  const titles = useRelationTitles(def, value);
-  const text = titles ? titles.join(", ") : shortValue(value, def);
-  if (!text) return null;
-  const tinted = def.type === "select" ? chipStyle(optionSwatch(text, def.options)) : undefined;
-  return (
-    <span title={def.key} className={`kasten-tag-value ${tinted ? "is-tinted" : ""}`} style={tinted}>
-      {text}
-    </span>
-  );
-}
-
+/** A page's values as quiet text, one after another. */
 export function Values({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
   return (
-    <span className="flex shrink-0 flex-wrap justify-end gap-1">
-      {defs.map((def) => (isFormula(def) ? <FormulaValue key={def.key} note={note} def={def} /> : <Value key={def.key} note={note} def={def} />))}
-    </span>
-  );
-}
-
-/** Rows drawn at first, and added per "Show more": a tag can have thousands. */
-export const LIST_PAGE = 200;
-
-/** The properties a row or tile shows: the first three, and every calculated one. */
-export const rowDefs = (schema: TagSchema | null): PropDef[] => (schema?.properties ?? []).filter((def, i) => i < 3 || isFormula(def));
-
-export function ListView({ schema, notes }: ViewProps) {
-  const defs = rowDefs(schema);
-  const open = useWorkspace.getState().openPath;
-  const [limit, setLimit] = usePlaceState("list limit", LIST_PAGE);
-  const list = useRef<HTMLUListElement>(null);
-  useFlip(list, notes);
-  if (notes.length === 0) return <p className="kasten-tag-empty">No notes here yet.</p>;
-  const more = notes.length - limit;
-  return (
-    <>
-      <ul ref={list} className="kasten-tag-list" aria-label="Notes">
-        {notes.slice(0, limit).map((note) => (
-          <li key={note.path} data-flip={note.path}>
-            <button type="button" onClick={(e) => open(note.path, howFromView(e))} onAuxClick={(e) => e.button === 1 && open(note.path, "tab")}>
-              <span aria-hidden="true" className="kasten-tag-icon">
-                <IconOrEmoji icon={iconOf(note)} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
-                  {titleOf(note)} <ParentChip note={note} />
-                </span>
-                {note.excerpt && <span className="block truncate text-13 text-muted">{note.excerpt}</span>}
-              </span>
-              <Values note={note} defs={defs} />
-            </button>
-          </li>
+    <span className="kasten-values">
+      {defs
+        .map((def) => ({ key: def.key, label: def.key, def }))
+        .filter((def) => hasValue(note, def))
+        .map((def) => (
+          <ValueText key={def.key} note={note} def={def} />
         ))}
-      </ul>
-      {more > 0 && (
-        <button type="button" className="kasten-tag-more" onClick={() => setLimit(limit + LIST_PAGE)}>
-          Show {Math.min(LIST_PAGE, more).toLocaleString()} more of {notes.length.toLocaleString()}
-        </button>
-      )}
-    </>
+    </span>
   );
 }

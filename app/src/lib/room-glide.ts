@@ -166,11 +166,11 @@ function slidePanel(room: Element, panel: HTMLElement, open: boolean, seen: numb
 }
 
 /** A panel at the right of `room` that stays drawn for its way out (lib/presence.ts): it slides, and the room beside it glides in step.
- * `panel` is asked for after it is drawn. Closing, its styles take it out of the room's layout and leave it where it was. */
-export function useSidePanel(room: () => HTMLElement | null, panel: () => HTMLElement | null, open: boolean): void {
+ * `panel` is asked for after it is drawn; one that `comes` slides in the first time too. Closing, its styles take it out of the room's layout and leave it where it was. */
+export function useSidePanel(room: () => HTMLElement | null, panel: () => HTMLElement | null, open: boolean, comes = false): void {
   const last = useRef<{ open: boolean; before: Places | null; seen: number | null } | null>(null);
   // A panel that comes with the page it belongs to is simply there.
-  last.current ??= { open, before: null, seen: null };
+  last.current ??= { open: open && !comes, before: null, seen: null };
   if (last.current.open !== open) {
     const box = motionKind() ? room() : null;
     const at = box && panel()?.getBoundingClientRect();

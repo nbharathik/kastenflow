@@ -51,12 +51,12 @@ export function BrainstormForm({ onClose }: { onClose: () => void }) {
   const initial = modelFor({ provider: chosen, model: null }, providers);
   const provider = providers?.find((p) => p.name === initial?.provider) ?? null;
 
-  if (providers === null) return <p className="kasten-brainstorm-note">Reading your AI providers…</p>;
+  if (providers === null) return <p className="kasten-brainstorm-note">Reading your AI settings…</p>;
   if (!provider) {
     return (
       <div className="kasten-brainstorm is-empty">
         <Heading />
-        <p>{providersError ? `The AI providers could not be read: ${providersError}` : "A brainstorm needs an AI provider: the Anthropic API, or any OpenAI-compatible server such as vLLM."}</p>
+        <p>{providersError ? `Your AI settings could not be read: ${providersError}` : "A brainstorm needs an AI: Claude, ChatGPT, or a model that runs on this computer."}</p>
         <button
           type="button"
           className="kasten-brainstorm-go"

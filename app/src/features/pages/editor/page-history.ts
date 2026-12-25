@@ -9,6 +9,8 @@ import { closeHistory, redo, redoDepth, undo, undoDepth } from "@milkdown/kit/pr
 import { Plugin, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { carryOf, takeCarried, type CarriedUndo } from "./carry-undo";
+
 type Way = "undo" | "redo";
 /** How many steps the history held each way. */
 export type PageMark = Record<Way, number>;
@@ -19,6 +21,10 @@ export interface PageHistory {
   newer(way: Way, mark: PageMark | undefined): boolean;
   /** Takes the last change back, or does it again, and shows where. False when there is none. */
   go(way: Way): boolean;
+  /** All that can be taken back, for another editor of the same page; null when there is nothing. */
+  carry(): CarriedUndo | null;
+  /** Goes on with what another editor of this page carried. */
+  take(carried: CarriedUndo): void;
 }
 
 const depths = (state: EditorState): PageMark => ({ undo: Number(undoDepth(state)), redo: Number(redoDepth(state)) });
@@ -62,5 +68,7 @@ export function historyOf(view: EditorView): PageHistory {
     },
     newer: (way, mark) => view.editable && depths(view.state)[way] > (mark?.[way] ?? 0),
     go: (way) => (way === "undo" ? undo : redo)(view.state, view.dispatch),
+    carry: () => carryOf(view.state),
+    take: (carried) => void takeCarried(view, carried),
   };
 }

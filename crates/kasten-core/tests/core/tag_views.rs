@@ -191,6 +191,35 @@ fn replaces_properties_checked_and_keeps_the_views() {
     );
 }
 
+/// The window knows a property's key, type, options and formula; whatever else
+/// its line in the file says stays when the list is saved.
+#[test]
+fn a_property_added_leaves_the_lines_of_the_others_as_they_are() {
+    let (t, k) = open();
+    let file = t.vault.root().join("tags/trip.yaml");
+    let lines = "properties:\n  - {key: place, type: text, hint: Where to} # asked first\n  - {key: back, type: date, options: []}\n";
+    fs::write(&file, format!("name: trip\n{lines}views: []\n")).unwrap();
+    let props = [
+        json!({"key": "place", "type": "text", "options": []}),
+        json!({"key": "back", "type": "date", "options": []}),
+        json!({"key": "status", "type": "select", "options": ["Todo", "Doing", "Done"]}),
+    ];
+    k.set_tag_properties(&Actor::Human, "trip", &props, NOW)
+        .unwrap();
+    let with = fs::read_to_string(&file).unwrap();
+    assert!(with.contains(lines), "{with}");
+    assert!(with.contains("  - {key: status, type: select, options: [Todo, Doing, Done]}\n"));
+
+    // Taken away again, the file is as it was but for the one line.
+    k.set_tag_properties(&Actor::Human, "trip", &props[..2], NOW)
+        .unwrap();
+    assert!(
+        fs::read_to_string(&file)
+            .unwrap()
+            .contains("hint: Where to")
+    );
+}
+
 /// A kanban drag updates the file and commits; views persist in the tag
 /// YAML.
 #[test]

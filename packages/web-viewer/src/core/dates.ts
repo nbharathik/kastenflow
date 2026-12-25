@@ -22,6 +22,24 @@ const two = (n: number) => String(n).padStart(2, "0");
 /** The day of `date` where the person is. */
 export const dayOf = (date: Date): string => `${String(date.getFullYear()).padStart(4, "0")}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 
+/**
+ * The day a stamp in a note names: the day it was where it was written, as its
+ * first ten letters say. A stamp in UTC (ending in `Z`) does not say where, so
+ * it is the day it was here. Null for text that names no day on the calendar.
+ * The desktop app reads the same; `fixtures/days/` holds the cases for both.
+ */
+export function dayOfStamp(stamp: string): string | null {
+  const text = stamp.trim();
+  const day = text.slice(0, 10);
+  const rest = text.slice(10);
+  if (!isDay(day) || !/^(?:$|[T ])/i.test(rest)) return null;
+  if (/z$/i.test(rest)) {
+    const millis = Date.parse(text.replace(" ", "T").toUpperCase());
+    if (!Number.isNaN(millis)) return dayOf(new Date(millis));
+  }
+  return day;
+}
+
 /** `day` at noon where the person is, so that no change of clocks moves it to another day. */
 export const noon = (day: string): Date => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12);
 

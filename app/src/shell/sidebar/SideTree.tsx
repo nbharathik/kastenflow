@@ -27,9 +27,10 @@ import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
 import { SideRow } from "./SideRow";
 import { setFilter, showRow, useTreeState } from "./tree-state";
+import { askNewStudio, useNewStudio } from "../../features/studio/requests";
 import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
-import { howFromPage } from "../../features/workspace/open-how";
+import { howFromSidebar } from "../../features/workspace/open-how";
 
 const PickedBar = laterPart(() => import("./PickedBar").then((m) => m.PickedBar));
 /** The new-Studio dialog loads when it is first opened. */
@@ -98,11 +99,11 @@ export function SideTree({ onAbove, enter, after }: Props) {
   const typed = filter?.trim().toLowerCase() ?? "";
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [asking, setAsking] = useState<PickedMenu | null>(null);
-  const [makingStudio, setMakingStudio] = useState(false);
+  const makingStudio = useNewStudio((s) => s.asked);
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
 
-  const newStudio = useCallback(() => setMakingStudio(true), []);
+  const newStudio = useCallback(() => askNewStudio(true), []);
   const { keys, onKeyDown } = useTreeKeys(tree, {
     makes: (section) => addTo(section.id, newStudio),
     menu: (id, at) => {
@@ -112,7 +113,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
     // One page goes the way its own menu sends it; several, by the bar.
     move: (ids) => {
       const row = tree.row(ids[0]!);
-      if (keys.state.picked.size > 0) setAsking("project");
+      if (keys.state.picked.size > 0) setAsking("move");
       else if (row?.note && row.kind === "note") useShell.getState().setMoving(row.path);
     },
     tag: (ids) => {
@@ -195,7 +196,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
       const at = el.closest("[data-do]")!.getBoundingClientRect();
       setMenu((open) => (open?.id === id ? null : { id, x: at.left, y: at.bottom + 4 }));
     } else if (what === "new" && section) addTo(section.id, newStudio);
-    else if (what === "hub") openView("projects", howFromPage(event));
+    else if (what === "hub") openView("projects", howFromSidebar(event));
     else if (what === "filter") setFilter("");
   };
 
@@ -240,10 +241,12 @@ export function SideTree({ onAbove, enter, after }: Props) {
         </div>
         {after?.(sections)}
       </div>
-      {picking && <PickedBar keys={keys} asking={asking} ask={setAsking} />}
+      {picking && (
+        <PickedBar keys={keys} asking={asking} ask={setAsking} />
+      )}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
-        <NewStudioDialog onClose={() => setMakingStudio(false)} />
+        <NewStudioDialog onClose={() => askNewStudio(false)} />
       )}
     </>
   );

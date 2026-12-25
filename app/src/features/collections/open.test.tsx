@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
-import { loadPalette } from "../workspace/overlays/PaletteNow";
+import { loadPalette } from "../workspace/overlays/palette/PaletteHost";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
@@ -35,8 +35,10 @@ async function palette(text: string) {
   await screen.findByRole("navigation", { name: "Sidebar" });
   act(() => useShell.getState().setPalette(true));
   const dialog = await screen.findByRole("dialog", { name: "Search and commands" });
-  const box = within(dialog).getByRole("textbox", { name: "Search" });
+  const box = within(dialog).getByRole("combobox", { name: "Search" });
   fireEvent.change(box, { target: { value: text } });
+  // The rows load after the field.
+  await within(dialog).findByRole("listbox", {}, LOAD);
   return { dialog, box };
 }
 
@@ -47,7 +49,7 @@ describe("reaching Collections", () => {
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
     expect(await screen.findByRole("navigation", { name: "Collections" }, LOAD)).toBeTruthy();
     expect(useWorkspace.getState().place.view).toBe("collections");
-    expect(await screen.findByRole("heading", { name: "Keep a search" })).toBeTruthy();
+    expect(await screen.findByText("A collection keeps a search, and follows your notes.")).toBeTruthy();
   }, 120_000);
 
   it("keeps what was searched as a collection, starting the dialog from the search", async () => {

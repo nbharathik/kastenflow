@@ -103,7 +103,7 @@ export function FindDialog({ session, ui }: { session: EditorSession; ui: Editor
     session.goTo(match.slide);
     if (match.notes) {
       session.select([]);
-      if (!ui.state.notesOpen) ui.toggleNotes();
+      ui.showNotes();
     } else if (match.element) {
       session.select([match.element]);
     }

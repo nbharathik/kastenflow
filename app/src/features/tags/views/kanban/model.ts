@@ -100,8 +100,3 @@ export function withColorBy(view: TagView, key: string | null): TagView {
   delete next.color_by;
   return key ? { ...next, color_by: key } : next;
 }
-
-/** The properties a card shows: all of the tag's but the one it is grouped by. */
-export function cardDefs(properties: readonly PropDef[] | undefined, groupKey: string): PropDef[] {
-  return (properties ?? []).filter((p) => p.key !== groupKey);
-}

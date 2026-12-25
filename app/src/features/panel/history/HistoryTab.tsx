@@ -12,13 +12,17 @@ import type { CommitInfo, NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { Wait } from "../../../ui/Wait";
 import { describeChange } from "../../review/change-words";
+import { useWorkspace } from "../../workspace/store";
 import { useVaultStatus } from "../../workspace/status";
 import { openSettingsAt } from "../../workspace/views/settings/jump";
 import { errorText, type PanelPage } from "../page-edit";
+import { usePanel } from "../panel-store";
 import { authorOf } from "./versions";
 import { VersionView } from "./VersionView";
 
 const LIMIT = 50;
+/** How far back a version that was asked for is looked for. */
+const FAR = 5000;
 
 export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string; page: PanelPage }) {
   const { client } = page;
@@ -29,6 +33,31 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
   const [picked, setPicked] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(false);
   const texts = useRef(new Map<string, string | null>());
+  const asked = usePanel((s) => (s.before?.path === note.path ? s.before.commit : null));
+  // Once a version far back was asked for, the list keeps reaching to it.
+  const [limit, setLimit] = useState(LIMIT);
+
+  useEffect(() => {
+    if (asked === null) return;
+    let live = true;
+    client.history(note.path, FAR).then(
+      (found) => {
+        if (!live) return;
+        const at = found.findIndex((v) => v.id === asked);
+        const wanted = at < 0 ? undefined : found[at + 1];
+        if (wanted) {
+          setLimit((was) => Math.max(was, at + 2));
+          setVersions(found.slice(0, Math.max(LIMIT, at + 2)));
+          setPicked(wanted.id);
+        } else useWorkspace.getState().toast("That version is from before the page was renamed or moved, so it is not in this list");
+        usePanel.setState({ before: null });
+      },
+      (err: unknown) => live && setError(errorText(err)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, note.path, asked]);
   // Counts the restores: each is a version of its own, and shows without the pause.
   const [restores, setRestores] = useState(0);
   const read = useRef(-1);
@@ -38,7 +67,7 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
     // At once when the tab opens and after a restore; after a pause while the page is being edited.
     const timer = setTimeout(
       () => {
-        client.history(note.path, LIMIT).then(
+        client.history(note.path, limit).then(
           (found) => {
             if (!live) return;
             read.current = restores;
@@ -54,7 +83,7 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
       live = false;
       clearTimeout(timer);
     };
-  }, [client, note.path, note.modified, status, restores]);
+  }, [client, note.path, note.modified, status, restores, limit]);
 
   const list = useRef<HTMLOListElement>(null);
   useFlip(list, versions);

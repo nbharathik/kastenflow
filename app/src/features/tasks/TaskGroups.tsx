@@ -35,7 +35,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   if (rows && groups.length === 0) {
     return (
       <p className="py-12 text-center text-14 text-muted">
-        {filtered ? "No to-dos match these filters." : `Nothing to do. Type [] and a space on any page to add a to-do. @${today} gives it a day, and “every monday” at its end brings it back.`}
+        {filtered ? "No to-dos match these filters." : `Nothing to do. Add one above, or type [] and a space on any page. @${today} gives it a day.`}
       </p>
     );
   }
@@ -101,7 +101,7 @@ function Row({ row, by, today, flip }: { row: TaskRow; flip: string | undefined;
       <span className="kasten-tasks-text">{todoName(row.text)}</span>
       <TaskDay row={row} today={today} className="kasten-tasks-due" />
       {by !== "page" && (
-        <button type="button" data-ahead={row.path} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
+        <button type="button" data-ahead={row.path} data-opens={row.path} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}

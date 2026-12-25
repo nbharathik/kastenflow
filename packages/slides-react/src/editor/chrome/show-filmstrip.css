@@ -1,0 +1,19 @@
+/* As wide as FOLDED_FILMSTRIP in room.ts. */
+.ks-show-filmstrip {
+  flex: none;
+  width: 24px;
+  height: auto;
+  padding: 0;
+  border-right: 1px solid var(--ks-line);
+  border-radius: 0;
+  background: var(--ks-panel);
+  color: var(--ks-muted);
+}
+.ks-show-filmstrip:hover {
+  background: var(--ks-hover);
+  color: var(--ks-ink);
+}
+.ks-show-filmstrip:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
+}

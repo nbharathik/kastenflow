@@ -17,6 +17,9 @@ import { parentsOf } from "./views/table/subitems";
 const ParentTitles = createContext<ReadonlyMap<string, string> | null>(null);
 export const ParentTitlesProvider = ParentTitles.Provider;
 
+/** Whether any page shown is a sub-item of another, for a card that keeps room for the line. */
+export const useHasParents = (): boolean => useContext(ParentTitles) !== null;
+
 /** The title of the database note `note` is a sub-item of, if it is one. */
 export function useParentTitle(note: NoteMeta): string | null {
   const titles = useContext(ParentTitles);

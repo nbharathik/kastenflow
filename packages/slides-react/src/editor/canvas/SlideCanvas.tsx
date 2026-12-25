@@ -37,13 +37,15 @@ import { CommentMarkers } from "../comments/CommentMarkers.tsx";
 import { DiagramBadges } from "./DiagramBadges.tsx";
 import { DistanceLabels, useAltHeld } from "./DistanceLabels.tsx";
 import { useEdgeScroll } from "./edge-scroll.ts";
+import { slideFit } from "./fit.ts";
 import { GestureLayer } from "./GestureLayer.tsx";
 import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
-import { placeLine, selectionLine, slideLine } from "./announce.ts";
+import { selectionLine } from "./announce.ts";
 import { LayoutOffer, focusOffer } from "./empty-offer/LayoutOffer.tsx";
-import { BIG_NUDGE, NUDGE, SAY_AFTER } from "./nudge.ts";
+import { SlideVoice } from "./SlideVoice.tsx";
+import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
 import { usePan } from "./pan.ts";
 import { usePinch } from "./pinch.ts";
@@ -66,8 +68,6 @@ import { useTried } from "../try-look/tried.ts";
 
 export { withOverrides };
 
-const PADDING = 48;
-
 /** The slide on its stage: drawn by the renderer, with the selection, handles and guides over it, and the text editor when a box is open. */
 export function SlideCanvas({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const state = useEditor(session);
@@ -79,7 +79,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const beside = [view.panel !== null && !view.room.panelOver, view.dock !== null, view.filmstripOpen && !view.room.foldFilmstrip, view.galleryOpen, view.notesOpen && !view.room.foldNotes, view.fullScreen].join();
   const size = useElementSize(stage, beside);
   const { w: slideW, h: slideH } = state.deck.size;
-  const fit = Math.max(0.05, Math.min((size.w - PADDING) / slideW, (size.h - PADDING) / slideH));
+  const fit = slideFit(size, state.deck.size);
   const zoom = view.zoom === "fit" ? fit : view.zoom;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -104,16 +104,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
   const [said, setSaid] = useState("");
   const helpId = useId();
-  // Where the arrow keys took something is said once they rest.
-  const nudged = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(nudged.current), []);
-  const sayPlace = (): void => {
-    clearTimeout(nudged.current);
-    nudged.current = setTimeout(() => {
-      const box = controller.selectionBox();
-      if (box) setSaid(placeLine(box));
-    }, SAY_AFTER);
-  };
   // Alt held over another block shows how far the selection is from it.
   const alt = useAltHeld();
   // Where the pointer is over the slide, for the keys that add something at it. Written on every move, so it holds no state.
@@ -139,9 +129,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   // A step shown belongs to the slide it was picked on.
   const newSlide = useNews();
   useEffect(() => {
-    if (!newSlide(state.slideId)) return;
-    ui.setPreviewStep(null);
-    setSaid(slideLine(session.state.deck, state.slideId));
+    if (newSlide(state.slideId)) ui.setPreviewStep(null);
   }, [ui, state.slideId]);
   const shown = useMemo(() => (wide.size === 0 ? seen : withOverrides(seen, wide, state.deck.theme)), [seen, wide, state.deck.theme]);
   // A table is written in a cell at a time: the cell open is the focus of the cells picked, and the slide leaves out the words of that cell alone.
@@ -309,10 +297,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     const arrow = arrows[event.key];
     if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
-      if (state.selection.length > 0) {
-        session.elements.nudge(arrow[0], arrow[1]);
-        sayPlace();
-      } else session.goBy(arrow[0] + arrow[1] > 0 ? 1 : -1);
+      if (state.selection.length > 0) session.elements.nudge(arrow[0], arrow[1]);
+      else session.goBy(arrow[0] + arrow[1] > 0 ? 1 : -1);
     } else if ((event.key === "Enter" || event.key === "F2") && state.selection.length === 1) {
       event.preventDefault();
       const only = session.scope.find((e) => e.id === state.selection[0]);
@@ -383,6 +369,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           ref={page}
           className="ks-page"
           data-tool={state.tool}
+          data-paint={view.paint ? "" : undefined}
           data-trying={tried ? (tried.moved ? "moved" : "look") : undefined}
           style={{ width: slideW * zoom, height: slideH * zoom, cursor }}
           onPointerDown={onPointerDown}
@@ -443,6 +430,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       <div className="ks-canvas-live" role="status" aria-live="polite">
         {said}
       </div>
+      <SlideVoice session={session} />
     </div>
   );
 }

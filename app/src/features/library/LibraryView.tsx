@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented, type Choice } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -21,6 +22,7 @@ import { useLibraryRequests } from "./request";
 import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { FilterBar, GroupControl, SortControl } from "./FilterBar";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
+import { usePeekOrder } from "../peek/order";
 import { groupRows, limitGroups, shownRows } from "./groups";
 import { isMac } from "../shortcuts/keymap";
 import { useKeyLabel } from "../shortcuts/store";
@@ -77,6 +79,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
   const shown = useMemo(() => shownRows(groups), [groups]);
+  usePeekOrder(useMemo(() => shown.map((row) => row.path), [shown]));
   const tags = useMemo(() => tagCounts(rows), [rows]);
   const places = useMemo(() => projects(notes).map((p) => ({ folder: p.project!, title: titleOf(p) })), [notes]);
 
@@ -290,7 +293,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         )}
       </section>
 
-      {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
+      <BulkBar rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );
@@ -302,33 +305,10 @@ const MODES: Choice<Mode>[] = [
 ];
 
 function EmptyVault() {
-  const captureKey = useKeyLabel("new-card");
-  return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="library" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Your library is empty</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Every note you make shows up here. Start with a quick note: {captureKey ? <>press {captureKey} anywhere, or type it on Home.</> : "type it on Home."}
-      </p>
-      <button type="button" onClick={() => captureCard()} className="mt-5 h-9 rounded-lg bg-accent px-4 text-13 font-medium text-on-accent outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
-        New quick note
-      </button>
-    </div>
-  );
+  const keys = useKeyLabel("new-card");
+  return <EmptyState icon="library" title="Every note you make shows here as a card." action={{ label: "New quick note", run: () => captureCard(), keys: keys || undefined }} />;
 }
 
 function NoMatch({ onClear }: { onClear(): void }) {
-  return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="search" className="size-7" />
-      </div>
-      <p className="mt-3 text-16 font-medium">No cards match. Try fewer filters.</p>
-      <button type="button" onClick={onClear} className="mt-4 h-9 rounded-lg border border-line px-4 text-13 font-medium outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent">
-        Clear filters
-      </button>
-    </div>
-  );
+  return <EmptyState icon="search" title="No cards match. Try fewer filters." action={{ label: "Clear filters", run: onClear }} />;
 }

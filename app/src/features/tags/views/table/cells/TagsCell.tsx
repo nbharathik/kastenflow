@@ -9,7 +9,7 @@ import { useWorkspace } from "../../../../workspace/store";
 import { cleanTag } from "../../../../library/bulk";
 import { knownTags } from "../../../../panel/properties/TagEditor";
 import { useTags } from "../../../store";
-import type { CellProps } from "../Cell";
+import { cellClass, type CellProps } from "../Cell";
 import { usePending, useCellHandle, type Move } from "../context";
 import { sameText } from "../format";
 import { runBatchChanges } from "../bulk-run";
@@ -31,7 +31,8 @@ function tagsKey(e: KeyboardEvent, edit: (typed?: string | null) => void): boole
   return false;
 }
 
-export function TagsCell({ note, column, row, col, active, editing, seed, ctx, id }: CellProps) {
+export function TagsCell(props: CellProps) {
+  const { note, column, row, col, active, editing, seed, ctx, id, ranged = false } = props;
   const anchor = useRef<HTMLDivElement>(null);
   const notes = useWorkspace((s) => s.notes);
   const schemas = useTags((s) => s.schemas);
@@ -61,12 +62,10 @@ export function TagsCell({ note, column, row, col, active, editing, seed, ctx, i
       ref={anchor}
       role="gridcell"
       id={id}
-      aria-selected={active}
-      className={`kasten-table-cell is-tags${active ? " is-active" : ""}${editing ? " is-editing" : ""}`}
-      onClick={() => {
-        if (editing) return;
-        ctx.activate(row, col);
-        edit();
+      aria-selected={active || ranged}
+      className={cellClass("is-tags", props)}
+      onClick={(e) => {
+        if (!editing && ctx.press(row, col, e)) edit();
       }}
     >
       <span className="kasten-table-chips" title={tags.map((t) => `#${t}`).join(" ") || undefined}>

@@ -12,7 +12,7 @@ export function useLastRun(deck: Deck, store: RehearsalStore | undefined, saved:
     let live = true;
     void store?.list(deck.id).then(
       (found) => {
-        // None before and none now is no change, so nothing is drawn for it.
+        // None found is what is shown already.
         if (live) setRuns((now) => (now.length === 0 && found.length === 0 ? now : found));
       },
       // Without them the talk is paced by its notes.

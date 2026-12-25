@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { useRoomGlide } from "../lib/room-glide";
 import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -8,23 +9,20 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
+import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
-import { PaletteNow } from "../features/workspace/overlays/PaletteNow";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
 import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
-import { startBackupLook } from "../features/backup/look";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
 import { useDesktopEvents } from "./desktop-events";
 import { inTauri } from "../lib/api";
 import { Button } from "../ui/Button";
 import { useWorkspace } from "../features/workspace/store";
 import { connectVault, type Connection } from "../features/workspace/vault";
-import { usePresence } from "../lib/presence";
-import { ROOM_MS, useRoomGlide } from "../lib/room-glide";
 import { useShell } from "../lib/store";
 import { useFileDropGuard } from "./file-drops";
 import { useWebLinks } from "./web-links";
@@ -33,12 +31,17 @@ import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
 import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
 import { useLeaving } from "../features/workspace/page/leaving";
+import { useCloseQuestion } from "../features/workspace/before-close";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
 import { useRunGeneratorsForAgents } from "../features/slides/generator/listener";
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
+import { useStartWatch } from "../features/start-here/model";
+import { useShown } from "../features/start-here/show-me";
+import { ExampleBar } from "../features/vaults/ExampleBar";
+import { KeyHints } from "../features/key-hints/KeyHints";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
@@ -47,6 +50,7 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
@@ -55,9 +59,12 @@ import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useClashView } from "../features/clashes/open";
+import { watchClashes } from "../features/clashes/store";
 import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
+import { OpenButton } from "./open-button";
 import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
@@ -105,6 +112,11 @@ const SaveSetup = laterPart(() => import("../features/projects/setups/SaveSetup"
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 /** A project's overview over the view at hand. */
 const ProjectSide = laterPart(() => import("../features/projects/panel/ProjectSide").then((m) => m.default));
+// The question before a tab closes in which something still works.
+const CloseQuestion = laterPart(() => import("../features/workspace/overlays/CloseQuestion").then((m) => m.CloseQuestion));
+// The choice between two computers' versions of a page.
+const ClashDialog = laterPart(() => import("../features/clashes/ClashDialog").then((m) => m.default), WHEN_ASKED);
+const ShowMe = laterPart(() => import("../features/start-here/ShowMe").then((m) => m.default), WHEN_ASKED);
 const LeaveQuestion = laterPart(() => import("../features/workspace/page/LeaveQuestion").then((m) => m.LeaveQuestion));
 const KeptWords = laterPart(() => import("../features/workspace/page/KeptWords").then((m) => m.KeptWords), WHEN_ASKED);
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
@@ -120,13 +132,15 @@ const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays
 const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
 const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
-/** Loads and warms the page editor while the window is idle, so the first
- * page opens at once instead of waiting for the editor's code. */
+/** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
+ * editor, so the first page opens at once instead of waiting for the editor's code. */
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    // What a press opens comes first: a quick note does not wait for the editor.
-    void Promise.all([fetchPutOff(), loadReader()])
+    // What a press opens comes first: Ctrl+K and a quick note do not wait for the editor.
+    void Promise.all([loadPalette(), fetchPutOff(), loadReader()])
+      // Not there now: a press asks for it again, and says so if it cannot.
+      .catch(() => {})
       .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
@@ -144,15 +158,18 @@ export interface AppShellProps {
 export function AppShell({ connect = connectVault }: AppShellProps) {
   const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
-  const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
+  const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const peeking = usePresence(usePeek((s) => s.peek !== null), ROOM_MS).present;
+  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
+  const peeking = usePeek((s) => s.peek !== null);
+  const [peeked, setPeeked] = useState(false);
+  if (peeking && !peeked) setPeeked(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -173,12 +190,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const settlingClash = useClashView((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
+  const closing = useCloseQuestion((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
   const main = useRef<HTMLElement>(null);
   useRoomGlide(main, sidebarShown && !focusMode, () => document.querySelector(".side-slide"));
+  useStartWatch();
   useGlobalShortcuts();
   useWeeklyCheck();
   useFileDropGuard();
@@ -201,7 +221,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts(), watchAhead()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead(), watchClashes()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -215,8 +235,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         await useWorkspace.getState().connect(connection);
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
-          stopLook = startBackupLook();
           void askAboutMove(connection.client);
+          // It waits a few seconds anyway, so it is no part of the window's start.
+          void import("../features/backup/look").then((m) => {
+            if (!cancelled) stopLook = m.startBackupLook();
+          }, () => {
+            // Its file could not be read: the scheduled backup goes on without the window.
+          });
         }
         if (!cancelled) {
           preloadEditor();
@@ -251,6 +276,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           Go to the page
         </button>
       )}
+      <ExampleBar />
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
         <main ref={main} className="flex min-w-0 flex-1 flex-col">
@@ -264,8 +290,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="relative flex min-h-0 flex-1" data-peek-closes data-window-room>
-              <Panes />
+            <div className="relative flex min-h-0 flex-1" data-window-room>
+              {/* A page beside the panes takes its room from them alone. */}
+              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-closes data-peek-room>
+                <Panes />
+                {peeked && <PagePeek />}
+              </div>
               {stackOpen && !focusMode && (
                 <SideStack />
               )}
@@ -281,9 +311,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       </div>
       {!noStatusBar && <StatusBar />}
       <StatusLists />
-      {paletteOpen && (
-        <PaletteNow />
-      )}
+      <PaletteHost />
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
         <SettingsWindow />
@@ -299,13 +327,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {gallery && (
         <TemplateGallery />
       )}
-      {peeking && (
-        <PagePeek />
-      )}
       {projectAtSide && (
         <ProjectSide />
       )}
       <OpenMenuHost />
+      <OpenButton />
+      <ReplaceMount />
       {diagramsWork && (
         <DiagramHost />
       )}
@@ -342,11 +369,17 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {settingUpBackup && (
         <BackupWizard />
       )}
+      {settlingClash && ready && (
+        <ClashDialog />
+      )}
       {whatsNew && (
         <WhatsNew />
       )}
       {lookingAtKept && (
         <KeptWords />
+      )}
+      {closing && (
+        <CloseQuestion />
       )}
       {rescuing && (
         <RescueOverlays />
@@ -354,9 +387,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {leaving && (
         <LeaveQuestion />
       )}
+      {showing && (
+        <ShowMe />
+      )}
       <Toasts />
       <Announcer />
       <Tooltips />
+      <KeyHints />
     </div>
   );
 }

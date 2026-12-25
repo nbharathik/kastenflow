@@ -1,12 +1,17 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { PANEL_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
 import { usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
+import { useFocusBack, useFocusToHead } from "../focus/give-back.ts";
 import type { EditorSession } from "../session/session.ts";
-import type { EditorUi } from "../ui-state.ts";
-import { tooNarrowForBoth } from "../dock/RightDock.tsx";
+import type { EditorUi, UiState } from "../ui-state.ts";
 import { SidePanel } from "./SidePanel.tsx";
+
+/** What stands in the one place at the right: a panel, or the column that takes turns with it (`RightDock`). */
+const sideOpen = (state: UiState): boolean => state.panel !== null || state.dock !== null;
+const sideShown = (state: UiState): string | null => state.panel ?? (state.dock && `dock-${state.dock}`);
+const SIDE = ".ks-side-panel, .ks-panel-host, .ks-dock";
 
 /** How far an arrow key moves the panel's edge, and Shift. */
 const KEY_STEP = 16;
@@ -16,27 +21,24 @@ const KEY_STEP_BIG = 64;
  * Where the side panel lives: beside the slide, as wide as the person made it (the edge is a handle: drag it, use the arrow keys, double
  * click for the usual width) and kept in this browser. It comes in from the right edge and goes back to it; the slide beside it is laid out
  * once, for the room it will have, and glides there. Where motion is off it just appears.
+ * The assistant and the deck notes stand in the same place, one at a time; closing whichever is open gives the focus back to what had it before.
  */
 export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element | null {
-  const wanted = useUiValue(ui, (state) => state.panel);
+  const open = useUiValue(ui, (state) => state.panel !== null);
+  useFocusBack(ui, sideOpen, SIDE, "opener");
+  useFocusToHead(ui, sideShown, SIDE, "[data-side-head]");
+  // Drawn again with every change of what is there, so that the focus is seen to then.
+  useUiValue(ui, sideShown);
   const width = useChromeValue(ui, (state) => state.panelWidth);
   const chrome = chromeOf(ui);
   const host = useRef<HTMLDivElement>(null);
-  const { drawn: shown, going } = usePassage(host, wanted, "16px 0");
+  const { going, drawn } = usePassage(host, open ? true : null, "16px 0");
   const [dragging, setDragging] = useState(false);
   const latest = useRef(width);
   latest.current = width;
-  const at = useRef(wanted);
   const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
 
-  useLayoutEffect(() => () => stop.current?.(), []);
-
-  // Opened in a narrow editor: the column at the right (the assistant, the notes) makes way, so the slide keeps its room.
-  useLayoutEffect(() => {
-    const before = at.current;
-    at.current = wanted;
-    if (wanted !== null && before === null && ui.state.dock !== null && tooNarrowForBoth(host.current)) ui.openDock(null);
-  }, [wanted, ui]);
 
   const grab = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -72,7 +74,7 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
     chrome.setPanelWidth(next);
   };
 
-  if (shown === null) return null;
+  if (!drawn) return null;
   return (
     <div ref={host} className={`ks-panel-host${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`} inert={going} style={{ width }}>
       <div
@@ -88,7 +90,7 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
         onKeyDown={onEdgeKey}
         onDoubleClick={() => chrome.setPanelWidth(PANEL_WIDTH.start)}
       />
-      <SidePanel session={session} ui={ui} shown={shown} />
+      <SidePanel session={session} ui={ui} />
     </div>
   );
 }

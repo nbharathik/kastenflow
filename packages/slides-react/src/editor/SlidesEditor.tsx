@@ -1,5 +1,5 @@
 import { DeckEngine, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
-import { type JSX, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { defaultActions } from "./actions.ts";
 import { readyWhenNew } from "./canvas/ready.ts";
@@ -15,7 +15,8 @@ import { watchFullScreen } from "./full-screen.ts";
 import type { SlidesHost } from "./host.ts";
 import { Beside } from "./chrome/Beside.tsx";
 import { useEdgeGlide } from "./chrome/usePassage.ts";
-import { useRoom } from "./chrome/room.ts";
+import { filmstripShown, useRoom } from "./chrome/room.ts";
+import { ShowFilmstrip } from "./chrome/ShowFilmstrip.tsx";
 import { useChromeValue } from "./chrome/chrome.ts";
 import { ContextMenus } from "./menus/ContextMenus.tsx";
 import { NotesPane } from "./notes/NotesPane.tsx";
@@ -128,6 +129,9 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
   // A session that has ended is never drawn with: its engine is gone.
   const made = opened && opened.failed === undefined && !opened.session.ended ? opened : null;
 
+  // The window is drawn in small pieces, between which the page answers, and what stood here while it opened stays until it is whole.
+  const drawn = useDeferredValue(made, null);
+
   // Put away or closing: what waits to be saved is written now, the words in an open box too.
   useEffect(() => {
     if (!made) return;
@@ -166,7 +170,7 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
       </div>
     );
   }
-  if (!made) {
+  if (!made || drawn !== made) {
     return (
       <div className={classNames} data-theme={theme}>
         {opening ?? <p className="ks-loading">Opening the deck…</p>}
@@ -240,7 +244,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         // The buttons of the bars leave the focus where it is, so that words stay open while they are pressed. When it was outside the
         // editor (nowhere, or in another part of the app) that would leave the editor's keys dead: Undo after a press on a colour, say.
         if (!root.current?.contains(document.activeElement)) focusHome(root.current);
-        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-tabs, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
+        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-head, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
       }}
       onFocus={(event) => {
         // The editor whose own place took the focus is the one in use (an editor inside this one, the layout designer, is its own).
@@ -253,32 +257,29 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         keys.onBlur(event);
       }}
     >
-      {/* The bars, the slide and the panel in one column; the assistant and the deck notes in a tall one beside it, top to bottom. */}
-      <div className="ks-frame">
-        <div className="ks-column">
-          <header className="ks-top">
-            <TitleBar session={session} ui={ui} />
-            <Toolbar session={session} ui={ui} />
-          </header>
-          <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
-            <Beside open={view.filmstripOpen && !view.room.foldFilmstrip && view.view === "edit"}>
-              <Filmstrip session={session} ui={ui} />
-            </Beside>
-            <Beside open={view.galleryOpen && view.view === "edit"}>
-              <Gallery.Part session={session} ui={ui} />
-            </Beside>
-            <main className="ks-center">
-              {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
-              {view.view === "edit" ? <StageFoot session={session} ui={ui} /> : null}
-              {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
-              {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
-              {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
-            </main>
-            <PanelHost session={session} ui={ui} />
-            <EditorWebPreview session={session} />
-          </div>
-        </div>
+      <header className="ks-top">
+        <TitleBar session={session} ui={ui} />
+        <Toolbar session={session} ui={ui} />
+      </header>
+      <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
+        <Beside open={view.view === "edit" && filmstripShown(view)}>
+          <Filmstrip session={session} ui={ui} />
+        </Beside>
+        {view.view === "edit" && view.filmstripOpen && !filmstripShown(view) ? <ShowFilmstrip ui={ui} /> : null}
+        <Beside open={view.galleryOpen && view.view === "edit"}>
+          <Gallery.Part session={session} ui={ui} />
+        </Beside>
+        <main className="ks-center">
+          {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
+          {view.view === "edit" ? <StageFoot session={session} ui={ui} /> : null}
+          {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
+          {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
+          {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
+        </main>
+        {/* One place at the right, taken in turns: a panel, or the assistant and the deck notes. */}
+        <PanelHost session={session} ui={ui} />
         <RightDock session={session} ui={ui} />
+        <EditorWebPreview session={session} />
       </div>
       <Dialogs session={session} ui={ui} />
       <ContextMenus session={session} ui={ui} />

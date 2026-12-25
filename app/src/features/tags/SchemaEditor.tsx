@@ -3,36 +3,21 @@
 // follows into every note as one change with one Undo; when a value cannot be
 // kept that is said first.
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { useFlip } from "../../lib/flip";
 import type { PropDef, PropertyChange, TagSchema } from "../../lib/vault/types";
 import { Modal } from "../../ui/Modal";
-import { Words } from "../../ui/Words";
 import { validKey } from "../panel/properties/values";
+import { PROPERTY_TYPES } from "./bar/property-types";
 import { FormulaField } from "./formula/FormulaField";
 import { useFormulaChecks } from "./formula/use-formula-checks";
 import { joinOptions, splitOptions } from "./option-list";
 import { applyChange, changeOf, lossesOf } from "./property-changes";
 import { useWorkspace } from "../workspace/store";
 
-const TYPES: { type: string; label: string }[] = [
-  { type: "text", label: "Text" },
-  { type: "number", label: "Number" },
-  { type: "select", label: "Select" },
-  { type: "multi_select", label: "Multi-select" },
-  { type: "date", label: "Date" },
-  { type: "checkbox", label: "Checkbox" },
-  { type: "url", label: "Link" },
-  { type: "relation", label: "Relation" },
-  { type: "formula", label: "Formula" },
-];
-
 const hasOptions = (type: string) => type === "select" || type === "multi_select";
 
 interface Draft {
-  /** Its row, wherever it is moved. */
-  id: number;
   /** The property as it was; null for a new one. */
   was: PropDef | null;
   key: string;
@@ -43,8 +28,7 @@ interface Draft {
   formula: string;
 }
 
-let drafted = 0;
-const draftOf = (def: PropDef): Draft => ({ id: ++drafted, was: def, key: def.key, type: def.type, options: joinOptions(def.options), formula: def.formula ?? "" });
+const draftOf = (def: PropDef): Draft => ({ was: def, key: def.key, type: def.type, options: joinOptions(def.options), formula: def.formula ?? "" });
 
 /** What is wrong with the drafts, if anything. */
 function problem(drafts: Draft[]): string | null {
@@ -87,8 +71,6 @@ const tells = (before: TagSchema, change: PropertyChange): boolean =>
 export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: TagSchema | null; onClose: () => void }) {
   const [drafts, setDrafts] = useState<Draft[]>(() => (schema?.properties ?? []).map(draftOf));
   const [saving, setSaving] = useState(false);
-  const list = useRef<HTMLOListElement>(null);
-  useFlip(list, drafts.map((d) => d.id).join());
   const issues = useFormulaChecks(drafts);
   const wrong = problem(drafts) ?? (issues.some(Boolean) ? "Fix the formula marked above before saving." : null);
   const edit = (i: number, patch: Partial<Draft>) => setDrafts(drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)));
@@ -129,7 +111,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
             Back
           </button>
           <button type="button" className="kasten-tagdb-button is-primary" disabled={saving} onClick={() => void save(true)}>
-            <Words room="Change it">{saving ? "Saving…" : "Change it"}</Words>
+            {saving ? "Saving…" : "Change it"}
           </button>
         </div>
       </Modal>
@@ -140,12 +122,12 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
     <Modal plain label={`Properties of #${tag}`} onClose={onClose} className="kasten-schema">
       <h2>Properties of #{tag}</h2>
       <p className="kasten-schema-note">Notes tagged #{tag} show these in their Properties panel. A new name follows into every note.</p>
-      <ol ref={list} className="kasten-schema-list">
+      <ol className="kasten-schema-list">
         {drafts.map((d, i) => (
-          <li key={d.id} data-flip={d.id}>
+          <li key={i}>
             <input aria-label="Property name" placeholder="name" value={d.key} onChange={(e) => edit(i, { key: e.target.value })} autoFocus={i === drafts.length - 1 && !d.key} />
             <select aria-label={`Type of ${d.key || "the new property"}`} value={d.type} onChange={(e) => edit(i, { type: e.target.value })}>
-              {TYPES.map((t) => (
+              {PROPERTY_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
                   {t.label}
                 </option>
@@ -171,7 +153,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           </li>
         ))}
       </ol>
-      <button type="button" className="kasten-tagdb-add" onClick={() => setDrafts([...drafts, { id: ++drafted, was: null, key: "", type: "text", options: "", formula: "" }])}>
+      <button type="button" className="kasten-schema-add" onClick={() => setDrafts([...drafts, { was: null, key: "", type: "text", options: "", formula: "" }])}>
         + Add a property
       </button>
       {wrong && <p className="kasten-schema-problem">{wrong}</p>}
@@ -180,7 +162,7 @@ export function SchemaEditor({ tag, schema, onClose }: { tag: string; schema: Ta
           Cancel
         </button>
         <button type="button" className="kasten-tagdb-button is-primary" disabled={Boolean(wrong) || saving} onClick={() => void save(false)}>
-          <Words room="Saving…">{saving ? "Saving…" : "Save"}</Words>
+          {saving ? "Saving…" : "Save"}
         </button>
       </div>
     </Modal>

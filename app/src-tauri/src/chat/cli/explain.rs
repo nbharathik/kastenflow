@@ -108,9 +108,11 @@ pub fn start_failure(agent: Agent, err: &str, folder: Option<&Path>) -> String {
     }
     match folder {
         Some(folder) => format!(
-            "{label} could not be started in {}: {err}",
+            "{label} could not be started in {}. Start it once in a terminal to see what is wrong, then test again. (It said: {err})",
             folder.display()
         ),
-        None => format!("{label} could not be started: {err}"),
+        None => format!(
+            "{label} could not be started. Start it once in a terminal to see what is wrong, then test again. (It said: {err})"
+        ),
     }
 }

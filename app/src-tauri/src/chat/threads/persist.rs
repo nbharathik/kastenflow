@@ -14,6 +14,7 @@ use super::{AdoptFailed, AdoptReason, Chats, Inner, Thread, new_thread, now_ms};
 use crate::chat::attach::Attachments;
 use crate::chat::binding::Binding;
 use crate::chat::event::Log;
+use crate::chat::model::Used;
 use crate::chat::plan::PlanItem;
 use crate::chat::store::{MAX_UI_BYTES, Record, Status, Store, Unloaded, VERSION, title_from};
 use crate::chat::{CLIENT, ChatRequest, WriteMode};
@@ -100,6 +101,7 @@ impl Inner {
             attachments: thread.attachments.iter().cloned().collect(),
             archived: thread.archived,
             bound: thread.bound.clone(),
+            used: thread.used,
             rev,
         };
         Some((store, record))
@@ -142,6 +144,7 @@ fn rebuilt(record: Record, kasten: &Kasten, files: Option<&Arc<Attachments>>) ->
     };
     thread.archived = record.archived;
     thread.bound = record.bound;
+    thread.used = record.used;
     thread.created = record.created;
     thread.updated = record.updated;
     thread.title = record.title;
@@ -180,6 +183,7 @@ pub(super) fn stub(chat: &str) -> Record {
         attachments: Vec::new(),
         archived: false,
         bound: None,
+        used: Used::default(),
         rev: 0,
     }
 }

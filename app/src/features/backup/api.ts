@@ -89,8 +89,6 @@ export const backupFileNow = () => invoke<BackupFile>("backup_file_now");
 
 export const getLatest = () => invoke<Latest>("get_latest");
 export const getLatestFromFile = (path: string) => invoke<Latest>("get_latest_from_file", { path });
-/** Whether the backup has changes this computer lacks; false when unsure. */
-export const backupAhead = () => invoke<boolean>("backup_ahead");
 
 /** Restores the backup at a git address into an empty folder, then Kasten
  * restarts on it. */

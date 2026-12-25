@@ -7,7 +7,7 @@ import type { PresentScreens, ScreenInfo } from "@kasten-slides/react";
 import { invoke } from "@tauri-apps/api/core";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 
-import { inTauri } from "./api";
+import { inWindow } from "./api";
 import { fillScreen } from "./fullscreen";
 
 /** Where the choice is kept. A web view's storage belongs to this computer, which is what the choice is for. */
@@ -119,7 +119,7 @@ async function fillAgain(): Promise<void> {
 
 /** What the F key does in a show: the window's full screen on or off, on the display the show is on. The show is not ended or moved. */
 export async function flipShowScreen(): Promise<void> {
-  if (!inTauri()) return;
+  if (!inWindow()) return;
   const win = getCurrentWindow();
   await win.setFullscreen(!(await win.isFullscreen()));
 }
@@ -129,7 +129,7 @@ export async function flipShowScreen(): Promise<void> {
  * presenter's window with it); `onLeft` is called when the person leaves full screen another way.
  */
 export async function fillShowScreen(onLeft: () => void): Promise<() => void> {
-  if (!inTauri()) return fillScreen(onLeft);
+  if (!inWindow()) return fillScreen(onLeft);
   // The window goes to the display first (the app leaves full screen, moves it and waits for it to land): a window that is full
   // screen on one display stays there.
   await displays();

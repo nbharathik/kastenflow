@@ -1,44 +1,84 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 
-import { useFlip } from "../../lib/flip";
 import type { DeckInfo } from "../../lib/vault/types";
-import { DeckCard } from "./DeckCard";
-import { columnsOf, moveOf, nextIndex } from "./grid-keys";
+import { useWindow } from "../../lib/use-window";
+import { RowList } from "../../ui/RowList";
+import { RowWindow } from "../../ui/RowWindow";
+import type { ListKeys } from "../../ui/useListKeys";
+import { DeckCard, type DeckItemProps, DeckRow } from "./DeckCard";
 import type { DeckView } from "./home-prefs";
+import { CARD_GAP, linesOf, type Shelf } from "./shelf";
 
-/**
- * The decks as a grid of cards or a list of rows. One card is in the Tab order (the one last focused); the arrow keys, Home and End
- * move between cards by row and column, and Enter opens the focused one.
- */
-export function DeckGrid({ decks, view, label }: { decks: readonly DeckInfo[]; view: DeckView; label: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<string | null>(null);
-  // Sorted, found or put away: the others slide to their place.
-  useFlip(box, decks.map((deck) => deck.path).join("\n"));
-  const current = decks.some((deck) => deck.path === active) ? active : (decks[0]?.path ?? null);
+/** A row's height in the list view (home.css). */
+const ROW = 40;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    if (!target.matches("[data-deck-card]") || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Enter") {
-      // The button's own click, so Enter opens the way a click does.
-      event.preventDefault();
-      target.click();
-      return;
-    }
-    const move = moveOf(event.key);
-    if (!move) return;
-    const cards = [...(box.current?.querySelectorAll<HTMLElement>("[data-deck-card]") ?? [])];
-    const from = cards.indexOf(target);
-    const to = nextIndex(move, from, cards.length, view === "list" ? 1 : columnsOf(cards));
-    event.preventDefault();
-    cards[to]?.focus();
+type Shared = Pick<DeckItemProps, "onNamed" | "onMenu" | "onDrag">;
+
+interface Props extends Shared {
+  decks: readonly DeckInfo[];
+  keys: ListKeys;
+  view: DeckView;
+  shelf: Shelf;
+  /** The projects' names, by folder. */
+  projects: ReadonlyMap<string, string>;
+  /** The decks open in a tab. */
+  open: ReadonlySet<string>;
+  /** The deck whose name is being typed. */
+  naming: string | null;
+}
+
+/** Every deck once, as cards or as rows, with the app's list keys. Only the lines in view are drawn. */
+export function DeckGrid({ decks, keys, view, shelf, projects, open, naming, ...shared }: Props) {
+  const byPath = useMemo(() => new Map(decks.map((deck) => [deck.path, deck])), [decks]);
+  const ids = useMemo(() => decks.map((deck) => deck.path), [decks]);
+  const item = (id: string): ReactNode => {
+    const info = byPath.get(id);
+    if (!info) return null;
+    const Item = view === "list" ? DeckRow : DeckCard;
+    return <Item key={id} info={info} project={info.project ? (projects.get(info.project) ?? info.project) : null} open={open.has(id)} naming={naming === id} {...shared} />;
   };
-
   return (
-    <div ref={box} role="group" aria-label={label} className={view === "list" ? "sh-list" : "sh-grid"} data-view={view} onKeyDown={onKeyDown}>
-      {decks.map((deck) => (
-        <DeckCard key={deck.path} info={deck} view={view} tabbable={deck.path === current} onFocusCard={setActive} />
+    <RowList label="Decks" keys={keys} data-view={view} className="sh-decks">
+      {view === "list" ? (
+        <RowWindow ids={ids} height={ROW}>
+          {item}
+        </RowWindow>
+      ) : (
+        <CardLines ids={ids} keys={keys} shelf={shelf} item={item} />
+      )}
+    </RowList>
+  );
+}
+
+/** The cards in lines of one height, of which those in view are drawn. */
+function CardLines({ ids, keys, shelf, item }: { ids: readonly string[]; keys: ListKeys; shelf: Shelf; item(id: string): ReactNode }) {
+  const { columns, line, picture } = shelf;
+  const lines = useMemo(() => linesOf(ids, columns), [ids, columns]);
+  const { list, range, before, after, reveal } = useWindow<HTMLDivElement>(lines.length, line, true, { top: CARD_GAP, bottom: CARD_GAP });
+  const latest = useRef({ ids, columns, reveal });
+  useLayoutEffect(() => {
+    latest.current = { ids, columns, reveal };
+  });
+  // The keys find a card that is not drawn through this.
+  useLayoutEffect(() => {
+    const find = (id: string) => {
+      const at = latest.current.ids.indexOf(id);
+      if (at >= 0) latest.current.reveal(Math.floor(at / latest.current.columns));
+      return at >= 0;
+    };
+    keys.windows.add(find);
+    return () => void keys.windows.delete(find);
+  }, [keys]);
+  // The card with the focus may just have been scrolled out of what is drawn.
+  useLayoutEffect(() => {
+    keys.keepFocus();
+  }, [keys, range.start, range.end]);
+  return (
+    <div ref={list} role="presentation" style={{ paddingTop: before, paddingBottom: after, "--sh-picture": `${picture}px` } as React.CSSProperties}>
+      {lines.slice(range.start, range.end).map((cards) => (
+        <div key={cards[0]} role="presentation" className="sh-cards" style={{ height: line, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {cards.map(item)}
+        </div>
       ))}
     </div>
   );

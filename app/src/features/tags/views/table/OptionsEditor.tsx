@@ -3,7 +3,7 @@
 // stays in the notes that have it. Each can be taken back. An option's colour
 // comes from its place in the list, so putting it elsewhere gives it another.
 
-import { useRef, type RefObject } from "react";
+import { useContext, useRef, type RefObject } from "react";
 
 import { useFlip } from "../../../../lib/flip";
 import type { PropDef, TagSchema } from "../../../../lib/vault/types";
@@ -12,7 +12,7 @@ import type { Column } from "./columns";
 import { Floating } from "./Floating";
 import { Glyph } from "./icons";
 import { moveOption, removeOption, renameOption } from "./option-edit";
-import { applyChange } from "../../property-changes";
+import { SchemaToolsContext } from "./schema-tools";
 
 interface OptionsEditorProps {
   anchor: RefObject<HTMLElement | null>;
@@ -27,12 +27,12 @@ export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditor
   const options = schema.properties.find((p) => p.key === column.key)?.options ?? [];
   const rows = useRef<HTMLUListElement>(null);
   useFlip(rows, options.join("\n"));
+  const { change } = useContext(SchemaToolsContext);
   const run = (properties: PropDef[] | null, renamed?: { from: string; to: string }) => {
     if (!properties) return;
-    const options = renamed ? [{ key: column.key, ...renamed }] : [];
     // Where an option stands is seen at once and needs no notice; Ctrl+Z puts it back.
     const moved = !renamed && properties.every((p, i) => p.options.length === schema.properties[i]?.options.length);
-    void applyChange(schema, { properties, options }, moved);
+    void change(schema, { properties, options: renamed ? [{ key: column.key, ...renamed }] : [] }, moved);
   };
   return (
     <Floating anchor={anchor} label={`Options of ${column.label}`} onClose={() => onClose(false)} minWidth={280}>

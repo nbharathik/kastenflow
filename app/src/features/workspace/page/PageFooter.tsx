@@ -67,7 +67,7 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
           <section aria-label="Pages that link here">
             <h3 className="kasten-footer-head">Pages that link here</h3>
             {backlinks.map((link) => (
-              <FooterLink key={link.path} note={{ path: link.path, title: link.title, icon: link.icon, kind: "page" }} from={note.path} detail={readable(link.snippet)} />
+              <FooterLink key={link.path} note={{ path: link.path, title: link.title, icon: link.icon, kind: "page" }} from={note.path} detail={readable(link.snippet, true)} />
             ))}
           </section>
         )}
@@ -110,7 +110,7 @@ type Linked = Pick<NoteMeta, "path" | "title" | "icon" | "kind">;
 function FooterLink({ note, from, detail }: { note: Linked; from: string; detail?: string }) {
   const openPath = useWorkspace((s) => s.openPath);
   return (
-    <button type="button" className="kasten-footer-link" onClick={(e: MouseEvent) => openPath(note.path, howFromPage(e, from))} {...openMenuHandlers(note.path)}>
+    <button type="button" className="kasten-footer-link" onClick={(e: MouseEvent) => openPath(note.path, howFromPage(e, from, note.path))} {...openMenuHandlers(note.path)}>
       <span className="kasten-footer-link-title">
         <IconOrEmoji icon={iconOf(note)} /> {titleOf(note)}
       </span>

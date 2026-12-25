@@ -42,6 +42,7 @@ export function ShortcutSettings() {
     setOnlyChanged(false);
   };
   const letters = usePrefs((s) => s.singleKeys);
+  const tips = usePrefs((s) => s.keyTips);
   const sheetKey = keyLabel(keymap, "shortcuts");
   return (
     <Group title="Keyboard shortcuts" found={hits.length > 0}>
@@ -51,6 +52,7 @@ export function ShortcutSettings() {
         </Button>
       </Row>
       <Switch id="shortcuts.letters" checked={letters} usual onChange={(singleKeys) => usePrefs.getState().set({ singleKeys })} />
+      <Switch id="shortcuts.tips" checked={tips} usual onChange={(keyTips) => usePrefs.getState().set({ keyTips })} />
       {hits.length > 0 && <CommandHits ids={hits} />}
       <Block id="shortcuts.editor" titled modified={changed > 0} onReset={resetAll}>
         <div className="kasten-set-filter">

@@ -80,7 +80,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  width: var(--ks-filmstrip-w, 208px);
+  width: var(--ks-filmstrip-w, 176px);
 }
 .ks-filmstrip {
   flex: 1;

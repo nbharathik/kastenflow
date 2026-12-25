@@ -116,6 +116,7 @@ function Chip({ note, detail, extra }: { note: NoteMeta; detail?: string; extra?
       onDragStart={(e) => dragNotes(e, [note.path])}
       aria-label={extra ? `${title} · ${extra}` : undefined}
       title={detail ? `${title} (${detail}${extra ? `, ${extra}` : ""})` : title}
+      data-opens={note.path}
       onClick={(e) => useWorkspace.getState().openPath(note.path, howFromView(e))}
       onAuxClick={(e) => e.button === 1 && useWorkspace.getState().openPath(note.path, "tab")}
     >
@@ -155,6 +156,7 @@ function TaskChip({ task }: { task: TaskRow }) {
       type="button"
       className="kasten-otd-chip"
       title={`A to-do in ${task.title}`}
+      data-opens={task.path}
       onClick={(e) => useWorkspace.getState().openPath(task.path, howFromView(e))}
     >
       <Icon name={task.done ? "todo" : "stop"} className="size-3.5 text-muted" />

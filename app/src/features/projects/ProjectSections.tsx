@@ -3,7 +3,6 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
-import { relativeTime } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { showBoardsOf, useBoards } from "../boards/store";
@@ -12,6 +11,7 @@ import { MiniList, SeeAll } from "../dashboard/Minis";
 import { BoardMini, DeckMini, NoteRow } from "../dashboard/NoteTiles";
 import { TodoList } from "../dashboard/TodoList";
 import { useDiagrams } from "../diagrams/store";
+import { openManyInTabs } from "../pick/open-tabs";
 import { startNewDeck, useDecks } from "../slides/store";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
@@ -19,6 +19,7 @@ import { Capture } from "../workspace/views/Capture";
 import type { ProjectSection as SectionId } from "./home";
 import { newBoard, newPage } from "./home-actions";
 import { inFolder, sharedParts, type ProjectParts } from "./project-data";
+import { PagesToPick } from "./PagesToPick";
 import { ProjectSummary } from "./ProjectSummary";
 
 // The sections beyond the first ones load when one of them is shown.
@@ -134,7 +135,7 @@ function Recent({ parts }: { parts: ProjectParts }) {
 
 function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
   const [all, setAll] = useState(false);
-  const shown = all ? parts.top : parts.top.slice(0, 8);
+  const shown = useMemo(() => (all ? parts.top : parts.top.slice(0, 8)), [all, parts.top]);
   return (
     <DashCard
       title="Pages"
@@ -143,7 +144,7 @@ function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
       actions={
         <>
           {parts.top.length > 1 && (
-            <IconButton icon="layers" label="Open these pages in tabs" size="sm" onClick={() => useWorkspace.getState().openTabs(parts.top.map(({ note }) => ({ view: "page" as const, path: note.path })))} />
+            <IconButton icon="layers" label="Open these pages in tabs" size="sm" onClick={() => openManyInTabs(parts.top.map(({ note }) => note.path))} />
           )}
           <IconButton icon="plus" label="New page in this project" size="sm" onClick={() => newPage(folder)} />
         </>
@@ -152,11 +153,7 @@ function Pages({ parts, folder }: { parts: ProjectParts; folder: string }) {
       {parts.top.length === 0 ? (
         <DashEmpty>No pages yet. The + makes one in this project.</DashEmpty>
       ) : (
-        <div className="kasten-dash-rows">
-          {shown.map(({ note, children }) => (
-            <NoteRow key={note.path} note={note} detail={children > 0 ? `${children} sub-page${children === 1 ? "" : "s"}` : relativeTime(note.modified)} />
-          ))}
-        </div>
+        <PagesToPick pages={shown} />
       )}
       <MoreToggle total={parts.top.length} shown={8} open={all} onToggle={() => setAll((a) => !a)} />
     </DashCard>

@@ -7,6 +7,7 @@
 import { useEffect, useMemo } from "react";
 
 import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -165,18 +166,5 @@ export function ReferencesView() {
 }
 
 function Empty() {
-  return (
-    <div className="m-auto mt-16 max-w-md px-6 text-center">
-      <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-well text-muted" aria-hidden="true">
-        <Icon name="book" className="size-7" />
-      </div>
-      <h2 className="mt-3 text-16 font-semibold">Keep the papers you cite</h2>
-      <p className="mt-1.5 text-14 leading-relaxed text-muted">
-        Add a paper by pasting its BibTeX, a citation, a DOI or an arXiv number, then cite it in any page as [@key]. Nothing is looked up online: what you paste is read on this computer. A .bib file you export from Zotero into the vault is listed here too, read only.
-      </p>
-      <Button className="mt-5" tone="primary" icon="plus" onClick={() => openAddPaper()}>
-        Add a paper…
-      </Button>
-    </div>
-  );
+  return <EmptyState icon="book" title="Keep the papers you cite here." text="Paste a BibTeX entry, a citation, a DOI or an arXiv number. It is read on this computer; nothing is looked up online." action={{ label: "Add a paper…", run: () => openAddPaper() }} />;
 }
