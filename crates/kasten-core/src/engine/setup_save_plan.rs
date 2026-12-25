@@ -26,12 +26,14 @@ use crate::vault::{Vault, in_templates};
 
 /// The properties of a project page that say how far along it is: a new
 /// project starts without them.
-const STATE_KEYS: [&str; 5] = [
+const STATE_KEYS: [&str; 7] = [
     "status",
     "health",
     "next_action",
     "last_review",
     "review_after",
+    "paused_until",
+    "paused_for",
 ];
 /// A setup worked out, nothing written yet.
 pub(super) struct SavePlan {

@@ -63,10 +63,11 @@ pub struct SetProjectStateArgs {
     /// The project: its title, its folder name under projects/, or the path of
     /// its page.
     pub project: String,
-    /// What to change, an object with any of: `status` (Active, Paused or
+    /// An object with any of: `status` (Active, Paused or
     /// Done), `health` (On track, At risk or Blocked), `nextAction` (a task
     /// note's id, title or path), `reviewed` and `reviewAfter` (days written
-    /// YYYY-MM-DD). A key left out stays as it is; null takes it away.
+    /// YYYY-MM-DD), `pausedUntil` (a day), `pausedFor` (why). Null takes a
+    /// key away. Or `standing` alone: `{state: On track, At risk or Stuck, text}`.
     pub change: Value,
 }
 

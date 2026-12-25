@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Revision } from "../../../lib/vault/revision-types";
+import { SETUP_ORDER } from "./memory-setups";
 import { MemoryVault } from "./memory-vault";
 
 const TASK_TAG = "name: task\ncolor: green\nproperties:\n  - {key: status, type: select, options: [Todo, Doing, Done]}\n  - {key: due, type: date}\n";
@@ -86,9 +87,9 @@ describe("setting a project's state in the preview", () => {
 });
 
 describe("project setups in the preview", () => {
-  it("offers the three setups", async () => {
+  it("offers the setups", async () => {
     const setups = await vault().listSetups();
-    expect(setups.map((s) => s.id)).toEqual(["research", "writing", "presentation"]);
+    expect(setups.map((s) => s.id)).toEqual(["research", "writing", "presentation", "course", "experiment", "trip"]);
     expect(setups[0]!.tags).toEqual(["experiment", "reading"]);
     expect(setups[2]!.files).toContain("decks/talk.deck");
   });
@@ -150,8 +151,8 @@ describe("setups saved from a project in the preview", () => {
     const second = await v.saveProjectSetup("trip", "Trip kit", []);
     expect(second.id).toBe("saved:trip-kit-2");
     const all = await v.listSetups();
-    expect(all.map((s) => s.id)).toEqual(["research", "writing", "presentation", "saved:trip-kit", "saved:trip-kit-2"]);
-    expect(all[3]).toMatchObject({ saved: true, name: "Trip kit", files: ["pages/plan.md"], tags: ["task"] });
+    expect(all.map((s) => s.id)).toEqual([...SETUP_ORDER, "saved:trip-kit", "saved:trip-kit-2"]);
+    expect(all[6]).toMatchObject({ saved: true, name: "Trip kit", files: ["pages/plan.md"], tags: ["task"] });
     const done = await v.applySetup("saved:trip-kit", { kind: "new", title: "Rome" });
     expect(done.written).toContain("projects/rome/pages/plan.md");
     const plan = await v.read("projects/rome/pages/plan.md");
@@ -169,7 +170,7 @@ describe("setups saved from a project in the preview", () => {
     const { id } = await v.saveProjectSetup("trip", "Kit", []);
     expect((await v.renameSetup(id, "My kit")).name).toBe("My kit");
     await v.trashSetup(id);
-    expect((await v.listSetups()).map((s) => s.id)).toEqual(["research", "writing", "presentation"]);
+    expect((await v.listSetups()).map((s) => s.id)).toEqual(["research", "writing", "presentation", "course", "experiment", "trip"]);
     await expect(v.applySetup(id, { kind: "new", title: "X" })).rejects.toThrow("There is no setup");
   });
 });
@@ -198,5 +199,49 @@ describe("the revision and health in the preview", () => {
     expect(h.history.on).toBe(true);
     expect(h.conflicts).toEqual([]);
     expect(h.revision.epoch).toBeGreaterThan(0);
+  });
+});
+
+describe("how a project stands in the preview", () => {
+  it("adds a line under Updates, sets the health to match and is read back", async () => {
+    const v = vault();
+    const page = "projects/trip/_project.md";
+    const { note, commit } = await v.projectStanding(page, { state: "Stuck", text: "No\nflights" }, "2026-01-10");
+    expect(commit).toBeNull();
+    expect(note.text).toContain("- [x] Pick dates\n\n## Updates\n\n- 2026-01-10 Stuck: No flights\n");
+    expect(note.meta.props).toEqual({ summary: "Plan the trip", health: "Blocked" });
+    const trip = (await v.projectSummaries("2026-01-10")).find((p) => p.folder === "trip")!;
+    expect(trip.standing).toEqual({ state: "Stuck", text: "No flights", day: "2026-01-10" });
+    // The same words again change nothing.
+    expect((await v.projectStanding(page, { state: "Stuck", text: "No flights" }, "2026-01-10")).note.text).toBe(note.text);
+  });
+
+  it("refuses a page that is no project and a day that is none", async () => {
+    await expect(vault().projectStanding("projects/trip/pages/plan.md", { state: "Stuck", text: "x" }, "2026-01-10")).rejects.toThrow("Only a project page");
+    await expect(vault().projectStanding("projects/trip/_project.md", { state: "Stuck", text: "x" }, "2026-02-30")).rejects.toThrow("YYYY-MM-DD");
+  });
+});
+
+describe("a pause in the preview", () => {
+  const page = "projects/trip/_project.md";
+  const trip = async (v: MemoryVault, today: string) => (await v.projectSummaries(today)).find((p) => p.folder === "trip")!;
+
+  it("comes back by itself on its day, and another status takes the day and the reason away", async () => {
+    const v = vault();
+    await v.setProjectState(page, { status: "Paused", pausedUntil: "2099-01-10", pausedFor: "under\nreview" });
+    expect(await trip(v, "2099-01-09")).toMatchObject({ status: "Paused", pausedUntil: "2099-01-10", pausedFor: "under review" });
+    expect(await trip(v, "2099-01-10")).toMatchObject({ status: "Active", pausedUntil: null, pausedFor: null });
+    const { meta } = await v.setProjectState(page, { status: "Active" });
+    expect(meta.props).toEqual({ summary: "Plan the trip", status: "Active" });
+    await expect(v.setProjectState(page, { pausedUntil: "2099-01-10" })).rejects.toThrow("Only a Paused project");
+  });
+
+  it("names the newest thing the person changed", async () => {
+    // A clock that goes on with every look, so that the change is later than the first files.
+    let now = 1_767_000_000_000;
+    const v = new MemoryVault({ ...SEED }, undefined, () => ++now);
+    const plan = await v.read("projects/trip/pages/plan.md");
+    await v.saveBody(plan.meta.path, "A better plan.\n", plan.hash);
+    expect((await trip(v, "2026-01-10")).mine).toMatchObject({ path: "projects/trip/pages/plan.md", title: "Plan", kind: "page" });
   });
 });
