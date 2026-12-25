@@ -242,6 +242,8 @@ export interface EditorActions {
    * vault). The Master dialog links to it, only when the host gives this: a deck holds no slide-number setting of its own.
    */
   slideNumbers?(): void;
+  /** Opens the host's own list of keys, with the editor's on it. Without it the editor shows its own. */
+  shortcuts?(): void;
   /**
    * The editor went into full screen (`on`) or came out: it covers the whole window of the app, with or without this. A host that
    * has more to do (a desktop shell taking its own window full screen) does it here. The browser's Fullscreen API is not used. A host
